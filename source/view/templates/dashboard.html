@@ -3,7 +3,7 @@
 
 {% block title %}Tổng quan luyện tập — interviewUS{% endblock %}
 {% block extra_head %}
-  <link rel="stylesheet" href="/static/css/dashboard.css?v=20261129-ui9">
+  <link rel="stylesheet" href="/static/css/dashboard.css?v=20261129-blur2">
 {% endblock %}
 
 {% block content %}
@@ -98,10 +98,10 @@
       </div>
     </article>
 
-    <!-- KPI Card 2: Rubric Average Score -->
+    <!-- KPI Card 2: Average normalized accuracy -->
     <article class="card dash-kpi-card" aria-labelledby="kpi-rubric-title">
       <div class="dash-kpi-card__top">
-        <h2 id="kpi-rubric-title" class="dash-kpi-card__label">Điểm trung bình Rubric</h2>
+        <h2 id="kpi-rubric-title" class="dash-kpi-card__label">Độ chính xác trung bình</h2>
         <span class="dash-kpi-card__icon dash-kpi-card__icon--accent" aria-hidden="true">
           <span class="material-symbols-outlined">grade</span>
         </span>
@@ -112,9 +112,9 @@
           <span class="dash-kpi-card__value dash-kpi-card__value--accent" data-dash-rubric-avg>
             {% if k.rubric_average_percent is not none %}{{ "%.1f"|format(k.rubric_average_percent) }}{% else %}—{% endif %}
           </span>
-          <span class="dash-kpi-card__denom">/ 100</span>
+          <span class="dash-kpi-card__denom">%</span>
         </div>
-        <div class="dash-progress" role="progressbar" aria-label="Điểm trung bình Rubric trên thang 100" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ '%.0f'|format(k.rubric_average_percent or 0) }}" data-dash-rubric-bar-wrap>
+        <div class="dash-progress" role="progressbar" aria-label="Độ chính xác trung bình theo phần trăm" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ '%.0f'|format(k.rubric_average_percent or 0) }}" aria-valuetext="{% if k.rubric_average_percent is not none %}{{ '%.1f'|format(k.rubric_average_percent) }}%{% else %}Chưa có dữ liệu{% endif %}" data-dash-rubric-bar-wrap>
           <div class="dash-progress__fill dash-progress__fill--accent" style="width: {{ '%.1f'|format(k.rubric_average_percent or 0) }}%;" data-dash-rubric-bar></div>
         </div>
       </div>
@@ -169,16 +169,16 @@
   </section>
 
   <!-- 3. Activity & Attendance Heatmap -->
+  <div class="dash-activity-layout">
   <section class="card dash-heatmap-card" aria-labelledby="heatmap-heading">
     <div class="dash-section-head">
       <div class="dash-section-head__copy">
         <div class="dash-section-head__title-row">
           <span class="material-symbols-outlined dash-section-head__icon" aria-hidden="true">calendar_month</span>
-          <h2 id="heatmap-heading">Lịch sử Điểm danh &amp; Hoạt động Luyện tập</h2>
-          <span class="accent-pill">Biểu đồ chuyên cần</span>
+          <h2 id="heatmap-heading">Lịch sử hoạt động luyện tập</h2>
         </div>
         <p class="dash-section-head__desc">
-          Cập nhật tự động theo thời gian thực dựa trên bài tập đã nộp và các phiên phỏng vấn thử trên trình duyệt này.
+          Ghi nhận khi bạn mở phiên hoặc nộp bài luyện tập.
         </p>
       </div>
 
@@ -259,6 +259,30 @@
       </div>
     </div>
   </section>
+
+  {% set week_days = hm.days[-7:] %}
+  {% set week_active = week_days | selectattr('count', 'gt', 0) | rejectattr('is_future') | list %}
+  <section class="card dash-week-card" aria-labelledby="week-streak-heading">
+    <div class="dash-week-head">
+      <div>
+        <h2 id="week-streak-heading">Streak tuần này</h2>
+        <p class="dash-week-range" data-dash-week-range>{{ week_days[0].date[8:10] }}/{{ week_days[0].date[5:7] }} – {{ week_days[-1].date[8:10] }}/{{ week_days[-1].date[5:7] }}</p>
+      </div>
+      <span class="material-symbols-outlined dash-week-flame" aria-hidden="true">local_fire_department</span>
+    </div>
+    <p class="dash-week-total"><strong data-dash-week-count>{{ week_active | length }}</strong><span>/ 7 ngày</span></p>
+    <p class="dash-week-caption">Dành một chút thời gian luyện tập mỗi ngày.</p>
+    <ol class="dash-week-days" aria-label="Điểm danh luyện tập từ thứ hai đến chủ nhật" data-dash-week-days>
+      {% for day in week_days %}
+      <li class="dash-week-day{% if day.count > 0 and not day.is_future %} is-active{% endif %}{% if day.is_today %} is-today{% endif %}{% if day.is_future %} is-future{% endif %}" aria-label="{{ ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'][day.weekday_index] }}, {{ day.date }}: {% if day.is_future %}Chưa đến ngày{% elif day.count > 0 %}Đã luyện tập{% else %}Chưa luyện tập{% endif %}"{% if day.is_today %} aria-current="date"{% endif %}>
+        <span class="dash-week-day__label" aria-hidden="true">{{ ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'][day.weekday_index] }}</span>
+        <span class="dash-week-day__mark" aria-hidden="true">{% if day.count > 0 and not day.is_future %}✓{% else %}{{ day.date[8:10] | int }}{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ol>
+    <p class="dash-week-note" data-dash-week-note>{% if week_active | length == 7 %}Trọn tuần luyện tập. Tiếp tục giữ nhịp nhé!{% else %}Mở một phiên hoặc nộp bài để ghi nhận ngày luyện tập.{% endif %}</p>
+  </section>
+  </div>
 
   <!-- 4. Recent Interview Session History -->
   <section class="card session-history dash-history-card" aria-labelledby="dash-history-heading">
@@ -360,5 +384,5 @@
 {% endblock %}
 
 {% block extra_scripts %}
-  <script src="/static/js/dashboard.js?v=20261129-dash1" defer></script>
+  <script src="/static/js/dashboard.js?v=20261129-weekly1" defer></script>
 {% endblock %}

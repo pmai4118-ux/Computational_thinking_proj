@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from source.config import ProviderMode, Settings
@@ -61,7 +62,7 @@ def test_dashboard_empty_state_sidebar_link_and_three_card_layout(tmp_path: Path
         assert page.headers.get("cache-control") == "no-store"
         assert 'href="/dashboard" aria-current="page"' in page.text
         assert "Tổng câu hỏi đã giải" in page.text
-        assert "Điểm trung bình Rubric" in page.text
+        assert "Độ chính xác trung bình" in page.text
         assert "Chuỗi ngày liên tục" in page.text
         # Card 4 (Gamification XP) must be removed
         assert "Gamification" not in page.text
@@ -261,3 +262,51 @@ def test_dashboard_service_keeps_unresolved_distinct_from_zero_and_computes_stre
     assert summary.kpis.current_streak_days == 3
     assert summary.kpis.longest_streak_days == 3
     assert summary.kpis.streak_goal_days == 7
+
+
+@pytest.mark.parametrize("scores, expected", [((6, 0), 50.0), ((3, 6), 62.5), ((0, 0), 0.0)])
+def test_dashboard_accuracy_normalizes_each_answer_before_averaging(
+    tmp_path: Path, scores: tuple[int, int], expected: float,
+) -> None:
+    _, store = _make_app(tmp_path)
+    questions = store.list_approved_questions(
+        role="backend_developer", level="intern_fresher", language="vi",
+    )[:2]
+    now = datetime(2026, 11, 29, 7, 0, tzinfo=UTC)
+    session = Session(
+        id=SessionId("session.dash.mixed-scales"),
+        owner_token_hash="owner-mixed-scales",
+        role="backend_developer", level="intern_fresher", language="vi",
+        state=SessionState.IN_PROGRESS,
+        question_refs=tuple(q.ref for q in questions), current_index=0,
+        created_at=now, updated_at=now,
+        evaluation_timing=EvaluationTiming.AFTER_SESSION,
+    )
+    store.create_session(session)
+    for index, (question, score, maximum) in enumerate(zip(questions, scores, (6, 8))):
+        answer = Answer(
+            id=AnswerId(f"answer.mixed.{index}"), revision=1, session_id=session.id,
+            question_ref=question.ref, rubric_ref=question.rubric_ref,
+            text="Bài trả lời kiểm thử thang điểm.", submitted_at=now,
+            client_submission_id=f"submission.mixed.{index}",
+        )
+        store.save_answer(answer)
+        store.advance_session(session.id, index)
+        store.save_evaluation(EvaluationResult(
+            id=EvaluationId(f"evaluation.mixed.{index}"), version=1,
+            status=EvaluationStatus.COMPLETED,
+            answer_ref=answer.ref, question_ref=question.ref, rubric_ref=question.rubric_ref,
+            criterion_checks=(CriterionCheck(
+                criterion_id=CriterionId(f"criterion.mixed.{index}"),
+                status=CriterionStatus.UNMET if score == 0 else CriterionStatus.MET,
+                score=score,
+                evidence=(Evidence(answer_ref=answer.ref, observation="Bằng chứng kiểm thử."),),
+                explanation="Kết quả tất định dùng để kiểm thử tổng hợp.",
+            ),),
+            total_score=score, maximum_score=maximum, evaluated_at=now,
+        ))
+    summary = DashboardService(
+        content_repo=store, session_repo=store, evaluation_repo=store,
+    ).build(owner_token_hash=session.owner_token_hash, now=now)
+    assert summary.kpis.rubric_average_percent == expected
+    assert summary.kpis.decidable_evaluations_count == 2

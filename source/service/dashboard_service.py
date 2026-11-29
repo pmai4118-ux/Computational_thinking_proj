@@ -253,8 +253,7 @@ class DashboardService:
         answered_last_7_days = 0
         seven_days_ago = today_vn - timedelta(days=6)
 
-        score_numerator = 0
-        score_denominator = 0
+        normalized_score_sum = 0.0
         evaluated_answers_count = 0
         decidable_evaluations_count = 0
         unresolved_evaluations_count = 0
@@ -317,8 +316,8 @@ class DashboardService:
                     evaluated_answers_count += 1
                     session_evaluated_count += 1
                     if latest_eval.total_score is not None and latest_eval.maximum_score:
-                        score_numerator += latest_eval.total_score
-                        score_denominator += latest_eval.maximum_score
+                        # Every answer contributes equally, regardless of its rubric scale.
+                        normalized_score_sum += latest_eval.total_score / latest_eval.maximum_score
                         decidable_evaluations_count += 1
                     else:
                         # Unresolved criteria stay distinct from zero.
@@ -353,8 +352,8 @@ class DashboardService:
                 )
 
         rubric_average: float | None = (
-            round((score_numerator / score_denominator) * 100.0, 1)
-            if score_denominator > 0
+            round(normalized_score_sum / decidable_evaluations_count * 100.0, 1)
+            if decidable_evaluations_count > 0
             else None
         )
 

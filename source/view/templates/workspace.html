@@ -3,9 +3,11 @@
 {% set nav_in_session = true %}
 
 {% block title %}Không gian trả lời — interviewUS{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/workspace.css?v=20261129-python1">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/workspace.css?v=20261129-hint-lock1">{% endblock %}
 
 {% block content %}
+{% set is_practice = session.session_id.startswith('session.practice.') or session.progress.total_questions == 1 %}
+{% set hints_locked = session.evaluation_timing == 'after_session' and not is_practice %}
 <section class="card workspace-card" aria-labelledby="workspace-heading"
          data-workspace
          data-session-id="{{ session.session_id }}"
@@ -103,6 +105,16 @@
           </div>
         {% endif %}
 
+        {% if hints_locked %}
+        <section class="workspace-hints-card workspace-hints-card--locked" aria-labelledby="hints-locked-heading" data-hints-locked>
+          <div class="workspace-hints-card__heading">
+            <span class="material-symbols-outlined workspace-hints-lock" aria-hidden="true">lock</span>
+            <h3 id="hints-locked-heading">Gợi ý tư duy</h3>
+            <span class="workspace-hints-status">Đã khóa</span>
+          </div>
+          <p>Gợi ý được tắt trong chế độ mô phỏng thực tế. Bạn có thể dùng gợi ý khi luyện có hướng dẫn hoặc luyện từng câu.</p>
+        </section>
+        {% else %}
         <details class="workspace-hints-card">
           <summary><span class="material-symbols-outlined" aria-hidden="true">tips_and_updates</span> Gợi ý tư duy</summary>
           <p class="form-hint">Gợi ý tham khảo đã biên soạn. Hãy tự trình bày giả định, phương án và cách kiểm tra.</p>
@@ -111,6 +123,7 @@
             <p id="hint-content-{{ hint_level }}" class="workspace-hint-content" role="status" hidden></p>
           {% endfor %}
         </details>
+        {% endif %}
 
         <div class="workspace-question__footer">
           <div>
@@ -296,6 +309,6 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="/static/js/workspace.js?v=20261129-python1" defer></script>
-<script src="/static/js/workspace_hints.js?v=20261129-python1" defer></script>
+<script src="/static/js/workspace.js?v=20261129-hint-lock1" defer></script>
+<script src="/static/js/workspace_hints.js?v=20261129-hint-lock1" defer></script>
 {% endblock %}

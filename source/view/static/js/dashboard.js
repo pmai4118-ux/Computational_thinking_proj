@@ -126,7 +126,10 @@
 
     if (rAvg) rAvg.textContent = hasAvg ? avgVal.toFixed(1) : "—";
     if (rBar) rBar.style.width = `${avgVal.toFixed(1)}%`;
-    if (rBarWrap) rBarWrap.setAttribute("aria-valuenow", String(Math.round(avgVal)));
+    if (rBarWrap) {
+      rBarWrap.setAttribute("aria-valuenow", String(Math.round(avgVal)));
+      rBarWrap.setAttribute("aria-valuetext", hasAvg ? `${avgVal.toFixed(1)}%` : "Chưa có dữ liệu");
+    }
     if (rBand) {
       rBand.textContent = kpis.rubric_band_label;
       rBand.classList.toggle("is-empty", !hasAvg);
@@ -168,6 +171,44 @@
     const footerLongest = $("[data-dash-footer-longest]");
     if (footerCurrent) footerCurrent.textContent = `${kpis.current_streak_days} ngày liên tục`;
     if (footerLongest) footerLongest.textContent = `${kpis.longest_streak_days} ngày`;
+  }
+
+  function renderWeeklyStreak(heatmap) {
+    const host = $("[data-dash-week-days]");
+    if (!host) return;
+    // The API calendar is Monday-aligned and ends on this week's Sunday (Vietnam time).
+    const days = Array.isArray(heatmap.days) ? heatmap.days.slice(-7) : [];
+    const labels = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+    const fragment = document.createDocumentFragment();
+    for (const day of days) {
+      const active = day.count > 0 && !day.is_future;
+      const item = el("li", "dash-week-day");
+      item.classList.toggle("is-active", active);
+      item.classList.toggle("is-today", day.is_today);
+      item.classList.toggle("is-future", day.is_future);
+      const status = day.is_future ? "Chưa đến ngày" : active ? "Đã luyện tập" : "Chưa luyện tập";
+      item.setAttribute("aria-label", `${formatDateVi(day.date, day.weekday_index)}: ${status}`);
+      if (day.is_today) item.setAttribute("aria-current", "date");
+      const label = el("span", "dash-week-day__label", labels[day.weekday_index]);
+      const mark = el("span", "dash-week-day__mark", active ? "✓" : Number(day.date.slice(8, 10)));
+      label.setAttribute("aria-hidden", "true");
+      mark.setAttribute("aria-hidden", "true");
+      item.append(label, mark);
+      fragment.append(item);
+    }
+    host.replaceChildren(fragment);
+    const count = days.filter((day) => day.count > 0 && !day.is_future).length;
+    const total = $("[data-dash-week-count]");
+    if (total) total.textContent = String(count);
+    const range = $("[data-dash-week-range]");
+    if (range && days.length) {
+      const shortDate = (day) => `${day.date.slice(8, 10)}/${day.date.slice(5, 7)}`;
+      range.textContent = `${shortDate(days[0])} – ${shortDate(days[days.length - 1])}`;
+    }
+    const note = $("[data-dash-week-note]");
+    if (note) note.textContent = count === 7
+      ? "Trọn tuần luyện tập. Tiếp tục giữ nhịp nhé!"
+      : "Mở một phiên hoặc nộp bài để ghi nhận ngày luyện tập.";
   }
 
   function renderHeatmap(heatmap) {
@@ -378,6 +419,7 @@
     renderHero(data);
     renderKpis(data.kpis);
     renderHeatmap(data.heatmap);
+    renderWeeklyStreak(data.heatmap);
     renderSessions(data);
     scheduleNextPoll();
   }

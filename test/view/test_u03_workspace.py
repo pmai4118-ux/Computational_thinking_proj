@@ -12,6 +12,25 @@ from source.Model.ids import AnswerId
 ROOT_DIR = Path(__file__).resolve().parents[2]
 
 
+def test_workspace_locks_hints_only_for_mock_interviews(ui_client: TestClient) -> None:
+    for timing, locked in (("after_session", True), ("per_question", False)):
+        created = ui_client.post("/api/sessions", json={"evaluation_timing": timing})
+        assert created.status_code == 201
+        page = ui_client.get(f"/sessions/{created.json()['session_id']}")
+        assert page.status_code == 200
+        assert ('data-hints-locked' in page.text) is locked
+        assert ('class="btn btn--secondary js-load-hint"' in page.text) is not locked
+
+    # Single-question practice is guided even though its evaluation happens at the end.
+    question_id = ui_client.get("/api/questions").json()["questions"][0]["id"]
+    practice = ui_client.post(f"/api/questions/{question_id}/practice")
+    assert practice.status_code == 200
+    page = ui_client.get(f"/sessions/{practice.json()['session_id']}")
+    assert page.status_code == 200
+    assert 'data-hints-locked' not in page.text
+    assert 'class="btn btn--secondary js-load-hint"' in page.text
+
+
 def test_u03_shows_question_constraints_progress_and_labeled_answer_form(
     ui_client: TestClient,
     ui_session: dict[str, object],

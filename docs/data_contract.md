@@ -307,3 +307,23 @@ availability flags in recommendation/report DTOs remain for compatibility and
 are always false. The former creation endpoint returns 410 FEATURE_RETIRED
 after ownership validation. No data migration or deletion of historic sessions,
 answers, evaluations, or learning-catalog practices is performed.
+
+## Dashboard accuracy and weekly attendance — 29/11/2026
+
+`GET /api/dashboard` keeps `kpis.rubric_average_percent` for compatibility;
+the UI labels it “Độ chính xác trung bình” and displays a percentage. Compute
+`mean(total_score / maximum_score) * 100` across completed, decidable latest
+answer revisions, rounded once to one decimal place. Every answer contributes
+equally even when rubric maxima differ (for example, 6 and 8). A real zero is
+included; pending, failed and insufficient-evidence results are excluded. No
+decidable results means null, displayed as “— %”, never a synthetic zero.
+
+The weekly attendance strip uses the last seven `heatmap.days` (Monday through
+Sunday in Vietnam time). A non-future day is active when `count > 0`, meaning
+the owner opened a session or submitted an answer. Opening the website alone
+does not count. The 52-week/90-day display toggle does not change this week.
+
+The workspace hides hint controls and displays a lock for multi-question
+`after_session` mock interviews. `per_question` guided sessions and single-question
+practice keep hints available. This is a presentation rule for the session mode;
+the public question-bank hint endpoints remain available for self-study.

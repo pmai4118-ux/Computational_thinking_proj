@@ -39,14 +39,19 @@
 }
 .app-page-meta__note { color: var(--color-text-muted); }
 .page-shell .app-page-header {
+  position: relative;
   min-width: 0;
   margin: 0;
   padding: var(--page-header-padding);
   gap: var(--space-5);
   border: 1px solid var(--color-border);
+  border-top: 2px solid var(--color-primary);
   border-radius: var(--radius-xl);
   background: var(--color-surface);
   box-shadow: var(--shadow-card);
+}
+.page-shell .app-page-header::before {
+  content: none;
 }
 .app-page-header__copy, .app-page-header .app-page-header__copy {
   display: flex;

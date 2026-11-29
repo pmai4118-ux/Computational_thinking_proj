@@ -3,7 +3,7 @@
 
 {% block title %}Phòng phỏng vấn ảo — Thiết lập phiên — interviewUS{% endblock %}
 {% block extra_head %}
-  <link rel="stylesheet" href="/static/css/interview_hub.css?v=20261128-ux2">
+  <link rel="stylesheet" href="/static/css/interview_hub.css?v=20261129-simple1">
 {% endblock %}
 
 {% block content %}
@@ -12,22 +12,14 @@
     <!-- Compact Hero Header -->
     <section class="hub-hero app-page-header" aria-labelledby="setup-heading">
       <div class="hub-hero__copy app-page-header__copy">
-        {{ page_meta('setup') }}
         {% if is_diagnostic %}
           <h1 id="setup-heading" class="hub-hero__title">Kiểm tra năng lực đầu vào (4 câu)</h1>
           <p class="hub-hero__subtitle">
-            Đánh giá 4 trụ cột Python Backend (Ngữ nghĩa, Nhất quán dữ liệu, Thuật toán, Code Review) để cập nhật Hồ sơ năng lực và gợi ý Lộ trình học cá nhân hóa.
+            4 câu Python Backend để cập nhật hồ sơ năng lực.
           </p>
         {% else %}
           <h1 id="setup-heading" class="hub-hero__title">Phòng phỏng vấn ảo</h1>
-          <p class="hub-hero__subtitle">
-            Luyện phản biện kỹ thuật 1-on-1 — Tự luận &amp; đối chiếu rubric trên trích dẫn nguyên văn
-          </p>
         {% endif %}
-      </div>
-      <div class="hub-status-pill" role="status">
-        <span class="hub-status-pill__dot" aria-hidden="true"></span>
-        <span>Phản hồi tạo sau khi gửi bài</span>
       </div>
     </section>
 
@@ -39,8 +31,7 @@
       <!-- Mode Selection Cards -->
       <section class="hub-section" aria-labelledby="step-mode-heading">
         <div class="hub-section__header">
-          <h2 id="step-mode-heading" class="hub-section__heading">Chọn chế độ đánh giá</h2>
-          <span class="form-hint">Chọn thời điểm AI đối chiếu rubric cho bài làm của bạn</span>
+          <h2 id="step-mode-heading" class="hub-section__heading">Chọn chế độ</h2>
         </div>
 
         <div class="hub-mode-grid" id="mode-selector-group" role="group" aria-label="Chế độ đánh giá phiên phỏng vấn">
@@ -57,27 +48,14 @@
                 </span>
                 <div>
                   <h3 class="hub-mode-card__title">Mô phỏng thực tế</h3>
-                  <p class="hub-mode-card__desc">Trả lời trọn bộ 4 câu rồi chấm cuối phiên · Không gợi ý</p>
+                  <p class="hub-mode-card__desc">Chấm cuối phiên · Không có gợi ý</p>
                 </div>
               </div>
               <div class="hub-mode-card__top-right">
-                <span class="hub-recommended-pill">Khuyên dùng</span>
                 <span class="hub-mode-radio" aria-hidden="true">
                   <span class="material-symbols-outlined">check</span>
                 </span>
               </div>
-            </div>
-            <div class="hub-mode-card__meter">
-              <span class="hub-mode-card__meter-label">Thời điểm chấm</span>
-              <span class="hub-mode-card__meter-value">
-                <span class="hub-meter-bars" aria-hidden="true">
-                  <span class="hub-meter-bar hub-meter-bar--filled"></span>
-                  <span class="hub-meter-bar hub-meter-bar--filled"></span>
-                  <span class="hub-meter-bar hub-meter-bar--filled"></span>
-                  <span class="hub-meter-bar hub-meter-bar--filled"></span>
-                </span>
-                <span>Phản hồi cuối phiên</span>
-              </span>
             </div>
           </button>
 
@@ -94,7 +72,7 @@
                 </span>
                 <div>
                   <h3 class="hub-mode-card__title">Luyện có hướng dẫn</h3>
-                  <p class="hub-mode-card__desc">Nhận phản hồi ngay sau từng câu · Chưa có gợi ý trước khi nộp</p>
+                  <p class="hub-mode-card__desc">Phản hồi từng câu · Có gợi ý</p>
                 </div>
               </div>
               <div class="hub-mode-card__top-right">
@@ -102,18 +80,6 @@
                   <span class="material-symbols-outlined">check</span>
                 </span>
               </div>
-            </div>
-            <div class="hub-mode-card__meter">
-              <span class="hub-mode-card__meter-label">Thời điểm chấm</span>
-              <span class="hub-mode-card__meter-value">
-                <span class="hub-meter-bars" aria-hidden="true">
-                  <span class="hub-meter-bar hub-meter-bar--soft"></span>
-                  <span class="hub-meter-bar hub-meter-bar--soft"></span>
-                  <span class="hub-meter-bar"></span>
-                  <span class="hub-meter-bar"></span>
-                </span>
-                <span>Phản hồi từng câu</span>
-              </span>
             </div>
           </button>
         </div>
@@ -126,15 +92,13 @@
       <section class="hub-panel hub-launchpad" aria-labelledby="launchpad-config-heading">
         <div class="hub-panel__header">
           <div>
-            <h2 id="launchpad-config-heading" class="hub-section__heading">Thông tin phiên &amp; Mục tiêu</h2>
-            <p class="hub-section__sub">Ngân hàng câu hỏi tự luận đã kiểm duyệt · 4 câu cố định · 25–35 phút ước tính</p>
+            <h2 id="launchpad-config-heading" class="hub-section__heading">Thông tin phiên</h2>
           </div>
           <div class="hub-panel__meta-actions">
             <span class="hub-duration-chip">
               <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
               <span>4 câu · 25–35 phút ước tính</span>
             </span>
-            <a class="btn btn--ghost" href="/learning-path">Xem lộ trình Python &amp; Java</a>
           </div>
         </div>
 
@@ -144,7 +108,7 @@
             <div class="hub-scope-box__head">
               <span class="hub-field-label">
                 <span class="material-symbols-outlined" aria-hidden="true">layers</span>
-                <span>4 nhóm câu hỏi trong phiên</span>
+                <span>Nội dung phiên</span>
               </span>
             </div>
             <div class="hub-blueprint-tags" aria-label="Các nhóm câu hỏi trong phiên">
@@ -153,9 +117,6 @@
               <span class="hub-blueprint-tag">Giải thích thuật toán</span>
               <span class="hub-blueprint-tag">Đánh giá mã nguồn</span>
             </div>
-            <p class="hub-scope-note">
-              Không khóa đếm ngược cứng · Không thu thập họ tên, email hay hồ sơ CV.
-            </p>
           </div>
 
           <!-- Inline Role / Level / Language Selects -->
@@ -220,9 +181,9 @@
           <div class="hub-launchpad__footer-left">
             <a class="btn btn--secondary" href="/interview">
               <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-              <span>Quay lại Phỏng vấn ảo</span>
+              <span>Quay lại</span>
             </a>
-            <span class="form-hint" id="selected-mode-hint">Đang chọn: Mô phỏng thực tế (chấm sau khi kết thúc phiên)</span>
+            <span class="sr-only" id="selected-mode-hint" aria-live="polite">Đang chọn: Mô phỏng thực tế</span>
           </div>
           <button type="submit" id="start-session-btn" class="btn btn--primary hub-cta">
             <span data-cta-label>Xác nhận bắt đầu phỏng vấn</span>

@@ -1370,6 +1370,16 @@ h3 {
 }
 
 /* Tablet & Mobile Shell (Single Deduplicated Drawer Media Query) */
+@media (max-width: 80rem) {
+  .site-header .site-nav {
+    display: none;
+  }
+
+  .site-header__inner {
+    flex-wrap: wrap;
+  }
+}
+
 @media (max-width: 63.99rem) {
   .site-header {
     padding: 0.5rem var(--space-3) 0.25rem;
@@ -1432,6 +1442,9 @@ h3 {
 /* Narrow Layout (<= 768px / 390px / 320px mobile / 200% browser zoom) */
 @media (max-width: 48rem) {
   .site-header__right {
+    max-width: 100%;
+    min-width: 0;
+    flex-shrink: 1;
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 0.375rem;
