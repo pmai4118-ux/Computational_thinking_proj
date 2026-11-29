@@ -1,18 +1,27 @@
 {% extends "base.html" %}
 {% set nav_active = "learning_path" %}
-{% block title %}Lộ trình cá nhân hóa Java Backend — interviewUS{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/learning_path.css?v=20261128-ux2">{% endblock %}
+{% block title %}Lộ trình cá nhân hóa — interviewUS{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="/static/css/learning_path.css?v=20261129-roadmap2">
+<link rel="stylesheet" href="/static/css/learning_effects.css?v=20261129-roadmap2">
+{% endblock %}
 {% block content %}
 <header class="roadmap-page-header">
+  <div class="roadmap-page-header__copy">
   <div class="roadmap-meta">
     <span class="accent-pill">
       <span class="material-symbols-outlined" aria-hidden="true" style="font-size: 15px;">route</span>
-      <span>Java Backend · Học theo chặng</span>
+      <span id="roadmap-language-caption">Java Backend · Học theo chặng</span>
     </span>
     <span class="roadmap-meta__note">Tài liệu chính thức &amp; thực hành có nguồn</span>
   </div>
-  <h1 class="roadmap-page-title">Lộ trình cá nhân hóa Java Backend</h1>
+  <h1 class="roadmap-page-title">Lộ trình cá nhân hóa</h1>
   <p class="roadmap-page-subtitle">5 chặng học từ nền tảng đến vận hành, sắp xếp theo bài tiên quyết và quỹ giờ hàng tuần của bạn.</p>
+  </div>
+  <div class="roadmap-language-switch" role="group" aria-label="Chọn ngôn ngữ lộ trình">
+    <button type="button" data-roadmap-language="python" aria-pressed="false"><img src="/static/img/python-mark.svg" alt="" width="26" height="26"><span>Python</span><span class="roadmap-language-switch__check material-symbols-outlined" aria-hidden="true">check_circle</span></button>
+    <button type="button" data-roadmap-language="java" aria-pressed="true"><img src="/static/img/java-mark.svg" alt="" width="26" height="26"><span>Java</span><span class="roadmap-language-switch__check material-symbols-outlined" aria-hidden="true">check_circle</span></button>
+  </div>
 </header>
 
 <p id="learning-loading" class="card" role="status">Đang chuẩn bị không gian học tập…</p>
@@ -20,6 +29,18 @@
 <button id="learning-reload" class="btn btn--secondary" type="button" hidden>Tải lại học liệu</button>
 
 <section id="learning-activity" aria-label="Trạng thái tải lộ trình" hidden></section>
+<p id="learning-completion-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+<section id="python-roadmap-preview" class="roadmap-language-preview card" aria-labelledby="python-preview-heading" hidden>
+  <div class="roadmap-language-preview__copy">
+    <span class="accent-pill">Python Backend</span>
+    <h2 id="python-preview-heading">Lộ trình Python đang được chuẩn bị</h2>
+    <p>Bạn có thể chọn Java để tiếp tục học trong lúc chờ nội dung Python.</p>
+  </div>
+  <div class="roadmap-plan-entry__actions">
+    <span class="roadmap-language-mark" aria-hidden="true"><img src="/static/img/python-mark.svg" alt="" width="44" height="44"></span>
+    <button class="btn btn--primary" type="button" disabled>Thiết lập lộ trình</button>
+  </div>
+</section>
 <div id="learning-content" hidden>
   <!-- Baseline Skill Assessment Banner (Kiểm tra đầu vào) -->
   <section class="baseline-banner card" aria-labelledby="baseline-heading">
@@ -29,7 +50,7 @@
         <span class="stitch-eyebrow">Kiểm tra đầu vào</span>
         <span class="accent-pill" id="baseline-status-pill">Chưa làm kiểm tra đầu vào</span>
       </div>
-      <h2 id="baseline-heading">Kiểm tra kiến thức nền tảng Backend Java</h2>
+      <h2 id="baseline-heading">Kiểm tra kiến thức nền tảng Backend</h2>
       <p id="baseline-summary-copy">
         Thực hiện phiên phỏng vấn ảo 4 câu để đối chiếu rubric và ghi nhận điểm cần củng cố (chưa có đánh giá Java chuyên biệt).
       </p>
@@ -47,7 +68,7 @@
   <div class="roadmap-layout">
     <aside class="phase-sidebar card" aria-labelledby="phase-heading">
       <div class="phase-intro">
-        <span class="stitch-eyebrow">Lộ trình Backend Java</span>
+        <span class="stitch-eyebrow" id="phase-language-label">Lộ trình Backend Java</span>
         <h2 id="phase-heading">Chọn chặng học</h2>
         <p>5 chặng · Nền tảng vững, từng bước tiến xa.</p>
       </div>
@@ -105,12 +126,15 @@
               <span class="plan-status-tag is-unconfigured" id="plan-config-tag">Chưa thiết lập</span>
             </div>
             <div class="roadmap-chips">
-              <span class="pill">{{ icon('book') }} Java Backend Developer</span>
+              <span class="pill" id="roadmap-role-label">{{ icon('book') }} Java Backend Developer</span>
               <span class="pill" id="budget-chip">{{ icon('clock') }} 8 giờ/tuần · 12 tuần</span>
               <span class="learning-note" id="catalog-count"></span>
             </div>
           </div>
-          <button class="btn btn--primary roadmap-plan-entry__btn" id="open-learning-settings" type="button">{{ icon('settings') }} Thiết lập lộ trình</button>
+          <div class="roadmap-plan-entry__actions">
+            <span class="roadmap-language-mark" aria-hidden="true"><img id="roadmap-language-logo" src="/static/img/java-mark.svg" alt="" width="44" height="44"></span>
+            <button class="btn btn--primary roadmap-plan-entry__btn" id="open-learning-settings" type="button">{{ icon('settings') }} Thiết lập lộ trình</button>
+          </div>
         </section>
         <div id="lesson-list"></div>
       </div>
@@ -184,11 +208,11 @@
           <div class="settings-track-chips" role="group" aria-labelledby="settings-track-label">
             <button type="button" class="settings-track-chip" data-track-chip="foundation" aria-pressed="false">
               <span class="material-symbols-outlined" aria-hidden="true" style="font-size: 16px;">school</span>
-              <span>Nền tảng Java &amp; SQL</span>
+              <span id="foundation-track-label">Nền tảng Java &amp; SQL</span>
             </button>
             <button type="button" class="settings-track-chip is-selected" data-track-chip="backend" aria-pressed="true">
               <span class="material-symbols-outlined" aria-hidden="true" style="font-size: 16px;">terminal</span>
-              <span>Java Backend Intern / Fresher</span>
+              <span id="backend-track-label">Java Backend Intern / Fresher</span>
             </button>
             <button type="button" class="settings-track-chip" data-track-chip="advanced" aria-pressed="false">
               <span class="material-symbols-outlined" aria-hidden="true" style="font-size: 16px;">layers</span>
@@ -408,4 +432,7 @@
   </footer>
 </dialog>
 {% endblock %}
-{% block extra_scripts %}<script src="/static/js/learning_path.js?v=20261128-ux2" defer></script>{% endblock %}
+{% block extra_scripts %}
+<script src="/static/js/learning_celebration.js?v=20261129-roadmap2" defer></script>
+<script src="/static/js/learning_path.js?v=20261129-roadmap2" defer></script>
+{% endblock %}

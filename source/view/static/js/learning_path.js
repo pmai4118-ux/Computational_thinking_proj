@@ -4,6 +4,7 @@
   const $ = (id) => document.getElementById(id);
   const settings = $('learning-settings');
   const reader = $('lesson-dialog');
+  const roadmapLanguage = new URLSearchParams(location.search).get('language') === 'python' ? 'python' : 'java';
   const catalogActivity = window.InterviewActivity?.mount('learning-activity', $('learning-loading'));
   const planActivity = window.InterviewActivity?.mount('plan-activity');
   let planGeneration = 0;
@@ -213,8 +214,43 @@
       const trigger=node('button',lesson.title,'lesson-trigger');trigger.type='button';trigger.addEventListener('click',()=>openLesson(lesson.id));
       card.append(meta,node('h3',null),node('p',`${lesson.units.length} bài học nhỏ · ${lesson.practices.length} bài thực hành có nguồn`,'lesson-description'));card.querySelector('h3').append(trigger);
       if(needs.length)card.append(node('p',`Nên học trước: ${needs.join(', ')}`,'lesson-prerequisite'));
-      const footer=node('div',null,'lesson-card-footer');footer.append(node('small',`${lesson.estimated_minutes} phút ước tính`));
-      const action=node('button',done?'Xem lại bài học →':'Mở bài học →',current?.id===lesson.id?'btn btn--primary':'lesson-open');action.type='button';action.addEventListener('click',()=>openLesson(lesson.id));footer.append(action);card.append(footer);
+      const checkIds = lessonCheckIds(lesson);
+      const checkedCount = checkIds.filter(checkId => itemChecks.has(checkId)).length;
+      const percent = done ? 100 : checkIds.length ? Math.round(checkedCount / checkIds.length * 100) : 0;
+      const progressBlock = node('div', null, 'lesson-progress');
+      const progressCopy = node('div', null, 'lesson-progress__copy');
+      progressCopy.append(node('span', 'Đã hoàn thành'), node('strong', `${percent}%`, 'lesson-progress__value'));
+      const meter = node('progress', null, 'lesson-progress__meter');
+      meter.max = 100;
+      meter.value = percent;
+      meter.setAttribute('aria-label', `Tiến độ tự đánh dấu ${lesson.id}: ${percent}%`);
+      progressBlock.title = 'Theo bài đọc và thực hành bạn tự đánh dấu; không phải đánh giá năng lực.';
+      progressBlock.append(progressCopy, meter);
+      card.append(progressBlock);
+
+      const footer = node('div', null, 'lesson-card-footer');
+      const duration = node('span', null, 'lesson-duration-tag');
+      duration.append(glyph('schedule'), node('span', `${lesson.estimated_minutes} phút ước tính`));
+      const actions = node('div', null, 'lesson-card-actions');
+      const action=node('button',done?'Xem lại bài học →':'Mở bài học →',current?.id===lesson.id?'btn btn--primary':'lesson-open');action.type='button';action.addEventListener('click',()=>openLesson(lesson.id));
+      const completeButton = node('button', null, `btn btn--secondary lesson-complete-toggle${done ? ' is-checked' : ''}`);
+      completeButton.type = 'button';
+      completeButton.setAttribute('aria-pressed', String(done));
+      completeButton.setAttribute('aria-label', `Đánh dấu đã học: ${lesson.title}`);
+      completeButton.title = done ? 'Bỏ đánh dấu toàn bộ lesson' : 'Đánh dấu toàn bộ bài đọc và thực hành đã học';
+      completeButton.append(glyph(done ? 'check_circle' : 'radio_button_unchecked'), node('span', done ? 'Đã học' : 'Đánh dấu đã học'));
+      completeButton.addEventListener('click', () => {
+        const next = !completed.has(lesson.id);
+        setLessonCompleted(lesson.id, next);
+        refreshCompletion();
+        const anchor = $(`lesson-${lesson.id}`)?.querySelector('.lesson-complete-toggle');
+        anchor?.focus();
+        if (next) celebrateCompletion(lesson.id, anchor);
+        else window.LearningCelebration?.hide();
+      });
+      actions.append(action, completeButton);
+      footer.append(duration, actions);
+      card.append(footer);
       row.append(bubble,card);$('lesson-list').append(row);
     }
     filterLessons(); progress();
@@ -234,10 +270,56 @@
     return span;
   }
 
+  function lessonCheckIds(lesson) {
+    const readings = lesson.units.flatMap((unit, unitIndex) => unit.reading_ids.map(rid =>
+      `${lesson.id}:u:${unit.id || unitIndex}:${resources.get(rid).id || rid}`
+    ));
+    return [...readings, ...lesson.practices.map((_, index) => `${lesson.id}:p:${index}`)];
+  }
+
+  function celebrateCompletion(id, anchor) {
+    const lesson = lessons.get(id);
+    const checkIds = lessonCheckIds(lesson);
+    const count = checkIds.filter(checkId => itemChecks.has(checkId)).length;
+    $('learning-completion-announcement').textContent = completed.has(id)
+      ? `Đã tự đánh dấu hoàn thành ${lesson.title}.`
+      : `${lesson.title}: ${count}/${checkIds.length} mục đã tự đánh dấu.`;
+    window.LearningCelebration?.show({
+      whole: completed.has(id),
+      anchor,
+    });
+  }
+
+  function setLessonCompleted(id, done) {
+    if (done) completed.add(id);
+    else completed.delete(id);
+    for (const checkId of lessonCheckIds(lessons.get(id))) {
+      if (done) itemChecks.add(checkId);
+      else itemChecks.delete(checkId);
+    }
+    writeStorage(key(), [...completed]);
+    writeStorage(itemChecksKey(), [...itemChecks]);
+  }
+
+  function refreshCompletion() {
+    invalidate();
+    renderNodes();
+    renderPhases();
+    renderTodaySchedule();
+    if (selectedLesson) $('lesson-complete').checked = completed.has(selectedLesson);
+    reader.querySelectorAll('[data-check-id]').forEach(button => {
+      const checked = itemChecks.has(button.dataset.checkId);
+      button.classList.toggle('is-checked', checked);
+      button.setAttribute('aria-pressed', String(checked));
+      button.title = checked ? 'Đã tự đánh dấu hoàn thành mục này' : 'Đánh dấu đã xem mục này';
+    });
+  }
+
   function createCheckButton(checkId, label) {
     const checked = itemChecks.has(checkId);
     const btn = node('button', null, `stitch-check-btn${checked ? ' is-checked' : ''}`);
     btn.type = 'button';
+    btn.dataset.checkId = checkId;
     btn.setAttribute('aria-pressed', String(checked));
     btn.setAttribute('aria-label', label);
     btn.title = checked ? 'Đã tự đánh dấu hoàn thành mục này' : 'Đánh dấu đã xem mục này';
@@ -246,10 +328,15 @@
       const next = !itemChecks.has(checkId);
       if (next) itemChecks.add(checkId);
       else itemChecks.delete(checkId);
+      const lesson = lessons.get(selectedLesson);
+      const checkIds = lessonCheckIds(lesson);
+      if (checkIds.length && checkIds.every(id => itemChecks.has(id))) completed.add(lesson.id);
+      else completed.delete(lesson.id);
+      writeStorage(key(), [...completed]);
       writeStorage(itemChecksKey(), [...itemChecks]);
-      btn.classList.toggle('is-checked', next);
-      btn.setAttribute('aria-pressed', String(next));
-      btn.title = next ? 'Đã tự đánh dấu hoàn thành mục này' : 'Đánh dấu đã xem mục này';
+      refreshCompletion();
+      if (next) celebrateCompletion(lesson.id, btn);
+      else window.LearningCelebration?.hide();
     });
     return btn;
   }
@@ -612,7 +699,13 @@
   reader.addEventListener('cancel',event=>{event.preventDefault();closeReader();});
   reader.addEventListener('close',()=>{history.replaceState(null,'',location.pathname+location.search);const trigger=$(`lesson-${selectedLesson}`)?.querySelector('.lesson-trigger');if(trigger&&!trigger.closest('[hidden]'))trigger.focus();});
   $('next-lesson').addEventListener('click',()=>{const index=catalog.lessons.findIndex(x=>x.id===selectedLesson);if(index>=0&&index<catalog.lessons.length-1)openLesson(catalog.lessons[index+1].id);});
-  $('lesson-complete').addEventListener('change',()=>{if($('lesson-complete').checked)completed.add(selectedLesson);else completed.delete(selectedLesson);writeStorage(key(),[...completed]);invalidate();renderNodes();renderPhases();renderTodaySchedule();});
+  $('lesson-complete').addEventListener('change', () => {
+    const next = $('lesson-complete').checked;
+    setLessonCompleted(selectedLesson, next);
+    refreshCompletion();
+    if (next) celebrateCompletion(selectedLesson, $('lesson-complete'));
+    else window.LearningCelebration?.hide();
+  });
   $('learning-form').addEventListener('change',event=>{if(event.target.id!=='learning-confirm')$('learning-confirm').checked=false;syncSettingsUI();});
   $('learning-form').addEventListener('input',()=>syncSettingsUI());
   document.querySelectorAll('[data-track-chip]').forEach(button=>button.addEventListener('click',()=>{$('learning-track').value=button.dataset.trackChip;$('learning-confirm').checked=false;syncSettingsUI();}));
@@ -625,13 +718,20 @@
     planActivity?.start({kind:'loading',title:'Đang sắp xếp kế hoạch học',description:'Giữ thứ tự tiên quyết và phân bổ các bài theo quỹ thời gian bạn vừa xác nhận.'});
     const request={track:$('learning-track').value,mode:$('learning-mode').value,hours_per_week:Number($('learning-hours').value),weeks:Number($('learning-weeks').value),completed_lesson_ids:[...$('completed-lessons').querySelectorAll('input:checked')].map(x=>x.value),target_lesson_ids:[...$('target-lessons').querySelectorAll('input:checked')].map(x=>x.value),use_profile:$('learning-profile').checked,confirm_goal:$('learning-confirm').checked};
     $('create-plan').disabled=true;$('create-plan').setAttribute('aria-busy','true');$('settings-error').hidden=true;
-    try{const plan=await api.createLearningPlan(request);if(generation!==planGeneration)return;completed=new Set(request.completed_lesson_ids);writeStorage(key(),[...completed]);writeStorage(planKey(),{request,form:formState(),plan});renderPlan(plan);settings.close();}
+    try{const plan=await api.createLearningPlan(request);if(generation!==planGeneration)return;const nextCompleted=new Set(request.completed_lesson_ids);for(const lesson of catalog.lessons){if(completed.has(lesson.id)!==nextCompleted.has(lesson.id))setLessonCompleted(lesson.id,nextCompleted.has(lesson.id));}writeStorage(planKey(),{request,form:formState(),plan});renderPlan(plan);settings.close();}
     catch(error){if(generation!==planGeneration)return;$('settings-error').textContent=error.message||'Chưa tạo được kế hoạch. Các lựa chọn vẫn được giữ, hãy thử lại.';$('settings-error').hidden=false;}
     finally{if(generation===planGeneration){planActivity?.stop();$('create-plan').disabled=false;$('create-plan').removeAttribute('aria-busy');}}
   });
   $('lesson-search').addEventListener('input',()=>{if(catalog)filterLessons();});
   $('download-plan').addEventListener('click',()=>{if(!lastPlan)return;const url=URL.createObjectURL(new Blob([JSON.stringify(lastPlan,null,2)],{type:'application/json;charset=utf-8'}));const a=node('a');a.href=url;a.download='java-backend-learning-plan.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
   async function load(){
+    // Python's learning content is owned by a separate task. Keep its preview
+    // explicit rather than displaying Java lessons under a Python label.
+    if (roadmapLanguage === 'python') {
+      $('learning-loading').hidden = true;
+      $('python-roadmap-preview').hidden = false;
+      return;
+    }
     catalogActivity?.start({kind:'loading',title:'Đang mở không gian học tập',description:'Chuẩn bị các chặng, bài đọc và bài thực hành có nguồn cho bạn.'});
     $('learning-loading').hidden=false;$('learning-reload').hidden=true;$('learning-error').hidden=true;
     try{
@@ -643,6 +743,8 @@
       renderProfileBanner(profile);
       const saved=readStorage(key(),[]);completed=new Set(Array.isArray(saved)?saved.filter(id=>lessons.has(id)):[]);
       const savedChecks=readStorage(itemChecksKey(),[]);itemChecks=new Set(Array.isArray(savedChecks)?savedChecks.filter(x=>typeof x==='string'):[]);
+      // Older saved lessons only recorded completion at the lesson level.
+      for (const id of completed) for (const checkId of lessonCheckIds(lessons.get(id))) itemChecks.add(checkId);
       activePhase=catalog.lessons[0].phase;
       $('catalog-count').textContent=`${catalog.lessons.length} lessons · ${catalog.lessons.reduce((n,l)=>n+l.units.length,0)} bài học nhỏ · ${catalog.lessons.reduce((n,l)=>n+l.practices.length,0)} thực hành`;
       renderChecks();const stored=readStorage(planKey(),null);
@@ -654,6 +756,18 @@
     }catch(error){$('learning-error').textContent=error.message||'Chưa tải được học liệu. Hãy thử lại.';$('learning-error').hidden=false;$('learning-reload').hidden=false;}
     finally{catalogActivity?.stop();$('learning-loading').hidden=true;}
   }
+  document.documentElement.dataset.learningLanguage = roadmapLanguage;
+  $('roadmap-language-caption').textContent = `${roadmapLanguage === 'python' ? 'Python' : 'Java'} Backend · Học theo chặng`;
+  document.querySelectorAll('button[data-roadmap-language]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.roadmapLanguage === roadmapLanguage));
+    button.addEventListener('click', () => {
+      if (button.dataset.roadmapLanguage === roadmapLanguage) return;
+      const target = new URL(location.href);
+      target.searchParams.set('language', button.dataset.roadmapLanguage);
+      target.hash = '';
+      location.assign(target.href);
+    });
+  });
   enhanceSettingsSelects();
   $('learning-reload').addEventListener('click',load);load();
 })();

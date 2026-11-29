@@ -840,6 +840,7 @@ html[data-theme="dark"] .is-complete .lesson-node {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
   border-top: 1px solid var(--color-border, #DFE3DC);
   margin-top: 14px;
   padding-top: 12px;
@@ -855,6 +856,106 @@ html[data-theme="dark"] .is-complete .lesson-node {
   font-size: 0.875rem;
   padding: 0.5rem 1rem;
   border-radius: var(--radius-md, 12px);
+}
+
+.lesson-progress {
+  margin-top: 16px;
+}
+
+.lesson-progress__copy {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 7px;
+  font: 500 0.75rem/1.4 var(--font-label);
+  color: var(--color-text-muted, #536160);
+}
+
+.lesson-progress__value {
+  color: var(--color-primary, #0A6E64);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.lesson-progress__meter {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-surface-container, #E7E9E2);
+  accent-color: var(--color-primary, #0A6E64);
+}
+
+.lesson-progress__meter::-webkit-progress-bar {
+  background: var(--color-surface-container, #E7E9E2);
+  border-radius: 999px;
+}
+
+.lesson-progress__meter::-webkit-progress-value {
+  background: var(--color-primary, #0A6E64);
+  border-radius: 999px;
+}
+
+.lesson-progress__meter::-moz-progress-bar {
+  background: var(--color-primary, #0A6E64);
+  border-radius: 999px;
+}
+
+.lesson-duration-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border, #DFE3DC);
+  border-radius: 999px;
+  background: var(--color-surface-elevated, #FAFAF7);
+  color: var(--color-text-secondary, #3F4E4D);
+  font: 600 0.75rem/1.4 var(--font-label);
+}
+
+.lesson-duration-tag .material-symbols-outlined {
+  font-size: 16px;
+}
+
+.lesson-card-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.lesson-complete-toggle {
+  gap: 6px;
+  background-color: var(--color-surface, #FFFFFF);
+  color: var(--color-text-secondary, #3F4E4D);
+}
+
+.lesson-complete-toggle .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.lesson-complete-toggle.is-checked {
+  background: var(--color-subtle, #E6F4F1);
+  border-color: var(--color-primary, #0A6E64);
+  color: var(--color-primary, #0A6E64);
+}
+
+@media (max-width: 600px) {
+  .lesson-card-actions {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .lesson-card-actions > button {
+    flex: 1 1 150px;
+    white-space: normal;
+    text-align: center;
+  }
 }
 
 .lesson-open {
