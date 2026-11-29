@@ -10,6 +10,14 @@
   max-width: none;
   margin-inline: 0;
 }
+.page-shell > :is(.candidate-page, .notifications-page) {
+  display: grid;
+  gap: var(--layout-page-gap);
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0 0 var(--space-6);
+}
 .app-page-meta {
   display: flex;
   align-items: center;
@@ -30,7 +38,7 @@
   font-weight: 700;
 }
 .app-page-meta__note { color: var(--color-text-muted); }
-.app-page-header {
+.page-shell .app-page-header {
   min-width: 0;
   margin: 0;
   padding: var(--page-header-padding);
@@ -40,7 +48,7 @@
   background: var(--color-surface);
   box-shadow: var(--shadow-card);
 }
-.app-page-header__copy {
+.app-page-header__copy, .app-page-header .app-page-header__copy {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -48,7 +56,7 @@
   gap: 10px;
 }
 .app-page-header__copy > :is(.app-page-meta, h1, p) { margin: 0; }
-.app-page-header h1 {
+.page-shell .app-page-header h1 {
   margin: 0;
   color: var(--color-text);
   font-size: var(--page-title-size);
@@ -64,6 +72,7 @@
   line-height: 1.65;
 }
 .app-page-header > .results-subtitle { margin: 10px 0 0; }
+.auth-form-wrap > .app-page-header { margin-bottom: 20px; }
 
 /* Native, keyboard-accessible disclosures with one visual treatment. */
 .ui-disclosure {

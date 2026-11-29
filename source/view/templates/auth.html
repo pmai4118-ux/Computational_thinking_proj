@@ -9,7 +9,7 @@
     <span>Quay về Trang chủ</span>
   </a>
 
-  <main class="auth-layout auth-layout--{{ mode }}" aria-labelledby="auth-heading">
+  <section class="auth-layout auth-layout--{{ mode }}" aria-labelledby="auth-heading">
     {% if mode == 'register' %}
     <section class="auth-visual auth-visual--register" aria-label="Học kỹ thuật với interviewUS">
       <div class="auth-art-frame">
@@ -30,11 +30,14 @@
     <section class="auth-panel" aria-label="{% if mode == 'register' %}Biểu mẫu tạo tài khoản{% else %}Biểu mẫu đăng nhập{% endif %}">
       <div class="auth-form-wrap">
         <a class="auth-brand" href="/" aria-label="interviewUS trang chủ">
-          <span class="auth-brand-mark material-symbols-outlined" aria-hidden="true">psychology</span>
-          <span class="auth-brand-copy"><strong>interview<span>US</span></strong><small><i aria-hidden="true"></i> AI MOCK COACH V2.4</small></span>
+          <span class="auth-brand-mark" aria-hidden="true">iU</span>
+          <span class="auth-brand-copy"><strong>interview<span>US</span></strong><small>Luyện phỏng vấn kỹ thuật</small></span>
         </a>
 
-        <h1 id="auth-heading">{% if mode == 'register' %}Tạo tài khoản{% else %}Đăng nhập{% endif %}</h1>
+        <header class="app-page-header app-page-header__copy">
+          {{ page_meta('auth') }}
+          <h1 id="auth-heading">{% if mode == 'register' %}Tạo tài khoản{% else %}Đăng nhập{% endif %}</h1>
+        </header>
         <nav class="auth-tabs" aria-label="Đăng nhập hoặc tạo tài khoản">
           <a class="auth-tab {% if mode == 'login' %}is-active{% endif %}" href="/auth/login?next={{ next_url | urlencode }}" {% if mode == 'login' %}aria-current="page"{% endif %}>
             <span class="material-symbols-outlined" aria-hidden="true">login</span> Đăng nhập
@@ -82,7 +85,7 @@
       <div class="auth-visual-caption"><span class="auth-caption-mark" aria-hidden="true">iU</span><span>Phản hồi theo tiêu chí, dựa trên câu trả lời của bạn.</span></div>
     </section>
     {% endif %}
-  </main>
+  </section>
 </div>
 {% endblock %}
 {% block extra_scripts %}

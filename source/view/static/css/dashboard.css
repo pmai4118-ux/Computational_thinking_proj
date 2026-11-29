@@ -45,30 +45,7 @@ html[data-theme="dark"] .dashboard-page {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-5);
-  padding: clamp(1.25rem, 2.5vw, 1.875rem);
-  border-radius: 1.25rem;
-  background: linear-gradient(
-    145deg,
-    rgb(var(--theme-surface-rgb, 255 255 255) / 0.98) 55%,
-    var(--color-subtle) 100%
-  );
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-glass-tier1);
   overflow: hidden;
-}
-
-.dashboard-page .dash-hero::before {
-  content: "";
-  position: absolute;
-  inset: 0 2rem auto;
-  height: 2px;
-  border-radius: 9999px;
-  background: linear-gradient(90deg, transparent, rgba(10, 110, 100, 0.38), transparent);
-}
-
-html[data-theme="dark"] .dashboard-page .dash-hero {
-  background: linear-gradient(145deg, #1B2827 58%, #13312E 100%);
-  border-color: var(--color-border);
 }
 
 .dashboard-page .dash-hero__copy {

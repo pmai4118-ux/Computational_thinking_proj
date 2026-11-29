@@ -3,11 +3,11 @@
 {% block extra_head %}<link rel="stylesheet" href="/static/css/notifications.css?v=1">{% endblock %}
 {% block content %}
 <div class="notifications-page">
-  <header class="notifications-header">
+  <header class="notifications-header app-page-header">
     <div class="notifications-header__title">
       <span class="notifications-header__icon material-symbols-outlined" aria-hidden="true">notifications_active</span>
-      <div>
-        <p class="notifications-eyebrow">Cập nhật của bạn</p>
+      <div class="app-page-header__copy">
+        {{ page_meta('notifications') }}
         <h1>Thông báo</h1>
         <p>Theo dõi kết quả đánh giá, phiên luyện và thay đổi tài khoản.</p>
       </div>

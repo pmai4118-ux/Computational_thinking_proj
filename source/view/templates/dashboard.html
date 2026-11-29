@@ -3,7 +3,7 @@
 
 {% block title %}Tổng quan luyện tập — interviewUS{% endblock %}
 {% block extra_head %}
-  <link rel="stylesheet" href="/static/css/dashboard.css?v=20261129-dash1">
+  <link rel="stylesheet" href="/static/css/dashboard.css?v=20261129-ui7">
 {% endblock %}
 
 {% block content %}
@@ -17,8 +17,9 @@
 
 <div class="dashboard-page" data-dashboard-root>
   <!-- 1. Top Welcome & Quick Action Header -->
-  <section class="card dash-hero" aria-labelledby="dashboard-heading">
-    <div class="dash-hero__copy">
+  <section class="card dash-hero app-page-header" aria-labelledby="dashboard-heading">
+    <div class="dash-hero__copy app-page-header__copy">
+      {{ page_meta('dashboard') }}
       <div class="dash-hero__eyebrow-row">
         <span class="dash-eyebrow-pill">
           <span class="dash-live-dot" aria-hidden="true"></span>

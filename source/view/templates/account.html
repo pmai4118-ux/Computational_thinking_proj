@@ -4,8 +4,9 @@
 {% block extra_head %}<link rel="stylesheet" href="/static/css/auth.css?v=7">{% endblock %}
 {% block content %}
 <div class="candidate-page">
-  <header class="candidate-page__header">
-    <div>
+  <header class="candidate-page__header app-page-header">
+    <div class="app-page-header__copy">
+      {{ page_meta('account') }}
       <nav class="candidate-breadcrumb" aria-label="Đường dẫn">
         <a href="/">Trang chủ</a><span aria-hidden="true">/</span><span aria-current="page">Hồ sơ cá nhân</span>
       </nav>
