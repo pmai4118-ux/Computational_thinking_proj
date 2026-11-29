@@ -23,11 +23,16 @@ def build_learning_path_router(service: LearningPathService, profile_service: Co
         return cat.model_dump(mode="json")
 
     @router.get("/markdown")
-    def markdown(language: Literal["java", "python"] = "java") -> Response:
+    def markdown(track: str | None = None, language: Literal["java", "python"] | None = None) -> Response:
         # Generated from the same catalog; never execute or fetch remote resources.
         from source.service.learning_path_export import catalog_markdown
-        return Response(catalog_markdown(service.get_catalog(language)), media_type="text/markdown; charset=utf-8",
-            headers={"Content-Disposition": f'attachment; filename="{language}-backend-roadmap.md"'})
+        target_lang = language or ("python" if track and "python" in track.lower() else "java")
+        cat = service.get_catalog(target_lang)
+        return Response(
+            catalog_markdown(cat),
+            media_type="text/markdown; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{target_lang}-backend-roadmap.md"'},
+        )
 
     @router.post("/plan")
     def plan(payload: LearningPlanRequest, request: Request, language: Literal["java", "python"] | None = None) -> dict:
@@ -40,7 +45,7 @@ def build_learning_path_router(service: LearningPathService, profile_service: Co
             except RepositoryError:
                 profile_warning = "Chưa đọc được hồ sơ; đã giữ lựa chọn và tạo kế hoạch theo mục tiêu bạn xác nhận."
         try:
-            result = service.plan(payload, entries, technology=language)
+            result = service.plan(payload, entries, technology=language or payload.technology)
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
         if profile_warning:

@@ -86,3 +86,21 @@ def test_language_rejects_mixed_lesson_ids_and_unknown_languages(app):
         assert response.status_code == 422
         assert client.get("/api/learning-paths/catalog?language=unknown").status_code == 422
         assert client.post("/api/learning-paths/plan?language=unknown", json={"confirm_goal": True}).status_code == 422
+
+
+def test_python_learning_plan_and_markdown_export(app):
+    with TestClient(app) as client:
+        cat = client.get("/api/learning-paths/catalog?track=python").json()
+        assert cat["schema_version"] == "python-roadmap/1.0"
+        md = client.get("/api/learning-paths/markdown?track=python")
+        assert md.status_code == 200 and "PY01" in md.text and "PY12" in md.text
+
+        plan = client.post(
+            "/api/learning-paths/plan",
+            json={"technology": "python", "track": "backend", "confirm_goal": True, "hours_per_week": 10, "weeks": 12},
+        )
+        assert plan.status_code == 200
+        body = plan.json()
+        assert body["catalog_version"] == cat["version"]
+        assert body["ordered_lessons"][0]["lesson_id"].startswith("PY")
+        assert all(item["lesson_id"].startswith("PY") for item in body["ordered_lessons"])

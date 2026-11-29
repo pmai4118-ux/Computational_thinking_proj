@@ -130,6 +130,15 @@
     getDashboard() {
       return request("/dashboard");
     },
+    generateHint(questionId, level, currentAnswer) {
+      return request(`/questions/${encode(questionId)}/hints`, {
+        method: "POST",
+        body: {
+          level: Number(level) || 1,
+          current_answer: currentAnswer || null,
+        },
+      });
+    },
     createLearningPlan(payload, language) {
       const query = language ? `?language=${encode(language)}` : "";
       return request(`/learning-paths/plan${query}`, { method: "POST", body: payload });

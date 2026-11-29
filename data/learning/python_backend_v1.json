@@ -577,6 +577,96 @@
       "verified_at": "2026-11-29",
       "verification_note": "Public documentation inspected; open-source or free reading.",
       "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "exercism-python-basics",
+      "title": "Exercism Python: Guido's Gorgeous Lasagna (Functions & Basics)",
+      "url": "https://exercism.org/tracks/python/exercises/guidos-gorgeous-lasagna",
+      "provider": "Exercism",
+      "kind": "guided_tutorial",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Open-source MIT Python exercise track.",
+      "rights_note": "Link and metadata only; Exercism retains track license."
+    },
+    {
+      "id": "exercism-python-dicts",
+      "title": "Exercism Python: Inventory Management (Dicts & Mutability)",
+      "url": "https://exercism.org/tracks/python/exercises/inventory-management",
+      "provider": "Exercism",
+      "kind": "guided_tutorial",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Open-source MIT Python exercise track.",
+      "rights_note": "Link and metadata only; Exercism retains track license."
+    },
+    {
+      "id": "exercism-python-oop",
+      "title": "Exercism Python: Ellen's Alien Game (Classes & Methods)",
+      "url": "https://exercism.org/tracks/python/exercises/ellens-alien-game",
+      "provider": "Exercism",
+      "kind": "guided_tutorial",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Open-source MIT Python exercise track.",
+      "rights_note": "Link and metadata only; Exercism retains track license."
+    },
+    {
+      "id": "leetcode-valid-parentheses",
+      "title": "LeetCode 20: Valid Parentheses (Stack LIFO)",
+      "url": "https://leetcode.com/problems/valid-parentheses/",
+      "provider": "LeetCode",
+      "kind": "guided_tutorial",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public algorithm practice problem.",
+      "rights_note": "Link and metadata only."
+    },
+    {
+      "id": "leetcode-binary-search",
+      "title": "LeetCode 704 & 34: Binary Search / Find First and Last Position",
+      "url": "https://leetcode.com/problems/binary-search/",
+      "provider": "LeetCode",
+      "kind": "guided_tutorial",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public algorithm practice problem.",
+      "rights_note": "Link and metadata only."
+    },
+    {
+      "id": "leetcode-lru-cache",
+      "title": "LeetCode 146: LRU Cache (Hash Map + Doubly Linked List)",
+      "url": "https://leetcode.com/problems/lru-cache/",
+      "provider": "LeetCode",
+      "kind": "guided_tutorial",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public algorithm practice problem.",
+      "rights_note": "Link and metadata only."
     }
   ],
   "courses": [
@@ -696,9 +786,9 @@
         {
           "id": "PY01-p2",
           "title": "Bài tập Exercism: Hello World & Cấu trúc hàm trong Python",
-          "kind": "project_original",
+          "kind": "official_assignment",
           "resource_ids": [
-            "exercism-python"
+            "exercism-python-basics"
           ],
           "instructions": "Giải bài tập cơ bản trên Exercism CLI và chạy test tự động.",
           "environment": "local",
@@ -764,9 +854,9 @@
         {
           "id": "PY02-p2",
           "title": "Bài tập Exercism: Closures và Higher-Order Functions",
-          "kind": "project_original",
+          "kind": "official_assignment",
           "resource_ids": [
-            "exercism-python"
+            "exercism-python-dicts"
           ],
           "instructions": "Xây dựng các hàm tạo closure có nhớ trạng thái nội bộ.",
           "environment": "local",
@@ -833,9 +923,9 @@
         {
           "id": "PY03-p2",
           "title": "Xây dựng lớp quản lý tài nguyên hỗ trợ context manager (__enter__, __exit__)",
-          "kind": "project_original",
+          "kind": "official_assignment",
           "resource_ids": [
-            "py-classes"
+            "exercism-python-oop"
           ],
           "instructions": "Tự viết Context Manager đo thời gian thực thi của một khối mã nguồn.",
           "environment": "local",
@@ -889,7 +979,7 @@
         {
           "id": "PY04-p1",
           "title": "Xây dựng mini-service quản lý công việc (Task Management API) với FastAPI",
-          "kind": "project_original",
+          "kind": "guided_source",
           "resource_ids": [
             "fastapi-intro",
             "fastapi-body"
@@ -957,7 +1047,7 @@
         {
           "id": "PY05-p1",
           "title": "Tích hợp SQLAlchemy Session vào FastAPI thông qua Dependency",
-          "kind": "project_original",
+          "kind": "guided_source",
           "resource_ids": [
             "sqlalchemy-tutorial",
             "fastapi-deps"
@@ -1026,7 +1116,7 @@
         {
           "id": "PY06-p1",
           "title": "Tái hiện và sửa triệt để lỗi N+1 Query trong API lấy danh sách bài viết kèm tác giả",
-          "kind": "project_original",
+          "kind": "guided_source",
           "resource_ids": [
             "sqlalchemy-relationships"
           ],
@@ -1094,7 +1184,7 @@
         {
           "id": "PY07-p1",
           "title": "Xây dựng công cụ gọi song song nhiều external APIs với timeout và retry",
-          "kind": "project_original",
+          "kind": "guided_source",
           "resource_ids": [
             "py-asyncio-taskgroup"
           ],
@@ -1175,9 +1265,10 @@
         {
           "id": "PY08-p2",
           "title": "Phát hiện và ngăn chặn Memory Leak do vòng tham chiếu kín (Circular References)",
-          "kind": "project_original",
+          "kind": "official_assignment",
           "resource_ids": [
-            "py-gc"
+            "leetcode-binary-search",
+            "leetcode-valid-parentheses"
           ],
           "instructions": "Dùng module `gc` và `weakref` để giải phóng đối tượng bị giữ tham chiếu chéo.",
           "environment": "local",
@@ -1243,8 +1334,9 @@
         {
           "id": "PY09-p2",
           "title": "Triển khai Cache-Aside cho API truy vấn thông tin sản phẩm đắt đỏ",
-          "kind": "project_original",
+          "kind": "official_assignment",
           "resource_ids": [
+            "leetcode-lru-cache",
             "redis-python"
           ],
           "instructions": "Lưu kết quả JSON vào Redis với TTL 300s, tự động xóa cache khi có sự kiện update.",
@@ -1300,10 +1392,10 @@
         {
           "id": "PY10-p1",
           "title": "Xây dựng bộ Test Suite hoàn chỉnh cho FastAPI CRUD API",
-          "kind": "project_original",
+          "kind": "guided_source",
           "resource_ids": [
-            "pytest-asyncio",
-            "pytest-fixtures"
+            "pytest-start",
+            "pytest-asyncio"
           ],
           "instructions": "Dùng SQLite in-memory test database, viết test case cho 200 OK, 422 Validation Error và 404 Not Found.",
           "environment": "local",
@@ -1367,7 +1459,7 @@
         {
           "id": "PY11-p1",
           "title": "Đóng gói ứng dụng FastAPI thành Docker Image kích thước nhỏ (<150MB)",
-          "kind": "project_original",
+          "kind": "guided_source",
           "resource_ids": [
             "docker-python"
           ],
@@ -1434,7 +1526,7 @@
         {
           "id": "PY12-p1",
           "title": "Triển khai luồng Đăng nhập, Băm mật khẩu bằng Passlib/Bcrypt và cấp JWT Token",
-          "kind": "project_original",
+          "kind": "guided_source",
           "resource_ids": [
             "fastapi-security"
           ],

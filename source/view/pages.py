@@ -340,13 +340,14 @@ def build_pages_router(
         return HTMLResponse(content=html)
 
     @router.get("/setup", response_class=HTMLResponse)
-    def setup_page() -> HTMLResponse:
+    def setup_page(mode: str | None = Query(None)) -> HTMLResponse:
         html = setup_template.render(
             demo_mode_label=controller.demo_mode_label,
             selected_role="backend_developer",
             selected_level="intern_fresher",
             selected_language="vi",
             field_errors={},
+            is_diagnostic=(mode == "diagnostic"),
         )
         return HTMLResponse(content=html)
 

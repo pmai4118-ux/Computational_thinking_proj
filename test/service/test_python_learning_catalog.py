@@ -20,6 +20,10 @@ def test_python_catalog_integrity(service):
     assert all(l.id.startswith("PY") for l in cat.lessons)
     assert all(len(l.units) >= 3 for l in cat.lessons)
     assert all(len(l.practices) >= 2 for l in cat.lessons)
+    assert all(
+        any(p.kind in {"guided_source", "official_assignment"} for p in l.practices)
+        for l in cat.lessons
+    )
     assert all(p.environment == "local" for l in cat.lessons for p in l.practices)
     assert set(cat.tracks.keys()) == {"foundation", "backend", "advanced"}
 
