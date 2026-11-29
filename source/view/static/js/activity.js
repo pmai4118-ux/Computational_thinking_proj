@@ -19,7 +19,7 @@
     const art = element("div", "activity-art");
     art.setAttribute("aria-hidden", "true");
     const core = element("span", "activity-core");
-    core.append(element("span", "material-symbols-outlined", "auto_awesome"));
+    core.append(element("span", "material-symbols-outlined", "hourglass_top"));
     art.append(
       element("span", "activity-orbit activity-orbit--outer"),
       element("span", "activity-orbit activity-orbit--inner"),

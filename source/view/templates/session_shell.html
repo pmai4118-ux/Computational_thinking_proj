@@ -23,6 +23,7 @@
 
     {% if session.current_question %}
       <article class="stack reading-measure" aria-labelledby="question-heading">
+        <header class="app-page-header app-page-header__copy">
         <div>
           <span class="badge">{{ session.current_question.category }}</span>
           {% if session.current_question.source.license_spdx %}
@@ -31,6 +32,7 @@
         </div>
 
         <h1 id="question-heading">Câu {{ session.progress.current_index + 1 }}: Đề bài</h1>
+        </header>
         <p>{{ session.current_question.prompt }}</p>
 
         {% if session.current_question.code %}

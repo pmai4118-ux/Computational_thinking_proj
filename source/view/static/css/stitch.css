@@ -62,8 +62,8 @@
   border: 1px solid rgb(var(--theme-border-rgb, 223 227 220) / 0.9);
   border-radius: 1.5rem;
   background: rgb(var(--theme-surface-rgb, 255 255 255) / 0.98);
-  width: min(960px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px);
+  width: min(var(--dialog-width), calc(100vw - var(--dialog-gutter) * 2));
+  max-height: var(--dialog-max-height);
   padding: 0;
   box-shadow: 0 24px 64px -12px rgba(11, 78, 74, 0.24), 0 0 0 1px rgba(10, 110, 100, 0.14);
   color: var(--color-text);

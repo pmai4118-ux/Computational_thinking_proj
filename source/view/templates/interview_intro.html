@@ -7,15 +7,10 @@
 {% endblock %}
 
 {% block content %}
-<section class="card welcome-hero intro-hero" aria-labelledby="welcome-heading">
+<section class="card welcome-hero intro-hero app-page-header" aria-labelledby="welcome-heading">
   <div class="welcome-hero__grid">
-    <div class="stack intro-hero__main">
-      <div>
-        <span class="badge intro-hero__badge">
-          <span class="material-symbols-outlined" aria-hidden="true">verified</span>
-          <span>Phỏng vấn tự luận · Backend Intern / Fresher</span>
-        </span>
-      </div>
+    <div class="stack intro-hero__main app-page-header__copy">
+      {{ page_meta('interview') }}
       <h1 id="welcome-heading">Luyện phỏng vấn kỹ thuật Backend với căn cứ từ bài làm</h1>
       <p class="welcome-hero__lead">
         Thực hành trả lời tự luận cho vị trí <strong>Backend Intern / Fresher</strong>.

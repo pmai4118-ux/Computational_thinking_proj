@@ -5,6 +5,7 @@ Curated by Khoa + Phuc for the Computational Thinking technical interview platfo
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
@@ -16,7 +17,7 @@ from source.Control.interview_controller import (
     ensure_owner_cookie_token,
     hash_owner_token,
 )
-from source.Model.ids import QuestionId, SessionId, VersionedRef
+from source.Model.ids import QuestionId, SessionId, SourceId, VersionedRef
 from source.Model.interview import EvaluationTiming, Session, SessionState
 from source.Model.repositories.interfaces import ContentRepository, SessionRepository
 from source.service.hint_service import HintService
@@ -46,6 +47,28 @@ class QuestionController:
         self._content_repo = content_repo
         self._session_repo = session_repo
         self._hint_service = hint_service
+
+    def _source_metadata(self, source_id: SourceId) -> dict[str, Any] | None:
+        source = self._content_repo.get_source(source_id)
+        if source is None:
+            return None
+
+        def web_url(value: str | None) -> str | None:
+            try:
+                parts = urlsplit(value or "")
+                return value if parts.scheme in {"https", "http"} and parts.netloc else None
+            except ValueError:
+                return None
+
+        return {
+            "id": str(source.id),
+            "url": web_url(source.url),
+            "author": source.author,
+            "revision": source.revision,
+            "license_identifier": source.license_identifier,
+            "license_url": web_url(source.license_url),
+            "required_notice": source.required_notice,
+        }
 
     def list_questions(
         self,
@@ -108,6 +131,7 @@ class QuestionController:
                     "criteria_count": criteria_count,
                     "max_score": max_score,
                     "hints_count": len(hints),
+                    "source": self._source_metadata(q.source_id),
                 }
             )
 
@@ -175,6 +199,7 @@ class QuestionController:
             "constraints": list(target.constraints),
             "skill_ids": [str(s) for s in target.skill_ids],
             "skill_labels": [skills_map.get(s, str(s)) for s in target.skill_ids],
+            "source": self._source_metadata(target.source_id),
             "rubric": {
                 "id": str(rubric.id) if rubric else "",
                 "version": rubric.version if rubric else 1,

@@ -56,6 +56,14 @@ def test_get_question_detail(client):
     assert len(data["rubric"]["criteria"]) == 3
     assert data["rubric"]["maximum_score"] == 6
     assert len(data["hints"]) == 3
+    source = data["source"]
+    assert source["id"] == "source.cpython.faq.mutable_defaults"
+    assert source["url"].startswith("https://github.com/python/cpython/")
+    assert source["revision"] in source["url"]
+    assert source["license_identifier"] == "PSF-2.0"
+    listing = client.get("/api/questions").json()["questions"]
+    listed = next(q for q in listing if q["id"] == data["id"])
+    assert listed["source"] == source
 
 
 def test_get_hints_all_and_by_level(client):

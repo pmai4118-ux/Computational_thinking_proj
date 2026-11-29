@@ -8,12 +8,9 @@
 
 {% block content %}
 <section class="mvp-page profile-page" aria-labelledby="profile-heading">
-  <header class="mvp-hero">
-    <div class="mvp-hero__copy">
-      <span class="mvp-eyebrow-pill">
-        <span class="material-symbols-outlined" aria-hidden="true">insights</span>
-        <span>Tổng hợp năng lực kỹ thuật</span>
-      </span>
+  <header class="mvp-hero app-page-header">
+    <div class="mvp-hero__copy app-page-header__copy">
+      {{ page_meta('profile') }}
       <h1 id="profile-heading">Hồ sơ năng lực qua các phiên</h1>
       <p class="mvp-hero__lead reading-measure">
         Tổng hợp từ các câu trả lời đã hoàn tất đánh giá trên trình duyệt này. Hồ sơ chỉ phản ánh tiêu chí đã quan sát được và dùng để ưu tiên câu hỏi phù hợp khi bạn mở phiên mới.

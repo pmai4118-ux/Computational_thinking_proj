@@ -3,7 +3,7 @@
 {% block title %}Trang chủ — interviewUS{% endblock %}
 {% block body_class %}homepage-shell{% endblock %}
 {% block extra_head %}
-  <link rel="stylesheet" href="/static/css/homepage.colors.css?v=20261128-ux2">
+  <link rel="stylesheet" href="/static/css/homepage.colors.css?v=20261129-ui1">
   <link rel="stylesheet" href="/static/css/homepage.utilities.css?v=20261128-ux2">
   <link rel="stylesheet" href="/static/css/homepage.css?v=20261128-ux2">
 {% endblock %}
@@ -11,13 +11,10 @@
 <div class="homepage-content" aria-labelledby="welcome-heading">
   <div class="home-flow">
     <!-- Section 1: Hero & Honest Us-Bot Preview -->
-    <section class="home-section home-hero">
+    <section class="home-section home-hero app-page-header">
       <div class="home-hero__grid">
-        <div class="home-hero__copy">
-          <div class="home-hero-badge">
-            <span class="material-symbols-outlined home-hero-badge__icon" aria-hidden="true">verified</span>
-            <span>Nền tảng luyện phỏng vấn kỹ thuật cho sinh viên &amp; Fresher</span>
-          </div>
+        <div class="home-hero__copy app-page-header__copy">
+          {{ page_meta('home') }}
 
           <h1 id="welcome-heading" class="home-hero__title">
             Luyện từng câu,<br>
@@ -60,7 +57,7 @@
             <div class="home-console__head">
               <div class="home-console__brand">
                 <div class="home-console__avatar" aria-hidden="true">
-                  <span class="material-symbols-outlined">smart_toy</span>
+                  <span>iU</span>
                 </div>
                 <div class="home-console__identity">
                   <span class="home-console__name">Us-Bot AI Interviewer</span>

@@ -17,11 +17,10 @@
          data-answer-revision="{{ session.current_answer.revision if session.current_answer else '' }}">
 
   <!-- 1. Compact Top Status Banner -->
-  <div class="workspace-topline">
-    <div class="workspace-topline__title">
+  <div class="workspace-topline app-page-header">
+    <div class="workspace-topline__title app-page-header__copy">
       <div class="workspace-topline__meta-row">
-        <span class="workspace-pulse-dot" aria-hidden="true"></span>
-        <p class="eyebrow">Luyện phỏng vấn Backend · Intern / Fresher</p>
+        {{ page_meta('workspace') }}
         <span class="workspace-mode-badge">
           {% if session.evaluation_timing == "after_session" %}
             Chế độ: Phản hồi cuối phiên

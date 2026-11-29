@@ -20,10 +20,10 @@
            aria-labelledby="review-heading">
 
     <!-- Header Card -->
-    <div class="results-header-card">
+    <div class="results-header-card app-page-header">
       <div class="results-header">
-        <div>
-          <p class="eyebrow">Kết quả một câu</p>
+        <div class="app-page-header__copy">
+          {{ page_meta('review') }}
           <h1 id="review-heading">Đối chiếu câu trả lời theo tiêu chí</h1>
         </div>
         <div class="action-row">
@@ -121,7 +121,7 @@
 
             <div class="assessor-callout">
               <div class="assessor-callout__icon" aria-hidden="true">
-                <span class="material-symbols-outlined">smart_toy</span>
+                <span class="material-symbols-outlined">format_quote</span>
               </div>
               <div class="assessor-callout__body">
                 <strong class="assessor-callout__label">Us-Bot Assessor:</strong>
@@ -236,7 +236,7 @@
         <div class="review-card-head">
           <div>
             <h2 id="probe-heading" class="review-card-head__title">
-              <span class="material-symbols-outlined review-card-head__icon" aria-hidden="true">psychology_alt</span>
+              <span class="material-symbols-outlined review-card-head__icon" aria-hidden="true">format_quote</span>
               <span>Hỏi đào sâu có giới hạn</span>
             </h2>
             <p id="probe-policy" class="form-hint review-card-head__sub"></p>

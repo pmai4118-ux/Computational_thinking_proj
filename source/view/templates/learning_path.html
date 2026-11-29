@@ -2,19 +2,13 @@
 {% set nav_active = "learning_path" %}
 {% block title %}Lộ trình cá nhân hóa — interviewUS{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="/static/css/learning_path.css?v=20261129-python1">
-<link rel="stylesheet" href="/static/css/learning_effects.css?v=20261129-python1">
+<link rel="stylesheet" href="/static/css/learning_path.css?v=20261129-ui6">
+<link rel="stylesheet" href="/static/css/learning_effects.css?v=20261129-sage-global1">
 {% endblock %}
 {% block content %}
-<header class="roadmap-page-header">
-  <div class="roadmap-page-header__copy">
-  <div class="roadmap-meta">
-    <span class="accent-pill">
-      <span class="material-symbols-outlined" aria-hidden="true" style="font-size: 15px;">route</span>
-      <span id="roadmap-language-caption">Java Backend · Học theo chặng</span>
-    </span>
-    <span class="roadmap-meta__note">Tài liệu chính thức &amp; thực hành có nguồn</span>
-  </div>
+<header class="roadmap-page-header app-page-header">
+  <div class="roadmap-page-header__copy app-page-header__copy">
+  {{ page_meta('learning_path', tag_id='roadmap-language-caption') }}
   <h1 class="roadmap-page-title">Lộ trình cá nhân hóa</h1>
   <p class="roadmap-page-subtitle" id="roadmap-description">Học từ nền tảng đến vận hành, sắp xếp theo bài tiên quyết và quỹ giờ hàng tuần của bạn.</p>
   </div>
@@ -174,7 +168,6 @@
         <div>
           <div class="settings-modal__badges">
             <span class="accent-pill">
-              <span class="material-symbols-outlined" aria-hidden="true" style="font-size: 14px;">auto_awesome</span>
               Mục tiêu &amp; quỹ thời gian
             </span>
           </div>
@@ -378,9 +371,9 @@
       </div>
       <h2 id="lesson-dialog-title"></h2>
       <p id="lesson-dialog-description" class="lesson-specs-bar"></p>
-      <div id="lesson-dialog-prereq" class="lesson-prereq-host" hidden></div>
     </div>
   </header>
+  <div id="lesson-dialog-prereq" class="lesson-prereq-host" hidden></div>
   <div class="modal-content lesson-dialog__body" id="lesson-body"></div>
   <footer class="modal-footer lesson-dialog__footer">
     <label class="learning-check lesson-complete-control">
@@ -423,5 +416,5 @@
 {% endblock %}
 {% block extra_scripts %}
 <script src="/static/js/learning_celebration.js?v=20261129-python1" defer></script>
-<script src="/static/js/learning_path.js?v=20261129-python1" defer></script>
+<script src="/static/js/learning_path.js?v=20261129-ui6" defer></script>
 {% endblock %}

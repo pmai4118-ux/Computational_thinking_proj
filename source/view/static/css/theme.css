@@ -17,6 +17,21 @@
   --color-surface-high: #283A38;
   --color-surface-highest: #304543;
   --color-subtle: #0E4A45;
+  --question-knowledge-ink: #97DECD;
+  --question-knowledge-bg: #183A34;
+  --question-knowledge-border: #386557;
+  --question-case-ink: #A6D1F3;
+  --question-case-bg: #1B3347;
+  --question-case-border: #3D5E76;
+  --question-algorithm-ink: #F1CB88;
+  --question-algorithm-bg: #3C3221;
+  --question-algorithm-border: #716044;
+  --question-reasoning-ink: #F0B7C9;
+  --question-reasoning-bg: #3E2933;
+  --question-reasoning-border: #755160;
+  --lesson-completed-surface: #3C3221;
+  --lesson-completed-ink: #F1CB88;
+  --lesson-completed-border: #716044;
   --color-border: #2B3D3B;
   --color-border-strong: #3B5451;
 

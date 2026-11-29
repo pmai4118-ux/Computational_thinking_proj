@@ -219,7 +219,7 @@
       const row=node('article',null,`learning-lesson${done?' is-complete':''}${current?.id===lesson.id?' is-current':''}${needs.length?' has-prerequisites':''}`);
       row.id=`lesson-${lesson.id}`; row.dataset.phase=lesson.phase;
       row.dataset.search=normalize(`${lesson.id} ${lesson.title} ${lesson.phase} ${lesson.skill_ids.join(' ')} ${lesson.units.map(x=>x.title).join(' ')}`);
-      const bubble=node('button',null,'lesson-node');bubble.type='button';bubble.setAttribute('aria-label',`Mở ${lesson.id}: ${lesson.title}`);bubble.append(node('small',done?'ĐÃ HỌC':'LESSON'),node('strong',lesson.id.slice(2)));bubble.addEventListener('click',()=>openLesson(lesson.id));
+      const bubble=node('button',null,'lesson-node');bubble.type='button';bubble.setAttribute('aria-label',`Mở ${lesson.id}: ${lesson.title}${done ? ' — Đã tự đánh dấu học xong' : ''}`);bubble.append(node('small','LESSON'),node('strong',lesson.id.slice(2)));bubble.addEventListener('click',()=>openLesson(lesson.id));
       const card=node('div',null,'lesson-card');
       const meta=node('div',null,'lesson-card-meta');meta.append(node('span',lesson.phase,'stitch-eyebrow'));
       const state=done?'Đã tự đánh dấu':item?.status==='deferred'?'Chưa đủ quỹ thời gian':item?.status==='partially_scheduled'?'Xếp lịch một phần':current?.id===lesson.id?'Bắt đầu từ đây':lastPlan&&!item?'Ngoài kế hoạch':lesson.optional?'Tùy chọn':'Bài học';
@@ -487,7 +487,7 @@
         : practice.kind === 'official_assignment'
           ? 'Bài tập gốc tại nguồn'
           : 'Ví dụ / lab trong nguồn';
-      const kindIcon = practice.kind === 'project_original' ? 'psychology' : 'code_blocks';
+      const kindIcon = practice.kind === 'project_original' ? 'assignment' : 'code_blocks';
       const kindPill = node('span', null, `practice-kind-pill${practice.kind === 'project_original' ? ' is-original' : ''}`);
       kindPill.append(glyph(kindIcon, 'material-symbols-outlined practice-kind-icon'), node('span', kindText));
       cardHead.append(

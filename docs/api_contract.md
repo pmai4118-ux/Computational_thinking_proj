@@ -215,3 +215,10 @@ The merged Question Bank provides `GET /api/questions`, `GET /api/questions/{id}
 Hints currently use curated content/fallback text; they are not live generated
 AI guidance. The practice endpoint creates an anonymous-owner session for the
 selected approved question and leaves the four-question interview flow intact.
+
+Question list items and question details also expose an additive `source` object
+(or `null` when the registry entry is unavailable): `id`, `url`, `author`,
+`revision`, `license_identifier`, `license_url`, and `required_notice`. These values
+come from the existing source registry through `ContentRepository.get_source`;
+URLs are limited to HTTP(S). Consumers are the question-bank source tags and its
+“Thông tin & nguồn” tab. Existing question, rubric and practice fields are unchanged.

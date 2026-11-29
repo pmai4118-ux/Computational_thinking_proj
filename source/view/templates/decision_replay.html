@@ -16,9 +16,9 @@
          data-run-id="{{ active_run.run_id }}"
          data-view-mode="overview"
          aria-labelledby="replay-run-heading">
-  <header class="replay-prompt-band">
+  <header class="replay-prompt-band app-page-header">
     <div class="replay-topbar">
-      <div class="replay-topbar__title-group">
+      <div class="replay-topbar__title-group app-page-header__copy">
         <span class="replay-topbar__kicker">
           <span class="material-symbols-outlined" aria-hidden="true">account_tree</span>
           <span>Mô phỏng tình huống</span>
@@ -344,12 +344,9 @@
 </section>
 {% else %}
 <section class="mvp-page replay-hub" aria-labelledby="replays-hub-heading">
-  <header class="mvp-hero">
-    <div class="mvp-hero__copy">
-      <span class="mvp-eyebrow-pill">
-        <span class="material-symbols-outlined" aria-hidden="true">account_tree</span>
-        <span>Mô phỏng rẽ nhánh · Tình huống kỹ thuật</span>
-      </span>
+  <header class="mvp-hero app-page-header">
+    <div class="mvp-hero__copy app-page-header__copy">
+      {{ page_meta('replays') }}
       <h1 id="replays-hub-heading">Phòng thí nghiệm rẽ nhánh từ bài làm của bạn</h1>
       <p class="mvp-hero__lead reading-measure">
         Chọn trực tiếp một câu <strong>Tình huống kỹ thuật</strong> bạn đã hoàn tất trong phiên phỏng vấn (đủ 4/4 câu) để xem cây quyết định tương tác, tua lại rẽ nhánh thử phương án khác và đối chiếu tính đúng đắn dữ liệu và hiệu năng vận hành — hoàn toàn không làm thay đổi điểm đã công bố.

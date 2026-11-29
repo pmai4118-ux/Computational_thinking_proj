@@ -1,40 +1,40 @@
-/* Homepage Color Tokens — Warm Off-White (#F7F5EF) & Forest Teal (#0A6E64 / #0B4E4A) */
+/* RGB adapters for the shared sage/cream surfaces; dark overrides live in homepage.css. */
 .homepage-shell {
   --home-on-tertiary-fixed-variant: 63 78 77;
   --home-on-secondary-container: 255 255 255;
-  --home-primary-container: 11 78 74;
-  --home-surface-bright: 247 245 239;
-  --home-surface-container: 231 233 226;
+  --home-primary-container: var(--brand-main-rgb);
+  --home-surface-bright: 248 248 241;
+  --home-surface-container: 219 228 215;
   --home-on-secondary-fixed-variant: 11 78 74;
   --home-inverse-primary: 188 230 224;
-  --home-surface-tint: 10 110 100;
-  --home-background: 247 245 239;
+  --home-surface-tint: var(--brand-main-rgb);
+  --home-background: var(--theme-tint-rgb);
   --home-on-primary-fixed: 11 78 74;
   --home-tertiary-fixed-dim: 213 218 211;
-  --home-surface-container-low: 238 239 233;
-  --home-surface-container-highest: 213 217 208;
-  --home-surface-variant: 223 226 218;
+  --home-surface-container-low: 225 232 221;
+  --home-surface-container-highest: 198 211 192;
+  --home-surface-variant: 210 221 205;
   --home-on-primary-fixed-variant: 10 110 100;
   --home-on-secondary-fixed: 11 78 74;
   --home-inverse-surface: 11 78 74;
   --home-on-error-container: 147 0 10;
-  --home-surface-dim: 213 217 208;
-  --home-surface: 247 245 239;
-  --home-primary-fixed: 221 243 240;
-  --home-outline-variant: 223 227 220;
+  --home-surface-dim: 198 211 192;
+  --home-surface: var(--theme-tint-rgb);
+  --home-primary-fixed: 222 235 226;
+  --home-outline-variant: var(--theme-border-rgb);
   --home-secondary-container: 20 154 138;
   --home-error-container: 255 218 214;
   --home-on-secondary: 255 255 255;
-  --home-surface-container-lowest: 255 255 255;
+  --home-surface-container-lowest: var(--theme-surface-rgb);
   --home-on-error: 255 255 255;
   --home-on-primary-container: 240 250 248;
   --home-outline: 83 97 96;
   --home-tertiary-container: 63 78 77;
-  --home-primary: 10 110 100;
+  --home-primary: var(--brand-main-rgb);
   --home-error: 185 28 28;
   --home-inverse-on-surface: 240 250 248;
   --home-secondary-fixed: 229 245 242;
-  --home-surface-container-high: 223 226 218;
+  --home-surface-container-high: 210 221 205;
   --home-tertiary-fixed: 236 238 233;
   --home-on-tertiary: 255 255 255;
   --home-on-surface-variant: 63 78 77;
@@ -44,7 +44,7 @@
   --home-on-surface: 22 38 38;
   --home-on-tertiary-container: 240 250 248;
   --home-secondary-fixed-dim: 188 230 224;
-  --home-primary-fixed-dim: 188 230 224;
+  --home-primary-fixed-dim: 202 223 209;
   --home-on-primary: 255 255 255;
   --home-tertiary: 63 78 77;
 }

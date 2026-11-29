@@ -12,8 +12,9 @@
 <section class="results-page summary-stitch-page" data-session-summary
          data-session-id="{{ session.session_id }}"
          aria-labelledby="summary-heading">
-  <header class="summary-hero">
-    <div class="summary-hero__copy">
+  <header class="summary-hero app-page-header">
+    <div class="summary-hero__copy app-page-header__copy">
+      {{ page_meta('summary') }}
       <div class="summary-hero__meta">
         <span class="accent-pill summary-hero__session-pill">
           <span class="summary-pulse-dot" aria-hidden="true"></span>
@@ -143,7 +144,7 @@
   <div class="summary-bottom-bar action-row">
     <div class="summary-bottom-copy">
       <span class="summary-bottom-icon" aria-hidden="true">
-        <span class="material-symbols-outlined">psychology</span>
+        <span class="material-symbols-outlined">menu_book</span>
       </span>
       <div>
         <strong>Luyện tập tiếp theo sau phiên</strong>

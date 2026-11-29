@@ -1,28 +1,56 @@
-/* Shared Design Tokens — interviewUS (Warm Off-White & Forest Teal)
+/* Shared Design Tokens — interviewUS (Soft Sage, Warm Cream & Forest Teal)
  * Vietnamese-ready typography, WCAG 2.2 AA contrast surfaces for reading prompts/answers,
  * evidence quote highlighting, Emil motion curves, and accessible keyboard focus states.
  */
 
 :root {
-  /* Core Palette (Warm Off-White #F7F5EF + Crisp White Cards) */
-  --color-canvas: #F7F5EF;
-  --color-surface: #FFFFFF;
-  --color-surface-elevated: #FAFAF7;
-  --color-surface-low: #EEEFE9;
-  --color-surface-container: #E7E9E2;
-  --color-surface-high: #DFE2DA;
-  --color-surface-highest: #D5D9D0;
-  --color-subtle: #E6F4F1;
-  --color-border: #DFE3DC;
-  --color-border-strong: #C2C9C0;
+  /* Brand config: use these aliases instead of defining per-page greens. */
+  --brand-main-rgb: 11 78 74; /* #0B4E4A; RGB adapter also serves the homepage. */
+  --brand-main: rgb(var(--brand-main-rgb));
+  --brand-hover: #0A6E64;
+  --brand-active: #073F3C;
+  /* Question categories: separate content semantics from the app's brand. */
+  --question-knowledge-solid: var(--brand-main);
+  --question-knowledge-ink: var(--brand-main);
+  --question-knowledge-bg: #DEEBE2;
+  --question-knowledge-border: #A8C7B7;
+  --question-case-solid: #245D83;
+  --question-case-ink: #245D83;
+  --question-case-bg: #E2ECF4;
+  --question-case-border: #ADC6D9;
+  --question-algorithm-solid: #80531D;
+  --question-algorithm-ink: #80531D;
+  --question-algorithm-bg: #F3EBD9;
+  --question-algorithm-border: #D7C39C;
+  --question-reasoning-solid: #883D55;
+  --question-reasoning-ink: #883D55;
+  --question-reasoning-bg: #F1E3E8;
+  --question-reasoning-border: #D7B3C0;
+  --question-dialog-width: 70vw;
+  --question-reader-size: clamp(1.1875rem, 1vw + .375rem, 1.375rem);
+  --lesson-completed-solid: #80531D;
+  --lesson-completed-surface: #F3EBD9;
+  --lesson-completed-ink: #80531D;
+  --lesson-completed-border: #D7C39C;
+  /* Shared light surfaces, originally established on the learning roadmap. */
+  --color-canvas: #E8EDE5;
+  --color-surface: #F3F4EC;
+  --color-surface-elevated: #F8F8F1;
+  --color-surface-low: #E1E8DD;
+  --color-surface-container: #DBE4D7;
+  --color-surface-high: #D2DDCD;
+  --color-surface-highest: #C6D3C0;
+  --color-subtle: #DEEBE2;
+  --color-border: #CAD6C6;
+  --color-border-strong: #B3C3AE;
 
   /* Stitch Palette Architecture (Forest Teal #0A6E64 / #0B4E4A / #2BB5A0) */
-  --stitch-primary: #0A6E64;
+  --stitch-primary: var(--brand-main);
   --stitch-primary-container: #2BB5A0;
   --stitch-secondary: #0B4E4A;
   --stitch-secondary-container: #149A8A;
-  --stitch-primary-fixed: #DDF3F0;
-  --stitch-primary-fixed-dim: #BCE6E0;
+  --stitch-primary-fixed: #DEEBE2;
+  --stitch-primary-fixed-dim: #CADFD1;
   --stitch-on-primary-fixed: #0B4E4A;
   --stitch-secondary-fixed: #E5F5F2;
   --stitch-on-secondary-fixed: #0B4E4A;
@@ -45,12 +73,12 @@
   --brand-900: #0F3D3E;
 
   /* Brand & Interactive (WCAG 2.2 AA verified pairs) */
-  --color-primary: #0D7A6F;
-  --color-primary-hover: #0A6E64;
-  --color-primary-active: #0B4E4A;
+  --color-primary: var(--brand-main);
+  --color-primary-hover: var(--brand-hover);
+  --color-primary-active: var(--brand-active);
   --color-on-primary: #FFFFFF;
-  --color-primary-solid: #0B4E4A;
-  --color-primary-solid-hover: #0A6E64;
+  --color-primary-solid: var(--brand-main);
+  --color-primary-solid-hover: var(--brand-hover);
   --color-on-primary-solid: #FFFFFF;
   --color-accent-bright: #2BB5A0;
   --color-on-accent-bright: #072220;
@@ -58,18 +86,18 @@
   --color-badge-text: #0A6E64;
   --color-accent-subtle: #E6F4F1;
   --color-accent-violet-subtle: var(--color-accent-subtle);
-  --color-hero-start: #F7F5EF;
-  --color-hero-end: #F7F5EF;
+  --color-hero-start: #E8EDE5;
+  --color-hero-end: #E8EDE5;
 
   /* Light-mode semantic theme variables */
-  --theme-surface-rgb: 255 255 255;
-  --theme-tint-rgb: 247 245 239;
-  --theme-border-rgb: 223 227 220;
-  --theme-tint: #F1F4F2;
-  --theme-border: #DFE3DC;
+  --theme-surface-rgb: 243 244 236;
+  --theme-tint-rgb: 232 237 229;
+  --theme-border-rgb: 202 214 198;
+  --theme-tint: #E5EBE2;
+  --theme-border: #CAD6C6;
   --theme-ink: #162626;
   --theme-muted: #3F4E4D;
-  --theme-accent: #0A6E64;
+  --theme-accent: var(--brand-main);
   --theme-green-bg: #E5F5F2;
   --theme-green-text: #0A6E64;
   --theme-yellow-bg: #FFFBEB;
@@ -81,7 +109,7 @@
   --theme-pink-bg: #FCE7F3;
   --theme-pink-text: #BE185D;
 
-  /* Text Hierarchy (WCAG 2.2 AA against #F7F5EF, #FFFFFF, and #EEEFE9) */
+  /* Text Hierarchy */
   --color-text: #162626;
   --color-text-secondary: #3F4E4D;
   --color-text-muted: #536160;
@@ -108,13 +136,13 @@
   --color-evidence-highlight-active-bg: #A7F3D0;
   --color-evidence-highlight-border: #059669;
 
-  /* Surface Chrome & Elevation Tiers (Forest-tinted shadows on #F7F5EF) */
-  --surface-glass-bg: rgba(255, 255, 255, 0.92);
-  --surface-glass-card: rgba(255, 255, 255, 0.96);
-  --surface-glass-border: rgba(223, 227, 220, 0.92);
+  /* Surface Chrome & Elevation Tiers */
+  --surface-glass-bg: rgb(243 244 236 / .94);
+  --surface-glass-card: rgb(243 244 236 / .96);
+  --surface-glass-border: rgb(202 214 198 / .88);
   --surface-glass-blur: 14px;
   --backdrop-scrim: rgba(15, 31, 30, 0.44);
-  --shadow-card: 0 1px 3px 0 rgba(15, 61, 62, 0.05), 0 1px 2px -1px rgba(15, 61, 62, 0.03);
+  --shadow-card: 0 2px 8px rgb(26 62 43 / .045);
   --shadow-glass-tier1: 0 4px 16px -2px rgba(15, 61, 62, 0.06), 0 1px 4px -1px rgba(15, 61, 62, 0.03);
   --shadow-glass-tier2: 0 12px 28px -4px rgba(15, 61, 62, 0.09), 0 4px 10px -2px rgba(15, 61, 62, 0.04);
   --shadow-accent-glow: 0 4px 14px -2px rgba(10, 110, 100, 0.18);
@@ -149,6 +177,20 @@
 
   --layout-max-width: 80rem;   /* Default desktop container; widens at >=64rem */
   --layout-narrow-breakpoint: 48rem; /* 768px */
+  --layout-sidebar-width: 244px;
+  --layout-sidebar-collapsed: 68px;
+  --layout-shell-gutter: 1rem;
+  --layout-phase-width: clamp(320px, 25vw, 390px);
+  --layout-phase-width-compact: 300px;
+  --layout-page-gap: 1.5rem;
+  --page-title-size: clamp(1.65rem, 2.5vw, 2.15rem);
+  --page-header-padding: clamp(20px, 2vw, 32px);
+  --control-height: 2.75rem;
+  --dialog-width: 60rem;
+  --dialog-gutter: 1rem;
+  --dialog-max-height: calc(100dvh - 2rem);
+  --scrollbar-thumb: color-mix(in srgb, var(--color-primary) 48%, var(--color-surface));
+  --scrollbar-track: var(--color-surface-low);
 
   /* Radii */
   --radius-sm: 0.5rem;   /* 8px */
@@ -157,7 +199,7 @@
   --radius-xl: 1.5rem;   /* 24px */
 
   /* Keyboard Focus Ring */
-  --focus-ring-color: #0A6E64;
+  --focus-ring-color: var(--color-primary);
   --focus-ring-offset: 2px;
   --focus-ring: 2px solid var(--focus-ring-color);
 
@@ -174,6 +216,13 @@
 @media (min-width: 64rem) {
   :root {
     --layout-max-width: min(97vw, 140rem);
+  }
+}
+
+@media (max-width: 48rem) {
+  :root {
+    --dialog-gutter: .5rem;
+    --dialog-max-height: calc(100dvh - 1rem);
   }
 }
 

@@ -126,13 +126,10 @@
 {% block content %}
 <div class="mvp-page jd-page">
 {% if detail %}
-  <header class="mvp-hero">
-    <div class="mvp-hero__copy">
+  <header class="mvp-hero app-page-header">
+    <div class="mvp-hero__copy app-page-header__copy">
       <div class="mvp-hero__meta-row">
-        <span class="mvp-eyebrow-pill">
-          <span class="material-symbols-outlined" aria-hidden="true">description</span>
-          <span>Kết quả phân tích JD</span>
-        </span>
+        {{ page_meta('jd', tag='Kết quả phân tích JD') }}
         <a class="jd-back-link" href="/jd">
           <span class="material-symbols-outlined" aria-hidden="true">add_circle</span>
           <span>Phân tích JD mới</span>
@@ -363,12 +360,9 @@
     </div>
   </details>
 {% else %}
-  <header class="mvp-hero">
-    <div class="mvp-hero__copy">
-      <span class="mvp-eyebrow-pill">
-        <span class="material-symbols-outlined" aria-hidden="true">description</span>
-        <span>Phân tích JD &amp; Khoảng cách kỹ năng</span>
-      </span>
+  <header class="mvp-hero app-page-header">
+    <div class="mvp-hero__copy app-page-header__copy">
+      {{ page_meta('jd') }}
       <h1 id="jd-form-heading">Phân tích tin tuyển dụng (JD)</h1>
       <p class="mvp-hero__lead reading-measure">
         Dán mô tả công việc để trích xuất kỹ năng kèm trích dẫn nguyên văn từ JD gốc và đối chiếu trực tiếp với hồ sơ năng lực trên trình duyệt này. Nội dung JD được xử lý như dữ liệu thô, không thực thi lệnh bên trong.

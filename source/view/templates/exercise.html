@@ -13,13 +13,10 @@
          data-exercise-id="{{ exercise_id or '' }}"
          data-skill-id="{{ skill_id or '' }}"
          aria-labelledby="exercise-heading">
-  <div class="results-header-card">
+  <div class="results-header-card app-page-header">
     <div class="results-header">
-      <div>
-        <p class="eyebrow exercise-eyebrow">
-          <span class="material-symbols-outlined" aria-hidden="true">school</span>
-          <span>Bài luyện theo điểm thiếu đã xác nhận</span>
-        </p>
+      <div class="app-page-header__copy">
+        {{ page_meta('exercise') }}
         <h1 id="exercise-heading">Hướng dẫn ôn tập theo điểm thiếu</h1>
       </div>
       <div class="action-row">

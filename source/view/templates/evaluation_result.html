@@ -4,7 +4,8 @@
 
 {% block content %}
 <section class="card stack" aria-labelledby="result-heading">
-  <div>
+  <div class="app-page-header app-page-header__copy">
+    {{ page_meta('review') }}
     <h1 id="result-heading">Kết quả đánh giá câu trả lời</h1>
     {% if report and report.result.status.value == "completed" %}
       {% if report.result.total_score is not none %}

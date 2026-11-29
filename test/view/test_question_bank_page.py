@@ -23,7 +23,7 @@ def test_question_bank_page_renders_ok(client):
     res = client.get("/question-bank")
     assert res.status_code == 200
     assert "Kho câu hỏi kỹ thuật" in res.text
-    assert "Bài kiểm tra năng lực đầu vào" in res.text
+    assert 'id="start-diagnostic-test-btn"' not in res.text
     assert "Kiến thức lập trình" in res.text
     assert "js-qb-practice" in res.text
     assert "qb-card" in res.text

@@ -944,18 +944,18 @@ h3 {
 /* App Shell & Clean Static 3-Group Sidebar (no layout-thrashing grid animation) */
 .app-shell {
   display: grid;
-  grid-template-columns: 244px minmax(0, 1fr);
+  grid-template-columns: var(--layout-sidebar-width) minmax(0, 1fr);
   gap: var(--space-4);
   width: 100%;
   max-width: var(--layout-max-width);
   margin: 0 auto;
-  padding: 0.625rem var(--space-4) 1.5rem;
+  padding: 0.625rem var(--layout-shell-gutter) 1.5rem;
   flex: 1;
   min-height: calc(100vh - 4.875rem);
 }
 
 .app-shell.is-collapsed {
-  grid-template-columns: 68px minmax(0, 1fr);
+  grid-template-columns: var(--layout-sidebar-collapsed) minmax(0, 1fr);
 }
 
 .app-shell .page-shell {
