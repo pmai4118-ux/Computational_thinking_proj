@@ -296,6 +296,41 @@ a {
   flex-shrink: 0;
 }
 
+.notification-nav-link {
+  position: relative;
+  width: 2.75rem;
+  height: 2.75rem;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  text-decoration: none;
+}
+.notification-nav-link:hover { border-color: var(--theme-accent); background: var(--color-subtle); color: var(--theme-accent); }
+.notification-nav-link:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+.notification-nav-link > .material-symbols-outlined { font-size: 20px; }
+.notification-count-badge {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0 4px;
+  border: 2px solid var(--color-surface);
+  border-radius: 999px;
+  background: var(--color-primary-solid);
+  color: var(--color-on-primary-solid);
+  font-size: 10px;
+  font-weight: 750;
+  line-height: 1;
+}
+.notification-count-badge[hidden] { display: none; }
+
 .session-owner-pill {
   display: inline-flex;
   align-items: center;

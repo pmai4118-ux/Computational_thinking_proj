@@ -43,12 +43,17 @@
 ## 2. Quyền truy cập phiên, lưu nháp và chống gửi trùng
 
 ### 2.1. Định danh phiên ẩn danh (Anonymous Session Binding)
-- Khi tạo phiên đầu tiên (`POST /api/sessions`), server phát hành cookie `interview_owner_id` (`HttpOnly`, `SameSite=Lax`, `Path=/`).
+- Khi tạo phiên đầu tiên (`POST /api/sessions`), server phát hành cookie `interview_owner_id` (`HttpOnly`, `SameSite=Lax`, `Path=/`). Cookie có thể gắn với một hồ sơ ẩn danh hoặc với tài khoản đã đăng nhập.
 - Mỗi bản ghi `Session` lưu mã băm/định danh của `interview_owner_id`.
 - Mọi thao tác đọc/ghi trên `/api/sessions/{session_id}` hoặc `/api/answers/{answer_id}/*` đều kiểm tra quyền sở hữu:
   - Không khớp `interview_owner_id`: trả `403 Forbidden` với `error_code: "SESSION_FORBIDDEN"`.
   - Phiên hết hạn khả dụng: trả `410 Gone` với `error_code: "SESSION_EXPIRED"`.
   - Không tồn tại ID: trả `404 Not Found` với `error_code: "SESSION_NOT_FOUND"`.
+
+Các trang tài khoản (`/auth/register`, `/auth/login`, `/auth/account`, `/auth/logout`)
+dùng biểu mẫu HTML cùng origin. Mật khẩu tối thiểu 8 ký tự được băm Argon2id; dữ
+liệu gốc của mật khẩu không lưu trong SQLite. Chi tiết cấu hình, giới hạn hiện tại
+và lưu ý khi triển khai ở [ACCOUNT_AUTHENTICATION.md](ACCOUNT_AUTHENTICATION.md).
 
 ### 2.2. Lưu bài bất biến và `client_submission_id` (Idempotency)
 - Luồng gửi bài luôn tách thành 2 bước rõ ràng theo P02 (`W01`, `W03`, `W04`, `W05`):

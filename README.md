@@ -80,6 +80,30 @@ See [data/seed/README.md](data/seed/README.md) for full C08 validation and block
 | `GEMINI_INPUT_BYTES` | `250000` | Maximum UTF-8 request payload size in bytes. |
 | `GEMINI_RESPONSE_BYTES` | `1000000` | Maximum response payload size in bytes. |
 | `GEMINI_OUTPUT_TOKENS` | `4096` | Reserved shared output limit setting. |
+| `AUTH_SECRET_KEY` | generated in `.local/` | Optional secret for account owner tokens. Set a private key of at least 32 bytes when hosting. |
+| `DEMO_ACCOUNT_EMAIL` | unset | Optional fixture-only demo login; set together with `DEMO_ACCOUNT_PASSWORD`. |
+| `DEMO_ACCOUNT_PASSWORD` | unset | Public demo password; the app hashes it with Argon2id and provisions it only in fixture mode. |
+
+Account registration and sign-in are available at `/auth/register` and `/auth/login`.
+Local email/password accounts use Argon2id hashes and require at least 8 characters.
+The signed-in profile at `/auth/account` stores candidate contact, education, career-stage,
+and target-position details separately from the evidence-based competency profile.
+In-app notices for completed interviews, assessment results, and account security are
+available at `/notifications`. See [account setup and security limits](docs/ACCOUNT_AUTHENTICATION.md)
+and the [notification behavior](docs/NOTIFICATIONS.md).
+
+### Tài khoản demo dùng chung
+
+Chỉ dùng tài khoản này khi chạy chế độ `fixture` trên bản sao local của dự án:
+
+- Email: `demo@interviewus.test`
+- Mật khẩu: `Mango-Cedar-Lantern-94!`
+
+Đặt hai biến sau trước khi chạy fixture. Ứng dụng tạo tài khoản một lần trong
+database SQLite local nếu tài khoản chưa tồn tại; mật khẩu chỉ được lưu dưới dạng
+Argon2id. Tài khoản demo không được tạo trong chế độ live. Mỗi người clone repo có
+database riêng trong `.local/`, nên không có hồ sơ hoặc thông tin đăng nhập nào được
+đẩy lên GitHub.
 
 ---
 
@@ -111,6 +135,8 @@ Use this mode when running offline without AI credentials. Every page displays t
 ```powershell
 $env:EVALUATION_PROVIDER = "fixture"
 $env:DATABASE_PATH = ".local/interview-fixture.sqlite3"
+$env:DEMO_ACCOUNT_EMAIL = "demo@interviewus.test"
+$env:DEMO_ACCOUNT_PASSWORD = "Mango-Cedar-Lantern-94!"
 uv run --locked uvicorn source.main:create_app --factory --host 127.0.0.1 --port 8000
 ```
 

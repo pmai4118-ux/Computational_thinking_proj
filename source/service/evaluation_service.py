@@ -33,6 +33,7 @@ from source.service.providers.interfaces import (
 )
 from source.service.scoring_service import RubricScoringService, ScoringError
 from source.service.competency_profile_service import CompetencyProfileService
+from source.service.notification_service import NotificationService
 
 
 logger = logging.getLogger(__name__)
@@ -281,12 +282,14 @@ class EvaluationService:
         validator: EvidenceValidator | None = None,
         scorer: RubricScoringService | None = None,
         profile_service: CompetencyProfileService | None = None,
+        notification_service: NotificationService | None = None,
     ) -> None:
         self._evaluation_repo = evaluation_repo
         self._session_repo = session_repo
         self._content_repo = content_repo
         self._interpreter = interpreter
         self._profile_service = profile_service
+        self._notification_service = notification_service
         self.validator = validator or EvidenceValidator()
         self.scorer = scorer or RubricScoringService()
 
@@ -363,6 +366,7 @@ class EvaluationService:
                 )
             except RepositoryError:
                 pass  # Preserve the original provider failure if the claim expired.
+            self._record_latest_failure_notification(answer_ref, answer)
             raise
         except Exception:
             try:
@@ -371,6 +375,7 @@ class EvaluationService:
                 )
             except RepositoryError:
                 pass
+            self._record_latest_failure_notification(answer_ref, answer)
             raise
 
     def evaluate_answer(
@@ -406,14 +411,39 @@ class EvaluationService:
     def _refresh_profile_after_completion(
         self, answer: Answer, result: EvaluationResult,
     ) -> None:
-        if self._profile_service is None or result.status is not EvaluationStatus.COMPLETED:
+        self._record_notification(answer, result)
+        if self._profile_service is not None and result.status is EvaluationStatus.COMPLETED:
+            try:
+                self._profile_service.refresh_for_answer(answer)
+            except Exception:
+                # The committed result is authoritative; profile reads and future session
+                # creation rebuild this disposable projection if an update is interrupted.
+                logger.exception("Could not refresh profile for completed evaluation %s", result.id)
+
+    def _record_notification(self, answer: Answer, result: EvaluationResult) -> None:
+        if self._notification_service is None or self._session_repo is None:
+            return
+        if result.status not in {EvaluationStatus.COMPLETED, EvaluationStatus.FAILED}:
             return
         try:
-            self._profile_service.refresh_for_answer(answer)
+            session = self._session_repo.get_session(answer.session_id)
+            if session is not None:
+                self._notification_service.record_evaluation(session, answer, result)
         except Exception:
-            # The committed result is authoritative; profile reads and future session
-            # creation rebuild this disposable projection if an update is interrupted.
-            logger.exception("Could not refresh profile for completed evaluation %s", result.id)
+            # Assessment state is authoritative; a notification is a recoverable side effect.
+            logger.exception("Could not record notification for evaluation %s", result.id)
+
+    def _record_latest_failure_notification(
+        self, answer_ref: AnswerRevisionRef, answer: Answer
+    ) -> None:
+        if self._notification_service is None or self._evaluation_repo is None:
+            return
+        try:
+            latest = self._evaluation_repo.get_latest_evaluation_for_answer(answer_ref)
+            if latest is not None:
+                self._record_notification(answer, latest)
+        except Exception:
+            logger.exception("Could not read a failed evaluation for notification.")
 
     def _compute_result(
         self, answer: Answer, question: Question, rubric: Rubric,

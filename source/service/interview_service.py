@@ -29,6 +29,7 @@ from source.Model.repositories.interfaces import (
 )
 from source.service.coverage import missing_coverage
 from source.service.competency_profile_service import CompetencyProfileService
+from source.service.notification_service import NotificationService
 
 DEFAULT_BLUEPRINTS_PATH = (
     Path(__file__).resolve().parents[2] / "data" / "seed" / "session_blueprints.json"
@@ -162,12 +163,14 @@ class InterviewService:
         session_repo: SessionRepository,
         evaluation_repo: EvaluationRepository | None = None,
         profile_service: CompetencyProfileService | None = None,
+        notification_service: NotificationService | None = None,
         blueprints: tuple[SessionBlueprint, ...] | None = None,
     ) -> None:
         self._content_repo = content_repo
         self._session_repo = session_repo
         self._evaluation_repo = evaluation_repo
         self._profile_service = profile_service
+        self._notification_service = notification_service
         if self._profile_service is None and evaluation_repo is not None and isinstance(
             session_repo, CompetencyProfileRepository
         ):
@@ -612,13 +615,17 @@ class InterviewService:
         return stored
 
     def _refresh_profile_after_finish(self, session: Session) -> None:
-        if self._profile_service is None:
-            return
-        try:
-            self._profile_service.refresh(session.owner_token_hash)
-        except Exception:
-            # Completion remains durable; opening the next session rebuilds the profile.
-            logger.exception("Could not refresh profile for finished session %s", session.id)
+        if self._notification_service is not None:
+            try:
+                self._notification_service.record_session_finished(session)
+            except Exception:
+                logger.exception("Could not record notification for finished session %s", session.id)
+        if self._profile_service is not None:
+            try:
+                self._profile_service.refresh(session.owner_token_hash)
+            except Exception:
+                # Completion remains durable; opening the next session rebuilds the profile.
+                logger.exception("Could not refresh profile for finished session %s", session.id)
 
     def _build_snapshot(self, session: Session) -> SessionSnapshot:
         all_answers = self._session_repo.list_answers_for_session(session.id)

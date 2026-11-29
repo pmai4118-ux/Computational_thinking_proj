@@ -1,0 +1,441 @@
+"""Account registration and local email/password authentication."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+import base64
+from collections.abc import Callable
+import hashlib
+import hmac
+import logging
+import os
+from pathlib import Path
+import re
+import secrets
+import unicodedata
+from urllib.parse import urlsplit, urlunsplit
+from uuid import uuid4
+from zxcvbn import zxcvbn
+
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
+
+from source.Model.account import Account
+from source.Model.candidate_profile import CandidateProfile
+from source.Model.identity import hash_owner_token
+from source.Model.repositories.account_repository import (
+    AccountExistsError,
+    SQLiteAccountRepository,
+)
+from source.service.notification_service import NotificationService
+
+EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+logger = logging.getLogger(__name__)
+BLOCKED_PASSWORDS = frozenset({
+    "123456789012345", "1234567890123456", "passwordpassword", "password123456",
+    "qwerty123456789", "letmeinletmein", "iloveyouiloveyou", "adminadminadmin",
+})
+PHONE_PATTERN = re.compile(r"^\+?[\d\s().-]{7,30}$")
+CAREER_STAGES = frozenset({"", "intern", "fresher", "junior"})
+
+
+class AuthError(ValueError):
+    """Safe user-facing authentication failure."""
+
+
+class AuthenticationFailed(AuthError):
+    """The provided email and password did not authenticate."""
+
+
+class LoginRateLimited(AuthError):
+    """Too many recent authentication failures."""
+
+
+class InvalidPassword(AuthError):
+    """The password does not satisfy the documented minimum rules."""
+
+
+def normalize_email(value: str) -> str:
+    email = value.strip().casefold()
+    if len(email) > 254 or not EMAIL_PATTERN.fullmatch(email):
+        raise AuthError("Nhập địa chỉ email hợp lệ, ví dụ ten@gmail.com.")
+    local_part, domain = email.rsplit("@", 1)
+    if len(local_part.encode("utf-8")) > 64 or any(
+        not part or part.startswith("-") or part.endswith("-")
+        for part in domain.split(".")
+    ):
+        raise AuthError("Địa chỉ email chưa hợp lệ.")
+    return email
+
+
+def normalize_display_name(value: str) -> str:
+    name = " ".join(value.split())
+    if not 1 <= len(name) <= 100:
+        raise AuthError("Nhập họ và tên từ 1 đến 100 ký tự.")
+    if any(ord(char) < 32 for char in name):
+        raise AuthError("Họ và tên chứa ký tự không hợp lệ.")
+    return name
+
+
+class AuthService:
+    PASSWORD_MIN_LENGTH = 8
+    PASSWORD_MAX_LENGTH = 256
+    LOGIN_LIMIT = 10
+    LOGIN_WINDOW = timedelta(minutes=15)
+
+    def __init__(
+        self,
+        repository: SQLiteAccountRepository,
+        *,
+        signing_key: str | None,
+        key_file: Path,
+        notification_service: NotificationService | None = None,
+    ) -> None:
+        self._repository = repository
+        self._notification_service = notification_service
+        self._signing_key = self._load_signing_key(signing_key, key_file)
+        self._hasher = PasswordHasher(
+            time_cost=2,
+            memory_cost=19_456,
+            parallelism=1,
+            hash_len=32,
+            salt_len=16,
+        )
+        self._dummy_hash = self._hasher.hash(secrets.token_urlsafe(24))
+
+    @staticmethod
+    def _load_signing_key(configured: str | None, key_file: Path) -> bytes:
+        if configured:
+            key = configured.encode("utf-8")
+            if len(key) < 32:
+                raise ValueError("AUTH_SECRET_KEY must contain at least 32 bytes.")
+            return key
+        key_file.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            descriptor = os.open(key_file, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        except FileExistsError:
+            key = key_file.read_bytes()
+            if len(key) < 32:
+                raise RuntimeError("Local authentication key is invalid; replace it before startup.")
+            return key
+        key = secrets.token_bytes(32)
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(key)
+        return key
+
+    @staticmethod
+    def _password_bytes(password: str) -> str:
+        return unicodedata.normalize("NFC", password)
+
+    def validate_password(self, password: str, email: str) -> str:
+        normalized = self._password_bytes(password)
+        if not self.PASSWORD_MIN_LENGTH <= len(normalized) <= self.PASSWORD_MAX_LENGTH:
+            raise InvalidPassword("Mật khẩu cần dài từ 8 đến 256 ký tự.")
+        if normalized.casefold() in BLOCKED_PASSWORDS:
+            raise InvalidPassword("Mật khẩu này quá phổ biến. Hãy chọn một cụm từ dài và riêng cho tài khoản.")
+        local_part = email.split("@", 1)[0]
+        if len(local_part) >= 4 and local_part.casefold() in normalized.casefold():
+            raise InvalidPassword("Không dùng tên email làm một phần mật khẩu.")
+        strength = zxcvbn(normalized, user_inputs=[local_part, "interviewus"])
+        if strength["score"] < 3:
+            raise InvalidPassword(
+                "Mật khẩu dễ đoán. Hãy dùng một cụm từ dài hơn, ít phổ biến hơn."
+            )
+        return normalized
+
+    def _fingerprints(self, email: str, client_ip: str | None) -> tuple[str, ...]:
+        values = ["email:" + email]
+        if client_ip:
+            values.append("ip:" + client_ip)
+        return tuple(
+            hmac.new(self._signing_key, value.encode("utf-8"), hashlib.sha256).hexdigest()
+            for value in values
+        )
+
+    def _is_limited(self, fingerprints: tuple[str, ...]) -> bool:
+        return self._repository.rate_limited(
+            fingerprints, datetime.now(UTC) - self.LOGIN_WINDOW, self.LOGIN_LIMIT
+        )
+
+    def owner_token(self, account: Account) -> str:
+        digest = hmac.new(
+            self._signing_key,
+            b"interview-owner:" + account.account_id.encode("utf-8"),
+            hashlib.sha256,
+        ).digest()
+        signature = base64.urlsafe_b64encode(digest).decode("ascii").rstrip("=")
+        return f"account_{account.account_id}.{signature}"
+
+    def account_for_owner_token(self, token: str | None) -> Account | None:
+        if not token or not token.startswith("account_"):
+            return None
+        try:
+            account_id, signature = token.removeprefix("account_").split(".", 1)
+        except ValueError:
+            return None
+        account = self._repository.find_by_id(account_id)
+        if account is None:
+            return None
+        expected = self.owner_token(account).rsplit(".", 1)[1]
+        return account if hmac.compare_digest(signature, expected) else None
+
+    def candidate_profile(self, account_id: str) -> CandidateProfile:
+        if self._repository.find_by_id(account_id) is None:
+            raise AuthError("Không tìm thấy tài khoản.")
+        return self._repository.get_candidate_profile(account_id)
+
+    def update_candidate_profile(
+        self,
+        account_id: str,
+        *,
+        display_name: str,
+        phone: str,
+        linkedin_url: str,
+        github_url: str,
+        university: str,
+        major: str,
+        graduation_year: str,
+        semester: str,
+        career_stage: str,
+        target_position: str,
+    ) -> CandidateProfile:
+        account = self._repository.find_by_id(account_id)
+        if account is None:
+            raise AuthError("Không tìm thấy tài khoản.")
+
+        clean_name = normalize_display_name(display_name)
+        clean_phone = phone.strip()
+        if clean_phone and (
+            not PHONE_PATTERN.fullmatch(clean_phone)
+            or not 7 <= sum(char.isdigit() for char in clean_phone) <= 15
+        ):
+            raise AuthError("Số điện thoại cần có từ 7 đến 15 chữ số.")
+
+        clean_university = self._profile_text(university, "Tên trường", 200)
+        clean_major = self._profile_text(major, "Chuyên ngành", 120)
+        clean_target = self._profile_text(target_position, "Vị trí mục tiêu", 120)
+        clean_stage = career_stage.strip().casefold()
+        if clean_stage not in CAREER_STAGES:
+            raise AuthError("Chọn trình độ thực tế trong danh sách.")
+
+        clean_year = self._optional_integer(
+            graduation_year, "Năm tốt nghiệp", minimum=1950,
+            maximum=datetime.now().year + 10,
+        )
+        clean_semester = self._optional_integer(
+            semester, "Kỳ học", minimum=1, maximum=12,
+        )
+        profile = CandidateProfile(
+            account_id=account_id,
+            phone=clean_phone,
+            linkedin_url=self._profile_url(
+                linkedin_url, label="LinkedIn", allowed_hosts={"linkedin.com", "www.linkedin.com"},
+                path_prefix="/in/",
+            ),
+            github_url=self._profile_url(
+                github_url, label="GitHub", allowed_hosts={"github.com", "www.github.com"},
+                path_prefix="/", single_profile_segment=True,
+            ),
+            university=clean_university,
+            major=clean_major,
+            graduation_year=clean_year,
+            semester=clean_semester,
+            career_stage=clean_stage,
+            target_position=clean_target,
+        )
+        self._repository.save_candidate_profile(profile, display_name=clean_name)
+        return profile
+
+    @staticmethod
+    def _profile_text(value: str, label: str, max_length: int) -> str:
+        normalized = " ".join(value.split())
+        if len(normalized) > max_length or any(ord(char) < 32 for char in normalized):
+            raise AuthError(f"{label} không được vượt quá {max_length} ký tự.")
+        return normalized
+
+    @staticmethod
+    def _optional_integer(
+        value: str, label: str, *, minimum: int, maximum: int
+    ) -> int | None:
+        raw = value.strip()
+        if not raw:
+            return None
+        if not raw.isdecimal():
+            raise AuthError(f"{label} cần là một số hợp lệ.")
+        number = int(raw)
+        if not minimum <= number <= maximum:
+            raise AuthError(f"{label} cần nằm trong khoảng {minimum}–{maximum}.")
+        return number
+
+    @staticmethod
+    def _profile_url(
+        value: str,
+        *,
+        label: str,
+        allowed_hosts: set[str],
+        path_prefix: str,
+        single_profile_segment: bool = False,
+    ) -> str:
+        raw = value.strip()
+        if not raw:
+            return ""
+        if len(raw) > 300 or any(ord(char) < 32 for char in raw):
+            raise AuthError(f"Liên kết {label} chưa hợp lệ.")
+        candidate = raw if "://" in raw else "https://" + raw
+        try:
+            parsed = urlsplit(candidate)
+            host = (parsed.hostname or "").casefold()
+            port = parsed.port
+        except ValueError:
+            raise AuthError(f"Liên kết {label} chưa hợp lệ.") from None
+        path = parsed.path.rstrip("/")
+        path_parts = [part for part in path.split("/") if part]
+        valid_path = path.startswith(path_prefix) and bool(path_parts)
+        if single_profile_segment:
+            valid_path = valid_path and len(path_parts) == 1
+        if (
+            parsed.scheme.casefold() not in {"http", "https"}
+            or host not in allowed_hosts
+            or port is not None
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.query
+            or parsed.fragment
+            or not valid_path
+        ):
+            raise AuthError(f"Nhập liên kết hồ sơ {label} hợp lệ.")
+        return urlunsplit(("https", host, path, "", ""))
+
+    def change_password(
+        self, account_id: str, current_password: str, new_password: str
+    ) -> None:
+        account = self._repository.find_by_id(account_id)
+        if account is None or not account.password_hash:
+            raise AuthError("Không tìm thấy thông tin tài khoản để đổi mật khẩu.")
+        try:
+            matches = self._hasher.verify(
+                account.password_hash, self._password_bytes(current_password)
+            )
+        except (VerifyMismatchError, VerificationError, InvalidHashError, TypeError):
+            matches = False
+        if not matches:
+            raise AuthError("Mật khẩu hiện tại chưa đúng.")
+        normalized_new = self.validate_password(new_password, account.email)
+        if hmac.compare_digest(
+            self._password_bytes(current_password).encode("utf-8"),
+            normalized_new.encode("utf-8"),
+        ):
+            raise InvalidPassword("Mật khẩu mới cần khác mật khẩu hiện tại.")
+        if not self._repository.update_password_hash(
+            account_id, self._hasher.hash(normalized_new)
+        ):
+            raise AuthError("Không thể cập nhật mật khẩu. Hãy thử lại.")
+        if self._notification_service is not None:
+            self._record_account_notification(
+                self._notification_service.record_password_changed,
+                hash_owner_token(self.owner_token(account)),
+            )
+
+    def register(
+        self, display_name_input: str, email_input: str, password: str,
+        anonymous_owner_token: str | None,
+    ) -> tuple[Account, str]:
+        email = normalize_email(email_input)
+        display_name = normalize_display_name(display_name_input)
+        safe_password = self.validate_password(password, email)
+        account = Account(
+            account_id=uuid4().hex,
+            email=email,
+            password_hash=self._hasher.hash(safe_password),
+            created_at=datetime.now(UTC),
+            display_name=display_name,
+        )
+        self._repository.create(account)
+        owner_token = self.owner_token(account)
+        account_owner_hash = hash_owner_token(owner_token)
+        if anonymous_owner_token:
+            previous_owner_hash = hash_owner_token(anonymous_owner_token)
+            self._repository.claim_anonymous_history(
+                previous_owner_hash, account_owner_hash
+            )
+            if self._notification_service is not None:
+                self._record_account_notification(
+                    self._notification_service.transfer_owner,
+                    previous_owner_hash,
+                    account_owner_hash,
+                )
+        if self._notification_service is not None:
+            self._record_account_notification(
+                self._notification_service.record_account_created,
+                account_owner_hash,
+            )
+        return account, owner_token
+
+    def ensure_demo_account(
+        self,
+        email_input: str,
+        password: str,
+        *,
+        display_name: str = "Demo Learner",
+    ) -> Account:
+        """Create the configured fixture account once, without resetting an existing one."""
+        email = normalize_email(email_input)
+        existing = self._repository.find_by_email(email)
+        if existing is not None:
+            return existing
+        safe_password = self.validate_password(password, email)
+        account = Account(
+            account_id=uuid4().hex,
+            email=email,
+            password_hash=self._hasher.hash(safe_password),
+            created_at=datetime.now(UTC),
+            display_name=normalize_display_name(display_name),
+        )
+        try:
+            account = self._repository.create(account)
+        except AccountExistsError:
+            existing = self._repository.find_by_email(email)
+            if existing is None:
+                raise
+            return existing
+        if self._notification_service is not None:
+            self._record_account_notification(
+                self._notification_service.record_account_created,
+                hash_owner_token(self.owner_token(account)),
+            )
+        return account
+
+    @staticmethod
+    def _record_account_notification(action: Callable[..., object], *args: str) -> None:
+        try:
+            action(*args)
+        except Exception:
+            logger.exception("Could not record an account notification.")
+
+    def authenticate(
+        self, email_input: str, password: str, client_ip: str | None
+    ) -> tuple[Account, str]:
+        try:
+            email = normalize_email(email_input)
+        except AuthError:
+            email = email_input.strip().casefold()[:254]
+        fingerprints = self._fingerprints(email, client_ip)
+        if self._is_limited(fingerprints):
+            raise LoginRateLimited("Thử đăng nhập quá nhiều lần. Đợi 15 phút rồi thử lại.")
+
+        account = self._repository.find_by_email(email)
+        stored_hash = account.password_hash if account and account.password_hash else self._dummy_hash
+        try:
+            password_matches = self._hasher.verify(stored_hash, self._password_bytes(password))
+        except (VerifyMismatchError, VerificationError, InvalidHashError, TypeError):
+            password_matches = False
+        if account is None or account.password_hash is None or not password_matches:
+            self._repository.record_failed_attempt(fingerprints, datetime.now(UTC))
+            raise AuthenticationFailed("Email hoặc mật khẩu chưa đúng.")
+        self._repository.clear_attempts(fingerprints)
+        return account, self.owner_token(account)
+
+__all__ = [
+    "AccountExistsError", "AuthError", "AuthService", "AuthenticationFailed",
+    "InvalidPassword", "LoginRateLimited", "normalize_display_name", "normalize_email",
+]
