@@ -14,6 +14,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from pydantic import ValidationError
 
 from source.Control.competency_profile_controller import CompetencyProfileController
+from source.Control.dashboard_controller import DashboardController
 from source.Control.decision_replay_controller import (
     ChooseReplayOptionRequest,
     CustomReplayBranchRequest,
@@ -180,6 +181,7 @@ def build_pages_router(
     profile_controller: CompetencyProfileController | None = None,
     job_analysis_controller: JobAnalysisController | None = None,
     decision_replay_controller: DecisionReplayController | None = None,
+    dashboard_controller: DashboardController | None = None,
 ) -> APIRouter:
     """Mount practice pages and retained server-rendered evaluation routes."""
     router = APIRouter(tags=["pages"])
@@ -195,6 +197,7 @@ def build_pages_router(
             return self._env.get_template(self._name).render(**context)
 
     welcome_template = _LiveTemplate(env, "welcome.html")
+    dashboard_template = _LiveTemplate(env, "dashboard.html")
     interview_intro_template = _LiveTemplate(env, "interview_intro.html")
     setup_template = _LiveTemplate(env, "setup.html")
     history_template = _LiveTemplate(env, "history.html")
@@ -244,6 +247,24 @@ def build_pages_router(
         return HTMLResponse(welcome_template.render(
             demo_mode_label=controller.demo_mode_label,
         ))
+
+    @router.get("/dashboard", response_class=HTMLResponse)
+    def dashboard_page(request: Request) -> HTMLResponse:
+        owner_token = request.cookies.get(OWNER_COOKIE_NAME)
+        if dashboard_controller is None:
+            return HTMLResponse(
+                "Trang Tổng quan chưa được cấu hình.",
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        dashboard_dto = dashboard_controller.read(owner_token)
+        html = dashboard_template.render(
+            demo_mode_label=controller.demo_mode_label,
+            dashboard=dashboard_dto,
+            initial_dashboard_json=_safe_inline_json(dashboard_dto.model_dump_json()),
+        )
+        response = HTMLResponse(content=html)
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
     @router.get("/interview", response_class=HTMLResponse)
     def interview_intro_page(request: Request) -> HTMLResponse:

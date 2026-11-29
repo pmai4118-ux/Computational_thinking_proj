@@ -29,6 +29,10 @@ from source.Control.saved_evaluation_controller import (
 from source.Control.competency_profile_controller import (
     CompetencyProfileController, build_competency_profile_router,
 )
+from source.Control.dashboard_controller import (
+    DashboardController,
+    build_dashboard_router,
+)
 from source.Control.learning_path_controller import build_learning_path_router
 from source.Control.exercise_controller import ExerciseController, build_exercise_router
 from source.Control.session_summary_controller import (
@@ -58,6 +62,7 @@ from source.Model.repositories.memory_feature_repositories import (
 )
 from source.service.adaptive_probe_service import AdaptiveProbeService
 from source.service.competency_profile_service import CompetencyProfileService
+from source.service.dashboard_service import DashboardService
 from source.service.decision_replay_service import DecisionReplayService
 from source.service.evaluation_service import EvaluationService
 from source.service.evaluation_queue import EvaluationQueue
@@ -125,6 +130,8 @@ class AppContainer:
     decision_replay_service: DecisionReplayService
     decision_replay_controller: DecisionReplayController
     learning_path_service: LearningPathService
+    dashboard_service: DashboardService
+    dashboard_controller: DashboardController
 
 
 def create_app(
@@ -281,6 +288,13 @@ def create_app(
         decision_replay_service,
         interview_controller=interview_controller,
     )
+    dashboard_service = DashboardService(
+        content_repo=resolved_content_repo,
+        session_repo=resolved_session_repo,
+        evaluation_repo=resolved_eval_repo,
+        demo_mode_label=resolved_settings.demo_label,
+    )
+    dashboard_controller = DashboardController(dashboard_service)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -320,6 +334,8 @@ def create_app(
         decision_replay_service=decision_replay_service,
         decision_replay_controller=decision_replay_controller,
         learning_path_service=learning_path_service,
+        dashboard_service=dashboard_service,
+        dashboard_controller=dashboard_controller,
     )
 
     register_api_exception_handlers(app)
@@ -329,6 +345,7 @@ def create_app(
     app.include_router(build_exercise_router(exercise_controller))
     app.include_router(build_session_summary_router(session_summary_controller))
     app.include_router(build_competency_profile_router(profile_controller))
+    app.include_router(build_dashboard_router(dashboard_controller))
     app.include_router(build_job_analysis_router(job_analysis_controller))
     app.include_router(build_adaptive_probe_router(adaptive_probe_controller))
     app.include_router(build_decision_replay_router(decision_replay_controller))
@@ -341,6 +358,7 @@ def create_app(
             profile_controller=profile_controller,
             job_analysis_controller=job_analysis_controller,
             decision_replay_controller=decision_replay_controller,
+            dashboard_controller=dashboard_controller,
         )
     )
 

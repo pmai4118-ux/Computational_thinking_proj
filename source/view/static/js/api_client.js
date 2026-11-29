@@ -122,6 +122,9 @@
     getProfile() {
       return request("/profile");
     },
+    getDashboard() {
+      return request("/dashboard");
+    },
     createLearningPlan(payload) {
       return request("/learning-paths/plan", { method: "POST", body: payload });
     },

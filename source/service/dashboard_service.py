@@ -1,0 +1,445 @@
+"""Owner-scoped Dashboard metrics, streak, and activity heatmap computation."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta, timezone
+
+from source.Model.evaluation import EvaluationStatus
+from source.Model.ids import QuestionId, SessionId, VersionedRef
+from source.Model.interview import Answer, Session, SessionState
+from source.Model.question import Question
+from source.Model.repositories.interfaces import (
+    ContentRepository,
+    EvaluationRepository,
+    SessionRepository,
+)
+
+VIETNAM_TZ = timezone(timedelta(hours=7))
+HEATMAP_WEEKS = 52
+HEATMAP_RECENT_WEEKS = 13
+
+
+@dataclass(frozen=True, slots=True)
+class DashboardKpis:
+    """Deterministic summary metrics for the 3-card Dashboard KPI grid."""
+
+    answered_questions_total: int
+    unique_questions_solved: int
+    question_bank_total: int
+    essay_answered_count: int
+    code_answered_count: int
+    answered_last_7_days: int
+    rubric_average_percent: float | None
+    evaluated_answers_count: int
+    decidable_evaluations_count: int
+    unresolved_evaluations_count: int
+    pending_evaluations_count: int
+    rubric_band_label: str
+    current_streak_days: int
+    longest_streak_days: int
+    streak_goal_days: int
+
+
+@dataclass(frozen=True, slots=True)
+class HeatmapDay:
+    """Single day cell in the Monday-aligned 52-week activity heatmap."""
+
+    date_iso: str
+    weekday_index: int  # 0=Mon (T2) .. 6=Sun (CN)
+    count: int
+    answers_count: int
+    sessions_count: int
+    level: int  # 0..4
+    is_today: bool
+    is_future: bool
+
+
+@dataclass(frozen=True, slots=True)
+class DashboardHeatmap:
+    """Activity heatmap data covering 52 weeks (and 90-day slice) in Vietnam time."""
+
+    year: int
+    total_activities_52w: int
+    total_activities_90d: int
+    days: tuple[HeatmapDay, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class DashboardSessionItem:
+    """Recent session summary row for live Dashboard rendering."""
+
+    session_id: SessionId
+    title: str
+    kind_label: str
+    created_label: str
+    state: SessionState
+    current_index: int
+    answered_count: int
+    evaluated_count: int
+    total_questions: int
+    has_pending_evaluations: bool
+    action_url: str
+    action_label: str
+
+
+@dataclass(frozen=True, slots=True)
+class DashboardSummary:
+    """Complete computed Dashboard view state for an anonymous browser owner."""
+
+    generated_at: datetime
+    demo_mode_label: str | None
+    resume_session_id: SessionId | None
+    has_pending_evaluations: bool
+    kpis: DashboardKpis
+    heatmap: DashboardHeatmap
+    recent_sessions: tuple[DashboardSessionItem, ...]
+    history_total: int
+
+
+def _to_vn_datetime(dt: datetime) -> datetime:
+    aware = dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
+    return aware.astimezone(VIETNAM_TZ)
+
+
+def _activity_level(count: int) -> int:
+    if count <= 0:
+        return 0
+    if count <= 2:
+        return 1
+    if count <= 4:
+        return 2
+    if count <= 7:
+        return 3
+    return 4
+
+
+def _rubric_band_label(
+    average_percent: float | None,
+    *,
+    pending_count: int,
+    unresolved_count: int,
+) -> str:
+    if average_percent is None:
+        if pending_count > 0:
+            return "Đang chấm bài"
+        if unresolved_count > 0:
+            return "Chưa đủ căn cứ"
+        return "Chưa có dữ liệu"
+    if average_percent >= 85.0:
+        return "Fresher Khá Giỏi"
+    if average_percent >= 70.0:
+        return "Vững nền tảng"
+    if average_percent >= 50.0:
+        return "Đang tiến bộ"
+    return "Cần củng cố"
+
+
+def _streak_goal(current_streak: int) -> int:
+    if current_streak < 7:
+        return 7
+    if current_streak < 14:
+        return 14
+    if current_streak < 30:
+        return 30
+    return ((current_streak // 30) + 1) * 30
+
+
+def _compute_streaks(active_dates: set[date], today_vn: date) -> tuple[int, int]:
+    if not active_dates:
+        return 0, 0
+
+    sorted_dates = sorted(d for d in active_dates if d <= today_vn)
+    if not sorted_dates:
+        return 0, 0
+
+    longest = 1
+    run = 1
+    for idx in range(1, len(sorted_dates)):
+        if (sorted_dates[idx] - sorted_dates[idx - 1]).days == 1:
+            run += 1
+            if run > longest:
+                longest = run
+        else:
+            run = 1
+
+    # Current streak stays alive if the learner practiced today or yesterday.
+    anchor: date | None = None
+    if today_vn in active_dates:
+        anchor = today_vn
+    elif (today_vn - timedelta(days=1)) in active_dates:
+        anchor = today_vn - timedelta(days=1)
+
+    current = 0
+    while anchor is not None and anchor in active_dates:
+        current += 1
+        anchor -= timedelta(days=1)
+
+    return current, longest
+
+
+def _format_session_title(
+    session: Session,
+    *,
+    ordinal: int,
+) -> tuple[str, str, str]:
+    is_practice = (
+        str(session.id).startswith("session.practice.")
+        or len(session.question_refs) == 1
+    )
+    kind_label = "Lượt luyện bổ trợ" if is_practice else "Phiên luyện phỏng vấn"
+    created_label = ""
+    if session.created_at is not None:
+        created_label = _to_vn_datetime(session.created_at).strftime("%d/%m/%Y %H:%M")
+        title = f"{kind_label} #{ordinal} · {created_label}"
+    else:
+        title = f"{kind_label} #{ordinal} ({len(session.question_refs)} câu)"
+    return title, kind_label, created_label
+
+
+def _is_code_answer(answer: Answer, question: Question | None) -> bool:
+    if question is not None and question.coding_config is not None:
+        if question.coding_config.mode == "required":
+            return True
+    return "```" in answer.text
+
+
+class DashboardService:
+    """Computes live Dashboard KPIs, streaks, heatmap, and session history."""
+
+    def __init__(
+        self,
+        *,
+        content_repo: ContentRepository,
+        session_repo: SessionRepository,
+        evaluation_repo: EvaluationRepository,
+        demo_mode_label: str | None = None,
+    ) -> None:
+        self._content_repo = content_repo
+        self._session_repo = session_repo
+        self._evaluation_repo = evaluation_repo
+        self._demo_mode_label = demo_mode_label
+
+    def build(
+        self,
+        *,
+        owner_token_hash: str | None,
+        now: datetime | None = None,
+        recent_limit: int = 4,
+    ) -> DashboardSummary:
+        now_vn = _to_vn_datetime(now or datetime.now(UTC))
+        today_vn = now_vn.date()
+
+        approved_questions = self._content_repo.list_approved_questions(
+            role="backend_developer",
+            level="intern_fresher",
+            language="vi",
+        )
+        question_bank_total = len(approved_questions)
+        question_cache: dict[VersionedRef[QuestionId], Question | None] = {
+            q.ref: q for q in approved_questions
+        }
+
+        sessions: tuple[Session, ...] = (
+            self._session_repo.list_sessions_by_owner(owner_token_hash)
+            if owner_token_hash
+            else ()
+        )
+
+        total_answered = 0
+        unique_question_ids: set[QuestionId] = set()
+        essay_count = 0
+        code_count = 0
+        answered_last_7_days = 0
+        seven_days_ago = today_vn - timedelta(days=6)
+
+        score_numerator = 0
+        score_denominator = 0
+        evaluated_answers_count = 0
+        decidable_evaluations_count = 0
+        unresolved_evaluations_count = 0
+        pending_evaluations_count = 0
+
+        answers_by_day: dict[date, int] = {}
+        sessions_by_day: dict[date, int] = {}
+        resume_session_id: SessionId | None = None
+        recent_items: list[DashboardSessionItem] = []
+
+        total_sessions = len(sessions)
+
+        for position, session in enumerate(sessions):
+            if resume_session_id is None and session.state is SessionState.IN_PROGRESS:
+                resume_session_id = session.id
+
+            if session.created_at is not None:
+                s_date = _to_vn_datetime(session.created_at).date()
+                sessions_by_day[s_date] = sessions_by_day.get(s_date, 0) + 1
+
+            raw_answers = self._session_repo.list_answers_for_session(session.id)
+            latest_answers: dict[VersionedRef[QuestionId], Answer] = {}
+            for ans in raw_answers:
+                prev = latest_answers.get(ans.question_ref)
+                if prev is None or ans.revision > prev.revision:
+                    latest_answers[ans.question_ref] = ans
+
+            session_evaluated_count = 0
+            session_has_pending = False
+
+            for q_ref, ans in latest_answers.items():
+                total_answered += 1
+                unique_question_ids.add(q_ref.id)
+
+                if q_ref not in question_cache:
+                    question_cache[q_ref] = self._content_repo.get_question(q_ref)
+                question = question_cache[q_ref]
+
+                if _is_code_answer(ans, question):
+                    code_count += 1
+                else:
+                    essay_count += 1
+
+                a_date = _to_vn_datetime(ans.submitted_at).date()
+                answers_by_day[a_date] = answers_by_day.get(a_date, 0) + 1
+                if seven_days_ago <= a_date <= today_vn:
+                    answered_last_7_days += 1
+
+                latest_eval = self._evaluation_repo.get_latest_evaluation_for_answer(ans.ref)
+                if latest_eval is None:
+                    if session.state is not SessionState.IN_PROGRESS and session.state is not SessionState.EXPIRED:
+                        pending_evaluations_count += 1
+                        session_has_pending = True
+                    continue
+
+                if latest_eval.status in (EvaluationStatus.PENDING, EvaluationStatus.PROCESSING):
+                    pending_evaluations_count += 1
+                    session_has_pending = True
+                elif latest_eval.status is EvaluationStatus.COMPLETED:
+                    evaluated_answers_count += 1
+                    session_evaluated_count += 1
+                    if latest_eval.total_score is not None and latest_eval.maximum_score:
+                        score_numerator += latest_eval.total_score
+                        score_denominator += latest_eval.maximum_score
+                        decidable_evaluations_count += 1
+                    else:
+                        # Unresolved criteria stay distinct from zero.
+                        unresolved_evaluations_count += 1
+
+            if position < recent_limit:
+                ordinal = total_sessions - position if total_sessions > 1 else 1
+                title, kind_label, created_label = _format_session_title(
+                    session,
+                    ordinal=ordinal,
+                )
+                is_active = session.state is SessionState.IN_PROGRESS
+                recent_items.append(
+                    DashboardSessionItem(
+                        session_id=session.id,
+                        title=title,
+                        kind_label=kind_label,
+                        created_label=created_label,
+                        state=session.state,
+                        current_index=session.current_index,
+                        answered_count=len(latest_answers),
+                        evaluated_count=session_evaluated_count,
+                        total_questions=len(session.question_refs),
+                        has_pending_evaluations=session_has_pending,
+                        action_url=(
+                            f"/sessions/{session.id}"
+                            if is_active
+                            else f"/sessions/{session.id}/summary"
+                        ),
+                        action_label="Tiếp tục phiên" if is_active else "Xem tổng kết",
+                    )
+                )
+
+        rubric_average: float | None = (
+            round((score_numerator / score_denominator) * 100.0, 1)
+            if score_denominator > 0
+            else None
+        )
+
+        # Build Monday-aligned 52-week calendar ending on the Sunday of the current week.
+        current_week_monday = today_vn - timedelta(days=today_vn.weekday())
+        start_monday = current_week_monday - timedelta(weeks=HEATMAP_WEEKS - 1)
+        total_days = HEATMAP_WEEKS * 7
+
+        all_active_dates = set(answers_by_day.keys()) | set(sessions_by_day.keys())
+        current_streak, longest_streak = _compute_streaks(all_active_dates, today_vn)
+
+        heatmap_days: list[HeatmapDay] = []
+        total_52w = 0
+        total_90d = 0
+        recent_cutoff = today_vn - timedelta(days=HEATMAP_RECENT_WEEKS * 7 - 1)
+
+        for offset in range(total_days):
+            day = start_monday + timedelta(days=offset)
+            is_future = day > today_vn
+            a_cnt = 0 if is_future else answers_by_day.get(day, 0)
+            s_cnt = 0 if is_future else sessions_by_day.get(day, 0)
+            total_cnt = a_cnt + s_cnt
+            if not is_future:
+                total_52w += total_cnt
+                if day >= recent_cutoff:
+                    total_90d += total_cnt
+            heatmap_days.append(
+                HeatmapDay(
+                    date_iso=day.isoformat(),
+                    weekday_index=day.weekday(),
+                    count=total_cnt,
+                    answers_count=a_cnt,
+                    sessions_count=s_cnt,
+                    level=0 if is_future else _activity_level(total_cnt),
+                    is_today=(day == today_vn),
+                    is_future=is_future,
+                )
+            )
+
+        kpis = DashboardKpis(
+            answered_questions_total=total_answered,
+            unique_questions_solved=len(unique_question_ids),
+            question_bank_total=question_bank_total,
+            essay_answered_count=essay_count,
+            code_answered_count=code_count,
+            answered_last_7_days=answered_last_7_days,
+            rubric_average_percent=rubric_average,
+            evaluated_answers_count=evaluated_answers_count,
+            decidable_evaluations_count=decidable_evaluations_count,
+            unresolved_evaluations_count=unresolved_evaluations_count,
+            pending_evaluations_count=pending_evaluations_count,
+            rubric_band_label=_rubric_band_label(
+                rubric_average,
+                pending_count=pending_evaluations_count,
+                unresolved_count=unresolved_evaluations_count,
+            ),
+            current_streak_days=current_streak,
+            longest_streak_days=longest_streak,
+            streak_goal_days=_streak_goal(current_streak),
+        )
+
+        heatmap = DashboardHeatmap(
+            year=today_vn.year,
+            total_activities_52w=total_52w,
+            total_activities_90d=total_90d,
+            days=tuple(heatmap_days),
+        )
+
+        return DashboardSummary(
+            generated_at=now_vn,
+            demo_mode_label=self._demo_mode_label,
+            resume_session_id=resume_session_id,
+            has_pending_evaluations=(pending_evaluations_count > 0),
+            kpis=kpis,
+            heatmap=heatmap,
+            recent_sessions=tuple(recent_items),
+            history_total=total_sessions,
+        )
+
+
+__all__ = [
+    "DashboardHeatmap",
+    "DashboardKpis",
+    "DashboardService",
+    "DashboardSessionItem",
+    "DashboardSummary",
+    "HeatmapDay",
+]
