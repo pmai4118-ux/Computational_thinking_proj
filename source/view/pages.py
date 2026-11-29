@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from source.Control.question_controller import QuestionController
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from secrets import token_urlsafe
@@ -180,6 +181,7 @@ def build_pages_router(
     profile_controller: CompetencyProfileController | None = None,
     job_analysis_controller: JobAnalysisController | None = None,
     decision_replay_controller: DecisionReplayController | None = None,
+    question_controller: QuestionController | None = None,
 ) -> APIRouter:
     """Mount practice pages and retained server-rendered evaluation routes."""
     router = APIRouter(tags=["pages"])
@@ -206,6 +208,7 @@ def build_pages_router(
     profile_template = _LiveTemplate(env, "profile.html")
     jd_template = _LiveTemplate(env, "jd_analysis.html")
     replay_template = _LiveTemplate(env, "decision_replay.html")
+    question_bank_template = _LiveTemplate(env, "question_bank.html")
 
     criterion_type_labels = {
         "behavior_explanation": "Giải thích hành vi mã",
@@ -244,6 +247,21 @@ def build_pages_router(
         return HTMLResponse(welcome_template.render(
             demo_mode_label=controller.demo_mode_label,
         ))
+
+    @router.get("/question-bank", response_class=HTMLResponse)
+    def question_bank_page(request: Request) -> HTMLResponse:
+        questions_data = (
+            question_controller.list_questions()
+            if question_controller is not None
+            else {"total": 0, "questions": [], "categories": []}
+        )
+        return HTMLResponse(
+            question_bank_template.render(
+                demo_mode_label=controller.demo_mode_label,
+                nav_active="question_bank",
+                questions_data=questions_data,
+            )
+        )
 
     @router.get("/interview", response_class=HTMLResponse)
     def interview_intro_page(request: Request) -> HTMLResponse:

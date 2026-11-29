@@ -31,6 +31,7 @@ from source.Control.competency_profile_controller import (
 )
 from source.Control.learning_path_controller import build_learning_path_router
 from source.Control.exercise_controller import ExerciseController, build_exercise_router
+from source.Control.question_controller import QuestionController, build_question_router
 from source.Control.session_summary_controller import (
     SessionSummaryController,
     build_session_summary_router,
@@ -66,6 +67,7 @@ from source.service.job_analysis_service import JobAnalysisService
 from source.service.recommendation_service import RecommendationService
 from source.service.session_report_service import SessionReportService
 from source.service.learning_path_service import LearningPathService
+from source.service.hint_service import HintService
 from source.service.providers.factory import create_evidence_interpreter, create_replay_simulator
 from source.service.providers.interfaces import EvidenceInterpreter
 from source.service.providers.replay_provider import ReplaySimulator
@@ -125,6 +127,8 @@ class AppContainer:
     decision_replay_service: DecisionReplayService
     decision_replay_controller: DecisionReplayController
     learning_path_service: LearningPathService
+    hint_service: HintService
+    question_controller: QuestionController
 
 
 def create_app(
@@ -229,6 +233,12 @@ def create_app(
         report_service=report_service,
     )
     learning_path_service = LearningPathService()
+    hint_service = HintService(interpreter=resolved_interpreter)
+    question_controller = QuestionController(
+        content_repo=resolved_content_repo,
+        session_repo=resolved_session_repo,
+        hint_service=hint_service,
+    )
 
     resolved_job_repo: JobPostingRepository = (
         resolved_session_repo if isinstance(resolved_session_repo, JobPostingRepository)
@@ -320,6 +330,8 @@ def create_app(
         decision_replay_service=decision_replay_service,
         decision_replay_controller=decision_replay_controller,
         learning_path_service=learning_path_service,
+        hint_service=hint_service,
+        question_controller=question_controller,
     )
 
     register_api_exception_handlers(app)
@@ -334,6 +346,7 @@ def create_app(
     app.include_router(build_decision_replay_router(decision_replay_controller))
     app.include_router(build_learning_path_router(learning_path_service, profile_service))
     app.include_router(build_learning_pages_router(demo_mode_label=resolved_settings.demo_label))
+    app.include_router(build_question_router(question_controller))
     app.include_router(
         build_pages_router(
             interview_controller,
@@ -341,6 +354,7 @@ def create_app(
             profile_controller=profile_controller,
             job_analysis_controller=job_analysis_controller,
             decision_replay_controller=decision_replay_controller,
+            question_controller=question_controller,
         )
     )
 

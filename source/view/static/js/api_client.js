@@ -116,11 +116,16 @@
   }
 
   const api = {
-    getLearningCatalog() {
-      return request("/learning-paths/catalog");
+    getLearningCatalog(track) {
+      const query = track ? `?track=${encodeURIComponent(track)}` : "";
+      return request(`/learning-paths/catalog${query}`);
     },
     getProfile() {
       return request("/profile");
+    },
+    getHints(questionId, level) {
+      const query = level ? `?level=${encode(level)}` : "";
+      return request(`/questions/${encode(questionId)}/hints${query}`);
     },
     createLearningPlan(payload) {
       return request("/learning-paths/plan", { method: "POST", body: payload });

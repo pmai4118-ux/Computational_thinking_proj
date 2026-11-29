@@ -41,8 +41,9 @@
 
       <nav class="site-nav{% if nav_in_session | default(false) %} site-nav--in-session{% endif %}" aria-label="Điều hướng chính">
         <a class="site-nav__link{% if current_nav == 'interview' %} site-nav__link--active{% endif %}" href="/interview"{% if current_nav == 'interview' %} aria-current="page"{% endif %}>Phỏng vấn ảo</a>
+        <a class="site-nav__link{% if current_nav == 'question_bank' %} site-nav__link--active{% endif %}" href="/question-bank"{% if current_nav == 'question_bank' %} aria-current="page"{% endif %}>Kho câu hỏi</a>
         <a class="site-nav__link{% if current_nav == 'replays' %} site-nav__link--active{% endif %}" href="/replays"{% if current_nav == 'replays' %} aria-current="page"{% endif %}>Mô phỏng tình huống</a>
-        <a class="site-nav__link{% if current_nav == 'learning_path' %} site-nav__link--active{% endif %}" href="/learning-path"{% if current_nav == 'learning_path' %} aria-current="page"{% endif %}>Lộ trình Java</a>
+        <a class="site-nav__link{% if current_nav == 'learning_path' %} site-nav__link--active{% endif %}" href="/learning-path"{% if current_nav == 'learning_path' %} aria-current="page"{% endif %}>Lộ trình học</a>
         <a class="site-nav__link{% if current_nav == 'jd' %} site-nav__link--active{% endif %}" href="/jd"{% if current_nav == 'jd' %} aria-current="page"{% endif %}>Phân tích JD</a>
       </nav>
 
@@ -97,6 +98,10 @@
               <span class="material-symbols-outlined app-sidebar__icon" aria-hidden="true">home</span>
               <span>Trang chủ</span>
             </a>
+            <a class="app-sidebar__link{% if current_nav == 'question_bank' %} is-active{% endif %}" href="/question-bank"{% if current_nav == 'question_bank' %} aria-current="page"{% endif %} title="Kho câu hỏi" aria-label="Kho câu hỏi">
+              <span class="material-symbols-outlined app-sidebar__icon" aria-hidden="true">quiz</span>
+              <span>Kho câu hỏi</span>
+            </a>
             <a class="app-sidebar__link{% if current_nav == 'interview' %} is-active{% endif %}" href="/interview"{% if current_nav == 'interview' %} aria-current="page"{% endif %} title="Phỏng vấn ảo" aria-label="Phỏng vấn ảo">
               <span class="material-symbols-outlined app-sidebar__icon" aria-hidden="true">forum</span>
               <span>Phỏng vấn ảo</span>
@@ -111,9 +116,9 @@
         <div class="sidebar-section" role="group" aria-labelledby="sidebar-group-learning">
           <p class="sidebar-section__label" id="sidebar-group-learning">Học tập &amp; Thị trường</p>
           <div class="sidebar-section__list">
-            <a class="app-sidebar__link{% if current_nav == 'learning_path' %} is-active{% endif %}" href="/learning-path"{% if current_nav == 'learning_path' %} aria-current="page"{% endif %} title="Lộ trình Java" aria-label="Lộ trình Java">
+            <a class="app-sidebar__link{% if current_nav == 'learning_path' %} is-active{% endif %}" href="/learning-path"{% if current_nav == 'learning_path' %} aria-current="page"{% endif %} title="Lộ trình học" aria-label="Lộ trình học">
               <span class="material-symbols-outlined app-sidebar__icon" aria-hidden="true">route</span>
-              <span>Lộ trình Java</span>
+              <span>Lộ trình học</span>
             </a>
             <a class="app-sidebar__link{% if current_nav == 'jd' %} is-active{% endif %}" href="/jd"{% if current_nav == 'jd' %} aria-current="page"{% endif %} title="Phân tích JD" aria-label="Phân tích JD">
               <span class="material-symbols-outlined app-sidebar__icon" aria-hidden="true">description</span>
@@ -236,7 +241,7 @@
           <div class="site-footer__links">
             <a class="site-footer__link" href="/interview">Phỏng vấn ảo</a>
             <a class="site-footer__link" href="/replays">Mô phỏng tình huống</a>
-            <a class="site-footer__link" href="/learning-path">Lộ trình Java</a>
+            <a class="site-footer__link" href="/learning-path">Lộ trình học</a>
             <a class="site-footer__link" href="/jd">Phân tích JD</a>
             <a class="site-footer__link" href="/profile">Hồ sơ năng lực</a>
             <a class="site-footer__link" href="/history">Lịch sử phiên</a>
@@ -247,7 +252,7 @@
     </div>
   </div>
 
-  <script src="/static/js/api_client.js?v=20261128-ux2" defer></script>
+  <script src="/static/js/api_client.js?v=20261129-python1" defer></script>
   <script src="/static/js/activity.js?v=20261128-ux2" defer></script>
   {% block extra_scripts %}{% endblock %}
 </body>

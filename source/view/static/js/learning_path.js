@@ -724,6 +724,28 @@
   });
   $('lesson-search').addEventListener('input',()=>{if(catalog)filterLessons();});
   $('download-plan').addEventListener('click',()=>{if(!lastPlan)return;const url=URL.createObjectURL(new Blob([JSON.stringify(lastPlan,null,2)],{type:'application/json;charset=utf-8'}));const a=node('a');a.href=url;a.download='java-backend-learning-plan.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+  let currentTech = "python";
+  try {
+    const savedTech = localStorage.getItem("interviewus.learning-tech");
+    if (savedTech) currentTech = savedTech;
+  } catch (_) {}
+
+  document.querySelectorAll(".js-switch-track").forEach((btn) => {
+    const track = btn.getAttribute("data-track");
+    btn.classList.toggle("is-selected", track === currentTech);
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".js-switch-track").forEach((b) => b.classList.remove("is-selected"));
+      btn.classList.add("is-selected");
+      currentTech = btn.getAttribute("data-track") || "python";
+      try { localStorage.setItem("interviewus.learning-tech", currentTech); } catch (_) {}
+      const pill = $("roadmap-tech-pill");
+      if (pill) {
+        pill.textContent = (currentTech === "python" ? "Python" : "Java") + " Backend · Học theo chặng";
+      }
+      load();
+    });
+  });
+
   async function load(){
     // Python's learning content is owned by a separate task. Keep its preview
     // explicit rather than displaying Java lessons under a Python label.
@@ -735,8 +757,12 @@
     catalogActivity?.start({kind:'loading',title:'Đang mở không gian học tập',description:'Chuẩn bị các chặng, bài đọc và bài thực hành có nguồn cho bạn.'});
     $('learning-loading').hidden=false;$('learning-reload').hidden=true;$('learning-error').hidden=true;
     try{
+      const pill = $("roadmap-tech-pill");
+      if (pill) {
+        pill.textContent = (currentTech === "python" ? "Python" : "Java") + " Backend · Học theo chặng";
+      }
       const [loadedCatalog, profile] = await Promise.all([
-        api.getLearningCatalog(),
+        api.getLearningCatalog(currentTech),
         typeof api.getProfile === 'function' ? api.getProfile().catch(() => null) : Promise.resolve(null),
       ]);
       catalog=loadedCatalog;lessons=new Map(catalog.lessons.map(x=>[x.id,x]));resources=new Map(catalog.resources.map(x=>[x.id,x]));courses=new Map(catalog.courses.map(x=>[x.id,x]));
@@ -750,9 +776,9 @@
       renderChecks();const stored=readStorage(planKey(),null);
       if(stored?.plan?.catalog_version===catalog.version&&Array.isArray(stored.plan.ordered_lessons)&&stored.plan.ordered_lessons.every(x=>lessons.has(x.lesson_id))){restoreForm(stored.form);renderPlan(stored.plan);if(JSON.stringify([...completed].sort())!==JSON.stringify([...stored.plan.completed_lesson_ids].sort()))invalidate();}else{renderPhases();renderNodes();renderTodaySchedule();syncSettingsUI();}
       $('course-list').replaceChildren();for(const course of catalog.courses){const block=node('details',null,'learning-course');const title=node('summary',course.title);block.append(title,node('span',access[course.access]||course.access,'learning-state'),node('p',`${course.provider} · ${course.edition}`),node('p',course.notes),sourceLink(course));$('course-list').append(block);}
-      $('catalog-provenance').textContent=`Kiểm tra nguồn ${catalog.researched_at}. MIT 2024 dùng TypeScript cho tư duy chuyển giao. Chưa có đánh giá Java chuyên biệt; tiến độ tự khai không xác nhận thành thạo.`;
+      $('catalog-provenance').textContent=`Kiểm tra nguồn ${catalog.researched_at}. ${catalog.title}. Tiến độ tự khai không xác nhận thành thạo.`;
       $('learning-content').hidden=false;
-      const initial=location.hash.match(/^#lesson-(JB\d\d)$/);if(initial)openLesson(initial[1]);
+      const initial=location.hash.match(/^#lesson-((?:JB|PY)\d\d)$/);if(initial)openLesson(initial[1]);
     }catch(error){$('learning-error').textContent=error.message||'Chưa tải được học liệu. Hãy thử lại.';$('learning-error').hidden=false;$('learning-reload').hidden=false;}
     finally{catalogActivity?.stop();$('learning-loading').hidden=true;}
   }

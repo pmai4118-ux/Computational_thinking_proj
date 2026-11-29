@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% set nav_active = "question_bank" %}
+
+{% block title %}Kho câu hỏi & Kiểm tra năng lực đầu vào — interviewUS{% endblock %}
+
+{% block extra_head %}
+  <link rel="stylesheet" href="/static/css/question_bank.css?v=20261129-v1">
+{% endblock %}
+
+{% block content %}
+<div class="qb-container">
+  <!-- Hero Section -->
+  <header class="qb-hero">
+    <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+      <span class="badge" style="background: var(--brand-50, #eef2ff); color: var(--brand-700, #4338ca); font-weight: 600;">
+        Python Backend Core
+      </span>
+      <span style="font-size: 0.8125rem; color: var(--text-muted, #64748b);">• Biên soạn bởi Khoa &amp; Phúc</span>
+    </div>
+    <h1 class="qb-hero__title">Kho câu hỏi kỹ thuật &amp; Bài kiểm tra năng lực</h1>
+    <p class="qb-hero__subtitle">
+      Thư viện câu hỏi phỏng vấn chuẩn hóa đối chiếu Rubric 3 mức. Bạn có thể luyện tập từng câu đơn hoặc làm Bài kiểm tra năng lực đầu vào để xác lập hồ sơ ban đầu.
+    </p>
+  </header>
+
+  <!-- Diagnostic Assessment Banner (Bài kiểm tra năng lực đầu vào) -->
+  <section class="qb-diagnostic-banner" aria-labelledby="diagnostic-banner-title">
+    <div class="qb-diagnostic-banner__body">
+      <span class="qb-diagnostic-banner__badge">
+        <span class="material-symbols-outlined" style="font-size: 14px;">verified</span>
+        Chuẩn hóa đầu vào
+      </span>
+      <h2 id="diagnostic-banner-title" class="qb-diagnostic-banner__title">
+        Bài kiểm tra năng lực đầu vào Python Backend (4 câu)
+      </h2>
+      <p class="qb-diagnostic-banner__desc">
+        Đo phổ quát 4 trụ cột: Ngữ nghĩa ngôn ngữ, Tính nhất quán dữ liệu, Lập luận thuật toán và Đánh giá mã nguồn. AI đối chiếu Rubric và tự động gợi ý Lộ trình học cá nhân hóa.
+      </p>
+    </div>
+    <div>
+      <a href="/setup" class="qb-diagnostic-banner__btn" id="start-diagnostic-test-btn">
+        <span>Làm bài kiểm tra ngay</span>
+        <span class="material-symbols-outlined" aria-hidden="true" style="font-size: 18px;">arrow_forward</span>
+      </a>
+    </div>
+  </section>
+
+  <!-- Toolbar & Filters -->
+  <div class="qb-toolbar">
+    <div class="qb-search">
+      <span class="material-symbols-outlined qb-search__icon" aria-hidden="true">search</span>
+      <input type="search" id="qb-search-input" placeholder="Tìm câu hỏi, từ khóa Python, SQL, asyncio..." aria-label="Tìm kiếm câu hỏi">
+    </div>
+
+    <div class="qb-filter-chips" role="group" aria-label="Lọc theo dạng câu hỏi">
+      <button type="button" class="qb-chip is-active" data-category="all">Tất cả</button>
+      <button type="button" class="qb-chip" data-category="programming_knowledge">Kiến thức lập trình</button>
+      <button type="button" class="qb-chip" data-category="technical_case">Tình huống kỹ thuật</button>
+      <button type="button" class="qb-chip" data-category="algorithm_explanation">Giải thích thuật toán</button>
+      <button type="button" class="qb-chip" data-category="ai_code_review">Đánh giá mã AI</button>
+    </div>
+  </div>
+
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+    <span id="qb-count-display" style="font-size: 0.875rem; color: var(--text-secondary, #475569); font-weight: 500;">
+      Hiển thị {{ questions_data.total }} câu hỏi
+    </span>
+    <span style="font-size: 0.8125rem; color: var(--text-muted, #94a3b8);">
+      Tất cả câu hỏi đều có sẵn gợi ý AI và đối chiếu rubric minh bạch
+    </span>
+  </div>
+
+  <!-- Questions Grid -->
+  <main class="qb-grid" id="qb-grid">
+    {% for q in questions_data.questions %}
+      <article class="qb-card" data-category="{{ q.category }}" data-id="{{ q.id }}">
+        <div class="qb-card__head">
+          <span class="qb-tag qb-tag--{{ q.category }}">
+            {% if q.category == "programming_knowledge" %}Lập trình
+            {% elif q.category == "technical_case" %}Tình huống
+            {% elif q.category == "algorithm_explanation" %}Thuật toán
+            {% elif q.category == "ai_code_review" %}Review AI
+            {% else %}{{ q.category }}{% endif %}
+          </span>
+          <span class="qb-difficulty">
+            <span class="material-symbols-outlined" style="font-size: 14px; color: #10b981;">signal_cellular_alt</span>
+            {{ q.difficulty }}
+          </span>
+        </div>
+
+        <h3 class="qb-card__title">{{ q.prompt }}</h3>
+
+        <div class="qb-card__meta">
+          <span class="qb-card__meta-item">
+            <span class="material-symbols-outlined" style="font-size: 15px; color: #6366f1;">rule</span>
+            {{ q.criteria_count }} tiêu chí ({{ q.max_score }}đ)
+          </span>
+          <span class="qb-card__meta-item">
+            <span class="material-symbols-outlined" style="font-size: 15px; color: #f59e0b;">lightbulb</span>
+            {{ q.hints_count }} gợi ý AI
+          </span>
+          {% if q.has_code %}
+            <span class="qb-card__meta-item">
+              <span class="material-symbols-outlined" style="font-size: 15px; color: #0284c7;">code</span>
+              {{ q.code_language or "code" }}
+            </span>
+          {% endif %}
+        </div>
+
+        <div class="qb-card__actions">
+          <button type="button" class="qb-card__btn qb-card__btn--detail js-qb-detail" data-question-id="{{ q.id }}">
+            <span class="material-symbols-outlined" style="font-size: 16px;">visibility</span>
+            <span>Chi tiết &amp; Rubric</span>
+          </button>
+          <button type="button" class="qb-card__btn qb-card__btn--practice js-qb-practice" data-question-id="{{ q.id }}">
+            <span class="material-symbols-outlined" style="font-size: 16px;">play_arrow</span>
+            <span>Luyện câu này</span>
+          </button>
+        </div>
+      </article>
+    {% endfor %}
+  </main>
+</div>
+
+<!-- Modal Drawer for Detail & Rubric -->
+<div class="qb-modal" id="qb-modal" role="dialog" aria-modal="true" aria-labelledby="qb-modal-title">
+  <div class="qb-modal__content">
+    <div class="qb-modal__header">
+      <h3 id="qb-modal-title" style="margin: 0; font-size: 1.125rem; font-weight: 700; color: #0f172a;">
+        Chi tiết câu hỏi &amp; Chuẩn Rubric
+      </h3>
+      <button type="button" id="qb-modal-close" class="icon-button" aria-label="Đóng">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+    <div class="qb-modal__body" id="qb-modal-details">
+      <!-- Populated dynamically by question_bank.js -->
+    </div>
+    <div class="qb-modal__footer">
+      <button type="button" class="btn btn--secondary" onclick="document.getElementById('qb-modal').classList.remove('is-open')">
+        Đóng
+      </button>
+      <button type="button" class="btn btn--primary" id="qb-modal-practice-btn">
+        <span class="material-symbols-outlined" style="font-size: 16px;">play_arrow</span>
+        <span>Luyện tập ngay câu này</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script src="/static/js/question_bank.js?v=20261129-v1"></script>
+{% endblock %}

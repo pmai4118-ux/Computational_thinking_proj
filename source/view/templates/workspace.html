@@ -3,7 +3,7 @@
 {% set nav_in_session = true %}
 
 {% block title %}Không gian trả lời — interviewUS{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/workspace.css?v=20261128-ux2">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/workspace.css?v=20261129-python1">{% endblock %}
 
 {% block content %}
 <section class="card workspace-card" aria-labelledby="workspace-heading"
@@ -104,10 +104,14 @@
           </div>
         {% endif %}
 
-        <p class="workspace-question__note">
-          <span class="material-symbols-outlined" aria-hidden="true">tips_and_updates</span>
-          <span>Phiên hiện tại chưa hỗ trợ gợi ý trước khi nộp. Hãy nêu rõ giả định, phương án, đánh đổi và cách kiểm tra.</span>
-        </p>
+        <details class="workspace-hints-card">
+          <summary><span class="material-symbols-outlined" aria-hidden="true">tips_and_updates</span> Gợi ý tư duy</summary>
+          <p class="form-hint">Gợi ý tham khảo đã biên soạn. Hãy tự trình bày giả định, phương án và cách kiểm tra.</p>
+          {% for hint_level in [1, 2, 3] %}
+            <button type="button" class="btn btn--secondary js-load-hint" data-level="{{ hint_level }}" data-question-id="{{ session.current_question.id }}" aria-expanded="false" aria-controls="hint-content-{{ hint_level }}">Gợi ý cấp {{ hint_level }}</button>
+            <p id="hint-content-{{ hint_level }}" class="workspace-hint-content" role="status" hidden></p>
+          {% endfor %}
+        </details>
 
         <div class="workspace-question__footer">
           <div>
@@ -292,4 +296,7 @@
 </section>
 {% endblock %}
 
-{% block extra_scripts %}<script src="/static/js/workspace.js?v=20261128-ux2" defer></script>{% endblock %}
+{% block extra_scripts %}
+<script src="/static/js/workspace.js?v=20261129-python1" defer></script>
+<script src="/static/js/workspace_hints.js?v=20261129-python1" defer></script>
+{% endblock %}

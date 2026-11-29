@@ -2,8 +2,8 @@
 {% set nav_active = "learning_path" %}
 {% block title %}Lộ trình cá nhân hóa — interviewUS{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="/static/css/learning_path.css?v=20261129-roadmap2">
-<link rel="stylesheet" href="/static/css/learning_effects.css?v=20261129-roadmap2">
+<link rel="stylesheet" href="/static/css/learning_path.css?v=20261129-python1">
+<link rel="stylesheet" href="/static/css/learning_effects.css?v=20261129-python1">
 {% endblock %}
 {% block content %}
 <header class="roadmap-page-header">
@@ -16,7 +16,7 @@
     <span class="roadmap-meta__note">Tài liệu chính thức &amp; thực hành có nguồn</span>
   </div>
   <h1 class="roadmap-page-title">Lộ trình cá nhân hóa</h1>
-  <p class="roadmap-page-subtitle">5 chặng học từ nền tảng đến vận hành, sắp xếp theo bài tiên quyết và quỹ giờ hàng tuần của bạn.</p>
+  <p class="roadmap-page-subtitle" id="roadmap-description">Học từ nền tảng đến vận hành, sắp xếp theo bài tiên quyết và quỹ giờ hàng tuần của bạn.</p>
   </div>
   <div class="roadmap-language-switch" role="group" aria-label="Chọn ngôn ngữ lộ trình">
     <button type="button" data-roadmap-language="python" aria-pressed="false"><img src="/static/img/python-mark.svg" alt="" width="26" height="26"><span>Python</span><span class="roadmap-language-switch__check material-symbols-outlined" aria-hidden="true">check_circle</span></button>
@@ -30,17 +30,6 @@
 
 <section id="learning-activity" aria-label="Trạng thái tải lộ trình" hidden></section>
 <p id="learning-completion-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
-<section id="python-roadmap-preview" class="roadmap-language-preview card" aria-labelledby="python-preview-heading" hidden>
-  <div class="roadmap-language-preview__copy">
-    <span class="accent-pill">Python Backend</span>
-    <h2 id="python-preview-heading">Lộ trình Python đang được chuẩn bị</h2>
-    <p>Bạn có thể chọn Java để tiếp tục học trong lúc chờ nội dung Python.</p>
-  </div>
-  <div class="roadmap-plan-entry__actions">
-    <span class="roadmap-language-mark" aria-hidden="true"><img src="/static/img/python-mark.svg" alt="" width="44" height="44"></span>
-    <button class="btn btn--primary" type="button" disabled>Thiết lập lộ trình</button>
-  </div>
-</section>
 <div id="learning-content" hidden>
   <!-- Baseline Skill Assessment Banner (Kiểm tra đầu vào) -->
   <section class="baseline-banner card" aria-labelledby="baseline-heading">
@@ -52,7 +41,7 @@
       </div>
       <h2 id="baseline-heading">Kiểm tra kiến thức nền tảng Backend</h2>
       <p id="baseline-summary-copy">
-        Thực hiện phiên phỏng vấn ảo 4 câu để đối chiếu rubric và ghi nhận điểm cần củng cố (chưa có đánh giá Java chuyên biệt).
+        Thực hiện bài kiểm tra đầu vào 4 câu để đối chiếu rubric, xác định điểm mạnh và các kỹ năng cần củng cố để hệ thống tự động cá nhân hóa lộ trình học và sinh lịch hôm nay.
       </p>
     </div>
     <div class="baseline-right">
@@ -70,7 +59,7 @@
       <div class="phase-intro">
         <span class="stitch-eyebrow" id="phase-language-label">Lộ trình Backend Java</span>
         <h2 id="phase-heading">Chọn chặng học</h2>
-        <p>5 chặng · Nền tảng vững, từng bước tiến xa.</p>
+        <p id="phase-count-label">Nền tảng vững, từng bước tiến xa.</p>
       </div>
       <div class="phase-sidebar__body">
         <nav id="phase-list" aria-label="Các chặng Java Backend"></nav>
@@ -433,6 +422,6 @@
 </dialog>
 {% endblock %}
 {% block extra_scripts %}
-<script src="/static/js/learning_celebration.js?v=20261129-roadmap2" defer></script>
-<script src="/static/js/learning_path.js?v=20261129-roadmap2" defer></script>
+<script src="/static/js/learning_celebration.js?v=20261129-python1" defer></script>
+<script src="/static/js/learning_path.js?v=20261129-python1" defer></script>
 {% endblock %}
