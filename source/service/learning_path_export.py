@@ -4,6 +4,7 @@ from __future__ import annotations
 from source.Model.learning_path import LearningCatalog
 
 ACCESS_LABELS = {
+    "free_reading": "Đọc miễn phí",
     "free_public": "Miễn phí đọc công khai",
     "free_reading_cloud_may_cost": "Bài đọc miễn phí; cloud lab có thể mất phí",
     "free_registration_announced_2024": "Thông báo miễn phí từ 2024; cần đăng ký, chưa thử lab hiện tại",
@@ -15,13 +16,13 @@ ACCESS_LABELS = {
 def catalog_markdown(catalog: LearningCatalog) -> str:
     resources = {r.id:r for r in catalog.resources}
     lessons = {l.id:l for l in catalog.lessons}
-    lines = ["# Lộ trình Java Backend — bài đọc và bài tập có nguồn", "",
+    lines = [f"# {catalog.title}", "",
         f"Phiên bản **{catalog.version}** · Kiểm tra nguồn ngày **{catalog.researched_at}**.", "",
         "## Phạm vi và cách sử dụng", "",
         "- Mỗi lesson có nhiều bài học nhỏ; mở link nguồn để đọc, không có giáo trình lý thuyết do AI viết lại.",
         "- Bài bắt buộc dùng tài liệu đọc công khai và thực hành local; không cần mua khóa Coursera hoặc kích hoạt cloud trial.",
         "- Ngày truy cập không phải ngày xuất bản. Ưu tiên bản 2024–2026 và tài liệu đang duy trì; ngày chưa xác định được giữ null trong JSON.",
-        "- MIT 6.102 bản 2024 dùng TypeScript: chỉ dùng tư duy kiểm thử/đặc tả; không gọi đây là khóa Java.",
+        f"- {catalog.compatibility_note}",
         "- Thời lượng do nhóm ước tính gồm đọc và thực hành. Đánh dấu đã học là tự khai, không phải điểm thành thạo.",
         "- Đây là catalog học liệu mới; không thêm các bài này vào ngân hàng câu hỏi đã duyệt hoặc thay rubric đang dùng.",
         "- Bài tập thực hiện ngoài app. App không nhận, chạy hoặc tự chấm code.", "",

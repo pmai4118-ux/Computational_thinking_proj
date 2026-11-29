@@ -70,17 +70,6 @@
   box-shadow: 0 4px 14px rgba(10, 110, 100, .08);
 }
 .roadmap-language-mark img { object-fit: contain; }
-.roadmap-language-preview {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 24px;
-  padding: 28px;
-  border-top: 3px solid #E6BE5A;
-}
-.roadmap-language-preview h2 { margin: 12px 0 8px; font-size: 1.25rem; }
-.roadmap-language-preview p { margin: 0; color: var(--color-text-secondary); }
-.roadmap-language-preview .roadmap-plan-entry__actions { flex-wrap: wrap; }
 @media (hover: hover) {
   .roadmap-language-switch button:hover { background: var(--color-subtle); }
 }
@@ -102,5 +91,4 @@
   .roadmap-plan-entry__actions > .btn { flex: 1; }
   .roadmap-language-mark { flex-basis: 48px; width: 48px; height: 48px; border-radius: 14px; }
   .roadmap-language-mark img { width: 34px; height: 34px; }
-  .roadmap-language-preview { flex-direction: column; align-items: stretch; padding: 20px; }
 }

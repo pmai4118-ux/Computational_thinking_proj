@@ -1,6 +1,8 @@
 """Public link catalog and anonymous-owner learning-plan orchestration."""
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 
@@ -15,20 +17,20 @@ def build_learning_path_router(service: LearningPathService, profile_service: Co
     router = APIRouter(prefix="/api/learning-paths", tags=["learning paths"])
 
     @router.get("/catalog")
-    def catalog(track: str | None = None, language: str | None = None) -> dict:
+    def catalog(track: str | None = None, language: Literal["java", "python"] | None = None) -> dict:
         target_lang = language or ("python" if track and "python" in track.lower() else None)
         cat = service.get_catalog(target_lang)
         return cat.model_dump(mode="json")
 
     @router.get("/markdown")
-    def markdown() -> Response:
+    def markdown(language: Literal["java", "python"] = "java") -> Response:
         # Generated from the same catalog; never execute or fetch remote resources.
         from source.service.learning_path_export import catalog_markdown
-        return Response(catalog_markdown(service.catalog), media_type="text/markdown; charset=utf-8",
-            headers={"Content-Disposition": 'attachment; filename="java-backend-roadmap.md"'})
+        return Response(catalog_markdown(service.get_catalog(language)), media_type="text/markdown; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{language}-backend-roadmap.md"'})
 
     @router.post("/plan")
-    def plan(payload: LearningPlanRequest, request: Request) -> dict:
+    def plan(payload: LearningPlanRequest, request: Request, language: Literal["java", "python"] | None = None) -> dict:
         owner_token = request.cookies.get(OWNER_COOKIE_NAME)
         entries = ()
         profile_warning = None
@@ -38,7 +40,7 @@ def build_learning_path_router(service: LearningPathService, profile_service: Co
             except RepositoryError:
                 profile_warning = "Chưa đọc được hồ sơ; đã giữ lựa chọn và tạo kế hoạch theo mục tiêu bạn xác nhận."
         try:
-            result = service.plan(payload, entries)
+            result = service.plan(payload, entries, technology=language)
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
         if profile_warning:

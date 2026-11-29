@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from source.Control.question_controller import QuestionController
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from secrets import token_urlsafe
@@ -15,6 +14,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from pydantic import ValidationError
 
 from source.Control.competency_profile_controller import CompetencyProfileController
+from source.Control.question_controller import QuestionController
 from source.Control.decision_replay_controller import (
     ChooseReplayOptionRequest,
     CustomReplayBranchRequest,

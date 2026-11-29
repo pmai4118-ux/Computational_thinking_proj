@@ -148,7 +148,7 @@
               <div class="qb-hints-section" style="margin-top: 1.5rem;">
                 <div class="qb-hints-header">
                   <h4 style="font-size: 0.9375rem; font-weight: 700; color: #b45309; margin: 0;">
-                    💡 Gợi ý tư duy từ AI (${q.hints.length} cấp độ gợi ý)
+                    💡 Gợi ý tư duy đã biên soạn (${q.hints.length} cấp độ gợi ý)
                   </h4>
                 </div>
                 ${q.hints

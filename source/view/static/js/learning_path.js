@@ -4,7 +4,18 @@
   const $ = (id) => document.getElementById(id);
   const settings = $('learning-settings');
   const reader = $('lesson-dialog');
-  const roadmapLanguage = new URLSearchParams(location.search).get('language') === 'python' ? 'python' : 'java';
+  const roadmapLanguage = (() => {
+    const requested = new URLSearchParams(location.search).get('language');
+    if (requested === 'python' || requested === 'java') return requested;
+    if (/^#lesson-JB\d\d$/.test(location.hash)) return 'java';
+    if (/^#lesson-PY\d\d$/.test(location.hash)) return 'python';
+    try {
+      const saved = localStorage.getItem('interviewus.learning-tech');
+      if (saved === 'java' || saved === 'python') return saved;
+    } catch (_) { /* Language selection also works without storage. */ }
+    return 'python';
+  })();
+  const languageName = roadmapLanguage === 'python' ? 'Python' : 'Java';
   const catalogActivity = window.InterviewActivity?.mount('learning-activity', $('learning-loading'));
   const planActivity = window.InterviewActivity?.mount('plan-activity');
   let planGeneration = 0;
@@ -17,9 +28,9 @@
     if (cls) el.className = cls;
     return el;
   };
-  const key = () => `interviewus.java-lessons.${catalog.version}`;
-  const itemChecksKey = () => `interviewus.java-item-checks.${catalog.version}`;
-  const planKey = () => `interviewus.java-plan.${catalog.version}`;
+  const key = () => `interviewus.${roadmapLanguage}-lessons.${catalog.version}`;
+  const itemChecksKey = () => `interviewus.${roadmapLanguage}-item-checks.${catalog.version}`;
+  const planKey = () => `interviewus.${roadmapLanguage}-plan.${catalog.version}`;
   function readStorage(name, fallback) { try { return JSON.parse(localStorage.getItem(name)) ?? fallback; } catch (_) { return fallback; } }
   function writeStorage(name, value) { try { localStorage.setItem(name, JSON.stringify(value)); } catch (_) { $('plan-status').textContent = 'Trình duyệt chưa lưu được tiến độ; lựa chọn vẫn được giữ trong trang này.'; } }
   function sourceLink(resource) {
@@ -114,7 +125,7 @@
     const entries = profile && Array.isArray(profile.entries) ? profile.entries : [];
     if (!entries.length) {
       pill.textContent = 'Chưa làm kiểm tra đầu vào';
-      copy.textContent = 'Thực hiện phiên phỏng vấn ảo 4 câu để đối chiếu rubric và ghi nhận điểm cần củng cố (chưa có đánh giá Java chuyên biệt).';
+      copy.textContent = 'Thực hiện phiên phỏng vấn ảo 4 câu để đối chiếu rubric và ghi nhận điểm cần củng cố. Tiến độ tự học được theo dõi riêng với kết quả đánh giá.';
       ctaLabel.textContent = 'Kiểm tra đầu vào';
       if (profileHint) profileHint.textContent = 'Chưa có phiên đánh giá hoàn tất trên trình duyệt này.';
       return;
@@ -159,7 +170,9 @@
       }
     }
   }
-  const PHASE_ICONS = ['terminal', 'database', 'layers', 'cloud_sync', 'workspace_premium'];
+  const PHASE_ICONS = roadmapLanguage === 'python'
+    ? ['terminal', 'database', 'bolt', 'verified']
+    : ['terminal', 'database', 'layers', 'cloud_sync', 'workspace_premium'];
   function renderPhases() {
     const phases = [...new Set(catalog.lessons.map(x => x.phase))];
     $('phase-list').replaceChildren();
@@ -718,62 +731,33 @@
     planActivity?.start({kind:'loading',title:'Đang sắp xếp kế hoạch học',description:'Giữ thứ tự tiên quyết và phân bổ các bài theo quỹ thời gian bạn vừa xác nhận.'});
     const request={track:$('learning-track').value,mode:$('learning-mode').value,hours_per_week:Number($('learning-hours').value),weeks:Number($('learning-weeks').value),completed_lesson_ids:[...$('completed-lessons').querySelectorAll('input:checked')].map(x=>x.value),target_lesson_ids:[...$('target-lessons').querySelectorAll('input:checked')].map(x=>x.value),use_profile:$('learning-profile').checked,confirm_goal:$('learning-confirm').checked};
     $('create-plan').disabled=true;$('create-plan').setAttribute('aria-busy','true');$('settings-error').hidden=true;
-    try{const plan=await api.createLearningPlan(request);if(generation!==planGeneration)return;const nextCompleted=new Set(request.completed_lesson_ids);for(const lesson of catalog.lessons){if(completed.has(lesson.id)!==nextCompleted.has(lesson.id))setLessonCompleted(lesson.id,nextCompleted.has(lesson.id));}writeStorage(planKey(),{request,form:formState(),plan});renderPlan(plan);settings.close();}
+    try{const plan=await api.createLearningPlan(request,roadmapLanguage);if(generation!==planGeneration)return;const nextCompleted=new Set(request.completed_lesson_ids);for(const lesson of catalog.lessons){if(completed.has(lesson.id)!==nextCompleted.has(lesson.id))setLessonCompleted(lesson.id,nextCompleted.has(lesson.id));}writeStorage(planKey(),{request,form:formState(),plan});renderPlan(plan);settings.close();}
     catch(error){if(generation!==planGeneration)return;$('settings-error').textContent=error.message||'Chưa tạo được kế hoạch. Các lựa chọn vẫn được giữ, hãy thử lại.';$('settings-error').hidden=false;}
     finally{if(generation===planGeneration){planActivity?.stop();$('create-plan').disabled=false;$('create-plan').removeAttribute('aria-busy');}}
   });
   $('lesson-search').addEventListener('input',()=>{if(catalog)filterLessons();});
-  $('download-plan').addEventListener('click',()=>{if(!lastPlan)return;const url=URL.createObjectURL(new Blob([JSON.stringify(lastPlan,null,2)],{type:'application/json;charset=utf-8'}));const a=node('a');a.href=url;a.download='java-backend-learning-plan.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
-  let currentTech = "python";
-  try {
-    const savedTech = localStorage.getItem("interviewus.learning-tech");
-    if (savedTech) currentTech = savedTech;
-  } catch (_) {}
-
-  document.querySelectorAll(".js-switch-track").forEach((btn) => {
-    const track = btn.getAttribute("data-track");
-    btn.classList.toggle("is-selected", track === currentTech);
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".js-switch-track").forEach((b) => b.classList.remove("is-selected"));
-      btn.classList.add("is-selected");
-      currentTech = btn.getAttribute("data-track") || "python";
-      try { localStorage.setItem("interviewus.learning-tech", currentTech); } catch (_) {}
-      const pill = $("roadmap-tech-pill");
-      if (pill) {
-        pill.textContent = (currentTech === "python" ? "Python" : "Java") + " Backend · Học theo chặng";
-      }
-      load();
-    });
-  });
+  $('download-plan').addEventListener('click',()=>{if(!lastPlan)return;const url=URL.createObjectURL(new Blob([JSON.stringify(lastPlan,null,2)],{type:'application/json;charset=utf-8'}));const a=node('a');a.href=url;a.download=`${roadmapLanguage}-backend-learning-plan.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 
   async function load(){
-    // Python's learning content is owned by a separate task. Keep its preview
-    // explicit rather than displaying Java lessons under a Python label.
-    if (roadmapLanguage === 'python') {
-      $('learning-loading').hidden = true;
-      $('python-roadmap-preview').hidden = false;
-      return;
-    }
     catalogActivity?.start({kind:'loading',title:'Đang mở không gian học tập',description:'Chuẩn bị các chặng, bài đọc và bài thực hành có nguồn cho bạn.'});
     $('learning-loading').hidden=false;$('learning-reload').hidden=true;$('learning-error').hidden=true;
     try{
-      const pill = $("roadmap-tech-pill");
-      if (pill) {
-        pill.textContent = (currentTech === "python" ? "Python" : "Java") + " Backend · Học theo chặng";
-      }
       const [loadedCatalog, profile] = await Promise.all([
-        api.getLearningCatalog(currentTech),
+        api.getLearningCatalog(roadmapLanguage),
         typeof api.getProfile === 'function' ? api.getProfile().catch(() => null) : Promise.resolve(null),
       ]);
       catalog=loadedCatalog;lessons=new Map(catalog.lessons.map(x=>[x.id,x]));resources=new Map(catalog.resources.map(x=>[x.id,x]));courses=new Map(catalog.courses.map(x=>[x.id,x]));
+      const phaseCount = new Set(catalog.lessons.map(lesson => lesson.phase)).size;
+      $('roadmap-description').textContent = `${phaseCount} chặng học từ nền tảng đến vận hành, sắp xếp theo bài tiên quyết và quỹ giờ hàng tuần của bạn.`;
+      $('phase-count-label').textContent = `${phaseCount} chặng · Nền tảng vững, từng bước tiến xa.`;
       renderProfileBanner(profile);
-      const saved=readStorage(key(),[]);completed=new Set(Array.isArray(saved)?saved.filter(id=>lessons.has(id)):[]);
-      const savedChecks=readStorage(itemChecksKey(),[]);itemChecks=new Set(Array.isArray(savedChecks)?savedChecks.filter(x=>typeof x==='string'):[]);
+      const saved=readStorage(key(),readStorage(`interviewus.java-lessons.${catalog.version}`,[]));completed=new Set(Array.isArray(saved)?saved.filter(id=>lessons.has(id)):[]);
+      const savedChecks=readStorage(itemChecksKey(),readStorage(`interviewus.java-item-checks.${catalog.version}`,[]));itemChecks=new Set(Array.isArray(savedChecks)?savedChecks.filter(x=>typeof x==='string'):[]);
       // Older saved lessons only recorded completion at the lesson level.
       for (const id of completed) for (const checkId of lessonCheckIds(lessons.get(id))) itemChecks.add(checkId);
       activePhase=catalog.lessons[0].phase;
       $('catalog-count').textContent=`${catalog.lessons.length} lessons · ${catalog.lessons.reduce((n,l)=>n+l.units.length,0)} bài học nhỏ · ${catalog.lessons.reduce((n,l)=>n+l.practices.length,0)} thực hành`;
-      renderChecks();const stored=readStorage(planKey(),null);
+      renderChecks();const stored=readStorage(planKey(),readStorage(`interviewus.java-plan.${catalog.version}`,null));
       if(stored?.plan?.catalog_version===catalog.version&&Array.isArray(stored.plan.ordered_lessons)&&stored.plan.ordered_lessons.every(x=>lessons.has(x.lesson_id))){restoreForm(stored.form);renderPlan(stored.plan);if(JSON.stringify([...completed].sort())!==JSON.stringify([...stored.plan.completed_lesson_ids].sort()))invalidate();}else{renderPhases();renderNodes();renderTodaySchedule();syncSettingsUI();}
       $('course-list').replaceChildren();for(const course of catalog.courses){const block=node('details',null,'learning-course');const title=node('summary',course.title);block.append(title,node('span',access[course.access]||course.access,'learning-state'),node('p',`${course.provider} · ${course.edition}`),node('p',course.notes),sourceLink(course));$('course-list').append(block);}
       $('catalog-provenance').textContent=`Kiểm tra nguồn ${catalog.researched_at}. ${catalog.title}. Tiến độ tự khai không xác nhận thành thạo.`;
@@ -783,7 +767,17 @@
     finally{catalogActivity?.stop();$('learning-loading').hidden=true;}
   }
   document.documentElement.dataset.learningLanguage = roadmapLanguage;
-  $('roadmap-language-caption').textContent = `${roadmapLanguage === 'python' ? 'Python' : 'Java'} Backend · Học theo chặng`;
+  $('roadmap-language-caption').textContent = `${languageName} Backend · Học theo chặng`;
+  $('phase-language-label').textContent = `Lộ trình Backend ${languageName}`;
+  $('phase-list').setAttribute('aria-label', `Các chặng ${languageName} Backend`);
+  $('roadmap-role-label').textContent = `${languageName} Backend Developer`;
+  $('roadmap-language-logo').src = `/static/img/${roadmapLanguage}-mark.svg`;
+  $('foundation-track-label').textContent = `Nền tảng ${languageName} & SQL`;
+  $('backend-track-label').textContent = `${languageName} Backend Intern / Fresher`;
+  $('learning-track').querySelector('[value="foundation"]').textContent = `Nền tảng ${languageName}, web và SQL`;
+  $('learning-track').querySelector('[value="backend"]').textContent = `${languageName} Backend Intern / Fresher`;
+  $('lesson-search').placeholder = roadmapLanguage === 'python' ? 'Tìm Python, FastAPI, asyncio…' : 'Tìm Java, Spring, transaction…';
+  try { localStorage.setItem('interviewus.learning-tech', roadmapLanguage); } catch (_) { /* Optional preference. */ }
   document.querySelectorAll('button[data-roadmap-language]').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.roadmapLanguage === roadmapLanguage));
     button.addEventListener('click', () => {

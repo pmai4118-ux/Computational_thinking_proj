@@ -127,8 +127,9 @@
       const query = level ? `?level=${encode(level)}` : "";
       return request(`/questions/${encode(questionId)}/hints${query}`);
     },
-    createLearningPlan(payload) {
-      return request("/learning-paths/plan", { method: "POST", body: payload });
+    createLearningPlan(payload, language) {
+      const query = language ? `?language=${encode(language)}` : "";
+      return request(`/learning-paths/plan${query}`, { method: "POST", body: payload });
     },
     createSession(payload) {
       return request("/sessions", {

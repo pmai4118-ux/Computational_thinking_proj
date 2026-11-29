@@ -187,3 +187,31 @@ thái chồng nhau và giữ nguyên bài gốc khi provider lỗi.
   Danh sách trống/ít hơn 3 không thêm phiên minh họa. Không nhận owner từ query.
 - Đây là thay đổi View và chuẩn hóa thứ tự Service, không đổi DTO/DB hoặc tạo
   lượt đánh giá AI khi liệt kê lịch sử.
+## Learning paths: Python and Java (29/11/2026)
+
+The roadmap page defaults to Python for a new browser. `?language=python` or
+`?language=java` selects a language explicitly; an existing saved preference or
+lesson deep link is respected. Completion, item checks and saved plans are keyed
+by language and catalog version. Existing Java browser progress is retained.
+
+- `GET /api/learning-paths/catalog?language=python|java` returns the selected catalog.
+  The legacy `?track=python` catalog selector remains supported. Without a
+  selector, the API retains its Java default for existing callers.
+- `POST /api/learning-paths/plan?language=python|java` accepts the existing confirmed
+  `LearningPlanRequest`. The explicit language selects the catalog even when both
+  lesson-ID lists are empty. IDs from a different language are rejected with 422.
+  Legacy requests without this query can still infer Python from `PY...` IDs.
+- `GET /api/learning-paths/markdown?language=python|java` exports the matching
+  catalog with the corresponding filename. Its default remains Java.
+- Unknown explicit `language` values return 422. Language selection does not
+  change anonymous-owner profile access or the required goal confirmation.
+
+The Python catalog has 12 lessons in four phases, 36 reading units, 24 local
+practices, 38 resources and five course references. These are external self-study
+links and original practice prompts; this app does not run or grade their code.
+
+The merged Question Bank provides `GET /api/questions`, `GET /api/questions/{id}`,
+`GET|POST /api/questions/{id}/hints` and `POST /api/questions/{id}/practice`.
+Hints currently use curated content/fallback text; they are not live generated
+AI guidance. The practice endpoint creates an anonymous-owner session for the
+selected approved question and leaves the four-question interview flow intact.

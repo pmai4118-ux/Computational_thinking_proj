@@ -53,3 +53,36 @@ def test_profile_read_failure_preserves_explicit_goal_and_returns_fallback_plan(
         assert response.status_code == 200
         assert response.json()["target_lesson_ids"] == ["JB03"]
         assert any("Chưa đọc được hồ sơ" in warning for warning in response.json()["warnings"])
+
+
+@pytest.mark.parametrize("language,prefix,count", [("python", "PY", 12), ("java", "JB", 24)])
+def test_selected_language_controls_catalog_plan_and_markdown(app, language, prefix, count):
+    with TestClient(app) as client:
+        catalog = client.get(f"/api/learning-paths/catalog?language={language}").json()
+        assert len(catalog["lessons"]) == count
+        assert all(lesson["id"].startswith(prefix) for lesson in catalog["lessons"])
+        # No lesson IDs to infer from: the selected language must reach the service.
+        response = client.post(f"/api/learning-paths/plan?language={language}", json={
+            "track": "foundation", "confirm_goal": True, "hours_per_week": 20, "weeks": 10,
+            "target_lesson_ids": [], "completed_lesson_ids": [],
+        })
+        assert response.status_code == 200
+        plan = response.json()
+        assert plan["catalog_version"] == catalog["version"]
+        assert plan["ordered_lessons"]
+        assert all(item["lesson_id"].startswith(prefix) for item in plan["ordered_lessons"])
+        markdown = client.get(f"/api/learning-paths/markdown?language={language}")
+        assert markdown.status_code == 200
+        assert f"{language}-backend-roadmap.md" in markdown.headers["content-disposition"]
+        assert f"{prefix}01" in markdown.text
+        assert ("PY01" if language == "java" else "JB01") not in markdown.text
+
+
+def test_language_rejects_mixed_lesson_ids_and_unknown_languages(app):
+    with TestClient(app) as client:
+        response = client.post("/api/learning-paths/plan?language=java", json={
+            "confirm_goal": True, "target_lesson_ids": ["PY01"],
+        })
+        assert response.status_code == 422
+        assert client.get("/api/learning-paths/catalog?language=unknown").status_code == 422
+        assert client.post("/api/learning-paths/plan?language=unknown", json={"confirm_goal": True}).status_code == 422

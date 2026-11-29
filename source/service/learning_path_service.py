@@ -124,10 +124,10 @@ class LearningPathService:
         entries: Iterable[CompetencyProfileEntry] = (),
         technology: str | None = None,
     ) -> dict:
+        # An explicit language wins; legacy callers can still infer it from IDs.
         is_python = (
-            bool(technology and "python" in technology.lower())
-            or any(lid.startswith("PY") for lid in request.target_lesson_ids)
-            or any(lid.startswith("PY") for lid in request.completed_lesson_ids)
+            technology.lower() in ("python", "python_backend", "py") if technology
+            else any(lid.startswith("PY") for lid in (*request.target_lesson_ids, *request.completed_lesson_ids))
         )
         catalog = self.python_catalog if is_python else self.catalog
         lessons = self.python_lessons if is_python else self.lessons
