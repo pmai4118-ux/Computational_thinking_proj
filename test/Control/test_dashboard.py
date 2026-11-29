@@ -1,0 +1,263 @@
+"""Acceptance tests for the real-time Dashboard page (/dashboard) and API (/api/dashboard)."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from source.config import ProviderMode, Settings
+from source.main import create_app
+from source.Model.evaluation import (
+    CriterionCheck,
+    CriterionStatus,
+    EvaluationResult,
+    EvaluationStatus,
+    Evidence,
+)
+from source.Model.ids import AnswerId, CriterionId, EvaluationId, QuestionId, RubricId, SessionId, VersionedRef
+from source.Model.interview import Answer, EvaluationTiming, Session, SessionState
+from source.service.dashboard_service import DashboardService
+from test.fixtures.repositories import InMemoryRepositoryStore
+
+
+def _make_app(tmp_path: Path):
+    store = InMemoryRepositoryStore()
+    settings = Settings(
+        provider=ProviderMode.FIXTURE,
+        database_path=tmp_path / "dashboard_unused.sqlite3",
+        gemini_timeout_seconds=10.0,
+    )
+    app = create_app(
+        settings=settings,
+        content_repo=store,
+        session_repo=store,
+        evaluation_repo=store,
+        auto_seed=True,
+    )
+    return app, store
+
+
+def test_dashboard_empty_state_sidebar_link_and_three_card_layout(tmp_path: Path) -> None:
+    app, _ = _make_app(tmp_path)
+
+    with TestClient(app) as client:
+        # Sidebar link appears right after Trang chủ inside app-sidebar without breaking Home Page
+        home = client.get("/")
+        assert home.status_code == 200
+        sidebar_start = home.text.index('id="app-sidebar"')
+        sidebar_end = home.text.index("</aside>", sidebar_start)
+        sidebar_html = home.text[sidebar_start:sidebar_end]
+        home_idx = sidebar_html.index('href="/"')
+        dash_idx = sidebar_html.index('href="/dashboard"')
+        interview_idx = sidebar_html.index('href="/interview"')
+        assert home_idx < dash_idx < interview_idx
+        assert "Tổng quan" in sidebar_html
+
+        # Dashboard SSR page
+        page = client.get("/dashboard")
+        assert page.status_code == 200
+        assert page.headers.get("cache-control") == "no-store"
+        assert 'href="/dashboard" aria-current="page"' in page.text
+        assert "Tổng câu hỏi đã giải" in page.text
+        assert "Điểm trung bình Rubric" in page.text
+        assert "Chuỗi ngày liên tục" in page.text
+        # Card 4 (Gamification XP) must be removed
+        assert "Gamification" not in page.text
+        assert "420" not in page.text
+        assert page.text.count("dash-kpi-card\"") == 3
+
+        # Dashboard JSON API empty state
+        api_resp = client.get("/api/dashboard")
+        assert api_resp.status_code == 200
+        assert api_resp.headers.get("cache-control") == "no-store"
+        payload = api_resp.json()
+        assert payload["resume_session_id"] is None
+        assert payload["history_total"] == 0
+        assert payload["recent_sessions"] == []
+        assert payload["kpis"]["unique_questions_solved"] == 0
+        assert payload["kpis"]["question_bank_total"] >= 4
+        assert payload["kpis"]["rubric_average_percent"] is None
+        assert payload["kpis"]["current_streak_days"] == 0
+        assert payload["kpis"]["longest_streak_days"] == 0
+        assert len(payload["heatmap"]["days"]) == 52 * 7
+        assert payload["heatmap"]["total_activities_52w"] == 0
+
+
+def test_dashboard_updates_in_real_time_across_session_lifecycle_and_isolates_owners(
+    tmp_path: Path,
+) -> None:
+    app, _ = _make_app(tmp_path)
+
+    with TestClient(app) as owner, TestClient(app) as stranger:
+        # 1. Start a session and answer the first question (with a code block)
+        created = owner.post(
+            "/api/sessions",
+            json={
+                "role": "backend_developer",
+                "level": "intern_fresher",
+                "language": "vi",
+                "evaluation_timing": "after_session",
+            },
+        )
+        assert created.status_code == 201
+        session_data = created.json()
+        session_id = session_data["session_id"]
+        q1 = session_data["current_question"]
+
+        sub = owner.post(
+            f"/api/sessions/{session_id}/answers",
+            json={
+                "question_id": q1["id"],
+                "question_version": q1["version"],
+                "client_submission_id": "dash-sub-1",
+                "text": "Giải thích chi tiết cách xử lý:\n\n```python\ndef solve(x):\n    return x\n```",
+            },
+        )
+        assert sub.status_code == 201
+
+        # Owner immediately sees live KPIs, streak=1, today's heatmap activity, and resume link
+        live = owner.get("/api/dashboard").json()
+        assert live["resume_session_id"] == session_id
+        assert live["history_total"] == 1
+        assert len(live["recent_sessions"]) == 1
+        assert live["recent_sessions"][0]["state"] == "in_progress"
+        assert live["kpis"]["answered_questions_total"] == 1
+        assert live["kpis"]["unique_questions_solved"] == 1
+        assert live["kpis"]["code_answered_count"] == 1
+        assert live["kpis"]["current_streak_days"] == 1
+        assert live["kpis"]["longest_streak_days"] == 1
+        assert live["heatmap"]["total_activities_52w"] >= 2
+        today_cells = [d for d in live["heatmap"]["days"] if d["is_today"]]
+        assert len(today_cells) == 1
+        assert today_cells[0]["answers_count"] == 1
+        assert today_cells[0]["sessions_count"] == 1
+        assert today_cells[0]["level"] >= 1
+
+        # Stranger browser stays completely isolated
+        stranger_data = stranger.get("/api/dashboard").json()
+        assert stranger_data["history_total"] == 0
+        assert stranger_data["kpis"]["answered_questions_total"] == 0
+        assert stranger_data["resume_session_id"] is None
+
+
+def test_dashboard_service_keeps_unresolved_distinct_from_zero_and_computes_streaks(
+    tmp_path: Path,
+) -> None:
+    app, store = _make_app(tmp_path)
+    del app
+
+    owner_hash = "owner-hash-streak-test"
+    approved = store.list_approved_questions(
+        role="backend_developer",
+        level="intern_fresher",
+        language="vi",
+    )
+    q1, q2 = approved[0], approved[1]
+
+    base_now = datetime(2026, 11, 29, 7, 0, tzinfo=UTC)  # 14:00 VN time
+    day_minus_2 = base_now - timedelta(days=2)
+    day_minus_1 = base_now - timedelta(days=1)
+
+    sess = Session(
+        id=SessionId("session.dash.streak"),
+        owner_token_hash=owner_hash,
+        role="backend_developer",
+        level="intern_fresher",
+        language="vi",
+        state=SessionState.IN_PROGRESS,
+        question_refs=(q1.ref, q2.ref),
+        current_index=0,
+        created_at=day_minus_2,
+        updated_at=base_now,
+        evaluation_timing=EvaluationTiming.AFTER_SESSION,
+    )
+    store.create_session(sess)
+
+    ans1 = Answer(
+        id=AnswerId("answer.dash.1"),
+        revision=1,
+        session_id=sess.id,
+        question_ref=q1.ref,
+        rubric_ref=q1.rubric_ref,
+        text="Câu trả lời đầy đủ bằng chứng cho câu 1.",
+        submitted_at=day_minus_1,
+        client_submission_id="sub-dash-1",
+    )
+    ans2 = Answer(
+        id=AnswerId("answer.dash.2"),
+        revision=1,
+        session_id=sess.id,
+        question_ref=q2.ref,
+        rubric_ref=q2.rubric_ref,
+        text="Câu trả lời ngắn cho câu 2.",
+        submitted_at=base_now,
+        client_submission_id="sub-dash-2",
+    )
+    store.save_answer(ans1)
+    store.advance_session(sess.id, 0)
+    store.save_answer(ans2)
+    store.advance_session(sess.id, 1)
+
+    # ans1: decidable 4/4 (100%)
+    eval1 = EvaluationResult(
+        id=EvaluationId("eval.dash.1"),
+        version=1,
+        status=EvaluationStatus.COMPLETED,
+        answer_ref=ans1.ref,
+        question_ref=q1.ref,
+        rubric_ref=q1.rubric_ref,
+        criterion_checks=(
+            CriterionCheck(
+                criterion_id=CriterionId("crit.1"),
+                status=CriterionStatus.MET,
+                score=4,
+                evidence=(Evidence(answer_ref=ans1.ref, observation="Đạt đầy đủ."),),
+                explanation="Đạt yêu cầu.",
+            ),
+        ),
+        total_score=4,
+        maximum_score=4,
+        evaluated_at=day_minus_1,
+    )
+    # ans2: completed with insufficient_evidence -> total_score=None (must NOT count as 0!)
+    eval2 = EvaluationResult(
+        id=EvaluationId("eval.dash.2"),
+        version=1,
+        status=EvaluationStatus.COMPLETED,
+        answer_ref=ans2.ref,
+        question_ref=q2.ref,
+        rubric_ref=q2.rubric_ref,
+        criterion_checks=(
+            CriterionCheck(
+                criterion_id=CriterionId("crit.2"),
+                status=CriterionStatus.INSUFFICIENT_EVIDENCE,
+                score=None,
+                evidence=(Evidence(answer_ref=ans2.ref, observation="Chưa nêu rõ chi tiết."),),
+                explanation="Chưa đủ căn cứ đánh giá.",
+                unresolved_reason="Thiếu bằng chứng trực tiếp trong bài làm.",
+            ),
+        ),
+        total_score=None,
+        maximum_score=4,
+        evaluated_at=base_now,
+    )
+    store.save_evaluation(eval1)
+    store.save_evaluation(eval2)
+
+    service = DashboardService(
+        content_repo=store,
+        session_repo=store,
+        evaluation_repo=store,
+    )
+    summary = service.build(owner_token_hash=owner_hash, now=base_now)
+
+    assert summary.kpis.rubric_average_percent == 100.0
+    assert summary.kpis.decidable_evaluations_count == 1
+    assert summary.kpis.unresolved_evaluations_count == 1
+    assert summary.kpis.evaluated_answers_count == 2
+    # Active on day_minus_2 (session created), day_minus_1 (ans1), base_now (ans2) => 3-day streak!
+    assert summary.kpis.current_streak_days == 3
+    assert summary.kpis.longest_streak_days == 3
+    assert summary.kpis.streak_goal_days == 7

@@ -1,0 +1,362 @@
+{% extends "base.html" %}
+{% set nav_active = "dashboard" %}
+
+{% block title %}Tổng quan luyện tập — interviewUS{% endblock %}
+{% block extra_head %}
+  <link rel="stylesheet" href="/static/css/dashboard.css?v=20261129-dash1">
+{% endblock %}
+
+{% block content %}
+{% set k = dashboard.kpis %}
+{% set hm = dashboard.heatmap %}
+{% set q_pct = ((k.unique_questions_solved / k.question_bank_total) * 100) if k.question_bank_total > 0 else 0 %}
+{% set q_pct_clamped = 100 if q_pct > 100 else q_pct %}
+{% set streak_pct = ((k.current_streak_days / k.streak_goal_days) * 100) if k.streak_goal_days > 0 else 0 %}
+{% set streak_pct_clamped = 100 if streak_pct > 100 else streak_pct %}
+{% set streak_remaining = (k.streak_goal_days - k.current_streak_days) if k.streak_goal_days > k.current_streak_days else 0 %}
+
+<div class="dashboard-page" data-dashboard-root>
+  <!-- 1. Top Welcome & Quick Action Header -->
+  <section class="card dash-hero" aria-labelledby="dashboard-heading">
+    <div class="dash-hero__copy">
+      <div class="dash-hero__eyebrow-row">
+        <span class="dash-eyebrow-pill">
+          <span class="dash-live-dot" aria-hidden="true"></span>
+          <span>Không gian luyện tập · Backend Intern / Fresher</span>
+        </span>
+        <div class="dash-sync-bar" aria-live="polite">
+          <span class="dash-sync-status" data-dash-sync-text>
+            Đồng bộ lúc {{ dashboard.generated_at.strftime("%H:%M:%S") }}
+          </span>
+          <button type="button" class="dash-refresh-btn" data-dash-refresh aria-label="Làm mới số liệu tổng quan" title="Làm mới số liệu">
+            <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+            <span>Làm mới</span>
+          </button>
+        </div>
+      </div>
+
+      <h1 id="dashboard-heading" class="dash-hero__title">
+        Chào mừng trở lại, tiếp tục hành trình bứt phá hôm nay!
+      </h1>
+
+      <p class="dash-hero__subtitle">
+        <span class="material-symbols-outlined dash-hero__subtitle-icon" aria-hidden="true">track_changes</span>
+        <span>
+          Mục tiêu: <strong>Backend Developer Intern / Fresher</strong> · Tiến độ ẩn danh trên trình duyệt này, chấm điểm theo Rubric có trích dẫn nguyên văn.
+        </span>
+      </p>
+    </div>
+
+    <div class="dash-hero__actions">
+      <a class="btn btn--primary dash-cta-primary" href="/setup">
+        <span>Vào phòng phỏng vấn ngay</span>
+        <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+      </a>
+      {% if dashboard.resume_session_id %}
+        <a class="btn btn--secondary dash-cta-secondary" href="/sessions/{{ dashboard.resume_session_id }}" data-dash-resume-link>
+          <span class="material-symbols-outlined" aria-hidden="true">play_circle</span>
+          <span data-dash-resume-label>Tiếp tục phiên gần nhất</span>
+        </a>
+      {% else %}
+        <a class="btn btn--secondary dash-cta-secondary" href="/learning-path" data-dash-resume-link>
+          <span class="material-symbols-outlined" aria-hidden="true">route</span>
+          <span data-dash-resume-label>Mở lộ trình Java</span>
+        </a>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- 2. Aligned 3-Card KPI Stat Grid (Card 4 removed per plan) -->
+  <section class="dash-kpi-grid" aria-label="Chỉ số luyện tập chính">
+    <!-- KPI Card 1: Questions Solved -->
+    <article class="card dash-kpi-card" aria-labelledby="kpi-questions-title">
+      <div class="dash-kpi-card__top">
+        <h2 id="kpi-questions-title" class="dash-kpi-card__label">Tổng câu hỏi đã giải</h2>
+        <span class="dash-kpi-card__icon dash-kpi-card__icon--primary" aria-hidden="true">
+          <span class="material-symbols-outlined">quiz</span>
+        </span>
+      </div>
+
+      <div class="dash-kpi-card__metric">
+        <div class="dash-kpi-card__figures">
+          <span class="dash-kpi-card__value" data-dash-q-solved>{{ k.unique_questions_solved }}</span>
+          <span class="dash-kpi-card__denom" data-dash-q-bank>/ {{ k.question_bank_total }} câu</span>
+        </div>
+        <div class="dash-progress" role="progressbar" aria-label="Tỉ lệ bao phủ ngân hàng câu hỏi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ '%.0f'|format(q_pct_clamped) }}" data-dash-q-bar-wrap>
+          <div class="dash-progress__fill dash-progress__fill--primary" style="width: {{ '%.1f'|format(q_pct_clamped) }}%;" data-dash-q-bar></div>
+        </div>
+      </div>
+
+      <div class="dash-kpi-card__foot">
+        <span class="dash-kpi-card__meta" data-dash-q-split>
+          Tự luận: {{ k.essay_answered_count }} · Viết mã: {{ k.code_answered_count }}
+        </span>
+        <span class="dash-kpi-pill" data-dash-q-week>
+          +{{ k.answered_last_7_days }} tuần này
+        </span>
+      </div>
+    </article>
+
+    <!-- KPI Card 2: Rubric Average Score -->
+    <article class="card dash-kpi-card" aria-labelledby="kpi-rubric-title">
+      <div class="dash-kpi-card__top">
+        <h2 id="kpi-rubric-title" class="dash-kpi-card__label">Điểm trung bình Rubric</h2>
+        <span class="dash-kpi-card__icon dash-kpi-card__icon--accent" aria-hidden="true">
+          <span class="material-symbols-outlined">grade</span>
+        </span>
+      </div>
+
+      <div class="dash-kpi-card__metric">
+        <div class="dash-kpi-card__figures">
+          <span class="dash-kpi-card__value dash-kpi-card__value--accent" data-dash-rubric-avg>
+            {% if k.rubric_average_percent is not none %}{{ "%.1f"|format(k.rubric_average_percent) }}{% else %}—{% endif %}
+          </span>
+          <span class="dash-kpi-card__denom">/ 100</span>
+        </div>
+        <div class="dash-progress" role="progressbar" aria-label="Điểm trung bình Rubric trên thang 100" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ '%.0f'|format(k.rubric_average_percent or 0) }}" data-dash-rubric-bar-wrap>
+          <div class="dash-progress__fill dash-progress__fill--accent" style="width: {{ '%.1f'|format(k.rubric_average_percent or 0) }}%;" data-dash-rubric-bar></div>
+        </div>
+      </div>
+
+      <div class="dash-kpi-card__foot">
+        <span class="dash-kpi-card__band{% if k.rubric_average_percent is none %} is-empty{% endif %}" data-dash-rubric-band>
+          {{ k.rubric_band_label }}
+        </span>
+        <span class="dash-kpi-card__meta" data-dash-rubric-meta>
+          {% if k.pending_evaluations_count > 0 %}
+            Đang chấm {{ k.pending_evaluations_count }} câu
+          {% elif k.decidable_evaluations_count > 0 %}
+            {{ k.decidable_evaluations_count }} câu đã chấm{% if k.unresolved_evaluations_count > 0 %} · {{ k.unresolved_evaluations_count }} chưa đủ căn cứ{% endif %}
+          {% elif k.unresolved_evaluations_count > 0 %}
+            {{ k.unresolved_evaluations_count }} câu chưa đủ căn cứ
+          {% else %}
+            Hoàn tất phiên để chấm điểm
+          {% endif %}
+        </span>
+      </div>
+    </article>
+
+    <!-- KPI Card 3: Active Streak -->
+    <article class="card dash-kpi-card" aria-labelledby="kpi-streak-title">
+      <div class="dash-kpi-card__top">
+        <h2 id="kpi-streak-title" class="dash-kpi-card__label">Chuỗi ngày liên tục</h2>
+        <span class="dash-kpi-card__icon dash-kpi-card__icon--warm" aria-hidden="true">
+          <span class="material-symbols-outlined">local_fire_department</span>
+        </span>
+      </div>
+
+      <div class="dash-kpi-card__metric">
+        <div class="dash-kpi-card__figures">
+          <span class="dash-kpi-card__value" data-dash-streak-current>{{ k.current_streak_days }}</span>
+          <span class="dash-kpi-card__unit dash-kpi-card__unit--warm">Ngày</span>
+        </div>
+        <div class="dash-progress" role="progressbar" aria-label="Tiến độ chuỗi ngày so với mục tiêu" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ '%.0f'|format(streak_pct_clamped) }}" data-dash-streak-bar-wrap>
+          <div class="dash-progress__fill dash-progress__fill--warm" style="width: {{ '%.1f'|format(streak_pct_clamped) }}%;" data-dash-streak-bar></div>
+        </div>
+      </div>
+
+      <div class="dash-kpi-card__foot">
+        <span class="dash-kpi-card__meta" data-dash-streak-goal>
+          Mục tiêu mốc {{ k.streak_goal_days }} ngày
+        </span>
+        <span class="dash-kpi-pill dash-kpi-pill--warm" data-dash-streak-rem>
+          Còn {{ streak_remaining }} ngày
+        </span>
+      </div>
+    </article>
+  </section>
+
+  <!-- 3. Activity & Attendance Heatmap -->
+  <section class="card dash-heatmap-card" aria-labelledby="heatmap-heading">
+    <div class="dash-section-head">
+      <div class="dash-section-head__copy">
+        <div class="dash-section-head__title-row">
+          <span class="material-symbols-outlined dash-section-head__icon" aria-hidden="true">calendar_month</span>
+          <h2 id="heatmap-heading">Lịch sử Điểm danh &amp; Hoạt động Luyện tập</h2>
+          <span class="accent-pill">Biểu đồ chuyên cần</span>
+        </div>
+        <p class="dash-section-head__desc">
+          Cập nhật tự động theo thời gian thực dựa trên bài tập đã nộp và các phiên phỏng vấn thử trên trình duyệt này.
+        </p>
+      </div>
+
+      <div class="dash-section-head__controls">
+        <span class="dash-activity-count-pill" data-dash-heatmap-total>
+          {{ hm.total_activities_52w }} hoạt động trong 52 tuần qua
+        </span>
+        <div class="dash-range-tabs" role="group" aria-label="Chọn phạm vi biểu đồ hoạt động">
+          <button type="button" class="dash-range-tab is-active" data-dash-range="52w" aria-pressed="true">
+            Năm {{ hm.year }}
+          </button>
+          <button type="button" class="dash-range-tab" data-dash-range="90d" aria-pressed="false">
+            90 ngày qua
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="dash-heatmap-frame">
+      <div class="dash-heatmap-scroll" data-dash-heatmap-scroll>
+        <div class="dash-heatmap-canvas" data-dash-heatmap-canvas data-range="52w">
+          <div class="dash-heatmap-months" data-dash-heatmap-months aria-hidden="true"></div>
+          <div class="dash-heatmap-matrix-row">
+            <div class="dash-heatmap-weekdays" aria-hidden="true">
+              <span>T2</span>
+              <span class="is-dot">·</span>
+              <span>T4</span>
+              <span class="is-dot">·</span>
+              <span>T6</span>
+              <span class="is-dot">·</span>
+              <span>CN</span>
+            </div>
+            <div class="dash-heatmap-grid" role="grid" aria-label="Lịch sử hoạt động theo ngày" data-dash-heatmap-grid>
+              {% for day in hm.days %}
+                <button
+                  type="button"
+                  class="dash-cell dash-cell--l{{ day.level }}{% if day.is_today %} is-today{% endif %}{% if day.is_future %} is-future{% endif %}"
+                  data-date="{{ day.date }}"
+                  data-count="{{ day.count }}"
+                  data-answers="{{ day.answers_count }}"
+                  data-sessions="{{ day.sessions_count }}"
+                  {% if day.is_future %}disabled aria-disabled="true"{% endif %}
+                  title="{{ day.date }}: {{ day.count }} hoạt động"
+                  aria-label="Ngày {{ day.date }}: {{ day.count }} hoạt động ({{ day.answers_count }} câu trả lời, {{ day.sessions_count }} phiên)"
+                ></button>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dash-heatmap-footer">
+      <div class="dash-heatmap-stats">
+        <span class="dash-heatmap-stat">
+          <span class="material-symbols-outlined dash-heatmap-stat__icon dash-heatmap-stat__icon--warm" aria-hidden="true">local_fire_department</span>
+          <span>Chuỗi hiện tại: <strong data-dash-footer-current>{{ k.current_streak_days }} ngày liên tục</strong></span>
+        </span>
+        <span class="dash-heatmap-sep" aria-hidden="true">•</span>
+        <span class="dash-heatmap-stat">
+          <span class="material-symbols-outlined dash-heatmap-stat__icon dash-heatmap-stat__icon--primary" aria-hidden="true">emoji_events</span>
+          <span>Chuỗi dài nhất: <strong data-dash-footer-longest>{{ k.longest_streak_days }} ngày</strong></span>
+        </span>
+      </div>
+
+      <p class="dash-heatmap-readout" data-dash-heatmap-readout aria-live="polite">
+        Di chuột hoặc chọn một ô ngày để xem chi tiết hoạt động.
+      </p>
+
+      <div class="dash-heatmap-legend" aria-label="Chú thích cường độ hoạt động">
+        <span>Ít</span>
+        <span class="dash-legend-swatch dash-cell--l0" title="0 hoạt động"></span>
+        <span class="dash-legend-swatch dash-cell--l1" title="1–2 hoạt động"></span>
+        <span class="dash-legend-swatch dash-cell--l2" title="3–4 hoạt động"></span>
+        <span class="dash-legend-swatch dash-cell--l3" title="5–7 hoạt động"></span>
+        <span class="dash-legend-swatch dash-cell--l4" title="8+ hoạt động"></span>
+        <span>Nhiều</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Recent Interview Session History -->
+  <section class="card session-history dash-history-card" aria-labelledby="dash-history-heading">
+    <div class="stack">
+      <div class="dash-section-head dash-history-head">
+        <div class="dash-section-head__copy">
+          <div class="dash-section-head__title-row">
+            <span class="material-symbols-outlined dash-section-head__icon" aria-hidden="true">history_edu</span>
+            <h2 id="dash-history-heading">Lịch sử phiên phỏng vấn</h2>
+            <span class="accent-pill">Phiên gần đây</span>
+          </div>
+          <p class="dash-section-head__desc">
+            Tổng hợp kết quả phỏng vấn AI giả lập và các bài luyện tập chuyên sâu có chấm điểm Rubric.
+          </p>
+        </div>
+
+        <div class="dash-section-head__controls">
+          <span class="badge" data-dash-history-count aria-live="polite">
+            {{ dashboard.recent_sessions | length }} / {{ dashboard.history_total }} phiên
+          </span>
+          <a class="btn btn--secondary dash-history-all-btn" href="/history">
+            <span>Xem tất cả</span>
+            <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+          </a>
+        </div>
+      </div>
+
+      <div data-dash-sessions-host>
+        {% if dashboard.recent_sessions %}
+          <ul class="session-list">
+            {% for item in dashboard.recent_sessions %}
+              <li class="session-item" data-session-id="{{ item.session_id }}">
+                <div class="stack session-item__content">
+                  <div class="session-item__head">
+                    <strong class="session-item__title">{{ item.title }}</strong>
+                    {% if item.state.value == "in_progress" %}
+                      <span class="badge badge--unresolved">
+                        <span class="material-symbols-outlined session-badge__icon" aria-hidden="true">pending</span>
+                        <span>Đang thực hiện · Câu {{ item.current_index + 1 }}/{{ item.total_questions }}</span>
+                      </span>
+                    {% elif item.state.value == "completed" %}
+                      <span class="badge badge--met">
+                        <span class="material-symbols-outlined session-badge__icon" aria-hidden="true">check_circle</span>
+                        <span>Đã hoàn thành · {{ item.evaluated_count }}/{{ item.total_questions }} câu</span>
+                      </span>
+                    {% elif item.state.value == "ended_early" %}
+                      <span class="badge badge--neutral">
+                        <span class="material-symbols-outlined session-badge__icon" aria-hidden="true">stop_circle</span>
+                        <span>Đã kết thúc sớm · {{ item.evaluated_count }}/{{ item.total_questions }} câu có kết quả</span>
+                      </span>
+                    {% elif item.state.value == "expired" %}
+                      <span class="badge badge--error">
+                        <span class="material-symbols-outlined session-badge__icon" aria-hidden="true">schedule</span>
+                        <span>Đã hết hạn · {{ item.evaluated_count }}/{{ item.total_questions }} câu có kết quả</span>
+                      </span>
+                    {% else %}
+                      <span class="badge badge--neutral">
+                        <span class="material-symbols-outlined session-badge__icon" aria-hidden="true">bookmark</span>
+                        <span>Đã lưu · {{ item.answered_count }}/{{ item.total_questions }} câu</span>
+                      </span>
+                    {% endif %}
+                  </div>
+                  <span class="session-item__meta">
+                    Vai trò: Backend Developer (Intern / Fresher) · Tiếng Việt · {{ item.total_questions }} câu
+                  </span>
+                  <span class="session-item__code">
+                    Mã tham chiếu: <code>{{ item.session_id }}</code>
+                  </span>
+                </div>
+
+                <div class="action-row session-item__actions">
+                  <a class="btn {{ 'btn--primary' if item.state.value == 'in_progress' else 'btn--secondary' }}" href="{{ item.action_url }}">
+                    {{ item.action_label }}
+                  </a>
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="card card--subtle dash-empty-sessions">
+            <div class="dash-empty-sessions__copy">
+              <strong>Chưa có phiên luyện tập nào trên trình duyệt này.</strong>
+              <p class="text-secondary">
+                Bắt đầu phiên phỏng vấn thử 4 câu để hệ thống tự động ghi nhận điểm Rubric, chuỗi ngày luyện tập và biểu đồ chuyên cần tại đây.
+              </p>
+            </div>
+            <div class="action-row">
+              <a class="btn btn--primary" href="/setup">Thiết lập phiên đầu tiên</a>
+              <a class="btn btn--secondary" href="/interview">Tìm hiểu phỏng vấn ảo</a>
+            </div>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <script id="dashboard-initial-data" type="application/json">{{ initial_dashboard_json | safe }}</script>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+  <script src="/static/js/dashboard.js?v=20261129-dash1" defer></script>
+{% endblock %}

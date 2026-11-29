@@ -104,6 +104,10 @@
               <span class="material-symbols-outlined app-sidebar__icon" aria-hidden="true">quiz</span>
               <span>Kho câu hỏi</span>
             </a>
+            <a class="app-sidebar__link{% if current_nav == 'dashboard' %} is-active{% endif %}" href="/dashboard"{% if current_nav == 'dashboard' %} aria-current="page"{% endif %} title="Tổng quan" aria-label="Tổng quan">
+              <span class="material-symbols-outlined app-sidebar__icon" aria-hidden="true">grid_view</span>
+              <span>Tổng quan</span>
+            </a>
             <a class="app-sidebar__link{% if current_nav == 'interview' %} is-active{% endif %}" href="/interview"{% if current_nav == 'interview' %} aria-current="page"{% endif %} title="Phỏng vấn ảo" aria-label="Phỏng vấn ảo">
               <span class="material-symbols-outlined app-sidebar__icon" aria-hidden="true">forum</span>
               <span>Phỏng vấn ảo</span>
@@ -241,6 +245,7 @@
             Ngân hàng câu hỏi và bài tập từ nguồn mở có giấy phép đã xác minh. Điểm số tính bằng quy tắc Rubric trên trích dẫn nguyên văn.
           </p>
           <div class="site-footer__links">
+            <a class="site-footer__link" href="/dashboard">Tổng quan</a>
             <a class="site-footer__link" href="/interview">Phỏng vấn ảo</a>
             <a class="site-footer__link" href="/replays">Mô phỏng tình huống</a>
             <a class="site-footer__link" href="/learning-path">Lộ trình học</a>
