@@ -72,7 +72,6 @@
   line-height: 1.65;
 }
 .app-page-header > .results-subtitle { margin: 10px 0 0; }
-.auth-form-wrap > .app-page-header { margin-bottom: 20px; }
 
 /* Native, keyboard-accessible disclosures with one visual treatment. */
 .ui-disclosure {

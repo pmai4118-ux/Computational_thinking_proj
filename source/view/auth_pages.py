@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from fastapi import APIRouter, Request, status
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from source.Control.auth_controller import (
     AccountExistsError,
@@ -146,6 +146,21 @@ def _render_auth(
 
 def build_auth_pages_router(controller: AuthController) -> APIRouter:
     router = APIRouter(tags=["account"])
+
+    @router.get("/auth/me")
+    def auth_me(request: Request) -> JSONResponse:
+        account = controller.account_for_owner_token(request.cookies.get(OWNER_COOKIE_NAME))
+        if account is None:
+            return JSONResponse({"authenticated": False})
+        name = (account.display_name or account.email.split("@", 1)[0]).strip() or "Người dùng"
+        return JSONResponse(
+            {
+                "authenticated": True,
+                "display_name": name,
+                "initial": name[:1].upper(),
+                "email": account.email,
+            }
+        )
 
     @router.get("/auth/login", response_class=HTMLResponse)
     def login_page(request: Request, next: str | None = None) -> Response:

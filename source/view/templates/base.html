@@ -13,7 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400..700,0..1,-50..200" rel="stylesheet">
   <link rel="stylesheet" href="/static/css/tokens.css?v=20261129-ui6">
-  <link rel="stylesheet" href="/static/css/components.css?v=20261129-ui7">
+  <link rel="stylesheet" href="/static/css/components.css?v=20261129-ui9">
   <link rel="stylesheet" href="/static/css/stitch.css?v=20261129-ui1">
   <link rel="stylesheet" href="/static/css/activity.css?v=20261128-ux2">
   <link rel="stylesheet" href="/static/css/session_history.css?v=20261128-ux2">
@@ -42,12 +42,12 @@
       </div>
 
       <nav class="site-nav{% if nav_in_session | default(false) %} site-nav--in-session{% endif %}" aria-label="Điều hướng chính">
-        <a class="site-nav__link{% if current_nav == 'interview' %} site-nav__link--active{% endif %}" href="/interview"{% if current_nav == 'interview' %} aria-current="page"{% endif %}>Phỏng vấn ảo</a>
         <a class="site-nav__link{% if current_nav == 'question_bank' %} site-nav__link--active{% endif %}" href="/question-bank"{% if current_nav == 'question_bank' %} aria-current="page"{% endif %}>Kho câu hỏi</a>
+        <a class="site-nav__link{% if current_nav == 'interview' %} site-nav__link--active{% endif %}" href="/interview"{% if current_nav == 'interview' %} aria-current="page"{% endif %}>Phỏng vấn ảo</a>
         <a class="site-nav__link{% if current_nav == 'replays' %} site-nav__link--active{% endif %}" href="/replays"{% if current_nav == 'replays' %} aria-current="page"{% endif %}>Mô phỏng tình huống</a>
-        <a class="site-nav__link{% if current_nav == 'learning_path' %} site-nav__link--active{% endif %}" href="/learning-path"{% if current_nav == 'learning_path' %} aria-current="page"{% endif %}>Lộ trình học</a>
         <a class="site-nav__link{% if current_nav == 'jd' %} site-nav__link--active{% endif %}" href="/jd"{% if current_nav == 'jd' %} aria-current="page"{% endif %}>Phân tích JD</a>
-        <a class="site-nav__link{% if current_nav == 'auth' %} site-nav__link--active{% endif %}" href="/auth/account"{% if current_nav == 'auth' %} aria-current="page"{% endif %}>Tài khoản</a>
+        <a class="site-nav__link{% if current_nav == 'learning_path' %} site-nav__link--active{% endif %}" href="/learning-path"{% if current_nav == 'learning_path' %} aria-current="page"{% endif %}>Lộ trình học</a>
+        <a class="site-nav__link{% if current_nav == 'dashboard' %} site-nav__link--active{% endif %}" href="/dashboard"{% if current_nav == 'dashboard' %} aria-current="page"{% endif %}>Tổng quan</a>
       </nav>
 
       <div class="site-header__right">
@@ -68,12 +68,16 @@
             {{ demo_mode_label }}
           </span>
         {% endif %}
-        <a class="session-owner-pill{% if current_nav == 'profile' %} is-active{% endif %}" href="/profile"{% if current_nav == 'profile' %} aria-current="page"{% endif %} title="Xem hồ sơ năng lực ẩn danh trên trình duyệt này" aria-label="Hồ sơ ẩn danh">
-          <span class="session-owner-pill__avatar" aria-hidden="true">
+        <a class="btn btn--primary header-login-btn{% if current_nav == 'auth' %} is-active{% endif %}" href="/auth/login" data-header-login-btn>
+          <span class="material-symbols-outlined" aria-hidden="true">login</span>
+          <span>Đăng nhập</span>
+        </a>
+        <a class="session-owner-pill{% if current_nav == 'profile' or current_nav == 'auth' %} is-active{% endif %}" href="/profile"{% if current_nav == 'profile' %} aria-current="page"{% endif %} data-session-owner-pill title="Xem hồ sơ năng lực ẩn danh trên trình duyệt này" aria-label="Hồ sơ ẩn danh">
+          <span class="session-owner-pill__avatar" data-session-owner-avatar aria-hidden="true">
             <span class="material-symbols-outlined">shield_person</span>
           </span>
           <span class="session-owner-pill__meta">
-            <span class="session-owner-pill__title">Hồ sơ ẩn danh</span>
+            <span class="session-owner-pill__title" data-session-owner-title>Hồ sơ ẩn danh</span>
           </span>
         </a>
       </div>
@@ -274,7 +278,7 @@
 
   <script src="/static/js/api_client.js?v=20261129-ui7" defer></script>
   <script src="/static/js/activity.js?v=20261129-ui1" defer></script>
-  <script src="/static/js/notifications.js?v=1" defer></script>
+  <script src="/static/js/notifications.js?v=20261129-ui3" defer></script>
   {% block extra_scripts %}{% endblock %}
 </body>
 </html>

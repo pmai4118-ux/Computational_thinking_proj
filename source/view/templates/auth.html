@@ -1,32 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{% if mode == 'register' %}Tạo tài khoản{% else %}Đăng nhập{% endif %} — interviewUS{% endblock %}
 {% block body_class %}auth-page{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/auth.css?v=8">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/auth.css?v=20261129-ui9">{% endblock %}
 {% block content %}
 <div class="auth-page-shell">
-  <a class="auth-back-link" href="/" aria-label="Quay về trang chủ">
-    <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-    <span>Quay về Trang chủ</span>
-  </a>
-
   <section class="auth-layout auth-layout--{{ mode }}" aria-labelledby="auth-heading">
-    {% if mode == 'register' %}
-    <section class="auth-visual auth-visual--register" aria-label="Học kỹ thuật với interviewUS">
-      <div class="auth-art-frame">
-        <img class="auth-art-image" src="/static/images/account-creation-illustration.png" alt="Minh họa bảng mã lập trình và sơ đồ thuật toán trên nền xanh ngọc">
-        <div class="auth-float-card auth-float-card--top">
-          <span class="auth-float-icon material-symbols-outlined" aria-hidden="true">workspace_premium</span>
-          <span><strong>Đánh giá theo Rubric</strong><small>Tiêu chí và căn cứ rõ ràng</small></span>
-        </div>
-        <div class="auth-float-card auth-float-card--bottom">
-          <span class="auth-float-icon material-symbols-outlined" aria-hidden="true">bolt</span>
-          <span><strong>Luyện phỏng vấn Backend</strong><small>Câu hỏi có nguồn kiểm duyệt</small></span>
-        </div>
-      </div>
-      <div class="auth-visual-caption"><span class="auth-caption-mark" aria-hidden="true">iU</span><span>Thực hành có định hướng, tiến bộ từng bước.</span></div>
-    </section>
-    {% endif %}
-
     <section class="auth-panel" aria-label="{% if mode == 'register' %}Biểu mẫu tạo tài khoản{% else %}Biểu mẫu đăng nhập{% endif %}">
       <div class="auth-form-wrap">
         <a class="auth-brand" href="/" aria-label="interviewUS trang chủ">
@@ -34,7 +12,7 @@
           <span class="auth-brand-copy"><strong>interview<span>US</span></strong><small>Luyện phỏng vấn kỹ thuật</small></span>
         </a>
 
-        <header class="app-page-header app-page-header__copy">
+        <header class="auth-form-header app-page-header__copy">
           {{ page_meta('auth') }}
           <h1 id="auth-heading">{% if mode == 'register' %}Tạo tài khoản{% else %}Đăng nhập{% endif %}</h1>
         </header>
@@ -75,7 +53,22 @@
       </div>
     </section>
 
-    {% if mode == 'login' %}
+    {% if mode == 'register' %}
+    <section class="auth-visual auth-visual--register" aria-label="Học kỹ thuật với interviewUS">
+      <div class="auth-art-frame">
+        <img class="auth-art-image" src="/static/images/account-creation-illustration.png" alt="Minh họa bảng mã lập trình và sơ đồ thuật toán trên nền xanh ngọc">
+        <div class="auth-float-card auth-float-card--top">
+          <span class="auth-float-icon material-symbols-outlined" aria-hidden="true">workspace_premium</span>
+          <span><strong>Đánh giá theo Rubric</strong><small>Tiêu chí và căn cứ rõ ràng</small></span>
+        </div>
+        <div class="auth-float-card auth-float-card--bottom">
+          <span class="auth-float-icon material-symbols-outlined" aria-hidden="true">bolt</span>
+          <span><strong>Luyện phỏng vấn Backend</strong><small>Câu hỏi có nguồn kiểm duyệt</small></span>
+        </div>
+      </div>
+      <div class="auth-visual-caption"><span class="auth-caption-mark" aria-hidden="true">iU</span><span>Thực hành có định hướng, tiến bộ từng bước.</span></div>
+    </section>
+    {% else %}
     <section class="auth-visual auth-visual--login" aria-label="Luyện phỏng vấn cùng trợ lý interviewUS">
       <div class="auth-login-heading">Luyện từng câu, vững từng<br> bước vào <span>Big Tech</span></div>
       <div class="auth-login-art">

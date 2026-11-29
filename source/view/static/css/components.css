@@ -331,6 +331,24 @@ a {
 }
 .notification-count-badge[hidden] { display: none; }
 
+.header-login-btn {
+  min-height: 2.5rem;
+  padding: 0.4375rem 1rem;
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  gap: 0.375rem;
+}
+
+.header-login-btn .material-symbols-outlined {
+  font-size: 1.125rem;
+}
+
+.header-login-btn[hidden] {
+  display: none;
+}
+
 .session-owner-pill {
   display: inline-flex;
   align-items: center;
@@ -382,6 +400,12 @@ a {
   font-size: 16px;
 }
 
+.session-owner-pill__avatar.is-user-initial {
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
 .session-owner-pill__meta {
   display: flex;
   flex-direction: column;
@@ -393,6 +417,9 @@ a {
   font-weight: 700;
   color: var(--stitch-on-surface);
   white-space: nowrap;
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Main Page Shell & Global Footer */
