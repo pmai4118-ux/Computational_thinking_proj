@@ -13,7 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400..700,0..1,-50..200" rel="stylesheet">
   <link rel="stylesheet" href="/static/css/tokens.css?v=20261129-ui6">
-  <link rel="stylesheet" href="/static/css/components.css?v=20261129-ui1">
+  <link rel="stylesheet" href="/static/css/components.css?v=20261129-ui7">
   <link rel="stylesheet" href="/static/css/stitch.css?v=20261129-ui1">
   <link rel="stylesheet" href="/static/css/activity.css?v=20261128-ux2">
   <link rel="stylesheet" href="/static/css/session_history.css?v=20261128-ux2">
@@ -47,9 +47,14 @@
         <a class="site-nav__link{% if current_nav == 'replays' %} site-nav__link--active{% endif %}" href="/replays"{% if current_nav == 'replays' %} aria-current="page"{% endif %}>Mô phỏng tình huống</a>
         <a class="site-nav__link{% if current_nav == 'learning_path' %} site-nav__link--active{% endif %}" href="/learning-path"{% if current_nav == 'learning_path' %} aria-current="page"{% endif %}>Lộ trình học</a>
         <a class="site-nav__link{% if current_nav == 'jd' %} site-nav__link--active{% endif %}" href="/jd"{% if current_nav == 'jd' %} aria-current="page"{% endif %}>Phân tích JD</a>
+        <a class="site-nav__link{% if current_nav == 'auth' %} site-nav__link--active{% endif %}" href="/auth/account"{% if current_nav == 'auth' %} aria-current="page"{% endif %}>Tài khoản</a>
       </nav>
 
       <div class="site-header__right">
+        <a class="notification-nav-link" href="/notifications" data-notification-link aria-label="Thông báo" title="Thông báo">
+          <span class="material-symbols-outlined" aria-hidden="true">notifications_none</span>
+          <span class="notification-count-badge" data-notification-count hidden></span>
+        </a>
         <div class="theme-switch" role="group" aria-label="Giao diện sáng tối">
           <button type="button" class="theme-switch__button" data-theme-mode="light" aria-pressed="true" aria-label="Giao diện sáng" title="Giao diện sáng">
             <span class="material-symbols-outlined" aria-hidden="true">light_mode</span><span class="theme-switch__label">Sáng</span>
@@ -144,6 +149,10 @@
               <span class="material-symbols-outlined app-sidebar__icon" aria-hidden="true">history</span>
               <span>Lịch sử phiên</span>
             </a>
+            <a class="app-sidebar__link{% if current_nav == 'notifications' %} is-active{% endif %}" href="/notifications"{% if current_nav == 'notifications' %} aria-current="page"{% endif %} title="Thông báo" aria-label="Thông báo">
+              <span class="material-symbols-outlined app-sidebar__icon" aria-hidden="true">notifications_none</span>
+              <span>Thông báo</span>
+            </a>
           </div>
         </div>
       </div>
@@ -153,6 +162,10 @@
           <span class="material-symbols-outlined" aria-hidden="true">tune</span>
           <span>Cài đặt hiển thị</span>
         </button>
+        <a class="app-sidebar__foot-btn" href="/auth/account" title="Tài khoản">
+          <span class="material-symbols-outlined" aria-hidden="true">account_circle</span>
+          <span>Tài khoản</span>
+        </a>
       </div>
     </aside>
     <div class="app-sidebar-backdrop" id="app-sidebar-backdrop" hidden></div>
@@ -259,8 +272,9 @@
     </div>
   </div>
 
-  <script src="/static/js/api_client.js?v=20261129-python1" defer></script>
+  <script src="/static/js/api_client.js?v=20261129-ui7" defer></script>
   <script src="/static/js/activity.js?v=20261129-ui1" defer></script>
+  <script src="/static/js/notifications.js?v=1" defer></script>
   {% block extra_scripts %}{% endblock %}
 </body>
 </html>

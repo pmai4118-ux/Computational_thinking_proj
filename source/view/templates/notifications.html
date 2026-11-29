@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Thông báo — interviewUS{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/notifications.css?v=1">{% endblock %}
+{% block content %}
+<div class="notifications-page">
+  <header class="notifications-header">
+    <div class="notifications-header__title">
+      <span class="notifications-header__icon material-symbols-outlined" aria-hidden="true">notifications_active</span>
+      <div>
+        <p class="notifications-eyebrow">Cập nhật của bạn</p>
+        <h1>Thông báo</h1>
+        <p>Theo dõi kết quả đánh giá, phiên luyện và thay đổi tài khoản.</p>
+      </div>
+    </div>
+    {% if unread_count %}
+    <form method="post" action="/notifications/read-all">
+      <input type="hidden" name="category" value="{{ selected_category }}">
+      <input type="hidden" name="state" value="{{ selected_state }}">
+      <input type="hidden" name="q" value="{{ query }}">
+      <button class="notifications-mark-all" type="submit"><span class="material-symbols-outlined" aria-hidden="true">done_all</span>Đánh dấu tất cả đã đọc <span class="notifications-mark-all__count">{{ unread_count }}</span></button>
+    </form>
+    {% endif %}
+  </header>
+
+  <section class="notifications-toolbar" aria-label="Tìm và lọc thông báo">
+    <form class="notifications-search" method="get" action="/notifications">
+      <label class="visually-hidden" for="notification-search">Tìm thông báo</label>
+      <span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <input id="notification-search" name="q" type="search" value="{{ query }}" maxlength="100" placeholder="Tìm trong tiêu đề và nội dung">
+      <input type="hidden" name="category" value="{{ selected_category }}">
+      <input type="hidden" name="state" value="{{ selected_state }}">
+      <button type="submit">Tìm</button>
+    </form>
+    <nav class="notifications-filters" aria-label="Bộ lọc thông báo">
+      <a class="notification-filter{% if not selected_category and selected_state == 'all' %} is-active{% endif %}" href="/notifications{% if query %}?q={{ query | urlencode }}{% endif %}"{% if not selected_category and selected_state == 'all' %} aria-current="page"{% endif %}>Tất cả <span>{{ category_counts.total }}</span></a>
+      <a class="notification-filter{% if selected_state == 'unread' and not selected_category %} is-active{% endif %}" href="/notifications?state=unread{% if query %}&amp;q={{ query | urlencode }}{% endif %}"{% if selected_state == 'unread' and not selected_category %} aria-current="page"{% endif %}>Chưa đọc <span>{{ category_counts.unread }}</span></a>
+      {% for category_key, category_label in category_labels.items() %}
+      <a class="notification-filter{% if selected_category == category_key %} is-active{% endif %}" href="/notifications?category={{ category_key }}{% if selected_state == 'unread' %}&amp;state=unread{% endif %}{% if query %}&amp;q={{ query | urlencode }}{% endif %}"{% if selected_category == category_key %} aria-current="page"{% endif %}>{{ category_label }} <span>{{ category_counts.get(category_key, 0) }}</span></a>
+      {% endfor %}
+    </nav>
+  </section>
+
+  <div class="notifications-layout">
+    <section class="notifications-list" aria-label="Danh sách thông báo" aria-live="polite">
+      {% if notifications %}
+        {% set day = namespace(value='') %}
+        {% for row in notifications %}
+          {% if row.group_label != day.value %}
+            {% set day.value = row.group_label %}
+            <h2 class="notifications-day-heading">{{ row.group_label }}</h2>
+          {% endif %}
+          {% set notice = row.notification %}
+          <article class="notification-card{% if notice.read_at is none %} is-unread{% endif %}" aria-labelledby="notification-title-{{ loop.index }}">
+            <span class="notification-card__icon notification-card__icon--{{ notice.category.value }} material-symbols-outlined" aria-hidden="true">{{ row.category_icon }}</span>
+            <div class="notification-card__body">
+              <div class="notification-card__meta">
+                <span class="notification-category notification-category--{{ notice.category.value }}">{{ row.category_label }}</span>
+                <time datetime="{{ row.local_created_at }}">{{ row.age_label }}</time>
+                {% if notice.read_at is none %}<span class="notification-unread-label">Chưa đọc</span>{% else %}<span class="notification-read-label">Đã đọc</span>{% endif %}
+              </div>
+              <h3 id="notification-title-{{ loop.index }}">{{ notice.title }}</h3>
+              <p>{{ notice.message }}</p>
+              <div class="notification-card__actions">
+                {% if notice.read_at is none %}
+                <form method="post" action="/notifications/{{ notice.notification_id }}/open">
+                  <button class="notification-open" type="submit">Mở thông báo <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button>
+                </form>
+                <form method="post" action="/notifications/{{ notice.notification_id }}/read">
+                  <input type="hidden" name="category" value="{{ selected_category }}">
+                  <input type="hidden" name="state" value="{{ selected_state }}">
+                  <input type="hidden" name="q" value="{{ query }}">
+                  <button class="notification-mark-read" type="submit">Đánh dấu đã đọc</button>
+                </form>
+                {% else %}
+                <a class="notification-open" href="{{ notice.target_url }}">Mở nội dung <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+                {% endif %}
+              </div>
+            </div>
+          </article>
+        {% endfor %}
+        {% if total_count > 100 %}<p class="notifications-list-note">Đang hiển thị 100 thông báo gần đây nhất trong {{ total_count }} thông báo.</p>{% endif %}
+      {% elif total_count == 0 %}
+        <div class="notifications-empty">
+          <span class="material-symbols-outlined" aria-hidden="true">notifications_none</span>
+          <h2>Chưa có thông báo</h2>
+          <p>Kết quả đánh giá, phiên luyện hoàn tất và cập nhật bảo mật sẽ xuất hiện tại đây.</p>
+          <a href="/interview">Bắt đầu luyện phỏng vấn</a>
+        </div>
+      {% else %}
+        <div class="notifications-empty notifications-empty--filtered">
+          <span class="material-symbols-outlined" aria-hidden="true">search_off</span>
+          <h2>Không tìm thấy thông báo phù hợp</h2>
+          <p>Thử đổi bộ lọc hoặc từ khóa tìm kiếm.</p>
+          <a href="/notifications">Xóa bộ lọc</a>
+        </div>
+      {% endif %}
+    </section>
+
+    <aside class="notifications-summary" aria-labelledby="notifications-summary-heading">
+      <span class="notifications-summary__icon material-symbols-outlined" aria-hidden="true">inbox</span>
+      <h2 id="notifications-summary-heading">Hộp thông báo</h2>
+      <p>Thông báo được tạo từ hoạt động thật trên tài khoản và các phiên luyện của bạn.</p>
+      <dl>
+        <div><dt>Tổng số</dt><dd>{{ total_count }}</dd></div>
+        <div><dt>Chưa đọc</dt><dd>{{ unread_count }}</dd></div>
+      </dl>
+      <p class="notifications-summary__note">Thông báo được gắn với trình duyệt hiện tại. Khi đăng ký tài khoản, lịch sử thông báo sẽ đi cùng dữ liệu luyện tập.</p>
+    </aside>
+  </div>
+</div>
+{% endblock %}

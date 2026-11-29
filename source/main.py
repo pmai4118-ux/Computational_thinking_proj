@@ -10,6 +10,8 @@ from fastapi import FastAPI, Response
 from fastapi.staticfiles import StaticFiles
 
 from source.config import Settings, load_settings
+from source.Control.auth_controller import AuthController
+from source.Control.notification_controller import NotificationController
 from source.Control.adaptive_probe_controller import (
     AdaptiveProbeController,
     build_adaptive_probe_router,
@@ -55,6 +57,8 @@ from source.Model.repositories.interfaces import (
     SessionRepository,
 )
 from source.Model.repositories.sqlite_repository import SQLiteRepositoryStore
+from source.Model.repositories.account_repository import SQLiteAccountRepository
+from source.Model.repositories.notification_repository import NotificationRepository
 from source.Model.repositories.memory_profile_repository import MemoryCompetencyProfileRepository
 from source.Model.repositories.memory_feature_repositories import (
     MemoryDecisionReplayRepository,
@@ -73,12 +77,16 @@ from source.service.recommendation_service import RecommendationService
 from source.service.session_report_service import SessionReportService
 from source.service.learning_path_service import LearningPathService
 from source.service.hint_service import HintService
+from source.service.auth_service import AuthService
+from source.service.notification_service import NotificationService
 from source.service.providers.factory import create_evidence_interpreter, create_replay_simulator
 from source.service.providers.interfaces import EvidenceInterpreter
 from source.service.providers.replay_provider import ReplaySimulator
 from source.service.seed_loader import load_seed_catalog_into_repository
 from source.view.pages import build_pages_router
 from source.view.learning_pages import build_learning_pages_router
+from source.view.auth_pages import build_auth_pages_router
+from source.view.notification_pages import build_notification_pages_router
 from source.Control.evaluation_controller import build_evaluation_router
 
 STATIC_DIR = Path(__file__).resolve().parent / "view" / "static"
@@ -136,6 +144,10 @@ class AppContainer:
     question_controller: QuestionController
     dashboard_service: DashboardService
     dashboard_controller: DashboardController
+    auth_controller: AuthController
+    notification_repo: NotificationRepository
+    notification_service: NotificationService
+    notification_controller: NotificationController
 
 
 def create_app(
@@ -195,16 +207,21 @@ def create_app(
         evaluation_repo=resolved_eval_repo, profile_repo=resolved_profile_repo,
     )
     profile_controller = CompetencyProfileController(profile_service, resolved_content_repo)
+    notification_repo = NotificationRepository(resolved_settings.database_path)
+    notification_service = NotificationService(notification_repo)
+    notification_controller = NotificationController(notification_service)
     interview_service = InterviewService(
         content_repo=resolved_content_repo,
         session_repo=resolved_session_repo,
         evaluation_repo=resolved_eval_repo,
         profile_service=profile_service,
+        notification_service=notification_service,
     )
     evaluation_service = EvaluationService(
         evaluation_repo=resolved_eval_repo, session_repo=resolved_session_repo,
         content_repo=resolved_content_repo, interpreter=resolved_interpreter,
         profile_service=profile_service,
+        notification_service=notification_service,
     )
     evaluation_queue = EvaluationQueue(evaluation_service, resolved_session_repo)
     interview_controller = InterviewController(
@@ -246,6 +263,22 @@ def create_app(
         session_repo=resolved_session_repo,
         hint_service=hint_service,
     )
+    account_repository = SQLiteAccountRepository(resolved_settings.database_path)
+    auth_service = AuthService(
+        account_repository,
+        signing_key=(
+            resolved_settings.auth_secret_key.get_secret_value()
+            if resolved_settings.auth_secret_key else None
+        ),
+        key_file=resolved_settings.database_path.parent / ".auth_signing.key",
+        notification_service=notification_service,
+    )
+    if resolved_settings.demo_account_email and resolved_settings.demo_account_password:
+        auth_service.ensure_demo_account(
+            resolved_settings.demo_account_email,
+            resolved_settings.demo_account_password.get_secret_value(),
+        )
+    auth_controller = AuthController(auth_service)
 
     resolved_job_repo: JobPostingRepository = (
         resolved_session_repo if isinstance(resolved_session_repo, JobPostingRepository)
@@ -348,6 +381,10 @@ def create_app(
         question_controller=question_controller,
         dashboard_service=dashboard_service,
         dashboard_controller=dashboard_controller,
+        auth_controller=auth_controller,
+        notification_repo=notification_repo,
+        notification_service=notification_service,
+        notification_controller=notification_controller,
     )
 
     register_api_exception_handlers(app)
@@ -364,6 +401,8 @@ def create_app(
     app.include_router(build_learning_path_router(learning_path_service, profile_service))
     app.include_router(build_learning_pages_router(demo_mode_label=resolved_settings.demo_label))
     app.include_router(build_question_router(question_controller))
+    app.include_router(build_auth_pages_router(auth_controller))
+    app.include_router(build_notification_pages_router(notification_controller))
     app.include_router(
         build_pages_router(
             interview_controller,

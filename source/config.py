@@ -8,6 +8,8 @@ from os import environ
 from pathlib import Path
 import re
 
+from pydantic import SecretStr
+
 DEFAULT_ANTIGRAVITY_MODEL = "gemini-4-hydrogen-medium"
 DEFAULT_ANTIGRAVITY_EXECUTABLE = "agy"
 DEFAULT_ANTIGRAVITY_TIMEOUT_SECONDS = 120.0
@@ -60,7 +62,10 @@ class Settings:
     antigravity_model: str | None = None
     antigravity_timeout_seconds: float = DEFAULT_ANTIGRAVITY_TIMEOUT_SECONDS
     antigravity_executable: str = DEFAULT_ANTIGRAVITY_EXECUTABLE
+    auth_secret_key: SecretStr | None = None
     gemini_limits: GeminiLimits = GeminiLimits()
+    demo_account_email: str | None = None
+    demo_account_password: SecretStr | None = None
 
     @property
     def demo_label(self) -> str | None:
@@ -130,9 +135,27 @@ def load_settings(variables: Mapping[str, str] | None = None) -> Settings:
         ) from None
 
     database_path = _database_file(env.get("DATABASE_PATH", ".local/interview.sqlite3").strip())
+    auth_secret_key = env.get("AUTH_SECRET_KEY", "").strip()
+    if auth_secret_key and len(auth_secret_key.encode("utf-8")) < 32:
+        raise ConfigurationError("AUTH_SECRET_KEY must contain at least 32 bytes.")
+
+    demo_account_email = env.get("DEMO_ACCOUNT_EMAIL", "").strip()
+    demo_account_password = env.get("DEMO_ACCOUNT_PASSWORD", "")
+    if bool(demo_account_email) != bool(demo_account_password):
+        raise ConfigurationError(
+            "Set both DEMO_ACCOUNT_EMAIL and DEMO_ACCOUNT_PASSWORD, or leave both unset."
+        )
+    if demo_account_email and provider is not ProviderMode.FIXTURE:
+        raise ConfigurationError("The shared demo account is available only in fixture mode.")
 
     if provider is ProviderMode.FIXTURE:
-        return Settings(provider=provider, database_path=database_path)
+        return Settings(
+            provider=provider,
+            database_path=database_path,
+            auth_secret_key=SecretStr(auth_secret_key) if auth_secret_key else None,
+            demo_account_email=demo_account_email or None,
+            demo_account_password=SecretStr(demo_account_password) if demo_account_password else None,
+        )
 
     ag_model = env.get("ANTIGRAVITY_MODEL", "").strip() or DEFAULT_ANTIGRAVITY_MODEL
     if not _MODEL_SLUG_PATTERN.fullmatch(ag_model):
@@ -163,4 +186,5 @@ def load_settings(variables: Mapping[str, str] | None = None) -> Settings:
         antigravity_model=ag_model,
         antigravity_timeout_seconds=ag_timeout,
         antigravity_executable=ag_executable,
+        auth_secret_key=SecretStr(auth_secret_key) if auth_secret_key else None,
     )

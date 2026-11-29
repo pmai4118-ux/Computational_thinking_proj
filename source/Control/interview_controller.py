@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import datetime
-import hashlib
 import logging
 import secrets
 from typing import TYPE_CHECKING
@@ -33,6 +32,7 @@ from source.Control.schemas import (
     VersionedRefDTO,
 )
 from source.Model.ids import QuestionId, SessionId, VersionedRef
+from source.Model.identity import hash_owner_token
 from source.Model.interview import Answer, EvaluationTiming
 from source.Model.question import Question, SourceMetadata
 from source.Model.repositories.interfaces import DuplicateSubmissionConflictError
@@ -61,11 +61,6 @@ class ApiControllerError(Exception):
         super().__init__(payload.message)
         self.status_code = status_code
         self.payload = payload
-
-
-def hash_owner_token(raw_token: str) -> str:
-    """Hash raw anonymous browser cookie token before persisting or comparing."""
-    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
 
 
 def ensure_owner_cookie_token(existing_cookie: str | None) -> tuple[str, bool]:
