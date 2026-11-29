@@ -95,3 +95,60 @@ def test_create_practice_session(client):
     # Verify session is accessible
     session_res = client.get(f"/sessions/{data['session_id']}")
     assert session_res.status_code == 200
+
+
+def test_every_seed_question_has_three_ordered_hints(client):
+    questions = client.get("/api/questions").json()["questions"]
+    assert len(questions) >= 8
+    for q in questions:
+        assert q["hints_count"] == 3, f"{q['id']} missing 3 hints"
+        hints = client.get(f"/api/questions/{q['id']}/hints").json()
+        assert [h["level"] for h in hints] == [1, 2, 3]
+        assert [h["kind"] for h in hints] == ["concept", "approach", "syntax_edge_case"]
+        assert all(h["title"].strip() and h["content"].strip() for h in hints)
+
+
+def test_post_hints_invokes_live_hint_generator_when_draft_provided(tmp_path):
+    from source.service.providers.fixture_provider import FixtureProvider
+    from source.service.providers.interfaces import GeneratedHint, HintGenerationBatch
+
+    calls = []
+
+    class FakeLiveHintProvider(FixtureProvider):
+        def generate_hint(self, *, question, rubric, level=None, current_answer=None):
+            calls.append((str(question.id), str(rubric.id), level, current_answer))
+            return HintGenerationBatch(
+                hints=(
+                    GeneratedHint(
+                        level=level or 2,
+                        title="Gợi ý Cấp 2: Bổ sung kiểm tra transaction",
+                        content="Bản nháp của bạn đã nhắc tới lock, hãy thêm điều kiện kiểm tra atomic trong transaction.",
+                        kind="approach",
+                    ),
+                ),
+                model_id="gemini-test-model",
+                prompt_version="generate_hint/v1",
+            )
+
+    settings = load_settings(
+        {
+            "EVALUATION_PROVIDER": "fixture",
+            "DATABASE_PATH": str(tmp_path / "live_hint_test.sqlite3"),
+        }
+    )
+    app = create_app(settings=settings, interpreter=FakeLiveHintProvider())
+    with TestClient(app) as live_client:
+        res = live_client.post(
+            "/api/questions/case.c03.inventory_race.v1/hints",
+            json={"level": 2, "current_answer": "Em dùng lock để chặn 2 request."},
+        )
+        assert res.status_code == 200
+        body = res.json()
+        assert body["source"] == "ai_live"
+        assert body["model_id"] == "gemini-test-model"
+        assert body["level"] == 2
+        assert "transaction" in body["content"]
+        assert len(calls) == 1
+        assert calls[0][0] == "case.c03.inventory_race.v1"
+        assert calls[0][1] == "rubric.c03.inventory_race.v1"
+        assert calls[0][3] == "Em dùng lock để chặn 2 request."

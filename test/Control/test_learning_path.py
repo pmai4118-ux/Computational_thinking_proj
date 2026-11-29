@@ -53,3 +53,21 @@ def test_profile_read_failure_preserves_explicit_goal_and_returns_fallback_plan(
         assert response.status_code == 200
         assert response.json()["target_lesson_ids"] == ["JB03"]
         assert any("Chưa đọc được hồ sơ" in warning for warning in response.json()["warnings"])
+
+
+def test_python_learning_plan_and_markdown_export(app):
+    with TestClient(app) as client:
+        cat = client.get("/api/learning-paths/catalog?track=python").json()
+        assert cat["schema_version"] == "python-roadmap/1.0"
+        md = client.get("/api/learning-paths/markdown?track=python")
+        assert md.status_code == 200 and "PY01" in md.text and "PY12" in md.text
+
+        plan = client.post(
+            "/api/learning-paths/plan",
+            json={"technology": "python", "track": "backend", "confirm_goal": True, "hours_per_week": 10, "weeks": 12},
+        )
+        assert plan.status_code == 200
+        body = plan.json()
+        assert body["catalog_version"] == cat["version"]
+        assert body["ordered_lessons"][0]["lesson_id"].startswith("PY")
+        assert all(item["lesson_id"].startswith("PY") for item in body["ordered_lessons"])

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% set nav_active = "learning_path" %}
-{% block title %}Lộ trình cá nhân hóa Java Backend — interviewUS{% endblock %}
+{% block title %}Lộ trình cá nhân hóa Backend — interviewUS{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="/static/css/learning_path.css?v=20261127-stitch-v4">{% endblock %}
 {% block content %}
 <div class="roadmap-meta" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
@@ -38,7 +38,7 @@
     </div>
     <div class="baseline-right">
       <div class="baseline-actions">
-        <a class="btn baseline-cta-btn" id="baseline-start-btn" href="/setup">
+        <a class="btn baseline-cta-btn" id="baseline-start-btn" href="/setup?mode=diagnostic">
           <span id="baseline-start-label">Kiểm tra đầu vào</span>
           <span class="material-symbols-outlined" aria-hidden="true" style="font-size: 18px;">arrow_forward</span>
         </a>
@@ -49,12 +49,12 @@
   <div class="roadmap-layout">
     <aside class="phase-sidebar card" aria-labelledby="phase-heading">
       <div class="phase-intro">
-        <span class="stitch-eyebrow">Lộ trình Backend Java</span>
+        <span class="stitch-eyebrow" id="phase-sidebar-eyebrow">Lộ trình Backend Python</span>
         <h2 id="phase-heading">Chọn chặng học</h2>
-        <p>5 chặng · Nền tảng vững, từng bước tiến xa.</p>
+        <p id="phase-sidebar-summary">4 chặng · Nền tảng vững, từng bước tiến xa.</p>
       </div>
       <div class="phase-sidebar__body">
-        <nav id="phase-list" aria-label="Các chặng Java Backend"></nav>
+        <nav id="phase-list" aria-label="Các chặng học Backend"></nav>
         <div class="phase-tip">
           <span class="material-symbols-outlined phase-tip__icon" aria-hidden="true">lightbulb</span>
           <p>Chọn một bài để mở tài liệu và bài thực hành. Bạn luôn có thể xem trước các bài tiên quyết.</p>
@@ -107,7 +107,7 @@
               <span class="plan-status-tag is-unconfigured" id="plan-config-tag">Chưa thiết lập</span>
             </div>
             <div class="roadmap-chips">
-              <span class="pill">{{ icon('book') }} Java Backend Developer</span>
+              <span class="pill" id="roadmap-role-pill">{{ icon('book') }} Python Backend Developer</span>
               <span class="pill" id="budget-chip">{{ icon('clock') }} 8 giờ/tuần · 12 tuần</span>
               <span class="learning-note" id="catalog-count"></span>
             </div>
@@ -185,11 +185,11 @@
           <div class="settings-track-chips" role="group" aria-label="Chọn nhanh mục tiêu lộ trình">
             <button type="button" class="settings-track-chip" data-track-chip="foundation">
               <span class="material-symbols-outlined" aria-hidden="true" style="font-size: 15px;">school</span>
-              <span>Nền tảng Java &amp; SQL</span>
+              <span id="settings-chip-foundation">Nền tảng Python &amp; SQL</span>
             </button>
             <button type="button" class="settings-track-chip is-selected" data-track-chip="backend">
               <span class="material-symbols-outlined" aria-hidden="true" style="font-size: 15px;">terminal</span>
-              <span>Java Backend Intern / Fresher</span>
+              <span id="settings-chip-backend">Python Backend Intern / Fresher</span>
             </button>
             <button type="button" class="settings-track-chip" data-track-chip="advanced">
               <span class="material-symbols-outlined" aria-hidden="true" style="font-size: 15px;">layers</span>
@@ -217,8 +217,8 @@
             <div class="settings-select-field">
               <label for="learning-track">Mục tiêu</label>
               <select id="learning-track" class="form-select">
-                <option value="foundation">Nền tảng Java, web và SQL</option>
-                <option value="backend" selected>Java Backend Intern / Fresher</option>
+                <option value="foundation" id="settings-opt-foundation">Nền tảng Python, web và SQL</option>
+                <option value="backend" id="settings-opt-backend" selected>Python Backend Intern / Fresher</option>
                 <option value="advanced">Toàn bộ &amp; nâng cao tùy chọn</option>
               </select>
             </div>

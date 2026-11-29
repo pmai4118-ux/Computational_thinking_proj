@@ -155,7 +155,7 @@
                   .map(
                     (h) => `
                   <div class="qb-hint-item">
-                    <div class="qb-hint-item__title">${h.title}</div>
+                    <div class="qb-hint-item__title">${h.title} <span style="font-size: 0.72rem; font-weight: 500; color: #92400e;">(${h.model_id ? `AI: ${h.model_id}` : "Gợi ý chuẩn hóa"})</span></div>
                     <div class="qb-hint-item__content">${h.content}</div>
                   </div>
                 `

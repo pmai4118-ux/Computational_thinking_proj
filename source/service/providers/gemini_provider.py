@@ -22,9 +22,16 @@ from source.config import GeminiLimits
 from source.Model.evaluation import CriterionStatus
 from source.Model.ids import CriterionId
 from source.Model.question import Question, Rubric
-from source.service.prompts import PROMPT_VERSION, InterpretationPromptBuilder
+from source.service.prompts import (
+    HINT_PROMPT_VERSION,
+    HintPromptBuilder,
+    PROMPT_VERSION,
+    InterpretationPromptBuilder,
+)
 from source.service.providers.interfaces import (
     CriterionObservation,
+    GeneratedHint,
+    HintGenerationBatch,
     InterpretationBatch,
     ProviderErrorKind,
     ProviderFailureError,
@@ -103,6 +110,25 @@ class AnswerInterpretationResponse(BaseModel):
     criterion_checks: tuple[CriterionInterpretationDTO, ...] = Field(min_length=1)
 
 
+class GeminiHintItemDTO(BaseModel):
+    """Structured pedagogical hint item emitted by Gemini."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    level: int = Field(ge=1, le=3)
+    title: str = Field(min_length=1)
+    content: str = Field(min_length=1)
+    kind: str = Field(min_length=1)
+
+
+class GeminiHintResponse(BaseModel):
+    """Top-level structured hint envelope emitted by Gemini."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    hints: tuple[GeminiHintItemDTO, ...] = Field(min_length=1)
+
+
 @dataclass(frozen=True, slots=True)
 class GeminiCallResult:
     """Validated provider output paired with redacted telemetry."""
@@ -130,6 +156,7 @@ class GeminiProvider:
         budget: RequestBudgetRepository | None = None,
         prompt_version: str = PROMPT_VERSION,
         prompt_builder: InterpretationPromptBuilder | None = None,
+        hint_prompt_builder: HintPromptBuilder | None = None,
         transport: Callable[[Request, float], bytes] | None = None,
     ) -> None:
         cleaned_key = api_key.strip()
@@ -158,7 +185,9 @@ class GeminiProvider:
         self.model_id = cleaned_model
         self.timeout_seconds = float(timeout_seconds)
         self._prompt_builder = prompt_builder or InterpretationPromptBuilder(version=prompt_version)
+        self._hint_prompt_builder = hint_prompt_builder or HintPromptBuilder(version=HINT_PROMPT_VERSION)
         self.prompt_version = self._prompt_builder.version
+        self.hint_prompt_version = self._hint_prompt_builder.version
         self._transport = transport or self._default_transport
 
     def __repr__(self) -> str:
@@ -192,21 +221,17 @@ class GeminiProvider:
             transport=transport,
         )
 
-    def build_request(
+    def _build_json_request(
         self,
         *,
-        question: Question,
-        rubric: Rubric,
-        answer_text: str,
+        system_instruction: str,
+        user_json: str,
+        response_schema: dict,
+        temperature: float = 0.0,
     ) -> Request:
-        user_json = self._prompt_builder.build_user_data_json(
-            question=question,
-            rubric=rubric,
-            answer_text=answer_text,
-        )
         body_dict = {
             "systemInstruction": {
-                "parts": [{"text": self._prompt_builder.system_instruction()}]
+                "parts": [{"text": system_instruction}]
             },
             "contents": [
                 {
@@ -216,10 +241,10 @@ class GeminiProvider:
             ],
             "generationConfig": {
                 "candidateCount": 1,
-                "temperature": 0.0,
+                "temperature": temperature,
                 "maxOutputTokens": self.limits.output_tokens,
                 "responseMimeType": "application/json",
-                "responseJsonSchema": AnswerInterpretationResponse.model_json_schema(),
+                "responseJsonSchema": response_schema,
             },
         }
         encoded = json.dumps(body_dict, ensure_ascii=False).encode("utf-8")
@@ -241,6 +266,25 @@ class GeminiProvider:
                 "x-goog-api-key": self._api_key,
             },
             method="POST",
+        )
+
+    def build_request(
+        self,
+        *,
+        question: Question,
+        rubric: Rubric,
+        answer_text: str,
+    ) -> Request:
+        user_json = self._prompt_builder.build_user_data_json(
+            question=question,
+            rubric=rubric,
+            answer_text=answer_text,
+        )
+        return self._build_json_request(
+            system_instruction=self._prompt_builder.system_instruction(),
+            user_json=user_json,
+            response_schema=AnswerInterpretationResponse.model_json_schema(),
+            temperature=0.0,
         )
 
     def interpret_answer(
@@ -378,32 +422,36 @@ class GeminiProvider:
             ) from None
 
     @staticmethod
+    def _extract_text_from_payload(raw_body: bytes) -> str:
+        payload = json.loads(raw_body)
+        if payload.get("promptFeedback", {}).get("blockReason"):
+            raise GeminiProviderError(
+                ProviderErrorKind.REFUSAL,
+                "Gemini declined the request via promptFeedback.blockReason.",
+                retryable=False,
+            )
+        candidates = payload.get("candidates", [])
+        if len(candidates) == 1 and candidates[0].get("finishReason") in {
+            "SAFETY", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "RECITATION"
+        }:
+            raise GeminiProviderError(ProviderErrorKind.REFUSAL, "Gemini blocked the candidate.")
+        if len(candidates) != 1 or candidates[0].get("finishReason") != "STOP":
+            raise GeminiProviderError(
+                ProviderErrorKind.INCOMPLETE,
+                "Gemini did not return a single completed candidate (finishReason=STOP).",
+                retryable=True,
+            )
+        parts = candidates[0]["content"]["parts"]
+        return "".join(
+            part["text"]
+            for part in parts
+            if "text" in part and not part.get("thought", False)
+        )
+
+    @staticmethod
     def parse_response(raw_body: bytes) -> AnswerInterpretationResponse:
         try:
-            payload = json.loads(raw_body)
-            if payload.get("promptFeedback", {}).get("blockReason"):
-                raise GeminiProviderError(
-                    ProviderErrorKind.REFUSAL,
-                    "Gemini declined the request via promptFeedback.blockReason.",
-                    retryable=False,
-                )
-            candidates = payload.get("candidates", [])
-            if len(candidates) == 1 and candidates[0].get("finishReason") in {
-                "SAFETY", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "RECITATION"
-            }:
-                raise GeminiProviderError(ProviderErrorKind.REFUSAL, "Gemini blocked the candidate.")
-            if len(candidates) != 1 or candidates[0].get("finishReason") != "STOP":
-                raise GeminiProviderError(
-                    ProviderErrorKind.INCOMPLETE,
-                    "Gemini did not return a single completed candidate (finishReason=STOP).",
-                    retryable=True,
-                )
-            parts = candidates[0]["content"]["parts"]
-            text_content = "".join(
-                part["text"]
-                for part in parts
-                if "text" in part and not part.get("thought", False)
-            )
+            text_content = GeminiProvider._extract_text_from_payload(raw_body)
             return AnswerInterpretationResponse.model_validate_json(text_content)
         except GeminiProviderError:
             raise
@@ -413,6 +461,90 @@ class GeminiProvider:
                 "Gemini returned malformed JSON that did not match AnswerInterpretationResponse.",
                 retryable=True,
             ) from None
+
+    @staticmethod
+    def parse_hint_response(raw_body: bytes) -> tuple[GeneratedHint, ...]:
+        try:
+            text_content = GeminiProvider._extract_text_from_payload(raw_body)
+            parsed = GeminiHintResponse.model_validate_json(text_content)
+        except GeminiProviderError:
+            raise
+        except (ValueError, KeyError, TypeError, AttributeError, ValidationError):
+            raise GeminiProviderError(
+                ProviderErrorKind.INVALID_OUTPUT,
+                "Gemini returned malformed JSON that did not match GeminiHintResponse.",
+                retryable=True,
+            ) from None
+        kind_by_level = {1: "concept", 2: "approach", 3: "syntax_edge_case"}
+        return tuple(
+            GeneratedHint(
+                level=item.level,
+                title=item.title.strip(),
+                content=item.content.strip(),
+                kind=kind_by_level.get(item.level, item.kind.strip()),
+            )
+            for item in sorted(parsed.hints, key=lambda entry: entry.level)
+        )
+
+    def generate_hint(
+        self,
+        *,
+        question: Question,
+        rubric: Rubric,
+        level: int | None = None,
+        current_answer: str | None = None,
+    ) -> HintGenerationBatch:
+        """Generate structured pedagogical hints via Gemini generateContent."""
+        requested_levels = (level,) if level in (1, 2, 3) else (1, 2, 3)
+        started = time.perf_counter()
+        request_id = uuid4().hex
+        hints: tuple[GeneratedHint, ...] = ()
+        for attempt in range(1, self.limits.max_retries + 2):
+            tick = time.perf_counter()
+            outcome = "OK"
+            try:
+                user_json = self._hint_prompt_builder.build_user_data_json(
+                    question=question,
+                    rubric=rubric,
+                    requested_levels=requested_levels,
+                    current_answer=current_answer,
+                )
+                request = self._build_json_request(
+                    system_instruction=self._hint_prompt_builder.system_instruction(),
+                    user_json=user_json,
+                    response_schema=GeminiHintResponse.model_json_schema(),
+                    temperature=0.2,
+                )
+                try:
+                    if not self._budget.reserve():
+                        raise GeminiProviderError(ProviderErrorKind.QUOTA, "Configured request budget exhausted.")
+                except RepositoryError:
+                    raise GeminiProviderError(ProviderErrorKind.CONFIG,
+                                              "Cannot reserve Gemini request budget.") from None
+                raw_body = self._transport(request, self.timeout_seconds)
+                if len(raw_body) > self.limits.response_bytes:
+                    raise GeminiProviderError(ProviderErrorKind.INVALID_OUTPUT, "Response exceeds byte limit.")
+                hints = self.parse_hint_response(raw_body)
+                break
+            except GeminiProviderError as error:
+                outcome = error.code
+                transient = error.code in {
+                    ProviderErrorKind.TIMEOUT, ProviderErrorKind.NETWORK,
+                    ProviderErrorKind.HTTP, ProviderErrorKind.QUOTA,
+                }
+                if not transient or not error.retryable or attempt > self.limits.max_retries:
+                    raise
+            finally:
+                logger.info("gemini hint request_id=%s attempt=%d elapsed_ms=%d outcome=%s",
+                            request_id, attempt, (time.perf_counter() - tick) * 1000, outcome)
+        elapsed_ms = int((time.perf_counter() - started) * 1000)
+        return HintGenerationBatch(
+            hints=hints,
+            model_id=self.model_id,
+            prompt_version=self.hint_prompt_version,
+            demo_mode_label=None,
+            elapsed_ms=elapsed_ms,
+        )
 
 
 __all__ = [

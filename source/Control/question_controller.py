@@ -193,9 +193,16 @@ class QuestionController:
         question_id: str,
         payload: HintRequestDTO,
     ) -> dict[str, Any]:
+        all_questions = self._content_repo.list_approved_questions(
+            role="backend_developer", level="intern_fresher", language="vi"
+        )
+        target = next((q for q in all_questions if str(q.id) == question_id), None)
+        rubric = self._content_repo.get_rubric(target.rubric_ref) if target is not None else None
         hint = self._hint_service.generate_ai_hint(
             question_id,
             level=payload.level,
+            question=target,
+            rubric=rubric,
             current_answer=payload.current_answer,
         )
         return hint.to_dict()

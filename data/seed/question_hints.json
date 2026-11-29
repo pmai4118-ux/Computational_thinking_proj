@@ -1,0 +1,279 @@
+{
+  "schema_version": "question-hints/1.0",
+  "generated_by": "antigravity:gemini-3.8-flash-low",
+  "prompt_version": "generate_hint/v1+antigravity/1",
+  "questions": {
+    "review.c05.binary_search_precheck.v1": {
+      "question_id": "review.c05.binary_search_precheck.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.c05.binary_search_precheck.v1",
+          "level": 1,
+          "title": "Bản chất tiền điều kiện và chi phí thời gian trên hot path",
+          "content": "Trong thiết kế hệ thống chịu tải cao, các thao tác trên đường nóng (hot path) yêu cầu độ phức tạp O(log n) tuyệt đối không được chứa bất kỳ bước duyệt hay kiểm tra toàn cục nào có chi phí tuyến tính O(n). Khi tầng lưu trữ đã bảo đảm tiền điều kiện (precondition) mảng được sắp xếp, việc kiểm tra lại toàn bộ mảng ở mỗi lượt truy vấn sẽ trực tiếp phá vỡ hợp đồng hiệu năng của thuật toán.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.c05.binary_search_precheck.v1",
+          "level": 2,
+          "title": "Chiến lược khôi phục hợp đồng hiệu năng và kiểm chứng",
+          "content": "Hãy xem xét loại bỏ bước kiểm tra thứ tự mảng ở đầu hàm để khôi phục đúng độ phức tạp O(log n), hoặc chỉ duy trì cơ chế xác thực này một lần duy nhất tại tầng nạp dữ liệu (data ingestion/write path). Đối với logic tìm kiếm, cần duy trì cơ chế thu hẹp cận trên sang trái ngay cả khi đã thấy phần tử mục tiêu nhằm đảm bảo luôn hội tụ về vị trí xuất hiện đầu tiên. Để kiểm chứng, hãy thiết lập bài đo thời gian thực thi (benchmark) trên mảng kích thước lớn để chứng minh thời gian đáp ứng độc lập với sự tăng trưởng kích thước dữ liệu.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.c05.binary_search_precheck.v1",
+          "level": 3,
+          "title": "Ca biên và kiểm thử độc lập tính đúng cùng hiệu năng",
+          "content": "Khi thiết kế ca kiểm thử độc lập, cần bao quát các ca biên: mảng rỗng, mảng một phần tử, phần tử tìm kiếm nằm ngoài dải giá trị (nhỏ hơn min hoặc lớn hơn max). Đặc biệt với hành vi tìm biên trái, cần kiểm thử với mảng có nhiều phần tử trùng lặp liên tiếp để bảo đảm kết quả trả về luôn là chỉ số đầu tiên thay vì một chỉ số bất kỳ. Ngoài ra, hãy bổ sung ca kiểm thử hiệu năng độc lập nhằm đếm số bước lặp của vòng lặp chính, đảm bảo không vượt quá ceil(log2(n)) phép so sánh trên mảng quy mô lớn.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.c05.sql_query_parameterization.v1": {
+      "question_id": "review.c05.sql_query_parameterization.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.c05.sql_query_parameterization.v1",
+          "level": 1,
+          "title": "Khái niệm tham số hóa và giá trị trả về của fetchone",
+          "content": "Bản chất bảo mật truy vấn nằm ở việc phân định rõ ranh giới giữa cú pháp thực thi và dữ liệu thông qua cơ chế tham số hóa (query parameterization) của chuẩn DB-API 2.0 thay vì ghép chuỗi. Đồng thời, cần lưu ý quy ước giá trị trả về của `cursor.fetchone()`: phương thức này trả về một hàng dữ liệu hoặc `None` nếu không có bản ghi nào khớp.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.c05.sql_query_parameterization.v1",
+          "level": 2,
+          "title": "Chiến lược tham số hóa truy vấn và xử lý kết quả an toàn",
+          "content": "Về xử lý truy vấn, hãy thay thế định dạng chuỗi bằng dấu giữ chỗ (`?` trong SQLite) và chuyển dữ liệu qua tham số thứ hai của `cursor.execute()`. Về mặt luồng dữ liệu, cần lưu kết quả `fetchone()` vào biến trung gian để kiểm tra điều kiện tồn tại trước khi truy xuất giá trị chỉ mục, đảm bảo hợp đồng trả về `int` hoặc `None`. Về kiểm thử, hãy thiết lập fixture SQLite `:memory:` để kiểm chứng độc lập 3 kịch bản: tài khoản hợp lệ, tài khoản không tồn tại, và chuỗi độc hại cố ý gây injection.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.c05.sql_query_parameterization.v1",
+          "level": 3,
+          "title": "Cú pháp tuple một phần tử và kiểm thử ca biên SQL Injection",
+          "content": "Lưu ý lỗi cú pháp thường gặp trong Python: khi truyền tham số duy nhất dưới dạng tuple vào DB-API, phải có dấu phẩy ở cuối `(username,)` để tránh việc chuỗi bị phân rã thành các ký tự riêng lẻ. Trong khâu kiểm thử, hãy đưa vào các ca kiểm thử với chuỗi đặc biệt như `' OR '1'='1` hoặc ký tự nháy đơn `'` để xác nhận truy vấn xử lý dữ liệu như một literal thuần túy và trả về `None` an toàn thay vì ném ra ngoại lệ cú pháp hay để lộ dữ liệu người dùng khác.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.c04.bisect_left_bounds.v1": {
+      "question_id": "algo.c04.bisect_left_bounds.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.c04.bisect_left_bounds.v1",
+          "level": 1,
+          "title": "Bản chất phân hoạch và khoảng tìm kiếm nửa mở",
+          "content": "Bản chất của bài toán là tìm kiếm nhị phân trên khoảng nửa mở [lo, hi) dựa trên việc phân hoạch mảng thành hai nửa: nửa bên trái chứa các phần tử nhỏ hơn item và nửa bên phải chứa các phần tử lớn hơn hoặc bằng item. Vị trí biên trái cần xác định chính là ranh giới chỉ số đầu tiên mà tại đó tính chất phần tử >= item bắt đầu được thỏa mãn.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.c04.bisect_left_bounds.v1",
+          "level": 2,
+          "title": "Xác lập bất biến vòng lặp và đánh giá độ phức tạp",
+          "content": "Hãy định nghĩa bất biến vòng lặp: trước mỗi bước lặp, mọi phần tử có chỉ số < lo đều < item, và mọi phần tử có chỉ số >= hi đều >= item. Hãy chỉ ra cách cập nhật lo = mid + 1 khi sorted_collection[mid] < item và hi = mid khi ngược lại vừa bảo toàn bất biến này, vừa thu hẹp không gian tìm kiếm cho tới khi lo == hi. Dựa trên tốc độ giảm một nửa của khoảng cách hi - lo sau mỗi bước và việc chỉ sử dụng một số biến chỉ số đơn lẻ để suy ra độ phức tạp thời gian và không gian.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.c04.bisect_left_bounds.v1",
+          "level": 3,
+          "title": "Các trường hợp biên và kịch bản phần tử trùng lặp",
+          "content": "Cần thiết kế các ca kiểm thử biên gồm: mảng rỗng, mảng mà toàn bộ phần tử đều nhỏ hơn hoặc đều lớn hơn item (dẫn tới kết quả trả về nằm ở hai đầu mút 0 hoặc len). Hãy đặc biệt chú ý kịch bản mảng xuất hiện nhiều phần tử liên tiếp bằng đúng item để xác minh thuật toán có dừng chính xác tại vị trí xuất hiện đầu tiên hay không. Ngoài ra, cần lưu ý trường hợp người dùng truyền tùy chỉnh khoảng [lo, hi] hoặc mảng chỉ có đúng một phần tử.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.c04.balanced_brackets_stack.v1": {
+      "question_id": "algo.c04.balanced_brackets_stack.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.c04.balanced_brackets_stack.v1",
+          "level": 1,
+          "title": "Nguyên lý LIFO và bản chất lồng nhau của biểu thức ngoặc",
+          "content": "Cơ chế LIFO (Last-In, First-Out) của ngăn xếp phản ánh chính xác tính chất lồng nhau của các phạm vi biểu thức: dấu ngoặc mở xuất hiện gần nhất luôn là dấu ngoặc đầu tiên cần được đóng tương ứng. Một chuỗi chỉ được coi là cân bằng hợp lệ khi mọi dấu ngoặc đóng đều khớp đúng loại với đỉnh ngăn xếp và không còn dấu ngoặc mở nào tồn đọng khi kết thúc duyệt.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.c04.balanced_brackets_stack.v1",
+          "level": 2,
+          "title": "Chiến lược phân tích độ phức tạp và cấu trúc lập luận tính đúng đắn",
+          "content": "Để giải thích tính đúng đắn và độ phức tạp, hãy liên hệ số lần thực thi các thao tác `append` và `pop` với độ dài chuỗi n, từ đó làm rõ chi phí thời gian cũng như dung lượng bộ nhớ tối đa trong trường hợp xấu nhất. Hãy chứng minh sự vi phạm tính cân bằng dựa trên hai tình huống: gặp ngoặc đóng khi ngăn xếp rỗng/sai loại và chuỗi duyệt hết nhưng ngăn xếp vẫn còn phần tử. Về phương diện kiểm thử, hãy phân tách rõ ràng các nhóm ca kiểm thử bao gồm biểu thức hợp lệ lồng nhau, biểu thức xen kẽ ký tự thường, và các cấu trúc ngoặc sai lệch.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.c04.balanced_brackets_stack.v1",
+          "level": 3,
+          "title": "Thiết kế ca kiểm thử biên và các bẫy điều kiện vi phạm",
+          "content": "Hãy chú ý các ca biên dễ bỏ sót như chuỗi rỗng `\"\"`, chuỗi không chứa dấu ngoặc nào, hoặc chuỗi bắt đầu ngay bằng dấu ngoặc đóng khiến ngăn xếp bị truy xuất khi chưa có phần tử. Đừng quên ca kiểm thử chỉ toàn dấu ngoặc mở (ví dụ `\"(((\"` hoặc `\"[{(\"`) để kiểm tra điều kiện kết thúc `not stack`. Ngoài ra, cần thiết kế ca kiểm thử có các cặp ngoặc đan xen sai thứ tự như `\"{[(])}\"` để xác nhận thuật toán bắt đúng lỗi vi phạm nguyên tắc đóng mở lồng nhau.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.c03.inventory_race.v1": {
+      "question_id": "case.c03.inventory_race.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.c03.inventory_race.v1",
+          "level": 1,
+          "title": "Bản chất tranh chấp đồng thời và tính bất biến dữ liệu",
+          "content": "Vấn đề cốt lõi ở đây là hiện tượng race condition dạng 'check-then-act' khi các instance ứng dụng cùng đọc một trạng thái tồn kho rồi mới ghi đè. Do các instance chạy độc lập không chia sẻ bộ nhớ, việc bảo vệ tính toàn vẹn và bất biến của dữ liệu bắt buộc phải dựa vào cơ chế giao dịch (ACID) và kiểm soát tương tranh tại cơ sở dữ liệu chung.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.c03.inventory_race.v1",
+          "level": 2,
+          "title": "Chiến lược kiểm soát giao dịch và phương án kiểm thử đồng thời",
+          "content": "Hãy cân nhắc chiến lược sử dụng Database Transaction kết hợp với khóa bi quan (Pessimistic Locking) hoặc câu lệnh cập nhật nguyên tử có điều kiện (Atomic Update with condition) trực tiếp ở tầng dữ liệu. Đảm bảo thao tác cập nhật tồn kho và tạo bản ghi đơn hàng nằm trong cùng một transaction để có thể rollback toàn bộ nếu có bất kỳ bước nào thất bại. Về kiểm thử, hãy thiết kế kịch bản test tích hợp kích hoạt nhiều request đồng thời (concurrent requests) để xác thực tính bất biến: số đơn tạo thành công không vượt quá tồn kho và số lượng tồn không bị âm.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.c03.inventory_race.v1",
+          "level": 3,
+          "title": "Xử lý ca biên, giải phóng tài nguyên và bẫy kiểm thử song song",
+          "content": "Khi triển khai cập nhật có điều kiện, một lỗi phổ biến là quên kiểm tra số lượng dòng bị ảnh hưởng (affected rows) trước khi tiếp tục tạo đơn và commit transaction. Hãy chú ý cấu hình timeout cho lock và bọc giải phóng tài nguyên trong khối bảo vệ để tránh rò rỉ kết nối hoặc treo transaction khi phát sinh ngoại lệ. Đối với kịch bản kiểm thử đồng thời, cần sử dụng cơ chế chốt đồng bộ (như barrier/latch) để đảm bảo các luồng thực sự tấn công tài nguyên cùng một thời điểm thay vì vô tình chạy tuần tự.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.c03.transfer_deadlock.v1": {
+      "question_id": "case.c03.transfer_deadlock.v1",
+      "model_id": "gemini-3.8-flash-low",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.c03.transfer_deadlock.v1",
+          "level": 1,
+          "title": "Cơ chế khóa độc quyền và điều kiện chờ vòng tròn (Circular Wait)",
+          "content": "Deadlock xảy ra khi xuất hiện chu trình chờ vòng tròn (circular wait) giữa các giao dịch cạnh tranh tài nguyên. Trong cơ sở dữ liệu quan hệ, thao tác cập nhật dòng dữ liệu (UPDATE) sẽ tự động áp dụng khóa độc quyền (exclusive lock / X-lock) trên dòng đó cho đến khi transaction kết thúc (COMMIT/ROLLBACK).",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-low"
+        },
+        {
+          "question_id": "case.c03.transfer_deadlock.v1",
+          "level": 2,
+          "title": "Quy ước thứ tự khóa tất định (Deterministic Lock Ordering)",
+          "content": "Để loại bỏ điều kiện chờ đợi vòng tròn mà vẫn duy trì tính nhất quán ACID, hãy thiết lập quy ước thứ tự lấy khóa tất định (deterministic lock ordering) bất kể giao dịch mang chiều chuyển nào. Thay vì khóa theo thứ tự vai trò (nguồn trước, đích sau), chiến lược chuẩn là sắp xếp các tài nguyên theo thứ tự tăng dần/giảm dần của định danh (chẳng hạn wallet_id nhỏ hơn luôn được khóa trước) bằng `SELECT ... FOR UPDATE` trước khi thực hiện tính toán số dư.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-low"
+        },
+        {
+          "question_id": "case.c03.transfer_deadlock.v1",
+          "level": 3,
+          "title": "Kiểm tra affected rows và thiết kế test race condition bảo toàn tổng số dư",
+          "content": "Cần xử lý cẩn trọng trường hợp số dư nguồn không đủ: nếu câu lệnh UPDATE nguồn có điều kiện `balance >= amount` không tác động dòng nào (affected rows = 0), giao dịch phải rollback ngay thay vì tiếp tục cộng ví đích. Về kiểm thử, cần xây dựng kịch bản kiểm thử đồng thời (concurrency testing) với nhiều luồng chuyển tiền chéo qua lại liên tục, sau đó xác minh tính bất biến (invariant check) rằng tổng số dư của cả hai ví trước và sau chuỗi giao dịch luôn được bảo toàn tuyệt đối.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-low"
+        }
+      ]
+    },
+    "prog.c02.mutable_default_arg.v1": {
+      "question_id": "prog.c02.mutable_default_arg.v1",
+      "model_id": "gemini-3.8-flash-low",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.c02.mutable_default_arg.v1",
+          "level": 1,
+          "title": "Thời điểm khởi tạo đối số mặc định và tính chất mutable",
+          "content": "Trong Python, giá trị mặc định của tham số hàm được đánh giá và khởi tạo một lần duy nhất tại thời điểm định nghĩa hàm (definition time), chứ không phải mỗi lần hàm được thực thi (call time). Khi đối số mặc định là một kiểu dữ liệu có thể biến đổi (mutable object như `list`), mọi lần gọi không truyền tham số sẽ cùng chia sẻ một tham chiếu tới đối tượng duy nhất này trong bộ nhớ.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-low"
+        },
+        {
+          "question_id": "prog.c02.mutable_default_arg.v1",
+          "level": 2,
+          "title": "Sử dụng giá trị lính canh (sentinel) và bảo toàn hợp đồng tham số",
+          "content": "Để tránh việc chia sẻ trạng thái dùng chung, chiến lược chuẩn là dùng giá trị lính canh bất biến (sentinel value, thường là `None`) làm giá trị mặc định. Trong thân hàm, hãy kiểm tra sự hiện diện của tham số đối chiếu với giá trị lính canh này để quyết định khởi tạo danh sách mới hay cập nhật trực tiếp trên danh sách nhận được. Với kiểm thử, cần kiểm tra cả trường hợp mặc định lẫn trường hợp truyền danh sách tường minh bằng toán tử kiểm tra định danh (`is`).",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-low"
+        },
+        {
+          "question_id": "prog.c02.mutable_default_arg.v1",
+          "level": 3,
+          "title": "Tránh bẫy kiểm tra Falsy với danh sách rỗng truyền tường minh",
+          "content": "Lỗi thường gặp là sử dụng điều kiện `if not events:` để khởi tạo danh sách mới; cách viết này sẽ coi danh sách rỗng `[]` truyền vào như `None`, dẫn đến vi phạm ràng buộc bảo toàn định danh (`identity`) của danh sách người gọi cung cấp. Hãy kiểm tra tường minh danh tính của giá trị lính canh và thiết kế ca kiểm thử riêng biệt cho trường hợp truyền `events=[]` nhằm xác nhận `result is events`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-low"
+        }
+      ]
+    },
+    "prog.c02.closure_late_binding.v1": {
+      "question_id": "prog.c02.closure_late_binding.v1",
+      "model_id": "gemini-3.8-flash-low",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.c02.closure_late_binding.v1",
+          "level": 1,
+          "title": "Cơ chế Late Binding trong Python Closure",
+          "content": "Hãy chú ý đến cơ chế late binding (liên kết muộn) của Python khi xử lý closure: các hàm con trỏ tới biến tự do trong phạm vi bao ngoài (lexical scope) theo tên biến chứ không sao chép giá trị tại thời điểm định nghĩa hàm. Vì vậy, khi hàm được thực thi, nó sẽ tra cứu giá trị hiện tại cuối cùng của biến đó trong phạm vi bao ngoài.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-low"
+        },
+        {
+          "question_id": "prog.c02.closure_late_binding.v1",
+          "level": 2,
+          "title": "Chiến lược cố định giá trị và bao bọc phạm vi",
+          "content": "Để mỗi hàm ghi nhớ đúng giá trị của từng vòng lặp mà vẫn thỏa mãn gọi không cần đối số, bạn có thể cân nhắc hai chiến lược: tận dụng cơ chế giá trị mặc định của tham số hàm (default argument được đánh giá tại thời điểm định nghĩa) hoặc dùng kỹ thuật đóng gói phạm vi mới (như hàm bọc tạo closure hoặc functools.partial). Sau đó, hãy xây dựng một kịch bản kiểm thử duyệt toàn bộ danh sách thay vì chỉ kiểm tra một vài phần tử rời rạc.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-low"
+        },
+        {
+          "question_id": "prog.c02.closure_late_binding.v1",
+          "level": 3,
+          "title": "Biên hợp đồng chữ ký hàm và ca kiểm thử tính độc lập",
+          "content": "Khi áp dụng kỹ thuật default argument, hãy lưu ý hành vi khi ai đó vô tình truyền tham số vào hàm và đảm bảo hợp đồng gọi không đối số bắt buộc luôn được bảo toàn. Đối với phần kiểm thử, cần bổ sung ca kiểm thử tính độc lập: xác minh việc biến ngoài bị thay đổi, gán đè hoặc xóa (del) sau khi tạo danh sách hoàn toàn không làm sai lệch kết quả trả về của các hàm.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-low"
+        }
+      ]
+    }
+  }
+}

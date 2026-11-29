@@ -127,6 +127,15 @@
       const query = level ? `?level=${encode(level)}` : "";
       return request(`/questions/${encode(questionId)}/hints${query}`);
     },
+    generateHint(questionId, level, currentAnswer) {
+      return request(`/questions/${encode(questionId)}/hints`, {
+        method: "POST",
+        body: {
+          level: Number(level) || 1,
+          current_answer: currentAnswer || null,
+        },
+      });
+    },
     createLearningPlan(payload) {
       return request("/learning-paths/plan", { method: "POST", body: payload });
     },

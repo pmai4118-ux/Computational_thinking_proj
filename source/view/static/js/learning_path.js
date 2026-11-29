@@ -16,9 +16,39 @@
     if (cls) el.className = cls;
     return el;
   };
-  const key = () => `interviewus.java-lessons.${catalog.version}`;
-  const itemChecksKey = () => `interviewus.java-item-checks.${catalog.version}`;
-  const planKey = () => `interviewus.java-plan.${catalog.version}`;
+  let currentTech = "python";
+  try {
+    const savedTech = localStorage.getItem("interviewus.learning-tech");
+    if (savedTech === "java" || savedTech === "python") currentTech = savedTech;
+  } catch (_) {}
+
+  const key = () => `interviewus.${currentTech}-lessons.${catalog.version}`;
+  const itemChecksKey = () => `interviewus.${currentTech}-item-checks.${catalog.version}`;
+  const planKey = () => `interviewus.${currentTech}-plan.${catalog.version}`;
+
+  function syncTechLabels() {
+    const isPy = currentTech === "python";
+    const label = isPy ? "Python" : "Java";
+    const phaseCount = catalog ? new Set(catalog.lessons.map((x) => x.phase)).size : (isPy ? 4 : 5);
+    const pill = $("roadmap-tech-pill");
+    if (pill) pill.textContent = `${label} Backend · Học theo chặng`;
+    if ($("phase-sidebar-eyebrow")) $("phase-sidebar-eyebrow").textContent = `Lộ trình Backend ${label}`;
+    if ($("phase-sidebar-summary")) $("phase-sidebar-summary").textContent = `${phaseCount} chặng · Nền tảng vững, từng bước tiến xa.`;
+    if ($("lesson-search")) $("lesson-search").placeholder = isPy ? "Tìm Python, FastAPI, asyncio, SQL…" : "Tìm Java, Spring, transaction…";
+    const rolePill = $("roadmap-role-pill");
+    if (rolePill) {
+      const iconNode = rolePill.querySelector("svg, .material-symbols-outlined");
+      if (iconNode) {
+        rolePill.replaceChildren(iconNode, document.createTextNode(` ${label} Backend Developer`));
+      } else {
+        rolePill.textContent = `${label} Backend Developer`;
+      }
+    }
+    if ($("settings-chip-foundation")) $("settings-chip-foundation").textContent = `Nền tảng ${label} & SQL`;
+    if ($("settings-chip-backend")) $("settings-chip-backend").textContent = `${label} Backend Intern / Fresher`;
+    if ($("settings-opt-foundation")) $("settings-opt-foundation").textContent = `Nền tảng ${label}, web và SQL`;
+    if ($("settings-opt-backend")) $("settings-opt-backend").textContent = `${label} Backend Intern / Fresher`;
+  }
   function readStorage(name, fallback) { try { return JSON.parse(localStorage.getItem(name)) ?? fallback; } catch (_) { return fallback; } }
   function writeStorage(name, value) { try { localStorage.setItem(name, JSON.stringify(value)); } catch (_) { $('plan-status').textContent = 'Trình duyệt chưa lưu được tiến độ; lựa chọn vẫn được giữ trong trang này.'; } }
   function sourceLink(resource) {
@@ -104,7 +134,9 @@
     const entries = profile && Array.isArray(profile.entries) ? profile.entries : [];
     if (!entries.length) {
       pill.textContent = 'Chưa làm kiểm tra đầu vào';
-      copy.textContent = 'Thực hiện phiên phỏng vấn ảo 4 câu để đối chiếu rubric và ghi nhận điểm cần củng cố (chưa có đánh giá Java chuyên biệt).';
+      copy.textContent = currentTech === 'python'
+        ? 'Thực hiện bài kiểm tra đầu vào 4 câu để đối chiếu rubric Python Backend và ghi nhận kỹ năng cần củng cố.'
+        : 'Thực hiện phiên phỏng vấn ảo 4 câu để đối chiếu rubric và ghi nhận điểm cần củng cố (chưa có đánh giá Java chuyên biệt).';
       ctaLabel.textContent = 'Kiểm tra đầu vào';
       if (profileHint) profileHint.textContent = 'Chưa có phiên đánh giá hoàn tất trên trình duyệt này.';
       return;
@@ -614,19 +646,14 @@
     event.preventDefault();if($('create-plan').disabled||!$('learning-form').reportValidity())return;
     const generation=++planGeneration;
     planActivity?.start({kind:'loading',title:'Đang sắp xếp kế hoạch học',description:'Giữ thứ tự tiên quyết và phân bổ các bài theo quỹ thời gian bạn vừa xác nhận.'});
-    const request={track:$('learning-track').value,mode:$('learning-mode').value,hours_per_week:Number($('learning-hours').value),weeks:Number($('learning-weeks').value),completed_lesson_ids:[...$('completed-lessons').querySelectorAll('input:checked')].map(x=>x.value),target_lesson_ids:[...$('target-lessons').querySelectorAll('input:checked')].map(x=>x.value),use_profile:$('learning-profile').checked,confirm_goal:$('learning-confirm').checked};
+    const request={technology:currentTech,track:$('learning-track').value,mode:$('learning-mode').value,hours_per_week:Number($('learning-hours').value),weeks:Number($('learning-weeks').value),completed_lesson_ids:[...$('completed-lessons').querySelectorAll('input:checked')].map(x=>x.value),target_lesson_ids:[...$('target-lessons').querySelectorAll('input:checked')].map(x=>x.value),use_profile:$('learning-profile').checked,confirm_goal:$('learning-confirm').checked};
     $('create-plan').disabled=true;$('create-plan').setAttribute('aria-busy','true');$('settings-error').hidden=true;
     try{const plan=await api.createLearningPlan(request);if(generation!==planGeneration)return;completed=new Set(request.completed_lesson_ids);writeStorage(key(),[...completed]);writeStorage(planKey(),{request,form:formState(),plan});renderPlan(plan);settings.close();}
     catch(error){if(generation!==planGeneration)return;$('settings-error').textContent=error.message||'Chưa tạo được kế hoạch. Các lựa chọn vẫn được giữ, hãy thử lại.';$('settings-error').hidden=false;}
     finally{if(generation===planGeneration){planActivity?.stop();$('create-plan').disabled=false;$('create-plan').removeAttribute('aria-busy');}}
   });
   $('lesson-search').addEventListener('input',()=>{if(catalog)filterLessons();});
-  $('download-plan').addEventListener('click',()=>{if(!lastPlan)return;const url=URL.createObjectURL(new Blob([JSON.stringify(lastPlan,null,2)],{type:'application/json;charset=utf-8'}));const a=node('a');a.href=url;a.download='java-backend-learning-plan.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
-  let currentTech = "python";
-  try {
-    const savedTech = localStorage.getItem("interviewus.learning-tech");
-    if (savedTech) currentTech = savedTech;
-  } catch (_) {}
+  $('download-plan').addEventListener('click',()=>{if(!lastPlan)return;const url=URL.createObjectURL(new Blob([JSON.stringify(lastPlan,null,2)],{type:'application/json;charset=utf-8'}));const a=node('a');a.href=url;a.download=`${currentTech}-backend-learning-plan.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 
   document.querySelectorAll(".js-switch-track").forEach((btn) => {
     const track = btn.getAttribute("data-track");
@@ -636,10 +663,8 @@
       btn.classList.add("is-selected");
       currentTech = btn.getAttribute("data-track") || "python";
       try { localStorage.setItem("interviewus.learning-tech", currentTech); } catch (_) {}
-      const pill = $("roadmap-tech-pill");
-      if (pill) {
-        pill.textContent = (currentTech === "python" ? "Python" : "Java") + " Backend · Học theo chặng";
-      }
+      lastPlan = null;
+      syncTechLabels();
       load();
     });
   });
@@ -648,15 +673,13 @@
     catalogActivity?.start({kind:'loading',title:'Đang mở không gian học tập',description:'Chuẩn bị các chặng, bài đọc và bài thực hành có nguồn cho bạn.'});
     $('learning-loading').hidden=false;$('learning-reload').hidden=true;$('learning-error').hidden=true;
     try{
-      const pill = $("roadmap-tech-pill");
-      if (pill) {
-        pill.textContent = (currentTech === "python" ? "Python" : "Java") + " Backend · Học theo chặng";
-      }
+      syncTechLabels();
       const [loadedCatalog, profile] = await Promise.all([
         api.getLearningCatalog(currentTech),
         typeof api.getProfile === 'function' ? api.getProfile().catch(() => null) : Promise.resolve(null),
       ]);
       catalog=loadedCatalog;lessons=new Map(catalog.lessons.map(x=>[x.id,x]));resources=new Map(catalog.resources.map(x=>[x.id,x]));courses=new Map(catalog.courses.map(x=>[x.id,x]));
+      syncTechLabels();
       renderProfileBanner(profile);
       const saved=readStorage(key(),[]);completed=new Set(Array.isArray(saved)?saved.filter(id=>lessons.has(id)):[]);
       const savedChecks=readStorage(itemChecksKey(),[]);itemChecks=new Set(Array.isArray(savedChecks)?savedChecks.filter(x=>typeof x==='string'):[]);

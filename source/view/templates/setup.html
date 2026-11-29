@@ -12,10 +12,20 @@
     <!-- Hero Header -->
     <section class="hub-hero" aria-labelledby="setup-heading">
       <div>
-        <h1 id="setup-heading" class="hub-hero__title">Phòng phỏng vấn ảo</h1>
-        <p class="hub-hero__subtitle">
-          Luyện phản biện kỹ thuật 1-on-1 — Tự luận &amp; đối chiếu rubric trên trích dẫn nguyên văn
-        </p>
+        {% if is_diagnostic %}
+          <span class="badge" style="margin-bottom: 0.5rem; background: var(--color-subtle, #eef2ff); color: var(--color-primary, #4338ca); font-weight: 700;">
+            Bài kiểm tra năng lực đầu vào · Python Backend
+          </span>
+          <h1 id="setup-heading" class="hub-hero__title">Kiểm tra năng lực đầu vào (4 câu)</h1>
+          <p class="hub-hero__subtitle">
+            Đánh giá 4 trụ cột Python Backend (Ngữ nghĩa, Nhất quán dữ liệu, Thuật toán, Code Review) để cập nhật Hồ sơ năng lực và gợi ý Lộ trình học cá nhân hóa.
+          </p>
+        {% else %}
+          <h1 id="setup-heading" class="hub-hero__title">Phòng phỏng vấn ảo</h1>
+          <p class="hub-hero__subtitle">
+            Luyện phản biện kỹ thuật 1-on-1 — Tự luận &amp; đối chiếu rubric trên trích dẫn nguyên văn
+          </p>
+        {% endif %}
       </div>
       <div class="hub-status-pill" role="status">
         <span class="hub-status-pill__dot" aria-hidden="true"></span>
@@ -127,7 +137,7 @@
               {{ icon('shield') }}
               <span>Theo blueprint hiện tại</span>
             </span>
-            <a class="btn btn--ghost" href="/learning-path">Xem lộ trình Java tự học</a>
+            <a class="btn btn--ghost" href="/learning-path">Xem lộ trình Python &amp; Java</a>
           </div>
         </div>
 
@@ -162,7 +172,7 @@
             <div class="hub-field-box__value hub-field-box__value--readonly">
               <div>Ngân hàng câu hỏi tự luận đã kiểm duyệt (phiên chuẩn 4 câu)</div>
               <p class="form-hint" style="margin-top: 0.25rem;">
-                Ứng dụng không thu thập họ tên, email hay hồ sơ CV. Bộ học liệu Java Backend nằm ở mục Lộ trình Java.
+                Ứng dụng không thu thập họ tên, email hay hồ sơ CV. Bộ học liệu Python &amp; Java Backend nằm ở mục Lộ trình học.
               </p>
             </div>
           </div>

@@ -114,6 +114,7 @@ class LearningCatalog(CatalogRecord):
 
 
 class LearningPlanRequest(CatalogRecord):
+    technology: Literal["java", "python"] | None = None
     track: Literal["foundation", "backend", "advanced"] = "backend"
     mode: Literal["full_track", "confirmed_gaps"] = "full_track"
     hours_per_week: int = Field(default=8, ge=1, le=40, strict=True)

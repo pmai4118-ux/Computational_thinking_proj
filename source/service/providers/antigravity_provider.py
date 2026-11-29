@@ -28,9 +28,16 @@ from source.config import GeminiLimits
 from source.Model.evaluation import CriterionStatus
 from source.Model.ids import CriterionId
 from source.Model.question import Question, Rubric
-from source.service.prompts import PROMPT_VERSION, InterpretationPromptBuilder
+from source.service.prompts import (
+    HINT_PROMPT_VERSION,
+    HintPromptBuilder,
+    PROMPT_VERSION,
+    InterpretationPromptBuilder,
+)
 from source.service.providers.interfaces import (
     CriterionObservation,
+    GeneratedHint,
+    HintGenerationBatch,
     InterpretationBatch,
     ProviderErrorKind,
     ProviderFailureError,
@@ -114,6 +121,21 @@ class AntigravityCallResult:
     elapsed_ms: int
 
 
+class AntigravityHintItemDTO(_StrictModel):
+    """Structured pedagogical hint for one level (1=concept, 2=approach, 3=syntax_edge_case)."""
+
+    level: int = Field(ge=1, le=3)
+    title: str = Field(min_length=1)
+    content: str = Field(min_length=1)
+    kind: str = Field(min_length=1)
+
+
+class AntigravityHintResponseDTO(_StrictModel):
+    """Top-level structured hint envelope emitted by Antigravity."""
+
+    hints: list[AntigravityHintItemDTO] = Field(min_length=1)
+
+
 def _resolve_quote_offsets(
     criterion_id: str,
     dto: AntigravityCriterionDTO,
@@ -166,6 +188,7 @@ class AntigravityProvider:
         timeout_seconds: float = DEFAULT_ANTIGRAVITY_TIMEOUT_SECONDS,
         executable: str = DEFAULT_ANTIGRAVITY_EXECUTABLE,
         prompt_builder: InterpretationPromptBuilder | None = None,
+        hint_prompt_builder: HintPromptBuilder | None = None,
         prompt_version: str = PROMPT_VERSION,
         runner: Callable[..., subprocess.CompletedProcess[str]] | None = None,
     ) -> None:
@@ -195,7 +218,9 @@ class AntigravityProvider:
         self.timeout_seconds = float(timeout_seconds)
         self.executable = cleaned_exec
         self._prompt_builder = prompt_builder or InterpretationPromptBuilder(version=prompt_version)
+        self._hint_prompt_builder = hint_prompt_builder or HintPromptBuilder(version=HINT_PROMPT_VERSION)
         self.prompt_version = f"{self._prompt_builder.version}+antigravity/1"
+        self.hint_prompt_version = f"{self._hint_prompt_builder.version}+antigravity/1"
         self._runner = runner or self._bounded_runner
 
     def __repr__(self) -> str:
@@ -290,6 +315,40 @@ class AntigravityProvider:
     def response_schema(cls, rubric: Rubric) -> dict[str, Any]:
         return cls.response_model(rubric).model_json_schema()
 
+    @classmethod
+    def hint_response_schema(cls) -> dict[str, Any]:
+        return AntigravityHintResponseDTO.model_json_schema()
+
+    def build_hint_prompt(
+        self,
+        *,
+        question: Question,
+        rubric: Rubric,
+        requested_levels: tuple[int, ...],
+        current_answer: str | None = None,
+    ) -> str:
+        user_json = self._hint_prompt_builder.build_user_data_json(
+            question=question,
+            rubric=rubric,
+            requested_levels=requested_levels,
+            current_answer=current_answer,
+        )
+        prompt = (
+            f"{self._hint_prompt_builder.system_instruction()}\n"
+            "Submit the hints using the finish structured-output tool only. "
+            "Do not use command, file, workspace, web, or MCP tools. "
+            "Return `hints` as a list matching every level in `requested_levels` with "
+            "`kind` set to 'concept' (level 1), 'approach' (level 2), or 'syntax_edge_case' (level 3).\n"
+            f"{user_json}"
+        )
+        if len(prompt.encode("utf-8")) > MAX_REQUEST_BYTES:
+            raise AntigravityProviderError(
+                ProviderErrorKind.INPUT_LIMIT,
+                "Antigravity request payload exceeds the 250 KB safety limit.",
+                retryable=False,
+            )
+        return prompt
+
     def build_prompt(
         self,
         *,
@@ -323,6 +382,9 @@ class AntigravityProvider:
         return prompt
 
     def build_command(self, executable: str, rubric: Rubric) -> list[str]:
+        return self._build_command_for_schema(executable, self.response_schema(rubric))
+
+    def _build_command_for_schema(self, executable: str, schema: dict[str, Any]) -> list[str]:
         timeout_arg = int(self.timeout_seconds) if self.timeout_seconds.is_integer() else self.timeout_seconds
         return [
             executable,
@@ -336,7 +398,7 @@ class AntigravityProvider:
             "--output-format",
             "stream-json",
             "--json-schema",
-            json.dumps(self.response_schema(rubric), ensure_ascii=False),
+            json.dumps(schema, ensure_ascii=False),
             "--print-timeout",
             f"{timeout_arg}s",
         ]
@@ -644,6 +706,205 @@ class AntigravityProvider:
             model_id=self.model_id,
             prompt_version=self.prompt_version,
             elapsed_ms=elapsed_ms,
+        )
+
+    @classmethod
+    def parse_hint_response(
+        cls,
+        *,
+        returncode: int,
+        stdout: str,
+        stderr: str,
+    ) -> tuple[GeneratedHint, ...]:
+        """Parse structured hint items from Antigravity NDJSON stream."""
+        if len(stdout.encode("utf-8")) > MAX_RESPONSE_BYTES:
+            raise AntigravityProviderError(
+                ProviderErrorKind.INVALID_OUTPUT,
+                "Antigravity response exceeded the 2 MB safety limit.",
+                retryable=False,
+            )
+        events: list[dict[str, Any]] = []
+        malformed = False
+        for line in stdout.splitlines():
+            if not line.strip():
+                continue
+            try:
+                event = json.loads(line)
+            except ValueError:
+                malformed = True
+                continue
+            if not isinstance(event, dict):
+                malformed = True
+                continue
+            events.append(event)
+
+        results: list[dict[str, Any]] = []
+        for event in events:
+            if event.get("event") == "result":
+                raw_res = event.get("result")
+                if isinstance(raw_res, dict):
+                    results.append(raw_res)
+                else:
+                    malformed = True
+
+        for event in events:
+            step = event.get("step_update", {})
+            if not isinstance(step, dict):
+                malformed = True
+                continue
+            if step.get("step_type") == "tool" and step.get("tool_name") != "finish":
+                raise AntigravityProviderError(
+                    ProviderErrorKind.INVALID_OUTPUT,
+                    "Antigravity attempted a tool call instead of returning hints.",
+                    retryable=True,
+                )
+
+        has_runtime_error = any(
+            line.startswith("AGY_ERROR:") for line in stderr.splitlines()
+        )
+        if (
+            has_runtime_error
+            or returncode != 0
+            or len(results) != 1
+            or results[0].get("status") != "SUCCESS"
+        ):
+            cls._raise_provider_failure(stderr, results)
+        if malformed:
+            raise AntigravityProviderError(
+                ProviderErrorKind.INVALID_OUTPUT,
+                "Antigravity CLI emitted malformed NDJSON lines alongside hint result.",
+                retryable=True,
+            )
+
+        try:
+            res_payload = results[0]
+            content = res_payload.get("structured_output")
+            if content is None:
+                content = res_payload["response"]
+            if isinstance(content, str):
+                content = json.loads(content)
+            parsed = AntigravityHintResponseDTO.model_validate(content)
+        except (ValueError, KeyError, TypeError, AttributeError, ValidationError) as error:
+            raise AntigravityProviderError(
+                ProviderErrorKind.INVALID_OUTPUT,
+                f"Invalid hint JSON from Antigravity: {type(error).__name__}.",
+                retryable=True,
+            ) from None
+
+        kind_by_level = {1: "concept", 2: "approach", 3: "syntax_edge_case"}
+        return tuple(
+            GeneratedHint(
+                level=item.level,
+                title=item.title.strip(),
+                content=item.content.strip(),
+                kind=kind_by_level.get(item.level, item.kind.strip()),
+            )
+            for item in sorted(parsed.hints, key=lambda entry: entry.level)
+        )
+
+    def _run_raw_cli(self, command: list[str], stdin_ndjson: str) -> subprocess.CompletedProcess[str]:
+        try:
+            with tempfile.TemporaryDirectory(prefix="interview-antigravity-") as workdir:
+                proc = self._runner(
+                    command,
+                    input=stdin_ndjson,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    timeout=self.timeout_seconds + 10.0,
+                    cwd=workdir,
+                    env=self.subscription_environment(),
+                    shell=False,
+                    creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+                )
+        except subprocess.TimeoutExpired:
+            raise AntigravityProviderError(
+                ProviderErrorKind.TIMEOUT,
+                "Antigravity CLI process timed out; saved answer is unchanged.",
+                retryable=True,
+            ) from None
+        except (OSError, UnicodeError):
+            raise AntigravityProviderError(
+                ProviderErrorKind.NETWORK,
+                "Cannot execute Antigravity CLI; check installation and sign-in.",
+                retryable=True,
+            ) from None
+        if max(len(proc.stdout.encode("utf-8")), len(proc.stderr.encode("utf-8"))) > self.limits.response_bytes:
+            raise AntigravityProviderError(ProviderErrorKind.INVALID_OUTPUT, "Response exceeds byte limit.")
+        return proc
+
+    def _run_with_budget_and_retries(self, command: list[str], stdin_ndjson: str, on_process):
+        started = time.perf_counter()
+        request_id = uuid4().hex
+        for attempt in range(self.limits.max_retries + 1):
+            outcome = "OK"
+            tick = time.perf_counter()
+            try:
+                try:
+                    reserved = self._budget.reserve()
+                except RepositoryError:
+                    raise AntigravityProviderError(ProviderErrorKind.CONFIG, "Cannot reserve request budget.") from None
+                if not reserved:
+                    raise AntigravityProviderError(ProviderErrorKind.QUOTA, "Configured request budget exhausted.")
+                proc = self._run_raw_cli(command, stdin_ndjson)
+                elapsed_ms = int((time.perf_counter() - started) * 1000)
+                return on_process(proc, elapsed_ms)
+            except AntigravityProviderError as error:
+                outcome = error.code
+                if (attempt >= self.limits.max_retries or not error.retryable or
+                        error.code not in {ProviderErrorKind.TIMEOUT, ProviderErrorKind.QUOTA}):
+                    raise
+            finally:
+                logging.getLogger(__name__).info(
+                    "agy request_id=%s attempt=%d elapsed_ms=%d outcome=%s",
+                    request_id, attempt + 1, (time.perf_counter() - tick) * 1000, outcome,
+                )
+        raise AssertionError("Invalid retry configuration")
+
+    def generate_hint(
+        self,
+        *,
+        question: Question,
+        rubric: Rubric,
+        level: int | None = None,
+        current_answer: str | None = None,
+    ) -> HintGenerationBatch:
+        """Generate structured 1-to-3 level hints via live Antigravity CLI."""
+        executable = self.executable_path()
+        if executable is None:
+            raise AntigravityProviderError(
+                ProviderErrorKind.CONFIG,
+                "Antigravity CLI (`agy`) is unavailable; install it (a native .exe on Windows) and sign in.",
+                retryable=False,
+            )
+        requested_levels = (level,) if level in (1, 2, 3) else (1, 2, 3)
+        prompt = self.build_hint_prompt(
+            question=question,
+            rubric=rubric,
+            requested_levels=requested_levels,
+            current_answer=current_answer,
+        )
+        stdin_ndjson = (
+            json.dumps({"event": "user", "message": {"content": prompt}}, ensure_ascii=False)
+            + "\n"
+        )
+        if len(stdin_ndjson.encode("utf-8")) > self.limits.input_bytes:
+            raise AntigravityProviderError(ProviderErrorKind.INPUT_LIMIT, "Request exceeds byte limit.")
+        command = self._build_command_for_schema(executable, self.hint_response_schema())
+        return self._run_with_budget_and_retries(
+            command,
+            stdin_ndjson,
+            lambda proc, elapsed_ms: HintGenerationBatch(
+                hints=self.parse_hint_response(
+                    returncode=proc.returncode,
+                    stdout=proc.stdout,
+                    stderr=proc.stderr,
+                ),
+                model_id=self.model_id,
+                prompt_version=self.hint_prompt_version,
+                demo_mode_label=None,
+                elapsed_ms=elapsed_ms,
+            ),
         )
 
     def interpret(

@@ -241,3 +241,50 @@ def test_p07_ai_decision_records_antigravity_gemini_38_flash_choice() -> None:
         encoding="utf-8"
     )
     assert "ANTIGRAVITY_MODEL=gemini-3.8-flash-medium" in env_example
+
+
+def test_antigravity_provider_generate_hint_uses_isolated_cli_and_parses_levels(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setattr(antigravity_provider.shutil, "which", lambda name: "C:/tools/agy.exe")
+    settings = load_settings({
+        "EVALUATION_PROVIDER": "antigravity",
+        "DATABASE_PATH": str(tmp_path / "hint-budget.sqlite3"),
+    })
+    question, rubric = _sample_question_and_rubric()
+
+    def fake_runner(command: list[str], **options: object) -> subprocess.CompletedProcess[str]:
+        assert list(Path(str(options["cwd"])).iterdir()) == []
+        stream = json.dumps(
+            {
+                "event": "result",
+                "result": {
+                    "status": "SUCCESS",
+                    "structured_output": {
+                        "hints": [
+                            {
+                                "level": 2,
+                                "title": "Gợi ý Cấp 2: Khóa dòng trong transaction",
+                                "content": "Sử dụng cập nhật có điều kiện trong một transaction SQL duy nhất.",
+                                "kind": "approach",
+                            }
+                        ]
+                    },
+                },
+            }
+        ) + "\n"
+        return subprocess.CompletedProcess(command, 0, stream, "")
+
+    provider = AntigravityProvider.from_settings(settings, runner=fake_runner)
+    batch = provider.generate_hint(
+        question=question,
+        rubric=rubric,
+        level=2,
+        current_answer="Em nghĩ chỉ cần check tồn kho bằng Python.",
+    )
+    assert batch.model_id == DEFAULT_ANTIGRAVITY_MODEL
+    assert len(batch.hints) == 1
+    assert batch.hints[0].level == 2
+    assert batch.hints[0].kind == "approach"
+    assert "transaction" in batch.hints[0].content

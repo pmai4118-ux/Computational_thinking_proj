@@ -67,6 +67,27 @@ class InterpretationBatch:
     elapsed_ms: int = 0
 
 
+@dataclass(frozen=True, slots=True)
+class GeneratedHint:
+    """One structured hint level produced by an AI provider."""
+
+    level: int
+    title: str
+    content: str
+    kind: str
+
+
+@dataclass(frozen=True, slots=True)
+class HintGenerationBatch:
+    """Provider output for hint generation paired with provenance metadata."""
+
+    hints: tuple[GeneratedHint, ...]
+    model_id: str
+    prompt_version: str
+    demo_mode_label: str | None = None
+    elapsed_ms: int = 0
+
+
 @runtime_checkable
 class EvidenceInterpreter(Protocol):
     """Protocol implemented by both deterministic fixture and live AI providers."""
@@ -80,9 +101,26 @@ class EvidenceInterpreter(Protocol):
     ) -> InterpretationBatch: ...
 
 
+@runtime_checkable
+class HintGenerator(Protocol):
+    """Optional provider capability for generating structured pedagogical hints."""
+
+    def generate_hint(
+        self,
+        *,
+        question: Question,
+        rubric: Rubric,
+        level: int | None = None,
+        current_answer: str | None = None,
+    ) -> HintGenerationBatch: ...
+
+
 __all__ = [
     "CriterionObservation",
     "EvidenceInterpreter",
+    "GeneratedHint",
+    "HintGenerationBatch",
+    "HintGenerator",
     "InterpretationBatch",
     "ProviderErrorKind",
     "ProviderFailureError",
