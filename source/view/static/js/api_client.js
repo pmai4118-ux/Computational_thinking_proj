@@ -103,6 +103,9 @@
 
     if (response.status === 204) return null;
     const payload = await response.json().catch(() => null);
+    if (response.status === 401 && payload && typeof payload.login_url === "string") {
+      window.location.assign(payload.login_url);
+    }
     if (!response.ok) throw createApiError(response, payload);
     if (payload === null) {
       const error = new Error("Máy chủ trả về dữ liệu không đọc được.");

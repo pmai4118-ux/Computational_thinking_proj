@@ -86,6 +86,9 @@ See [data/seed/README.md](data/seed/README.md) for full C08 validation and block
 
 Account registration and sign-in are available at `/auth/register` and `/auth/login`.
 Local email/password accounts use Argon2id hashes and require at least 8 characters.
+The homepage and read-only question bank are public. Starting practice, profile,
+notifications, and other APIs require sign-in; private pages go to login and private
+API requests return `401`.
 The signed-in profile at `/auth/account` stores candidate contact, education, career-stage,
 and target-position details separately from the evidence-based competency profile.
 In-app notices for completed interviews, assessment results, and account security are

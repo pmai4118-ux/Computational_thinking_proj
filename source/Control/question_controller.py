@@ -209,6 +209,27 @@ class QuestionController:
             "hints": hints,
         }
 
+    def get_question_preview(self, question_id: str) -> dict[str, Any]:
+        """Return public question content without rubric criteria or hints."""
+        detail = self.get_question_detail(question_id)
+        public_fields = (
+            "id",
+            "version",
+            "category",
+            "role",
+            "level",
+            "difficulty",
+            "language",
+            "prompt",
+            "code",
+            "code_language",
+            "constraints",
+            "skill_ids",
+            "skill_labels",
+            "source",
+        )
+        return {field: detail[field] for field in public_fields}
+
     def get_hints(self, question_id: str, level: int | None = None) -> list[dict[str, Any]]:
         hints = self._hint_service.get_hints_for_question(question_id, level=level)
         return [h.to_dict() for h in hints]
@@ -290,6 +311,10 @@ def build_question_router(controller: QuestionController) -> APIRouter:
     @router.get("/{question_id}")
     def get_question(question_id: str) -> dict[str, Any]:
         return controller.get_question_detail(question_id)
+
+    @router.get("/{question_id}/preview")
+    def get_question_preview(question_id: str) -> dict[str, Any]:
+        return controller.get_question_preview(question_id)
 
     @router.get("/{question_id}/hints")
     def get_hints(

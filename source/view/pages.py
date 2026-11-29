@@ -246,9 +246,10 @@ def build_pages_router(
         }
 
     @router.get("/", response_class=HTMLResponse)
-    def welcome_page() -> HTMLResponse:
+    def welcome_page(request: Request) -> HTMLResponse:
         return HTMLResponse(welcome_template.render(
             demo_mode_label=controller.demo_mode_label,
+            account_authenticated=bool(getattr(request.state, "account_id", None)),
         ))
 
     @router.get("/question-bank", response_class=HTMLResponse)
@@ -263,6 +264,7 @@ def build_pages_router(
                 demo_mode_label=controller.demo_mode_label,
                 nav_active="question_bank",
                 questions_data=questions_data,
+                account_authenticated=bool(getattr(request.state, "account_id", None)),
             )
         )
 

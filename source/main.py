@@ -5,8 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import urlencode
 
-from fastapi import FastAPI, Response
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from source.config import Settings, load_settings
@@ -43,6 +45,7 @@ from source.Control.session_summary_controller import (
     build_session_summary_router,
 )
 from source.Control.interview_controller import (
+    OWNER_COOKIE_NAME,
     InterviewController,
     build_interview_router,
     register_api_exception_handlers,
@@ -352,6 +355,87 @@ def create_app(
         version="0.1.0",
         lifespan=lifespan,
     )
+
+    public_account_paths = {
+        "/health",
+        "/auth/login",
+        "/auth/register",
+        "/auth/me",
+        "/favicon.ico",
+    }
+    public_page_paths = {"/", "/question-bank"}
+
+    def is_public_question_read(request: Request, path: str) -> bool:
+        if request.method != "GET":
+            return False
+        if path == "/api/questions":
+            return True
+        question_preview = path.removeprefix("/api/questions/").split("/")
+        return (
+            path.startswith("/api/questions/")
+            and len(question_preview) == 2
+            and bool(question_preview[0])
+            and question_preview[1] == "preview"
+        )
+
+    @app.middleware("http")
+    async def require_account(request: Request, call_next):
+        path = request.url.path
+        if path == "/static" or path.startswith("/static/"):
+            return await call_next(request)
+
+        owner_token = request.cookies.get(OWNER_COOKIE_NAME)
+        account = auth_controller.account_for_owner_token(owner_token)
+        if account is not None:
+            request.state.account_id = account.account_id
+            response = await call_next(request)
+            response.headers["Cache-Control"] = "private, no-store"
+            existing_vary = response.headers.get("Vary", "")
+            if "cookie" not in existing_vary.casefold():
+                response.headers["Vary"] = f"{existing_vary}, Cookie" if existing_vary else "Cookie"
+            return response
+
+        public_read = (
+            path in public_account_paths
+            or (request.method == "GET" and path in public_page_paths)
+            or is_public_question_read(request, path)
+        )
+        if public_read:
+            response = await call_next(request)
+            if owner_token:
+                response.delete_cookie(
+                    OWNER_COOKIE_NAME,
+                    path="/",
+                    httponly=True,
+                    samesite="lax",
+                    secure=request.url.scheme == "https",
+                )
+            return response
+
+        next_path = path
+        if request.url.query:
+            next_path += f"?{request.url.query}"
+        login_url = "/auth/login?" + urlencode({"next": next_path})
+        accept_header = request.headers.get("accept", "").casefold()
+        if path.startswith("/api/") or "application/json" in accept_header:
+            response = JSONResponse(
+                {"detail": "Đăng nhập để tiếp tục.", "login_url": login_url},
+                status_code=401,
+                headers={"Cache-Control": "no-store"},
+            )
+        else:
+            response = RedirectResponse(login_url, status_code=303)
+            response.headers["Cache-Control"] = "no-store"
+        if owner_token:
+            response.delete_cookie(
+                OWNER_COOKIE_NAME,
+                path="/",
+                httponly=True,
+                samesite="lax",
+                secure=request.url.scheme == "https",
+            )
+        return response
+
     app.state.container = AppContainer(
         settings=resolved_settings,
         content_repo=resolved_content_repo,

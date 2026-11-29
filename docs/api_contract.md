@@ -28,6 +28,17 @@
 
 ## 1. Quy ước chung và phân định phạm vi
 
+### 1.1. Yêu cầu đăng nhập
+
+Trang chủ `/` và trang kho câu hỏi `/question-bank` mở công khai. API công khai chỉ
+gồm `GET /api/questions` và `GET /api/questions/{question_id}/preview`; preview
+không trả Rubric hay gợi ý. Chi tiết đánh giá, thao tác luyện tập, API gợi ý và các
+API còn lại yêu cầu cookie tài khoản hợp lệ. Trang đăng nhập, đăng ký, trạng thái
+`/auth/me`, `/health` và `/static/*` cũng là công khai. Trang riêng tư chưa xác thực
+trả `303` tới `/auth/login` và giữ đường dẫn đích qua `next`; API riêng tư trả `401`
+với `{ "detail", "login_url" }` để client chuyển người học tới đăng nhập. Phản hồi
+chứa dữ liệu của tài khoản đặt `Cache-Control: private, no-store`.
+
 1. **Định dạng dữ liệu:** Tất cả request/response JSON dùng chuẩn `snake_case` đồng nhất với hợp đồng miền P03 ([`source/Model/question.py`](../source/Model/question.py), [`source/Model/evaluation.py`](../source/Model/evaluation.py)) và được kiểm tra kiểu nghiêm ngặt (`extra="forbid"`, `frozen=True`) qua [`source/Control/schemas.py`](../source/Control/schemas.py).
 2. **Bảo mật thông tin đề bài:** Trước và trong khi người học trả lời, `QuestionPromptDTO` chỉ gửi nội dung đề (`prompt`, `code`, `constraints`), kỹ năng và nguồn ghi công. Tuyệt đối không trả `expected_evidence`, mô tả các mức điểm của rubric hay đáp án tham khảo xuống client ở bước làm bài.
 3. **Ngữ nghĩa điểm số và trạng thái:**
@@ -42,8 +53,8 @@
 
 ## 2. Quyền truy cập phiên, lưu nháp và chống gửi trùng
 
-### 2.1. Định danh phiên ẩn danh (Anonymous Session Binding)
-- Khi tạo phiên đầu tiên (`POST /api/sessions`), server phát hành cookie `interview_owner_id` (`HttpOnly`, `SameSite=Lax`, `Path=/`). Cookie có thể gắn với một hồ sơ ẩn danh hoặc với tài khoản đã đăng nhập.
+### 2.1. Định danh owner phiên
+- Khi tài khoản đã đăng nhập tạo phiên (`POST /api/sessions`), server dùng cookie `interview_owner_id` (`HttpOnly`, `SameSite=Lax`, `Path=/`) đã ký HMAC cho tài khoản.
 - Mỗi bản ghi `Session` lưu mã băm/định danh của `interview_owner_id`.
 - Mọi thao tác đọc/ghi trên `/api/sessions/{session_id}` hoặc `/api/answers/{answer_id}/*` đều kiểm tra quyền sở hữu:
   - Không khớp `interview_owner_id`: trả `403 Forbidden` với `error_code: "SESSION_FORBIDDEN"`.

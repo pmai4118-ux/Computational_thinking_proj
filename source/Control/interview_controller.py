@@ -64,14 +64,14 @@ class ApiControllerError(Exception):
 
 
 def ensure_owner_cookie_token(existing_cookie: str | None) -> tuple[str, bool]:
-    """Return `(token, created_new)` for anonymous session binding."""
+    """Return the authenticated owner token, creating a binding only when absent."""
     if existing_cookie and existing_cookie.strip():
         return existing_cookie.strip(), False
     return secrets.token_urlsafe(32), True
 
 
 def apply_owner_cookie(response: Response, token: str) -> None:
-    """Attach the anonymous HttpOnly owner binding cookie to an HTTP response."""
+    """Attach the HttpOnly owner binding cookie to an HTTP response."""
     response.set_cookie(
         key=OWNER_COOKIE_NAME,
         value=token,

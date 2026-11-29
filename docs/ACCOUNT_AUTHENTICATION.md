@@ -3,11 +3,16 @@
 ## Phạm vi đã triển khai
 
 - Đăng ký với họ tên/email/mật khẩu và đăng nhập tại `/auth/register` và `/auth/login`.
-- Ứng dụng vẫn cho phép luyện tập ẩn danh. Cookie `interview_owner_id` tiếp tục là
-  định danh sở hữu phiên, nhưng token tài khoản được ký HMAC để các lần đăng nhập
-  sau nhận lại cùng lịch sử trên thiết bị khác.
-- Khi đăng ký mới từ một trình duyệt có dữ liệu ẩn danh, các phiên và hồ sơ năng lực
-  hiện có trên cookie đó được gắn sang tài khoản. Đăng nhập tài khoản có sẵn không
+- Trang chủ `/` và kho câu hỏi `/question-bank` được xem công khai. API công khai chỉ
+  gồm `GET /api/questions` và `GET /api/questions/{question_id}/preview`, không trả
+  Rubric hay gợi ý. Người chưa đăng nhập không thể mở chi tiết đánh giá, tạo phiên,
+  gọi API gợi ý hoặc xem hồ sơ, lịch sử, thông báo, phân tích JD và lộ trình học.
+  Trang đăng nhập, đăng ký, trạng thái `/auth/me`, health và static assets cũng công khai.
+  Trang riêng tư chuyển hướng `303` về đăng nhập; API riêng tư trả `401` với `login_url`.
+- Cookie `interview_owner_id` tiếp tục là định danh sở hữu phiên; token tài khoản được
+  ký HMAC để các lần đăng nhập sau nhận lại cùng dữ liệu trên thiết bị khác.
+- Nếu trình duyệt đã có dữ liệu ẩn danh từ phiên bản cũ, đăng ký mới chuyển các phiên
+  và hồ sơ năng lực gắn với cookie đó sang tài khoản. Đăng nhập tài khoản có sẵn không
   nhập dữ liệu ẩn danh của máy dùng chung.
 - Trang `/auth/account` cho phép lưu tên hiển thị, số điện thoại, liên kết LinkedIn/GitHub,
   trường học, chuyên ngành, năm tốt nghiệp, kỳ học, kinh nghiệm và vị trí mục tiêu.
@@ -21,6 +26,8 @@
 - Khi tạo tài khoản hoặc đổi mật khẩu thành công, ứng dụng thêm thông báo bảo mật
   trong [hộp thông báo](NOTIFICATIONS.md). Ghi thông báo không quyết định kết quả
   lưu tài khoản.
+- Số chưa đọc và nội dung thông báo chỉ được truy vấn sau khi middleware xác thực owner token.
+  Phản hồi chứa dữ liệu người dùng được đặt `Cache-Control: private, no-store`.
 
 ## Mật khẩu và phiên
 

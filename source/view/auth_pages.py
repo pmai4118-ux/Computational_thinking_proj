@@ -63,6 +63,7 @@ def _same_origin(request: Request) -> bool:
 
 
 def _set_owner_cookie(response: Response, request: Request, token: str) -> None:
+    response.headers["Cache-Control"] = "private, no-store"
     response.set_cookie(
         OWNER_COOKIE_NAME,
         token,
@@ -100,7 +101,7 @@ def _account_response(
         "career_stage": current_profile.career_stage,
         "target_position": current_profile.target_position,
     }
-    return HTMLResponse(
+    response = HTMLResponse(
         create_template_environment().get_template("account.html").render(
             nav_active="auth",
             email=account.email,
@@ -117,6 +118,8 @@ def _account_response(
         ),
         status_code=code,
     )
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 
 def _render_auth(
@@ -131,9 +134,10 @@ def _render_auth(
     code: int = 200,
 ) -> HTMLResponse:
     template = create_template_environment().get_template("auth.html")
-    return HTMLResponse(
+    response = HTMLResponse(
         template.render(
             nav_active="auth",
+            public_auth_page=True,
             mode=mode,
             display_name=display_name,
             email=email,
@@ -142,6 +146,8 @@ def _render_auth(
         ),
         status_code=code,
     )
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 def build_auth_pages_router(controller: AuthController) -> APIRouter:
@@ -151,7 +157,9 @@ def build_auth_pages_router(controller: AuthController) -> APIRouter:
     def auth_me(request: Request) -> JSONResponse:
         account = controller.account_for_owner_token(request.cookies.get(OWNER_COOKIE_NAME))
         if account is None:
-            return JSONResponse({"authenticated": False})
+            return JSONResponse(
+                {"authenticated": False}, headers={"Cache-Control": "no-store"}
+            )
         name = (account.display_name or account.email.split("@", 1)[0]).strip() or "Người dùng"
         return JSONResponse(
             {
@@ -159,7 +167,8 @@ def build_auth_pages_router(controller: AuthController) -> APIRouter:
                 "display_name": name,
                 "initial": name[:1].upper(),
                 "email": account.email,
-            }
+            },
+            headers={"Cache-Control": "private, no-store"},
         )
 
     @router.get("/auth/login", response_class=HTMLResponse)

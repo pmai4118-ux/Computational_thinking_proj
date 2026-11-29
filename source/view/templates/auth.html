@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% block title %}{% if mode == 'register' %}Tạo tài khoản{% else %}Đăng nhập{% endif %} — interviewUS{% endblock %}
 {% block body_class %}auth-page{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/auth.css?v=20261129-ui9">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/auth.css?v=20261129-auth-gate1">{% endblock %}
 {% block content %}
 <div class="auth-page-shell">
   <section class="auth-layout auth-layout--{{ mode }}" aria-labelledby="auth-heading">
     <section class="auth-panel" aria-label="{% if mode == 'register' %}Biểu mẫu tạo tài khoản{% else %}Biểu mẫu đăng nhập{% endif %}">
       <div class="auth-form-wrap">
-        <a class="auth-brand" href="/" aria-label="interviewUS trang chủ">
+        <a class="auth-brand" href="/" aria-label="interviewUS về trang chủ">
           <span class="auth-brand-mark" aria-hidden="true">iU</span>
           <span class="auth-brand-copy"><strong>interview<span>US</span></strong><small>Luyện phỏng vấn kỹ thuật</small></span>
         </a>
@@ -48,7 +48,7 @@
         {% if mode == 'register' %}
         <p class="auth-switch">Đã có tài khoản? <a href="/auth/login?next={{ next_url | urlencode }}">Đăng nhập</a></p>
         {% else %}
-        <a class="auth-anonymous" href="/setup">Trải nghiệm ẩn danh <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+        <p class="auth-access-note">Đăng nhập để mở khu vực luyện tập và dữ liệu cá nhân.</p>
         {% endif %}
       </div>
     </section>

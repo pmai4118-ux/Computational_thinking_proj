@@ -4,6 +4,7 @@
   const $ = id => document.getElementById(id);
   const grid = $('qb-grid');
   if (!grid) return;
+  const canViewGuidance = grid.dataset.accountAuthenticated === 'true';
   const cards = [...grid.querySelectorAll('.qb-card')];
   const chips = [...document.querySelectorAll('.qb-chip')];
   const rail = $('qb-filter-scroll');
@@ -294,29 +295,37 @@
     } else sourceCard.append(element('p', 'qb-modal-note', 'Chưa có thông tin nguồn cho câu hỏi này.'));
     tabs.info.append(sourceCard);
 
-    const criteria = q.rubric?.criteria || [];
-    const rubric = disclosure('Tiêu chí đánh giá · Rubric', `${criteria.length} tiêu chí`, 'qb-rubric');
-    criteria.forEach(criterion => {
-      const card = element('article', 'qb-criterion');
-      card.append(element('h4', '', criterion.label), element('h5', '', 'Bằng chứng cần thể hiện'), list(criterion.expected_evidence));
-      card.append(element('h5', '', 'Các mức đánh giá'));
-      const levels = element('ol', 'qb-levels');
-      (criterion.levels || []).forEach(level => { const li = element('li'); li.append(element('span', 'qb-score', `${level.score} điểm`), element('span', '', level.description)); levels.append(li); });
-      card.append(levels);
-      rubric.body.append(card);
-    });
-    if (!criteria.length) rubric.body.append(element('p', 'qb-modal-note', 'Chưa có tiêu chí được công bố cho câu này.'));
-    tabs.main.append(rubric.details);
+    if (canViewGuidance) {
+      const criteria = q.rubric?.criteria || [];
+      const rubric = disclosure('Tiêu chí đánh giá · Rubric', `${criteria.length} tiêu chí`, 'qb-rubric');
+      criteria.forEach(criterion => {
+        const card = element('article', 'qb-criterion');
+        card.append(element('h4', '', criterion.label), element('h5', '', 'Bằng chứng cần thể hiện'), list(criterion.expected_evidence));
+        card.append(element('h5', '', 'Các mức đánh giá'));
+        const levels = element('ol', 'qb-levels');
+        (criterion.levels || []).forEach(level => { const li = element('li'); li.append(element('span', 'qb-score', `${level.score} điểm`), element('span', '', level.description)); levels.append(li); });
+        card.append(levels);
+        rubric.body.append(card);
+      });
+      if (!criteria.length) rubric.body.append(element('p', 'qb-modal-note', 'Chưa có tiêu chí được công bố cho câu này.'));
+      tabs.main.append(rubric.details);
 
-    const hints = q.hints || [];
-    const guidance = disclosure('Gợi ý tham khảo', hints.length ? `${hints.length} cấp độ` : 'Chưa có gợi ý riêng', 'qb-hints');
-    hints.forEach(hint => {
-      const item = element('article', 'qb-hint');
-      item.append(element('h4', '', hint.title), element('p', '', hint.content));
-      guidance.body.append(item);
-    });
-    if (!hints.length) guidance.body.append(element('p', 'qb-modal-note', 'Chưa có gợi ý riêng cho câu này. Hãy nêu rõ giả định, ràng buộc và cách kiểm chứng phương án.'));
-    tabs.main.append(guidance.details);
+      const hints = q.hints || [];
+      const guidance = disclosure('Gợi ý tham khảo', hints.length ? `${hints.length} cấp độ` : 'Chưa có gợi ý riêng', 'qb-hints');
+      hints.forEach(hint => {
+        const item = element('article', 'qb-hint');
+        item.append(element('h4', '', hint.title), element('p', '', hint.content));
+        guidance.body.append(item);
+      });
+      if (!hints.length) guidance.body.append(element('p', 'qb-modal-note', 'Chưa có gợi ý riêng cho câu này. Hãy nêu rõ giả định, ràng buộc và cách kiểm chứng phương án.'));
+      tabs.main.append(guidance.details);
+    } else {
+      const notice = element('p', 'qb-modal-note', 'Đăng nhập để xem Rubric, gợi ý và bắt đầu luyện câu hỏi này.');
+      const login = element('a', 'btn btn--primary', 'Đăng nhập để tiếp tục');
+      login.href = '/auth/login?next=%2Fsetup';
+      notice.append(document.createTextNode(' '), login);
+      tabs.main.append(notice);
+    }
     content.scrollTop = 0;
   }
   async function loadQuestion(id) {
@@ -331,7 +340,10 @@
     const loading = element('p', 'qb-loading', 'Đang mở câu hỏi…'); loading.setAttribute('role', 'status');
     content.replaceChildren(loading);
     try {
-      const q = await json(`/api/questions/${encodeURIComponent(id)}`, { signal: requestController.signal });
+      const questionPath = canViewGuidance
+        ? `/api/questions/${encodeURIComponent(id)}`
+        : `/api/questions/${encodeURIComponent(id)}/preview`;
+      const q = await json(questionPath, { signal: requestController.signal });
       if (version !== requestVersion || !modal.open) return;
       renderQuestion(q);
       selectedQuestion = q.id;

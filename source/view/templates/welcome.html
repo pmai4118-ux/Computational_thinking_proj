@@ -25,10 +25,15 @@
           </h1>
 
           <p class="home-hero__lead">
-            Luyện trả lời tự luận kỹ thuật cùng <strong>Trợ lý Us-Bot AI</strong>, mô phỏng rẽ nhánh tình huống Backend và xây dựng lộ trình Java cá nhân hóa — không cần tạo tài khoản.
+            {% if account_authenticated %}
+            Luyện trả lời tự luận kỹ thuật cùng <strong>Trợ lý Us-Bot AI</strong>, mô phỏng tình huống Backend và theo dõi tiến độ học tập trong tài khoản của bạn.
+            {% else %}
+            Xem câu hỏi phỏng vấn kỹ thuật miễn phí. Đăng nhập để mở bài luyện, nhận đánh giá theo Rubric và lưu tiến độ cá nhân.
+            {% endif %}
           </p>
 
           <div class="home-hero__actions">
+            {% if account_authenticated %}
             <a class="home-btn home-btn--primary" href="/setup">
               <span class="material-symbols-outlined" aria-hidden="true">play_circle</span>
               <span>Bắt đầu luyện tập</span>
@@ -37,6 +42,16 @@
               <span class="material-symbols-outlined" aria-hidden="true">forum</span>
               <span>Khám phá phỏng vấn ảo</span>
             </a>
+            {% else %}
+            <a class="home-btn home-btn--primary" href="/question-bank">
+              <span class="material-symbols-outlined" aria-hidden="true">quiz</span>
+              <span>Xem kho câu hỏi</span>
+            </a>
+            <a class="home-btn home-btn--secondary" href="/auth/login?next=%2Fsetup">
+              <span class="material-symbols-outlined" aria-hidden="true">login</span>
+              <span>Đăng nhập để luyện</span>
+            </a>
+            {% endif %}
           </div>
 
           <ul class="home-trust-strip" aria-label="Nguyên tắc luyện tập">
@@ -50,7 +65,7 @@
             </li>
             <li class="home-trust-chip">
               <span class="material-symbols-outlined" aria-hidden="true">shield_person</span>
-              <span>Ẩn danh ngay trên trình duyệt</span>
+              <span>Dữ liệu cá nhân được bảo vệ bằng tài khoản</span>
             </li>
           </ul>
         </div>
@@ -238,6 +253,7 @@
           </p>
         </div>
         <div class="home-final-banner__actions">
+          {% if account_authenticated %}
           <a class="home-banner-btn home-banner-btn--light" href="/interview">
             <span>Bắt đầu phỏng vấn</span>
             <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
@@ -246,6 +262,16 @@
             <span class="material-symbols-outlined" aria-hidden="true">history</span>
             <span>Lịch sử phiên</span>
           </a>
+          {% else %}
+          <a class="home-banner-btn home-banner-btn--light" href="/question-bank">
+            <span>Xem kho câu hỏi</span>
+            <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+          </a>
+          <a class="home-banner-btn home-banner-btn--outline" href="/auth/login?next=%2Fsetup">
+            <span class="material-symbols-outlined" aria-hidden="true">login</span>
+            <span>Đăng nhập để luyện</span>
+          </a>
+          {% endif %}
         </div>
       </div>
     </section>

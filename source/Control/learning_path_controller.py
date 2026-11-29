@@ -1,4 +1,4 @@
-"""Public link catalog and anonymous-owner learning-plan orchestration."""
+"""Learning-plan orchestration for the authenticated learner workspace."""
 from __future__ import annotations
 
 from typing import Literal

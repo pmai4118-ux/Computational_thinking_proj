@@ -65,10 +65,10 @@ thực sự có trong câu mới tạo quan sát; một câu không phải đo �
 `GET /api/profile` chỉ trả hồ sơ gắn với cookie hiện tại, hoặc danh sách trống
 nếu chưa có đánh giá. Báo cáo ba phần vẫn mô tả **phiên hiện tại**; hồ sơ theo
 dõi tiến triển qua các phiên và phục vụ chọn câu cho phiên kế tiếp. Người học
-có thể tiếp tục dùng ẩn danh hoặc đăng nhập; tài khoản gắn dữ liệu mới giữa các
-trình duyệt. Khi đăng ký từ một trình duyệt đang có lịch sử ẩn danh, lịch sử đó
-được chuyển sang tài khoản mới. Đăng nhập một tài khoản đã có không nhận lịch
-sử ẩn danh khác trên máy đó.
+người học cần đăng nhập để truy cập luồng luyện tập và dữ liệu cá nhân. Tài khoản
+gắn dữ liệu giữa các trình duyệt. Nếu trình duyệt còn lịch sử ẩn danh từ phiên bản
+cũ, đăng ký mới chuyển lịch sử đó sang tài khoản; đăng nhập vào tài khoản có sẵn
+không nhập lịch sử ẩn danh khác trên máy dùng chung.
 
 ## Dạng câu hỏi khác nhóm năng lực
 
