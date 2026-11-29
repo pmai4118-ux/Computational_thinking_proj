@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Any
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from secrets import token_urlsafe
@@ -139,6 +140,7 @@ async def _read_setup_body_with_limit(request: Request) -> bytes | None:
 def build_pages_router(
     controller: InterviewController,
     evaluation_controller: SavedEvaluationController | None = None,
+    question_controller: Any | None = None,
 ) -> APIRouter:
     """Mount practice pages and retained server-rendered evaluation routes."""
     router = APIRouter(tags=["pages"])
@@ -152,6 +154,7 @@ def build_pages_router(
     answer_review_template = env.get_template("answer_review.html")
     summary_template = env.get_template("summary.html")
     exercise_template = env.get_template("exercise.html")
+    question_bank_template = env.get_template("question_bank.html")
 
     def history_context(request: Request, *, recent_only: bool) -> dict[str, object]:
         owner_token = request.cookies.get(OWNER_COOKIE_NAME)
@@ -169,6 +172,21 @@ def build_pages_router(
         return HTMLResponse(welcome_template.render(
             demo_mode_label=controller.demo_mode_label,
         ))
+
+    @router.get("/question-bank", response_class=HTMLResponse)
+    def question_bank_page(request: Request) -> HTMLResponse:
+        questions_data = (
+            question_controller.list_questions()
+            if question_controller is not None
+            else {"total": 0, "questions": [], "categories": []}
+        )
+        return HTMLResponse(
+            question_bank_template.render(
+                demo_mode_label=controller.demo_mode_label,
+                nav_active="question_bank",
+                questions_data=questions_data,
+            )
+        )
 
     @router.get("/interview", response_class=HTMLResponse)
     def interview_intro_page(request: Request) -> HTMLResponse:

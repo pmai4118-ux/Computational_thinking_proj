@@ -813,4 +813,36 @@
       if (statusPoll === null && submitButton && !submitButton.hidden) setBusy(false);
     }
   });
+
+  // Interactive AI Hint Loader
+  document.querySelectorAll(".js-load-hint").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const level = btn.getAttribute("data-level");
+      const questionId = btn.getAttribute("data-question-id");
+      const container = document.getElementById("workspace-hint-container");
+      const titleEl = document.getElementById("workspace-hint-title");
+      const contentEl = document.getElementById("workspace-hint-content");
+
+      btn.disabled = true;
+      const originalText = btn.innerHTML;
+      btn.innerHTML = `<span class="material-symbols-outlined" style="font-size: 15px;">hourglass_top</span> <span>Đang lấy gợi ý...</span>`;
+
+      try {
+        const hints = await api.getHints(questionId, level);
+        if (hints && hints.length > 0) {
+          const hint = hints[0];
+          if (container && titleEl && contentEl) {
+            titleEl.textContent = hint.title;
+            contentEl.textContent = hint.content;
+            container.style.display = "block";
+          }
+        }
+      } catch (err) {
+        if (contentEl) contentEl.textContent = "Không thể tải gợi ý: " + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+      }
+    });
+  });
 })();

@@ -15,8 +15,10 @@ def build_learning_path_router(service: LearningPathService, profile_service: Co
     router = APIRouter(prefix="/api/learning-paths", tags=["learning paths"])
 
     @router.get("/catalog")
-    def catalog() -> dict:
-        return service.catalog.model_dump(mode="json")
+    def catalog(track: str | None = None, language: str | None = None) -> dict:
+        target_lang = language or ("python" if track and "python" in track.lower() else None)
+        cat = service.get_catalog(target_lang)
+        return cat.model_dump(mode="json")
 
     @router.get("/markdown")
     def markdown() -> Response:

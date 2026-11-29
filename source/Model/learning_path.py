@@ -49,7 +49,7 @@ class CourseReference(CatalogRecord):
     access: str
     edition: str
     notes: str
-    java_specific: bool
+    java_specific: bool = False
     verified_at: str
     rights_note: str
 
@@ -98,7 +98,7 @@ class ProfileBridge(CatalogRecord):
 
 
 class LearningCatalog(CatalogRecord):
-    schema_version: Literal["java-roadmap/1.0"]
+    schema_version: Literal["java-roadmap/1.0", "python-roadmap/1.0"]
     version: str
     title: str
     researched_at: str

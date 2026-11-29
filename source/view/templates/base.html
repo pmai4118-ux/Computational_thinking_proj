@@ -43,8 +43,9 @@
 
       <nav class="site-nav" aria-label="Điều hướng chính">
         <a class="site-nav__link {% if current_nav == 'home' %}site-nav__link--active{% endif %}" href="/" {% if current_nav == 'home' %}aria-current="page"{% endif %}>Trang chủ</a>
+        <a class="site-nav__link {% if current_nav == 'question_bank' %}site-nav__link--active{% endif %}" href="/question-bank" {% if current_nav == 'question_bank' %}aria-current="page"{% endif %}>Kho câu hỏi</a>
         <a class="site-nav__link {% if current_nav == 'interview' %}site-nav__link--active{% endif %}" href="/interview" {% if current_nav == 'interview' %}aria-current="page"{% endif %}>Phỏng vấn ảo</a>
-        <a class="site-nav__link {% if current_nav == 'learning_path' %}site-nav__link--active{% endif %}" href="/learning-path" {% if current_nav == 'learning_path' %}aria-current="page"{% endif %}>Lộ trình Java</a>
+        <a class="site-nav__link {% if current_nav == 'learning_path' %}site-nav__link--active{% endif %}" href="/learning-path" {% if current_nav == 'learning_path' %}aria-current="page"{% endif %}>Lộ trình học</a>
         <a class="site-nav__link {% if current_nav == 'history' %}site-nav__link--active{% endif %}" href="/history" {% if current_nav == 'history' %}aria-current="page"{% endif %}>Lịch sử phiên</a>
       </nav>
 
@@ -99,6 +100,10 @@
               <span class="material-symbols-outlined app-sidebar__icon" aria-hidden="true">home</span>
               <span>Trang chủ</span>
             </a>
+            <a class="app-sidebar__link {% if current_nav == 'question_bank' %}is-active{% endif %}" href="/question-bank" title="Kho câu hỏi" {% if current_nav == 'question_bank' %}aria-current="page"{% endif %}>
+              <span class="material-symbols-outlined app-sidebar__icon" aria-hidden="true">quiz</span>
+              <span>Kho câu hỏi</span>
+            </a>
             <a class="app-sidebar__link {% if current_nav == 'interview' %}is-active{% endif %}" href="/interview" title="Phỏng vấn ảo" {% if current_nav == 'interview' %}aria-current="page"{% endif %}>
               <span class="material-symbols-outlined app-sidebar__icon" aria-hidden="true">forum</span>
               <span>Phỏng vấn ảo</span>
@@ -107,9 +112,9 @@
               <span class="material-symbols-outlined app-sidebar__icon" aria-hidden="true">add_circle</span>
               <span>Thiết lập phiên mới</span>
             </a>
-            <a class="app-sidebar__link {% if current_nav == 'learning_path' %}is-active{% endif %}" href="/learning-path" title="Lộ trình Java" {% if current_nav == 'learning_path' %}aria-current="page"{% endif %}>
+            <a class="app-sidebar__link {% if current_nav == 'learning_path' %}is-active{% endif %}" href="/learning-path" title="Lộ trình học" {% if current_nav == 'learning_path' %}aria-current="page"{% endif %}>
               <span class="material-symbols-outlined app-sidebar__icon" aria-hidden="true">route</span>
-              <span>Lộ trình Java</span>
+              <span>Lộ trình học</span>
             </a>
             <a class="app-sidebar__link {% if current_nav == 'history' %}is-active{% endif %}" href="/history" title="Lịch sử phiên" {% if current_nav == 'history' %}aria-current="page"{% endif %}>
               <span class="material-symbols-outlined app-sidebar__icon" aria-hidden="true">history</span>

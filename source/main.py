@@ -18,6 +18,7 @@ from source.Control.competency_profile_controller import (
 )
 from source.Control.learning_path_controller import build_learning_path_router
 from source.Control.exercise_controller import ExerciseController, build_exercise_router
+from source.Control.question_controller import QuestionController, build_question_router
 from source.Control.session_summary_controller import (
     SessionSummaryController,
     build_session_summary_router,
@@ -41,6 +42,7 @@ from source.service.interview_service import InterviewService
 from source.service.recommendation_service import RecommendationService
 from source.service.session_report_service import SessionReportService
 from source.service.learning_path_service import LearningPathService
+from source.service.hint_service import HintService
 from source.service.providers.factory import create_evidence_interpreter
 from source.service.providers.interfaces import EvidenceInterpreter
 from source.service.seed_loader import load_seed_catalog_into_repository
@@ -72,6 +74,8 @@ class AppContainer:
     exercise_controller: ExerciseController
     session_summary_controller: SessionSummaryController
     learning_path_service: LearningPathService
+    hint_service: HintService
+    question_controller: QuestionController
 
 
 def create_app(
@@ -161,6 +165,12 @@ def create_app(
         report_service=report_service,
     )
     learning_path_service = LearningPathService()
+    hint_service = HintService(interpreter=resolved_interpreter)
+    question_controller = QuestionController(
+        content_repo=resolved_content_repo,
+        session_repo=resolved_session_repo,
+        hint_service=hint_service,
+    )
 
     app = FastAPI(
         title="interviewUS — Luyện phỏng vấn kỹ thuật Backend",
@@ -184,6 +194,8 @@ def create_app(
         exercise_controller=exercise_controller,
         session_summary_controller=session_summary_controller,
         learning_path_service=learning_path_service,
+        hint_service=hint_service,
+        question_controller=question_controller,
     )
 
     register_api_exception_handlers(app)
@@ -195,7 +207,8 @@ def create_app(
     app.include_router(build_competency_profile_router(profile_controller))
     app.include_router(build_learning_path_router(learning_path_service, profile_service))
     app.include_router(build_learning_pages_router(demo_mode_label=resolved_settings.demo_label))
-    app.include_router(build_pages_router(interview_controller, saved_evaluation_controller))
+    app.include_router(build_question_router(question_controller))
+    app.include_router(build_pages_router(interview_controller, saved_evaluation_controller, question_controller))
 
     @app.get("/health", tags=["system"])
     def health_check() -> dict[str, str | None]:

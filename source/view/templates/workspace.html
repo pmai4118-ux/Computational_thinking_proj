@@ -54,24 +54,44 @@
 
   {% if session.current_question %}
     <div class="workspace-layout">
-      <!-- 2. Hints Shell (Honest, closed by default, no fabricated hints or rubric leaks) -->
+      <!-- 2. AI Hints Section (Interactive AI Hint Generator) -->
       <section class="workspace-hints-card" aria-labelledby="hints-heading">
         <div class="workspace-hints-card__header">
           <h2 id="hints-heading" class="workspace-hints-card__title">
             <span aria-hidden="true">💡</span>
-            <span>Gợi ý giải pháp &amp; Định hướng logic</span>
+            <span>Gợi ý tư duy từ AI (AI Hint Generator)</span>
           </h2>
-          <span class="badge">Chưa hỗ trợ gợi ý trước khi nộp</span>
+          <span class="badge" style="background: rgba(245, 158, 11, 0.15); color: #b45309; font-weight: 600;">
+            3 tầng gợi ý sẵn sàng
+          </span>
         </div>
-        <details class="workspace-hints-details">
+        <details class="workspace-hints-details" id="workspace-hints-details">
           <summary>
-            <span>Thông tin về gợi ý trong phiên hiện tại</span>
-            <span class="form-hint" style="font-weight: 700; color: var(--theme-accent, var(--brand-700));">Nhấn để xem ▾</span>
+            <span>Bí ý tưởng? Nhấn để mở gợi ý định hướng từng bước</span>
+            <span class="form-hint" style="font-weight: 700; color: var(--theme-accent, var(--brand-700));">Xem gợi ý ▾</span>
           </summary>
           <div class="workspace-hints-details__body">
-            <p style="margin: 0.75rem 0 0;">
-              Phiên hiện tại chưa hỗ trợ gợi ý trước khi nộp. Hãy trình bày rõ giả định, phương án giải quyết, đánh đổi và cách kiểm tra để hệ thống đối chiếu minh bạch theo rubric sau khi nộp bài.
+            <p style="margin: 0.5rem 0 0.75rem; font-size: 0.8125rem; color: var(--text-secondary, #475569);">
+              Gợi ý giúp bạn nhớ lại các khái niệm then chốt hoặc định hướng giải thuật mà không tiết lộ đáp án trực tiếp. Hãy thử mở lần lượt từng cấp độ:
             </p>
+            <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;">
+              <button type="button" class="btn btn--secondary btn--sm js-load-hint" data-level="1" data-question-id="{{ session.current_question.id }}">
+                <span class="material-symbols-outlined" style="font-size: 15px;">lightbulb</span>
+                <span>Cấp 1: Khái niệm</span>
+              </button>
+              <button type="button" class="btn btn--secondary btn--sm js-load-hint" data-level="2" data-question-id="{{ session.current_question.id }}">
+                <span class="material-symbols-outlined" style="font-size: 15px;">psychology</span>
+                <span>Cấp 2: Chiến lược</span>
+              </button>
+              <button type="button" class="btn btn--secondary btn--sm js-load-hint" data-level="3" data-question-id="{{ session.current_question.id }}">
+                <span class="material-symbols-outlined" style="font-size: 15px;">code</span>
+                <span>Cấp 3: Ca biên &amp; Cú pháp</span>
+              </button>
+            </div>
+            <div id="workspace-hint-container" style="display: none; padding: 0.75rem 1rem; border-radius: 8px; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.25);">
+              <h4 id="workspace-hint-title" style="margin: 0 0 0.25rem; font-size: 0.875rem; color: #b45309; font-weight: 700;"></h4>
+              <p id="workspace-hint-content" style="margin: 0; font-size: 0.8125rem; line-height: 1.45; color: var(--text-primary, #1e293b);"></p>
+            </div>
           </div>
         </details>
       </section>

@@ -3,7 +3,20 @@
 {% block title %}Lộ trình cá nhân hóa Java Backend — interviewUS{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="/static/css/learning_path.css?v=20261127-stitch-v4">{% endblock %}
 {% block content %}
-<div class="roadmap-meta"><span class="violet-pill">Java Backend · Học theo chặng</span><span class="muted">Tài liệu chính thức &amp; thực hành có nguồn</span></div>
+<div class="roadmap-meta" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+  <div style="display: flex; align-items: center; gap: 0.5rem;">
+    <span class="violet-pill" id="roadmap-tech-pill">Python Backend · Học theo chặng</span>
+    <span class="muted">Tài liệu chính thức &amp; thực hành có nguồn (Khoa + Phúc)</span>
+  </div>
+  <div class="track-switcher" style="display: inline-flex; background: var(--bg-surface, #fff); border: 1px solid var(--border-color, #cbd5e1); border-radius: 9999px; padding: 0.25rem; gap: 0.25rem;">
+    <button type="button" class="btn btn--sm js-switch-track is-selected" data-track="python" style="border-radius: 9999px; padding: 0.35rem 0.85rem; font-size: 0.8125rem; font-weight: 600;">
+      🐍 Python Backend
+    </button>
+    <button type="button" class="btn btn--sm js-switch-track" data-track="java" style="border-radius: 9999px; padding: 0.35rem 0.85rem; font-size: 0.8125rem; font-weight: 600;">
+      ☕ Java Backend
+    </button>
+  </div>
+</div>
 <p id="learning-loading" class="card" role="status">Đang chuẩn bị không gian học tập…</p>
 <div id="learning-error" class="alert alert--error" role="alert" tabindex="-1" hidden></div>
 <button id="learning-reload" class="btn btn--secondary" type="button" hidden>Tải lại học liệu</button>
@@ -18,9 +31,9 @@
         <span class="stitch-eyebrow">Kiểm tra đầu vào</span>
         <span class="violet-pill" id="baseline-status-pill">Chưa làm kiểm tra đầu vào</span>
       </div>
-      <h2 id="baseline-heading">Kiểm tra kiến thức nền tảng Backend Java</h2>
+      <h2 id="baseline-heading">Bài kiểm tra năng lực đầu vào Backend (4 câu chuẩn hóa)</h2>
       <p id="baseline-summary-copy">
-        Thực hiện phiên phỏng vấn ảo 4 câu để đối chiếu rubric và ghi nhận điểm cần củng cố (chưa có đánh giá Java chuyên biệt).
+        Thực hiện bài kiểm tra đầu vào 4 câu để đối chiếu rubric, xác định điểm mạnh và các kỹ năng cần củng cố để hệ thống tự động cá nhân hóa lộ trình học và sinh lịch hôm nay.
       </p>
     </div>
     <div class="baseline-right">
