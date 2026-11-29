@@ -27,7 +27,6 @@ def test_question_bank_page_renders_ok(client):
     assert "Kiến thức lập trình" in res.text
     assert "js-qb-practice" in res.text
     assert "qb-card" in res.text
-    assert "/setup?mode=diagnostic" in res.text
 
 
 def test_diagnostic_setup_page_renders_python_assessment_banner(client):

@@ -670,6 +670,7 @@
   });
 
   // Interactive AI Hint Loader
+  if (typeof document.querySelectorAll === "function") {
   document.querySelectorAll(".js-load-hint").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const level = Number(btn.getAttribute("data-level") || "1");
@@ -718,5 +719,6 @@
       }
     });
   });
+  }
   updateCounter();
 })();
