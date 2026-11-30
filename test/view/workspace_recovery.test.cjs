@@ -10,7 +10,7 @@ const script = fs.readFileSync(
   path.join(__dirname, "../../source/view/static/js/workspace.js"), "utf8"
 );
 
-function browser({ api, index = 0 }) {
+function browser({ api, index = 0, leaveControls = false }) {
   const handlers = new Map();
   const timers = new Map();
   const elements = new Map();
@@ -37,6 +37,12 @@ function browser({ api, index = 0 }) {
   };
   element("#workspace-error").hidden = true;
   element("#workspace-status").hidden = true;
+  if (leaveControls) {
+    const dialog = element("#workspace-leave-dialog");
+    dialog.open = false;
+    dialog.showModal = () => { dialog.open = true; };
+    dialog.close = () => { dialog.open = false; handlers.get("#workspace-leave-dialog:close")?.(); };
+  }
 
   const sessionStorage = {
     getItem: (key) => storage.get(key) ?? null,
@@ -97,6 +103,41 @@ test("draft autosaves to the session API after typing", async () => {
   assert.equal(saves[0][1].question_id, "question-1");
   assert.equal(saves[0][1].text, "Bản nháp đã nhập");
   assert.equal(page.element("#draft-label").textContent, "Đã lưu bản nháp");
+});
+
+test("back confirmation pauses autosave; staying preserves the draft and resumes saving", async () => {
+  const saves = [];
+  const page = browser({ leaveControls: true, api: { saveDraft: async (_id, draft) => saves.push(draft.text) } });
+  input(page, "Nội dung cần giữ khi ở lại");
+  page.handlers.get("#workspace-back:click")();
+  assert.equal(page.element("#workspace-leave-dialog").open, true);
+  assert.equal([...page.timers.values()].filter(t => t.delay === 600).length, 0);
+  assert.deepEqual(saves, []);
+  page.handlers.get("#workspace-leave-stay:click")();
+  assert.equal(page.navigation, null);
+  assert.equal(page.element("#answer-text").value, "Nội dung cần giữ khi ở lại");
+  assert.equal(page.element("#workspace-back").focused, true);
+  await page.fireTimer(600);
+  assert.deepEqual(saves, ["Nội dung cần giữ khi ở lại"]);
+});
+
+test("confirmed back does not save again, discards only the current browser draft and avoids a second prompt", () => {
+  let saves = 0;
+  const page = browser({ leaveControls: true, api: { saveDraft: async () => { saves++; } } });
+  page.sessionStorage.setItem("draft:another-session:question", "Keep another draft");
+  input(page, "Thay đổi chưa lưu");
+  page.sessionStorage.setItem("draft:v2:session-1:question-1:v1", "Current outline");
+  page.handlers.get("#workspace-back:click")();
+  page.handlers.get("#workspace-leave-confirm:click")();
+  assert.equal(page.navigation, "/interview");
+  assert.equal(saves, 0);
+  assert.equal([...page.timers.values()].filter(t => t.delay === 600).length, 0);
+  assert.equal(page.sessionStorage.getItem("draft:session-1:question-1"), null);
+  assert.equal(page.sessionStorage.getItem("draft:v2:session-1:question-1:v1"), null);
+  assert.equal(page.sessionStorage.getItem("draft:another-session:question"), "Keep another draft");
+  let prevented = false;
+  page.handlers.get("window:beforeunload")({ preventDefault() { prevented = true; } });
+  assert.equal(prevented, false);
 });
 
 test("save and exit waits for the latest draft before leaving", async () => {

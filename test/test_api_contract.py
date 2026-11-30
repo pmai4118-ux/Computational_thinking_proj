@@ -216,8 +216,8 @@ def test_p06_tokens_and_p08_workflow_documents_exist_and_cover_required_contract
         encoding="utf-8"
     )
     for required_token in (
-        "--color-canvas: #E8EDE5",
-        "--color-surface: #F3F4EC",
+        "--color-canvas: #F4F6F5",
+        "--color-surface: #FFFFFF",
         "--brand-main-rgb: 11 78 74",
         "--color-primary: var(--brand-main)",
         "--color-status-met-bg",

@@ -16,8 +16,8 @@
 
 ## 1. Định hướng thẩm mỹ và nguyên tắc hiển thị
 
-- **Hướng hiện hành:** Nền sage `#E8EDE5`, thẻ kem `#F3F4EC`, xanh teal `#0B4E4A`. Mọi trang dùng token chung và nhãn đầu trang từ `partials/page_meta.html`; không dùng tím trang trí hoặc icon AI giả lập.
-- **Dùng kính có chọn lọc:** Hiệu ứng kính mờ chỉ nằm ở điều hướng và dải tiêu đề kết quả; thẻ đề bài, câu trả lời, tiêu chí và căn cứ vẫn dùng bề mặt đặc để dễ đọc.
+- **Hướng hiện hành (30/11/2026):** Nền trung tính `#F4F6F5`, thẻ `#FFFFFF`, xanh teal `#0B4E4A`. Dùng token chung và nhãn đầu trang từ `partials/page_meta.html` khi cần; tránh nhắc lại tiêu đề. Logo SVG hội thoại dùng chung ở header, auth, footer và favicon. Chi tiết audit và motion: [UNSLOP_UX.md](UNSLOP_UX.md).
+- **Bề mặt rõ ràng:** Điều hướng, đề bài, câu trả lời và tiêu chí dùng nền đặc, đường viền dịu; không phủ kính mờ, bóng màu hoặc gradient lên nội dung.
 - **Áp dụng theo luồng:** U03 nhấn vào đề bài và vùng nhập; U04 làm nổi bật điểm tổng cùng căn cứ theo từng tiêu chí; U05 trình bày độ phủ và kết quả như báo cáo đầu vào; U06 trình bày điểm thiếu đã xác nhận và bài luyện như lộ trình. Không thêm điểm tổng hợp hay đề xuất nếu API chưa trả dữ liệu đó.
 - **Ưu tiên độ đọc cho văn bản kỹ thuật tiếng Việt:**
   - Khung đề bài, ô trả lời, đoạn trích căn cứ và rubric dùng bề mặt đặc từ `--color-surface` / `--color-surface-elevated`; không ép trắng thuần. Kiểm tra tương phản trên nền thực tế.
@@ -104,8 +104,8 @@
 
 | Nhóm | Biến CSS | Giá trị | Mục đích sử dụng |
 | --- | --- | --- | --- |
-| **Bề mặt** | `--color-canvas` | `#E8EDE5` | Nền sage dùng chung |
-| | `--color-surface` | `#F3F4EC` | Nền thẻ đề bài, ô trả lời, rubric |
+| **Bề mặt** | `--color-canvas` | `#F4F6F5` | Nền trung tính dùng chung |
+| | `--color-surface` | `#FFFFFF` | Nền thẻ đề bài, ô trả lời, rubric |
 | | `--color-subtle` | `#DEEBE2` | Nền chip và vùng nhấn phụ |
 | | `--color-border` / `--color-border-strong` | `#CAD6C6` / `#B3C3AE` | Viền nhẹ, giữ phân cấp |
 | **Thương hiệu** | `--brand-main-rgb` → `--color-primary` | `11 78 74` (`#0B4E4A`) | Một cấu hình xanh chính; dùng qua alias |

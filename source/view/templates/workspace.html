@@ -3,7 +3,7 @@
 {% set nav_in_session = true %}
 
 {% block title %}Không gian trả lời — interviewUS{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/workspace.css?v=20261129-hint-lock1">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/workspace.css?v=20261130-leave1">{% endblock %}
 
 {% block content %}
 {% set is_practice = session.session_id.startswith('session.practice.') or session.progress.total_questions == 1 %}
@@ -18,47 +18,27 @@
          data-answer-id="{{ session.current_answer.answer_id if session.current_answer else '' }}"
          data-answer-revision="{{ session.current_answer.revision if session.current_answer else '' }}">
 
-  <!-- 1. Compact Top Status Banner -->
-  <div class="workspace-topline app-page-header">
-    <div class="workspace-topline__title app-page-header__copy">
-      <div class="workspace-topline__meta-row">
-        {{ page_meta('workspace') }}
-        <span class="workspace-mode-badge">
-          {% if session.evaluation_timing == "after_session" %}
-            Chế độ: Phản hồi cuối phiên
-          {% else %}
-            Chế độ: Phản hồi từng câu
-          {% endif %}
-        </span>
-      </div>
-      <h1 id="workspace-heading">{% if session.current_question %}Không gian trả lời{% else %}Phiên luyện tập{% endif %}</h1>
-    </div>
-
-    {% if session.current_question %}
-      <div class="workspace-progress" aria-label="Tiến độ phiên">
-        <div class="workspace-progress__row">
-          <span class="badge badge--unresolved" id="question-progress-label">
-            Câu {{ session.progress.current_index + 1 }} / {{ session.progress.total_questions }}
-          </span>
-          <progress aria-label="Tiến độ phiên" max="{{ session.progress.total_questions }}" value="{{ session.progress.current_index + 1 }}">
-            {{ session.progress.current_index + 1 }} / {{ session.progress.total_questions }}
-          </progress>
-        </div>
-        <span class="workspace-progress__meta">
-          Đã lưu {{ session.progress.answered_count }} / {{ session.progress.total_questions }} câu
-        </span>
-      </div>
-    {% else %}
-      <span class="badge badge--unresolved" id="question-progress-label">
-        Đã lưu {{ session.progress.answered_count }} / {{ session.progress.total_questions }} câu
-      </span>
-    {% endif %}
-  </div>
+  <h1 id="workspace-heading" class="sr-only">Phiên luyện tập</h1>
 
   {% if session.current_question %}
     <div class="workspace-layout">
       <!-- 2. Left Sticky Pane: Question & Code Reference -->
       <article class="workspace-question reading-measure" aria-labelledby="question-heading">
+        <button type="button" class="workspace-back-button" id="workspace-back" aria-haspopup="dialog" aria-controls="workspace-leave-dialog">
+          <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span><span>Quay lại</span>
+        </button>
+        <div class="workspace-question__session" aria-label="Thông tin phiên luyện tập">
+          <div class="workspace-question__session-copy">
+            <span class="workspace-mode-badge">{% if session.evaluation_timing == 'after_session' %}Phản hồi cuối phiên{% else %}Phản hồi từng câu{% endif %}</span>
+            <span class="workspace-progress__meta">Đã lưu {{ session.progress.answered_count }} / {{ session.progress.total_questions }} câu</span>
+          </div>
+          <div class="workspace-progress" aria-label="Tiến độ phiên">
+            <div class="workspace-progress__row">
+              <span id="question-progress-label">Câu {{ session.progress.current_index + 1 }} / {{ session.progress.total_questions }}</span>
+              <progress aria-label="Vị trí câu hỏi trong phiên" max="{{ session.progress.total_questions }}" value="{{ session.progress.current_index + 1 }}">{{ session.progress.current_index + 1 }} / {{ session.progress.total_questions }}</progress>
+            </div>
+          </div>
+        </div>
         <div class="workspace-question__header">
           <div class="workspace-tags">
             <span class="badge">
@@ -306,9 +286,26 @@
     </div>
   {% endif %}
 </section>
+{% if session.current_question %}
+<dialog class="workspace-leave-dialog" id="workspace-leave-dialog" aria-labelledby="workspace-leave-title" aria-describedby="workspace-leave-description">
+  <div class="workspace-leave-dialog__top">
+    <span class="workspace-leave-dialog__symbol" aria-hidden="true"><span class="material-symbols-outlined">logout</span></span>
+    <button type="button" class="icon-button" id="workspace-leave-close" aria-label="Đóng hộp thoại, tiếp tục làm bài"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+  </div>
+  <div class="workspace-leave-dialog__copy">
+    <h2 id="workspace-leave-title">Rời phiên luyện tập?</h2>
+    <p id="workspace-leave-description">Bạn đang quay về trang phỏng vấn. Nếu rời đi, hệ thống sẽ không lưu thêm thay đổi trong bài đang viết.</p>
+    <p class="workspace-leave-dialog__note"><span class="material-symbols-outlined" aria-hidden="true">cloud_done</span><span>Nội dung đã tự động lưu hoặc đã gửi trước đó vẫn được giữ.</span></p>
+  </div>
+  <div class="workspace-leave-dialog__actions">
+    <button type="button" class="btn btn--primary" id="workspace-leave-stay" autofocus>Tiếp tục làm bài</button>
+    <button type="button" class="btn btn--secondary workspace-leave-dialog__confirm" id="workspace-leave-confirm">Rời phiên, không lưu thêm</button>
+  </div>
+</dialog>
+{% endif %}
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="/static/js/workspace.js?v=20261129-hint-lock1" defer></script>
+<script src="/static/js/workspace.js?v=20261130-leave1" defer></script>
 <script src="/static/js/workspace_hints.js?v=20261129-hint-lock1" defer></script>
 {% endblock %}

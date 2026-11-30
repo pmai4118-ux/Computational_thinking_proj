@@ -3,7 +3,7 @@
 
 {% block title %}Tổng quan luyện tập — interviewUS{% endblock %}
 {% block extra_head %}
-  <link rel="stylesheet" href="/static/css/dashboard.css?v=20261129-blur2">
+  <link rel="stylesheet" href="/static/css/dashboard.css?v=20261130">
 {% endblock %}
 
 {% block content %}
@@ -19,38 +19,26 @@
   <!-- 1. Top Welcome & Quick Action Header -->
   <section class="card dash-hero app-page-header" aria-labelledby="dashboard-heading">
     <div class="dash-hero__copy app-page-header__copy">
-      {{ page_meta('dashboard') }}
-      <div class="dash-hero__eyebrow-row">
-        <span class="dash-eyebrow-pill">
-          <span class="dash-live-dot" aria-hidden="true"></span>
-          <span>Không gian luyện tập · Backend Intern / Fresher</span>
-        </span>
-        <div class="dash-sync-bar" aria-live="polite">
-          <span class="dash-sync-status" data-dash-sync-text>
-            Đồng bộ lúc {{ dashboard.generated_at.strftime("%H:%M:%S") }}
-          </span>
-          <button type="button" class="dash-refresh-btn" data-dash-refresh aria-label="Làm mới số liệu tổng quan" title="Làm mới số liệu">
-            <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
-            <span>Làm mới</span>
-          </button>
-        </div>
-      </div>
-
       <h1 id="dashboard-heading" class="dash-hero__title">
-        Chào mừng trở lại, tiếp tục hành trình bứt phá hôm nay!
+        Tổng quan luyện tập
       </h1>
 
       <p class="dash-hero__subtitle">
-        <span class="material-symbols-outlined dash-hero__subtitle-icon" aria-hidden="true">track_changes</span>
         <span>
-          Mục tiêu: <strong>Backend Developer Intern / Fresher</strong> · Tiến độ và phản hồi được lưu trong tài khoản của bạn, chấm điểm theo Rubric có trích dẫn nguyên văn.
+          Theo dõi các phiên Backend Intern / Fresher, kết quả theo tiêu chí và phần cần ôn tiếp.
         </span>
       </p>
+      <div class="dash-sync-bar" aria-live="polite">
+        <span class="dash-sync-status" data-dash-sync-text>Đồng bộ lúc {{ dashboard.generated_at.strftime("%H:%M:%S") }}</span>
+        <button type="button" class="dash-refresh-btn" data-dash-refresh aria-label="Làm mới số liệu tổng quan" title="Làm mới số liệu">
+          <span class="material-symbols-outlined" aria-hidden="true">refresh</span><span>Làm mới</span>
+        </button>
+      </div>
     </div>
 
     <div class="dash-hero__actions">
       <a class="btn btn--primary dash-cta-primary" href="/setup">
-        <span>Vào phòng phỏng vấn ngay</span>
+        <span>Bắt đầu phiên mới</span>
         <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
       </a>
       {% if dashboard.resume_session_id %}

@@ -33,16 +33,16 @@
   --lesson-completed-ink: #80531D;
   --lesson-completed-border: #D7C39C;
   /* Shared light surfaces, originally established on the learning roadmap. */
-  --color-canvas: #E8EDE5;
-  --color-surface: #F3F4EC;
-  --color-surface-elevated: #F8F8F1;
-  --color-surface-low: #E1E8DD;
-  --color-surface-container: #DBE4D7;
-  --color-surface-high: #D2DDCD;
-  --color-surface-highest: #C6D3C0;
+  --color-canvas: #F4F6F5;
+  --color-surface: #FFFFFF;
+  --color-surface-elevated: #FFFFFF;
+  --color-surface-low: #EFF2F1;
+  --color-surface-container: #E9EEEC;
+  --color-surface-high: #E2E8E5;
+  --color-surface-highest: #D7E0DC;
   --color-subtle: #DEEBE2;
-  --color-border: #CAD6C6;
-  --color-border-strong: #B3C3AE;
+  --color-border: #D6DFDD;
+  --color-border-strong: #B6C7C2;
 
   /* Stitch Palette Architecture (Forest Teal #0A6E64 / #0B4E4A / #2BB5A0) */
   --stitch-primary: var(--brand-main);
@@ -86,15 +86,15 @@
   --color-badge-text: #0A6E64;
   --color-accent-subtle: #E6F4F1;
   --color-accent-violet-subtle: var(--color-accent-subtle);
-  --color-hero-start: #E8EDE5;
-  --color-hero-end: #E8EDE5;
+  --color-hero-start: var(--color-canvas);
+  --color-hero-end: var(--color-canvas);
 
   /* Light-mode semantic theme variables */
-  --theme-surface-rgb: 243 244 236;
-  --theme-tint-rgb: 232 237 229;
-  --theme-border-rgb: 202 214 198;
-  --theme-tint: #E5EBE2;
-  --theme-border: #CAD6C6;
+  --theme-surface-rgb: 255 255 255;
+  --theme-tint-rgb: 244 246 245;
+  --theme-border-rgb: 214 223 221;
+  --theme-tint: #EFF2F1;
+  --theme-border: #D6DFDD;
   --theme-ink: #162626;
   --theme-muted: #3F4E4D;
   --theme-accent: var(--brand-main);
@@ -137,15 +137,15 @@
   --color-evidence-highlight-border: #059669;
 
   /* Surface Chrome & Elevation Tiers */
-  --surface-glass-bg: rgb(243 244 236 / .94);
-  --surface-glass-card: rgb(243 244 236 / .96);
-  --surface-glass-border: rgb(202 214 198 / .88);
-  --surface-glass-blur: 14px;
+  --surface-glass-bg: var(--color-surface);
+  --surface-glass-card: var(--color-surface);
+  --surface-glass-border: var(--color-border);
+  --surface-glass-blur: 0px;
   --backdrop-scrim: rgba(15, 31, 30, 0.44);
-  --shadow-card: 0 2px 8px rgb(26 62 43 / .045);
-  --shadow-glass-tier1: 0 4px 16px -2px rgba(15, 61, 62, 0.06), 0 1px 4px -1px rgba(15, 61, 62, 0.03);
-  --shadow-glass-tier2: 0 12px 28px -4px rgba(15, 61, 62, 0.09), 0 4px 10px -2px rgba(15, 61, 62, 0.04);
-  --shadow-accent-glow: 0 4px 14px -2px rgba(10, 110, 100, 0.18);
+  --shadow-card: 0 1px 2px rgb(22 38 38 / .04);
+  --shadow-glass-tier1: 0 2px 8px rgb(22 38 38 / .05);
+  --shadow-glass-tier2: 0 8px 24px rgb(22 38 38 / .08);
+  --shadow-accent-glow: none;
   --shadow-violet-glow: var(--shadow-accent-glow);
 
   /* Vietnamese-ready typography (Google Sans) shared by headings, labels and body text. */
@@ -196,7 +196,7 @@
   --radius-sm: 0.5rem;   /* 8px */
   --radius-md: 0.75rem;  /* 12px */
   --radius-lg: 1rem;     /* 16px */
-  --radius-xl: 1.5rem;   /* 24px */
+  --radius-xl: 1rem;     /* 16px */
 
   /* Keyboard Focus Ring */
   --focus-ring-color: var(--color-primary);
@@ -204,7 +204,7 @@
   --focus-ring: 2px solid var(--focus-ring-color);
 
   /* Motion (Emil design-eng curves & timings) */
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --dur-press: 120ms;

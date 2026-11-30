@@ -30,25 +30,25 @@
   display: inline-flex;
   align-items: center;
   min-height: 28px;
-  padding: 4px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  background: var(--color-subtle);
-  color: var(--color-primary);
-  font-weight: 700;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-weight: 500;
 }
 .app-page-meta__note { color: var(--color-text-muted); }
 .page-shell .app-page-header {
   position: relative;
   min-width: 0;
   margin: 0;
-  padding: var(--page-header-padding);
+  padding: 8px 0 24px;
   gap: var(--space-5);
-  border: 1px solid var(--color-border);
-  border-top: 2px solid var(--color-primary);
-  border-radius: var(--radius-xl);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-card);
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 .page-shell .app-page-header::before {
   content: none;
@@ -65,7 +65,7 @@
   margin: 0;
   color: var(--color-text);
   font-size: var(--page-title-size);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.22;
   letter-spacing: -.025em;
   text-wrap: balance;
@@ -93,7 +93,7 @@
   padding: 14px 18px;
   border-radius: inherit;
   color: var(--color-text);
-  font-weight: 700;
+  font-weight: 600;
   list-style: none;
   cursor: pointer;
 }
@@ -171,4 +171,30 @@
 }
 @media (forced-colors: active) {
   * { scrollbar-color: auto; }
+}
+
+/* One shared logo asset, including surfaces with a manually selected theme. */
+[data-brand-symbol] { display: inline-flex; width: var(--brand-symbol-size); height: var(--brand-symbol-size); flex: 0 0 var(--brand-symbol-size); }
+.brand-symbol__light, .brand-symbol__dark { display: block; width: 100%; height: 100%; object-fit: contain; }
+.brand-symbol__dark { display: none; }
+[data-theme="dark"] .brand-symbol__light { display: none; }
+[data-theme="dark"] .brand-symbol__dark { display: block; }
+
+/* Feedback follows user actions; loading remains owned by activity.js. */
+:is(.btn, .auth-submit, .home-tool__link, .app-sidebar__link, .theme-switch__button) {
+  transition: color 140ms var(--ease-out), background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+:is(.btn, .auth-submit, .theme-switch__button):active:not(:disabled) { transform: scale(.98); }
+:is(input, textarea, select).ux-invalid { border-color: var(--color-status-error-border); }
+:is(a, button, input, textarea, select, summary):focus-visible { outline: 2px solid var(--focus-ring-color, var(--color-primary)); outline-offset: 3px; }
+.ux-enter { animation: ux-enter 360ms var(--ease-out) both; }
+dialog[open] { animation: ux-dialog-enter 200ms var(--ease-out) both; }
+dialog[open]::backdrop { animation: ux-backdrop-enter 160ms var(--ease-out) both; }
+@keyframes ux-enter { from { opacity: .45; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes ux-dialog-enter { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes ux-backdrop-enter { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .ux-enter, dialog[open], dialog[open]::backdrop { animation: none; }
+  :is(.btn, .auth-submit, .home-tool__link, .app-sidebar__link, .theme-switch__button) { transition: none; }
+  :is(.btn, .auth-submit, .theme-switch__button):active:not(:disabled) { transform: none; }
 }

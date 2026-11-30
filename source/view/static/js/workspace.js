@@ -19,6 +19,8 @@
   const codeLineCount = document.querySelector("#code-line-count");
   const submit = document.querySelector("#submit-answer");
   const exit = document.querySelector("#save-exit");
+  const back = document.querySelector("#workspace-back");
+  const leaveDialog = document.querySelector("#workspace-leave-dialog");
   const next = document.querySelector("#continue-saved");
   const status = document.querySelector("#workspace-status");
   const error = document.querySelector("#workspace-error");
@@ -155,6 +157,7 @@
       }
     }
     if (submit) submit.disabled = value;
+    if (back) back.disabled = value;
     if (exit) exit.disabled = value || submissionUncertain;
     if (next) next.disabled = value;
     if (addBoxButton) addBoxButton.disabled = value;
@@ -432,6 +435,8 @@
   function saveDraft(text) {
     if (page.dataset.answerId) return Promise.resolve();
     saveChain = saveChain.catch(() => {}).then(async () => {
+      // A confirmation pauses queued saves; a request already sent may finish.
+      if (leaving || leaveDialog?.open) return;
       if (!api || typeof api.saveDraft !== "function") {
         if (label) label.textContent = "Script trình duyệt chưa đồng bộ. Hãy tải lại trang (Ctrl+F5).";
         throw new Error("Phiên bản script trình duyệt đã cũ; hãy nhấn Ctrl+F5 để tải lại trang.");
@@ -576,6 +581,33 @@
       if (!leaving && !page.dataset.answerId && (busy || draftDirty || composeAnswerText() !== savedText)) {
         event.preventDefault(); event.returnValue = "";
       }
+    });
+  }
+  if (back && leaveDialog && typeof leaveDialog.showModal === "function") {
+    back.addEventListener("click", () => {
+      if (busy || leaveDialog.open) return;
+      if (typeof window.clearTimeout === "function") window.clearTimeout(timer);
+      leaveDialog.showModal();
+    });
+    const stay = () => leaveDialog.close();
+    document.querySelector("#workspace-leave-stay")?.addEventListener("click", stay);
+    document.querySelector("#workspace-leave-close")?.addEventListener("click", stay);
+    leaveDialog.addEventListener("close", () => {
+      if (leaving) return;
+      if (!page.dataset.answerId && (draftDirty || composeAnswerText() !== savedText)) scheduleDraftSave();
+      back.focus({ preventScroll: true });
+    });
+    document.querySelector("#workspace-leave-confirm")?.addEventListener("click", () => {
+      if (busy || leaving) return;
+      leaving = true;
+      if (typeof window.clearTimeout === "function") window.clearTimeout(timer);
+      // Discard only this question's browser cache. Server drafts and submissions stay.
+      if (!page.dataset.answerId) {
+        storage.remove(draftKey);
+        storage.remove(structuredDraftKey);
+      }
+      leaveDialog.close();
+      window.location.assign("/interview");
     });
   }
   if (exit) {

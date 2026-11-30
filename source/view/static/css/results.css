@@ -43,14 +43,14 @@
 .results-header .eyebrow {
   margin: 0 0 0.25rem;
   font-size: 0.8125rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-primary, #0A6E64);
 }
 
 .results-header h1 {
   margin-bottom: 0;
   font-size: clamp(1.5rem, 2.8vw, 2rem);
-  font-weight: 800;
+  font-weight: 600;
   color: var(--color-text);
 }
 
@@ -131,7 +131,7 @@
   padding: 0.125rem 0.5rem;
   border-radius: 9999px;
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   background-color: var(--color-surface-high);
   color: var(--color-text-secondary);
 }
@@ -153,7 +153,7 @@
 .review-tab[aria-selected="true"] {
   background-color: var(--color-primary-solid, #0B4E4A);
   color: var(--color-on-primary-solid, #FFFFFF);
-  font-weight: 700;
+  font-weight: 600;
   box-shadow: 0 4px 14px -2px rgba(11, 78, 74, 0.28);
 }
 
@@ -228,7 +228,7 @@ html[data-theme="dark"] .review-tab[aria-selected="true"] .review-tab__pill {
 .review-card-head__title {
   margin: 0;
   font-size: 1.0625rem;
-  font-weight: 700;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -317,7 +317,7 @@ html[data-theme="dark"] .review-tab[aria-selected="true"] .review-tab__pill {
 
 .score-donut-value {
   font-size: 1.25rem;
-  font-weight: 800;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--color-text);
   max-width: 6.2rem;
@@ -326,7 +326,7 @@ html[data-theme="dark"] .review-tab[aria-selected="true"] .review-tab__pill {
 
 .score-donut-label {
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text-secondary);
   margin-top: 0.125rem;
 }
@@ -334,7 +334,7 @@ html[data-theme="dark"] .review-tab[aria-selected="true"] .review-tab__pill {
 .score-percent-note {
   margin-top: 0.625rem;
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text-secondary);
 }
 
@@ -349,7 +349,7 @@ html[data-theme="dark"] .review-tab[aria-selected="true"] .review-tab__pill {
   justify-content: space-between;
   gap: var(--space-2);
   font-size: 0.8125rem;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   margin-bottom: 0.25rem;
   color: var(--color-text);
@@ -489,7 +489,7 @@ html[data-theme="dark"] .assessor-callout__icon {
 }
 
 .criterion-button__title {
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.9375rem;
 }
 
@@ -527,7 +527,7 @@ html[data-theme="dark"] .assessor-callout__icon {
 .evidence-explanation-card__eyebrow {
   display: block;
   font-size: 0.8125rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-primary, #0A6E64);
   margin-bottom: 0.375rem;
 }
@@ -562,7 +562,7 @@ html[data-theme="dark"] .assessor-callout__icon {
   display: block;
   margin-bottom: 0.25rem;
   font-size: 0.8125rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-primary, #0A6E64);
 }
 
@@ -774,13 +774,13 @@ html[data-theme="dark"] .assessor-callout__icon {
 }
 
 .probe-result-card__title {
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.9375rem;
   color: var(--color-text);
 }
 
 .probe-result-card__score {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-primary, #0A6E64);
   font-variant-numeric: tabular-nums;
 }
@@ -792,7 +792,7 @@ html[data-theme="dark"] .assessor-callout__icon {
   border-radius: 1.25rem;
   border: 1px solid color-mix(in srgb, var(--color-primary, #0A6E64) 32%, var(--color-border));
   border-left: 4px solid var(--color-primary, #0A6E64);
-  background: linear-gradient(135deg, var(--color-subtle, #E6F4F1) 0%, var(--color-surface) 68%);
+  background: var(--color-surface-low);
   box-shadow: var(--shadow-card);
   display: flex;
   flex-wrap: wrap;
@@ -802,7 +802,7 @@ html[data-theme="dark"] .assessor-callout__icon {
 }
 
 html[data-theme="dark"] .review-replay-card {
-  background: linear-gradient(135deg, #123330 0%, var(--color-surface, #1B2827) 72%);
+  background: var(--color-surface-low);
   border-color: rgba(56, 199, 178, 0.34);
   border-left-color: var(--color-accent-bright, #38C7B2);
 }

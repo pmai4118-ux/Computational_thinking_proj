@@ -1,70 +1,69 @@
 {% extends "base.html" %}
 {% set nav_active = "question_bank" %}
 {% set category_labels = {'programming_knowledge': 'Kiến thức lập trình', 'technical_case': 'Tình huống kỹ thuật', 'algorithm_explanation': 'Giải thích thuật toán', 'ai_code_review': 'Lập luận kỹ thuật'} %}
+{% set category_icons = {'programming_knowledge': 'lightbulb', 'technical_case': 'account_tree', 'algorithm_explanation': 'schema', 'ai_code_review': 'forum'} %}
 {% set difficulty_labels = {'foundational': 'Nền tảng', 'applied': 'Vận dụng', 'intermediate': 'Trung bình', 'advanced': 'Nâng cao'} %}
+{% set display_titles = {
+  'algo.c04.balanced_brackets_stack.v1': 'Kiểm tra dấu ngoặc bằng ngăn xếp',
+  'algo.c04.bisect_left_bounds.v1': 'Tìm vị trí chèn bằng tìm kiếm nhị phân',
+  'case.c03.inventory_race.v1': 'Hai yêu cầu, một sản phẩm cuối cùng',
+  'case.c03.transfer_deadlock.v1': 'Tránh deadlock khi chuyển tiền',
+  'prog.c02.closure_late_binding.v1': 'Closure và thời điểm gắn giá trị',
+  'prog.c02.mutable_default_arg.v1': 'Tham số mặc định có thể thay đổi',
+  'review.c05.binary_search_precheck.v1': 'Điều kiện trước khi tìm kiếm nhị phân',
+  'review.c05.sql_query_parameterization.v1': 'Truy vấn SQL với tham số an toàn'
+} %}
 {% block title %}Kho câu hỏi kỹ thuật — interviewUS{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/question_bank.css?v=20261129-ui5">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/question_bank.css?v=20261130-library1">{% endblock %}
 {% block content %}
 <section class="qb-container" aria-labelledby="qb-heading">
-  <header class="qb-hero app-page-header">
-    <div class="app-page-header__copy">
-      {{ page_meta('question_bank') }}
+  <header class="qb-hero">
+    <div class="qb-hero__copy">
       <h1 id="qb-heading">Kho câu hỏi kỹ thuật</h1>
-      {% if account_authenticated %}
-      <p>Chọn một câu để luyện cách giải thích. Mở tiêu chí và gợi ý khi bạn cần thêm định hướng.</p>
-      {% else %}
-      <p>Đang ở chế độ xem công khai: bạn có thể tìm và đọc câu hỏi. Đăng nhập để bắt đầu luyện tập.</p>
-      {% endif %}
+      <p>Chọn một câu hỏi. Dành thời gian để hiểu và giải thích theo cách của bạn.</p>
     </div>
-    <span class="qb-total"><strong>{{ questions_data.total }}</strong> câu hỏi có sẵn</span>
+    <div class="qb-hero__summary"><span class="material-symbols-outlined" aria-hidden="true">library_books</span><span><strong>{{ questions_data.total }} câu hỏi</strong><small>Backend Intern / Fresher</small></span></div>
   </header>
-  {% if not account_authenticated %}
-  <p class="qb-toolbar__hint"><a class="btn btn--primary" href="/auth/login?next=%2Fsetup">Đăng nhập để luyện câu hỏi</a></p>
-  {% endif %}
 
-  <section class="qb-library" aria-label="Tìm và chọn câu hỏi">
-    <div class="qb-toolbar">
-      <label class="qb-search" for="qb-search-input">
-        <span>Tìm câu hỏi</span>
-        <span class="qb-search__field">{{ icon('search') }}<input type="search" id="qb-search-input" name="q" placeholder="Ví dụ: Python, SQL, asyncio…" autocomplete="off"></span>
-      </label>
-      <p class="qb-toolbar__hint">{% if account_authenticated %}Luyện từng câu theo chủ đề, không giới hạn thời gian.{% else %}Chọn “Xem câu hỏi” để đọc đề bài. Rubric và gợi ý cần đăng nhập.{% endif %}</p>
-    </div>
-    <div class="qb-filter-scroll" id="qb-filter-scroll">
-      <div class="qb-filter-chips" role="group" aria-label="Lọc theo dạng câu hỏi">
-        <span class="qb-filter-marker" aria-hidden="true"></span>
-        <button type="button" class="qb-chip is-active" data-category="all" aria-pressed="true">Tất cả</button>
-        {% for category, label in category_labels.items() %}
-          <button type="button" class="qb-chip" data-category="{{ category }}" aria-pressed="false">{{ label }}</button>
+  <div class="qb-layout">
+    <aside class="qb-categories" aria-labelledby="qb-categories-heading">
+      <h2 id="qb-categories-heading">Dạng câu hỏi</h2>
+      <div class="qb-filter-scroll" id="qb-filter-scroll">
+        <div class="qb-filter-chips" role="group" aria-label="Lọc theo dạng câu hỏi">
+          <button type="button" class="qb-chip is-active" data-category="all" aria-pressed="true"><span class="material-symbols-outlined" aria-hidden="true">grid_view</span><span>Tất cả câu hỏi</span><span class="qb-chip__count">{{ questions_data.total }}</span></button>
+          {% for category, label in category_labels.items() %}
+          <button type="button" class="qb-chip" data-category="{{ category }}" aria-pressed="false"><span class="material-symbols-outlined" aria-hidden="true">{{ category_icons[category] }}</span><span>{{ label }}</span><span class="qb-chip__count">{{ questions_data.questions | selectattr('category', 'equalto', category) | list | length }}</span></button>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="qb-library-note"><span class="material-symbols-outlined" aria-hidden="true">auto_stories</span><h3>Hiểu từ cách lập luận</h3><p>Đọc kỹ đề bài, xác định giả định và giải thích vì sao bạn chọn phương án đó.</p><a href="/learning-path">Xem lộ trình học<span aria-hidden="true">↗</span></a></div>
+    </aside>
+
+    <section class="qb-library" aria-labelledby="qb-results-heading">
+      <div class="qb-toolbar">
+        <label class="qb-search" for="qb-search-input"><span class="sr-only">Tìm câu hỏi</span><span class="qb-search__field">{{ icon('search') }}<input type="search" id="qb-search-input" name="q" placeholder="Tìm theo từ khóa hoặc kỹ năng…" autocomplete="off"></span></label>
+        <label class="qb-difficulty-filter" for="qb-difficulty"><span class="sr-only">Lọc theo độ khó</span><select id="qb-difficulty"><option value="all">Mọi độ khó</option value="foundational">Nền tảng</option><option value="applied">Vận dụng</option><option value="intermediate">Trung bình</option><option value="advanced">Nâng cao</option></select></label>
+      </div>
+      <div class="qb-results-bar"><div><h2 id="qb-results-heading">Tất cả câu hỏi</h2><p id="qb-count-display" role="status" aria-live="polite">{{ questions_data.total }} câu hỏi</p></div><span class="qb-results-note"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span>Có nguồn tham khảo</span></div>
+      {% if not account_authenticated %}<div class="qb-access-note"><p>Bạn có thể đọc đề bài và nguồn tham khảo. Đăng nhập để xem tiêu chí và luyện tập.</p><a href="/auth/login?next=%2Fquestion-bank">Đăng nhập<span aria-hidden="true">↗</span></a></div>{% endif %}
+
+      <div class="qb-grid" id="qb-grid" data-account-authenticated="{{ 'true' if account_authenticated else 'false' }}">
+        {% for q in questions_data.questions %}
+        <article class="qb-card" data-category="{{ q.category }}" data-id="{{ q.id }}" data-difficulty="{{ q.difficulty }}">
+          <div class="qb-card__head"><span class="qb-tag">{{ category_labels.get(q.category, q.category) }}</span><span class="qb-difficulty">{{ difficulty_labels.get(q.difficulty, q.difficulty) }}</span></div>
+          <div class="qb-card__question"><h3 class="qb-card__title">{{ display_titles.get(q.id, q.prompt | truncate(90)) }}</h3><p class="qb-card__excerpt">{{ q.prompt }}</p></div>
+          <ul class="qb-card__skills qb-skill-list" aria-label="Kỹ năng">{% for skill in q.skill_labels %}<li>{{ skill }}</li>{% endfor %}</ul>
+          <div class="qb-card__bottom">
+            <div class="qb-card__references">{% if q.source and q.source.url %}<a class="qb-source-tag" href="{{ q.source.url }}" target="_blank" rel="noopener noreferrer" title="Nguồn: {{ q.source.author or q.source.id }}" aria-label="Nguồn: {{ q.source.author or q.source.id }} (mở tab mới)"><span class="material-symbols-outlined" aria-hidden="true">link</span><span>{{ (q.source.author or q.source.id).split(',')[0] }}</span></a>{% else %}<span class="qb-source-tag">Chưa có thông tin nguồn</span>{% endif %}</div>
+            <div class="qb-card__actions"><button type="button" class="btn btn--secondary js-qb-detail" data-question-id="{{ q.id }}">Xem câu hỏi<span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button>{% if account_authenticated %}<button type="button" class="btn btn--primary js-qb-practice" data-question-id="{{ q.id }}">Luyện câu này</button>{% endif %}</div>
+          </div>
+        </article>
         {% endfor %}
       </div>
-    </div>
-    <div class="qb-results-bar"><p id="qb-count-display" role="status" aria-live="polite">Hiển thị {{ questions_data.total }} câu hỏi</p><span>{% if account_authenticated %}Rubric và gợi ý được thu gọn trong phần chi tiết{% else %}Nội dung công khai chỉ gồm đề bài và thông tin nguồn{% endif %}</span></div>
-
-    <div class="qb-grid" id="qb-grid" data-account-authenticated="{{ 'true' if account_authenticated else 'false' }}">
-      {% for q in questions_data.questions %}
-      <article class="qb-card" data-category="{{ q.category }}" data-id="{{ q.id }}">
-        <div class="qb-card__head"><span class="qb-tag">{{ category_labels.get(q.category, q.category) }}</span><span class="qb-difficulty">Độ khó: {{ difficulty_labels.get(q.difficulty, q.difficulty) }}</span></div>
-        <span class="qb-id-tag"><span>ID:</span> <span class="qb-id-tag__value">{{ q.id }}</span></span>
-        <div class="qb-card__question"><h2 class="qb-card__title">{{ q.prompt }}</h2></div>
-        <ul class="qb-card__skills qb-skill-list" aria-label="Kỹ năng">{% for skill in q.skill_labels %}<li>{{ skill }}</li>{% endfor %}</ul>
-        <div class="qb-card__references">
-          {% if q.source and q.source.url %}<a class="qb-source-tag" href="{{ q.source.url }}" target="_blank" rel="noopener noreferrer" aria-label="Nguồn: {{ q.source.author or q.source.id }} (mở tab mới)">Nguồn: {{ (q.source.author or q.source.id).split(',')[0] }}</a>{% else %}<span class="qb-source-tag">Nguồn: chưa có thông tin</span>{% endif %}
-          <span class="qb-version-tag">Phiên bản {{ q.version }}</span>
-        </div>
-        {% if account_authenticated %}<div class="qb-card__meta"><span>{{ q.criteria_count }} tiêu chí đánh giá</span><span>{% if q.hints_count %}{{ q.hints_count }} gợi ý tham khảo{% else %}Tự phân tích đề bài{% endif %}</span></div>{% endif %}
-        <div class="qb-card__actions">
-          <button type="button" class="btn btn--secondary js-qb-detail" data-question-id="{{ q.id }}">Xem câu hỏi</button>
-          {% if account_authenticated %}
-          <button type="button" class="btn btn--primary js-qb-practice" data-question-id="{{ q.id }}">Luyện câu này</button>
-          {% endif %}
-        </div>
-      </article>
-      {% endfor %}
-    </div>
-    <div class="qb-empty" id="qb-empty" hidden><h2>Chưa tìm thấy câu phù hợp</h2><p>Thử từ khóa ngắn hơn hoặc chọn lại dạng câu hỏi.</p><button class="btn btn--secondary" id="qb-reset-filters" type="button">Xóa bộ lọc</button></div>
-    <p class="qb-page-error alert alert--error" id="qb-page-error" role="alert" hidden></p>
-  </section>
+      <div class="qb-empty" id="qb-empty" hidden><span class="material-symbols-outlined" aria-hidden="true">search_off</span><h2>Chưa tìm thấy câu phù hợp</h2><p>Thử từ khóa ngắn hơn hoặc chọn lại dạng câu hỏi và độ khó.</p><button class="btn btn--secondary" id="qb-reset-filters" type="button">Xóa bộ lọc</button></div>
+      <p class="qb-page-error alert alert--error" id="qb-page-error" role="alert" hidden></p>
+    </section>
+  </div>
 </section>
 
 <dialog class="stitch-modal app-dialog qb-modal" id="qb-modal" aria-labelledby="qb-modal-title">
@@ -73,4 +72,4 @@
   <footer class="app-dialog__footer"><button type="button" class="btn btn--secondary" id="qb-modal-done">Đóng</button><button type="button" class="btn btn--primary" id="qb-modal-practice-btn" {% if not account_authenticated %}hidden{% endif %} disabled>Luyện câu này</button></footer>
 </dialog>
 {% endblock %}
-{% block extra_scripts %}<script src="/static/js/question_bank.js?v=20261129-public-preview1" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="/static/js/question_bank.js?v=20261130-library1" defer></script>{% endblock %}

@@ -138,13 +138,13 @@ html[data-theme="dark"] body {
 }
 
 html[data-theme="dark"] .site-header {
-  background: transparent;
+  background: var(--color-surface);
 }
 
 html[data-theme="dark"] .site-header__inner {
-  background-color: rgb(27 40 39 / 0.94);
+  background-color: var(--color-surface);
   border-color: var(--color-border);
-  box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.42);
+  box-shadow: none;
 }
 
 html[data-theme="dark"] .app-sidebar,
@@ -170,7 +170,7 @@ html[data-theme="dark"] .session-owner-pill.is-active {
 }
 
 /* Authoritative dark-mode rule for brand-filled controls (7.62:1 white on #0E5E57). */
-html[data-theme="dark"] :is(.site-nav__link--active, .btn--primary, .app-sidebar__cta, .site-brand__mark, .session-owner-pill__avatar, .hub-step-badge) {
+html[data-theme="dark"] :is(.site-nav__link--active, .btn--primary, .app-sidebar__cta, .session-owner-pill__avatar, .hub-step-badge) {
   background: var(--color-primary-solid);
   border: 1px solid rgba(56, 199, 178, 0.42);
   color: var(--color-on-primary-solid);
@@ -202,7 +202,8 @@ html[data-theme="dark"] :is(.site-nav__link--active, .btn--primary, .app-sidebar
 }
 
 html[data-theme="dark"] .coverage-count {
-  background-image: linear-gradient(120deg, #5EEAD4, #38C7B2);
+  background-image: none;
+  color: var(--color-primary);
 }
 
 /* Light/Dark Theme Switch */

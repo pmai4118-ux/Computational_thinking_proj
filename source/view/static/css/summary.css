@@ -46,7 +46,7 @@
   border: 1px solid var(--color-border);
   color: var(--color-primary, #0A6E64);
   font-size: 0.8125rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.35;
   box-shadow: var(--shadow-card);
 }
@@ -84,7 +84,7 @@
 .summary-hero h1 {
   margin: 0.15rem 0 0.4rem;
   font-size: clamp(1.75rem, 3.2vw, 2.375rem);
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.025em;
   line-height: 1.18;
   color: var(--color-text);
@@ -150,7 +150,7 @@
 .coverage-eyebrow {
   margin: 0;
   font-size: 0.9375rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text-secondary);
 }
 
@@ -159,7 +159,7 @@
   padding: 0.3125rem 0.875rem;
   border-radius: 9999px;
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   background-color: var(--color-badge-bg, var(--color-subtle, #E6F4F1));
   color: var(--color-badge-text, var(--color-primary, #0A6E64));
   border: 1px solid var(--color-border);
@@ -175,19 +175,19 @@
 .coverage-count {
   margin: 0;
   padding: 0;
-  background: linear-gradient(120deg, #0b4e4a, #0a6e64);
+  background: none;
   -webkit-background-clip: text;
   background-clip: text;
-  color: transparent;
+  color: var(--color-primary);
   font-size: clamp(1.625rem, 2.8vw, 2.25rem);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.18;
   letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
 }
 
 html[data-theme="dark"] .coverage-count {
-  background: linear-gradient(120deg, #5eead4, #38c7b2);
+  background: none;
   -webkit-background-clip: text;
   background-clip: text;
 }
@@ -242,7 +242,7 @@ html[data-theme="dark"] .coverage-count {
 .coverage-stat-top h3 {
   margin: 0;
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text-secondary);
 }
 
@@ -250,7 +250,7 @@ html[data-theme="dark"] .coverage-count {
   display: block;
   margin-top: 0.125rem;
   font-size: 1.1875rem;
-  font-weight: 800;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--color-text);
 }
@@ -314,7 +314,7 @@ html[data-theme="dark"] .coverage-count {
   align-items: center;
   gap: 0.5rem;
   font-size: 0.8125rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text);
 }
 
@@ -345,7 +345,7 @@ html[data-theme="dark"] .coverage-count {
 .overview-strengths-box h3 {
   margin: 0 0 0.35rem;
   font-size: 0.875rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text);
 }
 
@@ -362,7 +362,7 @@ html[data-theme="dark"] .coverage-count {
   border-radius: 1.25rem;
   border: 1px solid color-mix(in srgb, var(--color-primary, #0A6E64) 32%, var(--color-border));
   border-left: 4px solid var(--color-primary, #0A6E64);
-  background: linear-gradient(135deg, var(--color-subtle, #E6F4F1) 0%, var(--color-surface) 68%);
+  background: var(--color-surface-low);
   box-shadow: var(--shadow-card);
   display: flex;
   flex-wrap: wrap;
@@ -372,7 +372,7 @@ html[data-theme="dark"] .coverage-count {
 }
 
 html[data-theme="dark"] .summary-stitch-page .replay-callout {
-  background: linear-gradient(135deg, #123330 0%, var(--color-surface, #1B2827) 72%);
+  background: var(--color-surface-low);
   border-color: rgba(56, 199, 178, 0.35);
   border-left-color: var(--color-accent-bright, #38C7B2);
 }
@@ -434,7 +434,7 @@ html[data-theme="dark"] .summary-stitch-page .replay-callout {
 .summary-section-title h2 {
   margin: 0;
   font-size: 1.25rem;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--color-text);
 }
 
@@ -456,7 +456,7 @@ html[data-theme="dark"] .summary-stitch-page .replay-callout {
   color: var(--color-primary, #0A6E64);
   font-family: inherit;
   font-size: 0.8125rem;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   box-shadow: var(--shadow-card);
   transition:
@@ -537,22 +537,22 @@ html[data-theme="dark"] .summary-stitch-page .replay-callout {
   justify-content: center;
   color: #ffffff;
   flex-shrink: 0;
-  background: linear-gradient(135deg, #0a6e64, #0b4e4a);
+  background: var(--question-knowledge-solid);
   box-shadow: 0 6px 14px -4px rgba(11, 78, 74, 0.34);
 }
 
 .outcome-card[data-category="technical_case"] .outcome-cat-icon {
-  background: linear-gradient(135deg, #0284c7, #0369a1);
+  background: var(--question-case-solid);
   box-shadow: 0 6px 14px -4px rgba(3, 105, 161, 0.34);
 }
 
 .outcome-card[data-category="algorithm_explanation"] .outcome-cat-icon {
-  background: linear-gradient(135deg, #d97706, #b45309);
+  background: var(--question-algorithm-solid);
   box-shadow: 0 6px 14px -4px rgba(180, 83, 9, 0.34);
 }
 
 .outcome-card[data-category="ai_code_review"] .outcome-cat-icon {
-  background: linear-gradient(135deg, #c2415e, #9f2b46);
+  background: var(--question-reasoning-solid);
   box-shadow: 0 6px 14px -4px rgba(159, 43, 70, 0.32);
 }
 
@@ -582,7 +582,7 @@ html[data-theme="dark"] .outcome-cat-icon {
   padding: 0.2rem 0.625rem;
   border-radius: 0.45rem;
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   background-color: var(--color-badge-bg, var(--color-subtle, #E6F4F1));
   color: var(--color-badge-text, var(--color-primary, #0A6E64));
 }
@@ -621,7 +621,7 @@ html[data-theme="dark"] .outcome-card[data-category="ai_code_review"] .outcome-c
   padding: 0.2rem 0.6875rem;
   border-radius: 9999px;
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   background-color: var(--color-badge-bg, var(--color-subtle, #E6F4F1));
   color: var(--color-badge-text, var(--color-primary, #0A6E64));
@@ -658,7 +658,7 @@ html[data-theme="dark"] .outcome-score-pill--full {
 .outcome-card h3 {
   margin: 0;
   font-size: 1rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.48;
   color: var(--color-text);
   max-width: 72ch;
@@ -686,7 +686,7 @@ html[data-theme="dark"] .outcome-score-pill--full {
   display: flex;
   align-items: center;
   font-size: 0.875rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-primary, #0A6E64);
   cursor: pointer;
 }
@@ -718,7 +718,7 @@ html[data-theme="dark"] .outcome-score-pill--full {
   color: var(--color-primary, #0A6E64);
   font-family: inherit;
   font-size: 0.8125rem;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
   transition:
@@ -786,7 +786,7 @@ html[data-theme="dark"] .outcome-score-pill--full {
   gap: 0.5rem;
   margin-bottom: 0.625rem;
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text-secondary);
 }
 

@@ -1,0 +1,6 @@
+{% macro brand_symbol(class_name='brand-symbol', size=40) -%}
+<span class="{{ class_name }}" data-brand-symbol style="--brand-symbol-size: {{ size }}px" aria-hidden="true">
+  <img class="brand-symbol__light" src="/static/img/interviewus-symbol.svg?v=20261130" width="{{ size }}" height="{{ size }}" alt="" decoding="async">
+  <img class="brand-symbol__dark" src="/static/img/interviewus-symbol-inverse.svg?v=20261130" width="{{ size }}" height="{{ size }}" alt="" decoding="async">
+</span>
+{%- endmacro %}

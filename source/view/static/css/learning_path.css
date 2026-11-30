@@ -13,7 +13,7 @@
   border: 1px solid color-mix(in srgb, var(--color-primary, #0A6E64) 20%, transparent);
   border-radius: 999px;
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.3;
   padding: 0.25rem 0.75rem;
 }
@@ -43,7 +43,7 @@
 .roadmap-page-title {
   margin: 0.125rem 0 0;
   font-size: clamp(1.625rem, 2.6vw, 2.125rem);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.2;
   letter-spacing: -0.025em;
   color: var(--color-text, #162626);
@@ -75,7 +75,7 @@
   padding: 22px 28px;
   border-radius: var(--radius-lg, 18px);
   border: 1px solid #0D6B63;
-  background: linear-gradient(135deg, var(--color-primary-solid, #0B4E4A) 0%, #0D6B63 100%);
+  background: var(--color-primary-solid);
   color: var(--color-on-primary-solid, #FFFFFF);
   box-shadow: 0 12px 28px -8px rgba(11, 78, 74, 0.28);
 }
@@ -88,7 +88,7 @@
   width: 240px;
   height: 240px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(56, 199, 178, 0.22) 0%, transparent 70%);
+  background: none;
   pointer-events: none;
 }
 
@@ -163,7 +163,7 @@
   border: 1px solid rgba(255, 255, 255, 0.92);
   border-radius: 999px;
   padding: 0.625rem 1.25rem;
-  font-weight: 700;
+  font-weight: 600;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.14);
   transition:
     transform var(--dur-ui, 180ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
@@ -179,7 +179,7 @@
 
 html[data-theme="dark"] .baseline-banner {
   border-color: rgba(56, 199, 178, 0.36);
-  background: linear-gradient(135deg, #0C423E 0%, #0F544E 100%);
+  background: var(--color-primary-solid);
 }
 
 /* Roadmap Plan Entry (immediately above LESSON 01) */
@@ -209,7 +209,7 @@ html[data-theme="dark"] .baseline-banner {
 
 .roadmap-plan-entry__title {
   font-size: 1.1875rem;
-  font-weight: 800;
+  font-weight: 600;
   margin: 0;
   color: var(--color-text, #162626);
   letter-spacing: -0.015em;
@@ -239,7 +239,7 @@ html[data-theme="dark"] .baseline-banner {
   padding: 4px 11px;
   border-radius: 999px;
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.25;
   border: 1px solid transparent;
 }
@@ -310,7 +310,7 @@ html[data-theme="dark"] .baseline-banner {
   position: relative;
   overflow: hidden;
   padding: 20px 20px 18px;
-  background: linear-gradient(135deg, var(--color-primary-solid, #0B4E4A) 0%, #0D6B63 100%);
+  background: var(--color-primary-solid);
   color: #FFFFFF;
   border-bottom: 1px solid rgba(255, 255, 255, 0.14);
 }
@@ -408,7 +408,7 @@ html[data-theme="dark"] .baseline-banner {
 .phase-body strong {
   display: block;
   font-size: 0.875rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text, #162626);
   white-space: nowrap;
   overflow: hidden;
@@ -450,7 +450,7 @@ html[data-theme="dark"] .baseline-banner {
   font-family: var(--font-mono, var(--font-label));
   font-variant-numeric: tabular-nums;
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   flex-shrink: 0;
 }
 
@@ -481,7 +481,7 @@ html[data-theme="dark"] .baseline-banner {
 }
 
 html[data-theme="dark"] .phase-intro {
-  background: linear-gradient(135deg, #0C423E 0%, #0F544E 100%);
+  background: var(--color-primary-solid);
 }
 
 html[data-theme="dark"] .phase-button {
@@ -535,7 +535,7 @@ html[data-theme="dark"] .phase-button.is-active .phase-num-pill {
   min-height: 2.75rem;
   border-radius: 10px;
   font-size: 0.8125rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-primary, #0A6E64);
   text-decoration: none;
   transition:
@@ -731,13 +731,13 @@ html[data-theme="dark"] .phase-button.is-active .phase-num-pill {
 }
 
 .lesson-node small {
-  font: 700 0.75rem/1.1 var(--font-label);
+  font: 600 0.75rem/1.1 var(--font-label);
   opacity: 0.92;
   letter-spacing: 0.02em;
 }
 
 .lesson-node strong {
-  font: 700 1.375rem/1.1 var(--font-mono, var(--font-label));
+  font: 600 1.375rem/1.1 var(--font-mono, var(--font-label));
   font-variant-numeric: tabular-nums;
 }
 
@@ -801,7 +801,7 @@ html[data-theme="dark"] .phase-button.is-active .phase-num-pill {
 
 .lesson-state {
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-badge-text, #0A6E64);
   border-radius: 999px;
   padding: 4px 10px;
@@ -976,7 +976,7 @@ html[data-theme="dark"] .phase-button.is-active .phase-num-pill {
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
   border-radius: var(--radius-sm, 8px);
-  font: 700 0.875rem var(--font-sans);
+  font: 600 0.875rem var(--font-sans);
   color: var(--color-primary, #0A6E64);
   border: 0;
   background: transparent;
@@ -1051,7 +1051,7 @@ html[data-theme="dark"] .phase-button.is-active .phase-num-pill {
 }
 
 .learning-facts strong {
-  font: 700 1.5625rem var(--font-mono, var(--font-label));
+  font: 600 1.5625rem var(--font-mono, var(--font-label));
   font-variant-numeric: tabular-nums;
   color: var(--color-primary, #0A6E64);
   display: block;
@@ -1078,7 +1078,7 @@ html[data-theme="dark"] .phase-button.is-active .phase-num-pill {
 .plan-details summary {
   cursor: pointer;
   color: var(--color-primary, #0A6E64);
-  font-weight: 700;
+  font-weight: 600;
   padding: 4px 0;
 }
 
@@ -1098,7 +1098,7 @@ html[data-theme="dark"] .phase-button.is-active .phase-num-pill {
   color: var(--color-primary, #0A6E64);
   padding: 0;
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
 }
@@ -1158,7 +1158,7 @@ html[data-theme="dark"] .phase-button.is-active .phase-num-pill {
 
 .learning-course summary {
   font-size: 0.9375rem;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   color: var(--color-text, #162626);
 }
@@ -1170,13 +1170,13 @@ html[data-theme="dark"] .phase-button.is-active .phase-num-pill {
 .learning-course a {
   display: inline-block;
   color: var(--color-primary, #0A6E64);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .learning-state {
   display: inline-block;
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   background: var(--color-badge-bg, #E6F4F1);
   color: var(--color-badge-text, #0A6E64);
   padding: 4px 9px;
@@ -1266,7 +1266,7 @@ html[data-theme="dark"] .phase-button.is-active .phase-num-pill {
   display: block;
   font-family: var(--font-label);
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text-muted, #536160);
   letter-spacing: 0.02em;
 }
@@ -1374,7 +1374,7 @@ html[data-theme="dark"] .settings-track-chip.is-selected {
 .settings-mode-tab.is-active {
   background: var(--color-primary-solid, #0B4E4A);
   color: var(--color-on-primary-solid, #FFFFFF);
-  font-weight: 700;
+  font-weight: 600;
   box-shadow: 0 2px 8px rgba(11, 78, 74, 0.18);
 }
 
@@ -1508,7 +1508,7 @@ html[data-theme="dark"] .settings-mode-tab.is-active {
   min-height: 2.5rem;
   padding: 4px 10px;
   font-size: 0.875rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .duration-chips,
@@ -1558,7 +1558,7 @@ html[data-theme="dark"] .settings-mode-tab.is-active {
 .duration-chips button strong,
 .hours-chips button strong {
   font-size: 0.875rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.25;
 }
 
@@ -1630,7 +1630,7 @@ html[data-theme="dark"] .hours-chips button.is-selected small {
   min-height: 2.5rem;
   padding: 4px 10px;
   font-size: 0.875rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .settings-slot-pill {
@@ -1740,7 +1740,7 @@ html[data-theme="dark"] .confirmation-card {
 .lesson-modal-glare {
   height: 4px;
   width: 100%;
-  background: linear-gradient(90deg, var(--color-primary-solid, #0B4E4A), var(--color-accent-bright, #2BB5A0), var(--color-primary-solid, #0B4E4A));
+  background: var(--color-border);
 }
 
 .lesson-dialog__header {
@@ -1771,7 +1771,7 @@ html[data-theme="dark"] .confirmation-card {
 
 .lesson-meta-pill {
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.03em;
 }
 
@@ -1816,7 +1816,7 @@ html[data-theme="dark"] .confirmation-card {
 
 .lesson-spec-sep {
   color: var(--color-border-strong, #C2C9C0);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .lesson-prereq-host {
@@ -1865,7 +1865,7 @@ html[data-theme="dark"] .confirmation-card {
 }
 
 .lesson-prereq-label {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text-secondary, #3F4E4D);
 }
 
@@ -1879,7 +1879,7 @@ html[data-theme="dark"] .confirmation-card {
   padding: 4px 6px;
   border-radius: 6px;
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   text-align: left;
   transition: background-color 160ms ease, transform var(--dur-press, 120ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
@@ -1920,13 +1920,13 @@ html[data-theme="dark"] .confirmation-card {
   width: 6px;
   height: 22px;
   border-radius: 9999px;
-  background: linear-gradient(180deg, var(--color-accent-bright, #2BB5A0), var(--color-primary-solid, #0B4E4A));
+  background: var(--color-primary);
   flex-shrink: 0;
 }
 
 .reader-heading {
   font-size: 1.125rem;
-  font-weight: 800;
+  font-weight: 600;
   margin: 0;
   color: var(--color-text, #162626);
   letter-spacing: -0.015em;
@@ -1935,7 +1935,7 @@ html[data-theme="dark"] .confirmation-card {
 .lesson-section-kicker {
   font-family: var(--font-label);
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text-muted, #536160);
   letter-spacing: 0.04em;
 }
@@ -1977,7 +1977,7 @@ html[data-theme="dark"] .confirmation-card {
   font-family: var(--font-mono, var(--font-label));
   font-variant-numeric: tabular-nums;
   font-size: 0.875rem;
-  font-weight: 800;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1994,7 +1994,7 @@ html[data-theme="dark"] .confirmation-card {
 
 .unit-card__title {
   font-size: 1rem;
-  font-weight: 800;
+  font-weight: 600;
   margin: 0;
   color: var(--color-text, #162626);
   line-height: 1.35;
@@ -2032,12 +2032,12 @@ html[data-theme="dark"] .confirmation-card {
 
 .reading-provider {
   color: var(--color-primary, #0A6E64);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .reading-dot {
   color: var(--color-border-strong, #C2C9C0);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .reading-lang-pill {
@@ -2047,8 +2047,8 @@ html[data-theme="dark"] .confirmation-card {
   color: var(--color-badge-text, #0A6E64);
   font-family: var(--font-label);
   font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
+  font-weight: 600;
+  text-transform: none;
 }
 
 .reading-edition {
@@ -2097,7 +2097,7 @@ html[data-theme="dark"] .confirmation-card {
   color: var(--color-badge-text, #0A6E64);
   border: 1px solid color-mix(in srgb, var(--color-primary, #0A6E64) 28%, transparent);
   font-size: 0.875rem;
-  font-weight: 700;
+  font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
   transition:
@@ -2151,7 +2151,7 @@ html[data-theme="dark"] .confirmation-card {
 
 .stitch-check-btn .material-symbols-outlined {
   font-size: 20px;
-  font-weight: 700;
+  font-weight: 600;
   opacity: 0.65;
   transition: opacity 160ms ease;
 }
@@ -2186,7 +2186,7 @@ html[data-theme="dark"] .stitch-check-btn.is-checked {
 
 .practice-count-pill {
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .practice-card-stack {
@@ -2224,7 +2224,7 @@ html[data-theme="dark"] .stitch-check-btn.is-checked {
   color: var(--color-badge-text, #0A6E64);
   border: 1px solid color-mix(in srgb, var(--color-primary, #0A6E64) 22%, transparent);
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .practice-kind-pill.is-original {
@@ -2245,7 +2245,7 @@ html[data-theme="dark"] .practice-kind-pill.is-original {
 
 .practice-card-copy h4 {
   font-size: 1rem;
-  font-weight: 800;
+  font-weight: 600;
   margin: 0 0 6px;
   color: var(--color-text, #162626);
 }
@@ -2325,7 +2325,7 @@ html[data-theme="dark"] .practice-action-icon {
 .practice-refs-label {
   font-family: var(--font-label);
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--color-text-muted, #536160);
 }
@@ -2347,7 +2347,7 @@ html[data-theme="dark"] .practice-action-icon {
   border: 1px solid var(--color-border-strong, #C2C9C0);
   color: var(--color-primary, #0A6E64);
   font-size: 0.8125rem;
-  font-weight: 700;
+  font-weight: 600;
   text-decoration: none;
   transition:
     background-color 160ms ease,
@@ -2397,7 +2397,7 @@ html[data-theme="dark"] .practice-action-icon {
   gap: 12px;
   cursor: pointer;
   font-size: 0.875rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-primary, #0A6E64);
 }
 
@@ -2427,7 +2427,7 @@ html[data-theme="dark"] .practice-action-icon {
   color: var(--color-text-secondary, #3F4E4D);
   font-family: var(--font-label);
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .lesson-course-list {
@@ -2484,7 +2484,7 @@ html[data-theme="dark"] .practice-action-icon {
 .lesson-complete-control {
   margin: 0;
   align-items: center;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text, #162626);
 }
 
@@ -2536,7 +2536,7 @@ html[data-theme="dark"] .lesson-complete-control input {
 
 .today-schedule-card__phase {
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text-muted, #536160);
 }
 

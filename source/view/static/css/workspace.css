@@ -20,6 +20,9 @@
   max-width: none;
 }
 
+/* The question pane scrolls; its content must keep its natural reading height. */
+.workspace-question > * { flex-shrink: 0; }
+
 /* 1. Compact Top Status Banner */
 .workspace-topline {
   display: flex;
@@ -66,7 +69,7 @@
   margin: 0;
   color: var(--color-primary, #0A6E64);
   font-size: 0.8125rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.02em;
 }
 
@@ -80,12 +83,12 @@
   border: 1px solid var(--color-border);
   color: var(--color-badge-text, var(--color-primary, #0A6E64));
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .workspace-topline h1 {
   font-size: clamp(1.375rem, 2.2vw, 1.75rem);
-  font-weight: 800;
+  font-weight: 600;
   margin-bottom: 0;
   color: var(--color-text);
 }
@@ -150,6 +153,34 @@
 }
 
 /* 2. Question Reference Card */
+.workspace-back-button { display: inline-flex; align-items: center; align-self: flex-start; gap: 8px; min-height: 40px; padding: 8px 12px 8px 8px; margin-left: -8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--color-text-secondary); font: 500 .875rem/1.4 var(--font-sans); cursor: pointer; transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out); }
+.workspace-back-button > .material-symbols-outlined { font-size: 20px; }
+.workspace-back-button:hover { background: var(--color-surface-low); color: var(--color-primary); }
+.workspace-back-button:disabled { opacity: .5; cursor: wait; }
+.workspace-leave-dialog { width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 28px; border: 1px solid var(--color-border); border-radius: 20px; background: var(--color-surface); color: var(--color-text); box-shadow: 0 24px 80px rgb(0 0 0 / .18); overflow-y: auto; }
+.workspace-leave-dialog::backdrop { background: var(--backdrop-scrim); backdrop-filter: blur(4px); }
+.workspace-leave-dialog__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.workspace-leave-dialog__symbol { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: var(--color-subtle); color: var(--color-primary); }
+.workspace-leave-dialog__symbol > .material-symbols-outlined { font-size: 26px; }
+.workspace-leave-dialog__top > .icon-button { width: 36px; height: 36px; }
+.workspace-leave-dialog__copy { display: grid; gap: 12px; margin-block: 24px; }
+.workspace-leave-dialog__copy h2 { margin: 0; color: var(--color-text); font-size: 1.5rem; font-weight: 500; line-height: 1.4; letter-spacing: -.02em; }
+.workspace-leave-dialog__copy p { margin: 0; color: var(--color-text-secondary); font-size: .9375rem; line-height: 1.75; }
+.workspace-leave-dialog__copy .workspace-leave-dialog__note { display: flex; align-items: flex-start; gap: 10px; padding: 12px; margin-top: 4px; border-radius: 8px; background: var(--color-surface-low); color: var(--color-text-muted); font-size: .8125rem; }
+.workspace-leave-dialog__note > .material-symbols-outlined { flex: 0 0 18px; font-size: 18px; margin-top: 3px; }
+.workspace-leave-dialog__actions { display: grid; gap: 10px; padding-top: 20px; border-top: 1px solid var(--color-border); }
+.workspace-leave-dialog__actions .btn { width: 100%; min-height: 46px; border-radius: 10px; font-size: .875rem; box-shadow: none; }
+.workspace-leave-dialog__actions .workspace-leave-dialog__confirm { background: transparent; border-color: transparent; color: var(--color-status-error-text); }
+.workspace-leave-dialog__confirm:hover { background: var(--color-status-error-bg); }
+@media (max-width: 400px) { .workspace-leave-dialog { padding: 24px; } }
+@media (prefers-reduced-motion: reduce) { .workspace-back-button { transition: none; } .workspace-leave-dialog, .workspace-leave-dialog::backdrop { animation: none; } }
+.workspace-question__session { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--color-border); }
+.workspace-question__session-copy { display: flex; align-items: flex-start; flex-direction: column; gap: 8px; min-width: 0; }
+.workspace-question__session .workspace-mode-badge { border: 0; border-radius: 4px; padding: 4px 8px; font-weight: 500; }
+.workspace-question__session .workspace-progress__meta { font-weight: 400; color: var(--color-text-muted); font-size: .75rem; }
+.workspace-question__session .workspace-progress { align-items: flex-start; flex: 1 1 120px; max-width: 200px; }
+.workspace-question__session .workspace-progress__row { display: grid; width: 100%; gap: 8px; font-size: .8125rem; color: var(--color-text-secondary); }
+.workspace-question__session progress { width: 100%; height: 6px; }
 .workspace-question {
   display: flex;
   flex-direction: column;
@@ -245,7 +276,7 @@ html[data-theme="dark"] .workspace-code-frame__bar {
 
 .workspace-code-frame__title {
   margin-left: 0.375rem;
-  font-weight: 700;
+  font-weight: 600;
   color: #ecfdf5;
 }
 
@@ -262,7 +293,7 @@ html[data-theme="dark"] .workspace-code-frame__bar {
 
 .workspace-code-lang {
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   color: #ddf3f0;
   background-color: rgba(13, 122, 111, 0.48);
   border: 1px solid rgba(43, 181, 160, 0.4);
@@ -294,7 +325,7 @@ html[data-theme="dark"] .workspace-code-frame .code-block {
 
 .workspace-constraints-box h3 {
   font-size: 0.8125rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-primary, #0A6E64);
   display: inline-flex;
   align-items: center;
@@ -350,7 +381,7 @@ html[data-theme="dark"] .workspace-code-frame .code-block {
 
 .workspace-question__footer a {
   color: var(--color-primary, #0A6E64);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .workspace-question__id {
@@ -396,7 +427,7 @@ html[data-theme="dark"] .workspace-code-frame .code-block {
 .answer-panel-heading h2 {
   margin-bottom: 0;
   font-size: 1.1875rem;
-  font-weight: 800;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -430,7 +461,7 @@ html[data-theme="dark"] .workspace-code-frame .code-block {
   color: var(--color-text-secondary);
   font-family: inherit;
   font-size: 0.8125rem;
-  font-weight: 700;
+  font-weight: 600;
   padding: 0.5rem 0.875rem;
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -491,7 +522,7 @@ html[data-theme="dark"] .workspace-code-frame .code-block {
   color: var(--color-text-secondary);
   font-family: inherit;
   font-size: 0.8125rem;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   transition:
     transform var(--dur-press, 120ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
@@ -568,7 +599,7 @@ html[data-theme="dark"] .workspace-code-frame .code-block {
   background-color: var(--color-primary-solid, #0B4E4A);
   color: var(--color-on-primary-solid, #FFFFFF);
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -589,7 +620,7 @@ html[data-theme="dark"] .argument-box__num {
   padding: 0.375rem 0.5rem;
   font-family: inherit;
   font-size: 0.9375rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text);
   background: transparent;
 }
@@ -643,7 +674,7 @@ html[data-theme="dark"] .argument-box__num {
   color: var(--color-primary, #0A6E64);
   font-family: inherit;
   font-size: 0.875rem;
-  font-weight: 700;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -682,7 +713,7 @@ html[data-theme="dark"] .argument-box__num {
 
 .workspace-counter {
   margin: 0;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--color-text);
 }
@@ -750,7 +781,7 @@ html[data-theme="dark"] .argument-box__num {
 
 .coding-box__lang {
   font-family: var(--font-mono);
-  text-transform: uppercase;
+  text-transform: none;
   font-size: 0.75rem;
   letter-spacing: 0.04em;
   background-color: var(--color-badge-bg, var(--color-subtle, #E6F4F1));
@@ -993,7 +1024,7 @@ html[data-theme="dark"] .coding-box__textarea[readonly] {
   gap: 8px;
   min-height: 44px;
   cursor: pointer;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-primary);
 }
 .workspace-hints-card .js-load-hint { margin: 4px 4px 4px 0; min-height: 44px; }

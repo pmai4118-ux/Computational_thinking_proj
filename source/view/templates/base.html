@@ -1,5 +1,6 @@
 {% from "partials/icons.html" import icon -%}
 {% from "partials/page_meta.html" import page_meta -%}
+{% from "partials/brand.html" import brand_symbol -%}
 {% set current_nav = nav_active | default("interview") -%}
 {% set is_public_auth_page = public_auth_page | default(false) -%}
 {% set has_account_session = account_authenticated | default(true) -%}
@@ -10,18 +11,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script src="/static/js/theme.js?v=20261128-ux2"></script>
   <title>{% block title %}Luyện phỏng vấn kỹ thuật Backend — interviewUS{% endblock %}</title>
+  <meta name="description" content="Luyện trả lời phỏng vấn kỹ thuật Backend bằng tiếng Việt. Xem phản hồi theo tiêu chí, bằng chứng từ bài làm và học liệu Java có nguồn.">
+  <meta name="theme-color" content="#0B4E4A">
+  <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg?v=20261130">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32.png?v=20261130">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-icon.png?v=20261130">
+  <link rel="manifest" href="/static/site.webmanifest?v=20261130">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400..700,0..1,-50..200" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/tokens.css?v=20261129-ui6">
-  <link rel="stylesheet" href="/static/css/components.css?v=20261129-account-navigation2">
-  <link rel="stylesheet" href="/static/css/stitch.css?v=20261129-ui1">
-  <link rel="stylesheet" href="/static/css/activity.css?v=20261128-ux2">
-  <link rel="stylesheet" href="/static/css/session_history.css?v=20261128-ux2">
+  <link rel="stylesheet" href="/static/css/tokens.css?v=20261130">
+  <link rel="stylesheet" href="/static/css/components.css?v=20261130">
+  <link rel="stylesheet" href="/static/css/stitch.css?v=20261130">
+  <link rel="stylesheet" href="/static/css/activity.css?v=20261130">
+  <link rel="stylesheet" href="/static/css/session_history.css?v=20261130">
   {% block extra_head %}{% endblock %}
-  <link rel="stylesheet" href="/static/css/design_system.css?v=20261129-header-accent2">
-  <link rel="stylesheet" href="/static/css/theme.css?v=20261129-ui6">
+  <link rel="stylesheet" href="/static/css/design_system.css?v=20261130">
+  <link rel="stylesheet" href="/static/css/theme.css?v=20261130">
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <a class="skip-link" href="#main-content">Chuyển tới nội dung chính</a>
@@ -35,7 +42,7 @@
         </button>{% endif %}
         <div class="site-brand">
           <a class="site-brand__link" href="/">
-            <span class="site-brand__mark" aria-hidden="true">iU</span>
+            {{ brand_symbol('site-brand__mark') }}
             <span class="site-brand__text-wrap">
               <span class="site-brand__text">interview<span class="site-brand__text-accent">US</span></span>
               <span class="site-brand__subtitle">Luyện phỏng vấn kỹ thuật</span>
@@ -223,7 +230,7 @@
         <div class="app-settings-row">
           <div class="app-settings-row__copy">
             <strong>Chế độ giao diện</strong>
-            <p class="muted">Chuyển nhanh giữa Sáng (#F7F5EF) và Tối (#131E1D).</p>
+            <p class="muted">Chọn giao diện phù hợp với không gian học của bạn.</p>
           </div>
           <div class="theme-switch" role="group" aria-label="Chọn giao diện sáng tối">
             <button type="button" class="theme-switch__button" data-theme-mode="light" aria-pressed="true">
@@ -289,7 +296,7 @@
       <footer class="site-footer">
         <div class="site-footer__inner">
           <div class="site-footer__brand">
-            <span class="material-symbols-outlined site-footer__brand-icon" aria-hidden="true">terminal</span>
+            {{ brand_symbol('site-footer__brand-icon', 24) }}
             <span>interviewUS</span>
             <span aria-hidden="true">•</span>
             <span>© 2026 Nền tảng tự luận kỹ thuật IT.</span>
@@ -325,5 +332,6 @@
   <script src="/static/js/notifications.js?v=20261129-account-navigation2" defer></script>
   {% endif %}
   {% block extra_scripts %}{% endblock %}
+  <script src="/static/js/ux.js?v=20261130" defer></script>
 </body>
 </html>

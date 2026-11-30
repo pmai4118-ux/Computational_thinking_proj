@@ -8,8 +8,8 @@
   const cards = [...grid.querySelectorAll('.qb-card')];
   const chips = [...document.querySelectorAll('.qb-chip')];
   const rail = $('qb-filter-scroll');
-  const marker = document.querySelector('.qb-filter-marker');
   const input = $('qb-search-input');
+  const difficulty = $('qb-difficulty');
   const modal = $('qb-modal');
   const content = $('qb-modal-details');
   const practiceButton = $('qb-modal-practice-btn');
@@ -37,24 +37,18 @@
     node.replaceChildren(parts);
   }
   cards.forEach(card => {
-    const title = card.querySelector('.qb-card__title');
-    formatPrompt(title, title.textContent);
+    card.querySelectorAll('.qb-card__title, .qb-card__excerpt').forEach(text => formatPrompt(text, text.textContent));
   });
   let category = 'all', selectedQuestion = null, returnFocus = null;
   let requestController = null, requestVersion = 0, practicePending = false;
-  const searchable = new Map(cards.map(card => [card, normalize(`${card.querySelector('.qb-card__title').textContent} ${card.querySelector('.qb-card__skills').textContent} ${card.dataset.id} ${labels[card.dataset.category] || ''}`)]));
-
-  function moveMarker() {
-    requestAnimationFrame(() => {
-      const active = chips.find(chip => chip.dataset.category === category) || chips[0];
-      marker.style.transform = `translateX(${active.offsetLeft}px) scaleX(${active.offsetWidth / 100})`;
-    });
-  }
+  const searchable = new Map(cards.map(card => [card, normalize(`${card.querySelector('.qb-card__question').textContent} ${card.querySelector('.qb-card__skills').textContent} ${card.dataset.id} ${labels[card.dataset.category] || ''}`)]));
   function filter({ syncUrl = true, animate = false } = {}) {
     const term = normalize(input.value.trim());
     let count = 0;
     cards.forEach(card => {
-      const visible = (category === 'all' || card.dataset.category === category) && (!term || searchable.get(card).includes(term));
+      const visible = (category === 'all' || card.dataset.category === category)
+        && (difficulty.value === 'all' || card.dataset.difficulty === difficulty.value)
+        && (!term || searchable.get(card).includes(term));
       const wasHidden = card.hidden;
       card.hidden = !visible;
       if (visible) count++;
@@ -69,25 +63,27 @@
     });
     rail.dataset.category = category;
     $('qb-count-display').textContent = `Hiển thị ${count}/${cards.length} câu hỏi`;
+    $('qb-results-heading').textContent = category === 'all' ? 'Tất cả câu hỏi' : labels[category];
     $('qb-empty').hidden = count > 0;
     if (syncUrl) {
       const url = new URL(location.href);
       if (category === 'all') url.searchParams.delete('category'); else url.searchParams.set('category', category);
       if (input.value.trim()) url.searchParams.set('q', input.value.trim()); else url.searchParams.delete('q');
+      if (difficulty.value === 'all') url.searchParams.delete('difficulty'); else url.searchParams.set('difficulty', difficulty.value);
       history.replaceState(null, '', url.pathname + url.search + url.hash);
     }
-    moveMarker();
   }
   function restoreFilters() {
     const params = new URLSearchParams(location.search);
     category = chips.some(chip => chip.dataset.category === params.get('category')) ? params.get('category') : 'all';
     input.value = params.get('q') || '';
+    difficulty.value = [...difficulty.options].some(option => option.value === params.get('difficulty')) ? params.get('difficulty') : 'all';
     filter({ syncUrl: false });
   }
   chips.forEach((chip, index) => {
     chip.addEventListener('click', () => { category = chip.dataset.category; filter({ animate: true }); });
     chip.addEventListener('keydown', event => {
-      const next = event.key === 'ArrowRight' ? (index + 1) % chips.length : event.key === 'ArrowLeft' ? (index + chips.length - 1) % chips.length : event.key === 'Home' ? 0 : event.key === 'End' ? chips.length - 1 : null;
+      const next = ['ArrowRight', 'ArrowDown'].includes(event.key) ? (index + 1) % chips.length : ['ArrowLeft', 'ArrowUp'].includes(event.key) ? (index + chips.length - 1) % chips.length : event.key === 'Home' ? 0 : event.key === 'End' ? chips.length - 1 : null;
       if (next === null) return;
       event.preventDefault();
       chips[next].focus();
@@ -96,44 +92,9 @@
     });
   });
   input.addEventListener('input', () => filter());
-  $('qb-reset-filters').addEventListener('click', () => { input.value = ''; category = 'all'; filter({ animate: true }); input.focus(); });
+  difficulty.addEventListener('change', () => filter({ animate: true }));
+  $('qb-reset-filters').addEventListener('click', () => { input.value = ''; category = 'all'; difficulty.value = 'all'; filter({ animate: true }); input.focus(); });
   window.addEventListener('popstate', restoreFilters);
-  window.addEventListener('resize', moveMarker);
-  document.fonts?.ready.then(moveMarker);
-
-  // Mouse drag supplements the native touch scrollbar and keyboard controls.
-  let drag = null, suppressClick = false;
-  rail.addEventListener('pointerdown', event => {
-    if (event.pointerType !== 'mouse' || event.button !== 0 || rail.scrollWidth <= rail.clientWidth) return;
-    suppressClick = false;
-    drag = { id: event.pointerId, x: event.clientX, scroll: rail.scrollLeft, moved: false };
-  });
-  rail.addEventListener('pointermove', event => {
-    if (!drag || event.pointerId !== drag.id) return;
-    const distance = event.clientX - drag.x;
-    if (!drag.moved && Math.abs(distance) < 6) return;
-    drag.moved = true;
-    rail.setPointerCapture(event.pointerId);
-    rail.classList.add('is-dragging');
-    rail.scrollLeft = drag.scroll - distance;
-    event.preventDefault();
-  });
-  const endDrag = event => {
-    if (!drag || event.pointerId !== drag.id) return;
-    suppressClick = drag.moved;
-    if (rail.hasPointerCapture(event.pointerId)) rail.releasePointerCapture(event.pointerId);
-    rail.classList.remove('is-dragging');
-    drag = null;
-  };
-  rail.addEventListener('pointerup', endDrag);
-  rail.addEventListener('pointercancel', endDrag);
-  rail.addEventListener('pointerleave', event => { if (drag && !drag.moved) endDrag(event); });
-  rail.addEventListener('click', event => {
-    if (!suppressClick) return;
-    suppressClick = false;
-    event.preventDefault();
-    event.stopPropagation();
-  }, true);
 
   async function json(url, options = {}) {
     const response = await fetch(url, options);

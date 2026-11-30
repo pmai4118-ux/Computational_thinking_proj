@@ -150,7 +150,7 @@
   background: var(--color-primary-solid);
   border-color: var(--color-primary-solid);
   color: var(--color-on-primary-solid);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 @media (hover: hover) and (pointer: fine) {
