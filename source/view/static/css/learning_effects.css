@@ -50,7 +50,7 @@
   border-radius: 12px;
   background: transparent;
   color: var(--color-text-secondary);
-  font: 600 .9375rem/1.3 var(--font-sans);
+  font: 600 var(--font-size-sm)/1.3 var(--font-sans);
   cursor: pointer;
   transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
 }
@@ -60,7 +60,7 @@
   color: var(--color-primary);
   box-shadow: 0 3px 12px rgba(10, 110, 100, .1);
 }
-.roadmap-language-switch__check { font-size: 17px; opacity: 0; }
+.roadmap-language-switch__check { font-size: var(--font-size-base); opacity: 0; }
 [aria-pressed="true"] > .roadmap-language-switch__check { opacity: 1; }
 .roadmap-language-switch img { object-fit: contain; }
 .roadmap-plan-entry__actions { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }

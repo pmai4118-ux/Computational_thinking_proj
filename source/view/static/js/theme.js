@@ -4,7 +4,6 @@
   const root = document.documentElement;
   const THEME_KEY = 'interviewus.theme';
   const LEGACY_THEME_KEY = 'interviewus.home-theme';
-  const SIDEBAR_KEY = 'interviewus.sidebar';
   const valid = value => value === 'light' || value === 'dark';
 
   let theme = 'light';
@@ -35,58 +34,42 @@
       button.addEventListener('click', () => apply(button.dataset.themeMode, true));
     });
 
-    const shell = document.getElementById('app-shell');
-    const sidebar = document.getElementById('app-sidebar');
-    const toggle = document.getElementById('app-sidebar-toggle');
-    const collapseBtn = document.getElementById('app-sidebar-collapse');
-    const closeBtn = document.getElementById('app-sidebar-close');
-    const backdrop = document.getElementById('app-sidebar-backdrop');
-
-    let syncCollapse = () => {};
-    if (shell && collapseBtn) {
-      syncCollapse = (collapsed) => {
-        shell.classList.toggle('is-collapsed', collapsed);
-        collapseBtn.setAttribute('aria-expanded', String(!collapsed));
-        collapseBtn.title = collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên';
-        collapseBtn.setAttribute('aria-label', collapseBtn.title);
-        const icon = collapseBtn.querySelector('.material-symbols-outlined');
-        if (icon) icon.textContent = collapsed ? 'dock_to_right' : 'dock_to_left';
-      };
-      try {
-        syncCollapse(localStorage.getItem(SIDEBAR_KEY) === 'collapsed');
-      } catch {
-        syncCollapse(false);
+    const header = document.querySelector('.site-header');
+    const nav = document.getElementById('app-navigation');
+    const alignNavigation = () => {
+      if (header) root.style.setProperty('--app-header-height', `${header.getBoundingClientRect().height}px`);
+      const active = nav?.querySelector('[aria-current="page"]');
+      if (nav && active) {
+        const current = active.getBoundingClientRect();
+        const viewport = nav.getBoundingClientRect();
+        if (current.left < viewport.left) nav.scrollLeft -= viewport.left - current.left;
+        else if (current.right > viewport.right) nav.scrollLeft += current.right - viewport.right;
       }
-      collapseBtn.addEventListener('click', () => {
-        const collapsed = !shell.classList.contains('is-collapsed');
-        syncCollapse(collapsed);
-        try {
-          localStorage.setItem(SIDEBAR_KEY, collapsed ? 'collapsed' : 'expanded');
-        } catch { /* Optional preference. */ }
-      });
-    }
+    };
+    alignNavigation();
+    document.fonts?.ready.then(alignNavigation);
+    if (header && typeof ResizeObserver === 'function') new ResizeObserver(alignNavigation).observe(header);
+    else window.addEventListener('resize', alignNavigation);
 
-    if (sidebar && toggle) {
-      const setOpen = (open, restoreFocus = false) => {
-        sidebar.classList.toggle('is-open', open);
-        toggle.setAttribute('aria-expanded', String(open));
-        if (backdrop) backdrop.hidden = !open;
-        if (!open && restoreFocus) toggle.focus();
-      };
-      toggle.addEventListener('click', () => setOpen(!sidebar.classList.contains('is-open')));
-      closeBtn?.addEventListener('click', () => setOpen(false, true));
-      backdrop?.addEventListener('click', () => setOpen(false, false));
-      document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && sidebar.classList.contains('is-open')) {
-          setOpen(false, true);
-        }
-      });
-    }
-
-    const settingsBtn = document.getElementById('app-sidebar-settings');
+    const settingsBtn = document.getElementById('open-app-settings');
     const settingsDialog = document.getElementById('app-settings-dialog');
     const resetBtn = document.getElementById('app-reset-preferences');
     const resetStatus = document.getElementById('app-reset-status');
+    const accountMenu = document.querySelector('.account-menu');
+    const accountToggle = accountMenu?.querySelector('summary');
+    document.addEventListener('pointerdown', event => {
+      if (accountMenu?.open && !accountMenu.contains(event.target) && !settingsDialog?.open) accountMenu.open = false;
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && accountMenu?.open && !settingsDialog?.open) {
+        accountMenu.open = false;
+        accountToggle?.focus();
+      }
+    });
+    settingsDialog?.addEventListener('close', () => {
+      if (accountMenu) accountMenu.open = false;
+      accountToggle?.focus();
+    });
 
     if (settingsBtn && settingsDialog) {
       settingsBtn.addEventListener('click', () => {
@@ -110,12 +93,10 @@
         try {
           localStorage.removeItem(THEME_KEY);
           localStorage.removeItem(LEGACY_THEME_KEY);
-          localStorage.removeItem(SIDEBAR_KEY);
         } catch { /* Storage may be unavailable; still reset current view. */ }
         apply('light', false);
-        syncCollapse(false);
         if (resetStatus) {
-          resetStatus.textContent = 'Đã đặt lại giao diện sáng và thanh bên mặc định. Các phiên luyện tập trên máy chủ vẫn được giữ nguyên.';
+          resetStatus.textContent = 'Đã đặt lại giao diện sáng. Các phiên luyện tập vẫn được giữ nguyên.';
           resetStatus.hidden = false;
         }
       });

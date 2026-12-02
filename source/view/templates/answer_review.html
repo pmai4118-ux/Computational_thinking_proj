@@ -3,13 +3,13 @@
 
 {% block title %}Kết quả câu trả lời — interviewUS{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="/static/css/results.css?v=20261130">
-<link rel="stylesheet" href="/static/css/features.css?v=20261130">
+<link rel="stylesheet" href="/static/css/results.css?v=20261202-assessment-colors">
+<link rel="stylesheet" href="/static/css/features.css?v=20261202-topnav">
 {% endblock %}
 
 {% block content %}
 <div class="results-stage">
-  <section class="results-page" data-answer-review
+  <section class="results-page" data-unified-feedback="true" data-answer-review
            data-session-id="{{ session.session_id }}"
            data-evaluation-timing="{{ session.evaluation_timing }}"
            data-answer-id="{{ answer_id or '' }}"
@@ -62,94 +62,52 @@
         <pre id="review-question-code" class="code-block" hidden></pre>
       </section>
 
-      <!-- Navigation Tabs (Two Views of the Same Saved Answer Revision) -->
-      <div class="review-tablist" role="tablist" aria-label="Chế độ xem kết quả câu trả lời">
-        <button type="button"
-                class="review-tab"
-                id="review-tab-overview"
-                role="tab"
-                aria-selected="true"
-                aria-controls="tab-panel-overview">
-          <span class="material-symbols-outlined" aria-hidden="true">analytics</span>
-          <span>Tổng quan kết quả &amp; Rubric</span>
-          <span class="review-tab__pill" id="tab-criteria-count">0 tiêu chí</span>
-        </button>
-        <button type="button"
-                class="review-tab"
-                id="review-tab-detail"
-                role="tab"
-                aria-selected="false"
-                aria-controls="tab-panel-detail">
-          <span class="material-symbols-outlined" aria-hidden="true">article</span>
-          <span>Bài trả lời đã lưu &amp; Nhận xét chi tiết</span>
-          <span class="review-tab__pill" id="tab-quotes-count">0 đoạn trích</span>
-        </button>
-      </div>
-
-      <!-- TAB 1: TỔNG QUAN KẾT QUẢ & RUBRIC -->
-      <div id="tab-panel-overview" class="review-tabpanel" role="tabpanel" aria-labelledby="review-tab-overview">
+      <div id="tab-panel-overview" class="review-tabpanel">
         <div class="review-top-grid">
-          <!-- Left Column: Overall Score & Assessor Callout -->
-          <div class="review-glass-card" aria-label="Tổng điểm câu trả lời">
-            <div class="stack">
-              <div class="review-card-head">
-                <h2 class="review-card-head__title">
-                  <span class="material-symbols-outlined review-card-head__icon" aria-hidden="true">analytics</span>
-                  <span>Điểm &amp; Đánh giá chung</span>
-                </h2>
-                <p id="evaluation-state" class="badge review-state-badge"></p>
-              </div>
-
-              <div class="score-overview-grid">
-                <div class="score-donut-box">
-                  <div class="score-donut-wrap">
-                    <svg class="score-donut-svg" viewBox="0 0 36 36" aria-hidden="true">
-                      <path class="score-donut-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3.5"></path>
-                      <path id="score-donut-arc" class="score-donut-arc" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-dasharray="0, 100" stroke-linecap="round" stroke-width="3.5"></path>
-                    </svg>
-                    <div class="score-donut-center">
-                      <strong id="evaluation-total" class="score-donut-value"></strong>
-                      <span class="score-donut-label">Điểm câu</span>
-                    </div>
-                  </div>
-                  <span id="score-percent-label" class="score-percent-note"></span>
-                </div>
-
-                <div id="score-bars-list" class="score-bars-list" aria-label="Tỷ lệ theo từng tiêu chí"></div>
-              </div>
+          <section class="review-glass-card review-score-card" aria-labelledby="review-score-heading">
+            <div class="review-card-head">
+              <h2 id="review-score-heading" class="review-card-head__title">
+                <span class="material-symbols-outlined review-card-head__icon" aria-hidden="true">analytics</span>
+                <span>Điểm và đánh giá chung</span>
+              </h2>
+              <p id="evaluation-state" class="badge review-state-badge"></p>
             </div>
-
+            <p class="review-score-summary"><strong id="evaluation-total"></strong><span>Điểm câu trả lời</span></p>
             <div class="assessor-callout">
-              <div class="assessor-callout__icon" aria-hidden="true">
-                <span class="material-symbols-outlined">format_quote</span>
-              </div>
               <div class="assessor-callout__body">
-                <strong class="assessor-callout__label">Us-Bot Assessor:</strong>
+                <strong class="assessor-callout__label">Tóm tắt kết quả</strong>
                 <span id="assessor-summary-text">Nhận xét tổng hợp từ kết quả rubric đang tải.</span>
               </div>
             </div>
-          </div>
-
-          <!-- Right Column: Rubric Criterion Cards -->
-          <section class="review-glass-card review-criteria-card" aria-labelledby="criteria-heading">
-            <div class="review-card-head">
-              <h2 id="criteria-heading" class="review-card-head__title">
-                <span class="material-symbols-outlined review-card-head__icon" aria-hidden="true">checklist</span>
-                <span>Tiêu chí Rubric đánh giá</span>
-              </h2>
-              <span class="badge" id="criteria-count-pill">0 tiêu chí</span>
+          </section>
+          <section class="review-glass-card review-findings review-strength-card" aria-labelledby="review-strengths-heading">
+            <div class="finding-group finding-group--strength">
+              <h2 id="review-strengths-heading">Điểm mạnh có căn cứ</h2>
+              <ul id="review-strengths" class="finding-list"></ul>
             </div>
-            <div id="criteria-list" class="criterion-list"></div>
           </section>
         </div>
 
-        <!-- Bottom Full-Width Criterion Evidence Panel -->
+        <div class="review-correction-workspace">
+          <aside class="review-correction-list" aria-labelledby="improvements-heading">
+            <h2 id="improvements-heading">Điểm cần khắc phục</h2>
+            <p class="review-selection-hint">Chọn tiêu chí để xem điểm, trạng thái và căn cứ tương ứng.</p>
+            <section class="review-criteria-card" aria-labelledby="criteria-heading">
+              <div class="review-card-head">
+                <h3 id="criteria-heading" class="review-card-head__title">Tiêu chí rubric</h3>
+                <span class="badge" id="criteria-count-pill">0 tiêu chí</span>
+              </div>
+              <div id="criteria-list" class="criterion-list"></div>
+            </section>
+          </aside>
+
+        <!-- Evidence for the selected correction -->
         <section class="evidence-panel" aria-labelledby="evidence-heading">
           <div class="review-card-head">
             <div>
-              <h2 id="evidence-heading" class="review-card-head__title">
+              <h2 id="evidence-heading" class="review-card-head__title" tabindex="-1">
                 <span class="material-symbols-outlined review-card-head__icon" aria-hidden="true">verified</span>
-                <span id="evidence-panel-title">Căn cứ trong bài làm</span>
+                <span id="evidence-panel-title">Nhận xét và căn cứ đánh giá</span>
               </h2>
               <p class="form-hint review-card-head__sub" id="evidence-panel-subtitle"></p>
             </div>
@@ -159,28 +117,29 @@
             </div>
           </div>
 
+          <div id="criterion-selection-context" class="stack" aria-live="polite"></div>
           <div class="evidence-explanation-card">
-            <strong class="evidence-explanation-card__eyebrow">
-              Đánh giá tiêu chí &amp; Nhận định đối chiếu
-            </strong>
+            <h3 class="evidence-explanation-card__eyebrow">Nhận định theo tiêu chí</h3>
             <p id="selected-criterion-explanation"></p>
           </div>
 
           <div id="evidence-detail" class="evidence-detail" aria-live="polite"></div>
         </section>
+        </div>
       </div>
 
-      <!-- TAB 2: BÀI TRẢ LỜI ĐÃ LƯU & NHẬN XÉT CHI TIẾT -->
-      <div id="tab-panel-detail" class="review-tabpanel" role="tabpanel" aria-labelledby="review-tab-detail" hidden>
+      <details id="saved-answer-disclosure" class="review-answer-disclosure">
+        <summary><span>Bài đã nộp</span><span class="review-answer-disclosure__hint">Mở bài làm và đối chiếu trích dẫn</span></summary>
+      <div id="tab-panel-detail" class="review-tabpanel">
         <div class="review-glass-card review-detail-card">
           <div class="review-card-head">
             <div>
               <h2 class="review-card-head__title">
                 <span class="material-symbols-outlined review-card-head__icon" aria-hidden="true">article</span>
-                <span>Bài trả lời đã lưu (Trích xuất &amp; Đối chiếu theo tiêu chí)</span>
+                <span>Nội dung bài đã nộp</span>
               </h2>
               <p class="form-hint review-card-head__sub">
-                Nhấp hoặc dùng bàn phím chọn từng đoạn tô màu để cập nhật khung nhận xét chi tiết bên dưới.
+                Chọn đoạn được đánh dấu để xem căn cứ. Màu thể hiện trạng thái tiêu chí, không phải kết luận đúng/sai cho toàn bộ đoạn văn. Phần không tô màu chưa được gắn trích dẫn.
               </p>
             </div>
             <div class="action-row review-head-badges">
@@ -190,34 +149,25 @@
             </div>
           </div>
 
+          <div class="review-evidence-workspace">
           <!-- Full Saved Answer Text -->
           <div class="detail-answer-shell">
             <div class="detail-answer-shell__head">
               <strong class="detail-answer-shell__title">Toàn văn bài trả lời đã lưu</strong>
               <span class="detail-answer-meta" id="detail-answer-meta">0 từ</span>
             </div>
-            <pre id="answer-source" class="answer-source"></pre>
+            <div id="answer-source" class="answer-source answer-document" aria-label="Bài đã nộp, có thể chọn các đoạn trích"></div>
           </div>
 
-          <!-- Dynamic Detail Feedback Panel -->
-          <div class="detail-feedback-panel" id="detail-feedback-panel">
-            <div class="detail-feedback-panel__accent" id="detail-panel-accent" aria-hidden="true"></div>
-            <div class="review-card-head">
-              <div>
-                <h3 class="detail-feedback-panel__title">Chi tiết nhận xét theo đoạn trích / tiêu chí đang chọn</h3>
-                <p class="form-hint review-card-head__sub" id="detail-panel-subtitle"></p>
-              </div>
-              <span class="badge" id="detail-panel-badge"></span>
-            </div>
-            <div id="detail-panel-body" class="stack detail-feedback-panel__body"></div>
           </div>
 
           <!-- Utility Action Bar -->
           <div class="detail-utility-bar">
             <span class="form-hint">
-              Mẹo tương tác: Chọn bất kỳ đoạn tô màu nào trong bài làm để đối chiếu đúng tiêu chí và gợi ý khắc phục.
+              Chọn đoạn được đánh dấu để cập nhật nhận xét và căn cứ đánh giá phía trên.
             </span>
             <div class="detail-utility-actions">
+              <a class="btn btn--secondary" href="#evidence-heading">Xem nhận xét đang chọn</a>
               <button type="button" class="btn btn--ghost" id="jump-primary-unmet-btn" hidden>
                 <span class="material-symbols-outlined" aria-hidden="true">error_outline</span>
                 <span>Xem lỗi chính</span>
@@ -230,6 +180,7 @@
           </div>
         </div>
       </div>
+      </details>
 
       <!-- Adaptive Follow-up Probe & Decision Replay Actions -->
       <section id="adaptive-probe-section" class="review-glass-card probe-panel review-probe-card" aria-labelledby="probe-heading" hidden>
@@ -290,4 +241,4 @@
 </div>
 {% endblock %}
 
-{% block extra_scripts %}<script src="/static/js/evidence.js?v=20261128-ux2" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="/static/js/evidence.js?v=20261202-assessment-colors" defer></script>{% endblock %}

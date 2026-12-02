@@ -3,7 +3,7 @@
 
 {% block title %}Tổng quan luyện tập — interviewUS{% endblock %}
 {% block extra_head %}
-  <link rel="stylesheet" href="/static/css/dashboard.css?v=20261130">
+  <link rel="stylesheet" href="/static/css/dashboard.css?v=20261202-open-header">
 {% endblock %}
 
 {% block content %}
@@ -17,7 +17,7 @@
 
 <div class="dashboard-page" data-dashboard-root>
   <!-- 1. Top Welcome & Quick Action Header -->
-  <section class="card dash-hero app-page-header" aria-labelledby="dashboard-heading">
+  <section class="dash-hero app-page-header" aria-labelledby="dashboard-heading">
     <div class="dash-hero__copy app-page-header__copy">
       <h1 id="dashboard-heading" class="dash-hero__title">
         Tổng quan luyện tập
@@ -78,7 +78,7 @@
 
       <div class="dash-kpi-card__foot">
         <span class="dash-kpi-card__meta" data-dash-q-split>
-          Tự luận: {{ k.essay_answered_count }} · Viết mã: {{ k.code_answered_count }}
+          {{ k.unique_questions_solved }} câu đã trả lời
         </span>
         <span class="dash-kpi-pill" data-dash-q-week>
           +{{ k.answered_last_7_days }} tuần này
@@ -89,7 +89,7 @@
     <!-- KPI Card 2: Average normalized accuracy -->
     <article class="card dash-kpi-card" aria-labelledby="kpi-rubric-title">
       <div class="dash-kpi-card__top">
-        <h2 id="kpi-rubric-title" class="dash-kpi-card__label">Độ chính xác trung bình</h2>
+        <h2 id="kpi-rubric-title" class="dash-kpi-card__label">Điểm rubric trung bình</h2>
         <span class="dash-kpi-card__icon dash-kpi-card__icon--accent" aria-hidden="true">
           <span class="material-symbols-outlined">grade</span>
         </span>
@@ -253,7 +253,7 @@
   <section class="card dash-week-card" aria-labelledby="week-streak-heading">
     <div class="dash-week-head">
       <div>
-        <h2 id="week-streak-heading">Streak tuần này</h2>
+        <h2 id="week-streak-heading">Nhịp luyện tập tuần này</h2>
         <p class="dash-week-range" data-dash-week-range>{{ week_days[0].date[8:10] }}/{{ week_days[0].date[5:7] }} – {{ week_days[-1].date[8:10] }}/{{ week_days[-1].date[5:7] }}</p>
       </div>
       <span class="material-symbols-outlined dash-week-flame" aria-hidden="true">local_fire_department</span>
@@ -372,5 +372,5 @@
 {% endblock %}
 
 {% block extra_scripts %}
-  <script src="/static/js/dashboard.js?v=20261129-weekly1" defer></script>
+  <script src="/static/js/dashboard.js?v=20261202-readable3" defer></script>
 {% endblock %}

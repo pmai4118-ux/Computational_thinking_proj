@@ -396,7 +396,10 @@ test("Evidence: handles Unicode emoji offsets, overlapping quotes, XSS literal t
           score: 2,
           max_score: 2,
           explanation: "Đạt tiêu chí 1.",
-          evidence: [{ quote: q1, start_offset: q1Start, end_offset: q1End }],
+          evidence: [
+            { quote: q1, start_offset: q1Start, end_offset: q1End },
+            { quote: q1, start_offset: q1Start, end_offset: q1End },
+          ],
         },
         {
           criterion_id: "c2",
@@ -455,6 +458,21 @@ test("Evidence: handles Unicode emoji offsets, overlapping quotes, XSS literal t
   assert.equal(el("#tab-panel-overview").hidden, true);
   assert.equal(el("#tab-panel-detail").hidden, false);
   assert.equal(evalCalls, 0);
+
+  // Keyboard activation must keep the original mark node and its focus. Choosing
+  // a second criterion on the overlap must not jump back to the first on reactivation.
+  marks[1].focus();
+  marks[1].dispatch("keydown", { key: "Enter" });
+  assert.equal(el("#answer-source").querySelectorAll("mark")[1], marks[1]);
+  assert.equal(marks[1].focused, true);
+  const overlapButtons = el("#detail-panel-body").querySelectorAll("button");
+  assert.equal(overlapButtons.length, 2, "Duplicate evidence must not duplicate criterion options");
+  overlapButtons[1].click();
+  marks[1].click();
+  assert.match(el("#detail-panel-subtitle").textContent, /Tiêu chí 2/);
+  assert.equal(el("#answer-source").querySelectorAll("mark")[1], marks[1]);
+  assert.match(textFromTree(el("#evidence-detail")), /Đoạn trích chưa khớp bài gốc/);
+  assert.equal(textFromTree(el("#answer-source")), answerText);
 
   // Copy button copies exact server answer_text
   el("#copy-answer-btn").click();

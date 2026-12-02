@@ -3,9 +3,9 @@
 
 {% block title %}Tổng kết phiên — interviewUS{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="/static/css/results.css?v=20261130">
-<link rel="stylesheet" href="/static/css/summary.css?v=20261130">
-<link rel="stylesheet" href="/static/css/features.css?v=20261130">
+<link rel="stylesheet" href="/static/css/results.css?v=20261202-reader">
+<link rel="stylesheet" href="/static/css/summary.css?v=20261202-topnav">
+<link rel="stylesheet" href="/static/css/features.css?v=20261202-topnav">
 {% endblock %}
 
 {% block content %}
@@ -39,19 +39,14 @@
       </p>
     </div>
     <div class="summary-hero__actions">
-      <a class="btn btn--secondary" href="/">
+      <a class="btn btn--secondary" href="/history">
         <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-        <span>Về trang bắt đầu</span>
+        <span>Về lịch sử phiên</span>
       </a>
       {% if session.state == "in_progress" %}
       <a class="btn btn--primary" href="/sessions/{{ session.session_id }}">
         <span>Tiếp tục phiên</span>
         <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
-      </a>
-      {% else %}
-      <a class="btn btn--primary" href="/setup">
-        <span class="material-symbols-outlined" aria-hidden="true">replay</span>
-        <span>Bắt đầu phiên mới</span>
       </a>
       {% endif %}
     </div>
@@ -103,6 +98,21 @@
       </div>
     </section>
 
+    <section id="summary-findings" class="summary-findings" aria-label="Điểm mạnh và điểm cần cải thiện của phiên" hidden>
+      <div class="finding-group finding-group--strength">
+        <h2>Điểm mạnh có căn cứ</h2>
+        <div id="summary-strengths"></div>
+      </div>
+      <div class="finding-group finding-group--improvement">
+        <h2>Điểm cần cải thiện</h2>
+        <div id="summary-improvements"></div>
+      </div>
+      <div id="summary-unresolved-section" class="finding-group finding-group--unresolved" hidden>
+        <h2>Chưa đủ căn cứ để kết luận</h2>
+        <div id="summary-unresolved"></div>
+      </div>
+    </section>
+
     <section id="summary-replay-banner" class="replay-callout" aria-labelledby="summary-replay-heading" hidden>
       <div class="replay-callout__body">
         <span class="badge badge--met replay-callout__badge">
@@ -133,11 +143,11 @@
     <section class="summary-section" aria-labelledby="gaps-heading">
       <div class="summary-section-head">
         <div class="summary-section-title">
-          <h2 id="gaps-heading">Điểm cần luyện tiếp</h2>
+          <h2 id="gaps-heading">Ôn tập tiếp theo</h2>
         </div>
       </div>
       <ul id="gaps-list" class="gap-list"></ul>
-      <p id="gaps-empty" class="empty-state summary-empty-card" hidden>Chưa có điểm thiếu nào được xác nhận trong dữ liệu phiên.</p>
+      <p id="gaps-empty" class="empty-state summary-empty-card" hidden>Chưa có hướng dẫn ôn tập phù hợp trong dữ liệu phiên hiện có.</p>
     </section>
   </div>
 
@@ -175,4 +185,4 @@
 </section>
 {% endblock %}
 
-{% block extra_scripts %}<script src="/static/js/summary.js?v=20261128-ux2" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="/static/js/summary.js?v=20261202-reader" defer></script>{% endblock %}

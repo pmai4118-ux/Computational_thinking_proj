@@ -147,58 +147,25 @@ html[data-theme="dark"] .site-header__inner {
   box-shadow: none;
 }
 
-html[data-theme="dark"] .app-sidebar,
-html[data-theme="dark"] .app-sidebar__foot {
-  background-color: var(--color-surface);
-  border-color: var(--color-border);
-}
-
-html[data-theme="dark"] .app-sidebar__link.is-active {
-  background: #173835;
-  border-color: rgba(56, 199, 178, 0.55);
-  color: #F1F5F4;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24);
-}
-
-html[data-theme="dark"] .app-sidebar__link.is-active .app-sidebar__icon {
-  color: #38C7B2;
-}
-
 html[data-theme="dark"] .session-owner-pill.is-active {
   background: #173835;
   border-color: rgba(56, 199, 178, 0.55);
 }
 
 /* Authoritative dark-mode rule for brand-filled controls (7.62:1 white on #0E5E57). */
-html[data-theme="dark"] :is(.site-nav__link--active, .btn--primary, .app-sidebar__cta, .session-owner-pill__avatar, .hub-step-badge) {
+html[data-theme="dark"] :is(.btn--primary, .session-owner-pill__avatar, .hub-step-badge) {
   background: var(--color-primary-solid);
   border: 1px solid rgba(56, 199, 178, 0.42);
   color: var(--color-on-primary-solid);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  html[data-theme="dark"] :is(.site-nav__link--active, .btn--primary, .app-sidebar__cta):hover:not(:disabled) {
+  html[data-theme="dark"] .btn--primary:hover:not(:disabled) {
     background: var(--color-primary-solid-hover);
     color: var(--color-on-primary-solid);
   }
 
-  html[data-theme="dark"] .app-sidebar__link:hover,
-  html[data-theme="dark"] .app-sidebar__foot-btn:hover {
-    background-color: #223836;
-    border-color: rgba(56, 199, 178, 0.35);
-    color: #F1F5F4;
-  }
 
-  html[data-theme="dark"] .app-sidebar__link:hover .app-sidebar__icon,
-  html[data-theme="dark"] .app-sidebar__foot-btn:hover .material-symbols-outlined {
-    color: #38C7B2;
-  }
-
-  html[data-theme="dark"] .app-sidebar__icon-btn:hover {
-    background-color: #253836;
-    border-color: #38C7B2;
-    color: #38C7B2;
-  }
 }
 
 html[data-theme="dark"] .coverage-count {
@@ -230,7 +197,7 @@ html[data-theme="dark"] .coverage-count {
   border-radius: 9999px;
   background: transparent;
   color: var(--color-text-secondary);
-  font: 600 0.75rem var(--font-sans);
+  font: 600 var(--font-size-sm) var(--font-sans);
   cursor: pointer;
   transition:
     background-color var(--dur-ui) ease,

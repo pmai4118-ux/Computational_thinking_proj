@@ -4,11 +4,59 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 TEMPLATES_DIR = ROOT_DIR / "source" / "view" / "templates"
 STATIC_CSS_DIR = ROOT_DIR / "source" / "view" / "static" / "css"
+
+
+@pytest.mark.parametrize(("nav", "href"), [
+    ("dashboard", "/dashboard"), ("interview", "/interview"),
+    ("question_bank", "/question-bank"), ("replays", "/replays"),
+    ("learning_path", "/learning-path"), ("jd", "/jd"),
+    ("profile", "/profile"),
+])
+def test_top_navigation_keeps_destinations_and_marks_current_page(nav: str, href: str) -> None:
+    env = Environment(loader=FileSystemLoader(str(TEMPLATES_DIR)), autoescape=True)
+    rendered = env.get_template("base.html").render(account_authenticated=True, nav_active=nav)
+    navigation = rendered.split('id="app-navigation">', 1)[1].split("</nav>", 1)[0]
+    assert navigation.count("<a ") == 7
+    assert navigation.count('aria-current="page"') == 1
+    assert f'href="{href}" aria-current="page"' in navigation
+    assert 'id="open-app-settings"' not in navigation
+    assert 'href="/"' not in navigation
+    assert 'href="/history"' not in navigation
+    assert 'id="open-app-settings"' in rendered
+    assert 'id="app-settings-dialog"' in rendered
+    assert 'id="app-sidebar"' not in rendered
+    assert 'id="app-sidebar-toggle"' not in rendered
+
+
+def test_public_navigation_and_auth_pages_keep_their_access_boundaries() -> None:
+    env = Environment(loader=FileSystemLoader(str(TEMPLATES_DIR)), autoescape=True)
+    public = env.get_template("base.html").render(account_authenticated=False, nav_active="home")
+    navigation = public.split('id="app-navigation">', 1)[1].split("</nav>", 1)[0]
+    assert navigation.count("<a ") == 1
+    assert 'href="/question-bank"' in navigation
+    assert 'href="/dashboard"' not in navigation
+    assert 'id="app-settings-dialog"' not in public
+    auth = env.get_template("base.html").render(account_authenticated=False, public_auth_page=True)
+    assert 'id="app-navigation"' not in auth
+    assert 'class="site-header"' not in auth
+
+
+@pytest.mark.parametrize("nav", ["home", "history"])
+def test_removed_tabs_remain_reachable_through_logo_and_account_menu(nav: str) -> None:
+    env = Environment(loader=FileSystemLoader(str(TEMPLATES_DIR)), autoescape=True)
+    rendered = env.get_template("base.html").render(account_authenticated=True, nav_active=nav)
+    assert 'aria-label="interviewUS — Trang chủ" href="/"' in rendered
+    menu = rendered.split('<details class="account-menu">', 1)[1].split('</details>', 1)[0]
+    assert '<summary class="session-owner-pill' in menu
+    assert 'href="/history"' in menu
+    assert 'id="open-app-settings"' in menu
 
 
 def test_u01_base_template_renders_semantic_vietnamese_landmarks_skip_link_and_demo_badge() -> None:

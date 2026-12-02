@@ -34,7 +34,7 @@ class Node {
 function findDetails(root) {
   const result = [];
   for (const child of (root && root.children) || []) {
-    if (child.tag === "details") result.push(child);
+    if (child.tag === "details" && child.className === "outcome-saved-answer") result.push(child);
     result.push(...findDetails(child));
   }
   return result;

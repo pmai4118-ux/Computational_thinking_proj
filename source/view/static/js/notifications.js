@@ -50,7 +50,6 @@
       if (!data || !data.display_name) return;
       const name = String(data.display_name).trim();
       const initial = String(data.initial || name.slice(0, 1)).toUpperCase();
-      ownerPill.setAttribute("href", "/auth/account");
       ownerPill.setAttribute("title", `Tài khoản: ${name}`);
       ownerPill.setAttribute("aria-label", `Tài khoản: ${name}`);
       ownerAvatar.textContent = initial;

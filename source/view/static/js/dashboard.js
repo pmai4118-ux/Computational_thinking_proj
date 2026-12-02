@@ -110,7 +110,7 @@
     if (qBar) qBar.style.width = `${qPct.toFixed(1)}%`;
     if (qBarWrap) qBarWrap.setAttribute("aria-valuenow", String(Math.round(qPct)));
     if (qSplit) {
-      qSplit.textContent = `Tự luận: ${kpis.essay_answered_count} · Viết mã: ${kpis.code_answered_count}`;
+      qSplit.textContent = `${kpis.unique_questions_solved} câu đã trả lời`;
     }
     if (qWeek) qWeek.textContent = `+${kpis.answered_last_7_days} tuần này`;
 
@@ -243,7 +243,9 @@
       if (firstDayOfWeek && firstDayOfWeek.date) {
         const monthNum = Number(firstDayOfWeek.date.slice(5, 7)) - 1;
         if (monthNum !== prevMonth && col - lastLabeledCol >= (is90d ? 2 : 3)) {
-          cell.textContent = MONTHS_SHORT_VI[monthNum] || "";
+          cell.textContent = `T${monthNum + 1}`;
+          cell.title = MONTHS_SHORT_VI[monthNum] || "";
+          cell.setAttribute("aria-label", cell.title);
           lastLabeledCol = col;
         }
         prevMonth = monthNum;

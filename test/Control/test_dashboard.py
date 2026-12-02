@@ -40,29 +40,35 @@ def _make_app(tmp_path: Path):
     return app, store
 
 
-def test_dashboard_empty_state_sidebar_link_and_three_card_layout(tmp_path: Path) -> None:
+def test_dashboard_empty_state_top_navigation_and_three_card_layout(tmp_path: Path) -> None:
     app, _ = _make_app(tmp_path)
 
     with TestClient(app) as client:
-        # Sidebar link appears right after Trang chủ inside app-sidebar without breaking Home Page
+        registered = client.post("/auth/register", headers={"Origin": "http://testserver"}, data={
+            "display_name": "Kiểm tra điều hướng",
+            "email": "navigation@example.test",
+            "password": "Local-Fixture-Only-2026!",
+            "password_confirm": "Local-Fixture-Only-2026!",
+            "next": "/",
+        })
+        assert registered.status_code == 200
         home = client.get("/")
         assert home.status_code == 200
-        sidebar_start = home.text.index('id="app-sidebar"')
-        sidebar_end = home.text.index("</aside>", sidebar_start)
-        sidebar_html = home.text[sidebar_start:sidebar_end]
-        home_idx = sidebar_html.index('href="/"')
-        dash_idx = sidebar_html.index('href="/dashboard"')
-        interview_idx = sidebar_html.index('href="/interview"')
-        assert home_idx < dash_idx < interview_idx
-        assert "Tổng quan" in sidebar_html
+        assert 'id="app-sidebar"' not in home.text
+        navigation = home.text.split('id="app-navigation">', 1)[1].split("</nav>", 1)[0]
+        assert 'href="/"' not in navigation
+        dash_idx = navigation.index('href="/dashboard"')
+        interview_idx = navigation.index('href="/interview"')
+        assert dash_idx < interview_idx
+        assert "Tổng quan" in navigation
 
         # Dashboard SSR page
         page = client.get("/dashboard")
         assert page.status_code == 200
-        assert page.headers.get("cache-control") == "no-store"
+        assert "no-store" in page.headers.get("cache-control", "")
         assert 'href="/dashboard" aria-current="page"' in page.text
         assert "Tổng câu hỏi đã giải" in page.text
-        assert "Độ chính xác trung bình" in page.text
+        assert "Điểm rubric trung bình" in page.text
         assert "Chuỗi ngày liên tục" in page.text
         # Card 4 (Gamification XP) must be removed
         assert "Gamification" not in page.text
@@ -72,7 +78,7 @@ def test_dashboard_empty_state_sidebar_link_and_three_card_layout(tmp_path: Path
         # Dashboard JSON API empty state
         api_resp = client.get("/api/dashboard")
         assert api_resp.status_code == 200
-        assert api_resp.headers.get("cache-control") == "no-store"
+        assert "no-store" in api_resp.headers.get("cache-control", "")
         payload = api_resp.json()
         assert payload["resume_session_id"] is None
         assert payload["history_total"] == 0

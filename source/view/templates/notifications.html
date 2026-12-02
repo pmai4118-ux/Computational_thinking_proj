@@ -1,15 +1,17 @@
 {% extends "base.html" %}
 {% block title %}Thông báo — interviewUS{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/notifications.css?v=20261130">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/notifications.css?v=20261202-notifications-inline">{% endblock %}
 {% block content %}
 <div class="notifications-page">
   <header class="notifications-header app-page-header">
     <div class="notifications-header__title">
       <span class="notifications-header__icon material-symbols-outlined" aria-hidden="true">notifications_active</span>
-      <div class="app-page-header__copy">
-        {{ page_meta('notifications') }}
-        <h1>Thông báo</h1>
-        <p>Theo dõi kết quả đánh giá, phiên luyện và thay đổi tài khoản.</p>
+      <div class="notifications-heading-copy">
+        <div class="notifications-heading-row">
+          <h1>Thông báo</h1>
+          <p class="notifications-overview"><span><strong>{{ category_counts.total }}</strong> thông báo</span><span class="notifications-unread-count"><strong>{{ unread_count }}</strong> chưa đọc</span></p>
+        </div>
+        <p class="notifications-description">Kết quả đánh giá, phiên luyện và cập nhật tài khoản của bạn.</p>
       </div>
     </div>
     {% if unread_count %}
@@ -24,7 +26,7 @@
 
   <section class="notifications-toolbar" aria-label="Tìm và lọc thông báo">
     <form class="notifications-search" method="get" action="/notifications">
-      <label class="visually-hidden" for="notification-search">Tìm thông báo</label>
+      <label class="sr-only" for="notification-search">Tìm thông báo</label>
       <span class="material-symbols-outlined" aria-hidden="true">search</span>
       <input id="notification-search" name="q" type="search" value="{{ query }}" maxlength="100" placeholder="Tìm trong tiêu đề và nội dung">
       <input type="hidden" name="category" value="{{ selected_category }}">
@@ -42,6 +44,9 @@
 
   <div class="notifications-layout">
     <section class="notifications-list" aria-label="Danh sách thông báo" aria-live="polite">
+      {% if query or selected_category or selected_state == 'unread' %}
+      <div class="notifications-result-summary"><p>Đang hiển thị {{ notifications | length }} thông báo{% if query %} với “{{ query }}”{% endif %}</p><a href="/notifications">Xóa bộ lọc</a></div>
+      {% endif %}
       {% if notifications %}
         {% set day = namespace(value='') %}
         {% for row in notifications %}
@@ -96,16 +101,7 @@
       {% endif %}
     </section>
 
-    <aside class="notifications-summary" aria-labelledby="notifications-summary-heading">
-      <span class="notifications-summary__icon material-symbols-outlined" aria-hidden="true">inbox</span>
-      <h2 id="notifications-summary-heading">Hộp thông báo</h2>
-      <p>Thông báo được tạo từ hoạt động thật trên tài khoản và các phiên luyện của bạn.</p>
-      <dl>
-        <div><dt>Tổng số</dt><dd>{{ total_count }}</dd></div>
-        <div><dt>Chưa đọc</dt><dd>{{ unread_count }}</dd></div>
-      </dl>
-      <p class="notifications-summary__note">Thông báo được gắn với trình duyệt hiện tại. Khi đăng ký tài khoản, lịch sử thông báo sẽ đi cùng dữ liệu luyện tập.</p>
-    </aside>
+
   </div>
 </div>
 {% endblock %}

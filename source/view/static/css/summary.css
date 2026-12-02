@@ -45,7 +45,7 @@
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   color: var(--color-primary, #0A6E64);
-  font-size: 0.8125rem;
+  font-size: var(--font-size-xs);
   font-weight: 600;
   line-height: 1.35;
   box-shadow: var(--shadow-card);
@@ -64,7 +64,7 @@
   align-items: center;
   gap: 0.35rem;
   color: var(--color-text-secondary);
-  font-size: 0.8125rem;
+  font-size: var(--font-size-xs);
 }
 
 .summary-session-ref .material-symbols-outlined {
@@ -73,7 +73,7 @@
 }
 
 .summary-session-ref code {
-  font-size: 0.8125rem;
+  font-size: var(--font-size-xs);
   padding: 0.15rem 0.5rem;
   border-radius: var(--radius-sm);
   background-color: var(--color-surface);
@@ -94,7 +94,7 @@
   margin: 0;
   max-width: 68ch;
   color: var(--color-text-secondary);
-  font-size: 0.9375rem;
+  font-size: var(--font-size-base);
   line-height: 1.6;
 }
 
@@ -114,6 +114,9 @@
 .summary-stack {
   gap: var(--space-5);
 }
+
+.outcome-prompt > summary { min-height: 48px; padding-block: 10px; color: var(--color-primary); cursor: pointer; }
+.outcome-prompt > p { margin: 8px 0 16px; font-size: var(--font-size-base); line-height: 1.7; }
 
 /* Master Overview Card */
 .coverage-card {
@@ -149,7 +152,7 @@
 
 .coverage-eyebrow {
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: var(--font-size-base);
   font-weight: 600;
   color: var(--color-text-secondary);
 }
@@ -158,7 +161,7 @@
   margin: 0;
   padding: 0.3125rem 0.875rem;
   border-radius: 9999px;
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
   font-weight: 600;
   background-color: var(--color-badge-bg, var(--color-subtle, #E6F4F1));
   color: var(--color-badge-text, var(--color-primary, #0A6E64));
@@ -193,7 +196,7 @@ html[data-theme="dark"] .coverage-count {
 }
 
 .coverage-ratio {
-  font-size: 0.9375rem;
+  font-size: var(--font-size-base);
   font-weight: 600;
   color: var(--color-text-secondary);
 }
@@ -211,9 +214,10 @@ html[data-theme="dark"] .coverage-count {
   align-items: flex-start;
   gap: 0.75rem;
   padding: 1rem;
-  border-radius: var(--radius-lg);
-  background-color: var(--color-surface-low);
-  border: 1px solid var(--color-border);
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  border-left: 1px solid var(--color-border);
   min-width: 0;
 }
 
@@ -241,7 +245,7 @@ html[data-theme="dark"] .coverage-count {
 
 .coverage-stat-top h3 {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
   font-weight: 600;
   color: var(--color-text-secondary);
 }
@@ -249,7 +253,7 @@ html[data-theme="dark"] .coverage-count {
 .coverage-stat-value {
   display: block;
   margin-top: 0.125rem;
-  font-size: 1.1875rem;
+  font-size: var(--font-size-lg);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--color-text);
@@ -265,7 +269,7 @@ html[data-theme="dark"] .coverage-count {
 }
 
 .coverage-stat-body li {
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
   color: var(--color-text-secondary);
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -285,7 +289,7 @@ html[data-theme="dark"] .coverage-count {
 
 .overview-scope-note {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
   max-width: 72ch;
 }
@@ -313,7 +317,7 @@ html[data-theme="dark"] .coverage-count {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.8125rem;
+  font-size: var(--font-size-xs);
   font-weight: 600;
   color: var(--color-text);
 }
@@ -331,7 +335,7 @@ html[data-theme="dark"] .coverage-count {
 .overview-axis-card[data-axis="verification"] .overview-axis-dot { background-color: #c2415e; }
 
 .overview-axis-card__meta {
-  font-size: 0.8125rem;
+  font-size: var(--font-size-xs);
   color: var(--color-text-secondary);
 }
 
@@ -344,14 +348,14 @@ html[data-theme="dark"] .coverage-count {
 
 .overview-strengths-box h3 {
   margin: 0 0 0.35rem;
-  font-size: 0.875rem;
+  font-size: var(--font-size-sm);
   font-weight: 600;
   color: var(--color-text);
 }
 
 .overview-strengths-box p {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
   max-width: 72ch;
 }
@@ -359,7 +363,7 @@ html[data-theme="dark"] .coverage-count {
 /* Decision Replay Callout Banner */
 .summary-stitch-page .replay-callout {
   padding: var(--space-5);
-  border-radius: 1.25rem;
+  border-radius: var(--radius-lg);
   border: 1px solid color-mix(in srgb, var(--color-primary, #0A6E64) 32%, var(--color-border));
   border-left: 4px solid var(--color-primary, #0A6E64);
   background: var(--color-surface-low);
@@ -387,13 +391,13 @@ html[data-theme="dark"] .summary-stitch-page .replay-callout {
 
 .replay-callout__body h2 {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--font-size-base);
   color: var(--color-text);
 }
 
 .replay-callout__body p {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--font-size-sm);
   max-width: 70ch;
 }
 
@@ -433,13 +437,13 @@ html[data-theme="dark"] .summary-stitch-page .replay-callout {
 
 .summary-section-title h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--font-size-xl);
   font-weight: 600;
   color: var(--color-text);
 }
 
 .summary-section-meta {
-  font-size: 0.8125rem;
+  font-size: var(--font-size-xs);
   font-weight: 600;
   color: var(--color-text-secondary);
 }
@@ -455,7 +459,7 @@ html[data-theme="dark"] .summary-stitch-page .replay-callout {
   background-color: var(--color-surface);
   color: var(--color-primary, #0A6E64);
   font-family: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--font-size-xs);
   font-weight: 600;
   cursor: pointer;
   box-shadow: var(--shadow-card);
@@ -495,10 +499,11 @@ html[data-theme="dark"] .summary-stitch-page .replay-callout {
 
 .outcome-card {
   position: relative;
-  border-radius: 1.25rem;
-  border: 1px solid var(--color-border);
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
   background-color: var(--color-surface);
-  box-shadow: var(--shadow-card);
+  box-shadow: none;
   padding: 1.25rem 1.375rem;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -531,7 +536,7 @@ html[data-theme="dark"] .summary-stitch-page .replay-callout {
 .outcome-cat-icon {
   width: 3rem;
   height: 3rem;
-  border-radius: 0.9375rem;
+  border-radius: var(--radius-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -581,7 +586,7 @@ html[data-theme="dark"] .outcome-cat-icon {
   gap: 0.35rem;
   padding: 0.2rem 0.625rem;
   border-radius: 0.45rem;
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
   font-weight: 600;
   background-color: var(--color-badge-bg, var(--color-subtle, #E6F4F1));
   color: var(--color-badge-text, var(--color-primary, #0A6E64));
@@ -620,7 +625,7 @@ html[data-theme="dark"] .outcome-card[data-category="ai_code_review"] .outcome-c
   gap: 0.375rem;
   padding: 0.2rem 0.6875rem;
   border-radius: 9999px;
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   background-color: var(--color-badge-bg, var(--color-subtle, #E6F4F1));
@@ -657,7 +662,7 @@ html[data-theme="dark"] .outcome-score-pill--full {
 
 .outcome-card h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--font-size-base);
   font-weight: 600;
   line-height: 1.48;
   color: var(--color-text);
@@ -666,7 +671,7 @@ html[data-theme="dark"] .outcome-score-pill--full {
 
 .outcome-note-line {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--font-size-xs);
   color: var(--color-text-secondary);
   max-width: 72ch;
 }
@@ -685,7 +690,7 @@ html[data-theme="dark"] .outcome-score-pill--full {
   padding: 0.625rem 0.9375rem;
   display: flex;
   align-items: center;
-  font-size: 0.875rem;
+  font-size: var(--font-size-sm);
   font-weight: 600;
   color: var(--color-primary, #0A6E64);
   cursor: pointer;
@@ -717,7 +722,7 @@ html[data-theme="dark"] .outcome-score-pill--full {
   background-color: var(--color-surface-low);
   color: var(--color-primary, #0A6E64);
   font-family: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--font-size-xs);
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -762,7 +767,7 @@ html[data-theme="dark"] .outcome-score-pill--full {
 .outcome-card__actions .btn {
   min-height: 2.75rem;
   padding: 0.5rem 0.9375rem;
-  font-size: 0.875rem;
+  font-size: var(--font-size-sm);
 }
 
 /* Collapsible Criterion Findings Drawer */
@@ -785,7 +790,7 @@ html[data-theme="dark"] .outcome-score-pill--full {
   justify-content: space-between;
   gap: 0.5rem;
   margin-bottom: 0.625rem;
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
   font-weight: 600;
   color: var(--color-text-secondary);
 }
@@ -807,7 +812,7 @@ html[data-theme="dark"] .outcome-score-pill--full {
   border-radius: var(--radius-md);
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
-  font-size: 0.875rem;
+  font-size: var(--font-size-sm);
   line-height: 1.55;
   color: var(--color-text-secondary);
 }
@@ -837,7 +842,7 @@ html[data-theme="dark"] .outcome-score-pill--full {
 .outcome-finding-evidence {
   display: block;
   margin-top: 0.25rem;
-  font-size: 0.8125rem;
+  font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 
@@ -846,22 +851,22 @@ html[data-theme="dark"] .outcome-score-pill--full {
   padding: 1.25rem 1.375rem;
   border: 1px solid var(--color-border);
   border-left: 4px solid var(--color-primary, #0A6E64);
-  border-radius: var(--radius-lg);
+  border-radius: 8px;
   background-color: var(--color-surface);
-  box-shadow: var(--shadow-card);
+  box-shadow: none;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
 .gap-card h3 {
   margin: 0 0 0.5rem;
-  font-size: 1rem;
+  font-size: var(--font-size-base);
   color: var(--color-text);
 }
 
 .gap-card p {
   margin: 0.35rem 0;
-  font-size: 0.875rem;
+  font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
   max-width: 72ch;
 }
@@ -882,7 +887,7 @@ html[data-theme="dark"] .outcome-score-pill--full {
 .summary-bottom-bar {
   margin-top: 0.5rem;
   padding: 1.125rem 1.375rem;
-  border-radius: 1.25rem;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--color-border);
   background-color: var(--color-surface);
   box-shadow: var(--shadow-card);
@@ -915,13 +920,13 @@ html[data-theme="dark"] .outcome-score-pill--full {
 
 .summary-bottom-copy strong {
   display: block;
-  font-size: 0.9375rem;
+  font-size: var(--font-size-base);
   color: var(--color-text);
 }
 
 .summary-bottom-copy p {
   margin: 0.125rem 0 0;
-  font-size: 0.8125rem;
+  font-size: var(--font-size-xs);
   color: var(--color-text-secondary);
   max-width: 56ch;
 }

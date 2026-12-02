@@ -154,16 +154,16 @@
   --font-label: var(--font-sans);
   --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, "Courier New", monospace;
 
-  /* Type Scale (strict 12px floor) */
-  --font-size-xs: 0.75rem;     /* 12px */
-  --font-size-sm: 0.875rem;    /* 14px */
-  --font-size-base: 0.9375rem; /* 15px */
-  --font-size-lg: 1.0625rem;   /* 17px */
-  --font-size-xl: 1.25rem;     /* 20px */
-  --font-size-2xl: 1.625rem;   /* 26px */
+  /* Metadata 16px, controls 18px, reading 20px on desktop. */
+  --font-size-xs: 1rem;
+  --font-size-sm: 1.125rem;
+  --font-size-base: 1.25rem;
+  --font-size-lg: 1.375rem;
+  --font-size-xl: 1.625rem;
+  --font-size-2xl: 2rem;
 
   --line-height-tight: 1.3;
-  --line-height-relaxed: 1.6;
+  --line-height-relaxed: 1.7;
   --measure-reading: 72ch;
 
   /* Spacing & Layout Scale */
@@ -175,17 +175,16 @@
   --space-6: 2rem;     /* 32px */
   --space-8: 2.5rem;   /* 40px */
 
-  --layout-max-width: 80rem;   /* Default desktop container; widens at >=64rem */
+  --layout-max-width: 90vw;   /* 5% breathing room on each side at every viewport. */
   --layout-narrow-breakpoint: 48rem; /* 768px */
-  --layout-sidebar-width: 244px;
-  --layout-sidebar-collapsed: 68px;
-  --layout-shell-gutter: 1rem;
+  --app-header-height: 8rem;
+  --app-header-offset: calc(var(--app-header-height) + 1rem);
   --layout-phase-width: clamp(320px, 25vw, 390px);
   --layout-phase-width-compact: 300px;
-  --layout-page-gap: 1.5rem;
-  --page-title-size: clamp(1.65rem, 2.5vw, 2.15rem);
+  --layout-page-gap: 2rem;
+  --page-title-size: clamp(1.75rem, 2.5vw, 2.25rem);
   --page-header-padding: clamp(20px, 2vw, 32px);
-  --control-height: 2.75rem;
+  --control-height: 3rem;
   --dialog-width: 60rem;
   --dialog-gutter: 1rem;
   --dialog-max-height: calc(100dvh - 2rem);
@@ -193,10 +192,10 @@
   --scrollbar-track: var(--color-surface-low);
 
   /* Radii */
-  --radius-sm: 0.5rem;   /* 8px */
-  --radius-md: 0.75rem;  /* 12px */
-  --radius-lg: 1rem;     /* 16px */
-  --radius-xl: 1rem;     /* 16px */
+  --radius-sm: 0.375rem; /* 6px controls */
+  --radius-md: 0.5rem;   /* 8px panels */
+  --radius-lg: 0.5rem;   /* 8px independent surfaces */
+  --radius-xl: 0.75rem;  /* 12px dialogs */
 
   /* Keyboard Focus Ring */
   --focus-ring-color: var(--color-primary);
@@ -213,9 +212,13 @@
   --transition-fast: 160ms var(--ease-out);
 }
 
-@media (min-width: 64rem) {
+@media (max-width: 64rem) {
   :root {
-    --layout-max-width: min(97vw, 140rem);
+    --font-size-sm: 1rem;
+    --font-size-base: 1.125rem;
+    --font-size-lg: 1.25rem;
+    --font-size-xl: 1.5rem;
+    --font-size-2xl: 1.875rem;
   }
 }
 

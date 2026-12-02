@@ -5,10 +5,10 @@
   gap: 0.4375rem;
   padding: 0.375rem 0.75rem;
   border: 1px solid var(--theme-border, #DFE3DC);
-  border-radius: 0.625rem;
+  border-radius: var(--radius-sm);
   background: var(--theme-tint, #F1F4F2);
   color: var(--color-text);
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
   font-weight: 600;
 }
 
@@ -21,7 +21,7 @@
   color: var(--color-badge-text, #0A6E64);
   border: 1px solid rgba(10, 110, 100, 0.22);
   border-radius: 9999px;
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
   font-weight: 600;
   line-height: 1.3;
   padding: 0.25rem 0.75rem;
@@ -32,7 +32,7 @@
   height: 3.125rem;
   display: inline-grid;
   place-items: center;
-  border-radius: 1rem;
+  border-radius: var(--radius-lg);
   background: var(--color-primary-solid, #0B4E4A);
   box-shadow: 0 6px 18px rgba(11, 78, 74, 0.22);
   color: var(--color-on-primary-solid, #FFFFFF);
@@ -51,7 +51,7 @@
 .stitch-eyebrow {
   color: var(--stitch-primary);
   font-family: var(--font-label);
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: none;
@@ -60,8 +60,8 @@
 /* Global Dialog Modals (Settings, Learning Settings & Lesson Reader) */
 .stitch-modal {
   border: 1px solid rgb(var(--theme-border-rgb, 223 227 220) / 0.9);
-  border-radius: 1.5rem;
-  background: rgb(var(--theme-surface-rgb, 255 255 255) / 0.98);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
   width: min(var(--dialog-width), calc(100vw - var(--dialog-gutter) * 2));
   max-height: var(--dialog-max-height);
   padding: 0;
@@ -91,8 +91,8 @@
 
 .stitch-modal::backdrop {
   background: var(--backdrop-scrim, rgba(15, 31, 30, 0.44));
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   opacity: 0;
   transition:
     opacity var(--dur-modal, 240ms) ease,
@@ -132,7 +132,7 @@
 .modal-header p {
   margin: 0.25rem 0 0;
   color: var(--color-text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--font-size-sm);
 }
 
 .modal-content {
@@ -163,7 +163,7 @@
 }
 
 .modal-section h3 {
-  font-size: 1rem;
+  font-size: var(--font-size-base);
   margin: 0;
   display: flex;
   gap: 0.625rem;
@@ -179,13 +179,13 @@
   background: var(--color-badge-bg, #E6F4F1);
   border: 1px solid rgba(10, 110, 100, 0.28);
   color: var(--color-badge-text, #0A6E64);
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
   font-weight: 600;
   flex-shrink: 0;
 }
 
 .modal-section > p {
-  font-size: 0.875rem;
+  font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
 }
 
@@ -200,7 +200,7 @@
 .modal-glass-inner {
   background: var(--color-surface-low);
   border: 1px solid var(--color-border);
-  border-radius: 1rem;
+  border-radius: var(--radius-lg);
   padding: 0.875rem 1rem;
 }
 
@@ -247,7 +247,7 @@ body:has(dialog[open]) {
   .stitch-modal {
     max-height: calc(100dvh - 16px);
     width: calc(100vw - 16px);
-    border-radius: 1.125rem;
+    border-radius: var(--radius-lg);
   }
 
   .modal-header {
@@ -260,13 +260,13 @@ body:has(dialog[open]) {
   }
 
   .modal-header h2 {
-    font-size: 1.1875rem;
+    font-size: var(--font-size-lg);
     line-height: 1.3;
     margin-top: 0.25rem;
   }
 
   .modal-header p {
-    font-size: 0.8125rem;
+    font-size: var(--font-size-xs);
     line-height: 1.45;
   }
 
@@ -288,7 +288,7 @@ body:has(dialog[open]) {
   .modal-actions .btn {
     min-height: 2.75rem;
     padding: 0.5rem 0.875rem;
-    font-size: 0.875rem;
+    font-size: var(--font-size-sm);
   }
 
   .modal-actions > #cancel-learning-settings {
@@ -302,7 +302,7 @@ body:has(dialog[open]) {
   .feature-icon {
     width: 2.75rem;
     height: 2.75rem;
-    border-radius: 0.75rem;
+    border-radius: var(--radius-md);
   }
 }
 

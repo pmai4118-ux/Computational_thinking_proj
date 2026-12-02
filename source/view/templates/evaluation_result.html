@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 
 {% block title %}Kết quả đánh giá — interviewUS{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/results.css?v=20261202-reader">{% endblock %}
 
 {% block content %}
-<section class="card stack" aria-labelledby="result-heading">
+<section class="results-page stack" aria-labelledby="result-heading">
   <div class="app-page-header app-page-header__copy">
     {{ page_meta('review') }}
     <h1 id="result-heading">Kết quả đánh giá câu trả lời</h1>
@@ -14,7 +15,7 @@
         <p><strong>Chưa thể tính tổng điểm:</strong> có tiêu chí chưa đủ căn cứ.</p>
       {% endif %}
       {% if report.result.demo_mode_label %}<p class="badge badge--demo">{{ report.result.demo_mode_label }}</p>{% endif %}
-      <p class="text-secondary">Mô hình: {{ report.result.model_id }} · Phiên bản prompt: {{ report.result.prompt_version }}</p>
+      <details class="tech-meta"><summary>Thông tin đánh giá</summary><p class="text-secondary">Mô hình: {{ report.result.model_id }} · Phiên bản prompt: {{ report.result.prompt_version }}</p></details>
     {% elif report and report.result.status.value == "pending" %}
       <p>Câu trả lời đang chờ đánh giá nền. Câu trả lời gốc đã được lưu.</p>
       <a class="btn btn--secondary" href="/sessions/{{ session_id }}/answers/{{ answer_id }}/result?revision={{ revision }}">Tải lại trạng thái</a>
@@ -47,7 +48,7 @@
   {% if report %}
     <section class="stack" aria-labelledby="answer-heading">
       <h2 id="answer-heading">Câu trả lời gốc</h2>
-      <pre class="code-block">{{ report.result.answer_text }}</pre>
+      <div class="answer-source answer-document" data-answer-document>{{ report.result.answer_text }}</div>
     </section>
   {% endif %}
   {% if report and report.result.status.value == "completed" %}
@@ -67,6 +68,6 @@
       {% endfor %}
     </section>
   {% endif %}
-  <div class="action-row"><a class="btn btn--secondary" href="/sessions/{{ session_id }}">Quay lại phiên</a></div>
+  <div class="action-row"><a class="btn btn--secondary" href="/sessions/{{ session_id }}/summary">Về tổng kết phiên</a><a class="btn btn--secondary" href="/sessions/{{ session_id }}/review?answer_id={{ answer_id }}&amp;revision={{ revision }}">Đối chiếu căn cứ</a></div>
 </section>
 {% endblock %}

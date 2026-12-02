@@ -158,10 +158,17 @@
     meta.append(scorePill);
     summaryCol.append(meta);
 
-    const questionTitle = outcome.question_prompt || categoryNames[outcome.category] || outcome.category;
+    const questionTitle = categoryNames[outcome.category] || "Câu trả lời kỹ thuật";
     const prefix = Number.isInteger(index) ? `Câu ${index + 1}: ` : "";
     const heading = node("h3", "", `${prefix}${questionTitle}`);
     summaryCol.append(heading);
+    if (outcome.question_prompt) {
+      const prompt = node("details", "outcome-prompt");
+      prompt.dataset.answerKey = `prompt:${outcome.question_ref.id}:${outcome.question_ref.version}`;
+      prompt.open = Boolean(openAnswerIds?.has(prompt.dataset.answerKey));
+      prompt.append(node("summary", "", "Đọc đề bài"), node("p", "reading-measure", outcome.question_prompt));
+      summaryCol.append(prompt);
+    }
 
     if (outcome.unresolved_criteria_count > 0) {
       summaryCol.append(node("p", "outcome-note-line", `${outcome.unresolved_criteria_count} tiêu chí chưa đủ bằng chứng.`));
@@ -185,7 +192,7 @@
       const controls = node("div", "outcome-card__controls");
       const expandBtn = node("button", "outcome-expand-btn");
       expandBtn.type = "button";
-      const labelSpan = node("span", "", allDetailsExpanded ? "Thu gọn nhận xét" : "Xem nhận xét & căn cứ");
+      const labelSpan = node("span", "", allDetailsExpanded ? "Thu gọn nhận xét" : "Xem tóm tắt tiêu chí");
       labelSpan.dataset.toggleLabel = "";
       expandBtn.append(labelSpan, iconSpan("expand_more"));
       expandBtn.setAttribute("aria-expanded", String(allDetailsExpanded));
@@ -234,7 +241,13 @@
     }
 
     item.append(mainRow);
-    if (outcome.question_code) item.append(node("pre", "code-block", outcome.question_code));
+    if (outcome.question_code) {
+      const reference = node("details", "outcome-prompt");
+      reference.dataset.answerKey = `reference:${outcome.question_ref.id}:${outcome.question_ref.version}`;
+      reference.open = Boolean(openAnswerIds?.has(reference.dataset.answerKey));
+      reference.append(node("summary", "", "Xem nội dung tham chiếu của đề"), node("pre", "code-block", outcome.question_code));
+      item.append(reference);
+    }
     if (outcome.answer_text !== null && outcome.answer_text !== undefined) {
       const details = node("details", "outcome-saved-answer");
       const answerKey = outcome.answer_ref ? `${outcome.answer_ref.id}:${outcome.answer_ref.revision}` : "";
@@ -243,7 +256,9 @@
         if (openAnswerIds && openAnswerIds.has(answerKey)) details.open = true;
       }
       details.append(node("summary", "", "Xem câu trả lời đã lưu"));
-      details.append(node("pre", "answer-source", outcome.answer_text));
+      const answerDocument = node("div", "answer-source answer-document", outcome.answer_text);
+      if (window.InterviewAnswerDocument) window.InterviewAnswerDocument.render(answerDocument, outcome.answer_text);
+      details.append(answerDocument);
       item.append(details);
     }
     if (drawer) item.append(drawer);
@@ -272,7 +287,7 @@
       actions.append(retry);
     }
     if (outcome.answer_ref && outcome.answer_ref.id) {
-      const review = node("a", "btn btn--secondary", "Xem căn cứ và tiêu chí");
+      const review = node("a", "btn btn--secondary", "Xem chi tiết câu trả lời");
       const reviewUrl = new URL(`/sessions/${encodeURIComponent(sessionId)}/review`, window.location.origin);
       reviewUrl.searchParams.set("answer_id", outcome.answer_ref.id);
       reviewUrl.searchParams.set("revision", String(outcome.answer_ref.revision));
@@ -350,12 +365,61 @@
     actionsEl.append(form);
   }
 
+  function renderSessionFindings(data) {
+    const section = document.querySelector("#summary-findings");
+    if (!section) return;
+    const report = data.report;
+    section.hidden = !report;
+    if (!report) return;
+    const findings = (report.details || []).flatMap((item) => item.findings || []);
+    const groups = [
+      ["#summary-strengths", report.overview?.strengths || [], "Chưa có điểm mạnh được xác nhận trong kết quả hiện có."],
+      ["#summary-improvements", report.overview?.gaps || [], "Chưa có điểm cần cải thiện được xác nhận trong kết quả hiện có."],
+      ["#summary-unresolved", findings.filter((item) => item.status === "insufficient_evidence"), ""],
+    ];
+    for (const [selector, items, emptyText] of groups) {
+      const host = document.querySelector(selector);
+      if (!host) continue;
+      const wasOpen = Boolean(host.querySelector("details")?.open);
+      host.replaceChildren();
+      if (!items.length && emptyText) host.append(node("p", "finding-empty", emptyText));
+      const list = node("ul", "finding-list");
+      const extraList = node("ul", "finding-list");
+      items.forEach((finding, index) => {
+        const row = node("li", "session-finding");
+        row.append(node("h3", "", finding.criterion_label));
+        row.append(node("p", "", finding.unresolved_reason || finding.explanation));
+        if (finding.answer_ref?.id) {
+          const questionIndex = (data.outcomes || []).findIndex((item) =>
+            item.answer_ref?.id === finding.answer_ref.id && item.answer_ref?.revision === finding.answer_ref.revision);
+          const link = node("a", "finding-source", questionIndex >= 0 ? `Xem căn cứ ở câu ${questionIndex + 1}` : "Xem căn cứ trong bài đã nộp");
+          const url = new URL(`/sessions/${encodeURIComponent(sessionId)}/review`, window.location.origin);
+          url.searchParams.set("answer_id", finding.answer_ref.id);
+          url.searchParams.set("revision", String(finding.answer_ref.revision));
+          url.searchParams.set("criterion", finding.criterion_id);
+          link.href = url.toString();
+          row.append(link);
+        }
+        (index < 3 ? list : extraList).append(row);
+      });
+      if (items.length) host.append(list);
+      if (items.length > 3) {
+        const more = node("details", "finding-more");
+        more.open = wasOpen;
+        more.append(node("summary", "", `Xem thêm ${items.length - 3} nhận xét`), extraList);
+        host.append(more);
+      }
+    }
+    const unresolvedSection = document.querySelector("#summary-unresolved-section");
+    if (unresolvedSection) unresolvedSection.hidden = !findings.some((item) => item.status === "insufficient_evidence");
+  }
+
   function renderSummary(data) {
     const report = data.report;
     const headings = [
       ["#coverage-heading", "Tổng quan"],
       ["#outcomes-heading", "Chi tiết từng câu"],
-      ["#gaps-heading", "Đề xuất cải thiện"],
+      ["#gaps-heading", "Ôn tập tiếp theo"],
     ];
     for (const [selector, title] of headings) {
       const heading = document.querySelector(selector);
@@ -401,16 +465,11 @@
           axes.append(axisCard);
         }
         section.append(axes);
-        const strengths = report.overview.strengths || [];
-        const strengthsBox = node("div", "overview-strengths-box");
-        strengthsBox.append(node("h3", "", "Điểm mạnh có căn cứ"));
-        strengthsBox.append(node("p", "", strengths.length
-          ? strengths.map((item) => `${item.criterion_label}: ${item.explanation}`).join("; ")
-          : "Chưa đủ kết quả để xác nhận điểm mạnh."));
-        section.append(strengthsBox);
         overviewHost.append(section);
       }
     }
+
+    renderSessionFindings(data);
 
     const openAnswerIds = new Set();
     const walkOpenDetails = (root) => {
@@ -441,7 +500,7 @@
     outcomesEmpty.hidden = Boolean(outcomes.length);
 
     gapsList.replaceChildren();
-    if (report && report.proposals) {
+    if (report && report.proposals && report.proposals.length) {
       for (const proposal of report.proposals) {
         const item = node("li", "gap-card");
         item.append(node("h3", "", `Ưu tiên ${proposal.priority}: ${proposal.finding.criterion_label}`));
@@ -460,7 +519,7 @@
     } else {
       for (const gap of data.observed_gaps || []) gapsList.append(renderGap(gap));
     }
-    gapsEmpty.hidden = Boolean((data.observed_gaps && data.observed_gaps.length) || (report && report.proposals && report.proposals.length));
+    gapsEmpty.hidden = gapsList.childElementCount > 0;
 
     content.hidden = false;
     const pending = report && report.status === "assessing";

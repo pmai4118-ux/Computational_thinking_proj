@@ -345,7 +345,7 @@ test("UI-04: empty skill filter shows learner-friendly Vietnamese without API ja
   assert.equal(resetLink.textContent, "Xem toàn bộ bài tập của phiên");
 });
 
-test("UI-05: initial review render highlights first criterion without auto-scrolling, while clicking scrolls", async () => {
+test("UI-05: selection does not scroll a hidden answer; the detail tab scrolls to its exact quote", async () => {
   const answerText = "Đoạn một giải thích biến tự do. Đoạn hai nêu cách kiểm thử cụ thể.";
   const quote1 = "Đoạn một giải thích biến tự do.";
   const quote2 = "Đoạn hai nêu cách kiểm thử cụ thể.";
@@ -403,6 +403,9 @@ test("UI-05: initial review render highlights first criterion without auto-scrol
   buttons[1].click();
   assert.equal(buttons[0].getAttribute("aria-pressed"), "false");
   assert.equal(buttons[1].getAttribute("aria-pressed"), "true");
+  assert.equal(page.scrollCalls.length, 0);
+  page.querySelector("#review-tab-detail").click();
+  buttons[1].click();
   assert.equal(page.scrollCalls.length, 1);
   assert.equal(page.scrollCalls[0].text, quote2);
 });

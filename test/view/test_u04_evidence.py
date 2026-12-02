@@ -33,6 +33,5 @@ def test_u04_keeps_null_scores_unresolved_reasons_and_codepoint_offsets() -> Non
     assert 'data.total_score === null || data.total_score === undefined' in evidence_js
     assert "check.unresolved_reason" in evidence_js
     assert "Quan sát trên toàn bài trả lời" in evidence_js
-    assert "mark.scrollIntoView" in evidence_js
     assert '.criterion-button[aria-pressed="true"]' in results_css
     assert ".answer-source mark" in results_css

@@ -25,6 +25,8 @@
 
   const tabOverviewBtn = document.querySelector("#review-tab-overview");
   const tabDetailBtn = document.querySelector("#review-tab-detail");
+  const disclosureNode = document.querySelector("#saved-answer-disclosure");
+  const answerDisclosure = disclosureNode?.tagName?.toLowerCase() === "details" ? disclosureNode : null;
   const tabPanelOverview = document.querySelector("#tab-panel-overview");
   const tabPanelDetail = document.querySelector("#tab-panel-detail");
   const tabCriteriaCount = document.querySelector("#tab-criteria-count");
@@ -47,13 +49,15 @@
   const detailPanelAccent = document.querySelector("#detail-panel-accent");
   const detailPanelSubtitle = document.querySelector("#detail-panel-subtitle");
   const detailPanelBadge = document.querySelector("#detail-panel-badge");
-  const detailPanelBody = document.querySelector("#detail-panel-body");
+  const unifiedFeedback = page.dataset.unifiedFeedback === "true";
+  const detailPanelBody = document.querySelector(unifiedFeedback ? "#criterion-selection-context" : "#detail-panel-body");
   const jumpPrimaryUnmetBtn = document.querySelector("#jump-primary-unmet-btn");
   const copyAnswerBtn = document.querySelector("#copy-answer-btn");
   const copyAnswerLabel = document.querySelector("#copy-answer-label");
 
   let evaluation = null;
   let feedbackItems = [];
+  let findingButtons = [];
   let retryingEvaluation = false;
   let reviewRefreshTimer = null;
   let pollingStartedAt = 0;
@@ -61,6 +65,9 @@
   let selectedCriterionId = null;
   let activeTab = "overview";
   let parsedHighlights = { validRanges: [], invalidQuotes: [] };
+  let highlightedAnswerText = null;
+  let highlightSegments = [];
+  let selectedSegmentKey = null;
 
   const statusLabels = {
     met: "Đạt",
@@ -92,6 +99,7 @@
     const validRanges = [];
     const invalidQuotes = [];
     const seenQuoteKeys = new Set();
+    const seenRanges = new Set();
 
     for (const check of checks || []) {
       for (const item of check.evidence || []) {
@@ -105,6 +113,9 @@
           invalidQuotes.push({ check, evidence: item });
           continue;
         }
+        const rangeKey = `${check.criterion_id}:${start}:${end}`;
+        if (seenRanges.has(rangeKey)) continue;
+        seenRanges.add(rangeKey);
         validRanges.push({
           start,
           end,
@@ -136,7 +147,9 @@
       const segStart = sorted[i];
       const segEnd = sorted[i + 1];
       if (segEnd <= segStart) continue;
-      const entries = ranges.filter((r) => r.start <= segStart && r.end >= segEnd);
+      const entries = Array.from(new Map(ranges
+        .filter((r) => r.start <= segStart && r.end >= segEnd)
+        .map((r) => [r.criterionId, r])).values());
       segments.push({ start: segStart, end: segEnd, entries });
     }
     return segments;
@@ -155,6 +168,14 @@
   function switchTab(tabName) {
     activeTab = tabName === "detail" ? "detail" : "overview";
     const isOverview = activeTab === "overview";
+    if (answerDisclosure) {
+      if (!isOverview) answerDisclosure.open = true;
+      activeTab = answerDisclosure.open ? "detail" : "overview";
+      if (tabPanelOverview) tabPanelOverview.hidden = false;
+      if (tabPanelDetail) tabPanelDetail.hidden = false;
+      if (window.history?.replaceState) window.history.replaceState(null, "", answerDisclosure.open ? "#detail" : "#overview");
+      return;
+    }
     if (tabOverviewBtn) {
       tabOverviewBtn.setAttribute("aria-selected", isOverview ? "true" : "false");
       tabOverviewBtn.tabIndex = isOverview ? 0 : -1;
@@ -170,6 +191,13 @@
         window.history.replaceState(null, "", isOverview ? "#overview" : "#detail");
       } catch (_error) { /* Ignore restricted history contexts. */ }
     }
+  }
+
+  function feedbackSection(title, text, className = "") {
+    const section = element("section", `feedback-section ${className}`.trim());
+    section.append(element("h4", "", title));
+    section.append(element("p", "", text));
+    return section;
   }
 
   function renderDetailFeedbackPanel(check, activeSegmentEntries) {
@@ -200,7 +228,7 @@
         const switchBtn = element("button", `btn ${entry.criterionId === check.criterion_id ? "btn--primary" : "btn--secondary"}`, entry.check.criterion_label);
         switchBtn.type = "button";
         switchBtn.addEventListener("click", () => {
-          selectCriterionById(entry.criterionId, { scrollToHighlight: false });
+          selectCriterionById(entry.criterionId, { activeSegmentEntries, focusHighlight: true });
         });
         btnRow.append(switchBtn);
       }
@@ -208,16 +236,21 @@
       detailPanelBody.append(overlapWrap);
     }
 
-    detailPanelBody.append(element("p", "", check.explanation));
+    const selectedSegment = highlightSegments.find((segment) => segment.key === selectedSegmentKey);
+    if (selectedSegment) {
+      const excerpt = element("blockquote", "selected-excerpt");
+      excerpt.append(element("strong", "", "Đoạn bạn đang xem"));
+      excerpt.append(element("p", "", Array.from(evaluation.answer_text).slice(selectedSegment.start, selectedSegment.end).join("")));
+      detailPanelBody.append(excerpt);
+    }
+    if (unifiedFeedback) return;
+    detailPanelBody.append(element("p", "feedback-lead", check.explanation));
 
-    if (feedback) {
-      const fbBox = element("div", "evidence-observation");
-      fbBox.append(element("strong", "", "Nhận xét chi tiết"));
-      fbBox.append(element("p", "", feedback.message));
-      if (feedback.suggestion) {
-        fbBox.append(element("p", "form-hint", `Gợi ý cải thiện: ${feedback.suggestion}`));
-      }
-      detailPanelBody.append(fbBox);
+    if (feedback?.message && feedback.message !== check.explanation) {
+      detailPanelBody.append(feedbackSection("Nhận xét chi tiết", feedback.message));
+    }
+    if (feedback?.suggestion) {
+      detailPanelBody.append(feedbackSection("Gợi ý cải thiện", feedback.suggestion, "feedback-section--action"));
     }
 
     if (check.unresolved_reason) {
@@ -227,10 +260,7 @@
     const observations = (check.evidence || []).filter((item) => item.observation);
     if (observations.length) {
       for (const obs of observations) {
-        const obsEl = element("p", "evidence-observation");
-        obsEl.append(element("strong", "", "Quan sát trên toàn bài trả lời: "));
-        obsEl.append(document.createTextNode(obs.observation));
-        detailPanelBody.append(obsEl);
+        detailPanelBody.append(feedbackSection("Quan sát trên toàn bài trả lời", obs.observation));
       }
     }
 
@@ -240,18 +270,18 @@
       detailPanelBody.append(warn);
     }
 
-    const criterionBadge = element("p", "form-hint", `Tiêu chí đang đối chiếu: ${check.criterion_label}`);
-    detailPanelBody.append(criterionBadge);
   }
 
-  function renderEvidence(check, { scrollToHighlight = false, activeSegmentEntries = null } = {}) {
+  function renderEvidence(check, { scrollToHighlight = false, activeSegmentEntries = null, focusHighlight = false } = {}) {
     detail.replaceChildren();
     explanation.textContent = check.explanation;
+    const assessmentCard = document.querySelector(".evidence-explanation-card");
+    if (assessmentCard) assessmentCard.setAttribute("data-status", check.status);
     const checks = evaluation.criterion_checks || [];
     const checkIndex = checks.findIndex((item) => item.criterion_id === check.criterion_id);
 
     if (evidencePanelTitle) {
-      evidencePanelTitle.textContent = `Căn cứ đánh giá trong bài làm: Tiêu chí ${checkIndex + 1}`;
+      evidencePanelTitle.textContent = "Nhận xét và căn cứ đánh giá";
     }
     if (evidencePanelSubtitle) {
       evidencePanelSubtitle.textContent = check.criterion_label;
@@ -269,9 +299,9 @@
 
     const feedback = feedbackItems.find((item) => item.criterion_id === check.criterion_id);
     if (feedback) {
-      detail.append(element("p", "evidence-observation", feedback.message));
+      if (feedback.message && feedback.message !== check.explanation) detail.append(feedbackSection("Nhận xét chi tiết", feedback.message));
       if (feedback.suggestion) {
-        detail.append(element("p", "form-hint", `Gợi ý: ${feedback.suggestion}`));
+        detail.append(feedbackSection("Gợi ý cải thiện", feedback.suggestion, "feedback-section--action"));
       }
     }
     if (check.unresolved_reason) {
@@ -280,9 +310,25 @@
     const quotes = [];
     for (const evidence of check.evidence || []) {
       if (evidence.quote !== null && evidence.quote !== undefined) {
+        const validRange = parsedHighlights.validRanges.find((range) =>
+          range.criterionId === check.criterion_id && range.start === evidence.start_offset
+          && range.end === evidence.end_offset && range.quote === evidence.quote);
         const quote = element("blockquote", "evidence-quote");
-        quote.append(element("strong", "", "Trích dẫn nguyên văn"));
+        quote.append(element("strong", "", validRange ? "Trích dẫn nguyên văn" : "Đoạn trích chưa khớp bài gốc"));
         quote.append(element("p", "", evidence.quote));
+        if (validRange) {
+          const openQuote = element("button", "evidence-text-action", "Xem đoạn này trong bài đã nộp");
+          openQuote.type = "button";
+          openQuote.addEventListener("click", () => {
+            switchTab("detail");
+            const segment = highlightSegments.find((entry) => entry.start === validRange.start);
+            selectedSegmentKey = segment ? segment.key : null;
+            selectCriterionById(check.criterion_id, { scrollToHighlight: true, focusHighlight: true });
+          });
+          quote.append(openQuote);
+        } else {
+          quote.append(element("p", "form-hint", "Vị trí trích dẫn không khớp nội dung đã lưu. Đoạn này không được tô sáng tự động."));
+        }
         detail.append(quote);
         quotes.push(evidence);
       } else if (evidence.observation) {
@@ -299,66 +345,89 @@
     renderAnswerWithHighlights(evaluation.answer_text, quotes, {
       scrollToHighlight,
       selectedCriterion: check.criterion_id,
+      focusHighlight,
     });
     renderDetailFeedbackPanel(check, activeSegmentEntries);
   }
 
-  function renderAnswerWithHighlights(text, _selectedQuotes, { scrollToHighlight = false, selectedCriterion = selectedCriterionId } = {}) {
-    answerSource.replaceChildren();
-    const points = Array.from(text);
-    const allRanges = parsedHighlights.validRanges;
-    const segments = splitIntoAtomicSegments(points.length, allRanges);
+  function renderAnswerWithHighlights(text, _selectedQuotes, { scrollToHighlight = false, selectedCriterion = selectedCriterionId, focusHighlight = false } = {}) {
+    // Keep text nodes in place while selecting evidence: replacing them loses keyboard
+    // focus, native text selection and the identity of an overlapping excerpt.
+    if (highlightedAnswerText !== text) {
+      answerSource.replaceChildren();
+      highlightedAnswerText = text;
+      highlightSegments = [];
+      const points = Array.from(text);
+      const segments = splitIntoAtomicSegments(points.length, parsedHighlights.validRanges);
+      const appendRange = (parent, start, end) => {
+        for (const seg of segments) {
+          const from = Math.max(start, seg.start), to = Math.min(end, seg.end);
+          if (to <= from) continue;
+          const sliceText = points.slice(from, to).join("");
+          if (!seg.entries.length) { parent.append(document.createTextNode(sliceText)); continue; }
+          const visualStatus = segmentVisualStatus(seg.entries);
+          const mark = element("mark", `snippet-mark--${visualStatus}`, sliceText);
+          mark.setAttribute("data-source-start", String(from));
+          mark.setAttribute("data-source-end", String(to));
+          mark.setAttribute("tabindex", "0");
+          mark.setAttribute("role", "button");
+          mark.setAttribute(
+            "aria-label",
+            `${visualStatus === "mixed" ? "Đoạn liên quan nhiều trạng thái. " : ""}Đoạn trích cho ${seg.entries.map((e) => `${e.check.criterion_label}: ${statusLabels[e.status] || "Chưa đủ căn cứ"}`).join(", ")}`
+          );
+          mark.setAttribute("aria-controls", unifiedFeedback ? "evidence-detail" : "detail-feedback-panel");
+          const key = `${seg.start}:${seg.end}`;
+          highlightSegments.push({ key, start: seg.start, end: seg.end, entries: seg.entries, mark });
 
-    let scrolled = false;
-    for (const seg of segments) {
-      const sliceText = points.slice(seg.start, seg.end).join("");
-      if (!seg.entries.length) {
-        answerSource.append(document.createTextNode(sliceText));
-        continue;
-      }
+          const activateSegment = () => {
+            selectedSegmentKey = key;
+            const preferred = seg.entries.find((e) => e.criterionId === selectedCriterionId) || seg.entries[0];
+            selectCriterionById(preferred.criterionId, {
+              scrollToHighlight: false,
+              activeSegmentEntries: seg.entries,
+            });
+          };
 
-      const visualStatus = segmentVisualStatus(seg.entries);
-      const isSelectedCriterion = seg.entries.some((e) => e.criterionId === selectedCriterion);
-      const classes = [`snippet-mark--${visualStatus}`];
-      if (isSelectedCriterion) classes.push("evidence-mark--active");
+          mark.addEventListener("click", activateSegment);
+          mark.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              activateSegment();
+            }
+          });
 
-      const mark = element("mark", classes.join(" "), sliceText);
-      mark.setAttribute("tabindex", "0");
-      mark.setAttribute("role", "button");
-      mark.setAttribute(
-        "aria-label",
-        `Đoạn trích cho ${seg.entries.map((e) => e.check.criterion_label).join(", ")}`
-      );
-
-      const activateSegment = () => {
-        const preferred = seg.entries.find((e) => e.criterionId === selectedCriterion) || seg.entries[0];
-        selectCriterionById(preferred.criterionId, {
-          scrollToHighlight: false,
-          activeSegmentEntries: seg.entries,
-        });
-      };
-
-      mark.addEventListener("click", activateSegment);
-      mark.addEventListener("keydown", (event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          activateSegment();
+          parent.append(mark);
         }
-      });
-
-      answerSource.append(mark);
-      if (scrollToHighlight && isSelectedCriterion && !scrolled && typeof mark.scrollIntoView === "function") {
-        mark.scrollIntoView({ block: "nearest" });
-        scrolled = true;
-      }
+      };
+      if (window.InterviewAnswerDocument) window.InterviewAnswerDocument.render(answerSource, text, { appendRange });
+      else appendRange(answerSource, 0, points.length);
     }
+
+    let target = null;
+    for (const segment of highlightSegments) {
+      const related = segment.entries.some((entry) => entry.criterionId === selectedCriterion);
+      const active = related && (!selectedSegmentKey || segment.key === selectedSegmentKey);
+      segment.mark.className = `snippet-mark--${segmentVisualStatus(segment.entries)}${active ? " evidence-mark--active" : ""}`;
+      segment.mark.setAttribute("aria-pressed", String(active));
+      if (active && !target) target = segment.mark;
+    }
+    if (target && scrollToHighlight && activeTab === "detail" && typeof target.scrollIntoView === "function") {
+      target.scrollIntoView({ block: "nearest" });
+    }
+    if (target && focusHighlight && typeof target.focus === "function") target.focus({ preventScroll: true });
   }
 
-  function selectCriterionById(criterionId, { scrollToHighlight = false, activeSegmentEntries = null } = {}) {
-    selectedCriterionId = criterionId;
+  function selectCriterionById(criterionId, { scrollToHighlight = false, activeSegmentEntries = null, focusHighlight = false } = {}) {
     const checks = evaluation ? (evaluation.criterion_checks || []) : [];
     const targetCheck = checks.find((c) => c.criterion_id === criterionId);
     if (!targetCheck) return;
+    selectedCriterionId = criterionId;
+    const selectedSegment = highlightSegments.find((segment) => segment.key === selectedSegmentKey);
+    if (selectedSegment && selectedSegment.entries.some((entry) => entry.criterionId === criterionId)) {
+      activeSegmentEntries = selectedSegment.entries;
+    } else {
+      selectedSegmentKey = null;
+    }
 
     const buttons = criteriaList.querySelectorAll(".criterion-button");
     for (const btn of buttons) {
@@ -379,7 +448,10 @@
       }
     }
 
-    renderEvidence(targetCheck, { scrollToHighlight, activeSegmentEntries });
+    for (const button of findingButtons) {
+      button.setAttribute("aria-pressed", button.getAttribute("data-criterion-id") === criterionId ? "true" : "false");
+    }
+    renderEvidence(targetCheck, { scrollToHighlight, activeSegmentEntries, focusHighlight });
   }
 
   function stopReviewPolling() {
@@ -424,10 +496,12 @@
     const hasNumericTotal = !(data.total_score === null || data.total_score === undefined) && Number(data.maximum_score) > 0;
 
     if (data.total_score === null || data.total_score === undefined) {
+      total.setAttribute("data-score-state", "unresolved");
       total.textContent = data.status === "completed" && hasUnresolved
         ? "Chưa tính tổng điểm (còn tiêu chí chưa đủ bằng chứng)"
         : "Chưa có điểm vì đánh giá chưa hoàn tất";
     } else {
+      total.setAttribute("data-score-state", "scored");
       total.textContent = `${data.total_score} / ${data.maximum_score}`;
     }
 
@@ -507,11 +581,16 @@
     if (tabCriteriaCount) tabCriteriaCount.textContent = `${checks.length} tiêu chí`;
     if (criteriaCountPill) criteriaCountPill.textContent = `${checks.length} tiêu chí`;
     if (tabQuotesCount) tabQuotesCount.textContent = `${parsedHighlights.uniqueQuoteCount} đoạn trích`;
-    if (detailMetBadge) detailMetBadge.textContent = `Đạt chuẩn (${uniqueByStatus.met.size} đoạn)`;
-    if (detailUnmetBadge) detailUnmetBadge.textContent = `Chưa đạt (${uniqueByStatus.unmet.size} đoạn)`;
+    if (detailMetBadge) detailMetBadge.textContent = `Tiêu chí đạt: ${uniqueByStatus.met.size} trích dẫn`;
+    if (detailUnmetBadge) detailUnmetBadge.textContent = `Cần cải thiện: ${uniqueByStatus.unmet.size} trích dẫn`;
+    const mixedCount = splitIntoAtomicSegments(Array.from(data.answer_text || "").length, parsedHighlights.validRanges)
+      .filter((segment) => segmentVisualStatus(segment.entries) === "mixed" && new Set(segment.entries.map((entry) => entry.status)).size > 1).length;
     if (detailUnresolvedBadge) {
-      detailUnresolvedBadge.hidden = uniqueByStatus.other.size === 0;
-      detailUnresolvedBadge.textContent = `Chưa đủ căn cứ (${uniqueByStatus.other.size} đoạn)`;
+      detailUnresolvedBadge.hidden = uniqueByStatus.other.size === 0 && mixedCount === 0;
+      detailUnresolvedBadge.textContent = [
+        uniqueByStatus.other.size ? `Chưa đủ căn cứ: ${uniqueByStatus.other.size} trích dẫn` : "",
+        mixedCount ? `Giao thoa: ${mixedCount} vùng` : "",
+      ].filter(Boolean).join(" · ");
     }
     if (detailAnswerMeta) {
       const words = countWords(data.answer_text);
@@ -521,6 +600,46 @@
       const hasUnmet = checks.some((c) => c.status === "unmet");
       jumpPrimaryUnmetBtn.hidden = !hasUnmet;
     }
+  }
+
+  function renderReviewFindings(checks) {
+    findingButtons = [];
+    const groups = [
+      ["#review-strengths", "met", "Chưa có điểm mạnh được xác nhận từ bài này."],
+      ["#review-improvements", "unmet", "Chưa có điểm cần cải thiện được xác nhận từ bài này."],
+      ["#review-unresolved", "insufficient_evidence", ""],
+    ];
+    for (const [selector, status, emptyText] of groups) {
+      const host = document.querySelector(selector);
+      if (!host) continue;
+      host.replaceChildren();
+      const findings = checks.filter((check) => check.status === status);
+      if (!findings.length && emptyText) host.append(element("li", "finding-empty", emptyText));
+      for (const check of findings) {
+        const row = element("li", "review-finding");
+        const button = element("button", "evidence-text-action", check.criterion_label);
+        button.type = "button";
+        button.setAttribute("data-criterion-id", check.criterion_id);
+        button.setAttribute("aria-pressed", "false");
+        button.setAttribute("aria-controls", "evidence-detail");
+        findingButtons.push(button);
+        button.addEventListener("click", () => {
+          switchTab("overview");
+          selectCriterionById(check.criterion_id);
+          const heading = document.querySelector("#evidence-heading");
+          if (window.matchMedia && window.matchMedia("(max-width: 64rem)").matches) {
+            const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+            if (typeof heading?.scrollIntoView === "function") heading.scrollIntoView({ block: "start", behavior });
+            if (typeof heading?.focus === "function") heading.focus({ preventScroll: true });
+          }
+        });
+        row.append(button);
+        if (status !== "unmet") row.append(element("p", "", check.unresolved_reason || check.explanation));
+        host.append(row);
+      }
+    }
+    const unresolvedSection = document.querySelector("#review-unresolved-section");
+    if (unresolvedSection) unresolvedSection.hidden = !checks.some((check) => check.status === "insufficient_evidence");
   }
 
   function renderEvaluation(response) {
@@ -535,6 +654,8 @@
     feedbackItems = response.feedback_items || [];
     criteriaList.replaceChildren();
     answerSource.textContent = data.answer_text;
+    highlightedAnswerText = null;
+    highlightSegments = [];
 
     if (data.status === "failed") {
       stopReviewPolling();
@@ -571,9 +692,11 @@
     activity?.stop();
     renderScoreOverview(data);
     renderDetailStats(data);
+    renderReviewFindings(data.criterion_checks || []);
 
-    let firstSelection = null;
     const checks = data.criterion_checks || [];
+    const firstSelection = checks.find(check => check.criterion_id === selectedCriterionId)
+      || checks.find(check => check.status === "unmet") || checks[0];
     checks.forEach((check, idx) => {
       const card = element("article", "criterion-card");
       const button = element("button", "criterion-button");
@@ -598,7 +721,6 @@
       button.addEventListener("click", () => {
         selectCriterionById(check.criterion_id, { scrollToHighlight: true });
       });
-      if (!firstSelection) firstSelection = check;
       criteriaList.append(card);
     });
 
@@ -847,7 +969,13 @@
   }
 
   if (typeof window.addEventListener === "function") window.addEventListener("pagehide", () => { stopReviewPolling(); activity?.stop(); });
-  if (tabOverviewBtn && tabDetailBtn) {
+  if (answerDisclosure) {
+    switchTab(window.location?.hash === "#detail" ? "detail" : "overview");
+    answerDisclosure.addEventListener("toggle", () => {
+      activeTab = answerDisclosure.open ? "detail" : "overview";
+      if (window.history?.replaceState) window.history.replaceState(null, "", answerDisclosure.open ? "#detail" : "#overview");
+    });
+  } else if (tabOverviewBtn && tabDetailBtn) {
     const initialHash = window.location && window.location.hash;
     switchTab(initialHash === "#detail" ? "detail" : "overview");
 
@@ -923,6 +1051,9 @@
         nextButton.disabled = !canRetryNext;
       }
     });
+  }
+  if (window.location?.search) {
+    selectedCriterionId = new URLSearchParams(window.location.search).get("criterion");
   }
   loadEvaluation();
 })();

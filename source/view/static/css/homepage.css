@@ -88,7 +88,7 @@
   background: rgb(var(--home-surface-container-lowest));
   border: 1px solid rgb(var(--home-outline-variant));
   color: rgb(var(--home-primary));
-  font-size: 0.8125rem;
+  font-size: var(--font-size-xs);
   font-weight: 700;
   line-height: 1.35;
   box-shadow: 0 2px 10px rgba(15, 61, 62, 0.06);
@@ -112,7 +112,7 @@
 }
 
 .home-hero__lead {
-  font-size: clamp(1rem, 1.25vw, 1.125rem);
+  font-size: clamp(1.125rem, 1.25vw, 1.25rem);
   line-height: 1.65;
   color: rgb(var(--home-on-surface-variant));
   max-width: 56ch;
@@ -138,8 +138,8 @@
   gap: 0.5rem;
   min-height: 3.125rem;
   padding: 0.75rem 1.5rem;
-  border-radius: 0.875rem;
-  font-size: 1rem;
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-base);
   font-weight: 700;
   line-height: 1.25;
   border: 1px solid transparent;
@@ -196,7 +196,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  font-size: 0.875rem;
+  font-size: var(--font-size-sm);
   font-weight: 600;
   color: rgb(var(--home-on-surface-variant));
 }
@@ -217,7 +217,7 @@
   flex-direction: column;
   gap: 0.875rem;
   padding: 1.375rem;
-  border-radius: 1.5rem;
+  border-radius: var(--radius-xl);
   background: rgb(var(--home-surface-container-lowest));
   border: 1px solid rgb(var(--home-outline-variant));
   box-shadow: 0 16px 40px -12px rgba(11, 78, 74, 0.14);
@@ -241,7 +241,7 @@
 .home-console__avatar {
   width: 2.875rem;
   height: 2.875rem;
-  border-radius: 0.875rem;
+  border-radius: var(--radius-md);
   background: var(--color-primary-solid, #0B4E4A);
   color: var(--color-on-primary-solid, #FFFFFF);
   display: inline-flex;
@@ -263,14 +263,14 @@
 }
 
 .home-console__name {
-  font-size: 1rem;
+  font-size: var(--font-size-base);
   font-weight: 700;
   color: rgb(var(--home-on-surface));
   line-height: 1.25;
 }
 
 .home-console__role {
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
   font-weight: 700;
   color: rgb(var(--home-primary));
 }
@@ -282,7 +282,7 @@
   border-radius: 9999px;
   background: rgb(var(--home-surface-container-high));
   color: rgb(var(--home-on-surface-variant));
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
   font-weight: 700;
   letter-spacing: 0.04em;
 }
@@ -292,7 +292,7 @@
   flex-direction: column;
   gap: 0.5rem;
   padding: 1rem;
-  border-radius: 1rem;
+  border-radius: var(--radius-lg);
   background: rgb(var(--home-surface-container-low));
   border: 1px solid rgb(var(--home-outline-variant));
 }
@@ -306,7 +306,7 @@
 }
 
 .home-console__eyebrow {
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -314,13 +314,13 @@
 }
 
 .home-console__pill {
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
   font-weight: 600;
   color: rgb(var(--home-on-surface-variant));
 }
 
 .home-console__prompt-text {
-  font-size: 0.9375rem;
+  font-size: var(--font-size-base);
   font-weight: 600;
   line-height: 1.55;
   color: rgb(var(--home-on-surface));
@@ -333,7 +333,7 @@
   justify-content: space-between;
   gap: 0.5rem;
   padding: 0.75rem 0.9375rem;
-  border-radius: 0.875rem;
+  border-radius: var(--radius-md);
   background: rgb(var(--home-surface-container-lowest));
   border: 1px solid rgb(var(--home-outline-variant));
 }
@@ -342,7 +342,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4375rem;
-  font-size: 0.875rem;
+  font-size: var(--font-size-sm);
   font-weight: 700;
   color: rgb(var(--home-primary));
 }
@@ -353,10 +353,10 @@
 
 .home-console__status-pill {
   padding: 0.1875rem 0.625rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-sm);
   background: var(--color-badge-bg, #E6F4F1);
   color: var(--color-badge-text, #0A6E64);
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
   font-weight: 700;
 }
 
@@ -366,7 +366,7 @@
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.9375rem 1rem;
-  border-radius: 1rem;
+  border-radius: var(--radius-lg);
   background: linear-gradient(135deg, rgb(var(--home-primary-fixed) / 0.72), rgb(var(--home-surface-container-lowest)));
   border: 1px solid rgb(var(--home-outline-variant));
 }
@@ -387,7 +387,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.875rem;
+  font-size: var(--font-size-sm);
   font-weight: 800;
   flex-shrink: 0;
 }
@@ -400,12 +400,12 @@
 }
 
 .home-console__feedback-copy strong {
-  font-size: 0.9375rem;
+  font-size: var(--font-size-base);
   color: rgb(var(--home-on-surface));
 }
 
 .home-console__feedback-copy span {
-  font-size: 0.8125rem;
+  font-size: var(--font-size-xs);
   color: rgb(var(--home-on-surface-variant));
 }
 
@@ -422,11 +422,11 @@
 
 .home-console__steps li {
   padding: 0.5rem 0.625rem;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-md);
   background: rgb(var(--home-surface-container-low));
   border: 1px solid rgb(var(--home-outline-variant));
   text-align: center;
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
   font-weight: 700;
   color: rgb(var(--home-on-surface));
 }
@@ -442,7 +442,7 @@
 }
 
 .home-section__eyebrow {
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -458,7 +458,7 @@
 }
 
 .home-section__lead {
-  font-size: 0.9375rem;
+  font-size: var(--font-size-base);
   line-height: 1.6;
   color: rgb(var(--home-on-surface-variant));
   max-width: 60ch;
@@ -477,7 +477,7 @@
   justify-content: space-between;
   gap: 1.25rem;
   padding: 1.5rem;
-  border-radius: 1.25rem;
+  border-radius: var(--radius-lg);
   background: rgb(var(--home-surface-container-lowest));
   border: 1px solid rgb(var(--home-outline-variant));
   box-shadow: var(--shadow-glass-tier1);
@@ -511,7 +511,7 @@
 .home-eco-card__icon {
   width: 3rem;
   height: 3rem;
-  border-radius: 0.875rem;
+  border-radius: var(--radius-md);
   background: var(--color-badge-bg, #E6F4F1);
   color: var(--color-badge-text, #0A6E64);
   display: inline-flex;
@@ -535,7 +535,7 @@
   border-radius: 9999px;
   background: var(--color-primary-solid, #0B4E4A);
   color: var(--color-on-primary-solid, #FFFFFF);
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
   font-weight: 700;
 }
 
@@ -547,7 +547,7 @@
 }
 
 .home-eco-card__kicker {
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -555,14 +555,14 @@
 }
 
 .home-eco-card__title {
-  font-size: 1.25rem;
+  font-size: var(--font-size-xl);
   font-weight: 800;
   line-height: 1.25;
   color: rgb(var(--home-on-surface));
 }
 
 .home-eco-card__desc {
-  font-size: 0.9375rem;
+  font-size: var(--font-size-base);
   line-height: 1.6;
   color: rgb(var(--home-on-surface-variant));
 }
@@ -580,7 +580,7 @@
   background: rgb(var(--home-surface-container-low));
   border: 1px solid rgb(var(--home-outline-variant));
   color: rgb(var(--home-on-surface));
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
   font-weight: 600;
 }
 
@@ -602,8 +602,8 @@
   justify-content: center;
   gap: 0.5rem;
   padding: 0.6875rem 1.25rem;
-  border-radius: 0.75rem;
-  font-size: 0.9375rem;
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-base);
   font-weight: 700;
   transition:
     transform var(--dur-press, 120ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
@@ -629,7 +629,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  font-size: 0.9375rem;
+  font-size: var(--font-size-base);
   font-weight: 700;
   color: rgb(var(--home-primary));
   transition:
@@ -668,7 +668,7 @@
   justify-content: space-between;
   gap: 1.5rem;
   padding: clamp(1.5rem, 3.2vw, 2.5rem);
-  border-radius: 1.5rem;
+  border-radius: var(--radius-xl);
   background: linear-gradient(135deg, #0B4E4A 0%, #0A6E64 58%, #0F3D3E 100%);
   color: #FFFFFF;
   box-shadow: 0 20px 44px -12px rgba(11, 78, 74, 0.34);
@@ -682,7 +682,7 @@
 }
 
 .home-final-banner__eyebrow {
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -697,7 +697,7 @@
 }
 
 .home-final-banner__desc {
-  font-size: 0.9375rem;
+  font-size: var(--font-size-base);
   line-height: 1.6;
   color: #E6F4F1;
 }
@@ -717,8 +717,8 @@
   gap: 0.5rem;
   min-height: 3rem;
   padding: 0.6875rem 1.375rem;
-  border-radius: 0.875rem;
-  font-size: 0.9375rem;
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-base);
   font-weight: 700;
   border: 1px solid transparent;
   transition:
