@@ -46,3 +46,17 @@ copyright notices are preserved below.
 - License: MIT License (`MIT`) — `https://github.com/yangshun/tech-interview-handbook/blob/e1d28e8886c0b6ff3e50da991ce0e895134ddc59/LICENSE`
 - Copyright Notice: Copyright (c) Yangshun Tay. Licensed under the MIT License.
 - Adaptation: Used for corner-case checklist structure in `exercise.algorithms.loop_invariant_and_bounds`.
+
+### 2.6. System Design Primer (`source.system_design_primer`)
+- Repository: [donnemartin/system-design-primer](https://github.com/donnemartin/system-design-primer)
+- File: `README.md` @ commit `ae9bbd7b02d90b9866215de185217d33f39ab733`
+- License: MIT License (`MIT`) — `https://github.com/donnemartin/system-design-primer/blob/ae9bbd7b02d90b9866215de185217d33f39ab733/LICENSE.md`
+- Copyright Notice: Copyright (c) 2017 Donne Martin. Licensed under the MIT License.
+- Adaptation: Adapted into bilingual (VI + EN) Python Backend technical case interview questions (`case.bt.*`).
+
+### 2.7. FastAPI (`source.fastapi.readme`)
+- Repository: [fastapi/fastapi](https://github.com/fastapi/fastapi)
+- File: `README.md` @ commit `0f7b6fd38a70f53680cc4b78123873c41c6ae04a`
+- License: MIT License (`MIT`) — `https://github.com/fastapi/fastapi/blob/0f7b6fd38a70f53680cc4b78123873c41c6ae04a/LICENSE`
+- Copyright Notice: Copyright (c) 2018 Sebastian Ramirez. Licensed under the MIT License.
+- Adaptation: Adapted into bilingual (VI + EN) async Python code-review questions (`review.bt.*`).

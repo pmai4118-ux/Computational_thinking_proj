@@ -274,6 +274,2726 @@
           "model_id": "gemini-3.8-flash-low"
         }
       ]
+    },
+    "prog.bt.gil_multithreading.vi.v1": {
+      "question_id": "prog.bt.gil_multithreading.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.gil_multithreading.vi.v1",
+          "level": 1,
+          "title": "Khái niệm cốt lõi về GIL",
+          "content": "Trong CPython, GIL (Global Interpreter Lock) chỉ cho phép duy nhất một luồng nắm quyền thực thi bytecode tại một thời điểm.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.gil_multithreading.vi.v1",
+          "level": 2,
+          "title": "Chiến lược phân biệt CPU-bound và I/O-bound",
+          "content": "Hãy phân tích khi nào GIL được giải phóng (chờ I/O) và tại sao tác vụ tính toán thuần túy cần `multiprocessing` để tận dụng đa nhân CPU.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.gil_multithreading.vi.v1",
+          "level": 3,
+          "title": "Cảnh báo Thread-Safety & Kiểm thử",
+          "content": "Đừng quên thao tác `count += 1` không nguyên tử giữa các bytecode `LOAD_GLOBAL`/`STORE_GLOBAL`, và đề xuất benchmark so sánh `threading` vs `multiprocessing`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.gil_multithreading.en.v1": {
+      "question_id": "prog.bt.gil_multithreading.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.gil_multithreading.en.v1",
+          "level": 1,
+          "title": "Core GIL Concept",
+          "content": "In CPython, the GIL is a mutex allowing only one thread to execute Python bytecode at any instant.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.gil_multithreading.en.v1",
+          "level": 2,
+          "title": "CPU-bound vs I/O-bound Strategy",
+          "content": "Explain when the GIL is released (blocking I/O) and why CPU-bound work needs separate processes (`multiprocessing`).",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.gil_multithreading.en.v1",
+          "level": 3,
+          "title": "Thread-Safety & Benchmarking",
+          "content": "Note that `count += 1` is not atomic in bytecode, and propose a timing + correctness comparison test.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.is_vs_equals.vi.v1": {
+      "question_id": "prog.bt.is_vs_equals.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.is_vs_equals.vi.v1",
+          "level": 1,
+          "title": "Khái niệm Identity vs Equality",
+          "content": "`is` kiểm tra hai biến có trỏ tới cùng một địa chỉ đối tượng (`id()`) hay không, còn `==` so sánh giá trị qua `__eq__`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.is_vs_equals.vi.v1",
+          "level": 2,
+          "title": "Cơ chế Small Integer Caching",
+          "content": "CPython tạo sẵn các số nguyên từ -5 đến 256 khi khởi động, nên các biến gán giá trị này trỏ cùng một đối tượng.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.is_vs_equals.vi.v1",
+          "level": 3,
+          "title": "Quy tắc với None",
+          "content": "Luôn dùng `is None` vì `None` là singleton và `__eq__` có thể bị ghi đè.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.is_vs_equals.en.v1": {
+      "question_id": "prog.bt.is_vs_equals.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.is_vs_equals.en.v1",
+          "level": 1,
+          "title": "Identity vs Equality",
+          "content": "`is` checks whether two references point to the exact same object in memory (`id()`), whereas `==` checks value equality.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.is_vs_equals.en.v1",
+          "level": 2,
+          "title": "Small Integer Interning",
+          "content": "CPython pre-allocates integers from -5 to 256; outside this range, separate runtime allocations produce distinct objects.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.is_vs_equals.en.v1",
+          "level": 3,
+          "title": "Checking None Safely",
+          "content": "Always use `is None` instead of `== None` so custom `__eq__` overrides cannot break the check.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.generators_yield.vi.v1": {
+      "question_id": "prog.bt.generators_yield.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.generators_yield.vi.v1",
+          "level": 1,
+          "title": "Khái niệm Lazy Evaluation",
+          "content": "Từ khóa `yield` biến hàm thành generator iterator: hàm tạm dừng và giữ nguyên stack frame sau mỗi lần trả giá trị.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.generators_yield.vi.v1",
+          "level": 2,
+          "title": "Chiến lược bộ nhớ O(1) vs O(n)",
+          "content": "So sánh việc cấp phát toàn bộ `list` trong RAM với việc xử lý từng dòng theo luồng (streaming).",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.generators_yield.vi.v1",
+          "level": 3,
+          "title": "Ca biên Exhaustion & File Handle",
+          "content": "Lưu ý generator không thể lặp lại lần hai và nếu dừng giữa chừng cần gọi `.close()` hoặc dùng `contextlib.closing` để đóng file ngay.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.generators_yield.en.v1": {
+      "question_id": "prog.bt.generators_yield.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.generators_yield.en.v1",
+          "level": 1,
+          "title": "Lazy Evaluation Concept",
+          "content": "`yield` turns the function into a generator that suspends execution and preserves local state between `next()` calls.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.generators_yield.en.v1",
+          "level": 2,
+          "title": "Memory Strategy",
+          "content": "Contrast full materialization (`list`) against streaming line-by-line iteration in `O(1)` memory.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.generators_yield.en.v1",
+          "level": 3,
+          "title": "Exhaustion & Resource Edge Case",
+          "content": "Generators are single-use iterators; if stopped early, `.close()` ensures the `with` block exits promptly.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.shallow_vs_deep_copy.vi.v1": {
+      "question_id": "prog.bt.shallow_vs_deep_copy.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.shallow_vs_deep_copy.vi.v1",
+          "level": 1,
+          "title": "Khái niệm Shallow Copy",
+          "content": "Shallow copy tạo container mới ở cấp ngoài cùng, nhưng các phần tử bên trong vẫn trỏ tới cùng đối tượng gốc.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.shallow_vs_deep_copy.vi.v1",
+          "level": 2,
+          "title": "Chiến lược dùng deepcopy",
+          "content": "`copy.deepcopy()` sao chép đệ quy toàn bộ cấu trúc lồng nhau để thay đổi trên bản sao không ảnh hưởng bản gốc.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.shallow_vs_deep_copy.vi.v1",
+          "level": 3,
+          "title": "Kiểm chứng Reference Identity",
+          "content": "Dùng toán tử `is` trên thuộc tính lồng nhau `[\"items\"]` để chứng minh sự khác biệt giữa `copy()` và `deepcopy()`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.shallow_vs_deep_copy.en.v1": {
+      "question_id": "prog.bt.shallow_vs_deep_copy.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.shallow_vs_deep_copy.en.v1",
+          "level": 1,
+          "title": "Shallow Copy Concept",
+          "content": "Shallow copying creates a new outer container but keeps references to the original nested objects.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.shallow_vs_deep_copy.en.v1",
+          "level": 2,
+          "title": "Deep Copy Strategy",
+          "content": "`copy.deepcopy()` recursively duplicates all nested mutable objects so mutations stay isolated.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.shallow_vs_deep_copy.en.v1",
+          "level": 3,
+          "title": "Identity Assertions",
+          "content": "Use `is` checks on the nested list `order[\"items\"]` to verify independence.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.legb_nonlocal_global.vi.v1": {
+      "question_id": "prog.bt.legb_nonlocal_global.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.legb_nonlocal_global.vi.v1",
+          "level": 1,
+          "title": "Quy tắc LEGB & Gán biến",
+          "content": "Trong Python, bất kỳ phép gán nào (`=`, `+=`) bên trong hàm đều khiến biến đó mặc định được đánh dấu là Local ở lúc biên dịch.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.legb_nonlocal_global.vi.v1",
+          "level": 2,
+          "title": "Chiến lược sửa với nonlocal",
+          "content": "Khai báo `nonlocal total` bên trong `inc()` để cho phép ghi đè biến ở phạm vi Enclosing (hàm bao ngoài), thay vì `global` (phạm vi Module).",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.legb_nonlocal_global.vi.v1",
+          "level": 3,
+          "title": "Kiểm thử tính độc lập trạng thái",
+          "content": "Tạo hai instance counter riêng biệt để chứng minh mỗi closure giữ trạng thái `total` độc lập nhau.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.legb_nonlocal_global.en.v1": {
+      "question_id": "prog.bt.legb_nonlocal_global.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.legb_nonlocal_global.en.v1",
+          "level": 1,
+          "title": "LEGB & Assignment Rule",
+          "content": "Any assignment (`=`, `+=`) inside a function causes Python to treat that name as Local at compile time.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.legb_nonlocal_global.en.v1",
+          "level": 2,
+          "title": "Enclosing Scope Fix",
+          "content": "Use `nonlocal total` to rebind the variable in the enclosing function scope, unlike `global` which targets module scope.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.legb_nonlocal_global.en.v1",
+          "level": 3,
+          "title": "Closure Isolation Test",
+          "content": "Create two separate counters to prove their enclosing states do not interfere.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.context_manager_with.vi.v1": {
+      "question_id": "prog.bt.context_manager_with.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.context_manager_with.vi.v1",
+          "level": 1,
+          "title": "Khái niệm Context Manager Protocol",
+          "content": "Câu lệnh `with` đảm bảo `__exit__` luôn được thực thi khi thoát khối lệnh, tương tự `try...finally`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.context_manager_with.vi.v1",
+          "level": 2,
+          "title": "Ý nghĩa giá trị trả về của __exit__",
+          "content": "Nếu `__exit__` trả về `True`, Python hiểu là ngoại lệ đã được xử lý và sẽ chặn (suppress) ngoại lệ đó; trả về `False`/`None` để giữ ngoại lệ lan truyền.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.context_manager_with.vi.v1",
+          "level": 3,
+          "title": "Generator Context Manager",
+          "content": "Khi dùng `@contextlib.contextmanager`, bắt buộc bọc `yield` trong `try...finally` để code dọn dẹp chạy cả khi có lỗi.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.context_manager_with.en.v1": {
+      "question_id": "prog.bt.context_manager_with.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.context_manager_with.en.v1",
+          "level": 1,
+          "title": "Context Manager Protocol",
+          "content": "The `with` statement guarantees `__exit__` executes on block exit, similar to `try...finally`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.context_manager_with.en.v1",
+          "level": 2,
+          "title": "Exception Suppression Rule",
+          "content": "Returning `True` from `__exit__` suppresses any raised exception; returning `False` or `None` lets it propagate.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.context_manager_with.en.v1",
+          "level": 3,
+          "title": "@contextmanager Pattern",
+          "content": "Always put cleanup in a `finally:` block after `yield` when writing a `@contextlib.contextmanager`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.decorators_functools_wraps.vi.v1": {
+      "question_id": "prog.bt.decorators_functools_wraps.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.decorators_functools_wraps.vi.v1",
+          "level": 1,
+          "title": "Bản chất Decorator",
+          "content": "`@log_calls` tương đương `get_user = log_calls(get_user)`, khiến tên `get_user` trỏ vào hàm `wrapper`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.decorators_functools_wraps.vi.v1",
+          "level": 2,
+          "title": "Hệ quả & Giải pháp functools.wraps",
+          "content": "Mất metadata làm hỏng OpenAPI/FastAPI signature inspection; dùng `@functools.wraps(fn)` để bảo toàn `__name__`, `__doc__` và `__wrapped__`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.decorators_functools_wraps.vi.v1",
+          "level": 3,
+          "title": "Kiểm thử đầy đủ",
+          "content": "Assert cả giá trị trả về của hàm lẫn các thuộc tính `__name__`, `__doc__` sau khi bọc decorator.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.decorators_functools_wraps.en.v1": {
+      "question_id": "prog.bt.decorators_functools_wraps.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.decorators_functools_wraps.en.v1",
+          "level": 1,
+          "title": "Decorator Mechanics",
+          "content": "`@log_calls` is syntactic sugar for `get_user = log_calls(get_user)`, rebinding the name to `wrapper`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.decorators_functools_wraps.en.v1",
+          "level": 2,
+          "title": "Preserving Introspection",
+          "content": "Frameworks like FastAPI inspect `__name__` and `__wrapped__`; decorate `wrapper` with `@functools.wraps(fn)`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.decorators_functools_wraps.en.v1",
+          "level": 3,
+          "title": "Verification",
+          "content": "Assert both the functional return value and `__name__` / `__doc__` after wrapping.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.dict_hashability_contract.vi.v1": {
+      "question_id": "prog.bt.dict_hashability_contract.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.dict_hashability_contract.vi.v1",
+          "level": 1,
+          "title": "Quy tắc __eq__ và __hash__ trong Python",
+          "content": "Trong Python 3, hễ bạn ghi đè `__eq__` mà không ghi đè `__hash__`, lớp sẽ tự động bị đánh dấu không hash được (`__hash__ = None`).",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.dict_hashability_contract.vi.v1",
+          "level": 2,
+          "title": "Hợp đồng Hashable & Immutability",
+          "content": "Hai object `a == b` phải có `hash(a) == hash(b)`, và giá trị hash không được đổi khi đang nằm trong `dict`/`set` (nên dùng `@dataclass(frozen=True)`).",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.dict_hashability_contract.vi.v1",
+          "level": 3,
+          "title": "Kiểm thử tra cứu",
+          "content": "Tạo hai instance riêng biệt có cùng `key_id` và kiểm tra tra cứu `dict[k2]` tìm thấy dữ liệu đã lưu qua `k1`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.dict_hashability_contract.en.v1": {
+      "question_id": "prog.bt.dict_hashability_contract.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.dict_hashability_contract.en.v1",
+          "level": 1,
+          "title": "Python 3 Hashability Rule",
+          "content": "Defining `__eq__` without `__hash__` automatically sets `__hash__ = None`, making instances unhashable.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.dict_hashability_contract.en.v1",
+          "level": 2,
+          "title": "Hash Contract & Immutability",
+          "content": "Equal objects must produce identical hashes, and key fields should be immutable (`@dataclass(frozen=True)`).",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.dict_hashability_contract.en.v1",
+          "level": 3,
+          "title": "Lookup Test",
+          "content": "Verify two distinct instances with the same `key_id` have equal hashes and retrieve the same `dict` entry.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.gc_reference_counting.vi.v1": {
+      "question_id": "prog.bt.gc_reference_counting.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.gc_reference_counting.vi.v1",
+          "level": 1,
+          "title": "Cơ chế Reference Counting",
+          "content": "CPython chủ yếu dùng Reference Counting: mỗi object đếm số tham chiếu tới nó và bị hủy ngay khi số đếm về 0.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.gc_reference_counting.vi.v1",
+          "level": 2,
+          "title": "Vấn đề Vòng tham chiếu & Cyclic GC",
+          "content": "Khi hai object trỏ chéo nhau (`a.peer = b`, `b.peer = a`), `refcount` luôn >= 1 sau `del`; bộ thu gom rác theo chu trình (`gc`) sẽ quét và dọn.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.gc_reference_counting.vi.v1",
+          "level": 3,
+          "title": "Kiểm chứng với weakref",
+          "content": "Dùng `weakref.ref` kết hợp `gc.collect()` để kiểm chứng thời điểm thu hồi bộ nhớ.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.gc_reference_counting.en.v1": {
+      "question_id": "prog.bt.gc_reference_counting.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.gc_reference_counting.en.v1",
+          "level": 1,
+          "title": "Reference Counting",
+          "content": "CPython's primary mechanism tracks reference counts and immediately deallocates objects when `refcount` reaches 0.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.gc_reference_counting.en.v1",
+          "level": 2,
+          "title": "Cyclic GC & weakref",
+          "content": "Reference cycles keep `refcount >= 1` after `del`; the generational cyclic `gc` breaks unreachable cycles, or `weakref` avoids creating them.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.gc_reference_counting.en.v1",
+          "level": 3,
+          "title": "Verification",
+          "content": "Use `weakref.ref` and `gc.collect()` to observe deferred cycle collection.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.asyncio_blocking_event_loop.vi.v1": {
+      "question_id": "prog.bt.asyncio_blocking_event_loop.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.asyncio_blocking_event_loop.vi.v1",
+          "level": 1,
+          "title": "Kiến trúc Event Loop đơn luồng",
+          "content": "`asyncio` dùng cơ chế đa nhiệm hợp tác (cooperative multitasking) trên 1 thread: coroutine chỉ nhường CPU khi gặp `await`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.asyncio_blocking_event_loop.vi.v1",
+          "level": 2,
+          "title": "Tác hại của Blocking Call & Cách sửa",
+          "content": "`time.sleep(2)` giữ cứng thread của Event Loop nên chạy tuần tự mất 4s; hãy dùng `await asyncio.sleep(2)` hoặc `await asyncio.to_thread(...)` cho thư viện đồng bộ.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.asyncio_blocking_event_loop.vi.v1",
+          "level": 3,
+          "title": "Kiểm thử độ trễ đồng thời",
+          "content": "Đo wall-clock time của `asyncio.gather(...)` để xác nhận hai tác vụ chạy chồng lấp (~2s).",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.asyncio_blocking_event_loop.en.v1": {
+      "question_id": "prog.bt.asyncio_blocking_event_loop.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.asyncio_blocking_event_loop.en.v1",
+          "level": 1,
+          "title": "Single-Threaded Event Loop",
+          "content": "`asyncio` uses cooperative multitasking on one thread; coroutines only yield control at `await` points.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.asyncio_blocking_event_loop.en.v1",
+          "level": 2,
+          "title": "Fixing Blocking Calls",
+          "content": "`time.sleep(2)` blocks the entire loop (~4s total). Use `await asyncio.sleep(2)` or `await asyncio.to_thread(...)` for sync functions.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.asyncio_blocking_event_loop.en.v1",
+          "level": 3,
+          "title": "Timing Verification",
+          "content": "Measure wall-clock time of `asyncio.gather(...)` to confirm concurrent overlap (~2s).",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.idempotent_payment_webhook.vi.v1": {
+      "question_id": "case.bt.idempotent_payment_webhook.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.idempotent_payment_webhook.vi.v1",
+          "level": 1,
+          "title": "Bản chất At-Least-Once Delivery",
+          "content": "Hệ thống phân tán luôn có thể gửi cùng một webhook nhiều lần; kiểm tra bằng `SELECT` thông thường vẫn bị race condition khi hai request tới cùng lúc.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.idempotent_payment_webhook.vi.v1",
+          "level": 2,
+          "title": "Chiến lược Idempotency Key ở tầng DB",
+          "content": "Dùng bảng lưu `event_id` có khóa `UNIQUE` hoặc `PRIMARY KEY` và thực hiện `INSERT` trong cùng transaction với cập nhật số dư.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.idempotent_payment_webhook.vi.v1",
+          "level": 3,
+          "title": "Xử lý lỗi & Kiểm thử",
+          "content": "Bắt `IntegrityError` để trả 200 OK mà không cộng tiền lại, và kiểm thử kịch bản 2 request đồng thời cùng `event_id`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.idempotent_payment_webhook.en.v1": {
+      "question_id": "case.bt.idempotent_payment_webhook.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.idempotent_payment_webhook.en.v1",
+          "level": 1,
+          "title": "At-Least-Once Concept",
+          "content": "Webhooks may be retried on network timeouts; a separate `SELECT` check still races under concurrent requests.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.idempotent_payment_webhook.en.v1",
+          "level": 2,
+          "title": "Database Idempotency Key Strategy",
+          "content": "Store `event_id` in a table with a `UNIQUE` constraint inside the exact same DB transaction as the balance update.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.idempotent_payment_webhook.en.v1",
+          "level": 3,
+          "title": "Error & Concurrency Testing",
+          "content": "Catch `IntegrityError` to return HTTP 200 without double-crediting, and test two parallel deliveries of the same `event_id`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.cache_aside_invalidation.vi.v1": {
+      "question_id": "case.bt.cache_aside_invalidation.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.cache_aside_invalidation.vi.v1",
+          "level": 1,
+          "title": "Luồng Cache-Aside",
+          "content": "Ứng dụng chịu trách nhiệm đọc Redis trước; khi cache miss thì query DB rồi ghi vào Redis kèm TTL.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.cache_aside_invalidation.vi.v1",
+          "level": 2,
+          "title": "Chiến lược Invalidation & Chống Stampede",
+          "content": "Khi cập nhật dữ liệu, ưu tiên update DB rồi xóa key cache (`DEL`) thay vì update cache trực tiếp; thêm random TTL jitter để tránh hết hạn đồng loạt.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.cache_aside_invalidation.vi.v1",
+          "level": 3,
+          "title": "Kiểm thử Hit/Miss/Invalidation",
+          "content": "Đếm số lượt gọi DB trong test để xác nhận cache hit không chạm DB và bản ghi mới xuất hiện ngay sau khi cập nhật.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.cache_aside_invalidation.en.v1": {
+      "question_id": "case.bt.cache_aside_invalidation.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.cache_aside_invalidation.en.v1",
+          "level": 1,
+          "title": "Cache-Aside Flow",
+          "content": "The application checks Redis first; on a miss, it queries PostgreSQL and writes the result to Redis with a TTL.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.cache_aside_invalidation.en.v1",
+          "level": 2,
+          "title": "Invalidation & Stampede Strategy",
+          "content": "Update the DB first and delete (`DEL`) the cache key rather than racing cache writes; add TTL jitter or singleflight locking.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.cache_aside_invalidation.en.v1",
+          "level": 3,
+          "title": "Testing Cache Behavior",
+          "content": "Assert DB query count stays 0 on cache hits and fresh data is returned immediately after a write.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.rate_limiter_api_gateway.vi.v1": {
+      "question_id": "case.bt.rate_limiter_api_gateway.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.rate_limiter_api_gateway.vi.v1",
+          "level": 1,
+          "title": "Hạn chế của In-Memory Dict",
+          "content": "Khi chạy nhiều worker/container, mỗi process giữ một `dict` riêng khiến giới hạn bị nhân lên theo số worker.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.rate_limiter_api_gateway.vi.v1",
+          "level": 2,
+          "title": "Chiến lược Atomic Redis",
+          "content": "Dùng Redis làm kho đếm tập trung với Lua script hoặc Sliding Window (Sorted Set) để thao tác kiểm tra + tăng bộ đếm diễn ra nguyên tử.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.rate_limiter_api_gateway.vi.v1",
+          "level": 3,
+          "title": "Kiểm thử ranh giới 100 & 101",
+          "content": "Kiểm tra request thứ 100 vẫn thành công, request thứ 101 trả HTTP 429 và reset đúng sau hết cửa sổ.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.rate_limiter_api_gateway.en.v1": {
+      "question_id": "case.bt.rate_limiter_api_gateway.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.rate_limiter_api_gateway.en.v1",
+          "level": 1,
+          "title": "Why Local Dicts Fail",
+          "content": "Each worker process has separate memory, multiplying the effective rate limit by the number of workers.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.rate_limiter_api_gateway.en.v1",
+          "level": 2,
+          "title": "Atomic Redis Strategy",
+          "content": "Use a centralized Redis store with an atomic Lua script (or Sliding Window Sorted Set) so check-and-increment cannot race.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.rate_limiter_api_gateway.en.v1",
+          "level": 3,
+          "title": "Boundary Tests",
+          "content": "Test the 100th request passes, the 101st returns 429, and the limit resets after the window expires.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.url_shortener_collision.vi.v1": {
+      "question_id": "case.bt.url_shortener_collision.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.url_shortener_collision.vi.v1",
+          "level": 1,
+          "title": "Nguy cơ cắt ngắn Hash",
+          "content": "Cắt 6–7 ký tự từ MD5/SHA256 có thể sinh cùng mã cho hai URL khác nhau (hash collision).",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.url_shortener_collision.vi.v1",
+          "level": 2,
+          "title": "Chiến lược Base62 & UNIQUE",
+          "content": "Sinh mã từ ID duy nhất sang Base62 (hoặc random kèm ràng buộc `UNIQUE` trong DB và retry khi trùng) cùng Redis cache cho luồng redirect.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.url_shortener_collision.vi.v1",
+          "level": 3,
+          "title": "Kiểm thử Redirect & 404",
+          "content": "Kiểm tra `Location` header khi redirect thành công, tính duy nhất của `short_code` và HTTP 404 khi mã không tồn tại.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.url_shortener_collision.en.v1": {
+      "question_id": "case.bt.url_shortener_collision.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.url_shortener_collision.en.v1",
+          "level": 1,
+          "title": "Truncated Hash Collision",
+          "content": "Taking the first 7 characters of a hash can collide across different URLs, risking overwrites.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.url_shortener_collision.en.v1",
+          "level": 2,
+          "title": "Base62 & DB UNIQUE Strategy",
+          "content": "Encode a monotonic DB/Snowflake ID in Base62 (or enforce a `UNIQUE` index with retry), and cache hot redirects in Redis.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.url_shortener_collision.en.v1",
+          "level": 3,
+          "title": "Redirect & 404 Tests",
+          "content": "Assert `301`/`302` `Location` header for valid codes, uniqueness across distinct URLs, and `404` for missing codes.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.n_plus_one_orm_query.vi.v1": {
+      "question_id": "case.bt.n_plus_one_orm_query.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.n_plus_one_orm_query.vi.v1",
+          "level": 1,
+          "title": "Nguyên nhân Lazy Loading",
+          "content": "Khi ORM truy cập thuộc tính quan hệ (`order.customer`) bên trong vòng lặp, mỗi lần truy cập phát sinh thêm 1 câu `SELECT` mới.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.n_plus_one_orm_query.vi.v1",
+          "level": 2,
+          "title": "Giải pháp Eager Loading",
+          "content": "Gắn `.options(selectinload(Order.customer))` hoặc `joinedload` ngay lúc query danh sách để gom thành 1–2 câu SQL cố định.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.n_plus_one_orm_query.vi.v1",
+          "level": 3,
+          "title": "Test đếm số Query",
+          "content": "Dùng SQLAlchemy engine event hook để đếm tổng số lệnh SQL chạy trong một request và assert không tăng theo `N`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.n_plus_one_orm_query.en.v1": {
+      "question_id": "case.bt.n_plus_one_orm_query.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.n_plus_one_orm_query.en.v1",
+          "level": 1,
+          "title": "Lazy Loading Cause",
+          "content": "Accessing `order.customer` lazily inside a serialization loop fires one extra `SELECT` per row.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.n_plus_one_orm_query.en.v1",
+          "level": 2,
+          "title": "Eager Loading Fix",
+          "content": "Add `.options(selectinload(Order.customer))` or `joinedload` so all customers load in 1–2 total queries.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.n_plus_one_orm_query.en.v1",
+          "level": 3,
+          "title": "Query-Count Test",
+          "content": "Use a SQLAlchemy `before_cursor_execute` hook to assert total queries stay constant as N grows.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.optimistic_vs_pessimistic_lock.vi.v1": {
+      "question_id": "case.bt.optimistic_vs_pessimistic_lock.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.optimistic_vs_pessimistic_lock.vi.v1",
+          "level": 1,
+          "title": "Nguy cơ Lost Update",
+          "content": "Đọc trạng thái ghế trước rồi ghi đè mà không có khóa hay kiểm tra điều kiện sẽ cho phép hai người đặt cùng một ghế.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.optimistic_vs_pessimistic_lock.vi.v1",
+          "level": 2,
+          "title": "So sánh Bi quan vs Lạc quan",
+          "content": "Khóa bi quan (`SELECT ... FOR UPDATE`) chặn các luồng khác ngay từ lúc đọc (tốt khi tranh chấp dày đặc); Khóa lạc quan dùng cột `version` trong `WHERE` và kiểm tra `rowcount` (tốt khi ít xung đột).",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.optimistic_vs_pessimistic_lock.vi.v1",
+          "level": 3,
+          "title": "Kiểm thử đồng thời",
+          "content": "Dùng 2 thread với `Barrier` cùng đặt `seat_id=12A` và kiểm tra đúng 1 booking tồn tại.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.optimistic_vs_pessimistic_lock.en.v1": {
+      "question_id": "case.bt.optimistic_vs_pessimistic_lock.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.optimistic_vs_pessimistic_lock.en.v1",
+          "level": 1,
+          "title": "Lost Update Problem",
+          "content": "Separate read-then-write updates allow two concurrent bookings to overwrite one another.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.optimistic_vs_pessimistic_lock.en.v1",
+          "level": 2,
+          "title": "Pessimistic vs Optimistic",
+          "content": "`SELECT ... FOR UPDATE` serializes at read time (high contention); optimistic `WHERE version = :v` avoids holding locks (low contention) and checks `rowcount == 1`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.optimistic_vs_pessimistic_lock.en.v1",
+          "level": 3,
+          "title": "Concurrency Test",
+          "content": "Synchronize two threads with a `Barrier` to book `12A` and assert only one succeeds.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.outbox_pattern_consistency.vi.v1": {
+      "question_id": "case.bt.outbox_pattern_consistency.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.outbox_pattern_consistency.vi.v1",
+          "level": 1,
+          "title": "Vấn đề Dual-Write",
+          "content": "Commit DB và publish message là hai hành động mạng tách rời nhau nên một cái có thể thành công còn cái kia thất bại.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.outbox_pattern_consistency.vi.v1",
+          "level": 2,
+          "title": "Chiến lược Transactional Outbox",
+          "content": "Lưu bản ghi sự kiện vào bảng `outbox` nằm ngay trong cùng PostgreSQL transaction với đơn hàng, sau đó dùng relay worker gửi bất đồng bộ.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.outbox_pattern_consistency.vi.v1",
+          "level": 3,
+          "title": "Kiểm thử Failure Recovery",
+          "content": "Giả lập Kafka mất kết nối và giả lập DB rollback để xác minh không có event ma và event được gửi bù thành công.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.outbox_pattern_consistency.en.v1": {
+      "question_id": "case.bt.outbox_pattern_consistency.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.outbox_pattern_consistency.en.v1",
+          "level": 1,
+          "title": "Dual-Write Failure",
+          "content": "Writing to PostgreSQL and publishing to Kafka separately lacks atomicity across network boundaries.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.outbox_pattern_consistency.en.v1",
+          "level": 2,
+          "title": "Transactional Outbox",
+          "content": "Insert the event into an `outbox` table within the same DB transaction as the order, then relay asynchronously.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.outbox_pattern_consistency.en.v1",
+          "level": 3,
+          "title": "Failure Recovery Tests",
+          "content": "Simulate a DB rollback (no outbox row) and a temporary broker failure (event persists and retries).",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.db_connection_pool_exhaustion.vi.v1": {
+      "question_id": "case.bt.db_connection_pool_exhaustion.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.db_connection_pool_exhaustion.vi.v1",
+          "level": 1,
+          "title": "Nguyên nhân cạn kiệt Pool",
+          "content": "Database connection là tài nguyên đắt đỏ có giới hạn; giữ connection trong lúc chờ HTTP bên ngoài khiến 20 request chậm làm nghẽn cả hệ thống.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.db_connection_pool_exhaustion.vi.v1",
+          "level": 2,
+          "title": "Chiến lược rút ngắn Transaction",
+          "content": "Tách lệnh gọi HTTP ra ngoài phạm vi session/transaction của DB để connection được trả về pool chỉ sau vài mili-giây.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.db_connection_pool_exhaustion.vi.v1",
+          "level": 3,
+          "title": "Kiểm thử Pool Size nhỏ",
+          "content": "Test với `pool_size=2` và giả lập external API chậm để chứng minh các request khác không bị `QueuePool` timeout.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.db_connection_pool_exhaustion.en.v1": {
+      "question_id": "case.bt.db_connection_pool_exhaustion.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.db_connection_pool_exhaustion.en.v1",
+          "level": 1,
+          "title": "Pool Starvation Cause",
+          "content": "Holding a DB connection while awaiting a 15s external API allows 20 requests to lock out the entire service.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.db_connection_pool_exhaustion.en.v1",
+          "level": 2,
+          "title": "Transaction Scoping Fix",
+          "content": "Move external HTTP calls outside the DB session/transaction block and set strict HTTP and SQL timeouts.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.db_connection_pool_exhaustion.en.v1",
+          "level": 3,
+          "title": "Small-Pool Test",
+          "content": "Simulate slow HTTP calls with `pool_size=2` and verify concurrent requests do not trigger pool exhaustion.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.cursor_vs_offset_pagination.vi.v1": {
+      "question_id": "case.bt.cursor_vs_offset_pagination.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.cursor_vs_offset_pagination.vi.v1",
+          "level": 1,
+          "title": "Nhược điểm của OFFSET",
+          "content": "DB vẫn phải duyệt qua toàn bộ số dòng bị bỏ qua (`OFFSET`) và vị trí dòng bị dịch chuyển khi có bài mới được thêm vào.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.cursor_vs_offset_pagination.vi.v1",
+          "level": 2,
+          "title": "Chiến lược Keyset / Cursor",
+          "content": "So sánh cặp khóa `(created_at, id) < (:last_ts, :last_id)` trên composite index giúp nhảy thẳng tới vị trí cần lấy trong `O(log n)`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.cursor_vs_offset_pagination.vi.v1",
+          "level": 3,
+          "title": "Kiểm thử khi có chèn mới",
+          "content": "Chèn thêm bài mới ngay sau khi tải trang 1 rồi tải trang 2 theo cursor để xác minh danh sách không bị lặp phần tử.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.cursor_vs_offset_pagination.en.v1": {
+      "question_id": "case.bt.cursor_vs_offset_pagination.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.cursor_vs_offset_pagination.en.v1",
+          "level": 1,
+          "title": "Why OFFSET Degrades",
+          "content": "PostgreSQL must walk and discard all `OFFSET` rows, and concurrent inserts shift page boundaries.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.cursor_vs_offset_pagination.en.v1",
+          "level": 2,
+          "title": "Keyset / Cursor Strategy",
+          "content": "Query `WHERE (created_at, id) < (:ts, :id)` with a composite `(created_at DESC, id DESC)` index for fast, drift-free seeks.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.cursor_vs_offset_pagination.en.v1",
+          "level": 3,
+          "title": "Pagination Stability Test",
+          "content": "Insert a new post between page 1 and page 2 cursor requests and assert no duplicate items appear.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.async_job_queue_retry.vi.v1": {
+      "question_id": "case.bt.async_job_queue_retry.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.async_job_queue_retry.vi.v1",
+          "level": 1,
+          "title": "Giới hạn Synchronous HTTP",
+          "content": "Không chạy tác vụ >30s trong luồng HTTP chính vì Load Balancer sẽ ngắt kết nối (504) và giữ nghẽn worker.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.async_job_queue_retry.vi.v1",
+          "level": 2,
+          "title": "Mẫu Async 202 + Backoff + DLQ",
+          "content": "Trả ngay `202 Accepted` kèm `job_id` để client polling; cấu hình worker retry theo lũy thừa (Exponential Backoff + Jitter) và chuyển sang Dead-Letter Queue sau 3 lần lỗi.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.async_job_queue_retry.vi.v1",
+          "level": 3,
+          "title": "Kiểm thử vòng đời Job",
+          "content": "Kiểm tra trạng thái `pending -> processing -> completed` và xác nhận job lỗi vĩnh viễn dừng ở DLQ.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.async_job_queue_retry.en.v1": {
+      "question_id": "case.bt.async_job_queue_retry.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.async_job_queue_retry.en.v1",
+          "level": 1,
+          "title": "Why Sync Fails",
+          "content": "Long 45s tasks hit the 30s LB timeout and tie up web workers.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.async_job_queue_retry.en.v1",
+          "level": 2,
+          "title": "Async 202 + Backoff + DLQ",
+          "content": "Enqueue the job, return `202 Accepted` with a `job_id`, use exponential backoff + jitter on retries, and move exhausted jobs to a DLQ.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.async_job_queue_retry.en.v1",
+          "level": 3,
+          "title": "Job Lifecycle Tests",
+          "content": "Test `pending -> completed` polling and verify a permanently failing job lands in the DLQ after 3 retries.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.two_sum_hash_map.vi.v1": {
+      "question_id": "algo.bt.two_sum_hash_map.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.two_sum_hash_map.vi.v1",
+          "level": 1,
+          "title": "Bất biến của Hash Map `seen`",
+          "content": "Tại bước lặp `idx`, `seen` chỉ lưu các giá trị ở chỉ số nhỏ hơn `idx`, giúp tách biệt hoàn toàn với phần tử hiện tại.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.two_sum_hash_map.vi.v1",
+          "level": 2,
+          "title": "Thứ tự Check trước, Insert sau",
+          "content": "Kiểm tra `need in seen` trước khi gán `seen[value] = idx` tránh tự ghép một phần tử với chính nó (như `target = 6` khi chỉ có một số `3`).",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.two_sum_hash_map.vi.v1",
+          "level": 3,
+          "title": "Độ phức tạp & Ca biên",
+          "content": "Nêu rõ thời gian trung bình `O(n)`, bộ nhớ `O(n)` và kiểm thử mảng trùng `[3, 3]`, mảng rỗng `[]`, số âm.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.two_sum_hash_map.en.v1": {
+      "question_id": "algo.bt.two_sum_hash_map.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.two_sum_hash_map.en.v1",
+          "level": 1,
+          "title": "Invariant of `seen`",
+          "content": "At iteration `idx`, `seen` only holds indices strictly less than `idx`, preventing self-pairing.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.two_sum_hash_map.en.v1",
+          "level": 2,
+          "title": "Check-Before-Insert Order",
+          "content": "Looking up `need` before writing `seen[value] = idx` handles duplicates like `[3, 3]` cleanly without reusing one element.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.two_sum_hash_map.en.v1",
+          "level": 3,
+          "title": "Complexity & Edge Cases",
+          "content": "State `O(n)` average time and `O(n)` space, plus tests for empty arrays, duplicates, negatives, and no-match.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.sliding_window_longest_substring.vi.v1": {
+      "question_id": "algo.bt.sliding_window_longest_substring.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.sliding_window_longest_substring.vi.v1",
+          "level": 1,
+          "title": "Bất biến cửa sổ [left, right]",
+          "content": "Luôn duy trì đoạn `s[left:right+1]` không có ký tự nào lặp lại.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.sliding_window_longest_substring.vi.v1",
+          "level": 2,
+          "title": "Cạm bẫy lùi biên trái (`'abba'`)",
+          "content": "Nếu không kiểm tra `last_seen[ch] >= left`, khi gặp lại `'a'` ở cuối chuỗi `'abba'`, `left` sẽ bị kéo lùi từ `2` về `1` gây sai kết quả.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.sliding_window_longest_substring.vi.v1",
+          "level": 3,
+          "title": "Độ phức tạp & Test",
+          "content": "Thời gian `O(n)`, bộ nhớ `O(min(n, |Sigma|))`, nhớ test chuỗi `'abba'`, chuỗi rỗng `''` và toàn ký tự trùng.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.sliding_window_longest_substring.en.v1": {
+      "question_id": "algo.bt.sliding_window_longest_substring.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.sliding_window_longest_substring.en.v1",
+          "level": 1,
+          "title": "Window Invariant",
+          "content": "Maintain the invariant that `s[left:right+1]` always has distinct characters.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.sliding_window_longest_substring.en.v1",
+          "level": 2,
+          "title": "Monotonic `left` Guard (`'abba'`)",
+          "content": "Checking `last_seen[ch] >= left` prevents jumping `left` backward to an outdated occurrence outside the current window.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.sliding_window_longest_substring.en.v1",
+          "level": 3,
+          "title": "Complexity & Edge Cases",
+          "content": "`O(n)` time, `O(min(n, |Sigma|))` space; test `'abba'`, `''`, and `'aaaa'`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.merge_intervals_sorting.vi.v1": {
+      "question_id": "algo.bt.merge_intervals_sorting.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.merge_intervals_sorting.vi.v1",
+          "level": 1,
+          "title": "Vai trò của bước Sắp xếp theo `start`",
+          "content": "Khi các khoảng được sắp theo điểm đầu tăng dần, bạn chỉ cần so sánh khoảng đang xét với khoảng cuối cùng vừa gộp (`merged[-1]`).",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.merge_intervals_sorting.vi.v1",
+          "level": 2,
+          "title": "Trường hợp khoảng lồng nhau",
+          "content": "Nếu `[1, 10]` gặp `[2, 5]`, gán thẳng `end = 5` sẽ làm mất đoạn `[5, 10]`, do đó phải lấy `max(merged[-1][1], end)`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.merge_intervals_sorting.vi.v1",
+          "level": 3,
+          "title": "Độ phức tạp & Ca biên",
+          "content": "Sort tốn `O(n log n)`, duyệt gộp `O(n)`. Nhớ test `[]`, chạm biên `<=`, và khoảng lồng hoàn toàn.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.merge_intervals_sorting.en.v1": {
+      "question_id": "algo.bt.merge_intervals_sorting.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.merge_intervals_sorting.en.v1",
+          "level": 1,
+          "title": "Why Sort by Start Time",
+          "content": "Sorting by `start` lets you check overlap against only the latest merged interval `merged[-1]`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.merge_intervals_sorting.en.v1",
+          "level": 2,
+          "title": "Nested Interval Trap",
+          "content": "For `[1, 10]` followed by `[2, 5]`, assigning `end` directly would shrink `10` to `5`; `max(...)` preserves `[1, 10]`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.merge_intervals_sorting.en.v1",
+          "level": 3,
+          "title": "Complexity & Edge Cases",
+          "content": "`O(n log n)` time from sorting, `O(n)` space; test empty input, touching endpoints, and nested intervals.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.lru_cache_ordered_dict.vi.v1": {
+      "question_id": "algo.bt.lru_cache_ordered_dict.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.lru_cache_ordered_dict.vi.v1",
+          "level": 1,
+          "title": "Cấu trúc lõi đằng sau OrderedDict",
+          "content": "Để vừa tra cứu `O(1)` vừa đổi thứ tự sử dụng `O(1)`, cần kết hợp Hash Map (trỏ tới node) và Doubly Linked List (xóa/chèn đầu-cuối `O(1)`).",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.lru_cache_ordered_dict.vi.v1",
+          "level": 2,
+          "title": "Ý nghĩa move_to_end & popitem(last=False)",
+          "content": "`move_to_end` chuyển phần tử vừa truy cập sang phía mới nhất (MRU); khi vượt `capacity`, `popitem(last=False)` xóa đầu còn lại là phần tử ít dùng nhất (LRU).",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.lru_cache_ordered_dict.vi.v1",
+          "level": 3,
+          "title": "Ca test Eviction kinh điển",
+          "content": "Kiểm thử `get(key)` làm key đó không bị đẩy ra khi thêm phần tử mới vượt `capacity`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.lru_cache_ordered_dict.en.v1": {
+      "question_id": "algo.bt.lru_cache_ordered_dict.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.lru_cache_ordered_dict.en.v1",
+          "level": 1,
+          "title": "Underlying Data Structures",
+          "content": "`OrderedDict` pairs a Hash Map (`O(1)` lookup) with a Doubly Linked List (`O(1)` reorder and head eviction).",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.lru_cache_ordered_dict.en.v1",
+          "level": 2,
+          "title": "Recency & Eviction",
+          "content": "Every `get` or update promotes the entry via `move_to_end`, while `popitem(last=False)` evicts the oldest entry.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.lru_cache_ordered_dict.en.v1",
+          "level": 3,
+          "title": "Eviction Test",
+          "content": "Verify that calling `get(1)` saves key `1` from eviction when a new key overflows capacity.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.bfs_shortest_path_grid.vi.v1": {
+      "question_id": "algo.bt.bfs_shortest_path_grid.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.bfs_shortest_path_grid.vi.v1",
+          "level": 1,
+          "title": "Tính chất theo lớp (Level-order) của BFS",
+          "content": "Mọi bước có cùng trọng số 1, nên hàng đợi FIFO của BFS luôn xử lý hết các ô ở khoảng cách `d` trước khi sang `d + 1`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.bfs_shortest_path_grid.vi.v1",
+          "level": 2,
+          "title": "Tại sao phải `visited.add` lúc Enqueue",
+          "content": "Nếu đợi lúc `popleft()` mới đánh dấu `visited`, một ô có thể bị nhiều ô hàng xóm đẩy trùng vào `queue` gây quá tải bộ nhớ.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.bfs_shortest_path_grid.vi.v1",
+          "level": 3,
+          "title": "Độ phức tạp & Ca biên",
+          "content": "Thời gian và bộ nhớ `O(R * C)`. Nhớ test lưới `1x1`, ô đầu/cuối là `1`, và không có đường đi.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.bfs_shortest_path_grid.en.v1": {
+      "question_id": "algo.bt.bfs_shortest_path_grid.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.bfs_shortest_path_grid.en.v1",
+          "level": 1,
+          "title": "Level-Order Shortest Path",
+          "content": "Because every edge has unit weight 1, the FIFO queue visits all nodes at distance `d` before `d + 1`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.bfs_shortest_path_grid.en.v1",
+          "level": 2,
+          "title": "Mark Visited on Enqueue",
+          "content": "Adding to `visited` before `queue.append` avoids duplicate queue entries from multiple neighbors.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.bfs_shortest_path_grid.en.v1",
+          "level": 3,
+          "title": "Complexity & Edge Cases",
+          "content": "`O(R * C)` time and space; test `1x1` grid, blocked start/end, and unreachable paths.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.topological_sort_kahn.vi.v1": {
+      "question_id": "algo.bt.topological_sort_kahn.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.topological_sort_kahn.vi.v1",
+          "level": 1,
+          "title": "Ý nghĩa của bậc vào `indegree`",
+          "content": "`indeg[v]` đếm số công việc tiên quyết chưa xong của `v`; chỉ khi `indeg[v] == 0` thì `v` mới sẵn sàng thực thi.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.topological_sort_kahn.vi.v1",
+          "level": 2,
+          "title": "Phát hiện chu trình (Cycle Detection)",
+          "content": "Các nút nằm trong chu trình phụ thuộc lẫn nhau nên bậc vào không bao giờ giảm về `0`, khiến `len(order) < num_nodes`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.topological_sort_kahn.vi.v1",
+          "level": 3,
+          "title": "Độ phức tạp O(V + E) & Test",
+          "content": "Mỗi đỉnh và cạnh chỉ xử lý 1 lần. Kiểm thử DAG chuẩn, chu trình `0->1->0`, tự vòng `0->0` và đồ thị rỗng cạnh.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.topological_sort_kahn.en.v1": {
+      "question_id": "algo.bt.topological_sort_kahn.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.topological_sort_kahn.en.v1",
+          "level": 1,
+          "title": "Zero-Indegree Invariant",
+          "content": "`indeg[v]` counts unresolved prerequisites; a node is ready only when `indeg[v] == 0`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.topological_sort_kahn.en.v1",
+          "level": 2,
+          "title": "Cycle Detection",
+          "content": "Nodes in a cycle wait on each other forever so their indegree never hits 0, leaving `len(order) < num_nodes`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.topological_sort_kahn.en.v1",
+          "level": 3,
+          "title": "Complexity & Edge Cases",
+          "content": "`O(V + E)` time and space; test valid DAGs, 2-node cycles, self-loops, and disconnected graphs.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.min_heap_top_k_elements.vi.v1": {
+      "question_id": "algo.bt.min_heap_top_k_elements.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.min_heap_top_k_elements.vi.v1",
+          "level": 1,
+          "title": "Nghịch lý Min-Heap cho Top-K Largest",
+          "content": "Dùng Min-Heap size `k` để giữ sẵn ngưỡng sàn (`heap[0]`) là phần tử nhỏ nhất trong nhóm `k` số lớn nhất: ai nhỏ hơn ngưỡng sàn thì loại ngay.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.min_heap_top_k_elements.vi.v1",
+          "level": 2,
+          "title": "Lợi thế O(n log k) và O(k) RAM",
+          "content": "So với sort toàn mảng tốn `O(n log n)` và `O(n)` RAM, Min-Heap kích thước `k` chỉ giữ đúng `k` phần tử trong bộ nhớ.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.min_heap_top_k_elements.vi.v1",
+          "level": 3,
+          "title": "Ca biên cần kiểm thử",
+          "content": "Kiểm tra `k <= 0`, `k >= len(nums)`, phần tử trùng lặp và số âm.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.min_heap_top_k_elements.en.v1": {
+      "question_id": "algo.bt.min_heap_top_k_elements.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.min_heap_top_k_elements.en.v1",
+          "level": 1,
+          "title": "Why Min-Heap for Top-K Largest",
+          "content": "A size-`k` Min-Heap tracks the smallest of the top `k` at `heap[0]` as a quick admission threshold.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.min_heap_top_k_elements.en.v1",
+          "level": 2,
+          "title": "Time & Memory Advantage",
+          "content": "Maintaining a size-`k` heap runs in `O(n log k)` time and `O(k)` space vs `O(n log n)` sorting.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.min_heap_top_k_elements.en.v1",
+          "level": 3,
+          "title": "Edge Case Tests",
+          "content": "Test `k <= 0`, `k >= len(nums)`, duplicates, and negative inputs.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.kadane_max_subarray.vi.v1": {
+      "question_id": "algo.bt.kadane_max_subarray.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.kadane_max_subarray.vi.v1",
+          "level": 1,
+          "title": "Bất biến Quy hoạch động của Kadane",
+          "content": "`current` đại diện cho tổng mảng con lớn nhất kết thúc ngay tại phần tử hiện tại: nếu phần trước âm (`current < 0`), bỏ phần trước và bắt đầu mới từ `x`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.kadane_max_subarray.vi.v1",
+          "level": 2,
+          "title": "Cạm bẫy mảng toàn số âm",
+          "content": "Nếu khởi tạo `best = 0`, mảng `[-5, -2, -8]` sẽ trả về `0` thay vì `-2`; luôn khởi tạo từ `nums[0]`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.kadane_max_subarray.vi.v1",
+          "level": 3,
+          "title": "Tối ưu bộ nhớ O(1) & Test",
+          "content": "Lưu ý `nums[1:]` tạo copy mảng trong Python (nên lặp bằng `range(1, len(nums))` để đạt đúng `O(1)` bộ nhớ phụ); test mảng toàn số âm.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.kadane_max_subarray.en.v1": {
+      "question_id": "algo.bt.kadane_max_subarray.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.kadane_max_subarray.en.v1",
+          "level": 1,
+          "title": "Kadane's DP Invariant",
+          "content": "`current` holds the maximum sum ending at the current element; drop negative prefixes via `max(x, current + x)`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.kadane_max_subarray.en.v1",
+          "level": 2,
+          "title": "All-Negative Trap",
+          "content": "Initializing `best = 0` fails on `[-5, -2, -8]` (should be `-2`); always initialize from `nums[0]`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.kadane_max_subarray.en.v1",
+          "level": 3,
+          "title": "True O(1) Space & Tests",
+          "content": "Iterate with `range(1, len(nums))` to avoid `nums[1:]` slice copy; test all-negative and single-item inputs.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.trie_prefix_autocomplete.vi.v1": {
+      "question_id": "algo.bt.trie_prefix_autocomplete.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.trie_prefix_autocomplete.vi.v1",
+          "level": 1,
+          "title": "Lợi thế của Prefix Tree so với Hash Set",
+          "content": "Hash Set kiểm tra khớp nguyên từ rất nhanh nhưng để tìm theo tiền tố (`starts_with`) phải quét toàn bộ tập hợp; Trie chỉ duyệt đúng `L` ký tự của tiền tố.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.trie_prefix_autocomplete.vi.v1",
+          "level": 2,
+          "title": "Vai trò của cờ `is_end`",
+          "content": "Nếu chỉ có `'apple'` trong Trie, `starts_with('app')` đúng nhưng `search('app')` phải là `False` nhờ `node.is_end`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.trie_prefix_autocomplete.vi.v1",
+          "level": 3,
+          "title": "Độ phức tạp & Ca biên",
+          "content": "Thời gian `O(L)` không phụ thuộc số lượng từ `N`; nhớ kiểm thử từ là tiền tố của từ khác (`app` vs `apple`).",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.trie_prefix_autocomplete.en.v1": {
+      "question_id": "algo.bt.trie_prefix_autocomplete.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.trie_prefix_autocomplete.en.v1",
+          "level": 1,
+          "title": "Trie vs Hash Set for Prefixes",
+          "content": "A `set` requires scanning all `N` words for prefix matches, whereas a Trie walks only `L` characters.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.trie_prefix_autocomplete.en.v1",
+          "level": 2,
+          "title": "Purpose of `is_end`",
+          "content": "`is_end` separates complete words from intermediate prefix nodes (`'app'` vs `'apple'`).",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.trie_prefix_autocomplete.en.v1",
+          "level": 3,
+          "title": "Complexity & Edge Cases",
+          "content": "`O(L)` time per operation; test overlapping prefixes (`app`/`apple`) and empty prefix `''`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.merge_sort_divide_conquer.vi.v1": {
+      "question_id": "algo.bt.merge_sort_divide_conquer.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.merge_sort_divide_conquer.vi.v1",
+          "level": 1,
+          "title": "Cấu trúc Chia để trị",
+          "content": "Chia mảng thành hai nửa đệ quy đến khi còn 0 hoặc 1 phần tử, rồi trộn (merge) hai danh sách đã sắp xếp.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.merge_sort_divide_conquer.vi.v1",
+          "level": 2,
+          "title": "Bí quyết giữ Stability",
+          "content": "Trong hàm `merge`, sử dụng dấu `<=` khi so sánh phần tử mảng trái và phải để phần tử đứng trước vẫn được chọn trước khi bằng nhau.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.merge_sort_divide_conquer.vi.v1",
+          "level": 3,
+          "title": "Độ phức tạp & Kiểm thử",
+          "content": "Thời gian luôn là `O(n log n)` ở mọi trường hợp (tốt hơn QuickSort ở worst-case), bộ nhớ phụ `O(n)`; test stability với cặp `(key, id)`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.merge_sort_divide_conquer.en.v1": {
+      "question_id": "algo.bt.merge_sort_divide_conquer.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.merge_sort_divide_conquer.en.v1",
+          "level": 1,
+          "title": "Divide and Conquer",
+          "content": "Halve the list until size `<= 1`, then merge pairs of sorted sublists in linear time.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.merge_sort_divide_conquer.en.v1",
+          "level": 2,
+          "title": "Preserving Stability",
+          "content": "Compare with `<=` (not `<`) during merge so equal elements from the left half stay ahead of the right half.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.merge_sort_divide_conquer.en.v1",
+          "level": 3,
+          "title": "Complexity & Stability Test",
+          "content": "Always `O(n log n)` worst-case time and `O(n)` auxiliary space; test with `(key, original_index)` tuples.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.asyncio_gather_timeout_leak.vi.v1": {
+      "question_id": "review.bt.asyncio_gather_timeout_leak.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.asyncio_gather_timeout_leak.vi.v1",
+          "level": 1,
+          "title": "Lỗi rò rỉ Task từ `asyncio.shield`",
+          "content": "`asyncio.shield(task)` cố tình chặn lệnh hủy truyền vào `task`; nếu bạn bắt `TimeoutError` rồi bỏ mặc `task`, nó tiếp tục chạy ngầm và nuốt tài nguyên.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.asyncio_gather_timeout_leak.vi.v1",
+          "level": 2,
+          "title": "Cách sửa chuẩn Python 3.11",
+          "content": "Dùng trực tiếp `async with asyncio.timeout(1.0): return await coro` (hoặc `wait_for` không bọc `shield`) để đảm bảo `CancelledError` hủy sạch coroutine.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.asyncio_gather_timeout_leak.vi.v1",
+          "level": 3,
+          "title": "Kiểm thử CancelledError",
+          "content": "Trong test, dùng coroutine chậm bắt `asyncio.CancelledError` để xác nhận coroutine thật sự nhận tín hiệu hủy sau khi timeout.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.asyncio_gather_timeout_leak.en.v1": {
+      "question_id": "review.bt.asyncio_gather_timeout_leak.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.asyncio_gather_timeout_leak.en.v1",
+          "level": 1,
+          "title": "Task Leak via `asyncio.shield`",
+          "content": "`asyncio.shield(task)` blocks cancellation from reaching `task`; returning `None` leaves `task` running orphaned in the event loop.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.asyncio_gather_timeout_leak.en.v1",
+          "level": 2,
+          "title": "Python 3.11 Fix",
+          "content": "Use `async with asyncio.timeout(1.0):` directly (without `shield`) or explicitly `task.cancel()` and await cleanup.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.asyncio_gather_timeout_leak.en.v1",
+          "level": 3,
+          "title": "Cancellation Test",
+          "content": "Verify inside a slow test coroutine that `asyncio.CancelledError` is raised and handled on timeout.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.mutable_class_attribute_bug.vi.v1": {
+      "question_id": "review.bt.mutable_class_attribute_bug.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.mutable_class_attribute_bug.vi.v1",
+          "level": 1,
+          "title": "Class Attribute vs Instance Attribute",
+          "content": "Khai báo `permissions = []` ở cấp class tạo ra một list duy nhất dùng chung cho mọi object được khởi tạo từ class đó.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.mutable_class_attribute_bug.vi.v1",
+          "level": 2,
+          "title": "Cách sửa chuẩn",
+          "content": "Chuyển `self.permissions = []` vào trong `__init__` hoặc sử dụng `@dataclass` với `field(default_factory=list)`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.mutable_class_attribute_bug.vi.v1",
+          "level": 3,
+          "title": "Kiểm thử độc lập giữa 2 User",
+          "content": "Tạo `u1` và `u2`, cấp quyền `'admin'` cho `u1` và xác nhận `u2.permissions` vẫn rỗng `[]`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.mutable_class_attribute_bug.en.v1": {
+      "question_id": "review.bt.mutable_class_attribute_bug.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.mutable_class_attribute_bug.en.v1",
+          "level": 1,
+          "title": "Class vs Instance Attribute",
+          "content": "Defining `permissions = []` at class body level creates one shared list for every `UserSession` instance.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.mutable_class_attribute_bug.en.v1",
+          "level": 2,
+          "title": "Proper Fix",
+          "content": "Initialize `self.permissions = []` inside `__init__` or use `@dataclass` with `field(default_factory=list)`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.mutable_class_attribute_bug.en.v1",
+          "level": 3,
+          "title": "Isolation Test",
+          "content": "Grant `'admin'` to `u1` and assert `u2.permissions` remains `[]` and `u1.permissions is not u2.permissions`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.n_plus_one_loop_query.vi.v1": {
+      "question_id": "review.bt.n_plus_one_loop_query.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.n_plus_one_loop_query.vi.v1",
+          "level": 1,
+          "title": "Hai lỗi ẩn trong List Comprehension",
+          "content": "Ngoài lỗi hiệu năng N+1 query do gọi `db.query(User)` trong vòng lặp, `.get(...)` còn có thể trả `None` gây `AttributeError`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.n_plus_one_loop_query.vi.v1",
+          "level": 2,
+          "title": "Chiến lược JOIN / Batch Lookup",
+          "content": "Dùng `LEFT JOIN` (hoặc thu thập tập `user_ids` truy vấn 1 lần bằng `IN` rồi map vào dict) kèm kiểm tra `None`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.n_plus_one_loop_query.vi.v1",
+          "level": 3,
+          "title": "Kiểm thử độc lập",
+          "content": "Assert số lượng SQL queries không tăng theo `len(orders)` và kiểm tra trường hợp `user` không tồn tại trả `email: None`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.n_plus_one_loop_query.en.v1": {
+      "question_id": "review.bt.n_plus_one_loop_query.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.n_plus_one_loop_query.en.v1",
+          "level": 1,
+          "title": "Two Defects in the Loop",
+          "content": "Querying inside the loop triggers N+1 SQL calls, and accessing `.email` without checking `None` crashes on missing users.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.n_plus_one_loop_query.en.v1",
+          "level": 2,
+          "title": "Batching / JOIN Fix",
+          "content": "Use `LEFT JOIN` or a single `IN` lookup dictionary, and guard `user.email if user else None`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.n_plus_one_loop_query.en.v1",
+          "level": 3,
+          "title": "Independent Tests",
+          "content": "Assert total SQL queries stay `<= 2` and test an order whose `user_id` has no matching `User` row.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.jwt_none_algorithm_bypass.vi.v1": {
+      "question_id": "review.bt.jwt_none_algorithm_bypass.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.jwt_none_algorithm_bypass.vi.v1",
+          "level": 1,
+          "title": "Lỗ hổng tắt xác thực chữ ký",
+          "content": "`verify_signature: False` khiến `jwt.decode` giải mã Base64 mà không hề kiểm chứng token có thật sự do server ký hay không.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.jwt_none_algorithm_bypass.vi.v1",
+          "level": 2,
+          "title": "Quy tắc OWASP JWT Allowlist",
+          "content": "Bắt buộc bật kiểm tra chữ ký, kiểm tra hạn `exp` và chỉ định tường minh `algorithms=[\"HS256\"]` để chặn tấn công đổi thuật toán (`alg: none` hoặc algorithm confusion).",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.jwt_none_algorithm_bypass.vi.v1",
+          "level": 3,
+          "title": "Kiểm thử bảo mật độc lập",
+          "content": "Viết test cho 4 ca: token hợp lệ, token bị sửa 1 ký tự chữ ký, token `alg: none` và token hết hạn.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.jwt_none_algorithm_bypass.en.v1": {
+      "question_id": "review.bt.jwt_none_algorithm_bypass.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.jwt_none_algorithm_bypass.en.v1",
+          "level": 1,
+          "title": "Disabled Signature Verification",
+          "content": "`verify_signature: False` accepts any base64 payload without checking the cryptographic signature.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.jwt_none_algorithm_bypass.en.v1",
+          "level": 2,
+          "title": "OWASP Algorithm Allowlist",
+          "content": "Enable signature & expiration checks and pass `algorithms=[\"HS256\"]` explicitly to block `alg: none` and key confusion attacks.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.jwt_none_algorithm_bypass.en.v1",
+          "level": 3,
+          "title": "Security Test Cases",
+          "content": "Test valid HS256, tampered signature, `alg: none`, and expired token rejection.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.float_money_precision_bug.vi.v1": {
+      "question_id": "review.bt.float_money_precision_bug.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.float_money_precision_bug.vi.v1",
+          "level": 1,
+          "title": "Bản chất IEEE 754 Binary Float",
+          "content": "Các số như `0.1` là tuần hoàn vô hạn trong hệ nhị phân, nên `0.1 + 0.2` thực tế bằng `0.30000000000000004`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.float_money_precision_bug.vi.v1",
+          "level": 2,
+          "title": "Giải pháp Decimal hoặc Integer Minor Units",
+          "content": "Khởi tạo `Decimal(\"0.1\")` từ chuỗi `str` (tránh `Decimal(0.1)` truyền float vào!) hoặc tính toàn bộ bằng `int` (cents/VND).",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.float_money_precision_bug.vi.v1",
+          "level": 3,
+          "title": "Kiểm thử làm tròn kế toán",
+          "content": "Test cộng nhiều giao dịch nhỏ `0.01` và kiểm chứng kết quả khớp chính xác với `.quantize(...)`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.float_money_precision_bug.en.v1": {
+      "question_id": "review.bt.float_money_precision_bug.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.float_money_precision_bug.en.v1",
+          "level": 1,
+          "title": "IEEE 754 Binary Float Limit",
+          "content": "Decimal `0.1` is repeating in binary, making `0.1 + 0.2` equal `0.30000000000000004`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.float_money_precision_bug.en.v1",
+          "level": 2,
+          "title": "Decimal / Minor Units Fix",
+          "content": "Pass strings to `Decimal('0.1')` (never raw floats) and apply `.quantize(...)`, or store integer cents.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.float_money_precision_bug.en.v1",
+          "level": 3,
+          "title": "Precision Tests",
+          "content": "Assert exact equality on `0.1 + 0.2` and verify boundary rounding behavior.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.bare_except_swallowing_errors.vi.v1": {
+      "question_id": "review.bt.bare_except_swallowing_errors.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.bare_except_swallowing_errors.vi.v1",
+          "level": 1,
+          "title": "Nguy hiểm của Bare `except:`",
+          "content": "`except:` bắt mọi thứ kế thừa `BaseException` (gồm cả `Ctrl+C` `KeyboardInterrupt`, `SystemExit`, và lỗi typo `NameError` như quên `import json`).",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.bare_except_swallowing_errors.vi.v1",
+          "level": 2,
+          "title": "Bắt đúng ngoại lệ theo hợp đồng",
+          "content": "Chỉ bắt đúng `FileNotFoundError` để trả `{}`; mọi lỗi hỏng dữ liệu (`JSONDecodeError`) phải để nổi lên hoặc xử lý rõ ràng.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.bare_except_swallowing_errors.vi.v1",
+          "level": 3,
+          "title": "Kiểm thử phân tách lỗi",
+          "content": "Kiểm tra 2 trường hợp riêng: file không tồn tại trả `{}` và file chứa chuỗi rác ném `JSONDecodeError`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.bare_except_swallowing_errors.en.v1": {
+      "question_id": "review.bt.bare_except_swallowing_errors.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.bare_except_swallowing_errors.en.v1",
+          "level": 1,
+          "title": "Why Bare `except:` Is Dangerous",
+          "content": "Bare `except:` catches `BaseException` (`KeyboardInterrupt`, `SystemExit`) and masks bugs like missing `import json`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.bare_except_swallowing_errors.en.v1",
+          "level": 2,
+          "title": "Targeted Exception Handling",
+          "content": "Catch only `FileNotFoundError` for the `{}` fallback so corrupt JSON raises `JSONDecodeError`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.bare_except_swallowing_errors.en.v1",
+          "level": 3,
+          "title": "Test Coverage",
+          "content": "Test missing file -> `{}` and malformed JSON file -> `JSONDecodeError`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.path_traversal_file_upload.vi.v1": {
+      "question_id": "review.bt.path_traversal_file_upload.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.path_traversal_file_upload.vi.v1",
+          "level": 1,
+          "title": "Hai đường tấn công Path Traversal",
+          "content": "Kẻ tấn công có thể truyền `'../../etc/passwd'` hoặc truyền thẳng `'/etc/passwd'` (trong Python, `os.path.join(base, '/etc/passwd')` bỏ luôn `base`!).",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.path_traversal_file_upload.vi.v1",
+          "level": 2,
+          "title": "Cách chặn chuẩn với pathlib",
+          "content": "Gọi `.resolve()` trên cả `base` và `(base / filename)` để khử hết `..` và symlink, rồi kiểm tra `target.is_relative_to(base)`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.path_traversal_file_upload.vi.v1",
+          "level": 3,
+          "title": "Kiểm thử bảo mật",
+          "content": "Kiểm thử cả 3 payload: `'report.txt'` (200), `'../../etc/passwd'` (400/403), và `'/etc/passwd'` (400/403).",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.path_traversal_file_upload.en.v1": {
+      "question_id": "review.bt.path_traversal_file_upload.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.path_traversal_file_upload.en.v1",
+          "level": 1,
+          "title": "Path Traversal & os.path.join Trap",
+          "content": "Both `../../` segments and leading `/` absolute paths (`os.path.join(base, '/etc/passwd')`) escape `BASE_DIR`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.path_traversal_file_upload.en.v1",
+          "level": 2,
+          "title": "Canonicalization Fix",
+          "content": "Resolve both `base` and `(base / filename)` with `.resolve()` and assert `target.is_relative_to(base)`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.path_traversal_file_upload.en.v1",
+          "level": 3,
+          "title": "Security Tests",
+          "content": "Test a normal relative file (200) alongside `../secret.txt` and `/etc/passwd` (blocked 400/403).",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.unbounded_in_memory_read.vi.v1": {
+      "question_id": "review.bt.unbounded_in_memory_read.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.unbounded_in_memory_read.vi.v1",
+          "level": 1,
+          "title": "Rủi ro OOM từ `f.read()`",
+          "content": "Nạp nguyên file vào biến `content` tốn RAM tỷ lệ thuận với kích thước file × số người đang tải.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.unbounded_in_memory_read.vi.v1",
+          "level": 2,
+          "title": "Giải pháp StreamingResponse + Generator",
+          "content": "Trả về `StreamingResponse(iter_chunks(), media_type=\"text/csv\")` với generator đọc từng đoạn `64 KB` (`f.read(65536)`).",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.unbounded_in_memory_read.vi.v1",
+          "level": 3,
+          "title": "Kiểm thử Streaming",
+          "content": "Xác nhận response trả header `text/csv` và nội dung ghép từ các chunk khớp 100% file gốc.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.unbounded_in_memory_read.en.v1": {
+      "question_id": "review.bt.unbounded_in_memory_read.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.unbounded_in_memory_read.en.v1",
+          "level": 1,
+          "title": "Unbounded Read OOM Risk",
+          "content": "`f.read()` buffers the full file in RAM for every concurrent download.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.unbounded_in_memory_read.en.v1",
+          "level": 2,
+          "title": "StreamingResponse Fix",
+          "content": "Use `StreamingResponse` over a generator that yields fixed `64 KB` chunks (`f.read(65536)`).",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.unbounded_in_memory_read.en.v1",
+          "level": 3,
+          "title": "Stream Integrity Test",
+          "content": "Verify `text/csv` response and exact byte-for-byte content across multi-chunk output.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.blocking_requests_in_async_route.vi.v1": {
+      "question_id": "review.bt.blocking_requests_in_async_route.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.blocking_requests_in_async_route.vi.v1",
+          "level": 1,
+          "title": "Hai lỗi trong route `async def`",
+          "content": "(1) `requests.get()` chặn cứng Event Loop đơn luồng; (2) ghép f-string `q={city}` bỏ qua URL encoding.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.blocking_requests_in_async_route.vi.v1",
+          "level": 2,
+          "title": "Giải pháp chuẩn FastAPI",
+          "content": "Dùng `await client.get(..., params={\"q\": city})` với `httpx.AsyncClient` (hoặc `aiohttp`) để không chặn Event Loop và tự động escape tham số.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.blocking_requests_in_async_route.vi.v1",
+          "level": 3,
+          "title": "Kiểm thử song song & Encoding",
+          "content": "Chạy đồng thời nhiều request để đo thời gian chồng lấp, và kiểm tra `city='a&b=1'` không sinh thêm query key mới.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.blocking_requests_in_async_route.en.v1": {
+      "question_id": "review.bt.blocking_requests_in_async_route.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.blocking_requests_in_async_route.en.v1",
+          "level": 1,
+          "title": "Two Defects in Async Route",
+          "content": "`requests.get` blocks the event loop thread, and raw f-string interpolation skips URL query escaping.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.blocking_requests_in_async_route.en.v1",
+          "level": 2,
+          "title": "FastAPI Async Fix",
+          "content": "Switch to `httpx.AsyncClient` with `await client.get(url, params={\"q\": city})`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.blocking_requests_in_async_route.en.v1",
+          "level": 3,
+          "title": "Concurrency & Encoding Tests",
+          "content": "Assert overlapping concurrent execution time and verify `a&b=1` stays inside `q` as `%26`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.missing_constant_time_hmac.vi.v1": {
+      "question_id": "review.bt.missing_constant_time_hmac.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.missing_constant_time_hmac.vi.v1",
+          "level": 1,
+          "title": "Cơ chế Timing Side-Channel của `==`",
+          "content": "So sánh chuỗi thông thường `==` thoát sớm ngay khi gặp byte lệch đầu tiên, làm rò rỉ độ dài tiền tố khớp qua độ trễ thời gian.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.missing_constant_time_hmac.vi.v1",
+          "level": 2,
+          "title": "Hàm Constant-Time của Python",
+          "content": "Dùng `hmac.compare_digest(expected, sig_header)` để thực hiện so sánh trong thời gian cố định không phụ thuộc vị trí sai.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.missing_constant_time_hmac.vi.v1",
+          "level": 3,
+          "title": "Kiểm thử biên an toàn",
+          "content": "Kiểm thử chữ ký hợp lệ, sai ký tự đầu/cuối, chuỗi rỗng và đầu vào không hợp lệ.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.missing_constant_time_hmac.en.v1": {
+      "question_id": "review.bt.missing_constant_time_hmac.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.missing_constant_time_hmac.en.v1",
+          "level": 1,
+          "title": "Timing Attack on `==`",
+          "content": "Standard `==` exits early at the first differing byte, leaking prefix match information via response timing.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.missing_constant_time_hmac.en.v1",
+          "level": 2,
+          "title": "Constant-Time Comparison",
+          "content": "Replace `==` with `hmac.compare_digest(expected, sig_header)` from Python's standard `hmac` module.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.missing_constant_time_hmac.en.v1",
+          "level": 3,
+          "title": "Boundary Tests",
+          "content": "Test valid signature, 1-char mismatch, different-length string, and empty input.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
     }
   }
 }

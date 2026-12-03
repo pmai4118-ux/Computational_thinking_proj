@@ -41,16 +41,17 @@
 
     <section class="qb-library" aria-labelledby="qb-results-heading">
       <div class="qb-toolbar">
-        <label class="qb-search" for="qb-search-input"><span class="sr-only">Tìm câu hỏi</span><span class="qb-search__field">{{ icon('search') }}<input type="search" id="qb-search-input" name="q" placeholder="Tìm theo từ khóa hoặc kỹ năng…" autocomplete="off"></span></label>
-        <label class="qb-difficulty-filter" for="qb-difficulty"><span class="sr-only">Lọc theo độ khó</span><select id="qb-difficulty"><option value="all">Mọi độ khó</option value="foundational">Nền tảng</option><option value="applied">Vận dụng</option><option value="intermediate">Trung bình</option><option value="advanced">Nâng cao</option></select></label>
+        <label class="qb-search" for="qb-search-input"><span class="sr-only">Tìm câu hỏi</span><span class="qb-search__field">{{ icon('search') }}<input type="search" id="qb-search-input" name="q" placeholder="Tìm theo từ khóa, kỹ năng hoặc công ty…" autocomplete="off"></span></label>
+        <label class="qb-language-filter" for="qb-language"><span class="sr-only">Lọc theo ngôn ngữ</span><select id="qb-language"><option value="all">Mọi ngôn ngữ (VI &amp; EN)</option><option value="vi">Tiếng Việt (VI)</option><option value="en">English (EN)</option></select></label>
+        <label class="qb-difficulty-filter" for="qb-difficulty"><span class="sr-only">Lọc theo độ khó</span><select id="qb-difficulty"><option value="all">Mọi độ khó</option><option value="foundational">Nền tảng</option><option value="applied">Vận dụng</option><option value="intermediate">Trung bình</option><option value="advanced">Nâng cao</option></select></label>
       </div>
       <div class="qb-results-bar"><div><h2 id="qb-results-heading">Tất cả câu hỏi</h2><p id="qb-count-display" role="status" aria-live="polite">{{ questions_data.total }} câu hỏi</p></div><span class="qb-results-note"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span>Có nguồn tham khảo</span></div>
       {% if not account_authenticated %}<div class="qb-access-note"><p>Bạn có thể đọc đề bài và nguồn tham khảo. Đăng nhập để xem tiêu chí và luyện tập.</p><a href="/auth/login?next=%2Fquestion-bank">Đăng nhập<span aria-hidden="true">↗</span></a></div>{% endif %}
 
       <div class="qb-grid" id="qb-grid" data-account-authenticated="{{ 'true' if account_authenticated else 'false' }}">
         {% for q in questions_data.questions %}
-        <article class="qb-card" data-category="{{ q.category }}" data-id="{{ q.id }}" data-difficulty="{{ q.difficulty }}">
-          <div class="qb-card__head"><span class="qb-tag">{{ category_labels.get(q.category, q.category) }}</span><span class="qb-difficulty">{{ difficulty_labels.get(q.difficulty, q.difficulty) }}</span></div>
+        <article class="qb-card" data-category="{{ q.category }}" data-id="{{ q.id }}" data-difficulty="{{ q.difficulty }}" data-language="{{ q.language }}" data-company="{{ q.company or '' }}">
+          <div class="qb-card__head"><span class="qb-tag">{{ category_labels.get(q.category, q.category) }}</span><div class="qb-card__badges"><span class="qb-lang-badge">{{ q.language | upper }}</span>{% if q.company %}<span class="qb-company-badge">{{ q.company }}</span>{% endif %}<span class="qb-difficulty">{{ difficulty_labels.get(q.difficulty, q.difficulty) }}</span></div></div>
           <div class="qb-card__question"><h3 class="qb-card__title">{{ display_titles.get(q.id, q.prompt | truncate(90)) }}</h3><p class="qb-card__excerpt">{{ q.prompt }}</p></div>
           <ul class="qb-card__skills qb-skill-list" aria-label="Kỹ năng">{% for skill in q.skill_labels %}<li>{{ skill }}</li>{% endfor %}</ul>
           <div class="qb-card__bottom">

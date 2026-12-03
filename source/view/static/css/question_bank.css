@@ -170,3 +170,9 @@ button.qb-source-tag { border: 0; padding: 0; background: transparent; }
   .qb-information > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }
 @media (prefers-reduced-motion: reduce) { .qb-filter-marker, .qb-chip, .qb-card, .qb-detail-tab, .qb-modal, .qb-modal::backdrop { transition: none; } }
+
+.qb-language-filter select { min-height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text); font: inherit; font-weight: 500; cursor: pointer; }
+.qb-card__badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: flex-end; }
+.qb-lang-badge, .qb-company-badge { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; line-height: 1.2; }
+.qb-lang-badge { background: color-mix(in srgb, var(--accent, #2563eb) 12%, transparent); color: var(--accent, #2563eb); border: 1px solid color-mix(in srgb, var(--accent, #2563eb) 28%, transparent); }
+.qb-company-badge { background: var(--surface-muted, #f3f4f6); color: var(--text-muted, #4b5563); border: 1px solid var(--border); }

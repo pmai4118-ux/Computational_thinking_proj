@@ -84,3 +84,93 @@ Chạy bộ kiểm tra tính toàn vẹn nguồn gốc, giấy phép, độ ph�
 ```powershell
 uv run --locked python -m pytest test/content/test_seed_catalog.py test/test_api_contract.py -q
 ```
+
+## Expanded Bilingual Question Bank (Big Tech / Intern-Fresher)
+
+Added 40 bilingual topics (80 question records: 40 `vi` + 40 `en`) normalized via `scripts/process_question_bank.py`.
+
+New verified sources:
+- `source.system_design_primer` (`donnemartin/system-design-primer` @ `ae9bbd7b02d90b9866215de185217d33f39ab733`, `MIT`)
+- `source.fastapi.readme` (`fastapi/fastapi` @ `0f7b6fd38a70f53680cc4b78123873c41c6ae04a`, `MIT`)
+
+Registered Question IDs:
+- `prog.bt.gil_multithreading.vi.v1`
+- `prog.bt.gil_multithreading.en.v1`
+- `prog.bt.is_vs_equals.vi.v1`
+- `prog.bt.is_vs_equals.en.v1`
+- `prog.bt.generators_yield.vi.v1`
+- `prog.bt.generators_yield.en.v1`
+- `prog.bt.shallow_vs_deep_copy.vi.v1`
+- `prog.bt.shallow_vs_deep_copy.en.v1`
+- `prog.bt.legb_nonlocal_global.vi.v1`
+- `prog.bt.legb_nonlocal_global.en.v1`
+- `prog.bt.context_manager_with.vi.v1`
+- `prog.bt.context_manager_with.en.v1`
+- `prog.bt.decorators_functools_wraps.vi.v1`
+- `prog.bt.decorators_functools_wraps.en.v1`
+- `prog.bt.dict_hashability_contract.vi.v1`
+- `prog.bt.dict_hashability_contract.en.v1`
+- `prog.bt.gc_reference_counting.vi.v1`
+- `prog.bt.gc_reference_counting.en.v1`
+- `prog.bt.asyncio_blocking_event_loop.vi.v1`
+- `prog.bt.asyncio_blocking_event_loop.en.v1`
+- `case.bt.idempotent_payment_webhook.vi.v1`
+- `case.bt.idempotent_payment_webhook.en.v1`
+- `case.bt.cache_aside_invalidation.vi.v1`
+- `case.bt.cache_aside_invalidation.en.v1`
+- `case.bt.rate_limiter_api_gateway.vi.v1`
+- `case.bt.rate_limiter_api_gateway.en.v1`
+- `case.bt.url_shortener_collision.vi.v1`
+- `case.bt.url_shortener_collision.en.v1`
+- `case.bt.n_plus_one_orm_query.vi.v1`
+- `case.bt.n_plus_one_orm_query.en.v1`
+- `case.bt.optimistic_vs_pessimistic_lock.vi.v1`
+- `case.bt.optimistic_vs_pessimistic_lock.en.v1`
+- `case.bt.outbox_pattern_consistency.vi.v1`
+- `case.bt.outbox_pattern_consistency.en.v1`
+- `case.bt.db_connection_pool_exhaustion.vi.v1`
+- `case.bt.db_connection_pool_exhaustion.en.v1`
+- `case.bt.cursor_vs_offset_pagination.vi.v1`
+- `case.bt.cursor_vs_offset_pagination.en.v1`
+- `case.bt.async_job_queue_retry.vi.v1`
+- `case.bt.async_job_queue_retry.en.v1`
+- `algo.bt.two_sum_hash_map.vi.v1`
+- `algo.bt.two_sum_hash_map.en.v1`
+- `algo.bt.sliding_window_longest_substring.vi.v1`
+- `algo.bt.sliding_window_longest_substring.en.v1`
+- `algo.bt.merge_intervals_sorting.vi.v1`
+- `algo.bt.merge_intervals_sorting.en.v1`
+- `algo.bt.lru_cache_ordered_dict.vi.v1`
+- `algo.bt.lru_cache_ordered_dict.en.v1`
+- `algo.bt.bfs_shortest_path_grid.vi.v1`
+- `algo.bt.bfs_shortest_path_grid.en.v1`
+- `algo.bt.topological_sort_kahn.vi.v1`
+- `algo.bt.topological_sort_kahn.en.v1`
+- `algo.bt.min_heap_top_k_elements.vi.v1`
+- `algo.bt.min_heap_top_k_elements.en.v1`
+- `algo.bt.kadane_max_subarray.vi.v1`
+- `algo.bt.kadane_max_subarray.en.v1`
+- `algo.bt.trie_prefix_autocomplete.vi.v1`
+- `algo.bt.trie_prefix_autocomplete.en.v1`
+- `algo.bt.merge_sort_divide_conquer.vi.v1`
+- `algo.bt.merge_sort_divide_conquer.en.v1`
+- `review.bt.asyncio_gather_timeout_leak.vi.v1`
+- `review.bt.asyncio_gather_timeout_leak.en.v1`
+- `review.bt.mutable_class_attribute_bug.vi.v1`
+- `review.bt.mutable_class_attribute_bug.en.v1`
+- `review.bt.n_plus_one_loop_query.vi.v1`
+- `review.bt.n_plus_one_loop_query.en.v1`
+- `review.bt.jwt_none_algorithm_bypass.vi.v1`
+- `review.bt.jwt_none_algorithm_bypass.en.v1`
+- `review.bt.float_money_precision_bug.vi.v1`
+- `review.bt.float_money_precision_bug.en.v1`
+- `review.bt.bare_except_swallowing_errors.vi.v1`
+- `review.bt.bare_except_swallowing_errors.en.v1`
+- `review.bt.path_traversal_file_upload.vi.v1`
+- `review.bt.path_traversal_file_upload.en.v1`
+- `review.bt.unbounded_in_memory_read.vi.v1`
+- `review.bt.unbounded_in_memory_read.en.v1`
+- `review.bt.blocking_requests_in_async_route.vi.v1`
+- `review.bt.blocking_requests_in_async_route.en.v1`
+- `review.bt.missing_constant_time_hmac.vi.v1`
+- `review.bt.missing_constant_time_hmac.en.v1`

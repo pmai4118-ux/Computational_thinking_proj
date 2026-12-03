@@ -70,18 +70,44 @@ class QuestionController:
             "required_notice": source.required_notice,
         }
 
+    def _load_questions_for_languages(
+        self,
+        *,
+        role: str,
+        level: str,
+        language: str | None,
+    ) -> tuple[Any, ...]:
+        langs = ("vi", "en") if language in (None, "", "all") else (language,)
+        items: list[Any] = []
+        for lang in langs:
+            items.extend(
+                self._content_repo.list_approved_questions(
+                    role=role, level=level, language=lang
+                )
+            )
+        return tuple(items)
+
+    @staticmethod
+    def _extract_company(adaptation_note: str | None) -> str | None:
+        if not adaptation_note:
+            return None
+        import re
+
+        match = re.search(r"\[Company:\s*([^\]]+)\]", adaptation_note)
+        return match.group(1).strip() if match else None
+
     def list_questions(
         self,
         *,
         role: str = "backend_developer",
         level: str = "intern_fresher",
-        language: str = "vi",
+        language: str = "all",
         category: str | None = None,
         skill_id: str | None = None,
         difficulty: str | None = None,
         search: str | None = None,
     ) -> dict[str, Any]:
-        all_questions = self._content_repo.list_approved_questions(
+        all_questions = self._load_questions_for_languages(
             role=role, level=level, language=language
         )
         skills_map = {s.id: s.label for s in self._content_repo.list_skills()}
@@ -118,6 +144,7 @@ class QuestionController:
                     "level": q.level,
                     "difficulty": q.difficulty,
                     "language": q.language,
+                    "company": self._extract_company(q.adaptation_note),
                     "prompt": q.prompt,
                     "has_code": bool(q.code),
                     "code_language": q.code_language,
@@ -152,9 +179,9 @@ class QuestionController:
         *,
         role: str = "backend_developer",
         level: str = "intern_fresher",
-        language: str = "vi",
+        language: str = "all",
     ) -> dict[str, Any]:
-        all_questions = self._content_repo.list_approved_questions(
+        all_questions = self._load_questions_for_languages(
             role=role, level=level, language=language
         )
         target = next((q for q in all_questions if str(q.id) == question_id), None)
@@ -193,6 +220,7 @@ class QuestionController:
             "level": target.level,
             "difficulty": target.difficulty,
             "language": target.language,
+            "company": self._extract_company(target.adaptation_note),
             "prompt": target.prompt,
             "code": target.code,
             "code_language": target.code_language,
@@ -239,8 +267,8 @@ class QuestionController:
         question_id: str,
         payload: HintRequestDTO,
     ) -> dict[str, Any]:
-        all_questions = self._content_repo.list_approved_questions(
-            role="backend_developer", level="intern_fresher", language="vi"
+        all_questions = self._load_questions_for_languages(
+            role="backend_developer", level="intern_fresher", language="all"
         )
         target = next((q for q in all_questions if str(q.id) == question_id), None)
         rubric = self._content_repo.get_rubric(target.rubric_ref) if target is not None else None
@@ -260,8 +288,8 @@ class QuestionController:
         owner_token: str,
         evaluation_timing: EvaluationTiming = EvaluationTiming.AFTER_SESSION,
     ) -> Session:
-        all_questions = self._content_repo.list_approved_questions(
-            role="backend_developer", level="intern_fresher", language="vi"
+        all_questions = self._load_questions_for_languages(
+            role="backend_developer", level="intern_fresher", language="all"
         )
         target = next((q for q in all_questions if str(q.id) == question_id), None)
         if target is None:
@@ -299,12 +327,14 @@ def build_question_router(controller: QuestionController) -> APIRouter:
         category: str | None = Query(None),
         skill_id: str | None = Query(None),
         difficulty: str | None = Query(None),
+        language: str = Query("all"),
         search: str | None = Query(None),
     ) -> dict[str, Any]:
         return controller.list_questions(
             category=category,
             skill_id=skill_id,
             difficulty=difficulty,
+            language=language,
             search=search,
         )
 
