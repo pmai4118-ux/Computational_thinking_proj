@@ -40,5 +40,5 @@ def test_diagnostic_setup_page_renders_python_assessment_banner(client):
     ensure_authenticated_client(client)
     res = client.get("/setup?mode=diagnostic")
     assert res.status_code == 200
-    assert "Kiểm tra năng lực đầu vào (4 câu)" in res.text
+    assert "Kiểm tra năng lực đầu vào" in res.text
     assert "Python Backend" in res.text

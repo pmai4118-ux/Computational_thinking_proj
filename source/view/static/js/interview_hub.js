@@ -7,17 +7,76 @@
 
   const timingInput = document.querySelector("#evaluation-timing-input");
   const modeCards = document.querySelectorAll("[data-mode-card]");
+  const trackSelect = document.querySelector("#track-select");
+  const trackCards = document.querySelectorAll("[data-track-card]");
+  const levelSelect = document.querySelector("#level-select");
+  const levelCards = document.querySelectorAll("[data-level-card]");
+  const roleSelect = document.querySelector("#role-select");
+  const languageSelect = document.querySelector("#language-select");
+  const sessionKindInput = document.querySelector("#session-kind-input");
+  const jdAnalysisInput = document.querySelector("#jd-analysis-id-input");
+
   const modeHint = document.querySelector("#selected-mode-hint");
   const submitBtn = document.querySelector("#start-session-btn");
   const apiErrorBox = document.querySelector("#setup-api-error");
-  const roleSelect = document.querySelector("#role-select");
-  const levelSelect = document.querySelector("#level-select");
-  const languageSelect = document.querySelector("#language-select");
+
+  const summaryTrack = document.querySelector("#summary-track-text");
+  const summaryLevel = document.querySelector("#summary-level-text");
+  const summaryMode = document.querySelector("#summary-mode-text");
+  const summaryLang = document.querySelector("#summary-lang-text");
 
   const modeDescriptions = {
     after_session: "Đang chọn: Mô phỏng thực tế (chấm sau khi kết thúc phiên)",
     per_question: "Đang chọn: Luyện có hướng dẫn (nhận phản hồi ngay sau từng câu)",
   };
+  const trackNames = {
+    java_backend: "Java Backend",
+    python_backend: "Python Backend",
+  };
+  const levelNames = {
+    intern: "Intern",
+    fresher: "Fresher",
+    intern_fresher: "Fresher (Intern / Fresher)",
+  };
+
+  function updateRadioVisual(card, isSelected) {
+    if (card.classList) {
+      card.classList.toggle("is-selected", isSelected);
+      const isModeCard = typeof card.hasAttribute === "function"
+        ? card.hasAttribute("data-mode-card")
+        : (typeof card.getAttribute === "function" && card.getAttribute("data-mode-card") !== null);
+      if (isModeCard) {
+        card.classList.toggle("hub-mode-card--active", isSelected);
+      }
+    }
+    const indicator = typeof card.querySelector === "function"
+      ? card.querySelector(".v2-radio-indicator")
+      : null;
+    if (indicator) indicator.textContent = isSelected ? "◉" : "○";
+  }
+
+  function setSelectedTrack(track) {
+    const normalized = track === "java_backend" ? "java_backend" : "python_backend";
+    if (trackSelect) trackSelect.value = normalized;
+    for (const card of trackCards) {
+      const selected = card.getAttribute("data-track-card") === normalized;
+      card.setAttribute("aria-checked", selected ? "true" : "false");
+      updateRadioVisual(card, selected);
+    }
+    if (summaryTrack) summaryTrack.textContent = trackNames[normalized];
+  }
+
+  function setSelectedLevel(level) {
+    const normalized = ["intern", "fresher", "intern_fresher"].includes(level) ? level : "intern_fresher";
+    if (levelSelect) levelSelect.value = normalized;
+    for (const card of levelCards) {
+      const cardVal = card.getAttribute("data-level-card");
+      const selected = cardVal === normalized || (normalized === "intern_fresher" && cardVal !== "intern");
+      card.setAttribute("aria-checked", selected ? "true" : "false");
+      updateRadioVisual(card, selected);
+    }
+    if (summaryLevel) summaryLevel.textContent = levelNames[normalized] || "Intern / Fresher";
+  }
 
   function setSelectedMode(timing) {
     const normalized = timing === "per_question" ? "per_question" : "after_session";
@@ -25,24 +84,45 @@
     for (const card of modeCards) {
       const isSelected = card.getAttribute("data-mode-card") === normalized;
       card.setAttribute("aria-pressed", isSelected ? "true" : "false");
-      if (card.classList) {
-        card.classList.toggle("hub-mode-card--active", isSelected);
-      }
+      updateRadioVisual(card, isSelected);
     }
-    if (modeHint) {
-      modeHint.textContent = modeDescriptions[normalized];
+    if (modeHint) modeHint.textContent = modeDescriptions[normalized];
+    if (summaryMode) {
+      summaryMode.textContent = normalized === "per_question" ? "Luyện có hướng dẫn" : "Mô phỏng thực tế";
     }
   }
 
-  for (const card of modeCards) {
+  for (const card of trackCards) {
+    card.addEventListener("click", () => setSelectedTrack(card.getAttribute("data-track-card")));
+  }
+  for (const card of levelCards) {
     card.addEventListener("click", () => {
-      setSelectedMode(card.getAttribute("data-mode-card"));
+      const nextVal = card.getAttribute("data-level-card") === "intern" ? "intern" : "fresher";
+      setSelectedLevel(nextVal);
+    });
+  }
+  for (const card of modeCards) {
+    card.addEventListener("click", () => setSelectedMode(card.getAttribute("data-mode-card")));
+  }
+  if (languageSelect && summaryLang) {
+    languageSelect.addEventListener("change", () => {
+      summaryLang.textContent = languageSelect.value === "en" ? "English" : "Tiếng Việt";
     });
   }
 
   if (timingInput) timingInput.hidden = true;
   const timingLabel = document.querySelector("#native-timing-label");
   if (timingLabel) timingLabel.hidden = true;
+  for (const fallback of document.querySelectorAll(".v2-native-fallback")) {
+    fallback.hidden = true;
+  }
+
+  if (trackCards.length) {
+    setSelectedTrack(trackSelect && trackSelect.value ? trackSelect.value : "python_backend");
+  }
+  if (levelCards.length) {
+    setSelectedLevel(levelSelect && levelSelect.value ? levelSelect.value : "intern_fresher");
+  }
   setSelectedMode(timingInput ? timingInput.value : "after_session");
 
   function setSubmitLabel(text) {
@@ -75,7 +155,11 @@
 
     event.preventDefault();
     submitting = true;
-    activity?.start({ kind: "loading", title: "Đang chuẩn bị phòng phỏng vấn", description: "Mở phiên và chọn bộ câu hỏi phù hợp với cấu hình bạn đã xác nhận." });
+    activity?.start({
+      kind: "loading",
+      title: "Đang chuẩn bị phòng phỏng vấn",
+      description: "Mở phiên và chọn bộ câu hỏi phù hợp với cấu hình bạn đã xác nhận.",
+    });
     window.InterviewActivity?.buttonBusy(submitBtn, true);
     if (apiErrorBox) {
       apiErrorBox.textContent = "";
@@ -86,13 +170,37 @@
       setSubmitLabel("Đang khởi tạo phiên…");
     }
 
+    const basePayload = {
+      role: roleSelect ? roleSelect.value : "backend_developer",
+      level: levelSelect ? levelSelect.value : "intern_fresher",
+      language: languageSelect ? languageSelect.value : "vi",
+      evaluation_timing: timingInput ? timingInput.value : "after_session",
+    };
+    const fullPayload = { ...basePayload };
+    if (trackCards.length && trackSelect && trackSelect.value) fullPayload.track = trackSelect.value;
+    if (sessionKindInput && sessionKindInput.value && sessionKindInput.value !== "standard") {
+      fullPayload.session_kind = sessionKindInput.value;
+    }
+    if (jdAnalysisInput && jdAnalysisInput.value) {
+      fullPayload.jd_analysis_id = jdAnalysisInput.value;
+    }
+
     try {
-      const created = await api.createSession({
-        role: roleSelect ? roleSelect.value : "backend_developer",
-        level: levelSelect ? levelSelect.value : "intern_fresher",
-        language: languageSelect ? languageSelect.value : "vi",
-        evaluation_timing: timingInput ? timingInput.value : "after_session",
-      });
+      let created;
+      try {
+        created = await api.createSession(fullPayload);
+      } catch (firstErr) {
+        // Graceful fallback if backend schema has not yet enabled extra v2 fields/split levels
+        if (firstErr && firstErr.status === 422) {
+          const fallbackPayload = {
+            ...basePayload,
+            level: ["intern", "fresher"].includes(basePayload.level) ? "intern_fresher" : basePayload.level,
+          };
+          created = await api.createSession(fallbackPayload);
+        } else {
+          throw firstErr;
+        }
+      }
       window.location.assign(`/sessions/${encodeURIComponent(created.session_id)}`);
     } catch (error) {
       activity?.stop();
@@ -100,7 +208,7 @@
       submitting = false;
       if (submitBtn) {
         submitBtn.disabled = false;
-        setSubmitLabel("Xác nhận bắt đầu phỏng vấn");
+        setSubmitLabel("Xác nhận bắt đầu");
       }
       if (apiErrorBox) {
         const msg = [

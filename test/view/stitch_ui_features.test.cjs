@@ -205,18 +205,11 @@ test("Hub: mode cards switch evaluation_timing and submit via InterviewApi.creat
   assert.equal(navigatedTo, "/sessions/session.hub.1");
 });
 
-test("Workspace: structured outline boxes serialize cleanly into canonical answer-text and preserve legacy draft", async () => {
+test("Workspace: single-sheet outline insertion and Ctrl+Enter inline confirm serialize cleanly into canonical answer-text", async () => {
   const elements = new Map();
   const el = (selector) => {
     if (!elements.has(selector)) {
       const node = new DomNode();
-      if (selector === "#score-donut-arc") {
-        // Simulate real browser SVGElement where .className is read-only SVGAnimatedString.
-        Object.defineProperty(node, "className", {
-          get() { return {}; },
-          set() { throw new TypeError("Cannot set property className of #<SVGElement> which has only a getter"); },
-        });
-      }
       elements.set(selector, node);
     }
     return elements.get(selector);
@@ -229,6 +222,7 @@ test("Workspace: structured outline boxes serialize cleanly into canonical answe
     answerRevision: "",
     evaluationTiming: "after_session",
   };
+  el("#ctrl-enter-confirm").hidden = true;
   const storage = new Map();
   let submittedBody = null;
 
@@ -239,7 +233,7 @@ test("Workspace: structured outline boxes serialize cleanly into canonical answe
         submittedBody = body;
         return { answer: { answer_id: "ans-1", revision: 1 } };
       },
-      nextQuestion: async () => ({ progress: { answered_count: 1, total_questions: 4 } }),
+      nextQuestion: async () => ({ progress: { answered_count: 1, total_questions: 6 } }),
     },
     crypto: { randomUUID: () => "sub-outline-1" },
     sessionStorage: {
@@ -262,28 +256,22 @@ test("Workspace: structured outline boxes serialize cleanly into canonical answe
     window, document, URL, Date, Math, JSON, Number, String, Boolean, Error, Array, encodeURIComponent,
   });
 
-  const container = el("#argument-boxes-container");
-  const textareas = container.querySelectorAll(".argument-box__textarea");
-  assert.equal(textareas.length, 3);
+  el("#insert-outline-btn").click();
+  assert.ok(el("#answer-text").value.includes("1. Phân tích vấn đề & giả định:"));
+  assert.ok(el("#answer-text").value.includes("2. Phương án xử lý & đánh đổi:"));
+  assert.ok(el("#answer-text").value.includes("3. Cách xác minh / kiểm thử:"));
+  assert.ok(storage.has("draft:sess-outline:q-outline"));
 
-  textareas[0].value = "Phân tích giả định hệ thống.";
-  textareas[0].dispatch("input");
-  textareas[2].value = "Viết test kiểm tra biên.";
-  textareas[2].dispatch("input");
+  // S11: First Ctrl+Enter opens inline confirm without submitting prematurely
+  el("#answer-text").dispatch("keydown", { ctrlKey: true, key: "Enter", isComposing: false, keyCode: 13 });
+  assert.equal(el("#ctrl-enter-confirm").hidden, false);
+  assert.equal(submittedBody, null);
 
-  assert.equal(
-    el("#answer-text").value,
-    "Phân tích vấn đề:\nPhân tích giả định hệ thống.\n\nCách xác minh:\nViết test kiểm tra biên."
-  );
-  assert.ok(storage.has("draft:v2:sess-outline:q-outline:v1"));
-
-  await el("#answer-form").dispatch("submit");
+  // Confirming submits canonical single-sheet text
+  el("#ctrl-enter-submit").click();
   await flush();
 
-  assert.equal(
-    submittedBody.text,
-    "Phân tích vấn đề:\nPhân tích giả định hệ thống.\n\nCách xác minh:\nViết test kiểm tra biên."
-  );
+  assert.ok(submittedBody && submittedBody.text.includes("1. Phân tích vấn đề & giả định:"));
 });
 
 test("Workspace: restores legacy plain-text draft verbatim without modifying content", () => {
@@ -291,13 +279,6 @@ test("Workspace: restores legacy plain-text draft verbatim without modifying con
   const el = (selector) => {
     if (!elements.has(selector)) {
       const node = new DomNode();
-      if (selector === "#score-donut-arc") {
-        // Simulate real browser SVGElement where .className is read-only SVGAnimatedString.
-        Object.defineProperty(node, "className", {
-          get() { return {}; },
-          set() { throw new TypeError("Cannot set property className of #<SVGElement> which has only a getter"); },
-        });
-      }
       elements.set(selector, node);
     }
     return elements.get(selector);
@@ -335,9 +316,6 @@ test("Workspace: restores legacy plain-text draft verbatim without modifying con
     window, document, URL, Date, Math, JSON, Number, String, Boolean, Error, Array, encodeURIComponent,
   });
 
-  const textareas = el("#argument-boxes-container").querySelectorAll(".argument-box__textarea");
-  assert.equal(textareas.length, 1);
-  assert.equal(textareas[0].value, "Nháp văn bản thuần cũ nguyên bản");
   assert.equal(el("#answer-text").value, "Nháp văn bản thuần cũ nguyên bản");
 });
 

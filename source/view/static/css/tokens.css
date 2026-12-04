@@ -1,240 +1,252 @@
-/* Shared Design Tokens — interviewUS (Soft Sage, Warm Cream & Forest Teal)
- * Vietnamese-ready typography, WCAG 2.2 AA contrast surfaces for reading prompts/answers,
- * evidence quote highlighting, Emil motion curves, and accessible keyboard focus states.
+/* Notebook V2 Design Tokens — interviewUS ("Sổ tay phỏng vấn")
+ * Warm Paper Light Mode + Editorial Cobalt + Evidence Highlighter + Dark Code
  */
 
 :root {
-  /* Brand config: use these aliases instead of defining per-page greens. */
-  --brand-main-rgb: 11 78 74; /* #0B4E4A; RGB adapter also serves the homepage. */
-  --brand-main: rgb(var(--brand-main-rgb));
-  --brand-hover: #0A6E64;
-  --brand-active: #073F3C;
-  /* Question categories: separate content semantics from the app's brand. */
-  --question-knowledge-solid: var(--brand-main);
-  --question-knowledge-ink: var(--brand-main);
-  --question-knowledge-bg: #DEEBE2;
-  --question-knowledge-border: #A8C7B7;
-  --question-case-solid: #245D83;
-  --question-case-ink: #245D83;
-  --question-case-bg: #E2ECF4;
-  --question-case-border: #ADC6D9;
-  --question-algorithm-solid: #80531D;
-  --question-algorithm-ink: #80531D;
-  --question-algorithm-bg: #F3EBD9;
-  --question-algorithm-border: #D7C39C;
-  --question-reasoning-solid: #883D55;
-  --question-reasoning-ink: #883D55;
-  --question-reasoning-bg: #F1E3E8;
-  --question-reasoning-border: #D7B3C0;
-  --question-dialog-width: 70vw;
-  --question-reader-size: clamp(1.1875rem, 1vw + .375rem, 1.375rem);
-  --lesson-completed-solid: #80531D;
-  --lesson-completed-surface: #F3EBD9;
-  --lesson-completed-ink: #80531D;
-  --lesson-completed-border: #D7C39C;
-  /* Shared light surfaces, originally established on the learning roadmap. */
-  --color-canvas: #F4F6F5;
-  --color-surface: #FFFFFF;
-  --color-surface-elevated: #FFFFFF;
-  --color-surface-low: #EFF2F1;
-  --color-surface-container: #E9EEEC;
-  --color-surface-high: #E2E8E5;
-  --color-surface-highest: #D7E0DC;
-  --color-subtle: #DEEBE2;
-  --color-border: #D6DFDD;
-  --color-border-strong: #B6C7C2;
+  color-scheme: light;
 
-  /* Stitch Palette Architecture (Forest Teal #0A6E64 / #0B4E4A / #2BB5A0) */
-  --stitch-primary: var(--brand-main);
-  --stitch-primary-container: #2BB5A0;
-  --stitch-secondary: #0B4E4A;
-  --stitch-secondary-container: #149A8A;
-  --stitch-primary-fixed: #DEEBE2;
-  --stitch-primary-fixed-dim: #CADFD1;
-  --stitch-on-primary-fixed: #0B4E4A;
-  --stitch-secondary-fixed: #E5F5F2;
-  --stitch-on-secondary-fixed: #0B4E4A;
-  --stitch-tertiary-fixed: #ECEEE9;
-  --stitch-outline: #536160;
-  --stitch-outline-variant: #D5DAD3;
-  --stitch-on-surface: #162626;
-  --stitch-on-surface-variant: #3F4E4D;
+  /* 1. Canonical Figma V2 Surface & Ink Tokens */
+  --bg-canvas: #F7F5F0;
+  --bg-surface: #FFFFFF;
+  --bg-sunken: #EFECE4;
+  --bg-elevated: #FFFFFF;
 
-  /* Workspace Brand Ramp (Forest Teal) */
-  --brand-50: #F0FAF8;
-  --brand-100: #DDF3F0;
-  --brand-200: #BCE6E0;
-  --brand-300: #7AD0C5;
-  --brand-400: #2BB5A0;
-  --brand-500: #149A8A;
-  --brand-600: #0F8B7D;
-  --brand-700: #0A6E64;
-  --brand-800: #0B4E4A;
-  --brand-900: #0F3D3E;
+  --border-default: #E4DFD3;
+  --border-hairline: #ECE8DE;
+  --border-strong: #CFC8B8;
 
-  /* Brand & Interactive (WCAG 2.2 AA verified pairs) */
-  --color-primary: var(--brand-main);
-  --color-primary-hover: var(--brand-hover);
-  --color-primary-active: var(--brand-active);
-  --color-on-primary: #FFFFFF;
-  --color-primary-solid: var(--brand-main);
-  --color-primary-solid-hover: var(--brand-hover);
-  --color-on-primary-solid: #FFFFFF;
-  --color-accent-bright: #2BB5A0;
-  --color-on-accent-bright: #072220;
-  --color-badge-bg: #E6F4F1;
-  --color-badge-text: #0A6E64;
-  --color-accent-subtle: #E6F4F1;
-  --color-accent-violet-subtle: var(--color-accent-subtle);
-  --color-hero-start: var(--color-canvas);
-  --color-hero-end: var(--color-canvas);
+  --text-primary: #17181F;
+  --text-secondary: #4A4D58;
+  --text-muted: #6B6E78;
 
-  /* Light-mode semantic theme variables */
-  --theme-surface-rgb: 255 255 255;
-  --theme-tint-rgb: 244 246 245;
-  --theme-border-rgb: 214 223 221;
-  --theme-tint: #EFF2F1;
-  --theme-border: #D6DFDD;
-  --theme-ink: #162626;
-  --theme-muted: #3F4E4D;
-  --theme-accent: var(--brand-main);
-  --theme-green-bg: #E5F5F2;
-  --theme-green-text: #0A6E64;
-  --theme-yellow-bg: #FFFBEB;
-  --theme-yellow-text: #92400E;
-  --theme-red-bg: #FEF2F2;
-  --theme-red-text: #B91C1C;
-  --theme-blue-bg: #E0F2FE;
-  --theme-blue-text: #0369A1;
-  --theme-pink-bg: #FCE7F3;
-  --theme-pink-text: #BE185D;
+  --primary-default: #213A8F;
+  --primary-hover: #192D70;
+  --primary-soft: #EEF1F8;
+  --on-primary: #FFFFFF;
 
-  /* Text Hierarchy */
-  --color-text: #162626;
-  --color-text-secondary: #3F4E4D;
-  --color-text-muted: #536160;
+  --marker-idle: #FFF0B3;
+  --marker-active: #FFD43B;
+  --marker-underline: #B98900;
 
-  /* Criterion & Evaluation Status Semantics (always paired with text/icon labels) */
-  --color-status-met-bg: #ECFDF5;
-  --color-status-met-border: #059669;
-  --color-status-met-text: #047857;
+  --code-bg: #1B1D26;
+  --code-border: #2C2F3B;
+  --code-text: #E8E6E1;
+  --code-muted: #9FA3B0;
 
-  --color-status-unmet-bg: #FEF2F2;
-  --color-status-unmet-border: #DC2626;
-  --color-status-unmet-text: #B91C1C;
+  /* 2. Canonical Figma V2 Semantic Status Tokens (Icon + Vietnamese Label always!) */
+  --status-met-text: #1E7A46;
+  --status-met-bg: #E6F4EC;
+  --status-met-border: #9FD4B6;
 
-  --color-status-unresolved-bg: #FFFBEB;
-  --color-status-unresolved-border: #D97706;
-  --color-status-unresolved-text: #92400E;
+  --status-partial-text: #9E3B24;
+  --status-partial-bg: #FAF0EC;
+  --status-partial-border: #E5BAAB;
 
-  --color-status-error-bg: #FFF1F2;
-  --color-status-error-border: #E11D48;
-  --color-status-error-text: #9F1239;
+  --status-unmet-text: #B4321F;
+  --status-unmet-bg: #FBEAE6;
+  --status-unmet-border: #E8B1A7;
 
-  /* Exact Evidence Quote Highlight */
-  --color-evidence-highlight-bg: #D1FAE5;
-  --color-evidence-highlight-active-bg: #A7F3D0;
-  --color-evidence-highlight-border: #059669;
+  --status-unresolved-text: #5B5F6B;
+  --status-unresolved-bg: #F1F0EC;
+  --status-unresolved-border: #A3A6AE;
 
-  /* Surface Chrome & Elevation Tiers */
-  --surface-glass-bg: var(--color-surface);
-  --surface-glass-card: var(--color-surface);
-  --surface-glass-border: var(--color-border);
-  --surface-glass-blur: 0px;
-  --backdrop-scrim: rgba(15, 31, 30, 0.44);
-  --shadow-card: 0 1px 2px rgb(22 38 38 / .04);
-  --shadow-glass-tier1: 0 2px 8px rgb(22 38 38 / .05);
-  --shadow-glass-tier2: 0 8px 24px rgb(22 38 38 / .08);
-  --shadow-accent-glow: none;
-  --shadow-violet-glow: var(--shadow-accent-glow);
+  --status-error-text: #9F1D3A;
+  --status-error-bg: #FCE8EE;
+  --status-error-border: #E6A4B6;
 
-  /* Vietnamese-ready typography (Google Sans) shared by headings, labels and body text. */
-  --font-sans: "Google Sans", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  /* 3. Four Question Type Chips */
+  --chip-knowledge-text: #0F766E;
+  --chip-knowledge-bg: #E3F3F1;
+  --chip-case-text: #3E5C8A;
+  --chip-case-bg: #E7EDF6;
+  --chip-algorithm-text: #8A5A00;
+  --chip-algorithm-bg: #F8EED8;
+  --chip-critique-text: #A3195B;
+  --chip-critique-bg: #F8E4EE;
+
+  /* 4. Typography Families (Vietnamese Diacritic-Safe) */
+  --font-sans: "Be Vietnam Pro", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-editorial: "Literata", Georgia, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", Consolas, "Liberation Mono", "Courier New", monospace;
   --font-stitch: var(--font-sans);
+  --font-headline: var(--font-sans);
+  --font-body: var(--font-sans);
   --font-label: var(--font-sans);
-  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, "Courier New", monospace;
 
-  /* Metadata 16px, controls 18px, reading 20px on desktop. */
-  --font-size-xs: 1rem;
-  --font-size-sm: 1.125rem;
-  --font-size-base: 1.25rem;
-  --font-size-lg: 1.375rem;
-  --font-size-xl: 1.625rem;
-  --font-size-2xl: 2rem;
+  /* 5. Type Scale & Line Heights */
+  --font-size-xs: 0.75rem;      /* 12px */
+  --font-size-sm: 0.875rem;     /* 14px */
+  --font-size-base: 0.9375rem;  /* 15px */
+  --font-size-md: 1rem;         /* 16px — Answer Body */
+  --font-size-lg: 1.125rem;     /* 18px */
+  --font-size-xl: 1.25rem;      /* 20px — Editorial Prompt / H2 */
+  --font-size-2xl: 1.625rem;    /* 26px — Page H1 */
+  --font-size-3xl: 2.25rem;     /* 36px — Display */
+  --page-title-size: clamp(1.5rem, 1.35rem + 0.65vw, 1.75rem);
 
-  --line-height-tight: 1.3;
-  --line-height-relaxed: 1.7;
-  --measure-reading: 72ch;
+  --line-height-tight: 1.28;
+  --line-height-normal: 1.55;
+  --line-height-relaxed: 1.6875; /* 27px at 16px */
 
-  /* Spacing & Layout Scale */
-  --space-1: 0.25rem;  /* 4px */
-  --space-2: 0.5rem;   /* 8px */
-  --space-3: 0.75rem;  /* 12px */
-  --space-4: 1rem;     /* 16px */
-  --space-5: 1.5rem;   /* 24px */
-  --space-6: 2rem;     /* 32px */
-  --space-8: 2.5rem;   /* 40px */
+  /* 6. Spacing, Radius & Shell Geometry */
+  --space-1: 0.25rem;   /* 4px */
+  --space-2: 0.5rem;    /* 8px */
+  --space-3: 0.75rem;   /* 12px */
+  --space-4: 1rem;      /* 16px */
+  --space-5: 1.25rem;   /* 20px */
+  --space-6: 1.5rem;    /* 24px */
+  --space-8: 2rem;      /* 32px */
+  --space-10: 2.5rem;   /* 40px */
+  --space-12: 3rem;     /* 48px */
 
-  --layout-max-width: 90vw;   /* 5% breathing room on each side at every viewport. */
-  --layout-narrow-breakpoint: 48rem; /* 768px */
-  --app-header-height: 8rem;
-  --app-header-offset: calc(var(--app-header-height) + 1rem);
-  --layout-phase-width: clamp(320px, 25vw, 390px);
-  --layout-phase-width-compact: 300px;
-  --layout-page-gap: 2rem;
-  --page-title-size: clamp(1.75rem, 2.5vw, 2.25rem);
-  --page-header-padding: clamp(20px, 2vw, 32px);
-  --control-height: 3rem;
-  --dialog-width: 60rem;
-  --dialog-gutter: 1rem;
-  --dialog-max-height: calc(100dvh - 2rem);
-  --scrollbar-thumb: color-mix(in srgb, var(--color-primary) 48%, var(--color-surface));
-  --scrollbar-track: var(--color-surface-low);
+  --radius-sm: 0.375rem; /* 6px */
+  --radius-md: 0.5rem;   /* 8px */
+  --radius-lg: 0.75rem;  /* 12px */
+  --radius-xl: 0.875rem; /* 14px */
 
-  /* Radii */
-  --radius-sm: 0.375rem; /* 6px controls */
-  --radius-md: 0.5rem;   /* 8px panels */
-  --radius-lg: 0.5rem;   /* 8px independent surfaces */
-  --radius-xl: 0.75rem;  /* 12px dialogs */
+  --sidebar-width: 248px;
+  --mobile-topbar-height: 56px;
+  --mobile-tabbar-height: 64px;
+  --focus-topbar-height: 68px;
+  --control-height: 44px;
+  --dialog-width: 680px;
+  --dialog-max-height: 88dvh;
+  --dialog-gutter: 16px;
+  --layout-max-width: 1120px;
+  --layout-page-gap: 1.5rem;
+  --measure-reading: 68ch;
+  --app-header-height: 4rem;
+  --app-header-offset: calc(var(--app-header-height) + var(--space-4));
 
-  /* Keyboard Focus Ring */
-  --focus-ring-color: var(--color-primary);
+  /* 7. Legacy Semantic Aliases (Mapped 1:1 to Notebook V2 Tokens) */
+  --brand-main: var(--primary-default);
+  --brand-main-rgb: 33 58 143;
+  --brand-deep: var(--primary-hover);
+  --brand-deep-rgb: 25 45 112;
+  --brand-soft: #4F67B8;
+  --brand-soft-rgb: 79 103 184;
+  --brand-mint: #DCE3F5;
+  --brand-mint-rgb: 220 227 245;
+  --brand-tint: var(--primary-soft);
+  --brand-tint-rgb: 238 241 248;
+
+  --brand-950: #111E4F;
+  --brand-900: #192D70;
+  --brand-800: #213A8F;
+  --brand-700: #2B49AD;
+  --brand-600: #395AC4;
+  --brand-500: #4F6FD6;
+  --brand-400: #7C93FF;
+  --brand-300: #A6B6FF;
+  --brand-200: #CBD4FA;
+  --brand-100: #E4E9F8;
+  --brand-50: #EEF1F8;
+
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-surface-low: var(--bg-sunken);
+  --color-surface-elevated: var(--bg-elevated);
+  --color-subtle: var(--bg-sunken);
+  --color-subtle-hover: #E6E1D6;
+
+  --color-border: var(--border-default);
+  --color-border-strong: var(--border-strong);
+  --color-text: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+
+  --color-primary: var(--brand-main);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-solid: var(--primary-default);
+  --color-primary-solid-hover: var(--primary-hover);
+  --color-primary-tint: var(--primary-soft);
+  --color-primary-tint-border: #C5D0EC;
+  --color-on-primary: var(--on-primary);
+  --color-on-primary-solid: var(--on-primary);
+
+  --color-accent-warm: var(--partial-text, #9E3B24);
+  --color-accent-warm-bg: var(--status-partial-bg);
+  --color-accent-warm-border: var(--status-partial-border);
+
+  --color-status-met-text: var(--status-met-text);
+  --color-status-met-bg: var(--status-met-bg);
+  --color-status-met-border: var(--status-met-border);
+
+  --color-status-partial-text: var(--status-partial-text);
+  --color-status-partial-bg: var(--status-partial-bg);
+  --color-status-partial-border: var(--status-partial-border);
+
+  --color-status-unmet-text: var(--status-unmet-text);
+  --color-status-unmet-bg: var(--status-unmet-bg);
+  --color-status-unmet-border: var(--status-unmet-border);
+
+  --color-status-unresolved-text: var(--status-unresolved-text);
+  --color-status-unresolved-bg: var(--status-unresolved-bg);
+  --color-status-unresolved-border: var(--status-unresolved-border);
+
+  --color-status-error-text: var(--status-error-text);
+  --color-status-error-bg: var(--status-error-bg);
+  --color-status-error-border: var(--status-error-border);
+
+  --color-evidence-highlight-bg: var(--marker-idle);
+  --color-evidence-highlight-border: var(--marker-underline);
+  --color-evidence-highlight-active-bg: var(--marker-active);
+  --color-evidence-highlight-active-border: var(--marker-underline);
+
+  --color-code-bg: var(--code-bg);
+  --color-code-border: var(--code-border);
+  --color-code-text: var(--code-text);
+  --color-code-muted: var(--code-muted);
+
+  --stitch-bg: var(--bg-canvas);
+  --stitch-surface-lowest: var(--bg-surface);
+  --stitch-surface-low: var(--bg-sunken);
+  --stitch-surface-container: #EAE5DC;
+  --stitch-surface-high: #E2DDD2;
+  --stitch-surface-highest: #D9D3C6;
+  --stitch-on-surface: var(--text-primary);
+  --stitch-on-surface-variant: var(--text-secondary);
+  --stitch-outline: var(--border-strong);
+  --stitch-outline-variant: var(--border-default);
+  --stitch-primary: var(--primary-default);
+  --stitch-primary-container: var(--primary-hover);
+  --stitch-primary-fixed: var(--primary-soft);
+  --stitch-primary-fixed-dim: #C5D0EC;
+  --stitch-secondary: var(--status-partial-text);
+  --stitch-secondary-fixed: var(--status-partial-bg);
+  --stitch-tertiary: var(--status-met-text);
+  --stitch-tertiary-fixed: var(--status-met-bg);
+
+  --shadow-ambient: 0 2px 8px rgba(23, 24, 31, 0.04);
+  --shadow-card: none;
+  --shadow-card-hover: 0 4px 14px rgba(23, 24, 31, 0.06);
+  --shadow-drawer: -8px 0 28px rgba(23, 24, 31, 0.08);
+  --shadow-dialog: 0 18px 48px rgba(23, 24, 31, 0.16);
+
+  --focus-ring-width: 2px;
   --focus-ring-offset: 2px;
-  --focus-ring: 2px solid var(--focus-ring-color);
+  --focus-ring-color: var(--primary-default);
+  --focus-ring: var(--focus-ring-width) solid var(--focus-ring-color);
 
-  /* Motion (Emil design-eng curves & timings) */
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --scrollbar-track: var(--bg-sunken);
+  --scrollbar-thumb: var(--border-strong);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --dur-press: 120ms;
-  --dur-ui: 180ms;
-  --dur-modal: 240ms;
-  --transition-fast: 160ms var(--ease-out);
-}
-
-@media (max-width: 64rem) {
-  :root {
-    --font-size-sm: 1rem;
-    --font-size-base: 1.125rem;
-    --font-size-lg: 1.25rem;
-    --font-size-xl: 1.5rem;
-    --font-size-2xl: 1.875rem;
-  }
-}
-
-@media (max-width: 48rem) {
-  :root {
-    --dialog-gutter: .5rem;
-    --dialog-max-height: calc(100dvh - 1rem);
-  }
+  --dur-ui: 160ms;
+  --dur-panel: 220ms;
+  --transition-fast: var(--dur-ui) var(--ease-out);
+  --transition-normal: var(--dur-panel) var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-press: 0ms;
-    --dur-ui: 140ms;
-    --dur-modal: 150ms;
-    --transition-fast: 140ms ease;
+    --dur-ui: 0ms;
+    --dur-panel: 0ms;
+    --transition-fast: 0ms linear;
+    --transition-normal: 0ms linear;
   }
 
   *,
@@ -242,6 +254,7 @@
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
 }

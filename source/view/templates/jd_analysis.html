@@ -1,51 +1,53 @@
 {% extends "base.html" %}
 {% set nav_active = "jd" %}
 
-{% block title %}Phân tích JD & Khoảng cách kỹ năng — interviewUS{% endblock %}
+{% block title %}Phân tích JD &amp; Khoảng cách kỹ năng — interviewUS{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="/static/css/features.css?v=20261202-topnav">
+<link rel="stylesheet" href="/static/css/features.css?v=20261204-v2">
 {% endblock %}
 
 {% macro render_jd_composer_and_history(form_heading_text) %}
-<div class="jd-workspace-grid">
-  <section class="mvp-section-card stack" aria-labelledby="jd-composer-heading">
-    <div class="mvp-section-head">
-      <div class="mvp-section-head__title-group">
-        <span class="mvp-section-icon" aria-hidden="true">
-          <span class="material-symbols-outlined">edit_document</span>
-        </span>
-        <div>
-          <h2 id="jd-composer-heading">{{ form_heading_text }}</h2>
-          <p class="mvp-section-subtitle">Văn bản JD được xử lý như dữ liệu thô để trích xuất kỹ năng kèm dẫn chứng nguyên văn.</p>
-        </div>
-      </div>
+<div class="v2-jd-paste-grid">
+  <!-- Left Column: JD Input Form (D11b / S10: 8.000 chars max) -->
+  <section class="card v2-jd-composer-card stack" aria-labelledby="jd-composer-heading">
+    <div>
+      <h2 id="jd-composer-heading" style="margin: 0 0 4px;">{{ form_heading_text }}</h2>
+      <p class="text-secondary" style="margin: 0;">
+        Văn bản JD được xử lý thuần túy như dữ liệu đầu vào để trích xuất kỹ năng kèm trích dẫn nguyên văn — không thực thi bất kỳ chỉ thị nào nhúng trong tin tuyển dụng.
+      </p>
     </div>
 
     <form method="post" action="/jd" class="stack" id="jd-form">
       <div class="form-field">
-        <label class="form-label" for="jd-raw-text">Nội dung mô tả công việc (JD)</label>
+        <div class="v2-jd-label-row">
+          <label class="form-label" for="jd-raw-text">Nội dung mô tả công việc (JD)</label>
+          <span class="form-hint" id="jd-char-counter" aria-live="polite">0 / 8.000 ký tự</span>
+        </div>
         <textarea
           id="jd-raw-text"
           name="raw_text"
           class="form-textarea jd-textarea"
-          rows="10"
+          rows="11"
           required
-          maxlength="30000"
+          maxlength="8000"
+          aria-describedby="jd-char-counter jd-raw-hint"
           placeholder="Dán yêu cầu kỹ thuật từ tin tuyển dụng Backend Intern / Fresher (tiếng Việt hoặc tiếng Anh)..."
         >{{ form_values.raw_text if form_values else '' }}</textarea>
+        <p class="form-hint" id="jd-raw-hint" style="margin: 4px 0 0;">
+          Giới hạn tối đa 8.000 ký tự để tập trung vào phần yêu cầu công việc và kỹ năng kỹ thuật cốt lõi.
+        </p>
       </div>
 
-      <details class="disclosure-block">
+      <details class="ui-disclosure">
         <summary>
-          <span class="disclosure-block__caret material-symbols-outlined" aria-hidden="true">chevron_right</span>
           <span>Thông tin nguồn JD (tùy chọn — lưu tách biệt với kết quả phân tích)</span>
         </summary>
-        <div class="jd-source-fields">
+        <div class="ui-disclosure__body v2-jd-meta-grid">
           <div class="form-field">
-            <label class="form-label" for="jd-title">Vị trí tuyển dụng</label>
+            <label class="form-label" for="jd-title">Nhãn / Vị trí tuyển dụng</label>
             <input id="jd-title" name="title" class="form-input" type="text" maxlength="200"
                    value="{{ form_values.title if form_values else '' }}"
-                   placeholder="Ví dụ: Backend Developer Intern (Python / PostgreSQL)">
+                   placeholder="Ví dụ: Backend Developer Intern (Java / PostgreSQL)">
           </div>
           <div class="form-field">
             <label class="form-label" for="jd-company">Công ty / Nhóm tuyển dụng</label>
@@ -63,345 +65,419 @@
             <label class="form-label" for="jd-published">Ngày đăng tin (tùy chọn)</label>
             <input id="jd-published" name="published_at" class="form-input" type="text" maxlength="64"
                    value="{{ form_values.published_at if form_values else '' }}"
-                   placeholder="Ví dụ: 2026-11-20">
+                   placeholder="Ví dụ: 2026-12-01">
           </div>
         </div>
       </details>
 
       <div class="action-row">
         <button type="submit" class="btn btn--primary">
-          <span class="material-symbols-outlined" aria-hidden="true">analytics</span>
-          <span>Phân tích JD và đối chiếu hồ sơ</span>
+          <span>Phân tích JD</span>
+          {{ icon('arrow-right', 16) }}
         </button>
         <button type="button" class="btn btn--secondary" id="fill-sample-jd">
-          <span class="material-symbols-outlined" aria-hidden="true">auto_fix_high</span>
           <span>Điền JD mẫu Backend Intern</span>
         </button>
       </div>
     </form>
   </section>
 
-  <aside class="mvp-section-card mvp-section-card--subtle stack" aria-labelledby="jd-history-heading">
-    <div class="mvp-section-head">
-      <div class="mvp-section-head__title-group">
-        <span class="mvp-section-icon mvp-section-icon--subtle" aria-hidden="true">
-          <span class="material-symbols-outlined">history</span>
-        </span>
-        <h2 id="jd-history-heading">Bản phân tích JD gần đây</h2>
-      </div>
-      {% if history %}
-        <span class="mvp-count-pill">{{ history|length }}</span>
-      {% endif %}
-    </div>
-
-    {% if history %}
-      <ul class="jd-history-list">
-        {% for item in history %}
-          <li class="jd-history-item{% if detail and item.analysis_id == detail.analysis_id %} is-current{% endif %}">
-            <div class="jd-history-item__copy">
-              <strong class="jd-history-item__title">{{ item.title or "Bản phân tích JD chưa đặt tiêu đề" }}</strong>
-              {% if item.company %}
-                <span class="jd-history-item__company">{{ item.company }}</span>
-              {% endif %}
-              <span class="jd-history-item__meta" title="Phiên bản chuẩn hóa: {{ item.normalization_version }}">
-                {{ item.matched_skill_count }} kỹ năng trong bộ trọng tâm · {{ item.unmatched_term_count }} ngoài bộ trọng tâm
-              </span>
-            </div>
-            <a class="btn btn--secondary btn--sm" href="/jd/{{ item.analysis_id }}">Xem kết quả</a>
-          </li>
-        {% endfor %}
+  <!-- Right Column: How JD Comparison Works + Recent JD Analyses -->
+  <aside class="stack">
+    <section class="card v2-jd-guide-card stack" aria-labelledby="jd-guide-heading">
+      <h2 id="jd-guide-heading" style="margin: 0; font-size: 1rem;">Cách đối chiếu JD minh bạch</h2>
+      <ul class="v2-plain-checks">
+        <li><strong>Đã có căn cứ:</strong> Kỹ năng trong JD đã được chứng minh qua các câu trả lời đạt chuẩn của bạn.</li>
+        <li><strong>Cần luyện thêm:</strong> Kỹ năng JD yêu cầu nhưng bạn chưa kiểm tra hoặc còn thiếu ý trong phiên gần nhất.</li>
+        <li><strong>Ngoài phạm vi:</strong> Công nghệ xuất hiện trong JD nhưng chưa nằm trong bộ chấm hiện hành — được hiển thị riêng, không ép gán sai.</li>
       </ul>
-    {% else %}
-      <div class="jd-history-empty">
-        <span class="material-symbols-outlined" aria-hidden="true">inbox</span>
-        <p class="text-secondary">
-          Chưa có bản phân tích nào trên trình duyệt này. Hãy dán một JD ở khung bên cạnh hoặc dùng nút JD mẫu để kiểm tra.
-        </p>
+    </section>
+
+    <section class="card v2-jd-history-card stack" aria-labelledby="jd-history-heading">
+      <div class="v2-section-head">
+        <h2 id="jd-history-heading" style="margin: 0; font-size: 1rem;">Bản phân tích JD gần đây</h2>
+        {% if history %}
+          <span class="badge badge--neutral">{{ history|length }}</span>
+        {% endif %}
       </div>
-    {% endif %}
+
+      {% if history %}
+        <ul class="v2-hairline-list">
+          {% for item in history %}
+            <li class="v2-jd-history-row{% if detail and item.analysis_id == detail.analysis_id %} is-current{% endif %}">
+              <div class="v2-jd-history-row__copy">
+                <a class="v2-jd-history-link" href="/jd/{{ item.analysis_id }}">
+                  <strong>{{ item.title or "Bản phân tích JD chưa đặt tiêu đề" }}</strong>
+                </a>
+                {% if item.company %}
+                  <span class="text-muted">{{ item.company }}</span>
+                {% endif %}
+                <span class="text-muted" style="font-size: 0.75rem;">
+                  {{ item.matched_skill_count }} kỹ năng khớp · {{ item.unmatched_term_count }} ngoài phạm vi
+                </span>
+              </div>
+              <a class="btn btn--secondary btn--sm" href="/jd/{{ item.analysis_id }}">Xem</a>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="text-secondary" style="margin: 0; font-size: 0.875rem;">
+          Chưa có bản phân tích JD nào trong tài khoản này. Dán nội dung JD ở cột trái để bắt đầu.
+        </p>
+      {% endif %}
+    </section>
   </aside>
 </div>
 {% endmacro %}
 
+{% block global_alerts %}{% endblock %}
 {% block content %}
-<div class="mvp-page jd-page">
-{% if detail %}
-  <header class="mvp-hero app-page-header">
-    <div class="mvp-hero__copy app-page-header__copy">
-      <div class="mvp-hero__meta-row">
-        {{ page_meta('jd', tag='Kết quả phân tích JD') }}
-        <a class="jd-back-link" href="/jd">
-          <span class="material-symbols-outlined" aria-hidden="true">add_circle</span>
-          <span>Phân tích JD mới</span>
-        </a>
-      </div>
-      <h1 id="jd-result-heading">{{ detail.title or "Kết quả phân tích JD" }}</h1>
-      <p class="mvp-hero__lead reading-measure">{{ detail.summary_note }}</p>
-      <div class="jd-meta-strip">
-        {% if detail.company %}
-          <span class="jd-meta-chip">
-            <span class="material-symbols-outlined" aria-hidden="true">apartment</span>
-            <span>{{ detail.company }}</span>
-          </span>
-        {% endif %}
-        {% if detail.published_at %}
-          <span class="jd-meta-chip">
-            <span class="material-symbols-outlined" aria-hidden="true">calendar_today</span>
-            <span>Đăng ngày: {{ detail.published_at }}</span>
-          </span>
-        {% endif %}
-        {% if detail.source_url %}
-          <a class="jd-meta-chip jd-meta-chip--link" href="{{ detail.source_url }}" rel="noopener noreferrer" target="_blank">
-            <span class="material-symbols-outlined" aria-hidden="true">open_in_new</span>
-            <span>Nguồn gốc</span>
-          </a>
-        {% endif %}
-        <span class="jd-meta-chip jd-meta-chip--muted">
-          <span>Chuẩn hóa:</span>
-          <code>{{ detail.normalization_version }}</code>
-        </span>
-      </div>
+<div class="mvp-page v2-jd-page">
+  {% if error_message %}
+    <div class="alert alert--error" role="alert" style="margin-bottom: 16px;">
+      <strong>{{ error_message }}</strong>
+      {% if recovery_action %}<span> {{ recovery_action }}</span>{% endif %}
     </div>
-    <div class="mvp-hero__actions">
-      <a class="btn btn--primary" href="/setup">
-        <span class="material-symbols-outlined" aria-hidden="true">play_arrow</span>
-        <span>Luyện phỏng vấn theo kỹ năng thiếu</span>
-      </a>
-      <a class="btn btn--secondary" href="/profile">
-        <span class="material-symbols-outlined" aria-hidden="true">insights</span>
-        <span>Xem hồ sơ năng lực</span>
-      </a>
-    </div>
-  </header>
-
-  <section class="mvp-kpi-grid" aria-label="Tổng hợp khoảng cách kỹ năng">
-    <div class="mvp-kpi-card mvp-kpi-card--accent">
-      <span class="mvp-kpi-card__icon" aria-hidden="true">
-        <span class="material-symbols-outlined">fact_check</span>
-      </span>
-      <div class="mvp-kpi-card__body">
-        <p class="mvp-kpi-card__value">{{ detail.matched_catalog_skill_count }}</p>
-        <p class="mvp-kpi-card__label">Kỹ năng khớp bộ trọng tâm</p>
-      </div>
-    </div>
-    <div class="mvp-kpi-card mvp-kpi-card--met">
-      <span class="mvp-kpi-card__icon" aria-hidden="true">
-        <span class="material-symbols-outlined">verified</span>
-      </span>
-      <div class="mvp-kpi-card__body">
-        <p class="mvp-kpi-card__value">{{ detail.strength_count }}</p>
-        <p class="mvp-kpi-card__label">Đã vững trong hồ sơ</p>
-      </div>
-    </div>
-    <div class="mvp-kpi-card mvp-kpi-card--unmet">
-      <span class="mvp-kpi-card__icon" aria-hidden="true">
-        <span class="material-symbols-outlined">track_changes</span>
-      </span>
-      <div class="mvp-kpi-card__body">
-        <p class="mvp-kpi-card__value">{{ detail.needs_practice_count }}</p>
-        <p class="mvp-kpi-card__label">Cần luyện thêm</p>
-      </div>
-    </div>
-    <div class="mvp-kpi-card mvp-kpi-card--unresolved">
-      <span class="mvp-kpi-card__icon" aria-hidden="true">
-        <span class="material-symbols-outlined">help_outline</span>
-      </span>
-      <div class="mvp-kpi-card__body">
-        <p class="mvp-kpi-card__value">{{ detail.unobserved_count }}</p>
-        <p class="mvp-kpi-card__label">Chưa từng kiểm tra</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="mvp-section-card stack" aria-labelledby="jd-gaps-heading">
-    <div class="mvp-section-head">
-      <div class="mvp-section-head__title-group">
-        <span class="mvp-section-icon" aria-hidden="true">
-          <span class="material-symbols-outlined">compare_arrows</span>
-        </span>
-        <div>
-          <h2 id="jd-gaps-heading">Đối chiếu kỹ năng JD với hồ sơ của bạn</h2>
-          <p class="mvp-section-subtitle">Mỗi nhận định đều gắn với trích đoạn nguyên văn trong JD và trạng thái quan sát thực tế.</p>
-        </div>
-      </div>
-      {% if detail.skill_gaps %}
-        <span class="mvp-count-pill">{{ detail.skill_gaps|length }} kỹ năng</span>
-      {% endif %}
-    </div>
-
-    {% if detail.skill_gaps %}
-      <ul class="gap-table-list">
-        {% for gap in detail.skill_gaps %}
-          <li class="jd-gap-card jd-gap-card--{{ gap.profile_state }}">
-            <div class="jd-gap-card__head">
-              <h3 class="jd-gap-card__title">{{ gap.skill_label }}</h3>
-              {% if gap.profile_state == "observed_strength" %}
-                <span class="badge badge--met">
-                  <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
-                  <span>Đã vững trong hồ sơ</span>
-                </span>
-              {% elif gap.profile_state == "needs_practice" %}
-                <span class="badge badge--unmet">
-                  <span class="material-symbols-outlined" aria-hidden="true">flag</span>
-                  <span>Cần luyện thêm</span>
-                </span>
-              {% elif gap.profile_state == "unresolved" %}
-                <span class="badge badge--unresolved">
-                  <span class="material-symbols-outlined" aria-hidden="true">help</span>
-                  <span>Chưa đủ căn cứ</span>
-                </span>
-              {% else %}
-                <span class="badge badge--neutral">
-                  <span class="material-symbols-outlined" aria-hidden="true">radio_button_unchecked</span>
-                  <span>Chưa kiểm tra qua phiên</span>
-                </span>
-              {% endif %}
-            </div>
-
-            <p class="jd-gap-card__explanation reading-measure">{{ gap.explanation }}</p>
-
-            <div class="jd-evidence-row">
-              <span class="jd-evidence-row__label">Bằng chứng trong JD gốc:</span>
-              <div class="jd-evidence-chips">
-                {% for ev in gap.evidence %}
-                  <code class="jd-evidence-chip">"{{ ev.quote }}"</code>
-                {% endfor %}
-              </div>
-            </div>
-
-            {% if gap.recommended_exercises %}
-              <div class="jd-exercises-box">
-                <p class="jd-exercises-box__title">
-                  <span class="material-symbols-outlined" aria-hidden="true">menu_book</span>
-                  <span>Bài tập đã kiểm duyệt liên quan</span>
-                </p>
-                <ul class="jd-exercise-list">
-                  {% for ex in gap.recommended_exercises %}
-                    <li class="jd-exercise-item">
-                      <span>{{ ex.title }}</span>
-                      {% if ex.estimated_duration_minutes %}
-                        <span class="jd-duration-pill">ước tính {{ ex.estimated_duration_minutes }} phút</span>
-                      {% endif %}
-                    </li>
-                  {% endfor %}
-                </ul>
-              </div>
-            {% endif %}
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p class="text-secondary" style="margin: 0;">Không có kỹ năng nào trong JD khớp bộ kỹ năng trọng tâm hiện tại.</p>
-    {% endif %}
-  </section>
-
-  {% if detail.unmatched_terms %}
-    <section class="mvp-section-card stack" aria-labelledby="jd-unmatched-heading">
-      <div class="mvp-section-head">
-        <div class="mvp-section-head__title-group">
-          <span class="mvp-section-icon mvp-section-icon--subtle" aria-hidden="true">
-            <span class="material-symbols-outlined">extension</span>
-          </span>
-          <div>
-            <h2 id="jd-unmatched-heading">Yêu cầu ngoài bộ kỹ năng trọng tâm hiện tại (hiển thị minh bạch)</h2>
-            <p class="mvp-section-subtitle">Các công nghệ phát hiện trong JD nhưng chưa nằm trong bộ chấm điểm hiện hành, không bị ép gán sai nhóm.</p>
-          </div>
-        </div>
-        <span class="mvp-count-pill">{{ detail.unmatched_terms|length }} yêu cầu</span>
-      </div>
-      <ul class="jd-unmatched-grid">
-        {% for term in detail.unmatched_terms %}
-          <li class="jd-unmatched-card">
-            <div class="jd-unmatched-card__head">
-              <strong>{{ term.term_label }}</strong>
-              <code class="jd-evidence-chip">"{{ term.quote }}"</code>
-            </div>
-            <p class="jd-unmatched-card__reason">{{ term.reason }}</p>
-          </li>
-        {% endfor %}
-      </ul>
-    </section>
   {% endif %}
 
-  <section class="mvp-section-card jd-raw-card" aria-labelledby="jd-raw-heading">
-    <div class="jd-raw-viewer__head">
-      <div class="mvp-section-head__title-group">
-        <span class="mvp-section-icon mvp-section-icon--subtle" aria-hidden="true">
-          <span class="material-symbols-outlined">article</span>
-        </span>
-        <div>
-          <h2 id="jd-raw-heading">Văn bản JD gốc (đánh dấu đúng trích đoạn đã trích xuất)</h2>
-          <p class="mvp-section-subtitle">Di chuột vào vùng tô màu để xem tên nhóm kỹ năng tương ứng.</p>
+  {% if detail %}
+    {% set prep = detail.preparation_pack if detail.preparation_pack is defined and detail.preparation_pack else none %}
+    {% set strengths_gaps = detail.skill_gaps | selectattr('profile_state', 'equalto', 'observed_strength') | list %}
+    {% set train_gaps = detail.skill_gaps | rejectattr('profile_state', 'equalto', 'observed_strength') | list %}
+
+    <header class="app-page-header v2-jd-result-header">
+      <div class="app-page-header__copy">
+        <div class="action-row">
+          {{ page_meta('jd', tag='Kết quả phân tích JD') }}
+          <a class="btn btn--ghost btn--sm" href="/jd">+ Phân tích JD mới</a>
+        </div>
+        <h1 id="jd-result-heading">{{ detail.title or "Kết quả phân tích JD" }}</h1>
+        <p class="reading-measure">{{ detail.summary_note }}</p>
+
+        <div class="v2-chip-row">
+          {% if detail.company %}
+            <span class="badge badge--neutral">Công ty: {{ detail.company }}</span>
+          {% endif %}
+          {% if detail.published_at %}
+            <span class="badge badge--neutral">Đăng ngày: {{ detail.published_at }}</span>
+          {% endif %}
+          {% if detail.source_url %}
+            <a class="badge badge--neutral" href="{{ detail.source_url }}" rel="noopener noreferrer" target="_blank">
+              {{ icon('external', 13) }} <span>Nguồn tin gốc</span>
+            </a>
+          {% endif %}
+          {% if demo_mode_label %}
+            <span class="v2-demo-chip v2-demo-chip--compact">{{ demo_mode_label }}</span>
+          {% endif %}
         </div>
       </div>
-      <span class="jd-raw-legend">
-        <span class="jd-raw-legend__swatch" aria-hidden="true"></span>
-        <span>Vùng tô màu = trích đoạn khớp</span>
-      </span>
-    </div>
-    <div class="jd-raw-viewer">{% for seg in highlighted_segments %}{% if seg.highlighted %}<mark title="{{ seg.label }}">{{ seg.text }}</mark>{% else %}{{ seg.text }}{% endif %}{% endfor %}</div>
-  </section>
 
-  <details class="jd-new-analysis-drawer">
-    <summary class="jd-new-analysis-drawer__summary">
-      <span class="jd-new-analysis-drawer__title">
-        <span class="material-symbols-outlined" aria-hidden="true">post_add</span>
-        <span>Phân tích JD khác / Lịch sử gần đây</span>
-      </span>
-      <span class="jd-new-analysis-drawer__right">
-        {% if history %}
-          <span class="mvp-count-pill">{{ history|length }} bản đã lưu</span>
-        {% endif %}
-        <span class="jd-new-analysis-drawer__chevron material-symbols-outlined" aria-hidden="true">expand_more</span>
-      </span>
-    </summary>
-    <div class="jd-new-analysis-drawer__body">
-      {{ render_jd_composer_and_history("Phân tích tin tuyển dụng khác") }}
-    </div>
-  </details>
-{% else %}
-  <header class="mvp-hero app-page-header">
-    <div class="mvp-hero__copy app-page-header__copy">
-      {{ page_meta('jd') }}
-      <h1 id="jd-form-heading">Phân tích tin tuyển dụng (JD)</h1>
-      <p class="mvp-hero__lead reading-measure">
-        Dán mô tả công việc để trích xuất kỹ năng kèm trích dẫn nguyên văn từ JD gốc và đối chiếu trực tiếp với hồ sơ năng lực trên trình duyệt này. Nội dung JD được xử lý như dữ liệu thô, không thực thi lệnh bên trong.
-      </p>
-    </div>
-    <div class="mvp-hero__actions">
-      <a class="btn btn--secondary" href="/profile">
-        <span class="material-symbols-outlined" aria-hidden="true">insights</span>
-        <span>Xem hồ sơ năng lực</span>
-      </a>
-    </div>
-  </header>
+      <div class="action-row">
+        <a class="btn btn--primary" href="/setup?jd_analysis_id={{ detail.analysis_id | urlencode }}">
+          <span>Luyện các kỹ năng cần luyện</span>
+          {{ icon('arrow-right', 16) }}
+        </a>
+        <a class="btn btn--secondary" href="/learning-path?jd_analysis_id={{ detail.analysis_id | urlencode }}">
+          <span>Xem Lộ trình học</span>
+        </a>
+      </div>
+    </header>
 
-  {{ render_jd_composer_and_history("Nhập nội dung JD cần đối chiếu") }}
-{% endif %}
+    {% if detail.ai_prep_status is defined and detail.ai_prep_status == "failed" %}
+      <div class="alert alert--warning v2-s9-banner" id="jd-ai-retry-banner" role="status">
+        <div>
+          <strong>Phần mở rộng gợi ý ôn tập bằng AI chưa hoàn tất</strong>
+          <p style="margin: 2px 0 0;">Kết quả trích xuất kỹ năng theo quy tắc chuẩn vẫn đầy đủ bên dưới. Bạn có thể thử tạo lại gợi ý chi tiết.</p>
+        </div>
+        <button type="button" class="btn btn--secondary btn--sm" id="jd-retry-ai-btn" data-analysis-id="{{ detail.analysis_id }}">Thử tạo lại gợi ý</button>
+      </div>
+    {% endif %}
+
+    <!-- D11 2-Column Result View: Left Original JD Text | Right 3 Comparison Groups -->
+    <div class="v2-jd-result-grid">
+      <!-- Left Column: Continuous Raw JD Text with In-Scope & Out-of-Scope Highlights -->
+      <section class="card v2-jd-raw-panel" aria-labelledby="jd-raw-heading">
+        <div class="v2-jd-raw-panel__head">
+          <div>
+            <h2 id="jd-raw-heading">Văn bản JD gốc</h2>
+            <p class="text-muted" style="margin: 2px 0 0; font-size: 0.8125rem;">Di chuột vào vùng gạch chân để xem nhóm kỹ năng trích xuất.</p>
+          </div>
+          <div class="v2-jd-legend" aria-label="Chú giải đánh dấu">
+            <span class="v2-jd-legend__item"><span class="v2-swatch v2-swatch--in"></span> Trong phạm vi</span>
+            <span class="v2-jd-legend__item"><span class="v2-swatch v2-swatch--out"></span> Ngoài phạm vi</span>
+          </div>
+        </div>
+
+        <div class="jd-raw-viewer v2-jd-raw-body">{% for seg in highlighted_segments %}{% if seg.highlighted %}<mark class="{{ 'jd-mark--out-of-scope' if seg.kind == 'out_of_scope' else 'jd-mark--in-scope' }}" title="{{ seg.label }}">{{ seg.text }}</mark>{% else %}{{ seg.text }}{% endif %}{% endfor %}</div>
+      </section>
+
+      <!-- Right Column: 3 Comparison Groups -->
+      <div class="v2-jd-groups-col stack">
+        <!-- Group 1: Đã có căn cứ trong hồ sơ -->
+        <section class="card v2-jd-group-card" aria-labelledby="jd-group-strengths">
+          <div class="v2-section-head">
+            <h2 id="jd-group-strengths">1. Đã có căn cứ trong hồ sơ</h2>
+            <span class="badge badge--met">{{ icon('check-circle', 14) }} {{ (prep.grounded_strengths | length) if prep and prep.grounded_strengths is defined else (strengths_gaps | length) }} kỹ năng</span>
+          </div>
+
+          {% if prep and prep.grounded_strengths %}
+            <ul class="v2-hairline-list">
+              {% for item in prep.grounded_strengths %}
+                <li class="v2-jd-skill-row">
+                  <div class="v2-section-head">
+                    <strong>{{ item.skill_label or item.topic_label or item.label }}</strong>
+                    <span class="badge badge--met">{{ icon('check-circle', 13) }} Đã vững</span>
+                  </div>
+                  {% if item.explanation %}<p class="text-secondary">{{ item.explanation }}</p>{% endif %}
+                  {% if item.quotes is defined and item.quotes %}
+                    <div class="v2-chip-row">
+                      {% for q in item.quotes %}<code class="v2-quote-chip">“{{ q.quote if q.quote is defined else q }}”</code>{% endfor %}
+                    </div>
+                  {% elif item.evidence is defined and item.evidence %}
+                    <div class="v2-chip-row">
+                      {% for ev in item.evidence %}<code class="v2-quote-chip">“{{ ev.quote if ev.quote is defined else ev }}”</code>{% endfor %}
+                    </div>
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          {% elif strengths_gaps %}
+            <ul class="v2-hairline-list">
+              {% for gap in strengths_gaps %}
+                <li class="v2-jd-skill-row">
+                  <div class="v2-section-head">
+                    <strong>{{ gap.skill_label }}</strong>
+                    <span class="badge badge--met">✓ Đã vững trong hồ sơ</span>
+                  </div>
+                  <p class="text-secondary">{{ gap.explanation }}</p>
+                  <div class="v2-chip-row">
+                    {% for ev in gap.evidence %}<code class="v2-quote-chip">“{{ ev.quote }}”</code>{% endfor %}
+                  </div>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="text-secondary" style="margin: 0; font-size: 0.875rem;">
+              Chưa có kỹ năng nào trong JD này được xác nhận vững trong Hồ sơ năng lực hiện tại.
+            </p>
+          {% endif %}
+        </section>
+
+        <!-- Group 2: Cần luyện thêm (Expanded Role Usage & Subtopics to Review) -->
+        <section class="v2-priority-card v2-jd-group-card" aria-labelledby="jd-group-train">
+          <div class="v2-section-head">
+            <h2 id="jd-group-train">2. Cần luyện thêm</h2>
+            <span class="badge badge--partial">{{ icon('partial-circle', 14) }} {{ (prep.needs_training_items | length) if prep and prep.needs_training_items is defined else (train_gaps | length) }} kỹ năng</span>
+          </div>
+
+          {% if prep and prep.needs_training_items %}
+            <ul class="v2-hairline-list">
+              {% for item in prep.needs_training_items %}
+                <li class="v2-jd-skill-row stack">
+                  <div class="v2-section-head">
+                    <strong>{{ item.skill_label or item.topic_label or item.label }}</strong>
+                    <span class="badge badge--unmet">
+                      {{ 'Yêu cầu chính' if item.requirement_tier in ('core', 'must_have') else 'Cần củng cố' }}
+                    </span>
+                  </div>
+                  {% if item.jd_role_usage is defined and item.jd_role_usage %}
+                    <p class="text-secondary" style="margin: 0;"><strong>Vai trò trong JD:</strong> {{ item.jd_role_usage }}</p>
+                  {% elif item.role_usage is defined and item.role_usage %}
+                    <p class="text-secondary" style="margin: 0;"><strong>Vai trò trong JD:</strong> {{ item.role_usage }}</p>
+                  {% elif item.explanation is defined and item.explanation %}
+                    <p class="text-secondary" style="margin: 0;">{{ item.explanation }}</p>
+                  {% endif %}
+                  {% set subtopics = item.subtopics_to_review if (item.subtopics_to_review is defined and item.subtopics_to_review) else (item.subtopics if (item.subtopics is defined and item.subtopics) else none) %}
+                  {% if subtopics %}
+                    <div>
+                      <span class="v2-mini-heading">Chủ đề con cần ôn</span>
+                      <ul class="v2-plain-checks">
+                        {% for sub in subtopics %}<li>{{ sub }}</li>{% endfor %}
+                      </ul>
+                    </div>
+                  {% endif %}
+                  {% if item.quotes is defined and item.quotes %}
+                    <div class="v2-chip-row">
+                      {% for q in item.quotes %}<code class="v2-quote-chip">“{{ q.quote if q.quote is defined else q }}”</code>{% endfor %}
+                    </div>
+                  {% elif item.evidence is defined and item.evidence %}
+                    <div class="v2-chip-row">
+                      {% for ev in item.evidence %}<code class="v2-quote-chip">“{{ ev.quote if ev.quote is defined else ev }}”</code>{% endfor %}
+                    </div>
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          {% elif train_gaps %}
+            <ul class="v2-hairline-list">
+              {% for gap in train_gaps %}
+                <li class="v2-jd-skill-row stack">
+                  <div class="v2-section-head">
+                    <strong>{{ gap.skill_label }}</strong>
+                    {% if gap.profile_state == "needs_practice" %}
+                      <span class="badge badge--unmet">{{ icon('x-circle', 13) }} Cần luyện thêm</span>
+                    {% elif gap.profile_state == "unresolved" %}
+                      <span class="badge badge--unresolved">{{ icon('help-circle', 13) }} Chưa đủ bằng chứng</span>
+                    {% else %}
+                      <span class="badge badge--partial">{{ icon('partial-circle', 13) }} Chưa kiểm tra qua phiên</span>
+                    {% endif %}
+                  </div>
+                  <p class="text-secondary" style="margin: 0;">{{ gap.explanation }}</p>
+                  <div class="v2-chip-row">
+                    {% for ev in gap.evidence %}<code class="v2-quote-chip">“{{ ev.quote }}”</code>{% endfor %}
+                  </div>
+                  {% if gap.recommended_exercises %}
+                    <div class="v2-jd-subbox">
+                      <span class="v2-mini-heading">Chủ đề &amp; bài ôn đã duyệt liên quan</span>
+                      <ul class="v2-plain-checks">
+                        {% for ex in gap.recommended_exercises %}
+                          <li>{{ ex.title }}{% if ex.estimated_duration_minutes %} <span class="text-muted">(~{{ ex.estimated_duration_minutes }} phút ước tính)</span>{% endif %}</li>
+                        {% endfor %}
+                      </ul>
+                    </div>
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="text-secondary" style="margin: 0; font-size: 0.875rem;">
+              Không phát hiện khoảng trống kỹ năng nào trong phạm vi bộ câu hỏi hiện tại.
+            </p>
+          {% endif %}
+
+          <div class="action-row" style="padding-top: 8px;">
+            <a class="btn btn--primary" href="/setup?jd_analysis_id={{ detail.analysis_id | urlencode }}">
+              <span>Luyện các kỹ năng cần luyện</span>
+              {{ icon('arrow-right', 16) }}
+            </a>
+          </div>
+        </section>
+
+        <!-- Group 3: Ngoài phạm vi bộ câu hỏi hiện tại -->
+        {% set out_items = prep.out_of_scope_items if (prep and prep.out_of_scope_items is defined and prep.out_of_scope_items) else none %}
+        <section class="card v2-jd-group-card v2-jd-group-card--dashed" aria-labelledby="jd-group-out">
+          <div class="v2-section-head">
+            <h2 id="jd-group-out">3. Ngoài phạm vi bộ câu hỏi hiện tại</h2>
+            <span class="badge badge--unresolved">{{ (out_items | length) if out_items else (detail.unmatched_terms | length) }} yêu cầu</span>
+          </div>
+          <p class="text-muted" style="margin: 0; font-size: 0.8125rem;">
+            Các công nghệ phát hiện trong JD nhưng chưa nằm trong bộ tiêu chí chấm hiện hành — hiển thị riêng để bạn tự chủ động ôn bổ sung.
+          </p>
+
+          {% if out_items %}
+            <ul class="v2-hairline-list">
+              {% for term in out_items %}
+                <li class="v2-jd-skill-row">
+                  <div class="v2-section-head">
+                    <strong>{{ term.term_label or term.topic_label or term.label }}</strong>
+                    {% if term.quote is defined and term.quote %}
+                      <code class="v2-quote-chip">“{{ term.quote }}”</code>
+                    {% elif term.quotes is defined and term.quotes %}
+                      {% for q in term.quotes %}<code class="v2-quote-chip">“{{ q.quote if q.quote is defined else q }}”</code>{% endfor %}
+                    {% endif %}
+                  </div>
+                  {% if term.reason is defined and term.reason %}
+                    <p class="text-secondary" style="margin: 4px 0 0; font-size: 0.8125rem;">{{ term.reason }}</p>
+                  {% elif term.explanation is defined and term.explanation %}
+                    <p class="text-secondary" style="margin: 4px 0 0; font-size: 0.8125rem;">{{ term.explanation }}</p>
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          {% elif detail.unmatched_terms %}
+            <ul class="v2-hairline-list">
+              {% for term in detail.unmatched_terms %}
+                <li class="v2-jd-skill-row">
+                  <div class="v2-section-head">
+                    <strong>{{ term.term_label }}</strong>
+                    <code class="v2-quote-chip">“{{ term.quote }}”</code>
+                  </div>
+                  <p class="text-secondary" style="margin: 4px 0 0; font-size: 0.8125rem;">{{ term.reason }}</p>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="text-secondary" style="margin: 0; font-size: 0.875rem;">Không có thuật ngữ ngoài phạm vi nào trong văn bản JD này.</p>
+          {% endif %}
+        </section>
+      </div>
+    </div>
+
+    <details class="ui-disclosure" style="margin-top: 18px;">
+      <summary><span>Phân tích JD khác hoặc mở lịch sử gần đây ({{ history | length }} bản đã lưu)</span></summary>
+      <div class="ui-disclosure__body">
+        {{ render_jd_composer_and_history("Phân tích tin tuyển dụng khác") }}
+      </div>
+    </details>
+  {% else %}
+    <header class="app-page-header">
+      <div class="app-page-header__copy">
+        {{ page_meta('jd') }}
+        <h1 id="jd-form-heading">Phân tích tin tuyển dụng (JD)</h1>
+        <p class="reading-measure">
+          Dán mô tả công việc để trích xuất kỹ năng kèm trích dẫn nguyên văn và đối chiếu trực tiếp với Hồ sơ năng lực của bạn.
+        </p>
+      </div>
+    </header>
+
+    {{ render_jd_composer_and_history("Dán nội dung JD cần đối chiếu") }}
+  {% endif %}
 </div>
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
   (() => {
-    const sampleBtn = document.querySelector("#fill-sample-jd");
     const field = document.querySelector("#jd-raw-text");
+    const counter = document.querySelector("#jd-char-counter");
+    const sampleBtn = document.querySelector("#fill-sample-jd");
     const titleField = document.querySelector("#jd-title");
-    if (!sampleBtn || !field) return;
-    sampleBtn.addEventListener("click", () => {
-      field.value = [
-        "Vị trí: Backend Developer Intern (Python / PostgreSQL)",
-        "- Nắm vững ngôn ngữ lập trình Python, OOP, REST API và xử lý ngoại lệ rõ ràng.",
-        "- Hiểu cơ sở dữ liệu quan hệ PostgreSQL, ACID transaction, xử lý race condition và deadlock khi có nhiều yêu cầu đồng thời.",
-        "- Biết phân tích độ phức tạp thuật toán (Big-O), cấu trúc dữ liệu cơ bản (hash map, binary search).",
-        "- Viết unit test bằng pytest, thực hiện code review và kiểm thử các trường hợp biên.",
-        "- Điểm cộng: đã từng làm việc với Docker, Redis hoặc CI/CD."
-      ].join("\n");
-      if (titleField && !titleField.value) {
-        titleField.value = "Backend Developer Intern (Mẫu tổng hợp)";
-      }
-      field.focus();
-    });
+    const retryAiBtn = document.querySelector("#jd-retry-ai-btn");
+
+    const updateCount = () => {
+      if (!field || !counter) return;
+      const len = field.value.length;
+      counter.textContent = `${len.toLocaleString("vi-VN")} / 8.000 ký tự`;
+    };
+
+    if (field) {
+      field.addEventListener("input", updateCount);
+      updateCount();
+    }
+
+    if (sampleBtn && field) {
+      sampleBtn.addEventListener("click", () => {
+        field.value = [
+          "Vị trí: Backend Developer Intern (Python / PostgreSQL)",
+          "- Nắm vững ngôn ngữ lập trình Python, OOP, REST API và xử lý ngoại lệ rõ ràng.",
+          "- Hiểu cơ sở dữ liệu quan hệ PostgreSQL, ACID transaction, xử lý race condition và deadlock khi có nhiều yêu cầu đồng thời.",
+          "- Biết phân tích độ phức tạp thuật toán (Big-O), cấu trúc dữ liệu cơ bản (hash map, binary search).",
+          "- Viết unit test bằng pytest, thực hiện code review và kiểm thử các trường hợp biên.",
+          "- Điểm cộng: đã từng làm việc với Docker, Redis hoặc CI/CD."
+        ].join("\n");
+        if (titleField && !titleField.value) {
+          titleField.value = "Backend Developer Intern (Mẫu tổng hợp)";
+        }
+        updateCount();
+        field.focus();
+      });
+    }
+
+    if (retryAiBtn && window.InterviewApi && typeof window.InterviewApi.retryJdAiPrep === "function") {
+      retryAiBtn.addEventListener("click", async () => {
+        const analysisId = retryAiBtn.dataset.analysisId;
+        if (!analysisId) return;
+        retryAiBtn.disabled = true;
+        retryAiBtn.textContent = "Đang thử lại…";
+        try {
+          await window.InterviewApi.retryJdAiPrep(analysisId);
+          window.location.reload();
+        } catch (_err) {
+          retryAiBtn.disabled = false;
+          retryAiBtn.textContent = "Thử tạo lại gợi ý";
+        }
+      });
+    }
   })();
 </script>
 {% endblock %}

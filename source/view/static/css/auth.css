@@ -189,7 +189,7 @@ body.auth-page #main-content { outline: none; }
 .candidate-history-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .candidate-history-link:focus-visible, .candidate-breadcrumb a:focus-visible, .candidate-summary__links a:focus-visible { outline: 3px solid var(--auth-primary); outline-offset: 3px; }
 .candidate-footer-actions form { width: min(100%, 290px); }
-html[data-theme="dark"] body.candidate-page-body { --auth-primary-rgb: 56 199 178; }
+html[data-theme="dark"] body.candidate-page-body { --auth-primary-rgb: 124 147 255; }
 html[data-theme="dark"] .candidate-field input, html[data-theme="dark"] .candidate-field select { border-color: rgb(180 196 194 / .17); }
 
 @media (max-width: 1080px) {
@@ -233,7 +233,7 @@ html[data-theme="dark"] .candidate-field input, html[data-theme="dark"] .candida
   .candidate-summary__links a, .candidate-history-link { transition: none; }
 }
 
-html[data-theme="dark"] body.auth-page { --auth-primary-rgb: 56 199 178; }
+html[data-theme="dark"] body.auth-page { --auth-primary-rgb: 124 147 255; }
 html[data-theme="dark"] .auth-input-wrap { border-color: rgb(180 196 194 / .14); }
 html[data-theme="dark"] .auth-back-link { border-color: rgb(180 196 194 / .16); background: rgb(27 40 39 / .84); }
 html[data-theme="dark"] .auth-float-card, html[data-theme="dark"] .auth-score-card { border-color: rgb(180 196 194 / .18); background: rgb(27 40 39 / .94); }

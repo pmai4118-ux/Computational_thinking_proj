@@ -1,56 +1,54 @@
 {% extends "base.html" %}
-{% set nav_active = "interview" %}
+{% set nav_active = "setup" %}
 
 {% block title %}Tổng kết phiên — interviewUS{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="/static/css/results.css?v=20261202-reader">
-<link rel="stylesheet" href="/static/css/summary.css?v=20261202-topnav">
-<link rel="stylesheet" href="/static/css/features.css?v=20261202-topnav">
+<link rel="stylesheet" href="/static/css/results.css?v=20261204-v2">
+<link rel="stylesheet" href="/static/css/summary.css?v=20261204-v2">
 {% endblock %}
 
 {% block content %}
-<section class="results-page summary-stitch-page" data-session-summary
+<section class="results-page v2-summary-page" data-session-summary
          data-session-id="{{ session.session_id }}"
          aria-labelledby="summary-heading">
-  <header class="summary-hero app-page-header">
-    <div class="summary-hero__copy app-page-header__copy">
+
+  <header class="v2-summary-header app-page-header">
+    <div class="app-page-header__copy">
       {{ page_meta('summary') }}
-      <div class="summary-hero__meta">
-        <span class="accent-pill summary-hero__session-pill">
-          <span class="summary-pulse-dot" aria-hidden="true"></span>
-          <span>
-            {% if session_display is defined and session_display %}
-              {{ session_display.title }}
-            {% elif session.progress.total_questions == 1 %}
-              Lượt luyện bổ trợ (1 câu)
-            {% else %}
-              Phiên luyện phỏng vấn ({{ session.progress.total_questions }} câu)
-            {% endif %}
-          </span>
+      <div class="v2-summary-header__badges">
+        <span class="badge badge--neutral">
+          {% if session_display is defined and session_display %}
+            {{ session_display.title }}
+          {% elif session.progress.total_questions == 1 %}
+            Lượt luyện bổ trợ (1 câu)
+          {% else %}
+            Phiên luyện phỏng vấn ({{ session.progress.total_questions }} câu)
+          {% endif %}
         </span>
-        <span class="summary-session-ref">
-          <span class="material-symbols-outlined" aria-hidden="true">fingerprint</span>
-          <code>{{ session.session_id }}</code>
-        </span>
+        {% if demo_mode_label %}
+          <span class="v2-demo-chip v2-demo-chip--compact">{{ demo_mode_label }}</span>
+        {% endif %}
       </div>
       <h1 id="summary-heading">Tổng kết phiên luyện tập</h1>
-      <p class="summary-hero__lead">
-        Tổng hợp mức độ bao phủ, kết quả đối chiếu rubric theo từng câu trả lời và các điểm ưu tiên cần luyện tiếp.
+      <p class="reading-measure">
+        Tổng hợp kết quả đối chiếu rubric theo từng câu trả lời đã quan sát. Hệ thống <strong>không quy đổi thành điểm năng lực tổng</strong>; câu chưa trả lời và tiêu chí chưa đủ bằng chứng không bị tính thành 0 điểm.
       </p>
+      <details class="tech-meta">
+        <summary>Mã tham chiếu phiên</summary>
+        <p class="form-hint" style="margin: 4px 0 0;"><code>{{ session.session_id }}</code></p>
+      </details>
     </div>
-    <div class="summary-hero__actions">
+
+    <div class="action-row">
       <a class="btn btn--secondary" href="/history">
-        <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-        <span>Về lịch sử phiên</span>
+        {{ icon('arrow-left', 16) }}
+        <span>Lịch sử phiên</span>
       </a>
-      {% if session.state == "completed" %}
-      <a class="btn btn--primary" href="/learning-path">Thiết lập lộ trình cá nhân hóa</a>
-      {% endif %}
       {% if session.state == "in_progress" %}
-      <a class="btn btn--primary" href="/sessions/{{ session.session_id }}">
-        <span>Tiếp tục phiên</span>
-        <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
-      </a>
+        <a class="btn btn--secondary" href="/sessions/{{ session.session_id }}">
+          <span>Tiếp tục phiên</span>
+          {{ icon('arrow-right', 16) }}
+        </a>
       {% endif %}
     </div>
   </header>
@@ -59,133 +57,124 @@
   <p id="summary-status" class="alert alert--status" role="status" aria-live="polite">Đang tải kết quả và độ phủ phiên…</p>
   <section id="summary-activity" aria-label="Trạng thái đánh giá phiên" hidden></section>
 
-  <div id="summary-content" class="stack summary-stack" hidden>
-    <section class="coverage-card" aria-labelledby="coverage-heading">
-      <div class="coverage-hero-row">
-        <div class="coverage-primary">
-          <div class="coverage-badges">
+  <div id="summary-content" class="v2-summary-stack" hidden>
+    <!-- 1. Coverage Overview Strip (No Overall Score!) -->
+    <section class="card coverage-card v2-coverage-card" aria-labelledby="coverage-heading">
+      <div class="v2-coverage-top">
+        <div>
+          <div class="action-row" style="margin-bottom: 6px;">
             <span id="summary-state" class="badge"></span>
-            <h2 id="coverage-heading" class="coverage-eyebrow">Tiến độ và độ phủ</h2>
+            <h2 id="coverage-heading" class="v2-mini-heading" style="margin: 0;">Tiến độ và độ phủ</h2>
           </div>
-          <div class="coverage-metric-row">
-            <p id="coverage-count" class="coverage-count"></p>
-            <span id="coverage-ratio" class="coverage-ratio"></span>
+          <div class="v2-coverage-main">
+            <strong id="coverage-count" class="v2-coverage-count"></strong>
+            <span id="coverage-ratio" class="text-muted"></span>
           </div>
         </div>
-        <div class="coverage-grid">
-          <div class="coverage-stat-card">
-            <span class="coverage-stat-icon" aria-hidden="true">
-              <span class="material-symbols-outlined">assignment_turned_in</span>
-            </span>
-            <div class="coverage-stat-body">
-              <div class="coverage-stat-top">
-                <h3>Câu chưa làm</h3>
-                <strong id="unanswered-count" class="coverage-stat-value">0 câu</strong>
-              </div>
-              <ul id="unanswered-categories"></ul>
-            </div>
+
+        <div class="v2-coverage-stats">
+          <div class="v2-coverage-stat">
+            <span class="text-muted">Câu chưa trả lời (≠ 0 điểm)</span>
+            <strong id="unanswered-count">0 câu</strong>
+            <ul id="unanswered-categories" class="v2-inline-tags"></ul>
           </div>
-          <div class="coverage-stat-card">
-            <span class="coverage-stat-icon coverage-stat-icon--secondary" aria-hidden="true">
-              <span class="material-symbols-outlined">rule_folder</span>
-            </span>
-            <div class="coverage-stat-body">
-              <div class="coverage-stat-top">
-                <h3>Câu chưa đủ căn cứ</h3>
-                <strong id="unresolved-count" class="coverage-stat-value">0 câu</strong>
-              </div>
-              <ul id="unresolved-categories"></ul>
-            </div>
+          <div class="v2-coverage-stat">
+            <span class="text-muted">Câu còn thiếu bằng chứng</span>
+            <strong id="unresolved-count">0 câu</strong>
+            <ul id="unresolved-categories" class="v2-inline-tags"></ul>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="summary-findings" class="summary-findings" aria-label="Điểm mạnh và điểm cần cải thiện của phiên" hidden>
-      <div class="finding-group finding-group--strength">
+    <!-- 2. Question-by-Question Outcomes (All N Questions) -->
+    <section class="card v2-summary-section" aria-labelledby="outcomes-heading">
+      <div class="v2-section-head">
+        <div class="action-row">
+          <h2 id="outcomes-heading">Kết quả từng câu</h2>
+          <span id="outcomes-count-meta" class="text-muted"></span>
+        </div>
+        <button id="toggle-outcomes-btn" class="btn btn--ghost btn--sm" type="button" hidden>
+          <span>Mở rộng tất cả</span>
+        </button>
+      </div>
+      <ol id="outcomes-list" class="outcome-list v2-hairline-list"></ol>
+      <p id="outcomes-empty" class="text-secondary" hidden>Phiên chưa có câu trả lời đã nộp nào.</p>
+    </section>
+
+    <!-- 3. 2-Column Grounded Strengths & Areas to Improve -->
+    <section id="summary-findings" class="v2-findings-grid" aria-label="Điểm mạnh và điểm cần cải thiện của phiên" hidden>
+      <div class="card v2-summary-section finding-group finding-group--strength">
         <h2>Điểm mạnh có căn cứ</h2>
         <div id="summary-strengths"></div>
       </div>
-      <div class="finding-group finding-group--improvement">
+      <div class="card v2-summary-section finding-group finding-group--improvement">
         <h2>Điểm cần cải thiện</h2>
         <div id="summary-improvements"></div>
       </div>
-      <div id="summary-unresolved-section" class="finding-group finding-group--unresolved" hidden>
-        <h2>Chưa đủ căn cứ để kết luận</h2>
+      <div id="summary-unresolved-section" class="card v2-summary-section v2-findings-grid__full finding-group finding-group--unresolved" hidden>
+        <h2>Chưa đủ bằng chứng để kết luận</h2>
         <div id="summary-unresolved"></div>
       </div>
     </section>
 
-    <section id="summary-replay-banner" class="replay-callout" aria-labelledby="summary-replay-heading" hidden>
-      <div class="replay-callout__body">
-        <span class="badge badge--met replay-callout__badge">
-          <span class="material-symbols-outlined" aria-hidden="true">account_tree</span>
-          <span>Decision Replay · Tình huống kỹ thuật</span>
-        </span>
-        <h2 id="summary-replay-heading">Phòng thí nghiệm rẽ nhánh từ bài Tình huống của bạn</h2>
+    <!-- 4. Priority Gaps Detail -->
+    <section class="card v2-summary-section" aria-labelledby="gaps-heading">
+      <div class="v2-section-head">
+        <h2 id="gaps-heading">Điểm cần luyện tiếp</h2>
+      </div>
+      <ul id="gaps-list" class="gap-list v2-hairline-list"></ul>
+      <p id="gaps-empty" class="text-secondary" hidden>Chưa có lỗ hổng xác nhận nào cần bài tập bổ trợ trong dữ liệu hiện có.</p>
+    </section>
+
+    <!-- 5. Three Next-Step Action Cards (D06: 1 Sole Primary CTA!) -->
+    <section class="v2-next-steps-grid" aria-label="Bước luyện tập tiếp theo">
+      <!-- Card 1: Exercises (Sole Primary CTA) -->
+      <article class="v2-priority-card v2-next-card">
+        <span class="badge badge--unmet">{{ icon('book', 14) }} Ưu tiên số 1</span>
+        <h3>Bài ôn tập theo điểm thiếu</h3>
+        <p class="text-secondary">Ôn đúng các tiêu chí chưa đạt hoặc cần bổ sung trong phiên này bằng học liệu có nguồn đã duyệt.</p>
+        <details class="v2-why-disclosure">
+          <summary>Vì sao gợi ý?</summary>
+          <p class="form-hint">Chỉ gợi ý bài tập gắn trực tiếp với tiêu chí có bằng chứng chưa đạt trong phiên; không tự sinh bài tập ngoài danh mục kiểm duyệt.</p>
+        </details>
+        <div class="v2-next-card__foot">
+          <a class="btn btn--primary" href="/sessions/{{ session.session_id }}/exercises">
+            <span>Mở bài ôn tập</span>
+            {{ icon('arrow-right', 16) }}
+          </a>
+        </div>
+      </article>
+
+      <!-- Card 2: Decision Replay for ALL technical_case questions -->
+      <article id="summary-replay-banner" class="card v2-next-card" aria-labelledby="summary-replay-heading" hidden>
+        <span class="v2-type-chip v2-type-chip--case">{{ icon('replays', 14) }} Mô phỏng tình huống</span>
+        <h3 id="summary-replay-heading">Thử rẽ nhánh từ bài Tình huống</h3>
         <p id="summary-replay-text" class="text-secondary"></p>
-      </div>
-      <div id="summary-replay-actions" class="action-row replay-callout__actions"></div>
-    </section>
+        <details class="v2-why-disclosure">
+          <summary>Vì sao gợi ý?</summary>
+          <p class="form-hint">Giúp bạn kiểm chứng giả thuyết về khóa giao dịch, điều kiện tranh chấp và vận hành mà không thay đổi điểm gốc của phiên.</p>
+        </details>
+        <div id="summary-replay-actions" class="v2-next-card__foot stack"></div>
+      </article>
 
-    <section class="summary-section" aria-labelledby="outcomes-heading">
-      <div class="summary-section-head">
-        <div class="summary-section-title">
-          <h2 id="outcomes-heading">Kết quả từng câu</h2>
-          <span id="outcomes-count-meta" class="summary-section-meta"></span>
+      <!-- Card 3: Learning Path -->
+      <article class="card v2-next-card">
+        <span class="badge badge--neutral">{{ icon('route', 14) }} Kế hoạch dài hạn</span>
+        <h3>Cập nhật Lộ trình học</h3>
+        <p class="text-secondary">Xếp các bài học nền tảng và tiên quyết vào quỹ giờ hàng tuần cho Java hoặc Python Backend.</p>
+        <details class="v2-why-disclosure">
+          <summary>Vì sao gợi ý?</summary>
+          <p class="form-hint">Kết quả đã quan sát của phiên đã được đồng bộ vào Hồ sơ năng lực để ưu tiên chặng học phù hợp.</p>
+        </details>
+        <div class="v2-next-card__foot action-row">
+          <a class="btn btn--secondary" href="/learning-path">Thêm vào Lộ trình học</a>
+          <a class="btn btn--ghost btn--sm" href="/profile">Xem năng lực</a>
         </div>
-        <button id="toggle-outcomes-btn" class="summary-toggle-btn" type="button" hidden>
-          <span class="material-symbols-outlined" aria-hidden="true">unfold_more</span>
-          <span>Mở rộng tất cả</span>
-        </button>
-      </div>
-      <ol id="outcomes-list" class="outcome-list"></ol>
-      <p id="outcomes-empty" class="empty-state" hidden>Phiên chưa có kết quả câu hỏi nào.</p>
+      </article>
     </section>
-
-    <section class="summary-section" aria-labelledby="gaps-heading">
-      <div class="summary-section-head">
-        <div class="summary-section-title">
-          <h2 id="gaps-heading">Điểm cần luyện tiếp</h2>
-        </div>
-      </div>
-      <ul id="gaps-list" class="gap-list"></ul>
-      <p id="gaps-empty" class="empty-state summary-empty-card" hidden>Chưa có hướng dẫn ôn tập phù hợp trong dữ liệu phiên hiện có.</p>
-    </section>
-  </div>
-
-  <div class="summary-bottom-bar action-row">
-    <div class="summary-bottom-copy">
-      <span class="summary-bottom-icon" aria-hidden="true">
-        <span class="material-symbols-outlined">menu_book</span>
-      </span>
-      <div>
-        <strong>Luyện tập tiếp theo sau phiên</strong>
-        <p>Mở bài luyện phù hợp với các điểm thiếu đã quan sát, xem hồ sơ năng lực hoặc bắt đầu lượt phỏng vấn mới.</p>
-      </div>
-    </div>
-    <div class="summary-bottom-actions">
-      {% if session.state == "in_progress" %}
-        <a class="btn btn--primary" href="/sessions/{{ session.session_id }}">
-          <span>Tiếp tục phiên</span>
-          <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
-        </a>
-      {% endif %}
-      <a class="btn btn--secondary" href="/sessions/{{ session.session_id }}/exercises">
-        <span class="material-symbols-outlined" aria-hidden="true">menu_book</span>
-        <span>Xem bài tập</span>
-      </a>
-      <a class="btn btn--secondary" href="/profile">
-        <span class="material-symbols-outlined" aria-hidden="true">analytics</span>
-        <span>Xem hồ sơ năng lực</span>
-      </a>
-      <a class="btn btn--primary" href="/setup">
-        <span class="material-symbols-outlined" aria-hidden="true">replay</span>
-        <span>Bắt đầu phiên mới</span>
-      </a>
-    </div>
   </div>
 </section>
 {% endblock %}
 
-{% block extra_scripts %}<script src="/static/js/summary.js?v=20261202-reader" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="/static/js/summary.js?v=20261204-v2" defer></script>{% endblock %}

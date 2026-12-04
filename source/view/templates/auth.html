@@ -1,67 +1,131 @@
 {% extends "base.html" %}
+{% set nav_active = "auth" %}
+{% set public_shell = true %}
 {% block title %}{% if mode == 'register' %}Tạo tài khoản{% else %}Đăng nhập{% endif %} — interviewUS{% endblock %}
 {% block body_class %}auth-page{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/auth.css?v=20261202-topnav">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/auth.css?v=20261204-v2">{% endblock %}
+
 {% block content %}
-<div class="auth-page-shell">
-  <section class="auth-layout auth-layout--{{ mode }}" aria-labelledby="auth-heading">
-    <section class="auth-panel" aria-label="{% if mode == 'register' %}Biểu mẫu tạo tài khoản{% else %}Biểu mẫu đăng nhập{% endif %}">
-      <div class="auth-form-wrap">
-        <a class="auth-brand" href="/" aria-label="interviewUS về trang chủ">
-          {{ brand_symbol('auth-brand-mark', 48) }}
-          <span class="auth-brand-copy"><strong>interview<span>US</span></strong><small>Luyện phỏng vấn kỹ thuật</small></span>
+<div class="v2-auth-shell">
+  <!-- Left Column: Form -->
+  <section class="v2-auth-form-col" aria-labelledby="auth-heading">
+    <div class="v2-auth-form-box">
+      <a class="v2-brand-link" href="/" aria-label="interviewUS về trang chủ">
+        {{ brand_symbol('site-brand__mark', 32) }}
+        <span class="v2-brand-copy">
+          <span class="v2-brand-title">interview<span class="v2-brand-accent">US</span></span>
+          <span class="v2-brand-subtitle">Sổ tay phỏng vấn</span>
+        </span>
+      </a>
+
+      <header class="v2-auth-header">
+        <h1 id="auth-heading">{% if mode == 'register' %}Tạo tài khoản luyện tập{% else %}Đăng nhập vào sổ tay{% endif %}</h1>
+        <p class="text-secondary">Lưu lịch sử phiên, đối chiếu bằng chứng và theo dõi diễn biến kỹ năng qua các phiên.</p>
+      </header>
+
+      <nav class="v2-tabs v2-auth-tabs" aria-label="Đăng nhập hoặc tạo tài khoản">
+        <a class="v2-tab {% if mode == 'login' %}is-active{% endif %}" href="/auth/login?next={{ next_url | urlencode }}" {% if mode == 'login' %}aria-current="page"{% endif %}>
+          Đăng nhập
         </a>
+        <a class="v2-tab {% if mode == 'register' %}is-active{% endif %}" href="/auth/register?next={{ next_url | urlencode }}" {% if mode == 'register' %}aria-current="page"{% endif %}>
+          Tạo tài khoản
+        </a>
+      </nav>
 
-        <header class="auth-form-header app-page-header__copy">
-          {{ page_meta('auth') }}
-          <h1 id="auth-heading">{% if mode == 'register' %}Tạo tài khoản{% else %}Đăng nhập{% endif %}</h1>
-        </header>
-        <nav class="auth-tabs" aria-label="Đăng nhập hoặc tạo tài khoản">
-          <a class="auth-tab {% if mode == 'login' %}is-active{% endif %}" href="/auth/login?next={{ next_url | urlencode }}" {% if mode == 'login' %}aria-current="page"{% endif %}>
-            <span class="material-symbols-outlined" aria-hidden="true">login</span> Đăng nhập
-          </a>
-          <a class="auth-tab {% if mode == 'register' %}is-active{% endif %}" href="/auth/register?next={{ next_url | urlencode }}" {% if mode == 'register' %}aria-current="page"{% endif %}>
-            <span class="material-symbols-outlined" aria-hidden="true">person_add</span> Tạo tài khoản
-          </a>
-        </nav>
+      {% if error_message %}
+        <div class="alert alert--error" role="alert" aria-live="assertive">{{ error_message }}</div>
+      {% endif %}
 
-        {% if error_message %}<div class="auth-alert" role="alert" aria-live="assertive">{{ error_message }}</div>{% endif %}
-
-        <form class="auth-form" method="post" action="{% if mode == 'register' %}/auth/register{% else %}/auth/login{% endif %}">
-          <input type="hidden" name="next" value="{{ next_url }}">
-          {% if mode == 'register' %}
-          <label for="auth-name">Họ và tên</label>
-          <div class="auth-input-wrap"><span class="material-symbols-outlined" aria-hidden="true">badge</span><input id="auth-name" name="display_name" type="text" autocomplete="name" maxlength="100" value="{{ display_name }}" placeholder="Nguyễn Văn A" required></div>
-          {% endif %}
-          <label for="auth-email">Email</label>
-          <div class="auth-input-wrap"><span class="material-symbols-outlined" aria-hidden="true">alternate_email</span><input id="auth-email" name="email" type="email" value="{{ email }}" autocomplete="email" inputmode="email" maxlength="254" placeholder="{% if mode == 'register' %}name@gmail.com{% else %}name@domain.com{% endif %}" required></div>
-          <label for="auth-password">Mật khẩu</label>
-          <div class="auth-input-wrap"><span class="material-symbols-outlined" aria-hidden="true">lock</span><input id="auth-password" name="password" type="password" autocomplete="{% if mode == 'register' %}new-password{% else %}current-password{% endif %}" placeholder="{% if mode == 'register' %}Tối thiểu 8 ký tự{% else %}Mật khẩu{% endif %}" minlength="{% if mode == 'register' %}8{% else %}1{% endif %}" maxlength="256" required><button class="auth-password-toggle material-symbols-outlined" type="button" data-password-toggle="auth-password" aria-label="Hiện mật khẩu">visibility</button></div>
-          {% if mode == 'register' %}
-          <p class="auth-password-help">Tối thiểu 8 ký tự; mật khẩu vẫn cần khó đoán và không trùng với tên email.</p>
-          <label for="auth-password-confirm">Xác nhận mật khẩu</label>
-          <div class="auth-input-wrap"><span class="material-symbols-outlined" aria-hidden="true">lock_reset</span><input id="auth-password-confirm" name="password_confirm" type="password" autocomplete="new-password" placeholder="Nhập lại mật khẩu" minlength="8" maxlength="256" required><button class="auth-password-toggle material-symbols-outlined" type="button" data-password-toggle="auth-password-confirm" aria-label="Hiện mật khẩu xác nhận">visibility</button></div>
-          {% endif %}
-          <button class="auth-submit" type="submit"><span>{% if mode == 'register' %}Tạo tài khoản{% else %}Đăng nhập{% endif %}</span><span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button>
-        </form>
+      <form class="auth-form stack" method="post" action="{% if mode == 'register' %}/auth/register{% else %}/auth/login{% endif %}">
+        <input type="hidden" name="next" value="{{ next_url }}">
 
         {% if mode == 'register' %}
-        <p class="auth-switch">Đã có tài khoản? <a href="/auth/login?next={{ next_url | urlencode }}">Đăng nhập</a></p>
-        {% else %}
-        <p class="auth-access-note">Đăng nhập để mở khu vực luyện tập và dữ liệu cá nhân.</p>
+          <div class="form-field">
+            <label class="form-label" for="auth-name">Họ và tên hiển thị</label>
+            <input id="auth-name" name="display_name" class="form-input" type="text" autocomplete="name" maxlength="100" value="{{ display_name }}" placeholder="Nguyễn Văn A" required>
+          </div>
         {% endif %}
-      </div>
-    </section>
 
-    <section class="auth-visual auth-practice-note" aria-label="Không gian luyện phỏng vấn interviewUS">
-      {{ brand_symbol('auth-practice-note__symbol', 120) }}
-      <h2>Hiểu kiến thức.<br>Giải thích thành lời.</h2>
-      <p>Mỗi bài làm là một cơ hội nhìn lại cách bạn lập luận.</p>
-      <ul><li>Luyện câu hỏi kỹ thuật có nguồn</li><li>Xem bằng chứng theo từng tiêu chí</li><li>Giữ bài làm để tiếp tục ôn tập</li></ul>
-    </section>
+        <div class="form-field">
+          <label class="form-label" for="auth-email">Email</label>
+          <input id="auth-email" name="email" class="form-input" type="email" value="{{ email }}" autocomplete="email" inputmode="email" maxlength="254" placeholder="ten.ban@domain.com" required>
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="auth-password">Mật khẩu</label>
+          <div class="v2-password-wrap">
+            <input id="auth-password" name="password" class="form-input" type="password" autocomplete="{% if mode == 'register' %}new-password{% else %}current-password{% endif %}" placeholder="{% if mode == 'register' %}Tối thiểu 8 ký tự{% else %}Nhập mật khẩu{% endif %}" minlength="{% if mode == 'register' %}8{% else %}1{% endif %}" maxlength="256" required>
+            <button class="v2-password-toggle" type="button" data-password-toggle="auth-password" aria-label="Hiện mật khẩu" aria-pressed="false">
+              <span data-eye-label>Hiện</span>
+            </button>
+          </div>
+          {% if mode == 'register' %}
+            <p class="form-hint" style="margin: 4px 0 0;">Tối thiểu 8 ký tự, không trùng với phần tên email.</p>
+          {% endif %}
+        </div>
+
+        {% if mode == 'register' %}
+          <div class="form-field">
+            <label class="form-label" for="auth-password-confirm">Xác nhận mật khẩu</label>
+            <div class="v2-password-wrap">
+              <input id="auth-password-confirm" name="password_confirm" class="form-input" type="password" autocomplete="new-password" placeholder="Nhập lại mật khẩu" minlength="8" maxlength="256" required>
+              <button class="v2-password-toggle" type="button" data-password-toggle="auth-password-confirm" aria-label="Hiện mật khẩu xác nhận" aria-pressed="false">
+                <span data-eye-label>Hiện</span>
+              </button>
+            </div>
+          </div>
+        {% else %}
+          <details class="v2-why-disclosure">
+            <summary>Quên mật khẩu?</summary>
+            <p class="form-hint" style="margin: 4px 0 0;">Trong bản triển khai cục bộ hiện tại, tính năng gửi email đặt lại mật khẩu chưa bật. Hãy liên hệ giảng viên / quản trị môi trường hoặc tạo tài khoản mới để tiếp tục luyện tập.</p>
+          </details>
+        {% endif %}
+
+        <button class="btn btn--primary auth-submit" type="submit">
+          <span>{% if mode == 'register' %}Tạo tài khoản{% else %}Đăng nhập{% endif %}</span>
+          {{ icon('arrow-right', 18) }}
+        </button>
+      </form>
+
+      <p class="v2-auth-switch text-secondary">
+        {% if mode == 'register' %}
+          Đã có tài khoản? <a href="/auth/login?next={{ next_url | urlencode }}">Đăng nhập</a>
+        {% else %}
+          Chưa có tài khoản? <a href="/auth/register?next={{ next_url | urlencode }}">Tạo tài khoản mới</a>
+        {% endif %}
+      </p>
+    </div>
   </section>
+
+  <!-- Right Column: Balanced Editorial Product Specimen (D01) -->
+  <aside class="v2-auth-specimen-col" aria-label="Ví dụ đối chiếu tiêu chí trên interviewUS">
+    <figure class="v2-specimen-figure">
+      <div class="card v2-specimen-card">
+        <span class="v2-mini-heading">Sổ tay đối chiếu bằng chứng</span>
+        <h2 style="margin: 4px 0 8px; font-size: 1.25rem;">Hiểu kiến thức. Giải thích thành lời có căn cứ.</h2>
+        <p class="text-secondary" style="margin: 0 0 12px;">
+          Mỗi phiên lưu lại nguyên văn câu trả lời và đối chiếu từng tiêu chí rõ ràng:
+        </p>
+
+        <div class="v2-specimen-card__checks">
+          <div class="v2-specimen-check">
+            <span>Giải thích cơ chế khóa giao dịch</span>
+            <span class="badge badge--met">{{ icon('check-circle', 13) }} Đạt · 2/2</span>
+          </div>
+          <div class="v2-specimen-check">
+            <span>Phân tích tình huống nghẽn khóa (deadlock)</span>
+            <span class="badge badge--partial">{{ icon('partial-circle', 13) }} Cần bổ sung · 1/2</span>
+          </div>
+        </div>
+      </div>
+      <figcaption class="v2-specimen-caption">
+        Ví dụ minh họa · Trích dẫn trực tiếp từ câu trả lời của người học; dữ liệu cá nhân được cô lập theo tài khoản.
+      </figcaption>
+    </figure>
+  </aside>
 </div>
 {% endblock %}
+
 {% block extra_scripts %}
 <script>
   (() => {
@@ -71,8 +135,10 @@
         if (!input) return;
         const showing = input.type === 'text';
         input.type = showing ? 'password' : 'text';
-        button.textContent = showing ? 'visibility' : 'visibility_off';
+        button.setAttribute('aria-pressed', String(!showing));
         button.setAttribute('aria-label', showing ? 'Hiện mật khẩu' : 'Ẩn mật khẩu');
+        const label = button.querySelector('[data-eye-label]');
+        if (label) label.textContent = showing ? 'Hiện' : 'Ẩn';
       });
     });
     const form = document.querySelector('.auth-form');

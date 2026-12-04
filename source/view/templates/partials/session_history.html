@@ -1,11 +1,11 @@
 {% set history_is_full = history_is_full | default(false) %}
-<section class="card session-history" aria-labelledby="history-heading" data-session-history data-history-scope="{{ 'all' if history_is_full else 'recent' }}">
+<section class="card session-history v2-history-card" aria-labelledby="history-heading" data-session-history data-history-scope="{{ 'all' if history_is_full else 'recent' }}">
   <div class="stack">
     <div class="welcome-history__head">
       <div>
-        <h2 id="history-heading">{{ 'Toàn bộ phiên đã lưu' if history_is_full else '3 phiên gần nhất' }}</h2>
+        <h2 id="history-heading">{{ 'Toàn bộ phiên đã lưu' if history_is_full else 'Phiên phỏng vấn gần đây' }}</h2>
         <p class="text-secondary reading-measure">
-          {{ 'Các phiên được sắp từ mới nhất đến cũ nhất.' if history_is_full else 'Tiếp tục phiên đang làm hoặc xem lại kết quả gần đây.' }}
+          {{ 'Các phiên được sắp từ mới nhất đến cũ nhất. Tiêu chí chưa đủ bằng chứng và câu chưa trả lời được giữ riêng — không tính 0 điểm.' if history_is_full else 'Tiếp tục phiên đang làm hoặc xem lại kết quả đối chiếu gần đây.' }}
         </p>
       </div>
       <div class="action-row history-preview-actions">
@@ -13,7 +13,7 @@
           <span class="badge" data-history-count aria-live="polite">{{ sessions|default([])|length }}{% if not history_is_full %} / {{ history_total }}{% endif %} phiên</span>
         {% endif %}
         {% if not history_is_full %}
-          <a class="btn btn--secondary" href="/history" data-history-all>Xem tất cả {{ icon('arrow') }}</a>
+          <a class="btn btn--secondary" href="/history" data-history-all>Xem tất cả {{ icon('arrow-right', 16) }}</a>
         {% endif %}
       </div>
     </div>
@@ -22,38 +22,39 @@
       {% if history_is_full %}
         <div class="history-filters" role="group" aria-label="Lọc phiên theo trạng thái">
           <button type="button" class="history-filter-chip is-active" data-history-filter="all" aria-pressed="true">
-            <span class="material-symbols-outlined" aria-hidden="true">view_list</span>
             <span>Tất cả</span>
           </button>
           <button type="button" class="history-filter-chip" data-history-filter="active" aria-pressed="false">
-            <span class="material-symbols-outlined" aria-hidden="true">pending</span>
-            <span>Đang thực hiện</span>
+            <span>Đang làm</span>
           </button>
           <button type="button" class="history-filter-chip" data-history-filter="completed" aria-pressed="false">
-            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
             <span>Đã hoàn thành</span>
           </button>
           <button type="button" class="history-filter-chip" data-history-filter="early" aria-pressed="false">
-            <span class="material-symbols-outlined" aria-hidden="true">stop_circle</span>
             <span>Kết thúc sớm</span>
           </button>
         </div>
       {% endif %}
 
-      <ul class="session-list">
+      <ul class="session-list v2-hairline-list">
         {% for item in sessions %}
-          {% if item.state.value == "in_progress" %}
+          {% set state_val = item.state.value if item.state.value is defined else (item.state | string) %}
+          {% set item_track = item.track if item.track is defined and item.track else 'python_backend' %}
+          {% set item_track_label = 'Java Backend' if item_track == 'java_backend' else 'Python Backend' %}
+          {% set item_level = item.level if item.level is defined and item.level else 'intern_fresher' %}
+          {% set item_level_label = 'Intern' if item_level == 'intern' else ('Fresher' if item_level == 'fresher' else 'Intern / Fresher') %}
+          {% if state_val == "in_progress" %}
             {% set filter_key = "active" %}
-          {% elif item.state.value == "completed" %}
+          {% elif state_val == "completed" %}
             {% set filter_key = "completed" %}
-          {% elif item.state.value == "ended_early" %}
+          {% elif state_val == "ended_early" %}
             {% set filter_key = "early" %}
-          {% elif item.state.value == "expired" %}
+          {% elif state_val == "expired" %}
             {% set filter_key = "expired" %}
           {% else %}
             {% set filter_key = "saved" %}
           {% endif %}
-          <li class="session-item" data-session-id="{{ item.session_id }}" data-history-state="{{ filter_key }}">
+          <li class="session-item v2-session-row" data-session-id="{{ item.session_id }}" data-history-state="{{ filter_key }}">
             <div class="stack session-item__content">
               <div class="session-item__head">
                 {% set display = (session_labels.get(item.session_id) if session_labels is defined else None) %}
@@ -66,24 +67,24 @@
                     Phiên luyện phỏng vấn ({{ item.progress.total_questions }} câu)
                   {% endif %}
                 </strong>
-                {% if item.state.value == "in_progress" %}
+                {% if state_val == "in_progress" %}
                   <span class="badge badge--unresolved">
-                    <span class="material-symbols-outlined session-badge__icon" aria-hidden="true">pending</span>
+                    {{ icon('clock', 14) }}
                     <span>Đang thực hiện · Câu {{ item.progress.current_index + 1 }}/{{ item.progress.total_questions }}</span>
                   </span>
-                {% elif item.state.value == "completed" %}
+                {% elif state_val == "completed" %}
                   <span class="badge badge--met">
-                    <span class="material-symbols-outlined session-badge__icon" aria-hidden="true">check_circle</span>
+                    {{ icon('check-circle', 14) }}
                     <span>Đã hoàn thành · {{ item.progress.evaluated_count }}/{{ item.progress.total_questions }} câu</span>
                   </span>
-                {% elif item.state.value == "ended_early" %}
-                  <span class="badge badge--neutral">
-                    <span class="material-symbols-outlined session-badge__icon" aria-hidden="true">stop_circle</span>
-                    <span>Đã kết thúc sớm · {{ item.progress.evaluated_count }}/{{ item.progress.total_questions }} câu có kết quả</span>
+                {% elif state_val == "ended_early" %}
+                  <span class="badge badge--unresolved">
+                    {{ icon('help-circle', 14) }}
+                    <span>Kết thúc sớm · {{ item.progress.answered_count }}/{{ item.progress.total_questions }} câu đã trả lời</span>
                   </span>
-                {% elif item.state.value == "expired" %}
+                {% elif state_val == "expired" %}
                   <span class="badge badge--error">
-                    <span class="material-symbols-outlined session-badge__icon" aria-hidden="true">schedule</span>
+                    {{ icon('alert-triangle', 14) }}
                     {% if item.progress.answered_count >= item.progress.total_questions %}
                       <span>Đã hết hạn · {{ item.progress.evaluated_count }}/{{ item.progress.total_questions }} câu có kết quả</span>
                     {% else %}
@@ -92,23 +93,20 @@
                   </span>
                 {% else %}
                   <span class="badge badge--neutral">
-                    <span class="material-symbols-outlined session-badge__icon" aria-hidden="true">bookmark</span>
+                    {{ icon('info', 14) }}
                     <span>Đã lưu · {{ item.progress.answered_count }}/{{ item.progress.total_questions }} câu</span>
                   </span>
                 {% endif %}
               </div>
               <span class="session-item__meta">
-                Vai trò: Backend Developer (Intern / Fresher) · {{ 'English' if item.language == 'en' else 'Tiếng Việt' }} · {{ item.progress.total_questions }} câu
-              </span>
-              <span class="session-item__code">
-                Mã tham chiếu: <code>{{ item.session_id }}</code>
+                Hướng chuyên môn: {{ item_track_label }} ({{ item_level_label }}) · {{ 'English' if item.language == 'en' else 'Tiếng Việt' }} · {{ item.progress.total_questions }} câu · Mã: <code>{{ item.session_id }}</code>
               </span>
             </div>
 
             <div class="action-row session-item__actions">
-              {% if item.state.value == "in_progress" %}
+              {% if state_val == "in_progress" %}
                 <a class="btn btn--primary" href="/sessions/{{ item.session_id }}">Tiếp tục phiên</a>
-              {% elif item.progress.answered_count >= item.progress.total_questions %}
+              {% elif state_val in ("completed", "ended_early") or item.progress.answered_count >= item.progress.total_questions %}
                 <a class="btn btn--secondary" href="/sessions/{{ item.session_id }}/summary">Xem tổng kết</a>
               {% else %}
                 <a class="btn btn--secondary" href="/sessions/{{ item.session_id }}">Xem trạng thái</a>
@@ -119,22 +117,24 @@
       </ul>
 
       {% if history_is_full %}
-        <div class="card card--subtle history-filter-empty" id="history-filter-empty" hidden>
+        <div class="v2-empty-inline history-filter-empty" id="history-filter-empty" hidden>
           <p>Không có phiên nào thuộc trạng thái đang chọn.</p>
           <button type="button" class="btn btn--secondary" id="history-filter-reset">Hiển thị tất cả phiên</button>
         </div>
       {% endif %}
     {% else %}
-      <div class="card card--subtle">
-        <p style="margin-top: 0;">
+      <div class="v2-empty-state" data-empty-history>
+        <h3>Chưa có phiên luyện tập nào trên trình duyệt này</h3>
+        <p class="text-secondary reading-measure">
           {% if sessions is not defined %}
             Mở lịch sử để xem các phiên đã lưu của bạn.
           {% else %}
-            Chưa có phiên luyện tập nào trên trình duyệt này. Bạn có thể thiết lập phiên 4 câu ngay bây giờ.
+            Bắt đầu phiên phỏng vấn đầu tiên để đối chiếu câu trả lời theo rubric và lưu lại lịch sử từng câu.
           {% endif %}
         </p>
         <div class="action-row">
-          <a class="btn btn--secondary" href="/setup">Thiết lập phiên đầu tiên</a>
+          <a class="btn btn--primary" href="/setup">Bắt đầu phiên phỏng vấn</a>
+          <a class="btn btn--secondary" href="/question-bank">Xem Kho câu hỏi</a>
         </div>
       </div>
     {% endif %}

@@ -1,27 +1,27 @@
 {# Single content config for the compact label/note above each page title. #}
 {% set PAGE_META = {
-  'home': {'tag': 'Luyện phỏng vấn kỹ thuật', 'note': 'Dành cho sinh viên và Backend Fresher'},
-  'dashboard': {'tag': 'Tổng quan luyện tập', 'note': 'Số liệu từ các phiên của bạn'},
+  'home': {'tag': 'Sổ tay phỏng vấn kỹ thuật', 'note': 'Dành cho sinh viên và Backend Fresher'},
+  'dashboard': {'tag': 'Sổ tay hôm nay', 'note': 'Số liệu từ các phiên của bạn'},
   'auth': {'tag': 'Tài khoản', 'note': 'Lưu hồ sơ và lịch sử luyện tập'},
-  'account': {'tag': 'Hồ sơ cá nhân', 'note': 'Thông tin tài khoản và mục tiêu nghề nghiệp'},
+  'account': {'tag': 'Tài khoản & mục tiêu', 'note': 'Thông tin cá nhân và bảo mật'},
   'notifications': {'tag': 'Thông báo', 'note': 'Cập nhật luyện tập và tài khoản'},
   'interview': {'tag': 'Phỏng vấn tự luận', 'note': 'Backend Intern / Fresher'},
-  'setup': {'tag': 'Thiết lập phiên', 'note': 'Xác nhận mục tiêu trước khi bắt đầu'},
-  'question_bank': {'tag': 'Kho câu hỏi', 'note': 'Đề bài có nguồn và tiêu chí rõ ràng'},
-  'learning_path': {'tag': 'Python Backend · Học theo chặng', 'note': 'Tài liệu và thực hành có nguồn'},
-  'profile': {'tag': 'Hồ sơ năng lực', 'note': 'Tổng hợp bằng chứng từ các phiên đã đánh giá'},
-  'jd': {'tag': 'Phân tích JD', 'note': 'Đối chiếu yêu cầu tuyển dụng và hồ sơ hiện tại'},
-  'history': {'tag': 'Lịch sử phiên', 'note': 'Tiếp tục bài làm và xem lại kết quả'},
-  'replays': {'tag': 'Mô phỏng tình huống', 'note': 'Khám phá lựa chọn từ bài làm đã lưu'},
+  'setup': {'tag': 'Luyện tập · Thiết lập phiên', 'note': 'Xác nhận cấu hình trước khi bắt đầu'},
+  'question_bank': {'tag': 'Luyện tập · Kho câu hỏi', 'note': 'Đề bài có nguồn và tiêu chí rõ ràng'},
+  'learning_path': {'tag': 'Học tập · Lộ trình theo chặng', 'note': 'Tài liệu và thực hành có nguồn'},
+  'profile': {'tag': 'Hồ sơ · Năng lực qua các phiên', 'note': 'Tổng hợp bằng chứng từ các phiên đã đánh giá'},
+  'jd': {'tag': 'Học tập · Phân tích JD', 'note': 'Đối chiếu yêu cầu tuyển dụng và hồ sơ hiện tại'},
+  'history': {'tag': 'Hồ sơ · Lịch sử phiên', 'note': 'Tiếp tục bài làm và xem lại kết quả'},
+  'replays': {'tag': 'Luyện tập · Mô phỏng tình huống', 'note': 'Khám phá lựa chọn từ bài làm đã lưu'},
   'workspace': {'tag': 'Phiên luyện tập', 'note': 'Trình bày giả định, phương án và cách kiểm chứng'},
   'summary': {'tag': 'Tổng kết phiên', 'note': 'Kết quả và bằng chứng theo từng câu'},
-  'review': {'tag': 'Kết quả câu trả lời', 'note': 'Đối chiếu từng tiêu chí với bài làm gốc'},
-  'exercise': {'tag': 'Ôn tập', 'note': 'Củng cố kiến thức theo bằng chứng đã quan sát'}
+  'review': {'tag': 'Đối chiếu bằng chứng', 'note': 'Đối chiếu từng tiêu chí với bài làm gốc'},
+  'exercise': {'tag': 'Ôn tập theo điểm thiếu', 'note': 'Củng cố kiến thức theo bằng chứng đã quan sát'}
 } %}
 {% macro page_meta(key, tag=none, note=none, tag_id=none) -%}
 {% set config = PAGE_META.get(key, {'tag': 'Luyện tập', 'note': ''}) %}
 <div class="app-page-meta">
   <span class="app-page-meta__tag"{% if tag_id %} id="{{ tag_id }}"{% endif %}>{{ tag if tag is not none else config.tag }}</span>
-  <span class="app-page-meta__note">{{ note if note is not none else config.note }}</span>
+  {% if note is not none and note %}<span class="app-page-meta__note">{{ note }}</span>{% endif %}
 </div>
 {%- endmacro %}

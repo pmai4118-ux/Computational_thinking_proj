@@ -1,4 +1,4 @@
-/* Real-time Dashboard synchronization & interactive activity heatmap — interviewUS */
+/* Real-time Dashboard synchronization & Notebook V2 Weekly Rhythm / Heatmap — interviewUS */
 (() => {
   "use strict";
 
@@ -66,22 +66,7 @@
     return `${prefix}: ${day.count} hoạt động (${details.join(" · ")})`;
   }
 
-  function renderHero(data) {
-    const resumeLink = $("[data-dash-resume-link]");
-    const resumeLabel = $("[data-dash-resume-label]");
-    if (resumeLink && resumeLabel) {
-      const icon = resumeLink.querySelector(".material-symbols-outlined");
-      if (data.resume_session_id) {
-        resumeLink.setAttribute("href", `/sessions/${encodeURIComponent(data.resume_session_id)}`);
-        resumeLabel.textContent = "Tiếp tục phiên gần nhất";
-        if (icon) icon.textContent = "play_circle";
-      } else {
-        resumeLink.setAttribute("href", "/learning-path");
-        resumeLabel.textContent = "Mở lộ trình Java";
-        if (icon) icon.textContent = "route";
-      }
-    }
-
+  function renderHeroAndPriority(data) {
     const syncText = $("[data-dash-sync-text]");
     if (syncText) {
       syncText.classList.remove("is-error");
@@ -90,10 +75,61 @@
         ? `Đang chấm bài · cập nhật lúc ${timeStr}`
         : `Đồng bộ lúc ${timeStr}`;
     }
+
+    const nextChip = $("[data-dash-next-chip]");
+    const nextTitle = $("[data-dash-next-title]");
+    const nextDesc = $("[data-dash-next-desc]");
+    const nextActions = $("[data-dash-next-actions]");
+
+    const items = Array.isArray(data.recent_sessions) ? data.recent_sessions : [];
+    const resumeItem = data.resume_session_id
+      ? items.find((it) => it.session_id === data.resume_session_id)
+      : null;
+
+    if (data.resume_session_id) {
+      if (nextChip) nextChip.textContent = "Việc tiếp theo · Đang dở";
+      if (nextTitle) {
+        nextTitle.textContent = resumeItem
+          ? `Tiếp tục ${resumeItem.title} · Câu ${resumeItem.current_index + 1} / ${resumeItem.total_questions}`
+          : "Tiếp tục phiên phỏng vấn đang dở";
+      }
+      if (nextDesc) {
+        nextDesc.textContent = "Câu trả lời đã nộp được giữ trên máy chủ · Bản nháp hiện tại được lưu tự động để bạn tiếp tục ngay.";
+      }
+      if (nextActions) {
+        const secBtn = el("a", "btn btn--secondary", "Tạo phiên mới");
+        secBtn.href = "/setup";
+        const priBtn = el("a", "btn btn--primary");
+        priBtn.href = `/sessions/${encodeURIComponent(data.resume_session_id)}`;
+        priBtn.setAttribute("data-dash-resume-link", "");
+        const priLabel = el("span", "", "Tiếp tục làm bài");
+        priLabel.setAttribute("data-dash-resume-label", "");
+        priBtn.append(priLabel);
+        nextActions.replaceChildren(secBtn, priBtn);
+      }
+    } else {
+      if (nextChip) nextChip.textContent = "Việc tiếp theo · Sẵn sàng";
+      if (nextTitle) nextTitle.textContent = "Bắt đầu phiên phỏng vấn thử mới";
+      if (nextDesc) {
+        nextDesc.textContent = "Chọn hướng Java Backend hoặc Python Backend để làm phiên phỏng vấn và nhận đối chiếu trích dẫn sau phiên.";
+      }
+      if (nextActions) {
+        const secBtn = el("a", "btn btn--secondary");
+        secBtn.href = "/learning-path";
+        secBtn.setAttribute("data-dash-resume-link", "");
+        const secLabel = el("span", "", "Mở Lộ trình học");
+        secLabel.setAttribute("data-dash-resume-label", "");
+        secBtn.append(secLabel);
+
+        const priBtn = el("a", "btn btn--primary", "Bắt đầu phiên mới");
+        priBtn.href = "/setup";
+        priBtn.setAttribute("data-dash-primary-start", "");
+        nextActions.replaceChildren(secBtn, priBtn);
+      }
+    }
   }
 
   function renderKpis(kpis) {
-    // Card 1: Questions solved
     const qSolved = $("[data-dash-q-solved]");
     const qBank = $("[data-dash-q-bank]");
     const qBar = $("[data-dash-q-bar]");
@@ -109,12 +145,9 @@
     if (qBank) qBank.textContent = `/ ${kpis.question_bank_total} câu`;
     if (qBar) qBar.style.width = `${qPct.toFixed(1)}%`;
     if (qBarWrap) qBarWrap.setAttribute("aria-valuenow", String(Math.round(qPct)));
-    if (qSplit) {
-      qSplit.textContent = `${kpis.unique_questions_solved} câu đã trả lời`;
-    }
-    if (qWeek) qWeek.textContent = `+${kpis.answered_last_7_days} tuần này`;
+    if (qSplit) qSplit.textContent = `${kpis.unique_questions_solved} câu đã trả lời`;
+    if (qWeek) qWeek.textContent = `7 ngày qua: +${kpis.answered_last_7_days} câu`;
 
-    // Card 2: Rubric average
     const rAvg = $("[data-dash-rubric-avg]");
     const rBar = $("[data-dash-rubric-bar]");
     const rBarWrap = $("[data-dash-rubric-bar-wrap]");
@@ -139,17 +172,16 @@
         rMeta.textContent = `Đang chấm ${kpis.pending_evaluations_count} câu`;
       } else if (kpis.decidable_evaluations_count > 0) {
         const suffix = kpis.unresolved_evaluations_count > 0
-          ? ` · ${kpis.unresolved_evaluations_count} chưa đủ căn cứ`
+          ? ` · giữ riêng ${kpis.unresolved_evaluations_count} chưa rõ`
           : "";
-        rMeta.textContent = `${kpis.decidable_evaluations_count} câu đã chấm${suffix}`;
+        rMeta.textContent = `Mẫu: ${kpis.decidable_evaluations_count} câu đã chấm${suffix}`;
       } else if (kpis.unresolved_evaluations_count > 0) {
-        rMeta.textContent = `${kpis.unresolved_evaluations_count} câu chưa đủ căn cứ`;
+        rMeta.textContent = `${kpis.unresolved_evaluations_count} câu chưa đủ bằng chứng`;
       } else {
         rMeta.textContent = "Hoàn tất phiên để chấm điểm";
       }
     }
 
-    // Card 3: Streak
     const sCurr = $("[data-dash-streak-current]");
     const sBar = $("[data-dash-streak-bar]");
     const sBarWrap = $("[data-dash-streak-bar-wrap]");
@@ -176,39 +208,75 @@
   function renderWeeklyStreak(heatmap) {
     const host = $("[data-dash-week-days]");
     if (!host) return;
-    // The API calendar is Monday-aligned and ends on this week's Sunday (Vietnam time).
     const days = Array.isArray(heatmap.days) ? heatmap.days.slice(-7) : [];
     const labels = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+
+    let maxCount = 1;
+    let sumCount = 0;
+    let peakDay = null;
+    for (const d of days) {
+      if (!d.is_future) {
+        sumCount += Number(d.count || 0);
+        if (d.count > maxCount) maxCount = d.count;
+        if (d.count > 0 && (!peakDay || d.count > peakDay.count)) {
+          peakDay = d;
+        }
+      }
+    }
+
     const fragment = document.createDocumentFragment();
     for (const day of days) {
       const active = day.count > 0 && !day.is_future;
       const item = el("li", "dash-week-day");
       item.classList.toggle("is-active", active);
-      item.classList.toggle("is-today", day.is_today);
-      item.classList.toggle("is-future", day.is_future);
-      const status = day.is_future ? "Chưa đến ngày" : active ? "Đã luyện tập" : "Chưa luyện tập";
+      item.classList.toggle("is-today", Boolean(day.is_today));
+      item.classList.toggle("is-future", Boolean(day.is_future));
+
+      const status = day.is_future
+        ? "Chưa đến ngày"
+        : active
+          ? `${day.count} hoạt động`
+          : "Chưa luyện tập";
       item.setAttribute("aria-label", `${formatDateVi(day.date, day.weekday_index)}: ${status}`);
       if (day.is_today) item.setAttribute("aria-current", "date");
-      const label = el("span", "dash-week-day__label", labels[day.weekday_index]);
-      const mark = el("span", "dash-week-day__mark", active ? "✓" : Number(day.date.slice(8, 10)));
+
+      const val = el("span", "dash-week-day__val", active ? String(day.count) : "–");
+      val.setAttribute("aria-hidden", "true");
+
+      const track = el("span", "dash-week-day__track");
+      track.setAttribute("aria-hidden", "true");
+      const bar = el("span", "dash-week-day__bar");
+      const rawH = active ? Math.ceil((day.count / maxCount) * 92) : 2;
+      bar.style.height = `${active ? Math.max(18, rawH) : 2}px`;
+      track.append(bar);
+
+      const label = el("span", "dash-week-day__label", labels[day.weekday_index] || "");
       label.setAttribute("aria-hidden", "true");
-      mark.setAttribute("aria-hidden", "true");
-      item.append(label, mark);
+
+      item.append(val, track, label);
       fragment.append(item);
     }
     host.replaceChildren(fragment);
-    const count = days.filter((day) => day.count > 0 && !day.is_future).length;
+
+    const activeCount = days.filter((day) => day.count > 0 && !day.is_future).length;
     const total = $("[data-dash-week-count]");
-    if (total) total.textContent = String(count);
+    if (total) total.textContent = String(activeCount);
+
     const range = $("[data-dash-week-range]");
     if (range && days.length) {
       const shortDate = (day) => `${day.date.slice(8, 10)}/${day.date.slice(5, 7)}`;
-      range.textContent = `${shortDate(days[0])} – ${shortDate(days[days.length - 1])}`;
+      range.textContent = `Tuần ${shortDate(days[0])} – ${shortDate(days[days.length - 1])} · Đơn vị: hoạt động`;
     }
+
     const note = $("[data-dash-week-note]");
-    if (note) note.textContent = count === 7
-      ? "Trọn tuần luyện tập. Tiếp tục giữ nhịp nhé!"
-      : "Mở một phiên hoặc nộp bài để ghi nhận ngày luyện tập.";
+    if (note) {
+      if (activeCount > 0 && peakDay) {
+        const peakName = WEEKDAYS_VI[peakDay.weekday_index] || peakDay.date;
+        note.textContent = `Tóm tắt: Bạn đã luyện ${activeCount}/7 ngày tuần này (${sumCount} hoạt động), cao nhất ${peakName} với ${peakDay.count} hoạt động.`;
+      } else {
+        note.textContent = "Tóm tắt: Tuần này chưa có hoạt động được ghi nhận. Mở một phiên hoặc nộp bài để bắt đầu giữ nhịp.";
+      }
+    }
   }
 
   function renderHeatmap(heatmap) {
@@ -228,11 +296,10 @@
 
     if (totalPill) {
       totalPill.textContent = is90d
-        ? `${heatmap.total_activities_90d} hoạt động trong 90 ngày qua`
-        : `${heatmap.total_activities_52w} hoạt động trong 52 tuần qua`;
+        ? `${heatmap.total_activities_90d} hoạt động · 90 ngày`
+        : `${heatmap.total_activities_52w} hoạt động · 52 tuần`;
     }
 
-    // Build month labels aligned to the week column where each month begins.
     const monthFrag = document.createDocumentFragment();
     let prevMonth = -1;
     let lastLabeledCol = -4;
@@ -254,7 +321,6 @@
     }
     monthsHost.replaceChildren(monthFrag);
 
-    // Render calendar day squares.
     const gridFrag = document.createDocumentFragment();
     let selectedDayObj = null;
 
@@ -317,37 +383,41 @@
   }
 
   function buildStatusBadge(item) {
-    const badge = el("span", "badge");
-    const icon = el("span", "material-symbols-outlined session-badge__icon");
-    icon.setAttribute("aria-hidden", "true");
-    const label = el("span");
-
     if (item.state === "in_progress") {
-      badge.classList.add("badge--unresolved");
-      icon.textContent = "pending";
-      label.textContent = `Đang thực hiện · Câu ${item.current_index + 1}/${item.total_questions}`;
-    } else if (item.state === "completed") {
-      badge.classList.add("badge--met");
-      icon.textContent = "check_circle";
-      label.textContent = item.has_pending_evaluations
-        ? `Đang chấm · ${item.evaluated_count}/${item.total_questions} câu`
-        : `Đã hoàn thành · ${item.evaluated_count}/${item.total_questions} câu`;
-    } else if (item.state === "ended_early") {
-      badge.classList.add("badge--neutral");
-      icon.textContent = "stop_circle";
-      label.textContent = `Đã kết thúc sớm · ${item.evaluated_count}/${item.total_questions} câu có kết quả`;
-    } else if (item.state === "expired") {
-      badge.classList.add("badge--error");
-      icon.textContent = "schedule";
-      label.textContent = `Đã hết hạn · ${item.evaluated_count}/${item.total_questions} câu có kết quả`;
-    } else {
-      badge.classList.add("badge--neutral");
-      icon.textContent = "bookmark";
-      label.textContent = `Đã lưu · ${item.answered_count}/${item.total_questions} câu`;
+      return el(
+        "span",
+        "badge badge--info",
+        `Đang dở · Câu ${item.current_index + 1}/${item.total_questions}`,
+      );
     }
-
-    badge.append(icon, label);
-    return badge;
+    if (item.state === "completed") {
+      return el(
+        "span",
+        "badge badge--met",
+        item.has_pending_evaluations
+          ? `Đang chấm · ${item.evaluated_count}/${item.total_questions} câu`
+          : `✓ Hoàn tất · ${item.evaluated_count}/${item.total_questions} câu`,
+      );
+    }
+    if (item.state === "ended_early") {
+      return el(
+        "span",
+        "badge badge--unresolved",
+        `Kết thúc sớm · ${item.evaluated_count}/${item.total_questions} câu`,
+      );
+    }
+    if (item.state === "expired") {
+      return el(
+        "span",
+        "badge badge--error",
+        `Đã hết hạn · ${item.evaluated_count}/${item.total_questions} câu`,
+      );
+    }
+    return el(
+      "span",
+      "badge badge--neutral",
+      `Đã lưu · ${item.answered_count}/${item.total_questions} câu`,
+    );
   }
 
   function renderSessions(data) {
@@ -361,52 +431,46 @@
     }
 
     if (!items.length) {
-      const box = el("div", "card card--subtle dash-empty-sessions");
+      const box = el("div", "dash-empty-sessions");
       const copy = el("div", "dash-empty-sessions__copy");
       copy.append(
         el("strong", "", "Chưa có phiên luyện tập nào trên trình duyệt này."),
         el(
           "p",
           "text-secondary",
-          "Bắt đầu phiên phỏng vấn thử 4 câu để hệ thống tự động ghi nhận điểm Rubric, chuỗi ngày luyện tập và biểu đồ chuyên cần tại đây.",
+          "Bắt đầu phiên phỏng vấn thử đầu tiên để hệ thống ghi nhận kết quả theo tiêu chí, chuỗi ngày luyện tập và lịch sử chuyên cần tại đây.",
         ),
       );
       const actions = el("div", "action-row");
-      const startBtn = el("a", "btn btn--primary", "Thiết lập phiên đầu tiên");
+      const startBtn = el("a", "btn btn--secondary", "Thiết lập phiên đầu tiên");
       startBtn.href = "/setup";
-      const introBtn = el("a", "btn btn--secondary", "Tìm hiểu phỏng vấn ảo");
-      introBtn.href = "/interview";
-      actions.append(startBtn, introBtn);
+      const bankBtn = el("a", "btn btn--ghost", "Xem Kho câu hỏi");
+      bankBtn.href = "/question-bank";
+      actions.append(startBtn, bankBtn);
       box.append(copy, actions);
       host.replaceChildren(box);
       return;
     }
 
-    const list = el("ul", "session-list");
+    const list = el("ul", "session-list v2-session-list");
     for (const item of items) {
-      const li = el("li", "session-item");
+      const li = el("li", "session-item v2-session-row");
       li.dataset.sessionId = item.session_id;
 
-      const content = el("div", "stack session-item__content");
+      const content = el("div", "session-item__content");
       const head = el("div", "session-item__head");
       head.append(el("strong", "session-item__title", item.title), buildStatusBadge(item));
 
-      const meta = el(
-        "span",
-        "session-item__meta",
-        `Vai trò: Backend Developer (Intern / Fresher) · Tiếng Việt · ${item.total_questions} câu`,
+      const meta = el("span", "session-item__meta");
+      meta.append(
+        document.createTextNode(`Backend Developer · Tiếng Việt · ${item.total_questions} câu · Mã: `),
+        el("code", "", item.session_id),
       );
-      const codeRow = el("span", "session-item__code");
-      codeRow.append(document.createTextNode("Mã tham chiếu: "), el("code", "", item.session_id));
 
-      content.append(head, meta, codeRow);
+      content.append(head, meta);
 
       const actionWrap = el("div", "action-row session-item__actions");
-      const link = el(
-        "a",
-        item.state === "in_progress" ? "btn btn--primary" : "btn btn--secondary",
-        item.action_label,
-      );
+      const link = el("a", "btn btn--secondary btn--sm", item.action_label);
       link.href = item.action_url;
       actionWrap.append(link);
 
@@ -418,7 +482,7 @@
 
   function renderAll(data) {
     state = data;
-    renderHero(data);
+    renderHeroAndPriority(data);
     renderKpis(data.kpis);
     renderHeatmap(data.heatmap);
     renderWeeklyStreak(data.heatmap);
@@ -466,7 +530,6 @@
     }
   }
 
-  // Range toggle bindings
   for (const tab of $$("[data-dash-range]")) {
     tab.addEventListener("click", () => {
       const nextRange = tab.dataset.dashRange === "90d" ? "90d" : "52w";
@@ -485,7 +548,6 @@
     void refreshLive(true);
   });
 
-  // Real-time refresh when returning to tab or navigating via bfcache
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
       void refreshLive(false);
@@ -505,7 +567,6 @@
     }
   });
 
-  // Hydrate initial server payload immediately
   if (initialScript && initialScript.textContent) {
     try {
       const initialData = JSON.parse(initialScript.textContent);

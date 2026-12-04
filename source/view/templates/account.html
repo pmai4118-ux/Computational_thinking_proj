@@ -1,162 +1,195 @@
 {% extends "base.html" %}
-{% block title %}Hồ sơ cá nhân — interviewUS{% endblock %}
+{% set nav_active = "account" %}
+{% block title %}Tài khoản &amp; Mục tiêu — interviewUS{% endblock %}
 {% block body_class %}candidate-page-body{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/auth.css?v=20261202-topnav">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/auth.css?v=20261204-v2">{% endblock %}
+
 {% block content %}
-<div class="candidate-page">
-  <header class="candidate-page__header app-page-header">
+<div class="candidate-page v2-account-page">
+  <header class="app-page-header v2-account-header">
     <div class="app-page-header__copy">
       {{ page_meta('account') }}
-      <h1>Hồ sơ cá nhân</h1>
-      <p>Thêm thông tin để cá nhân hóa câu hỏi và phản hồi luyện phỏng vấn.</p>
+      <h1>Tài khoản &amp; Mục tiêu cá nhân</h1>
+      <p class="text-secondary">Quản lý thông tin học tập, mục tiêu nghề nghiệp, mật khẩu và tùy chọn giao diện trên thiết bị này.</p>
     </div>
-    <span class="candidate-id"><span class="material-symbols-outlined" aria-hidden="true">verified_user</span> Tài khoản interviewUS</span>
+    <span class="badge badge--neutral">{{ email }}</span>
   </header>
 
-  {% if profile_error %}<p class="candidate-alert candidate-alert--error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span>{{ profile_error }}</p>{% endif %}
-  {% if profile_saved %}<p class="candidate-alert candidate-alert--success" role="status"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>Đã lưu hồ sơ của bạn.</p>{% endif %}
-  {% if password_error %}<p class="candidate-alert candidate-alert--error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span>{{ password_error }}</p>{% endif %}
-  {% if password_changed %}<p class="candidate-alert candidate-alert--success" role="status"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>Mật khẩu đã được cập nhật.</p>{% endif %}
+  {% if profile_error %}<div class="alert alert--error" role="alert">{{ profile_error }}</div>{% endif %}
+  {% if profile_saved %}<div class="alert alert--status" role="status">Đã lưu thông tin hồ sơ và mục tiêu của bạn.</div>{% endif %}
+  {% if password_error %}<div class="alert alert--error" role="alert">{{ password_error }}</div>{% endif %}
+  {% if password_changed %}<div class="alert alert--status" role="status">Mật khẩu tài khoản đã được cập nhật thành công.</div>{% endif %}
 
-  <div class="candidate-layout">
-    <aside class="candidate-summary" aria-labelledby="candidate-summary-heading">
-      <div class="candidate-summary__identity">
-        <span class="candidate-avatar" aria-hidden="true">{{ display_name[:1] | upper }}</span>
-        <h2 id="candidate-summary-heading">{{ display_name }}</h2>
-        <p>{{ career_stage_labels.get(profile.career_stage, "Chưa chọn kinh nghiệm") }}</p>
+  <div class="v2-account-stack">
+    <!-- Card 1: Personal Info & Career Goal (Sole Primary CTA: Lưu thay đổi) -->
+    <form class="card v2-account-card stack" id="candidate-profile" method="post" action="/auth/account/profile">
+      <div class="v2-section-head">
+        <div>
+          <h2 id="candidate-profile-heading">1. Thông tin cá nhân &amp; Mục tiêu nghề nghiệp</h2>
+          <p class="text-secondary" style="margin: 2px 0 0;">Thông tin tùy chọn giúp cá nhân hóa hướng luyện phỏng vấn của bạn.</p>
+        </div>
       </div>
-      <dl class="candidate-summary__facts">
-        <div><dt><span class="material-symbols-outlined" aria-hidden="true">mail</span>Email</dt><dd>{{ email }}</dd></div>
-        <div><dt><span class="material-symbols-outlined" aria-hidden="true">school</span>Trường học</dt><dd>{{ profile.university or "Chưa cập nhật" }}</dd></div>
-        <div><dt><span class="material-symbols-outlined" aria-hidden="true">menu_book</span>Chuyên ngành</dt><dd>{{ profile.major or "Chưa cập nhật" }}</dd></div>
-        <div><dt><span class="material-symbols-outlined" aria-hidden="true">work</span>Vị trí mục tiêu</dt><dd>{{ profile.target_position or "Chưa chọn" }}</dd></div>
-      </dl>
-      <p class="candidate-summary__note"><span class="material-symbols-outlined" aria-hidden="true">shield</span>Thông tin hồ sơ được lưu trong tài khoản của bạn.</p>
-      <nav class="candidate-summary__links" aria-label="Mục hồ sơ">
-        <a href="#candidate-profile">Thông tin cá nhân</a>
-        <a href="#candidate-goal">Mục tiêu nghề nghiệp</a>
-        <a href="#account-security">Bảo mật tài khoản</a>
-      </nav>
-    </aside>
 
-    <div class="candidate-content">
-      <form class="candidate-profile-form" id="candidate-profile" method="post" action="/auth/account/profile">
-      <section class="candidate-section" aria-labelledby="candidate-profile-heading">
-        <header class="candidate-section__heading">
-          <span class="candidate-section__icon material-symbols-outlined" aria-hidden="true">badge</span>
-          <div><h2 id="candidate-profile-heading">Thông tin cá nhân</h2><p>Dùng để hiển thị trong hồ sơ và cá nhân hóa nội dung luyện tập.</p></div>
-          <span class="candidate-section__hint">Có thể cập nhật bất cứ lúc nào</span>
-        </header>
+      <div class="v2-account-form-grid">
+        <div class="candidate-field form-field">
+          <label class="form-label" for="profile-display-name">Họ và tên</label>
+          <input id="profile-display-name" name="display_name" class="form-input" type="text" value="{{ values.get('display_name', display_name) }}" autocomplete="name" maxlength="100" required>
+        </div>
 
-        <div class="candidate-form-grid">
-          <div class="candidate-field">
-            <label for="profile-display-name">Họ và tên</label>
-            <input id="profile-display-name" name="display_name" type="text" value="{{ values.get('display_name', display_name) }}" autocomplete="name" maxlength="100" required>
-          </div>
-          <div class="candidate-field">
-            <label for="profile-email">Email tài khoản</label>
-            <input id="profile-email" type="email" value="{{ email }}" autocomplete="email" readonly aria-describedby="profile-email-help">
-            <small id="profile-email-help">Email dùng để đăng nhập và chưa thể đổi tại đây.</small>
-          </div>
-          <div class="candidate-field">
-            <label for="profile-phone">Số điện thoại</label>
-            <input id="profile-phone" name="phone" type="tel" value="{{ values.get('phone', profile.phone) }}" autocomplete="tel" inputmode="tel" maxlength="30" placeholder="Ví dụ: 0912 345 678">
-          </div>
-          <div class="candidate-field">
-            <label for="profile-linkedin">Hồ sơ LinkedIn</label>
-            <input id="profile-linkedin" name="linkedin_url" type="text" inputmode="url" value="{{ values.get('linkedin_url', profile.linkedin_url) }}" autocomplete="url" maxlength="300" placeholder="linkedin.com/in/ten-cua-ban">
-          </div>
-          <div class="candidate-field">
-            <label for="profile-github">Hồ sơ GitHub</label>
-            <input id="profile-github" name="github_url" type="text" inputmode="url" value="{{ values.get('github_url', profile.github_url) }}" autocomplete="url" maxlength="300" placeholder="github.com/ten-cua-ban">
-          </div>
-          <div class="candidate-field">
-            <label for="profile-university">Trường đại học / học viện</label>
-            <input id="profile-university" name="university" type="text" value="{{ values.get('university', profile.university) }}" autocomplete="organization" maxlength="200" placeholder="Tên trường của bạn">
-          </div>
-          <div class="candidate-field">
-            <label for="profile-major">Chuyên ngành</label>
-            <input id="profile-major" name="major" type="text" value="{{ values.get('major', profile.major) }}" maxlength="120" placeholder="Ví dụ: Khoa học máy tính">
-          </div>
-          <div class="candidate-field">
-            <label for="profile-graduation-year">Năm tốt nghiệp dự kiến</label>
-            <input id="profile-graduation-year" name="graduation_year" type="number" min="1950" max="{{ current_year + 10 }}" value="{{ values.get('graduation_year', '') }}" inputmode="numeric" placeholder="{{ current_year + 1 }}">
-          </div>
-          <div class="candidate-field">
-            <label for="profile-semester">Kỳ học hiện tại</label>
-            <select id="profile-semester" name="semester">
-              <option value="">Chưa chọn</option>
-              {% for semester_option in range(1, 13) %}
+        <div class="candidate-field form-field">
+          <label class="form-label" for="profile-email">Email đăng nhập</label>
+          <input id="profile-email" class="form-input" type="email" value="{{ email }}" autocomplete="email" readonly aria-describedby="profile-email-help">
+          <small class="form-hint" id="profile-email-help">Email định danh tài khoản và không đổi tại đây.</small>
+        </div>
+
+        <div class="candidate-field form-field">
+          <label class="form-label" for="profile-target-position">Vị trí mục tiêu</label>
+          <input id="profile-target-position" name="target_position" class="form-input" type="text" value="{{ values.get('target_position', profile.target_position) }}" maxlength="120" placeholder="Ví dụ: Java / Python Backend Intern">
+        </div>
+
+        <div class="candidate-field form-field">
+          <label class="form-label" for="profile-university">Trường đại học / Học viện</label>
+          <input id="profile-university" name="university" class="form-input" type="text" value="{{ values.get('university', profile.university) }}" autocomplete="organization" maxlength="200" placeholder="Tên trường của bạn">
+        </div>
+
+        <div class="candidate-field form-field">
+          <label class="form-label" for="profile-major">Chuyên ngành</label>
+          <input id="profile-major" name="major" class="form-input" type="text" value="{{ values.get('major', profile.major) }}" maxlength="120" placeholder="Ví dụ: Kỹ thuật phần mềm">
+        </div>
+
+        <div class="candidate-field form-field">
+          <label class="form-label" for="profile-graduation-year">Năm tốt nghiệp dự kiến</label>
+          <input id="profile-graduation-year" name="graduation_year" class="form-input" type="number" min="1950" max="{{ current_year + 10 }}" value="{{ values.get('graduation_year', '') }}" inputmode="numeric" placeholder="{{ current_year + 1 }}">
+        </div>
+
+        <div class="candidate-field form-field">
+          <label class="form-label" for="profile-semester">Kỳ học hiện tại</label>
+          <select id="profile-semester" name="semester" class="form-select">
+            <option value="">Chưa chọn</option>
+            {% for semester_option in range(1, 13) %}
               <option value="{{ semester_option }}"{% if values.get('semester', '') == semester_option|string %} selected{% endif %}>Học kỳ {{ semester_option }}</option>
-              {% endfor %}
-            </select>
-          </div>
-        </div>
-
-        <fieldset class="candidate-stage">
-          <legend>Kinh nghiệm hiện tại</legend>
-          <div class="candidate-stage__options">
-            {% for stage, title, detail in [
-              ('intern', 'Sinh viên thực tập', 'Đang tìm cơ hội thực tập'),
-              ('fresher', 'Mới tốt nghiệp', 'Dưới 6 tháng kinh nghiệm'),
-              ('junior', 'Kỹ sư Junior', 'Khoảng 6–18 tháng kinh nghiệm')
-            ] %}
-            <label class="candidate-stage__option{% if values.get('career_stage', profile.career_stage) == stage %} is-selected{% endif %}">
-              <input type="radio" name="career_stage" value="{{ stage }}"{% if values.get('career_stage', profile.career_stage) == stage %} checked{% endif %}>
-              <span><strong>{{ title }}</strong><small>{{ detail }}</small></span>
-            </label>
             {% endfor %}
-          </div>
-        </fieldset>
-
-      </section>
-
-      <section class="candidate-section" id="candidate-goal" aria-labelledby="candidate-goal-heading">
-        <header class="candidate-section__heading">
-          <span class="candidate-section__icon material-symbols-outlined" aria-hidden="true">track_changes</span>
-          <div><h2 id="candidate-goal-heading">Mục tiêu nghề nghiệp</h2><p>Ghi lại vị trí bạn đang hướng tới để chuẩn bị câu hỏi phù hợp.</p></div>
-        </header>
-        <div class="candidate-field">
-          <label for="profile-target-position">Vị trí mục tiêu</label>
-          <input id="profile-target-position" name="target_position" type="text" value="{{ values.get('target_position', profile.target_position) }}" maxlength="120" placeholder="Ví dụ: Backend Java Developer">
-          <small>Nhập chức danh hoặc lĩnh vực bạn muốn luyện phỏng vấn.</small>
+          </select>
         </div>
-      </section>
-      <div class="candidate-section__actions candidate-profile-actions">
-        <button class="auth-submit candidate-save" type="submit"><span class="material-symbols-outlined" aria-hidden="true">save</span>Lưu hồ sơ và mục tiêu</button>
+
+        <div class="candidate-field form-field">
+          <label class="form-label" for="profile-github">GitHub (tùy chọn)</label>
+          <input id="profile-github" name="github_url" class="form-input" type="text" inputmode="url" value="{{ values.get('github_url', profile.github_url) }}" autocomplete="url" maxlength="300" placeholder="github.com/ten-cua-ban">
+        </div>
+
+        <div class="candidate-field form-field">
+          <label class="form-label" for="profile-linkedin">LinkedIn (tùy chọn)</label>
+          <input id="profile-linkedin" name="linkedin_url" class="form-input" type="text" inputmode="url" value="{{ values.get('linkedin_url', profile.linkedin_url) }}" autocomplete="url" maxlength="300" placeholder="linkedin.com/in/ten-cua-ban">
+        </div>
+
+        <div class="candidate-field form-field">
+          <label class="form-label" for="profile-phone">Số điện thoại (tùy chọn)</label>
+          <input id="profile-phone" name="phone" class="form-input" type="tel" value="{{ values.get('phone', profile.phone) }}" autocomplete="tel" inputmode="tel" maxlength="30" placeholder="0912 345 678">
+        </div>
       </div>
-      </form>
 
-      <form class="candidate-section" id="account-security" method="post" action="/auth/account/password">
-        <header class="candidate-section__heading">
-          <span class="candidate-section__icon material-symbols-outlined" aria-hidden="true">lock_reset</span>
-          <div><h2>Đổi mật khẩu</h2><p>Bảo vệ tài khoản bằng mật khẩu khó đoán và chỉ dùng ở đây.</p></div>
-        </header>
-        <div class="candidate-form-grid candidate-form-grid--security">
-          <div class="candidate-field">
-            <label for="current-password">Mật khẩu hiện tại</label>
-            <input id="current-password" name="current_password" type="password" autocomplete="current-password" maxlength="256" required>
-          </div>
-          <div class="candidate-field">
-            <label for="new-password">Mật khẩu mới</label>
-            <input id="new-password" name="new_password" type="password" autocomplete="new-password" minlength="8" maxlength="256" aria-describedby="new-password-help" required>
-            <small id="new-password-help">Tối thiểu 8 ký tự. Mật khẩu dễ đoán sẽ bị từ chối.</small>
-          </div>
-          <div class="candidate-field">
-            <label for="confirm-password">Xác nhận mật khẩu mới</label>
-            <input id="confirm-password" name="password_confirm" type="password" autocomplete="new-password" minlength="8" maxlength="256" required>
+      <fieldset class="v2-stage-fieldset">
+        <legend class="form-label">Giai đoạn nghề nghiệp hiện tại</legend>
+        <div class="v2-account-stage-grid">
+          {% for stage, title, detail in [
+            ('intern', 'Sinh viên thực tập (Intern)', 'Đang chuẩn bị thực tập doanh nghiệp'),
+            ('fresher', 'Mới tốt nghiệp (Fresher)', 'Dưới 6 tháng kinh nghiệm thực tế'),
+            ('junior', 'Kỹ sư Junior', 'Khoảng 6–18 tháng kinh nghiệm')
+          ] %}
+            <label class="v2-stage-radio{% if values.get('career_stage', profile.career_stage) == stage %} is-selected{% endif %}">
+              <input type="radio" name="career_stage" value="{{ stage }}"{% if values.get('career_stage', profile.career_stage) == stage %} checked{% endif %}>
+              <span>
+                <strong>{{ title }}</strong>
+                <small>{{ detail }}</small>
+              </span>
+            </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+
+      <div class="action-row" style="justify-content: flex-end;">
+        <button class="btn btn--primary" type="submit">Lưu thay đổi</button>
+      </div>
+    </form>
+
+    <!-- Card 2: Password & Security (Secondary CTA: Cập nhật mật khẩu) -->
+    <form class="card v2-account-card stack" id="account-security" method="post" action="/auth/account/password">
+      <div>
+        <h2 style="margin: 0 0 4px;">2. Bảo mật &amp; Đổi mật khẩu</h2>
+        <p class="text-secondary" style="margin: 0;">Dùng mật khẩu tối thiểu 8 ký tự, khác với tên email của bạn.</p>
+      </div>
+
+      <div class="v2-account-form-grid">
+        <div class="candidate-field form-field">
+          <label class="form-label" for="current-password">Mật khẩu hiện tại</label>
+          <div class="v2-password-wrap">
+            <input id="current-password" name="current_password" class="form-input" type="password" autocomplete="current-password" maxlength="256" required>
+            <button class="v2-password-toggle" type="button" data-password-toggle="current-password" aria-label="Hiện mật khẩu hiện tại" aria-pressed="false"><span data-eye-label>Hiện</span></button>
           </div>
         </div>
-        <div class="candidate-section__actions">
-          <button class="auth-submit candidate-save" type="submit"><span class="material-symbols-outlined" aria-hidden="true">lock_reset</span>Cập nhật mật khẩu</button>
-        </div>
-      </form>
 
-      <footer class="candidate-footer-actions">
-        <a class="candidate-history-link" href="/history"><span class="material-symbols-outlined" aria-hidden="true">history</span>Mở lịch sử luyện tập</a>
-        <form method="post" action="/auth/logout"><button class="auth-signout" type="submit">Đăng xuất khỏi trình duyệt này</button></form>
-      </footer>
-    </div>
+        <div class="candidate-field form-field">
+          <label class="form-label" for="new-password">Mật khẩu mới</label>
+          <div class="v2-password-wrap">
+            <input id="new-password" name="new_password" class="form-input" type="password" autocomplete="new-password" minlength="8" maxlength="256" required>
+            <button class="v2-password-toggle" type="button" data-password-toggle="new-password" aria-label="Hiện mật khẩu mới" aria-pressed="false"><span data-eye-label>Hiện</span></button>
+          </div>
+        </div>
+
+        <div class="candidate-field form-field">
+          <label class="form-label" for="confirm-password">Xác nhận mật khẩu mới</label>
+          <div class="v2-password-wrap">
+            <input id="confirm-password" name="password_confirm" class="form-input" type="password" autocomplete="new-password" minlength="8" maxlength="256" required>
+            <button class="v2-password-toggle" type="button" data-password-toggle="confirm-password" aria-label="Hiện mật khẩu xác nhận" aria-pressed="false"><span data-eye-label>Hiện</span></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="action-row" style="justify-content: flex-end;">
+        <button class="btn btn--secondary" type="submit">Cập nhật mật khẩu</button>
+      </div>
+    </form>
+
+    <!-- Card 3: Theme Preference & Sign Out -->
+    <section class="card v2-account-card v2-account-card--row" aria-labelledby="account-device-heading">
+      <div>
+        <h2 id="account-device-heading" style="margin: 0 0 4px;">3. Giao diện &amp; Phiên thiết bị</h2>
+        <p class="text-secondary" style="margin: 0;">Chuyển đổi chế độ Sáng / Tối hoặc đăng xuất khỏi trình duyệt hiện tại.</p>
+      </div>
+
+      <div class="action-row">
+        <div class="v2-theme-toggle" role="group" aria-label="Chế độ giao diện trên thiết bị này">
+          <button type="button" class="theme-switch__button v2-theme-btn" data-theme-mode="light" aria-pressed="true">{{ icon('sun', 15) }} <span>Sáng</span></button>
+          <button type="button" class="theme-switch__button v2-theme-btn" data-theme-mode="dark" aria-pressed="false">{{ icon('moon', 15) }} <span>Tối</span></button>
+        </div>
+
+        <form method="post" action="/auth/logout">
+          <button class="btn--danger-outline auth-signout" type="submit">
+            {{ icon('logout', 16) }}
+            <span>Đăng xuất khỏi thiết bị này</span>
+          </button>
+        </form>
+      </div>
+    </section>
   </div>
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (() => {
+    document.querySelectorAll('[data-password-toggle]').forEach(button => {
+      button.addEventListener('click', () => {
+        const input = document.getElementById(button.dataset.passwordToggle);
+        if (!input) return;
+        const showing = input.type === 'text';
+        input.type = showing ? 'password' : 'text';
+        button.setAttribute('aria-pressed', String(!showing));
+        button.setAttribute('aria-label', showing ? 'Hiện mật khẩu' : 'Ẩn mật khẩu');
+        const label = button.querySelector('[data-eye-label]');
+        if (label) label.textContent = showing ? 'Hiện' : 'Ẩn';
+      });
+    });
+  })();
+</script>
 {% endblock %}

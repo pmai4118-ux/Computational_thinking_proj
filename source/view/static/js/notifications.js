@@ -1,7 +1,7 @@
 (() => {
-  const link = document.querySelector("[data-notification-link]");
-  const badge = document.querySelector("[data-notification-count]");
-  if (link && badge) {
+  const links = Array.from(document.querySelectorAll("[data-notification-link]"));
+  const badges = Array.from(document.querySelectorAll("[data-notification-count]"));
+  if (links.length && badges.length) {
     fetch("/notifications/unread-count", {
       headers: { Accept: "application/json" },
       cache: "no-store",
@@ -16,22 +16,24 @@
       })
       .then(({ count }) => {
         const unread = Number.isInteger(count) && count > 0 ? count : 0;
-        badge.hidden = unread === 0;
-        badge.textContent = unread > 99 ? "99+" : String(unread);
-        link.setAttribute(
-          "aria-label",
-          unread ? `Thông báo, ${unread} chưa đọc` : "Thông báo",
-        );
+        for (const badge of badges) {
+          badge.hidden = unread === 0;
+          badge.textContent = unread > 99 ? "99+" : String(unread);
+        }
+        for (const link of links) {
+          link.setAttribute(
+            "aria-label",
+            unread ? `Thông báo, ${unread} chưa đọc` : "Thông báo",
+          );
+        }
       })
       .catch(() => {
-        badge.hidden = true;
+        for (const badge of badges) badge.hidden = true;
       });
   }
 
-  const ownerPill = document.querySelector("[data-session-owner-pill]");
-  const ownerAvatar = document.querySelector("[data-session-owner-avatar]");
-  const ownerTitle = document.querySelector("[data-session-owner-title]");
-  if (!ownerPill || !ownerAvatar || !ownerTitle) return;
+  const ownerPills = Array.from(document.querySelectorAll("[data-session-owner-pill]"));
+  if (!ownerPills.length) return;
 
   fetch("/auth/me", {
     headers: { Accept: "application/json" },
@@ -50,13 +52,19 @@
       if (!data || !data.display_name) return;
       const name = String(data.display_name).trim();
       const initial = String(data.initial || name.slice(0, 1)).toUpperCase();
-      ownerPill.setAttribute("title", `Tài khoản: ${name}`);
-      ownerPill.setAttribute("aria-label", `Tài khoản: ${name}`);
-      ownerAvatar.textContent = initial;
-      ownerAvatar.classList.add("is-user-initial");
-      ownerTitle.textContent = name;
+      for (const pill of ownerPills) {
+        pill.setAttribute("title", `Tài khoản: ${name}`);
+        pill.setAttribute("aria-label", `Tài khoản: ${name}`);
+        const avatar = pill.querySelector("[data-session-owner-avatar]");
+        const title = pill.querySelector("[data-session-owner-title]");
+        if (avatar) {
+          avatar.textContent = initial;
+          avatar.classList.add("is-user-initial");
+        }
+        if (title) title.textContent = name;
+      }
     })
     .catch(() => {
-      // Keep the account label if auth status cannot be refreshed temporarily.
+      // Keep fallback account label if auth status cannot be refreshed temporarily.
     });
 })();

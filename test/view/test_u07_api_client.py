@@ -136,7 +136,8 @@ def test_u07_fixture_provider_flow_starts_answers_reviews_and_recommends(
 
     summary = ui_client.get(f"/api/sessions/{session_id}/summary")
     assert summary.status_code == 200
-    assert summary.json()["completed_question_count"] == 4
+    assert len(answers) >= 6
+    assert summary.json()["completed_question_count"] == len(answers)
 
     recommendations = ui_client.get(f"/api/sessions/{session_id}/exercises")
     assert recommendations.status_code == 200

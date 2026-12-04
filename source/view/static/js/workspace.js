@@ -14,6 +14,8 @@
   const codingBody = document.querySelector("#coding-box-body");
   const codeField = document.querySelector("#answer-code");
   const toggleCodeBtn = document.querySelector("#toggle-coding-box");
+  const insertOutlineBtn = document.querySelector("#insert-outline-btn");
+  const insertCodeFenceBtn = document.querySelector("#insert-code-fence-btn");
   const starterCodeBtn = document.querySelector("#insert-starter-code");
   const clearCodeBtn = document.querySelector("#clear-code");
   const codeLineCount = document.querySelector("#code-line-count");
@@ -23,6 +25,15 @@
   const exit = document.querySelector("#save-exit");
   const back = document.querySelector("#workspace-back");
   const leaveDialog = document.querySelector("#workspace-leave-dialog");
+  const endDialog = document.querySelector("#workspace-end-dialog");
+  const openEndBtn = document.querySelector("#open-end-session-dialog");
+  const moreMenu = document.querySelector("#workspace-more-menu");
+  const ctrlConfirmBox = document.querySelector("#ctrl-enter-confirm");
+  const ctrlConfirmSubmit = document.querySelector("#ctrl-enter-submit");
+  const ctrlConfirmCancel = document.querySelector("#ctrl-enter-cancel");
+  const errorActions = document.querySelector("#workspace-error-actions");
+  const copyDraftBtn = document.querySelector("#copy-draft-btn");
+  const copyDraftLabel = document.querySelector("#copy-draft-label");
   const next = document.querySelector("#continue-saved");
   const status = document.querySelector("#workspace-status");
   const error = document.querySelector("#workspace-error");
@@ -30,25 +41,22 @@
   const counter = document.querySelector("#answer-counter");
   const activity = window.InterviewActivity?.mount("workspace-activity", status);
 
-  const outlineWrap = document.querySelector("#argument-outline-wrap");
-  const boxesContainer = document.querySelector("#argument-boxes-container");
-  const addBoxButton = document.querySelector("#add-argument-box");
-  const canonicalWrap = document.querySelector("#canonical-answer-wrap");
-  const viewSwitch = document.querySelector("#editor-view-switch");
-  const modeOutlineBtn = document.querySelector("#mode-outline-btn");
-  const modePlainBtn = document.querySelector("#mode-plain-btn");
-  const toolbar = document.querySelector("#editor-toolbar");
-
   const key = `submission:${sessionId}:${questionId}`;
   const draftKey = `draft:${sessionId}:${questionId}`;
   const structuredDraftKey = `draft:v2:${sessionId}:${questionId}:v${questionVersion}`;
   const codingLang = (codingPanel && codingPanel.dataset && codingPanel.dataset.codingLang) || "python";
   const starterCode = (codingPanel && codingPanel.dataset && codingPanel.dataset.starterCode) || "";
-  const DEFAULT_BOX_TITLES = [
-    "Phân tích vấn đề",
-    "Phương án và đánh đổi",
-    "Cách xác minh",
-  ];
+
+  const OUTLINE_TEMPLATE = [
+    "1. Phân tích vấn đề & giả định:",
+    "- ",
+    "",
+    "2. Phương án xử lý & đánh đổi:",
+    "- ",
+    "",
+    "3. Cách xác minh / kiểm thử:",
+    "- ",
+  ].join("\n");
 
   const storage = {
     get(storageKey) {
@@ -86,10 +94,6 @@
   let busy = false;
   let readingSource = false;
   let leaving = false;
-  let outlineBoxes = [];
-  let outlineActive = false;
-  let editorMode = "outline";
-  let lastFocusedTextarea = null;
 
   function hasCodeEditor() {
     return Boolean(codeField && typeof codeField.value === "string");
@@ -127,6 +131,12 @@
     setCodingPanelOpen(true);
   }
 
+  function countWords(text) {
+    const trimmed = String(text || "").trim();
+    if (!trimmed) return 0;
+    return trimmed.split(/\s+/).length;
+  }
+
   function updateCodeMeta() {
     if (!codeLineCount || !hasCodeEditor()) return;
     const raw = codeField.value;
@@ -134,17 +144,23 @@
     codeLineCount.textContent = `${lines} dòng mã`;
   }
 
-  function showError(message) {
+  function hideCtrlEnterConfirm() {
+    if (ctrlConfirmBox) ctrlConfirmBox.hidden = true;
+  }
+
+  function showError(message, { allowCopy = false } = {}) {
     if (!error) return;
     error.textContent = message;
     error.hidden = false;
+    if (errorActions) errorActions.hidden = !allowCopy;
     error.focus();
   }
 
   function updateCounter() {
     if (!counter) return;
     const combined = composeAnswerText();
-    counter.textContent = `${combined.length.toLocaleString("vi-VN")} / 20.000 ký tự`;
+    const words = countWords(combined);
+    counter.textContent = `${words.toLocaleString("vi-VN")} từ · thường 80–180 từ (${combined.length.toLocaleString("vi-VN")} / 20.000 ký tự)`;
     if (counter.classList) {
       counter.classList.toggle("workspace-counter--over", combined.length > 20000);
     }
@@ -163,7 +179,6 @@
     if (back) back.disabled = value;
     if (exit) exit.disabled = value || submissionUncertain;
     if (next) next.disabled = value;
-    if (addBoxButton) addBoxButton.disabled = value;
     const locked = value || submissionUncertain || Boolean(page.dataset.answerId);
     if (fileInput) fileInput.disabled = locked;
     if (field) field.readOnly = locked;
@@ -181,266 +196,20 @@
     return id;
   }
 
-  function serializeOutlineBoxes(boxes) {
-    const parts = [];
-    for (const box of boxes) {
-      const body = (box.content || "").trim();
-      if (!body) continue;
-      const heading = (box.title || "").trim();
-      if (heading) {
-        parts.push(`${heading}:\n${box.content}`);
-      } else {
-        parts.push(box.content);
-      }
-    }
-    return parts.join("\n\n");
-  }
-
-  function setEditorViewMode(nextMode) {
-    editorMode = nextMode === "plain" ? "plain" : "outline";
-    if (!outlineWrap || !canonicalWrap) return;
-
-    if (editorMode === "plain" || !outlineActive) {
-      outlineWrap.hidden = true;
-      canonicalWrap.hidden = false;
-      if (canonicalWrap.classList) canonicalWrap.classList.remove("sr-only");
-    } else {
-      outlineWrap.hidden = false;
-      canonicalWrap.hidden = false;
-      if (canonicalWrap.classList) canonicalWrap.classList.add("sr-only");
-    }
-
-    if (modeOutlineBtn) {
-      modeOutlineBtn.setAttribute("aria-pressed", editorMode === "outline" ? "true" : "false");
-      if (modeOutlineBtn.classList) {
-        modeOutlineBtn.classList.toggle("workspace-mode-switch__btn--active", editorMode === "outline");
-      }
-    }
-    if (modePlainBtn) {
-      modePlainBtn.setAttribute("aria-pressed", editorMode === "plain" ? "true" : "false");
-      if (modePlainBtn.classList) {
-        modePlainBtn.classList.toggle("workspace-mode-switch__btn--active", editorMode === "plain");
-      }
-    }
-  }
-
-  function disableOutlineForReadOnlyServerAnswer() {
-    outlineActive = false;
-    if (outlineWrap) outlineWrap.hidden = true;
-    if (viewSwitch) viewSwitch.hidden = true;
-    if (toolbar) toolbar.hidden = true;
-    if (canonicalWrap) {
-      canonicalWrap.hidden = false;
-      if (canonicalWrap.classList) canonicalWrap.classList.remove("sr-only");
-    }
-  }
-
-  function syncFromOutlineBoxes() {
-    if (!outlineActive || !field || field.readOnly) return;
-    field.value = serializeOutlineBoxes(outlineBoxes);
-    storage.set(
-      structuredDraftKey,
-      JSON.stringify({ version: 2, boxes: outlineBoxes })
-    );
-    storage.set(draftKey, field.value);
-    scheduleDraftSave();
-  }
-
-  function renderOutlineBoxes() {
-    if (!boxesContainer || typeof document.createElement !== "function") return;
-    boxesContainer.replaceChildren();
-
-    outlineBoxes.forEach((box, idx) => {
-      const card = document.createElement("div");
-      card.className = "argument-box";
-
-      const head = document.createElement("div");
-      head.className = "argument-box__head";
-
-      const titleWrap = document.createElement("div");
-      titleWrap.className = "argument-box__title-wrap";
-
-      const num = document.createElement("span");
-      num.className = "argument-box__num";
-      num.textContent = String(idx + 1);
-
-      const titleInput = document.createElement("input");
-      titleInput.type = "text";
-      titleInput.className = "argument-box__heading-input";
-      titleInput.value = box.title;
-      titleInput.placeholder = `Luận điểm ${idx + 1}`;
-      titleInput.setAttribute("aria-label", `Tiêu đề khung luận điểm ${idx + 1}`);
-      titleInput.addEventListener("input", () => {
-        box.title = titleInput.value;
-        syncFromOutlineBoxes();
-      });
-
-      titleWrap.append(num, titleInput);
-      head.append(titleWrap);
-
-      if (outlineBoxes.length > 1) {
-        const removeBtn = document.createElement("button");
-        removeBtn.type = "button";
-        removeBtn.className = "btn btn--ghost argument-box__remove";
-        removeBtn.textContent = "Xóa";
-        removeBtn.setAttribute("aria-label", `Xóa khung luận điểm ${idx + 1}`);
-        removeBtn.addEventListener("click", () => {
-          outlineBoxes.splice(idx, 1);
-          renderOutlineBoxes();
-          syncFromOutlineBoxes();
-        });
-        head.append(removeBtn);
-      }
-
-      const textarea = document.createElement("textarea");
-      textarea.className = "argument-box__textarea";
-      textarea.rows = 3;
-      textarea.value = box.content;
-      textarea.placeholder = "Nhập lập luận, dẫn chứng hoặc các bước kiểm tra…";
-      textarea.setAttribute("aria-label", `Nội dung ${box.title || `luận điểm ${idx + 1}`}`);
-      textarea.addEventListener("focus", () => {
-        lastFocusedTextarea = textarea;
-      });
-      textarea.addEventListener("input", () => {
-        box.content = textarea.value;
-        syncFromOutlineBoxes();
-      });
-
-      card.append(head, textarea);
-      boxesContainer.append(card);
-    });
-  }
-
-  function initOutlineEditor({ initialPlainDraft = null } = {}) {
-    if (
-      !outlineWrap ||
-      !boxesContainer ||
-      typeof document.createElement !== "function" ||
-      typeof document.querySelectorAll !== "function"
-    ) {
-      return;
-    }
-
-    let loadedStructured = null;
-    try {
-      const raw = storage.get(structuredDraftKey);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.version === 2 && Array.isArray(parsed.boxes) && parsed.boxes.length > 0) {
-          loadedStructured = parsed.boxes.map((b) => ({
-            title: typeof b.title === "string" ? b.title : "",
-            content: typeof b.content === "string" ? b.content : "",
-          }));
-        }
-      }
-    } catch (_err) {
-      loadedStructured = null;
-    }
-
-    if (loadedStructured) {
-      outlineBoxes = loadedStructured;
-      if (field) field.value = serializeOutlineBoxes(outlineBoxes);
-    } else if (initialPlainDraft !== null && initialPlainDraft !== "") {
-      outlineBoxes = [{ title: "", content: initialPlainDraft }];
-      if (field) field.value = initialPlainDraft;
-    } else if (field && field.value && field.value.trim()) {
-      outlineBoxes = [{ title: "", content: field.value }];
-    } else {
-      outlineBoxes = DEFAULT_BOX_TITLES.map((title) => ({ title, content: "" }));
-    }
-
-    outlineActive = true;
-    renderOutlineBoxes();
-    if (viewSwitch) viewSwitch.hidden = false;
-    if (toolbar) toolbar.hidden = false;
-    setEditorViewMode("outline");
-
-    if (addBoxButton) {
-      addBoxButton.addEventListener("click", () => {
-        outlineBoxes.push({
-          title: `Luận điểm ${outlineBoxes.length + 1}`,
-          content: "",
-        });
-        renderOutlineBoxes();
-        syncFromOutlineBoxes();
-      });
-    }
-
-    if (modeOutlineBtn) {
-      modeOutlineBtn.addEventListener("click", () => {
-        if (editorMode === "plain" && field) {
-          const plain = field.value;
-          if (plain !== serializeOutlineBoxes(outlineBoxes)) {
-            outlineBoxes = [{ title: "", content: plain }];
-            renderOutlineBoxes();
-          }
-        }
-        setEditorViewMode("outline");
-      });
-    }
-
-    if (modePlainBtn) {
-      modePlainBtn.addEventListener("click", () => {
-        if (outlineActive && field && !field.readOnly) {
-          field.value = serializeOutlineBoxes(outlineBoxes);
-        }
-        setEditorViewMode("plain");
-        if (field) field.focus();
-      });
-    }
-
-    if (toolbar) {
-      const insertButtons = document.querySelectorAll("[data-insert-snippet]");
-      for (const btn of insertButtons) {
-        btn.addEventListener("click", () => {
-          const snippet = btn.getAttribute("data-insert-snippet") || "";
-          const target = editorMode === "plain"
-            ? field
-            : (lastFocusedTextarea || boxesContainer.querySelector(".argument-box__textarea"));
-          if (!target || target.readOnly) return;
-          const start = typeof target.selectionStart === "number" ? target.selectionStart : target.value.length;
-          const end = typeof target.selectionEnd === "number" ? target.selectionEnd : target.value.length;
-          const before = target.value.slice(0, start);
-          const after = target.value.slice(end);
-          target.value = `${before}${snippet}${after}`;
-          if (typeof target.setSelectionRange === "function") {
-            const caret = start + snippet.length;
-            target.setSelectionRange(caret, caret);
-          }
-          target.focus();
-          if (target === field) {
-            storage.set(draftKey, field.value);
-            scheduleDraftSave();
-          } else {
-            const boxIndex = Array.from(boxesContainer.querySelectorAll(".argument-box__textarea")).indexOf(target);
-            if (boxIndex >= 0 && outlineBoxes[boxIndex]) {
-              outlineBoxes[boxIndex].content = target.value;
-              syncFromOutlineBoxes();
-            }
-          }
-        });
-      }
-    }
-  }
-
-  const hadServerDraft = Boolean(field && field.value);
+  const hadServerDraft = Boolean((field && field.value) || (hasCodeEditor() && codeField.value));
   restoreSplitDraft();
-  if (!page.dataset.answerId) {
-    const restoredPlain = !hadServerDraft ? storage.get(draftKey) : null;
+  if (!page.dataset.answerId && !hadServerDraft) {
+    const restoredPlain = storage.get(draftKey);
     if (restoredPlain !== null && field) {
       field.value = restoredPlain;
       restoreSplitDraft();
     }
-    initOutlineEditor({ initialPlainDraft: restoredPlain !== null ? field.value : null });
-  } else {
-    disableOutlineForReadOnlyServerAnswer();
   }
   let savedText = composeAnswerText();
 
   function saveDraft(text) {
     if (page.dataset.answerId) return Promise.resolve();
     saveChain = saveChain.catch(() => {}).then(async () => {
-      // A confirmation pauses queued saves; a request already sent may finish.
       if (leaving || leaveDialog?.open) return;
       if (!api || typeof api.saveDraft !== "function") {
         if (label) label.textContent = "Script trình duyệt chưa đồng bộ. Hãy tải lại trang (Ctrl+F5).";
@@ -457,20 +226,22 @@
 
   async function flushDraft() {
     if (typeof window.clearTimeout === "function") window.clearTimeout(timer);
-    try { await saveChain; } catch (_) { /* Retry the latest text below. */ }
+    try { await saveChain; } catch (_) { /* Retry latest text below. */ }
     if (!page.dataset.answerId) await saveDraft(composeAnswerText());
   }
 
   async function advance() {
     const session = await api.nextQuestion(sessionId, index);
     leaving = true;
-    const done = session.progress.answered_count >= session.progress.total_questions;
+    const done = session.progress.answered_count >= session.progress.total_questions || session.state === "completed" || session.state === "ended_early";
     window.location.assign(`/sessions/${encodeURIComponent(sessionId)}${done ? "/summary" : ""}`);
   }
 
   function scheduleDraftSave() {
     updateCounter();
+    hideCtrlEnterConfirm();
     if (error) error.hidden = true;
+    if (errorActions) errorActions.hidden = true;
     draftDirty = true;
     if (label) label.textContent = "Bản nháp chưa lưu xong";
     if (typeof window.clearTimeout === "function") window.clearTimeout(timer);
@@ -480,13 +251,19 @@
     }
     if (typeof window.setTimeout === "function") {
       timer = window.setTimeout(() => saveDraft(text).catch(() => {
-        if (label) label.textContent = "Chưa lưu được bản nháp. Hãy thử Lưu và thoát hoặc sao chép nội dung.";
+        if (label) label.textContent = "Chưa lưu được trên máy chủ · Đã giữ tạm trên trình duyệt";
       }), 600);
     }
   }
 
   function handleCodeKeydown(event) {
     if (!hasCodeEditor() || codeField.readOnly) return;
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+      if (event.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      triggerCtrlEnterConfirm();
+      return;
+    }
     const start = typeof codeField.selectionStart === "number" ? codeField.selectionStart : codeField.value.length;
     const end = typeof codeField.selectionEnd === "number" ? codeField.selectionEnd : start;
     const value = codeField.value;
@@ -542,23 +319,109 @@
     }
   }
 
+  function triggerCtrlEnterConfirm() {
+    if (busy || !submit || submit.hidden || !ctrlConfirmBox) return;
+    if (!composeAnswerText().trim()) {
+      showError("Vui lòng nhập câu trả lời hoặc mã nguồn trước khi gửi.");
+      if (field) field.focus();
+      return;
+    }
+    if (!ctrlConfirmBox.hidden) {
+      hideCtrlEnterConfirm();
+      void submitCurrentAnswer();
+      return;
+    }
+    ctrlConfirmBox.hidden = false;
+    if (ctrlConfirmSubmit && typeof ctrlConfirmSubmit.focus === "function") {
+      ctrlConfirmSubmit.focus();
+    }
+  }
+
   if (field) {
     field.addEventListener("input", () => {
       if (!field.readOnly) {
         storage.set(draftKey, field.value);
-        if (outlineActive && editorMode === "plain") {
-          storage.remove(structuredDraftKey);
-        }
       }
       scheduleDraftSave();
     });
+    if (typeof field.addEventListener === "function") {
+      field.addEventListener("keydown", (event) => {
+        if (!event) return;
+        if (event.isComposing || event.keyCode === 229) return;
+        if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+          event.preventDefault();
+          triggerCtrlEnterConfirm();
+        } else if (event.key === "Escape" && ctrlConfirmBox && !ctrlConfirmBox.hidden) {
+          event.preventDefault();
+          hideCtrlEnterConfirm();
+        }
+      });
+    }
   }
+
+  if (ctrlConfirmCancel && typeof ctrlConfirmCancel.addEventListener === "function") {
+    ctrlConfirmCancel.addEventListener("click", () => {
+      hideCtrlEnterConfirm();
+      if (field && typeof field.focus === "function") field.focus();
+    });
+  }
+  if (ctrlConfirmSubmit && typeof ctrlConfirmSubmit.addEventListener === "function") {
+    ctrlConfirmSubmit.addEventListener("click", () => {
+      hideCtrlEnterConfirm();
+      void submitCurrentAnswer();
+    });
+  }
+
+  if (insertOutlineBtn && typeof insertOutlineBtn.addEventListener === "function") {
+    insertOutlineBtn.addEventListener("click", () => {
+      if (!field || field.readOnly) return;
+      const current = field.value || "";
+      const start = typeof field.selectionStart === "number" ? field.selectionStart : current.length;
+      const end = typeof field.selectionEnd === "number" ? field.selectionEnd : current.length;
+      const prefix = start > 0 && !current.slice(0, start).endsWith("\n") ? "\n\n" : "";
+      const insertion = `${prefix}${OUTLINE_TEMPLATE}`;
+      field.value = `${current.slice(0, start)}${insertion}${current.slice(end)}`;
+      if (typeof field.focus === "function") field.focus();
+      scheduleDraftSave();
+    });
+  }
+
+  if (insertCodeFenceBtn && typeof insertCodeFenceBtn.addEventListener === "function") {
+    insertCodeFenceBtn.addEventListener("click", () => {
+      if (codingBody) {
+        setCodingPanelOpen(true);
+        if (hasCodeEditor() && typeof codeField.focus === "function") codeField.focus();
+      } else if (field && !field.readOnly) {
+        const current = field.value || "";
+        const snippet = `${current.trim() ? "\n\n" : ""}\`\`\`${codingLang}\n\n\`\`\``;
+        field.value = `${current}${snippet}`;
+        if (typeof field.focus === "function") field.focus();
+        scheduleDraftSave();
+      }
+    });
+  }
+
+  if (copyDraftBtn && typeof copyDraftBtn.addEventListener === "function") {
+    copyDraftBtn.addEventListener("click", async () => {
+      const fullDraft = composeAnswerText();
+      try {
+        if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          await navigator.clipboard.writeText(fullDraft);
+        }
+        if (copyDraftLabel) copyDraftLabel.textContent = "Đã sao chép bản nháp";
+      } catch (_err) {
+        if (copyDraftLabel) copyDraftLabel.textContent = "Hãy bôi đen ô trả lời để sao chép";
+      }
+    });
+  }
+
   if (hasCodeEditor()) {
     codeField.addEventListener("input", scheduleDraftSave);
     codeField.addEventListener("keydown", handleCodeKeydown);
   }
   if (fileInput && fileStatus && hasCodeEditor()) {
-    document.querySelector("#source-import").hidden = false;
+    const sourceImportWrap = document.querySelector("#source-import");
+    if (sourceImportWrap) sourceImportWrap.hidden = false;
     let selection = 0;
     fileInput.addEventListener("change", async () => {
       const file = fileInput.files[0];
@@ -588,11 +451,11 @@
         scheduleDraftSave();
         fileStatus.textContent = `Đã thêm mã từ ${file.name}.`;
         codeField.focus();
-      } catch (error) {
+      } catch (err) {
         if (selection !== current || codeField.readOnly) return;
-        fileStatus.textContent = error instanceof TypeError
+        fileStatus.textContent = err instanceof TypeError
           ? "Không đọc được tệp. Hãy lưu tệp dưới dạng UTF-8 và thử lại."
-          : (error.message || "Không đọc được tệp.");
+          : (err.message || "Không đọc được tệp.");
       } finally {
         if (selection === current) readingSource = false;
       }
@@ -632,6 +495,7 @@
       }
     });
   }
+
   if (back && leaveDialog && typeof leaveDialog.showModal === "function") {
     back.addEventListener("click", () => {
       if (busy || leaveDialog.open) return;
@@ -650,7 +514,6 @@
       if (busy || leaving) return;
       leaving = true;
       if (typeof window.clearTimeout === "function") window.clearTimeout(timer);
-      // Discard only this question's browser cache. Server drafts and submissions stay.
       if (!page.dataset.answerId) {
         storage.remove(draftKey);
         storage.remove(structuredDraftKey);
@@ -659,6 +522,42 @@
       window.location.assign("/interview");
     });
   }
+
+  // S6: Early End Session Dialog
+  if (openEndBtn && endDialog && typeof endDialog.showModal === "function") {
+    const endErr = document.querySelector("#workspace-end-error");
+    const endConfirmBtn = document.querySelector("#workspace-end-confirm");
+    openEndBtn.addEventListener("click", () => {
+      if (moreMenu) moreMenu.open = false;
+      if (busy || endDialog.open) return;
+      if (endErr) endErr.hidden = true;
+      endDialog.showModal();
+    });
+    const closeEnd = () => endDialog.close();
+    document.querySelector("#workspace-end-cancel")?.addEventListener("click", closeEnd);
+    document.querySelector("#workspace-end-close")?.addEventListener("click", closeEnd);
+    endConfirmBtn?.addEventListener("click", async () => {
+      if (busy || !api || typeof api.endSession !== "function") return;
+      setBusy(true);
+      if (endConfirmBtn) endConfirmBtn.disabled = true;
+      if (endErr) endErr.hidden = true;
+      try {
+        await api.endSession(sessionId, "student_requested");
+        leaving = true;
+        endDialog.close();
+        window.location.assign(`/sessions/${encodeURIComponent(sessionId)}/summary`);
+      } catch (err) {
+        if (endErr) {
+          endErr.textContent = err.message || "Chưa thể kết thúc sớm phiên. Hãy thử lại.";
+          endErr.hidden = false;
+        }
+        if (endConfirmBtn) endConfirmBtn.disabled = false;
+      } finally {
+        setBusy(false);
+      }
+    });
+  }
+
   if (exit) {
     exit.addEventListener("click", async (event) => {
       event.preventDefault();
@@ -672,10 +571,11 @@
       window.InterviewActivity?.buttonBusy(exit, true);
       activity?.start({ kind: "saving", title: "Đang lưu bản nháp", description: "Lưu nội dung hiện tại lên máy chủ để bạn có thể tiếp tục sau." });
       try { await flushDraft(); leaving = true; window.location.assign("/"); }
-      catch (err) { showError(`${err.message || "Chưa lưu được bản nháp."} Nội dung vẫn ở ô trả lời; hãy thử lại.`); }
+      catch (err) { showError(`${err.message || "Chưa lưu được bản nháp."} Nội dung vẫn ở ô trả lời; hãy thử lại.`, { allowCopy: true }); }
       finally { setBusy(false); }
     });
   }
+
   if (next) {
     next.addEventListener("click", async (event) => {
       event.preventDefault();
@@ -689,26 +589,18 @@
       finally { setBusy(false); }
     });
   }
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
+
+  async function submitCurrentAnswer() {
     if (busy || !submit) return;
     if (readingSource) {
       showError("Hãy đợi đọc xong tệp trước khi nộp.");
       return;
     }
-    if (outlineActive && editorMode === "outline" && field && !field.readOnly) {
-      field.value = serializeOutlineBoxes(outlineBoxes);
-    }
+    hideCtrlEnterConfirm();
     const text = composeAnswerText();
     if (!text.trim()) {
       showError("Vui lòng nhập câu trả lời hoặc mã nguồn trước khi gửi.");
-      if (outlineActive && editorMode === "outline" && boxesContainer) {
-        const firstBoxInput = boxesContainer.querySelector(".argument-box__textarea");
-        if (firstBoxInput) firstBoxInput.focus();
-        else if (field) field.focus();
-      } else if (field) {
-        field.focus();
-      }
+      if (field) field.focus();
       return;
     }
     if (text.length > 20000) {
@@ -718,6 +610,7 @@
     }
     setBusy(true);
     if (error) error.hidden = true;
+    if (errorActions) errorActions.hidden = true;
     window.InterviewActivity?.buttonBusy(submit, true);
     if (status) {
       status.hidden = false;
@@ -735,11 +628,10 @@
       storage.remove(key);
       if (field) field.readOnly = true;
       if (hasCodeEditor()) codeField.readOnly = true;
-      disableOutlineForReadOnlyServerAnswer();
       submit.hidden = true;
       await advance();
     } catch (err) {
-      showError(`${err.message || "Chưa thể lưu hoặc chuyển câu."} Nội dung vẫn được giữ; hãy thử lại hoặc tải lại trang.`);
+      showError(`${err.message || "Chưa thể lưu hoặc chuyển câu."} Nội dung vẫn được giữ; hãy thử lại hoặc sao chép bản nháp.`, { allowCopy: true });
       if (submissionSent) {
         submissionUncertain = true;
         submit.hidden = true;
@@ -756,6 +648,11 @@
         status.textContent = "Chưa gửi được câu trả lời. Hãy thử lại.";
       }
     } finally { setBusy(false); }
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    await submitCurrentAnswer();
   });
 
   updateCounter();

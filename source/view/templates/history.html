@@ -1,20 +1,26 @@
 {% extends "base.html" %}
 {% set nav_active = "history" %}
 {% block title %}Lịch sử phiên phỏng vấn — interviewUS{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="/static/css/interview_hub.css?v=20261204-v2">
+{% endblock %}
+
 {% block content %}
-<header class="history-page-header app-page-header">
+<header class="app-page-header v2-history-page-header">
   <div class="app-page-header__copy">
     {{ page_meta('history') }}
     <h1>Lịch sử phiên phỏng vấn</h1>
-    <p class="text-secondary">Các phiên trong tài khoản của bạn. Chọn một phiên để tiếp tục hoặc xem tổng kết.</p>
+    <p class="text-secondary">Toàn bộ các phiên trong tài khoản của bạn. Chọn một phiên để tiếp tục làm bài hoặc xem tổng kết bằng chứng.</p>
   </div>
   <a class="btn btn--primary" href="/setup">
-    <span class="material-symbols-outlined" aria-hidden="true">add_circle</span>
     <span>Bắt đầu phiên mới</span>
+    {{ icon('arrow-right', 16) }}
   </a>
 </header>
+
 {% include "partials/session_history.html" %}
 {% endblock %}
+
 {% block extra_scripts %}
 <script>
 (() => {

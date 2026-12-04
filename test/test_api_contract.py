@@ -218,15 +218,17 @@ def test_p06_tokens_and_p08_workflow_documents_exist_and_cover_required_contract
         encoding="utf-8"
     )
     for required_token in (
-        "--color-canvas: #F4F6F5",
-        "--color-surface: #FFFFFF",
-        "--brand-main-rgb: 11 78 74",
+        "--bg-canvas: #F7F5F0",
+        "--bg-surface: #FFFFFF",
+        "--primary-default: #213A8F",
+        "--brand-main-rgb: 33 58 143",
         "--color-primary: var(--brand-main)",
         "--color-status-met-bg",
+        "--color-status-partial-bg",
         "--color-status-unmet-bg",
         "--color-status-unresolved-bg",
         "--color-evidence-highlight-active-bg",
-        "--font-sans: \"Google Sans\"",
+        "--font-sans: \"Be Vietnam Pro\"",
         "prefers-reduced-motion: reduce",
     ):
         assert required_token in tokens_css

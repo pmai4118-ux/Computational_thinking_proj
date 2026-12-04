@@ -1,15 +1,17 @@
 {% extends "base.html" %}
-{% set nav_active = "interview" %}
+{% set nav_active = "setup" %}
 
-{% block title %}Kết quả câu trả lời — interviewUS{% endblock %}
+{% block title %}Đối chiếu bằng chứng — interviewUS{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="/static/css/results.css?v=20261202-assessment-colors">
-<link rel="stylesheet" href="/static/css/features.css?v=20261202-topnav">
+<link rel="stylesheet" href="/static/css/results.css?v=20261204-v2">
 {% endblock %}
 
 {% block content %}
-<div class="results-stage">
-  <section class="results-page" data-unified-feedback="true" data-answer-review
+<div class="results-stage v2-evidence-stage">
+  <section class="results-page v2-evidence-page"
+           data-unified-feedback="true"
+           data-side-by-side="true"
+           data-answer-review
            data-session-id="{{ session.session_id }}"
            data-evaluation-timing="{{ session.evaluation_timing }}"
            data-answer-id="{{ answer_id or '' }}"
@@ -19,26 +21,32 @@
            data-current-answer-revision="{{ session.current_answer.revision if session.current_answer else '' }}"
            aria-labelledby="review-heading">
 
-    <!-- Header Card -->
-    <div class="results-header-card app-page-header">
-      <div class="results-header">
-        <div class="app-page-header__copy">
-          {{ page_meta('review') }}
-          <h1 id="review-heading">Đối chiếu câu trả lời theo tiêu chí</h1>
-        </div>
-        <div class="action-row">
-          {% if session.state == "in_progress" and session.current_question %}
-            <a class="btn btn--secondary" href="/sessions/{{ session.session_id }}">Về câu hỏi</a>
-            <a class="btn btn--ghost" href="/sessions/{{ session.session_id }}/summary">Xem tổng kết phiên</a>
-          {% else %}
-            <a class="btn btn--secondary" href="/sessions/{{ session.session_id }}/summary">Về tổng kết</a>
-          {% endif %}
-        </div>
+    <!-- Top Breadcrumb & Score Summary Header (D05 / D05b / D05 Dark) -->
+    <header class="v2-evidence-header app-page-header">
+      <div class="v2-evidence-header__main app-page-header__copy">
+        <nav class="v2-breadcrumb" aria-label="Đường dẫn">
+          <a href="/sessions/{{ session.session_id }}/summary">{{ icon('arrow-left', 15) }} <span>Tổng kết phiên</span></a>
+          <span aria-hidden="true">/</span>
+          <span>Đối chiếu bằng chứng</span>
+        </nav>
+        <h1 id="review-heading">Đối chiếu câu trả lời theo tiêu chí Rubric</h1>
+        <p class="results-subtitle reading-measure">
+          Chọn từng tiêu chí ở cột phải để làm nổi bật trích đoạn nguyên văn trong bài làm.
+          Tiêu chí “Chưa đủ bằng chứng” được giữ riêng — không quy thành 0 điểm.
+        </p>
       </div>
-      <p class="results-subtitle reading-measure">
-        Chọn một tiêu chí để xem đúng đoạn trích trong bài đã gửi. “Chưa đủ bằng chứng” không được tính thành 0 điểm.
-      </p>
-    </div>
+
+      <div class="v2-evidence-score-box" aria-live="polite">
+        <span id="evaluation-state" class="badge badge--neutral">Đang tải…</span>
+        <div class="v2-evidence-score-figure">
+          <strong id="evaluation-total">—</strong>
+          <span id="evaluation-decidable-meta" class="text-muted">Điểm câu trả lời</span>
+        </div>
+        {% if demo_mode_label %}
+          <span class="v2-demo-chip v2-demo-chip--compact">{{ demo_mode_label }}</span>
+        {% endif %}
+      </div>
+    </header>
 
     <div id="review-error" class="alert alert--error" role="alert" tabindex="-1" hidden></div>
     <p id="review-status" class="alert alert--status" role="status" aria-live="polite">{% if answer_id %}Đang tải căn cứ và kết quả đã lưu…{% else %}Chưa có bài đã lưu để hiển thị kết quả.{% endif %}</p>
@@ -49,152 +57,154 @@
       <button id="retry-review-load" class="btn btn--secondary" type="button" hidden>Tải lại kết quả</button>
     </div>
 
-    <div id="review-content" hidden>
-      <!-- Question Reference -->
-      <section class="review-glass-card review-question-card" aria-labelledby="review-question-heading">
-        <div class="review-card-head">
-          <h2 id="review-question-heading" class="review-card-head__title">
-            <span class="material-symbols-outlined review-card-head__icon" aria-hidden="true">description</span>
-            <span>Đề bài</span>
-          </h2>
+    <div id="review-content" class="v2-evidence-body" hidden>
+      <!-- Collapsible Original Question, Constraints & Reference Code -->
+      <details class="ui-disclosure v2-question-disclosure" id="review-question-disclosure">
+        <summary>
+          {{ icon('book', 18) }}
+          <span>Xem đề bài, ràng buộc &amp; mã nguồn gốc</span>
+        </summary>
+        <div class="ui-disclosure__body stack">
+          <p id="review-question-prompt" class="review-question-prompt reading-measure" style="margin: 0;"></p>
+          <pre id="review-question-code" class="code-block" tabindex="0" hidden></pre>
         </div>
-        <p id="review-question-prompt" class="review-question-prompt reading-measure"></p>
-        <pre id="review-question-code" class="code-block" hidden></pre>
-      </section>
+      </details>
 
-      <div id="tab-panel-overview" class="review-tabpanel">
-        <div class="review-top-grid">
-          <section class="review-glass-card review-score-card" aria-labelledby="review-score-heading">
-            <div class="review-card-head">
-              <h2 id="review-score-heading" class="review-card-head__title">
-                <span class="material-symbols-outlined review-card-head__icon" aria-hidden="true">analytics</span>
-                <span>Điểm và đánh giá chung</span>
-              </h2>
-              <p id="evaluation-state" class="badge review-state-badge"></p>
-            </div>
-            <p class="review-score-summary"><strong id="evaluation-total"></strong><span>Điểm câu trả lời</span></p>
-            <div class="assessor-callout">
-              <div class="assessor-callout__body">
-                <strong class="assessor-callout__label">Tóm tắt kết quả</strong>
-                <span id="assessor-summary-text">Nhận xét tổng hợp từ kết quả rubric đang tải.</span>
-              </div>
-            </div>
-          </section>
-          <section class="review-glass-card review-findings review-strength-card" aria-labelledby="review-strengths-heading">
-            <div class="finding-group finding-group--strength">
-              <h2 id="review-strengths-heading">Điểm mạnh có căn cứ</h2>
-              <ul id="review-strengths" class="finding-list"></ul>
-            </div>
-          </section>
-        </div>
-
-        <div class="review-correction-workspace">
-          <aside class="review-correction-list" aria-labelledby="improvements-heading">
-            <h2 id="improvements-heading">Điểm cần khắc phục</h2>
-            <p class="review-selection-hint">Chọn tiêu chí để xem điểm, trạng thái và căn cứ tương ứng.</p>
-            <section class="review-criteria-card" aria-labelledby="criteria-heading">
-              <div class="review-card-head">
-                <h3 id="criteria-heading" class="review-card-head__title">Tiêu chí rubric</h3>
-                <span class="badge" id="criteria-count-pill">0 tiêu chí</span>
-              </div>
-              <div id="criteria-list" class="criterion-list"></div>
-            </section>
-          </aside>
-
-        <!-- Evidence for the selected correction -->
-        <section class="evidence-panel" aria-labelledby="evidence-heading">
-          <div class="review-card-head">
+      <!-- 2-Column Evidence Lens Workspace (D05 / M03) -->
+      <div class="v2-lens-grid">
+        <!-- Left Sticky Column: Read-Only Student Answer + Yellow Marker Highlights -->
+        <section class="card v2-lens-answer-card" aria-labelledby="saved-answer-heading">
+          <div class="v2-lens-answer-head">
             <div>
-              <h2 id="evidence-heading" class="review-card-head__title" tabindex="-1">
-                <span class="material-symbols-outlined review-card-head__icon" aria-hidden="true">verified</span>
-                <span id="evidence-panel-title">Nhận xét và căn cứ đánh giá</span>
-              </h2>
-              <p class="form-hint review-card-head__sub" id="evidence-panel-subtitle"></p>
+              <h2 id="saved-answer-heading">Bài trả lời gốc đã lưu</h2>
+              <span class="text-muted" id="detail-answer-meta">0 từ</span>
             </div>
-            <div class="action-row review-head-badges">
-              <span class="badge" id="evidence-panel-index-badge"></span>
-              <span class="badge" id="evidence-panel-score-badge"></span>
-            </div>
-          </div>
-
-          <div id="criterion-selection-context" class="stack" aria-live="polite"></div>
-          <div class="evidence-explanation-card">
-            <h3 class="evidence-explanation-card__eyebrow">Nhận định theo tiêu chí</h3>
-            <p id="selected-criterion-explanation"></p>
-          </div>
-
-          <div id="evidence-detail" class="evidence-detail" aria-live="polite"></div>
-        </section>
-        </div>
-      </div>
-
-      <details id="saved-answer-disclosure" class="review-answer-disclosure">
-        <summary><span>Bài đã nộp</span><span class="review-answer-disclosure__hint">Mở bài làm và đối chiếu trích dẫn</span></summary>
-      <div id="tab-panel-detail" class="review-tabpanel">
-        <div class="review-glass-card review-detail-card">
-          <div class="review-card-head">
-            <div>
-              <h2 class="review-card-head__title">
-                <span class="material-symbols-outlined review-card-head__icon" aria-hidden="true">article</span>
-                <span>Nội dung bài đã nộp</span>
-              </h2>
-              <p class="form-hint review-card-head__sub">
-                Chọn đoạn được đánh dấu để xem căn cứ. Màu thể hiện trạng thái tiêu chí, không phải kết luận đúng/sai cho toàn bộ đoạn văn. Phần không tô màu chưa được gắn trích dẫn.
-              </p>
-            </div>
-            <div class="action-row review-head-badges">
-              <span class="badge badge--met" id="detail-met-count-badge">Đạt chuẩn (0 đoạn)</span>
-              <span class="badge badge--unmet" id="detail-unmet-count-badge">Chưa đạt (0 đoạn)</span>
-              <span class="badge badge--unresolved" id="detail-unresolved-count-badge" hidden>Chưa rõ / Giao thoa (0 đoạn)</span>
-            </div>
-          </div>
-
-          <div class="review-evidence-workspace">
-          <!-- Full Saved Answer Text -->
-          <div class="detail-answer-shell">
-            <div class="detail-answer-shell__head">
-              <strong class="detail-answer-shell__title">Toàn văn bài trả lời đã lưu</strong>
-              <span class="detail-answer-meta" id="detail-answer-meta">0 từ</span>
-            </div>
-            <div id="answer-source" class="answer-source answer-document" aria-label="Bài đã nộp, có thể chọn các đoạn trích"></div>
-          </div>
-
-          </div>
-
-          <!-- Utility Action Bar -->
-          <div class="detail-utility-bar">
-            <span class="form-hint">
-              Chọn đoạn được đánh dấu để cập nhật nhận xét và căn cứ đánh giá phía trên.
-            </span>
-            <div class="detail-utility-actions">
-              <a class="btn btn--secondary" href="#evidence-heading">Xem nhận xét đang chọn</a>
-              <button type="button" class="btn btn--ghost" id="jump-primary-unmet-btn" hidden>
-                <span class="material-symbols-outlined" aria-hidden="true">error_outline</span>
-                <span>Xem lỗi chính</span>
+            <div class="action-row">
+              <button type="button" class="btn btn--ghost btn--sm" id="jump-primary-unmet-btn" hidden>
+                {{ icon('alert-triangle', 15) }}
+                <span>Tới điểm thiếu đầu tiên</span>
               </button>
-              <button type="button" class="btn btn--secondary" id="copy-answer-btn">
-                <span class="material-symbols-outlined" aria-hidden="true">content_copy</span>
+              <button type="button" class="btn btn--secondary btn--sm" id="copy-answer-btn">
+                {{ icon('copy', 15) }}
                 <span id="copy-answer-label">Sao chép bài làm</span>
               </button>
             </div>
           </div>
-        </div>
-      </div>
-      </details>
 
-      <!-- Adaptive Follow-up Probe & Decision Replay Actions -->
-      <section id="adaptive-probe-section" class="review-glass-card probe-panel review-probe-card" aria-labelledby="probe-heading" hidden>
-        <div class="review-card-head">
-          <div>
-            <h2 id="probe-heading" class="review-card-head__title">
-              <span class="material-symbols-outlined review-card-head__icon" aria-hidden="true">format_quote</span>
-              <span>Hỏi đào sâu có giới hạn</span>
-            </h2>
-            <p id="probe-policy" class="form-hint review-card-head__sub"></p>
+          <div class="v2-lens-badges" aria-label="Thống kê trích dẫn trên bài làm">
+            <span class="badge badge--met" id="detail-met-count-badge">Tiêu chí đạt: 0 trích dẫn</span>
+            <span class="badge badge--unmet" id="detail-unmet-count-badge">Cần cải thiện: 0 trích dẫn</span>
+            <span class="badge badge--unresolved" id="detail-unresolved-count-badge" hidden></span>
+          </div>
+
+          <div id="answer-source" class="answer-source answer-document v2-lens-answer-body" aria-label="Bài đã nộp, chọn đoạn đánh dấu để xem tiêu chí tương ứng"></div>
+
+          <p class="form-hint v2-lens-note">
+            Vùng tô vàng thể hiện đoạn trích được dùng làm bằng chứng cho tiêu chí đang chọn. Đường gạch dưới nét đứt biểu thị đoạn liên quan tới nhiều tiêu chí.
+          </p>
+        </section>
+
+        <!-- Right Column: Tabs (Theo tiêu chí | Tóm tắt nhận xét) + Criterion Cards + Active Criterion Detail -->
+        <div class="v2-lens-criteria-col">
+          <div class="v2-tabs" role="tablist" aria-label="Chế độ xem nhận xét">
+            <button type="button"
+                    role="tab"
+                    id="review-tab-overview"
+                    class="v2-tab is-active"
+                    aria-selected="true"
+                    aria-controls="tab-panel-overview">
+              Theo tiêu chí <span class="v2-tab-count" id="criteria-count-pill">0 tiêu chí</span>
+            </button>
+            <button type="button"
+                    role="tab"
+                    id="review-tab-detail"
+                    class="v2-tab"
+                    aria-selected="false"
+                    aria-controls="tab-panel-detail">
+              Tóm tắt nhận xét
+            </button>
+          </div>
+
+          <!-- Tab 1: Criterion-by-Criterion Rubric & Evidence -->
+          <div id="tab-panel-overview" role="tabpanel" aria-labelledby="review-tab-overview" class="stack">
+            <section class="card v2-criteria-card" aria-labelledby="criteria-heading">
+              <div class="v2-section-head">
+                <h2 id="criteria-heading">Danh sách tiêu chí</h2>
+                <span class="text-muted">Chọn để chiếu đoạn trích</span>
+              </div>
+              <div id="criteria-list" class="criterion-list v2-criterion-list"></div>
+            </section>
+
+            <section class="card evidence-panel v2-active-criterion-panel" aria-labelledby="evidence-heading">
+              <div class="v2-section-head">
+                <div>
+                  <h2 id="evidence-heading" tabindex="-1">
+                    <span id="evidence-panel-title">Nhận xét &amp; căn cứ tiêu chí</span>
+                  </h2>
+                  <p class="form-hint" id="evidence-panel-subtitle" style="margin: 2px 0 0;"></p>
+                </div>
+                <div class="action-row">
+                  <span class="badge badge--neutral" id="evidence-panel-index-badge"></span>
+                  <span class="badge" id="evidence-panel-score-badge"></span>
+                </div>
+              </div>
+
+              <div id="criterion-selection-context" class="stack" aria-live="polite"></div>
+
+              <div class="evidence-explanation-card v2-explanation-box">
+                <h3 class="v2-mini-heading">Nhận định từ bài làm</h3>
+                <p id="selected-criterion-explanation" style="margin: 0;"></p>
+              </div>
+
+              <div id="evidence-detail" class="evidence-detail stack" aria-live="polite"></div>
+            </section>
+          </div>
+
+          <!-- Tab 2: Assessor Summary & Strengths/Improvements -->
+          <div id="tab-panel-detail" role="tabpanel" aria-labelledby="review-tab-detail" class="stack" hidden>
+            <section class="card v2-summary-panel" aria-labelledby="assessor-summary-heading">
+              <h2 id="assessor-summary-heading">Tổng hợp nhận xét</h2>
+              <p id="assessor-summary-text" class="reading-measure">Đang tổng hợp kết quả theo các tiêu chí đã quan sát.</p>
+            </section>
+
+            <section class="card v2-summary-panel" aria-labelledby="review-strengths-heading">
+              <h3 id="review-strengths-heading">Điểm mạnh có căn cứ</h3>
+              <ul id="review-strengths" class="finding-list v2-hairline-list"></ul>
+            </section>
+
+            <section class="card v2-summary-panel" aria-labelledby="review-improvements-heading">
+              <h3 id="review-improvements-heading">Điểm cần củng cố</h3>
+              <ul id="review-improvements" class="finding-list v2-hairline-list"></ul>
+            </section>
+
+            <section class="card v2-summary-panel" id="review-unresolved-section" aria-labelledby="review-unresolved-heading" hidden>
+              <h3 id="review-unresolved-heading">Tiêu chí chưa đủ bằng chứng</h3>
+              <ul id="review-unresolved" class="finding-list v2-hairline-list"></ul>
+            </section>
           </div>
         </div>
-        <p id="probe-reason" class="review-probe-card__reason"></p>
-        <p id="probe-prompt" class="review-probe-card__prompt"></p>
+      </div>
+
+      <!-- Mobile M03 Sticky Criterion Peek Bar (< 900px) -->
+      <div class="v2-mobile-criterion-peek" id="mobile-criterion-peek" aria-label="Điều hướng nhanh tiêu chí">
+        <button type="button" class="btn btn--secondary btn--sm" id="peek-prev-criterion" aria-label="Tiêu chí trước">{{ icon('chevron-left', 16) }}</button>
+        <div class="v2-mobile-criterion-peek__info">
+          <strong id="peek-criterion-label">Tiêu chí 1</strong>
+          <span id="peek-criterion-status" class="text-muted">Chọn để đối chiếu</span>
+        </div>
+        <button type="button" class="btn btn--secondary btn--sm" id="peek-next-criterion" aria-label="Tiêu chí tiếp theo">{{ icon('chevron-right', 16) }}</button>
+      </div>
+
+      <!-- Adaptive Follow-up Probe -->
+      <section id="adaptive-probe-section" class="card v2-probe-card" aria-labelledby="probe-heading" hidden>
+        <div class="v2-section-head">
+          <div>
+            <h2 id="probe-heading">Hỏi đào sâu có giới hạn</h2>
+            <p id="probe-policy" class="form-hint" style="margin: 2px 0 0;"></p>
+          </div>
+        </div>
+        <p id="probe-reason" class="text-secondary"></p>
+        <p id="probe-prompt" class="editorial-prompt"></p>
         <form id="probe-form" class="stack" hidden>
           <div class="form-field">
             <label class="form-label" for="probe-response">Câu trả lời làm rõ (bài gốc vẫn giữ nguyên)</label>
@@ -207,38 +217,44 @@
         </form>
         <div id="probe-error" class="alert alert--error" role="alert" hidden></div>
         <div id="probe-results" class="stack"></div>
-        <p id="probe-variant-note" class="form-hint review-probe-card__note"></p>
+        <p id="probe-variant-note" class="form-hint"></p>
       </section>
 
-      <section id="answer-replay-section" class="replay-callout review-replay-card" aria-labelledby="answer-replay-heading" hidden>
-        <div class="review-replay-card__body">
-          <span class="badge badge--met review-replay-card__badge">
-            <span class="material-symbols-outlined" aria-hidden="true">account_tree</span>
-            <span>Mô phỏng tình huống</span>
-          </span>
-          <h2 id="answer-replay-heading" class="review-replay-card__title">Decision Replay từ bài trả lời này</h2>
-          <p id="answer-replay-summary" class="review-replay-card__summary"></p>
+      <!-- Decision Replay Callout (for technical_case) -->
+      <section id="answer-replay-section" class="v2-priority-card v2-replay-banner" aria-labelledby="answer-replay-heading" hidden>
+        <div class="v2-replay-banner__body">
+          <span class="v2-type-chip v2-type-chip--case">Mô phỏng tình huống</span>
+          <h2 id="answer-replay-heading">Mở cây quyết định từ bài trả lời này</h2>
+          <p id="answer-replay-summary" class="text-secondary"></p>
         </div>
-        <form id="answer-replay-form" method="post" action="#" class="review-replay-card__form">
-          <button id="answer-replay-submit" class="btn btn--primary" type="submit">Mở &amp; tua lại Decision Replay từ bài làm</button>
+        <form id="answer-replay-form" method="post" action="#">
+          <button id="answer-replay-submit" class="btn btn--secondary" type="submit">Mở Mô phỏng từ bài này</button>
         </form>
       </section>
     </div>
 
-    <!-- Footer Navigation Bar -->
-    <div class="review-footer-actions">
+    <!-- Footer Navigation Bar (Single Primary CTA) -->
+    <footer class="v2-evidence-footer">
+      <div class="action-row">
+        <a class="btn btn--secondary" href="/sessions/{{ session.session_id }}/exercises">Xem bài ôn tập theo điểm thiếu</a>
+      </div>
       <div class="action-row">
         {% if session.state == "in_progress" and session.current_answer and answer_id == session.current_answer.answer_id and answer_revision|int == session.current_answer.revision %}
           <button id="next-question" class="btn btn--primary" type="button" hidden>
-            {% if session.progress.current_index + 1 == session.progress.total_questions %}Hoàn tất phiên{% else %}Câu tiếp theo{% endif %}
+            <span>{% if session.progress.current_index + 1 == session.progress.total_questions %}Hoàn tất phiên{% else %}Câu tiếp theo{% endif %}</span>
+            {{ icon('arrow-right', 18) }}
           </button>
+          <a class="btn btn--ghost" href="/sessions/{{ session.session_id }}/summary">Về tổng kết phiên</a>
+        {% else %}
+          <a class="btn btn--primary" href="/sessions/{{ session.session_id }}/summary">
+            <span>Về tổng kết phiên</span>
+            {{ icon('arrow-right', 18) }}
+          </a>
         {% endif %}
-        <a class="btn btn--secondary" href="/sessions/{{ session.session_id }}/exercises">Xem bài tập theo điểm thiếu</a>
       </div>
-      <a class="btn btn--ghost" href="/sessions/{{ session.session_id }}/summary">Xem tổng kết phiên</a>
-    </div>
+    </footer>
   </section>
 </div>
 {% endblock %}
 
-{% block extra_scripts %}<script src="/static/js/evidence.js?v=20261202-assessment-colors" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="/static/js/evidence.js?v=20261204-v2" defer></script>{% endblock %}

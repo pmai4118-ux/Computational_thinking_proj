@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from secrets import token_urlsafe
@@ -48,6 +49,36 @@ MAX_ANSWER_FORM_BODY_BYTES = 256 * 1024
 MAX_ANSWER_FORM_FIELDS = 8
 VIETNAM_TZ = timezone(timedelta(hours=7))
 
+TRACK_LABELS = {
+    "java_backend": "Java Backend",
+    "python_backend": "Python Backend",
+}
+LEVEL_LABELS = {
+    "intern": "Intern",
+    "fresher": "Fresher",
+    "intern_fresher": "Intern / Fresher",
+}
+
+
+def _session_state_value(session_dto) -> str:
+    raw = getattr(session_dto, "state", "")
+    return str(getattr(raw, "value", raw) or "").lower()
+
+
+def _session_can_open_results(session_dto) -> bool:
+    state_val = _session_state_value(session_dto)
+    if state_val in ("completed", "ended_early"):
+        return True
+    return session_dto.progress.answered_count >= session_dto.progress.total_questions
+
+
+def _supports_split_session_levels() -> bool:
+    try:
+        CreateSessionRequest(level="fresher")
+        return True
+    except ValidationError:
+        return False
+
 
 def _format_session_display(
     session_dto,
@@ -60,8 +91,13 @@ def _format_session_display(
         str(session_dto.session_id).startswith("session.practice.")
         or session_dto.progress.total_questions == 1
     )
+    raw_track = str(getattr(session_dto, "track", "") or "python_backend")
+    raw_level = str(getattr(session_dto, "level", "") or "intern_fresher")
+    track_label = TRACK_LABELS.get(raw_track, "Backend")
+    level_label = LEVEL_LABELS.get(raw_level, "Intern / Fresher")
     kind_label = "Lượt luyện bổ trợ" if is_practice else "Phiên luyện phỏng vấn"
     ordinal = f" #{index}" if index is not None else ""
+    role_meta = "" if is_practice else f" · {track_label} ({level_label})"
     created_label = ""
     if created_at is not None:
         aware = (
@@ -70,12 +106,14 @@ def _format_session_display(
             else created_at
         )
         created_label = aware.astimezone(VIETNAM_TZ).strftime("%d/%m/%Y %H:%M")
-        title = f"{kind_label}{ordinal} · {created_label}"
+        title = f"{kind_label}{ordinal}{role_meta} · {created_label}"
     else:
-        title = f"{kind_label}{ordinal} ({session_dto.progress.total_questions} câu)"
+        title = f"{kind_label}{ordinal}{role_meta} ({session_dto.progress.total_questions} câu)"
     return {
         "title": title,
         "kind_label": kind_label,
+        "track_label": track_label,
+        "level_label": level_label,
         "created_label": created_label,
     }
 
@@ -118,8 +156,11 @@ def _setup_payload_too_large(controller: InterviewController) -> HTMLResponse:
     html = create_template_environment().get_template("setup.html").render(
         demo_mode_label=controller.demo_mode_label,
         selected_role="backend_developer",
+        selected_track="python_backend",
         selected_level="intern_fresher",
         selected_language="vi",
+        selected_timing="after_session",
+        jd_analysis_id="",
         field_errors={},
         error_message="Yêu cầu thiết lập quá lớn hoặc có quá nhiều trường.",
         recovery_action="Vui lòng tải lại trang và chỉ gửi các lựa chọn trên biểu mẫu.",
@@ -154,25 +195,32 @@ async def _read_setup_body_with_limit(request: Request) -> bytes | None:
 def _build_jd_highlight_segments(detail: JobAnalysisDetailDTO) -> list[dict[str, object]]:
     """Slice raw JD text into non-overlapping highlighted and plain segments for safe rendering."""
     raw = detail.raw_text
-    spans: list[tuple[int, int, str]] = []
-    for gap in detail.skill_gaps:
-        for ev in gap.evidence:
-            spans.append((ev.start_offset, ev.end_offset, gap.skill_label))
-    for term in detail.unmatched_terms:
-        spans.append((term.start_offset, term.end_offset, f"{term.term_label} (ngoài MVP)"))
+    spans: list[tuple[int, int, str, str]] = []
+    explicit_spans = getattr(detail, "highlight_spans", None)
+    if explicit_spans:
+        for sp in explicit_spans:
+            kind = str(getattr(sp, "highlight_kind", "in_scope") or "in_scope")
+            topic = str(getattr(sp, "topic_label", "") or getattr(sp, "label", "") or "Kỹ năng trích xuất")
+            spans.append((sp.start_offset, sp.end_offset, topic, kind))
+    else:
+        for gap in detail.skill_gaps:
+            for ev in gap.evidence:
+                spans.append((ev.start_offset, ev.end_offset, gap.skill_label, "in_scope"))
+        for term in detail.unmatched_terms:
+            spans.append((term.start_offset, term.end_offset, f"{term.term_label} (ngoài phạm vi)", "out_of_scope"))
     spans.sort(key=lambda item: (item[0], -(item[1] - item[0])))
 
     segments: list[dict[str, object]] = []
     cursor = 0
-    for start, end, label in spans:
+    for start, end, label, kind in spans:
         if start < cursor or end > len(raw) or start >= end:
             continue
         if start > cursor:
-            segments.append({"text": raw[cursor:start], "highlighted": False, "label": ""})
-        segments.append({"text": raw[start:end], "highlighted": True, "label": label})
+            segments.append({"text": raw[cursor:start], "highlighted": False, "label": "", "kind": ""})
+        segments.append({"text": raw[start:end], "highlighted": True, "label": label, "kind": kind})
         cursor = end
     if cursor < len(raw):
-        segments.append({"text": raw[cursor:], "highlighted": False, "label": ""})
+        segments.append({"text": raw[cursor:], "highlighted": False, "label": "", "kind": ""})
     return segments
 
 
@@ -214,7 +262,7 @@ def build_pages_router(
     question_bank_template = _LiveTemplate(env, "question_bank.html")
 
     criterion_type_labels = {
-        "behavior_explanation": "Giải thích hành vi mã",
+        "behavior_explanation": "Giải thích hành vi của mã",
         "contract_preservation": "Giữ hợp đồng & hành vi bên gọi",
         "test_design": "Thiết kế ca kiểm thử",
         "failure_analysis": "Phân tích lỗi & tranh chấp",
@@ -344,12 +392,22 @@ def build_pages_router(
         return HTMLResponse(content=html)
 
     @router.get("/setup", response_class=HTMLResponse)
-    def setup_page(mode: str | None = Query(None)) -> HTMLResponse:
+    def setup_page(
+        mode: str | None = Query(None),
+        track: str | None = Query(None),
+        level: str | None = Query(None),
+        jd_analysis_id: str | None = Query(None),
+    ) -> HTMLResponse:
+        chosen_track = track if track in ("java_backend", "python_backend") else "python_backend"
+        chosen_level = level if level in ("intern", "fresher", "intern_fresher") else "intern_fresher"
         html = setup_template.render(
             demo_mode_label=controller.demo_mode_label,
             selected_role="backend_developer",
-            selected_level="intern_fresher",
+            selected_track=chosen_track,
+            selected_level=chosen_level,
             selected_language="vi",
+            selected_timing="after_session",
+            jd_analysis_id=(jd_analysis_id or "").strip(),
             field_errors={},
             is_diagnostic=(mode == "diagnostic"),
         )
@@ -369,28 +427,57 @@ def build_pages_router(
         except ValueError:
             return _setup_payload_too_large(controller)
         role = _first_form_value(parsed, "role", "backend_developer")
-        level = _first_form_value(parsed, "level", "intern_fresher")
+        track = _first_form_value(parsed, "track", "python_backend")
+        raw_level = _first_form_value(parsed, "level", "intern_fresher")
         language = _first_form_value(parsed, "language", "vi")
         evaluation_timing = _first_form_value(parsed, "evaluation_timing", "after_session")
+        session_kind = _first_form_value(parsed, "session_kind", "standard")
+        jd_analysis_id = _first_form_value(parsed, "jd_analysis_id", "")
+
+        effective_level = raw_level
+        if raw_level in ("intern", "fresher") and not _supports_split_session_levels():
+            effective_level = "intern_fresher"
 
         token, created_new = ensure_owner_cookie_token(
             request.cookies.get(OWNER_COOKIE_NAME)
         )
+        form_kwargs: dict[str, object] = {
+            "role": role,
+            "level": effective_level,
+            "language": language,
+            "owner_token": token,
+            "evaluation_timing": evaluation_timing,
+        }
+        try:
+            sig_params = inspect.signature(controller.create_session_from_form).parameters
+            accepts_var_kw = any(
+                p.kind == inspect.Parameter.VAR_KEYWORD for p in sig_params.values()
+            )
+        except (TypeError, ValueError):
+            sig_params = {}
+            accepts_var_kw = False
+        if "track" in sig_params or accepts_var_kw:
+            form_kwargs["track"] = track
+        if "session_kind" in sig_params or accepts_var_kw:
+            form_kwargs["session_kind"] = session_kind
+        if jd_analysis_id and ("jd_analysis_id" in sig_params or accepts_var_kw):
+            form_kwargs["jd_analysis_id"] = jd_analysis_id
+
         try:
             created = await run_in_threadpool(
                 controller.create_session_from_form,
-                role=role,
-                level=level,
-                language=language,
-                owner_token=token,
-                evaluation_timing=evaluation_timing,
+                **form_kwargs,
             )
         except ApiControllerError as error:
             html = setup_template.render(
                 demo_mode_label=controller.demo_mode_label,
                 selected_role=role,
-                selected_level=level,
+                selected_track=track,
+                selected_level=raw_level,
                 selected_language=language,
+                selected_timing=evaluation_timing,
+                jd_analysis_id=jd_analysis_id,
+                is_diagnostic=(session_kind == "diagnostic"),
                 field_errors=error.payload.field_errors,
                 error_message=error.payload.message,
                 recovery_action=error.payload.recovery_action,
@@ -430,11 +517,16 @@ def build_pages_router(
         session_dto, error_response = _get_owned_session_page_data(session_id, request)
         if error_response is not None:
             return error_response
-        if session_dto.progress.answered_count == session_dto.progress.total_questions:
+        if _session_can_open_results(session_dto) and _session_state_value(session_dto) != "expired":
             return RedirectResponse(url=f"/sessions/{session_id}/summary", status_code=303)
+        if session_dto.progress.answered_count >= session_dto.progress.total_questions:
+            return RedirectResponse(url=f"/sessions/{session_id}/summary", status_code=303)
+        owner_token = request.cookies.get(OWNER_COOKIE_NAME)
+        created_at = controller.get_session_created_at(SessionId(session_id), owner_token=owner_token)
         html = workspace_template.render(
             demo_mode_label=controller.demo_mode_label,
             session=session_dto,
+            session_display=_format_session_display(session_dto, created_at=created_at),
             submission_id=token_urlsafe(16),
             answer_text=session_dto.current_draft or "",
         )
@@ -568,7 +660,7 @@ def build_pages_router(
         session_dto, error_response = _get_owned_session_page_data(session_id, request)
         if error_response is not None:
             return error_response
-        if session_dto.progress.answered_count < session_dto.progress.total_questions:
+        if not _session_can_open_results(session_dto):
             return RedirectResponse(url=f"/sessions/{session_id}", status_code=303)
         if evaluation_controller is None:
             return HTMLResponse(status_code=status.HTTP_503_SERVICE_UNAVAILABLE)
@@ -609,7 +701,7 @@ def build_pages_router(
         session_dto, error_response = _get_owned_session_page_data(session_id, request)
         if error_response is not None:
             return error_response
-        if session_dto.progress.answered_count < session_dto.progress.total_questions:
+        if not _session_can_open_results(session_dto):
             return RedirectResponse(url=f"/sessions/{session_id}", status_code=303)
         if evaluation_controller is None:
             return HTMLResponse(status_code=status.HTTP_503_SERVICE_UNAVAILABLE)
@@ -641,7 +733,7 @@ def build_pages_router(
         session_dto, error_response = _get_owned_session_page_data(session_id, request)
         if error_response is not None:
             return error_response
-        if session_dto.progress.answered_count < session_dto.progress.total_questions:
+        if not _session_can_open_results(session_dto):
             return RedirectResponse(url=f"/sessions/{session_id}", status_code=303)
         answer_id = request.query_params.get("answer_id")
         answer_revision = request.query_params.get("revision")
@@ -664,7 +756,7 @@ def build_pages_router(
         session_dto, error_response = _get_owned_session_page_data(session_id, request)
         if error_response is not None:
             return error_response
-        if session_dto.progress.answered_count < session_dto.progress.total_questions:
+        if not _session_can_open_results(session_dto):
             return RedirectResponse(url=f"/sessions/{session_id}", status_code=303)
         owner_token = request.cookies.get(OWNER_COOKIE_NAME)
         created_at = controller.get_session_created_at(
@@ -686,7 +778,7 @@ def build_pages_router(
         session_dto, error_response = _get_owned_session_page_data(session_id, request)
         if error_response is not None:
             return error_response
-        if session_dto.progress.answered_count < session_dto.progress.total_questions:
+        if not _session_can_open_results(session_dto):
             return RedirectResponse(url=f"/sessions/{session_id}", status_code=303)
         html = exercise_template.render(
             demo_mode_label=controller.demo_mode_label,
@@ -728,7 +820,7 @@ def build_pages_router(
                 highlighted_segments=(),
                 form_values={},
                 error_message="Nội dung JD gửi lên vượt quá giới hạn dung lượng.",
-                recovery_action="Hãy rút gọn văn bản JD xuống dưới 30.000 ký tự và thử lại.",
+                recovery_action="Hãy rút gọn văn bản JD xuống dưới 8.000 ký tự và thử lại.",
             )
             return HTMLResponse(content=html, status_code=status.HTTP_413_CONTENT_TOO_LARGE)
         parsed = parse_qs(

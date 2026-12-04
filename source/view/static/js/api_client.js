@@ -77,13 +77,14 @@
     return error;
   }
 
-  async function request(path, { method = "GET", body } = {}) {
+  async function request(path, { method = "GET", body, signal } = {}) {
     const headers = { accept: "application/json" };
     const options = {
       method,
       credentials: "same-origin",
       headers,
     };
+    if (signal) options.signal = signal;
     if (body !== undefined) {
       headers["content-type"] = "application/json";
       options.body = JSON.stringify(body);
@@ -92,7 +93,8 @@
     let response;
     try {
       response = await fetch(`${API_PREFIX}${path}`, options);
-    } catch (_cause) {
+    } catch (cause) {
+      if (cause && cause.name === "AbortError") throw cause;
       const error = new Error("Không thể kết nối tới máy chủ. Hãy kiểm tra mạng rồi thử lại.");
       error.status = null;
       error.code = "NETWORK_ERROR";
@@ -123,8 +125,23 @@
       const query = track ? `?track=${encodeURIComponent(track)}` : "";
       return request(`/learning-paths/catalog${query}`);
     },
+    getActiveLearningPath(language) {
+      const query = language ? `?language=${encode(language)}` : "";
+      return request(`/learning-paths/active${query}`);
+    },
+    updateLearningProgress(payload) {
+      return request("/learning-paths/progress", { method: "PUT", body: payload });
+    },
     getProfile() {
       return request("/profile");
+    },
+    getQuestion(questionId, { preview = false, signal } = {}) {
+      const suffix = preview ? "/preview" : "";
+      return request(`/questions/${encode(questionId)}${suffix}`, { signal });
+    },
+    practiceQuestion(questionId) {
+      const path = ["/questions", encode(questionId), "practice"].join("/");
+      return request(path, { method: "POST" });
     },
     getHints(questionId, level) {
       const query = level ? `?level=${encode(level)}` : "";
@@ -145,6 +162,9 @@
     createLearningPlan(payload, language) {
       const query = language ? `?language=${encode(language)}` : "";
       return request(`/learning-paths/plan${query}`, { method: "POST", body: payload });
+    },
+    retryJdAiPrep(analysisId) {
+      return request(`/jd-analyses/${encode(analysisId)}/retry-ai-prep`, { method: "POST" });
     },
     createSession(payload) {
       return request("/sessions", {

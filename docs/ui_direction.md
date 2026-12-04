@@ -16,14 +16,14 @@
 
 ## 1. Định hướng thẩm mỹ và nguyên tắc hiển thị
 
-- **Hướng hiện hành (30/11/2026):** Nền trung tính `#F4F6F5`, thẻ `#FFFFFF`, xanh teal `#0B4E4A`. Dùng token chung và nhãn đầu trang từ `partials/page_meta.html` khi cần; tránh nhắc lại tiêu đề. Logo SVG hội thoại dùng chung ở header, auth, footer và favicon. Chi tiết audit và motion: [UNSLOP_UX.md](UNSLOP_UX.md).
-- **Bề mặt rõ ràng:** Điều hướng, đề bài, câu trả lời và tiêu chí dùng nền đặc, đường viền dịu; không phủ kính mờ, bóng màu hoặc gradient lên nội dung.
+- **Hướng hiện hành (04/12/2026 — Notebook V2 “Sổ tay phỏng vấn”):** Nền giấy ấm `--bg-canvas: #F7F5F0`, thẻ `--bg-surface: #FFFFFF`, nhấn chính xanh cobalt biên tập `--primary-default: #213A8F`, bút dạ căn cứ `--marker-active: #FFD43B` / `--marker-idle: #FFF0B3`, khối mã tối `#1B1D26`, và Sidebar dọc `248px` trên Desktop (chuyển sang thanh đáy 4 mục trên màn hình hẹp `390px` / `360px` và ẩn hoàn toàn ở Focus Mode `D04`).
+- **Bề mặt rõ ràng:** Điều hướng, đề bài, câu trả lời và tiêu chí dùng nền đặc, đường viền dịu (`#E4DFD3`); không phủ kính mờ, bóng màu hoặc gradient lên nội dung.
 - **Áp dụng theo luồng:** U03 nhấn vào đề bài và vùng nhập; U04 làm nổi bật điểm tổng cùng căn cứ theo từng tiêu chí; U05 trình bày độ phủ và kết quả như báo cáo đầu vào; U06 trình bày điểm thiếu đã xác nhận và bài luyện như lộ trình. Không thêm điểm tổng hợp hay đề xuất nếu API chưa trả dữ liệu đó.
 - **Ưu tiên độ đọc cho văn bản kỹ thuật tiếng Việt:**
   - Khung đề bài, ô trả lời, đoạn trích căn cứ và rubric dùng bề mặt đặc từ `--color-surface` / `--color-surface-elevated`; không ép trắng thuần. Kiểm tra tương phản trên nền thực tế.
-  - Dùng `"Google Sans"` hiện có kèm fallback hệ thống hỗ trợ tiếng Việt (`--line-height-relaxed: 1.6`, chiều dài đọc tối đa `72ch`).
+  - Dùng `"Be Vietnam Pro"` cho giao diện tiếng Việt, `"Literata"` cho đề bài biên tập, và `"JetBrains Mono"` riêng cho khối mã và con số (`--line-height-relaxed: 1.6875`, chiều dài đọc tối đa `68ch`).
 - **Minh bạch trạng thái:**
-  - Không dùng màu sắc đơn lẻ để báo trạng thái tiêu chí; mọi trạng thái (`Đạt`, `Chưa đạt`, `Chưa đủ bằng chứng`, `Lỗi đánh giá`) phải đi kèm nhãn văn bản tiếng Việt tường minh.
+  - Không dùng màu sắc đơn lẻ để báo trạng thái tiêu chí; mọi trạng thái (`Đạt`, `Cần bổ sung`, `Chưa đạt`, `Chưa đủ bằng chứng`, `Lỗi đánh giá`) phải đi kèm biểu tượng và nhãn văn bản tiếng Việt tường minh.
   - Khi chạy với `EVALUATION_PROVIDER=fixture`, thanh trạng thái hiển thị huy hiệu **`Dữ liệu minh họa`** để không nhầm với kết quả chấm từ AI thật.
 
 ---
@@ -104,19 +104,20 @@
 
 | Nhóm | Biến CSS | Giá trị | Mục đích sử dụng |
 | --- | --- | --- | --- |
-| **Bề mặt** | `--color-canvas` | `#F4F6F5` | Nền trung tính dùng chung |
-| | `--color-surface` | `#FFFFFF` | Nền thẻ đề bài, ô trả lời, rubric |
-| | `--color-subtle` | `#DEEBE2` | Nền chip và vùng nhấn phụ |
-| | `--color-border` / `--color-border-strong` | `#CAD6C6` / `#B3C3AE` | Viền nhẹ, giữ phân cấp |
-| **Thương hiệu** | `--brand-main-rgb` → `--color-primary` | `11 78 74` (`#0B4E4A`) | Một cấu hình xanh chính; dùng qua alias |
-| | `--color-primary-hover` | `#0A6E64` | Trạng thái hover |
-| **Văn bản** | `--color-text` | `#162626` | Văn bản chính |
-| | `--color-text-secondary` | `#3F4E4D` | Nhãn phụ và metadata |
-| **Trạng thái tiêu chí** | `--color-status-met-*` | `#ECFDF5` / `#047857` | Đạt, đi kèm nhãn chữ |
-| | `--color-status-unmet-*` | `#FEF2F2` / `#DC2626` / `#B91C1C` | Chưa đạt |
-| | `--color-status-unresolved-*` | `#FFFBEB` / `#D97706` / `#92400E` | Tiêu chí `insufficient_evidence` (`Chưa đủ bằng chứng`) |
-| | `--color-status-error-*` | `#FFF1F2` / `#E11D48` / `#9F1239` | Lỗi lưu bài hoặc provider |
-| **Đánh dấu căn cứ** | `--color-evidence-highlight-active-bg` | `#A7F3D0` | Đoạn trích nguyên văn đang chọn |
+| **Bề mặt** | `--bg-canvas` / `--color-canvas` | `#F7F5F0` | Nền giấy ấm dùng chung |
+| | `--bg-surface` / `--color-surface` | `#FFFFFF` | Nền thẻ đề bài, ô trả lời, rubric |
+| | `--bg-sunken` / `--color-subtle` | `#EFECE4` | Nền vùng chìm và chip phụ |
+| | `--border-default` / `--border-strong` | `#E4DFD3` / `#CFC8B8` | Viền ấm nhẹ, giữ phân cấp |
+| **Thương hiệu** | `--primary-default` / `--brand-main-rgb` | `#213A8F` (`33 58 143`) | Cobalt biên tập dùng cho 1 nút hành động chính / màn |
+| | `--primary-hover` | `#192D70` | Trạng thái hover |
+| **Văn bản** | `--text-primary` | `#17181F` | Mực văn bản chính |
+| | `--text-secondary` | `#4A4D58` | Nhãn phụ và metadata |
+| **Trạng thái tiêu chí** | `--status-met-*` | `#E6F4EC` / `#1E7A46` | `Đạt`, đi kèm icon và nhãn chữ |
+| | `--status-partial-*` | `#FAF0EC` / `#9E3B24` | `Cần bổ sung` (`0 < score < max_score`) |
+| | `--status-unmet-*` | `#FBEAE6` / `#B4321F` | `Chưa đạt` (`score == 0`) |
+| | `--status-unresolved-*` | `#F1F0EC` / `#5B5F6B` | Tiêu chí `insufficient_evidence` (`Chưa đủ bằng chứng`) |
+| | `--status-error-*` | `#FCE8EE` / `#9F1D3A` | Lỗi lưu bài hoặc provider |
+| **Đánh dấu căn cứ** | `--marker-active` / `--color-evidence-highlight-active-bg` | `#FFD43B` | Đoạn trích nguyên văn đang chọn |
 
 ---
 

@@ -32,26 +32,37 @@
     programming_knowledge: "Kiến thức lập trình",
     technical_case: "Tình huống kỹ thuật",
     algorithm_explanation: "Giải thích thuật toán",
-    ai_code_review: "Đánh giá mã nguồn",
+    ai_code_review: "Phản biện code AI",
   };
-  const categoryIcons = {
-    programming_knowledge: "code",
-    technical_case: "database",
-    algorithm_explanation: "memory",
-    ai_code_review: "rate_review",
+  const skillNames = {
+    "skill.programming.code_semantics": "Ngữ nghĩa mã nguồn & ngôn ngữ lập trình",
+    "skill.backend.data_consistency": "Nhất quán dữ liệu & giao dịch Backend",
+    "skill.algorithms.correctness_and_complexity": "Tính đúng đắn & độ phức tạp thuật toán",
+    "skill.engineering.code_review_and_verification": "Phản biện mã nguồn & thiết kế kiểm thử",
   };
   const stateNames = {
     completed: "Đã hoàn thành",
-    ended_early: "Đã kết thúc sớm",
+    ended_early: "Kết thúc sớm",
     in_progress: "Đang thực hiện",
     expired: "Đã hết hạn",
   };
   const evaluationNames = {
-    completed: "Đã có kết quả",
-    pending: "Đang chờ đánh giá",
-    processing: "Đang đánh giá",
-    failed: "Đánh giá thất bại",
+    completed: "Đã chấm",
+    pending: "Đang chờ đối chiếu",
+    processing: "Đang đối chiếu",
+    failed: "Chưa chấm xong",
+    unanswered: "Chưa trả lời",
   };
+
+  function humanizeId(raw) {
+    if (!raw) return "";
+    if (skillNames[raw]) return skillNames[raw];
+    if (categoryNames[raw]) return categoryNames[raw];
+    if (String(raw).startsWith("skill.") || String(raw).includes(".")) {
+      return "Tiêu chí kỹ thuật liên quan";
+    }
+    return String(raw);
+  }
 
   function node(tag, className, text) {
     const item = document.createElement(tag);
@@ -60,25 +71,27 @@
     return item;
   }
 
-  function iconSpan(symbolName, className = "material-symbols-outlined") {
-    const span = node("span", className, symbolName);
-    span.setAttribute("aria-hidden", "true");
-    return span;
-  }
-
   function appendValues(list, values) {
+    if (!list) return;
     list.replaceChildren();
     for (const value of values || []) {
-      list.append(node("li", "", categoryNames[value] || value));
+      list.append(node("li", "", categoryNames[value] || humanizeId(value)));
     }
     if (!values || values.length === 0) list.append(node("li", "", "Không có"));
   }
 
-  function buildCriterionLabelMap(observedGaps) {
+  function buildCriterionLabelMap(observedGaps, reportDetails) {
     const labels = new Map();
     for (const gap of observedGaps || []) {
       if (gap.criterion_id && gap.criterion_label) {
         labels.set(gap.criterion_id, gap.criterion_label);
+      }
+    }
+    for (const det of reportDetails || []) {
+      for (const finding of det.findings || []) {
+        if (finding.criterion_id && finding.criterion_label) {
+          labels.set(finding.criterion_id, finding.criterion_label);
+        }
       }
     }
     return labels;
@@ -88,9 +101,7 @@
     if (!toggleOutcomesBtn) return;
     toggleOutcomesBtn.hidden = !hasDetails;
     if (!hasDetails) return;
-    const icon = iconSpan(allDetailsExpanded ? "unfold_less" : "unfold_more");
-    const label = node("span", "", allDetailsExpanded ? "Thu gọn tất cả" : "Mở rộng tất cả");
-    toggleOutcomesBtn.replaceChildren(icon, label);
+    toggleOutcomesBtn.replaceChildren(node("span", "", allDetailsExpanded ? "Thu gọn tất cả" : "Mở rộng tất cả"));
     toggleOutcomesBtn.setAttribute("aria-pressed", String(allDetailsExpanded));
   }
 
@@ -98,7 +109,7 @@
     drawer.hidden = !expanded;
     triggerBtn.setAttribute("aria-expanded", String(expanded));
     const textEl = triggerBtn.querySelector("[data-toggle-label]");
-    if (textEl) textEl.textContent = expanded ? "Thu gọn nhận xét" : "Xem nhận xét & căn cứ";
+    if (textEl) textEl.textContent = expanded ? "Thu gọn nhận xét" : "Xem tóm tắt tiêu chí";
   }
 
   if (toggleOutcomesBtn && typeof toggleOutcomesBtn.addEventListener === "function") {
@@ -115,9 +126,32 @@
     });
   }
 
+  function resolveOutcomeBadge(outcome) {
+    const isUnanswered = (!outcome.answer_ref || !outcome.answer_ref.id) && (outcome.answer_text === null || outcome.answer_text === undefined);
+    if (isUnanswered || outcome.evaluation_status === "unanswered") {
+      return { cls: "badge badge--unresolved", text: "? Chưa trả lời · Không tính 0 điểm" };
+    }
+    if (outcome.evaluation_status === "pending" || outcome.evaluation_status === "processing") {
+      return { cls: "badge badge--unresolved", text: "Đang đối chiếu…" };
+    }
+    if (outcome.evaluation_status === "failed") {
+      return { cls: "badge badge--error", text: "! Lỗi đối chiếu · Giữ nguyên bài gốc" };
+    }
+    if (outcome.total_score === null || outcome.total_score === undefined) {
+      return { cls: "badge badge--unresolved", text: "? Chưa tính tổng điểm (thiếu bằng chứng)" };
+    }
+    if (outcome.maximum_score && outcome.total_score === outcome.maximum_score) {
+      return { cls: "badge badge--met", text: `✓ Đạt · ${outcome.total_score}/${outcome.maximum_score}` };
+    }
+    if (outcome.total_score > 0) {
+      return { cls: "badge badge--partial", text: `◐ Cần bổ sung · ${outcome.total_score}/${outcome.maximum_score}` };
+    }
+    return { cls: "badge badge--unmet", text: `✕ Chưa đạt · 0/${outcome.maximum_score}` };
+  }
+
   function renderOutcome(outcome, criterionLabels, detail, index, openAnswerIds) {
-    const item = node("li", "outcome-card");
-    item.dataset.evaluationState = outcome.evaluation_status;
+    const item = node("li", "outcome-card v2-outcome-row");
+    item.dataset.evaluationState = outcome.evaluation_status || "unanswered";
     item.dataset.category = outcome.category || "";
 
     if (["pending", "processing"].includes(outcome.evaluation_status)) {
@@ -127,104 +161,74 @@
     }
 
     const mainRow = node("div", "outcome-card__main");
-    const identity = node("div", "outcome-card__identity");
-    const iconBox = node("div", "outcome-cat-icon");
-    iconBox.setAttribute("aria-hidden", "true");
-    iconBox.append(iconSpan(categoryIcons[outcome.category] || "quiz"));
-
     const summaryCol = node("div", "outcome-card__summary");
     const meta = node("div", "outcome-meta");
-    meta.append(node("span", "outcome-chip outcome-chip--category", categoryNames[outcome.category] || outcome.category));
-    meta.append(node("span", "outcome-chip outcome-chip--neutral", evaluationNames[outcome.evaluation_status] || "Chưa có trạng thái đánh giá"));
 
-    let scoreText;
-    let scoreTone = "pending";
-    if (outcome.total_score === null || outcome.total_score === undefined) {
-      scoreText = outcome.evaluation_status === "completed" && outcome.unresolved_criteria_count > 0
-        ? "Chưa tính tổng điểm (còn tiêu chí chưa đủ bằng chứng)."
-        : outcome.evaluation_status === "completed"
-          ? "Chưa có điểm tổng hợp trong dữ liệu phiên."
-          : "Chưa có điểm vì câu trả lời chưa có kết quả đánh giá.";
-    } else {
-      scoreText = `${outcome.total_score} / ${outcome.maximum_score} điểm`;
-      if (outcome.maximum_score && outcome.total_score === outcome.maximum_score) scoreTone = "full";
-      else if (outcome.total_score === 0) scoreTone = "zero";
-      else scoreTone = "partial";
-    }
-    const scorePill = node("span", `outcome-score-pill outcome-score-pill--${scoreTone}`);
-    const scoreDot = node("span", "outcome-score-pill__dot");
-    scoreDot.setAttribute("aria-hidden", "true");
-    scorePill.append(scoreDot, node("span", "", scoreText));
-    meta.append(scorePill);
+    const catChip = node("span", "v2-type-chip", categoryNames[outcome.category] || "Câu hỏi kỹ thuật");
+    catChip.setAttribute("data-category", outcome.category || "");
+    meta.append(catChip);
+
+    const statusInfo = resolveOutcomeBadge(outcome);
+    meta.append(node("span", statusInfo.cls, statusInfo.text));
     summaryCol.append(meta);
 
-    const questionTitle = categoryNames[outcome.category] || "Câu trả lời kỹ thuật";
+    const questionTitle = outcome.question_title || categoryNames[outcome.category] || "Câu hỏi phỏng vấn";
     const prefix = Number.isInteger(index) ? `Câu ${index + 1}: ` : "";
-    const heading = node("h3", "", `${prefix}${questionTitle}`);
-    summaryCol.append(heading);
+    summaryCol.append(node("h3", "v2-outcome-title", `${prefix}${questionTitle}`));
+
     if (outcome.question_prompt) {
       const prompt = node("details", "outcome-prompt");
-      prompt.dataset.answerKey = `prompt:${outcome.question_ref.id}:${outcome.question_ref.version}`;
+      const qId = outcome.question_ref ? `${outcome.question_ref.id}:${outcome.question_ref.version}` : String(index);
+      prompt.dataset.answerKey = `prompt:${qId}`;
       prompt.open = Boolean(openAnswerIds?.has(prompt.dataset.answerKey));
       prompt.append(node("summary", "", "Đọc đề bài"), node("p", "reading-measure", outcome.question_prompt));
       summaryCol.append(prompt);
     }
 
     if (outcome.unresolved_criteria_count > 0) {
-      summaryCol.append(node("p", "outcome-note-line", `${outcome.unresolved_criteria_count} tiêu chí chưa đủ bằng chứng.`));
+      summaryCol.append(node("p", "outcome-note-line", `${outcome.unresolved_criteria_count} tiêu chí chưa đủ bằng chứng (không tính 0 điểm).`));
     }
     if (outcome.confirmed_gap_criterion_ids && outcome.confirmed_gap_criterion_ids.length) {
-      const gapNames = outcome.confirmed_gap_criterion_ids.map(
-        (criterionId) => criterionLabels.get(criterionId) || criterionId
-      );
-      summaryCol.append(node("p", "outcome-note-line", `Điểm thiếu đã xác nhận: ${gapNames.join(", ")}`));
+      const gapNames = outcome.confirmed_gap_criterion_ids
+        .map((criterionId) => criterionLabels.get(criterionId) || humanizeId(criterionId))
+        .filter(Boolean);
+      summaryCol.append(node("p", "outcome-note-line", `Điểm cần củng cố: ${gapNames.join(", ")}`));
     }
     if (outcome.evaluation_status === "failed") {
-      summaryCol.append(node("p", "outcome-note-line", outcome.failure_message || "Chưa thể hoàn tất đánh giá. Câu trả lời vẫn được lưu."));
+      summaryCol.append(node("p", "outcome-note-line", outcome.failure_message || "Chưa thể hoàn tất đánh giá. Câu trả lời gốc vẫn được lưu."));
     }
 
-    identity.append(iconBox, summaryCol);
-    mainRow.append(identity);
+    mainRow.append(summaryCol);
 
     const hasFindings = Boolean(detail && detail.findings && detail.findings.length);
     let drawer = null;
     if (hasFindings) {
       const controls = node("div", "outcome-card__controls");
-      const expandBtn = node("button", "outcome-expand-btn");
+      const expandBtn = node("button", "btn btn--ghost btn--sm outcome-expand-btn");
       expandBtn.type = "button";
       const labelSpan = node("span", "", allDetailsExpanded ? "Thu gọn nhận xét" : "Xem tóm tắt tiêu chí");
       labelSpan.dataset.toggleLabel = "";
-      expandBtn.append(labelSpan, iconSpan("expand_more"));
+      expandBtn.append(labelSpan);
       expandBtn.setAttribute("aria-expanded", String(allDetailsExpanded));
 
       drawer = node("div", "outcome-details");
       drawer.hidden = !allDetailsExpanded;
       const metCount = detail.findings.filter((f) => f.status === "met").length;
       const head = node("div", "outcome-details__head");
-      head.append(
-        node("span", "", `Chi tiết căn cứ rubric (${metCount}/${detail.findings.length} tiêu chí đạt)`),
-        node("span", "", "Đối chiếu tiêu chí đã quan sát")
-      );
+      head.append(node("strong", "", `Căn cứ rubric (${metCount}/${detail.findings.length} tiêu chí đạt)`));
       drawer.append(head);
 
       const findingsList = node("ul", "outcome-findings-list");
       for (const finding of detail.findings) {
         const li = node("li", "outcome-finding-item");
         li.dataset.status = finding.status || "unresolved";
-        const iconName = finding.status === "met"
-          ? "check_circle"
-          : finding.status === "unmet"
-            ? "cancel"
-            : "remove_circle";
-        li.append(iconSpan(iconName, "material-symbols-outlined outcome-finding-icon"));
-
+        const label = finding.status === "met" ? "✓ Đạt" : finding.status === "unmet" ? "✕ Cần cải thiện" : "? Chưa đủ bằng chứng";
         const bodyWrap = node("div", "");
-        const label = finding.status === "met" ? "Đạt" : finding.status === "unmet" ? "Cần cải thiện" : "Chưa đủ căn cứ";
-        bodyWrap.append(node("strong", "", `${finding.criterion_label}: ${label}. `));
+        bodyWrap.append(node("strong", "", `${finding.criterion_label} (${label}): `));
         bodyWrap.append(document.createTextNode(finding.explanation || ""));
         const evidence = (finding.evidence || []).map((ev) => ev.quote || ev.observation).filter(Boolean);
         if (evidence.length) {
-          bodyWrap.append(node("span", "outcome-finding-evidence", `Căn cứ: ${evidence.join("; ")}`));
+          bodyWrap.append(node("p", "form-hint", `Trích dẫn: “${evidence.join("”; “")}”`));
         }
         li.append(bodyWrap);
         findingsList.append(li);
@@ -241,13 +245,16 @@
     }
 
     item.append(mainRow);
+
     if (outcome.question_code) {
       const reference = node("details", "outcome-prompt");
-      reference.dataset.answerKey = `reference:${outcome.question_ref.id}:${outcome.question_ref.version}`;
+      const qId = outcome.question_ref ? `${outcome.question_ref.id}:${outcome.question_ref.version}` : String(index);
+      reference.dataset.answerKey = `reference:${qId}`;
       reference.open = Boolean(openAnswerIds?.has(reference.dataset.answerKey));
-      reference.append(node("summary", "", "Xem nội dung tham chiếu của đề"), node("pre", "code-block", outcome.question_code));
+      reference.append(node("summary", "", "Xem mã nguồn tham chiếu"), node("pre", "code-block", outcome.question_code));
       item.append(reference);
     }
+
     if (outcome.answer_text !== null && outcome.answer_text !== undefined) {
       const details = node("details", "outcome-saved-answer");
       const answerKey = outcome.answer_ref ? `${outcome.answer_ref.id}:${outcome.answer_ref.revision}` : "";
@@ -255,7 +262,7 @@
         details.dataset.answerKey = answerKey;
         if (openAnswerIds && openAnswerIds.has(answerKey)) details.open = true;
       }
-      details.append(node("summary", "", "Xem câu trả lời đã lưu"));
+      details.append(node("summary", "", "Xem bài đã nộp"));
       const answerDocument = node("div", "answer-source answer-document", outcome.answer_text);
       if (window.InterviewAnswerDocument) window.InterviewAnswerDocument.render(answerDocument, outcome.answer_text);
       details.append(answerDocument);
@@ -287,7 +294,7 @@
       actions.append(retry);
     }
     if (outcome.answer_ref && outcome.answer_ref.id) {
-      const review = node("a", "btn btn--secondary", "Xem chi tiết câu trả lời");
+      const review = node("a", "btn btn--secondary btn--sm", "Đối chiếu bằng chứng");
       const reviewUrl = new URL(`/sessions/${encodeURIComponent(sessionId)}/review`, window.location.origin);
       reviewUrl.searchParams.set("answer_id", outcome.answer_ref.id);
       reviewUrl.searchParams.set("revision", String(outcome.answer_ref.revision));
@@ -298,13 +305,13 @@
       const replayForm = node("form", "");
       replayForm.method = "post";
       replayForm.action = `/sessions/${encodeURIComponent(sessionId)}/answers/${encodeURIComponent(outcome.answer_ref.id)}/replay/start?revision=${encodeURIComponent(String(outcome.answer_ref.revision))}`;
-      const replayBtn = node("button", "btn btn--secondary", "Tua lại Decision Replay");
+      const replayBtn = node("button", "btn btn--secondary btn--sm", "Mở Mô phỏng tình huống");
       replayBtn.type = "submit";
       replayForm.append(replayBtn);
       actions.append(replayForm);
     }
     if (outcome.confirmed_gap_criterion_ids && outcome.confirmed_gap_criterion_ids.length) {
-      const exercise = node("a", "btn btn--secondary", "Bài luyện liên quan");
+      const exercise = node("a", "btn btn--ghost btn--sm", "Ôn điểm thiếu");
       exercise.href = `/sessions/${encodeURIComponent(sessionId)}/exercises?skill_id=${encodeURIComponent(outcome.skill_id || "")}`;
       actions.append(exercise);
     }
@@ -313,11 +320,14 @@
   }
 
   function renderGap(gap) {
-    const item = node("li", "gap-card");
-    item.append(node("h3", "", gap.criterion_label || gap.skill_label || "Điểm cần luyện"));
-    if (gap.skill_label) item.append(node("p", "", `Kỹ năng: ${gap.skill_label}`));
-    item.append(node("p", "", gap.reason || "Chưa có mô tả chi tiết cho điểm thiếu này."));
-    const link = node("a", "btn btn--secondary", "Tìm bài tập cho kỹ năng này");
+    const item = node("li", "gap-card v2-gap-row");
+    const title = gap.criterion_label || gap.skill_label || humanizeId(gap.skill_id) || "Điểm cần luyện";
+    item.append(node("h3", "", title));
+    if (gap.skill_label || gap.skill_id) {
+      item.append(node("p", "text-muted", `Nhóm kỹ năng: ${gap.skill_label || humanizeId(gap.skill_id)}`));
+    }
+    item.append(node("p", "", gap.reason || "Cần bổ sung lập luận hoặc ca kiểm chứng cho tiêu chí này."));
+    const link = node("a", "btn btn--secondary btn--sm", "Tìm bài tập cho kỹ năng này");
     link.href = `/sessions/${encodeURIComponent(sessionId)}/exercises?skill_id=${encodeURIComponent(gap.skill_id || "")}`;
     item.append(link);
     return item;
@@ -328,41 +338,44 @@
     const textEl = document.querySelector("#summary-replay-text");
     const actionsEl = document.querySelector("#summary-replay-actions");
     if (!banner || !textEl || !actionsEl) return;
-    const caseOutcome = (data.outcomes || []).find((item) => item.category === "technical_case");
-    if (!caseOutcome) {
+    const caseOutcomes = (data.outcomes || []).filter((item) => item.category === "technical_case");
+    if (!caseOutcomes.length) {
       banner.hidden = true;
       return;
     }
     banner.hidden = false;
     actionsEl.replaceChildren();
-    const totalQ = Number(data.total_question_count || 0);
-    const answeredQ = (data.outcomes || []).filter((item) => item.answer_ref && item.answer_ref.id).length;
-    const sessionFullyAnswered = totalQ > 0 && answeredQ >= totalQ;
 
-    if (!sessionFullyAnswered) {
-      textEl.textContent = `Cần hoàn tất đủ ${totalQ}/${totalQ} câu của phiên (hiện mới nộp ${answeredQ}/${totalQ}) để mở Decision Replay cho câu Tình huống kỹ thuật.`;
+    const readyCases = caseOutcomes.filter(
+      (c) => c.answer_ref && c.answer_ref.id && c.evaluation_status === "completed"
+    );
+    const pendingCases = caseOutcomes.filter(
+      (c) => c.answer_ref && c.answer_ref.id && ["pending", "processing"].includes(c.evaluation_status)
+    );
+
+    if (readyCases.length) {
+      textEl.textContent = `Có ${readyCases.length} bài Tình huống kỹ thuật đã đối chiếu xong để bạn mở cây quyết định rẽ nhánh:`;
+      readyCases.forEach((caseItem, idx) => {
+        const form = node("form", "");
+        form.method = "post";
+        form.action = `/sessions/${encodeURIComponent(sessionId)}/answers/${encodeURIComponent(caseItem.answer_ref.id)}/replay/start?revision=${encodeURIComponent(String(caseItem.answer_ref.revision))}`;
+        const label = readyCases.length > 1
+          ? `Mở Mô phỏng tình huống #${idx + 1}`
+          : "Mở Decision Replay từ bài làm";
+        const btn = node("button", "btn btn--secondary", label);
+        btn.type = "submit";
+        form.append(btn);
+        actionsEl.append(form);
+      });
       return;
     }
-    if (!caseOutcome.answer_ref || !caseOutcome.answer_ref.id) {
-      textEl.textContent = "Chưa có bài trả lời đã lưu cho câu Tình huống kỹ thuật.";
+
+    if (pendingCases.length) {
+      textEl.textContent = "Câu Tình huống kỹ thuật đang được đối chiếu rubric. Nút mở Mô phỏng sẽ sẵn sàng ngay khi chấm xong.";
       return;
     }
-    if (caseOutcome.evaluation_status === "pending" || caseOutcome.evaluation_status === "processing") {
-      textEl.textContent = "Câu Tình huống kỹ thuật đang được AI đối chiếu rubric. Nút mở Decision Replay sẽ kích hoạt ngay sau khi chấm xong.";
-      return;
-    }
-    if (caseOutcome.evaluation_status === "failed") {
-      textEl.textContent = "Câu Tình huống kỹ thuật chưa chấm xong do lỗi tạm thời. Hãy bấm 'Thử đánh giá lại' ở thẻ câu bên dưới trước khi mở Decision Replay.";
-      return;
-    }
-    textEl.textContent = "Xem mô phỏng từng bước từ chính bài làm gốc, tua lại rẽ nhánh thử giải pháp khác và đối chiếu bất biến (không làm thay đổi điểm phiên thi).";
-    const form = node("form", "");
-    form.method = "post";
-    form.action = `/sessions/${encodeURIComponent(sessionId)}/answers/${encodeURIComponent(caseOutcome.answer_ref.id)}/replay/start?revision=${encodeURIComponent(String(caseOutcome.answer_ref.revision))}`;
-    const btn = node("button", "btn btn--primary", "Mở Decision Replay từ bài làm");
-    btn.type = "submit";
-    form.append(btn);
-    actionsEl.append(form);
+
+    textEl.textContent = "Câu Tình huống kỹ thuật chưa được trả lời hoặc đang cần chấm lại ở danh sách phía trên.";
   }
 
   function renderSessionFindings(data) {
@@ -382,9 +395,9 @@
       if (!host) continue;
       const wasOpen = Boolean(host.querySelector("details")?.open);
       host.replaceChildren();
-      if (!items.length && emptyText) host.append(node("p", "finding-empty", emptyText));
-      const list = node("ul", "finding-list");
-      const extraList = node("ul", "finding-list");
+      if (!items.length && emptyText) host.append(node("p", "finding-empty text-secondary", emptyText));
+      const list = node("ul", "finding-list v2-hairline-list");
+      const extraList = node("ul", "finding-list v2-hairline-list");
       items.forEach((finding, index) => {
         const row = node("li", "session-finding");
         row.append(node("h3", "", finding.criterion_label));
@@ -416,22 +429,19 @@
 
   function renderSummary(data) {
     const report = data.report;
-    const headings = [
-      ["#coverage-heading", "Tổng quan"],
-      ["#outcomes-heading", "Chi tiết từng câu"],
-      ["#gaps-heading", "Ôn tập tiếp theo"],
-    ];
-    for (const [selector, title] of headings) {
-      const heading = document.querySelector(selector);
-      if (heading) heading.textContent = title;
-    }
     stateBadge.textContent = stateNames[data.state] || data.state;
+    stateBadge.className = data.state === "completed"
+      ? "badge badge--met"
+      : data.state === "expired"
+        ? "badge badge--error"
+        : "badge badge--unresolved";
+
     coverageCount.textContent = `Có kết quả ${data.completed_question_count} / ${data.total_question_count} câu`;
     if (coverageRatio) {
       const ratio = data.total_question_count > 0
         ? Math.round((data.completed_question_count / data.total_question_count) * 100)
         : 0;
-      coverageRatio.textContent = `(${ratio}% phản hồi đã có kết quả)`;
+      coverageRatio.textContent = `(${ratio}% câu hỏi trong phiên đã đối chiếu xong)`;
     }
     if (unansweredCountEl) {
       unansweredCountEl.textContent = `${(data.unanswered_categories || []).length} câu`;
@@ -447,21 +457,19 @@
       const previous = overviewHost.querySelector("[data-report-overview]");
       if (previous) previous.remove();
       if (report && report.overview) {
-        const section = node("div", "");
+        const section = node("div", "v2-axes-wrap");
         section.dataset.reportOverview = "";
-        section.append(node("p", "overview-scope-note", report.overview.scope_note));
+        section.append(node("p", "overview-scope-note text-secondary", report.overview.scope_note));
         const axes = node("ul", "overview-axes-grid");
         for (const axis of report.overview.axes || []) {
           const axisCard = node("li", "overview-axis-card");
           axisCard.dataset.axis = axis.id || "";
           const axisHead = node("div", "overview-axis-card__head");
-          const dot = node("span", "overview-axis-dot");
-          dot.setAttribute("aria-hidden", "true");
-          axisHead.append(dot, node("span", "", axis.label));
+          axisHead.append(node("strong", "", axis.label));
           const summaryMeta = axis.observed_count
-            ? `${axis.met_count} đạt · ${axis.gap_count} cần cải thiện · ${axis.unresolved_count} chưa đủ căn cứ`
+            ? `${axis.met_count} đạt · ${axis.gap_count} cần cải thiện · ${axis.unresolved_count} chưa đủ bằng chứng`
             : "Chưa được quan sát";
-          axisCard.append(axisHead, node("span", "overview-axis-card__meta", summaryMeta));
+          axisCard.append(axisHead, node("span", "overview-axis-card__meta text-muted", summaryMeta));
           axes.append(axisCard);
         }
         section.append(axes);
@@ -482,36 +490,56 @@
     };
     walkOpenDetails(outcomesList);
 
-    const criterionLabels = buildCriterionLabelMap(data.observed_gaps);
+    const criterionLabels = buildCriterionLabelMap(data.observed_gaps, report && report.details);
     renderReplayBanner(data);
     outcomesList.replaceChildren();
     let hasAnyDetails = false;
-    const outcomes = data.outcomes || [];
-    outcomes.forEach((outcome, index) => {
+    const rawOutcomes = [...(data.outcomes || [])];
+
+    // If session ended early and backend only returned answered outcomes, append unanswered slots cleanly
+    const totalExpected = Number(data.total_question_count || rawOutcomes.length);
+    if (rawOutcomes.length < totalExpected && Array.isArray(data.unanswered_categories)) {
+      const missingCount = totalExpected - rawOutcomes.length;
+      for (let m = 0; m < missingCount; m += 1) {
+        const cat = data.unanswered_categories[m] || "programming_knowledge";
+        rawOutcomes.push({
+          question_ref: { id: `unanswered-${m}`, version: 1 },
+          category: cat,
+          evaluation_status: "unanswered",
+          answer_text: null,
+          answer_ref: null,
+          total_score: null,
+          maximum_score: null,
+          unresolved_criteria_count: 0,
+          confirmed_gap_criterion_ids: [],
+        });
+      }
+    }
+
+    rawOutcomes.forEach((outcome, index) => {
       const detail = (report && report.details || []).find((item) =>
-        item.question_ref.id === outcome.question_ref.id && item.question_ref.version === outcome.question_ref.version);
+        outcome.question_ref && item.question_ref.id === outcome.question_ref.id && item.question_ref.version === outcome.question_ref.version);
       if (detail && detail.findings && detail.findings.length) hasAnyDetails = true;
       outcomesList.append(renderOutcome(outcome, criterionLabels, detail, index, openAnswerIds));
     });
     if (outcomesCountMeta) {
-      outcomesCountMeta.textContent = outcomes.length ? `(${outcomes.length} câu trong phiên)` : "";
+      outcomesCountMeta.textContent = rawOutcomes.length ? `(${rawOutcomes.length} câu trong phiên)` : "";
     }
     updateToggleAllButton(hasAnyDetails);
-    outcomesEmpty.hidden = Boolean(outcomes.length);
+    outcomesEmpty.hidden = Boolean(rawOutcomes.length);
 
     gapsList.replaceChildren();
     if (report && report.proposals && report.proposals.length) {
       for (const proposal of report.proposals) {
-        const item = node("li", "gap-card");
+        const item = node("li", "gap-card v2-gap-row");
         item.append(node("h3", "", `Ưu tiên ${proposal.priority}: ${proposal.finding.criterion_label}`));
         item.append(node("p", "", `Căn cứ: ${proposal.finding.explanation}`));
-        item.append(node("p", "", proposal.priority_reason));
+        item.append(node("p", "text-secondary", proposal.priority_reason));
         item.append(node("p", "", `Mục tiêu: ${proposal.goal}`));
-        item.append(node("p", "", proposal.exercise_titles.length
-          ? `Bài luyện theo thứ tự: ${proposal.exercise_titles.join(" → ")}${proposal.estimated_minutes ? ` (ước tính ${proposal.estimated_minutes} phút)` : ""}.`
+        item.append(node("p", "text-secondary", proposal.exercise_titles.length
+          ? `Bài luyện theo thứ tự: ${proposal.exercise_titles.join(" · ")}${proposal.estimated_minutes ? ` (~${proposal.estimated_minutes} phút ước tính)` : ""}.`
           : proposal.note));
-        if (proposal.exercise_titles.length) item.append(node("p", "", proposal.note));
-        const link = node("a", "btn btn--secondary", "Xem bài luyện phù hợp");
+        const link = node("a", "btn btn--secondary btn--sm", "Xem bài luyện phù hợp");
         link.href = `/sessions/${encodeURIComponent(sessionId)}/exercises`;
         item.append(link);
         gapsList.append(item);
@@ -525,9 +553,16 @@
     const pending = report && report.status === "assessing";
     statusBox.hidden = !pending;
     if (pending) {
-      activity?.start({ kind: "assessment", title: "AI đang đối chiếu phiên phỏng vấn", description: "Bài làm đã lưu. Kết quả từng câu sẽ xuất hiện ngay khi đối chiếu hoàn tất; bạn có thể quay lại trang này bất cứ lúc nào.", completed: report.overview.evaluated_count, total: report.overview.answered_count, skeleton: false });
+      activity?.start({
+        kind: "assessment",
+        title: "AI đang đối chiếu phiên phỏng vấn",
+        description: "Bài làm đã lưu. Kết quả từng câu sẽ xuất hiện ngay khi đối chiếu hoàn tất.",
+        completed: report.overview.evaluated_count,
+        total: report.overview.answered_count,
+        skeleton: false,
+      });
       statusBox.replaceChildren(document.createTextNode(
-        `AI đã chấm ${report.overview.evaluated_count}/${report.overview.answered_count} câu đã lưu. Bạn có thể rời trang và quay lại; các kết quả hoàn tất sẽ được dùng lại. `
+        `Tạm tính từ ${report.overview.evaluated_count}/${report.overview.answered_count} câu đã chấm. Bạn có thể đọc trước các câu đã nộp bên dưới; kết quả sẽ tự cập nhật. `
       ));
       const progress = node("progress", "");
       progress.max = report.overview.answered_count;
@@ -570,7 +605,7 @@
       statusBox.hidden = true;
       const missingSummaryRoute = error.status === 404 && error.code === "HTTP_ERROR";
       const message = missingSummaryRoute
-        ? "Máy chủ hiện chưa cung cấp giao diện tổng kết phiên. Phiên vẫn được giữ nguyên. Bạn có thể mở bài tập hoặc thử tải lại sau."
+        ? "Máy chủ hiện chưa cung cấp giao diện tổng kết phiên. Phiên vẫn được giữ nguyên."
         : `${error.message || "Chưa tải được tổng kết."} ${error.recoveryAction || "Phiên vẫn được giữ nguyên."}`;
       errorBox.textContent = message;
       errorBox.hidden = false;

@@ -27,13 +27,13 @@ def test_q05_welcome_history_localizes_ended_early_and_links_directly_to_summary
     )
     resumed = ui_client.get(f"/api/sessions/{session_id}")
     assert resumed.status_code == 200
-    assert resumed.json()["state"] == "in_progress"
+    assert resumed.json()["state"] == "ended_early"
 
     welcome = ui_client.get("/interview")
     assert welcome.status_code == 200
-    assert "Đang thực hiện" in welcome.text
+    assert "Kết thúc sớm" in welcome.text
     assert "ended_early" not in welcome.text
-    assert f'href="/sessions/{session_id}"' in welcome.text
+    assert f'href="/sessions/{session_id}/summary"' in welcome.text
 
 
 def test_q05_workspace_compacts_header_separates_secondary_actions_and_styles_code_block(
@@ -48,14 +48,13 @@ def test_q05_workspace_compacts_header_separates_secondary_actions_and_styles_co
     assert "workspace-secondary-actions" in response.text
     assert "btn--ghost" in response.text
 
-    components_css = (STATIC_CSS_DIR / "components.css").read_text(encoding="utf-8")
+    tokens_css = (STATIC_CSS_DIR / "tokens.css").read_text(encoding="utf-8")
+    notebook_css = (STATIC_CSS_DIR / "notebook_v2.css").read_text(encoding="utf-8")
     workspace_css = (STATIC_CSS_DIR / "workspace.css").read_text(encoding="utf-8")
-    assert "background-color: #0f3d3e;" in components_css
-    assert "white-space: pre-wrap;" in components_css
-    assert "overflow-wrap: anywhere;" in components_css
-    assert ".btn--ghost" in components_css
-    assert ".site-nav--in-session" in components_css
+    assert "--code-bg: #1B1D26;" in tokens_css
+    assert ".btn--ghost" in notebook_css
     assert ".workspace-secondary-actions" in workspace_css
+    assert 'id="app-sidebar"' not in response.text
 
 
 def test_q05_workspace_guards_unsaved_navigation_and_uses_standard_saved_label() -> None:

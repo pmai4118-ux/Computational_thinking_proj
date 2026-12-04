@@ -663,9 +663,9 @@
       }
       const phases = [
         { cls: "trace-phase--acquire", text: "Lấy khóa / Ghi" },
-        { sep: "→" },
+        { sep: "·" },
         { cls: "trace-phase--wait", text: "Chờ khóa" },
-        { sep: "→" },
+        { sep: "·" },
         { cls: "trace-phase--commit", text: "Commit · Nhả khóa" },
         { sep: "/" },
         { cls: "trace-phase--rollback", text: "Rollback / Lỗi" },
