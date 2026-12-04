@@ -9,6 +9,7 @@
   const chips = [...document.querySelectorAll('.qb-chip')];
   const rail = $('qb-filter-scroll');
   const input = $('qb-search-input');
+  const languageSelect = $('qb-language');
   const difficulty = $('qb-difficulty');
   const modal = $('qb-modal');
   const content = $('qb-modal-details');
@@ -41,12 +42,14 @@
   });
   let category = 'all', selectedQuestion = null, returnFocus = null;
   let requestController = null, requestVersion = 0, practicePending = false;
-  const searchable = new Map(cards.map(card => [card, normalize(`${card.querySelector('.qb-card__question').textContent} ${card.querySelector('.qb-card__skills').textContent} ${card.dataset.id} ${labels[card.dataset.category] || ''}`)]));
+  const searchable = new Map(cards.map(card => [card, normalize(`${card.querySelector('.qb-card__question').textContent} ${card.querySelector('.qb-card__skills').textContent} ${card.dataset.id} ${card.dataset.company || ''} ${labels[card.dataset.category] || ''}`)]));
   function filter({ syncUrl = true, animate = false } = {}) {
     const term = normalize(input.value.trim());
+    const langVal = languageSelect ? languageSelect.value : 'all';
     let count = 0;
     cards.forEach(card => {
       const visible = (category === 'all' || card.dataset.category === category)
+        && (langVal === 'all' || card.dataset.language === langVal)
         && (difficulty.value === 'all' || card.dataset.difficulty === difficulty.value)
         && (!term || searchable.get(card).includes(term));
       const wasHidden = card.hidden;
@@ -68,6 +71,7 @@
     if (syncUrl) {
       const url = new URL(location.href);
       if (category === 'all') url.searchParams.delete('category'); else url.searchParams.set('category', category);
+      if (languageSelect && languageSelect.value !== 'all') url.searchParams.set('lang', languageSelect.value); else url.searchParams.delete('lang');
       if (input.value.trim()) url.searchParams.set('q', input.value.trim()); else url.searchParams.delete('q');
       if (difficulty.value === 'all') url.searchParams.delete('difficulty'); else url.searchParams.set('difficulty', difficulty.value);
       history.replaceState(null, '', url.pathname + url.search + url.hash);
@@ -76,6 +80,9 @@
   function restoreFilters() {
     const params = new URLSearchParams(location.search);
     category = chips.some(chip => chip.dataset.category === params.get('category')) ? params.get('category') : 'all';
+    if (languageSelect) {
+      languageSelect.value = [...languageSelect.options].some(option => option.value === params.get('lang')) ? params.get('lang') : 'all';
+    }
     input.value = params.get('q') || '';
     difficulty.value = [...difficulty.options].some(option => option.value === params.get('difficulty')) ? params.get('difficulty') : 'all';
     filter({ syncUrl: false });
@@ -92,8 +99,9 @@
     });
   });
   input.addEventListener('input', () => filter());
+  if (languageSelect) languageSelect.addEventListener('change', () => filter({ animate: true }));
   difficulty.addEventListener('change', () => filter({ animate: true }));
-  $('qb-reset-filters').addEventListener('click', () => { input.value = ''; category = 'all'; difficulty.value = 'all'; filter({ animate: true }); input.focus(); });
+  $('qb-reset-filters').addEventListener('click', () => { input.value = ''; category = 'all'; if (languageSelect) languageSelect.value = 'all'; difficulty.value = 'all'; filter({ animate: true }); input.focus(); });
   window.addEventListener('popstate', restoreFilters);
 
   async function json(url, options = {}) {

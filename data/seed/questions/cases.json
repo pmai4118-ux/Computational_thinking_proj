@@ -133,7 +133,11 @@
         }
       ],
       "scoring": {
-        "allowed_scores": [0, 1, 2],
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
         "maximum_score": 6,
         "total_policy": "sum_only_when_every_criterion_is_decidable",
         "insufficient_evidence": {
@@ -295,7 +299,11 @@
         }
       ],
       "scoring": {
-        "allowed_scores": [0, 1, 2],
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
         "maximum_score": 6,
         "total_policy": "sum_only_when_every_criterion_is_decidable",
         "insufficient_evidence": {
@@ -322,6 +330,3121 @@
         "review_cases_checked": true
       },
       "notes": "Biến thể 2 của nhóm technical_case: cùng kỹ năng data_consistency nhưng kiểm tra multi-row lock ordering & deadlock thay vì single-row check-then-act như case.c03.inventory_race.v1."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.bt.idempotent_payment_webhook.vi.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.system_design_primer",
+    "prompt": "Hệ thống thanh toán (kiểu Stripe) gửi webhook `payment.succeeded` tới backend Python của bạn với cơ chế at-least-once. Khi mạng chập chờn, cùng một `event_id` bị gửi lặp lại 2 lần song song khiến khách hàng bị cộng tiền ví 2 lần. Hãy phân tích nguyên nhân, thiết kế cơ chế xử lý Idempotent an toàn trong Database Transaction, và nêu cách kiểm thử.",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "Nhiều worker backend cùng kết nối một PostgreSQL database.",
+      "Nếu cộng tiền ví thất bại thì bản ghi ghi nhận đã xử lý sự kiện cũng phải rollback."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": "BEGIN;\n-- Viết lệnh SQL / transaction hoặc ghi chú thiết kế...\nCOMMIT;\n",
+      "placeholder": "Tùy chọn: minh họa SQL transaction hoặc pseudo-code xử lý..."
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "Nhiều worker Python dùng chung PostgreSQL.",
+        "Webhook giao nhận theo chuẩn at-least-once."
+      ],
+      "core_invariants": [
+        "Mỗi event_id chỉ làm thay đổi số dư tối đa một lần.",
+        "Bảng dấu vết và số dư nằm trong cùng ranh giới transaction."
+      ],
+      "decision_focus": [
+        "Ràng buộc UNIQUE ở tầng DB thay cho check-then-act ở ứng dụng.",
+        "Trả HTTP 200 OK cho sự kiện đã xử lý để bên gửi ngừng retry."
+      ],
+      "reference_notes": [
+        "Tham khảo Stripe idempotency & System Design Primer."
+      ]
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "[Company: Stripe] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.system_design_primer theo phong cách phỏng vấn Python Backend (idempotent_payment_webhook).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.case.bt.idempotent_payment_webhook.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "case.bt.idempotent_payment_webhook.vi.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Phân tích lỗi trùng lặp do at-least-once và race condition",
+          "expected_evidence": [
+            "Nhà cung cấp webhook gửi lại khi timeout/lỗi mạng; kiểm tra `SELECT` trước khi `INSERT` không nguyên tử nên hai request song song đều vượt qua."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phân tích lỗi trùng lặp do at-least-once và race condition' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phân tích lỗi trùng lặp do at-least-once và race condition' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phân tích lỗi trùng lặp do at-least-once và race condition', đáp ứng rõ: Nhà cung cấp webhook gửi lại khi timeout/lỗi mạng; kiểm tra `SELECT` trước khi `INSERT` không nguyên tử nên hai request song song đều vượt qua."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "case.bt.idempotent_payment_webhook.vi.c2",
+          "criterion_type": "invariant_preservation",
+          "label": "Thiết kế Idempotency Key với UNIQUE constraint và transaction",
+          "expected_evidence": [
+            "Tạo bảng `processed_events(event_id TEXT PRIMARY KEY / UNIQUE)` và chèn `event_id` trong cùng DB transaction với thao tác cộng ví; nếu vi phạm UNIQUE thì rollback/bỏ qua và trả HTTP 200."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Thiết kế Idempotency Key với UNIQUE constraint và transaction' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Thiết kế Idempotency Key với UNIQUE constraint và transaction' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Thiết kế Idempotency Key với UNIQUE constraint và transaction', đáp ứng rõ: Tạo bảng `processed_events(event_id TEXT PRIMARY KEY / UNIQUE)` và chèn `event_id` trong cùng DB transaction với thao tác cộng ví; nếu vi phạm UNIQUE thì rollback/bỏ qua và trả HTTP 200."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "case.bt.idempotent_payment_webhook.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử gửi trùng tuần tự và song song",
+          "expected_evidence": [
+            "Gửi cùng `event_id` hai lần (tuần tự và đồng thời), xác nhận số dư ví chỉ tăng đúng 1 lần và trạng thái rollback nếu bước cộng ví lỗi."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử gửi trùng tuần tự và song song' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử gửi trùng tuần tự và song song' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử gửi trùng tuần tự và song song', đáp ứng rõ: Gửi cùng `event_id` hai lần (tuần tự và đồng thời), xác nhận số dư ví chỉ tăng đúng 1 lần và trạng thái rollback nếu bước cộng ví lỗi."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Stripe; provenance source.system_design_primer."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.bt.idempotent_payment_webhook.en.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.system_design_primer",
+    "prompt": "A payment provider (like Stripe) delivers `payment.succeeded` webhooks with at-least-once semantics. During network retries, the same `event_id` arrives twice concurrently, crediting a user's wallet twice. Analyze the failure, design a database-backed idempotent handler, and describe concurrency tests.",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "Multiple Python backend workers share one PostgreSQL database.",
+      "If crediting the wallet fails, the processed-event record must also roll back."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": "BEGIN;\n-- Write SQL / transaction statements or architecture notes...\nCOMMIT;\n",
+      "placeholder": "Optional: write illustrative SQL transaction or pseudocode..."
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "Multiple Python workers share one PostgreSQL database.",
+        "At-least-once webhook delivery."
+      ],
+      "core_invariants": [
+        "Each event_id mutates wallet balance at most once.",
+        "Deduplication record and wallet update share one atomic transaction."
+      ],
+      "decision_focus": [
+        "Use DB UNIQUE constraints rather than application-level check-then-act.",
+        "Return 200 OK on duplicates to stop retries."
+      ],
+      "reference_notes": [
+        "Adapted from System Design Primer and Stripe webhook patterns."
+      ]
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "[Company: Stripe] Bilingual English edition adapted from source.system_design_primer in Big Tech Python Backend interview style (idempotent_payment_webhook).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.case.bt.idempotent_payment_webhook.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "case.bt.idempotent_payment_webhook.en.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Analyze at-least-once duplicate delivery and race condition",
+          "expected_evidence": [
+            "Retries occur on timeouts; a non-atomic `SELECT` check before `INSERT` lets two concurrent workers both process the event."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Analyze at-least-once duplicate delivery and race condition' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Analyze at-least-once duplicate delivery and race condition' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Analyze at-least-once duplicate delivery and race condition', covering: Retries occur on timeouts; a non-atomic `SELECT` check before `INSERT` lets two concurrent workers both process the event."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "case.bt.idempotent_payment_webhook.en.c2",
+          "criterion_type": "invariant_preservation",
+          "label": "Enforce DB UNIQUE constraint inside the same transaction",
+          "expected_evidence": [
+            "Insert `event_id` into a `processed_events` table with a `UNIQUE` constraint inside the same transaction as the wallet update; catch unique violation and return HTTP 200."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Enforce DB UNIQUE constraint inside the same transaction' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Enforce DB UNIQUE constraint inside the same transaction' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Enforce DB UNIQUE constraint inside the same transaction', covering: Insert `event_id` into a `processed_events` table with a `UNIQUE` constraint inside the same transaction as the wallet update; catch unique violation and return HTTP 200."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "case.bt.idempotent_payment_webhook.en.c3",
+          "criterion_type": "test_design",
+          "label": "Test sequential and concurrent duplicate deliveries",
+          "expected_evidence": [
+            "Send the same `event_id` twice concurrently and verify the wallet increases once, plus verify rollback when wallet update fails."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Test sequential and concurrent duplicate deliveries' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Test sequential and concurrent duplicate deliveries' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Test sequential and concurrent duplicate deliveries', covering: Send the same `event_id` twice concurrently and verify the wallet increases once, plus verify rollback when wallet update fails."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Stripe; provenance source.system_design_primer."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.bt.cache_aside_invalidation.vi.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.system_design_primer",
+    "prompt": "API lấy thông tin phim/sản phẩm (kiểu Netflix) có tỷ lệ đọc/ghi 100:1 đang quá tải PostgreSQL. Nhóm đề xuất thêm Redis Cache-Aside. Hãy trình bày luồng đọc/ghi Cache-Aside, phân tích nguy cơ dữ liệu cũ (stale data) hoặc Cache Stampede khi cache hết hạn đồng loạt, và nêu cách kiểm thử.",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "Nhiều instance FastAPI dùng chung một cụm Redis và PostgreSQL.",
+      "Chấp nhận eventual consistency trong vài giây nhưng không được kẹt dữ liệu cũ vĩnh viễn."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": "BEGIN;\n-- Viết lệnh SQL / transaction hoặc ghi chú thiết kế...\nCOMMIT;\n",
+      "placeholder": "Tùy chọn: minh họa SQL transaction hoặc pseudo-code xử lý..."
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "Read-heavy 100:1 workload.",
+        "Shared Redis and PostgreSQL."
+      ],
+      "core_invariants": [
+        "TTL bounds maximum staleness.",
+        "Write path updates DB before invalidating cache."
+      ],
+      "decision_focus": [
+        "Invalidate (DEL) rather than blindly overwriting cache under concurrency.",
+        "Mitigate hot-key stampede via jittered TTL or locking."
+      ],
+      "reference_notes": [
+        "Adapted from System Design Primer caching section."
+      ]
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "[Company: Netflix] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.system_design_primer theo phong cách phỏng vấn Python Backend (cache_aside_invalidation).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.case.bt.cache_aside_invalidation.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "case.bt.cache_aside_invalidation.vi.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Phân tích bất đồng bộ cache-DB và Cache Stampede",
+          "expected_evidence": [
+            "Nếu ghi DB xong mà quên xóa cache hoặc ghi cache trước DB dưới tải cao, cache bị giữ dữ liệu cũ; khi hot key hết TTL cùng lúc gây thundering herd / stampede vào DB."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phân tích bất đồng bộ cache-DB và Cache Stampede' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phân tích bất đồng bộ cache-DB và Cache Stampede' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phân tích bất đồng bộ cache-DB và Cache Stampede', đáp ứng rõ: Nếu ghi DB xong mà quên xóa cache hoặc ghi cache trước DB dưới tải cao, cache bị giữ dữ liệu cũ; khi hot key hết TTL cùng lúc gây thundering herd / stampede vào DB."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "case.bt.cache_aside_invalidation.vi.c2",
+          "criterion_type": "invariant_preservation",
+          "label": "Thiết kế Cache-Aside an toàn với TTL và xóa cache sau khi commit",
+          "expected_evidence": [
+            "Đọc: hit Redis trả ngay, miss đọc DB rồi nạp Redis kèm TTL. Ghi: cập nhật DB trước rồi `DEL` key Redis (delete-on-write) + jitter TTL hoặc singleflight/lock chống stampede."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Thiết kế Cache-Aside an toàn với TTL và xóa cache sau khi commit' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Thiết kế Cache-Aside an toàn với TTL và xóa cache sau khi commit' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Thiết kế Cache-Aside an toàn với TTL và xóa cache sau khi commit', đáp ứng rõ: Đọc: hit Redis trả ngay, miss đọc DB rồi nạp Redis kèm TTL. Ghi: cập nhật DB trước rồi `DEL` key Redis (delete-on-write) + jitter TTL hoặc singleflight/lock chống stampede."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "case.bt.cache_aside_invalidation.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử hit/miss và invalidation sau khi cập nhật",
+          "expected_evidence": [
+            "Kiểm thử đọc lần 1 (miss DB -> nạp cache), đọc lần 2 (hit Redis không query DB), cập nhật DB (cache bị xóa) và đọc lần 3 nhận dữ liệu mới."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử hit/miss và invalidation sau khi cập nhật' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử hit/miss và invalidation sau khi cập nhật' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử hit/miss và invalidation sau khi cập nhật', đáp ứng rõ: Kiểm thử đọc lần 1 (miss DB -> nạp cache), đọc lần 2 (hit Redis không query DB), cập nhật DB (cache bị xóa) và đọc lần 3 nhận dữ liệu mới."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Netflix; provenance source.system_design_primer."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.bt.cache_aside_invalidation.en.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.system_design_primer",
+    "prompt": "A read-heavy (100:1) video/product metadata API (like Netflix) is overloading PostgreSQL. Your team proposes adding a Redis Cache-Aside layer. Explain the read/write Cache-Aside flow, analyze stale data and Cache Stampede risks, and design tests.",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "Multiple FastAPI instances share Redis and PostgreSQL.",
+      "Short bounded staleness is acceptable, but stale cache must never persist indefinitely."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": "BEGIN;\n-- Write SQL / transaction statements or architecture notes...\nCOMMIT;\n",
+      "placeholder": "Optional: write illustrative SQL transaction or pseudocode..."
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "100:1 read-heavy API.",
+        "Shared Redis and PostgreSQL."
+      ],
+      "core_invariants": [
+        "Bounded staleness via TTL.",
+        "DB is source of truth."
+      ],
+      "decision_focus": [
+        "Delete-on-write invalidation.",
+        "TTL jitter / lock for stampede protection."
+      ],
+      "reference_notes": [
+        "Adapted from System Design Primer."
+      ]
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "[Company: Netflix] Bilingual English edition adapted from source.system_design_primer in Big Tech Python Backend interview style (cache_aside_invalidation).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.case.bt.cache_aside_invalidation.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "case.bt.cache_aside_invalidation.en.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Analyze cache-DB staleness and Cache Stampede",
+          "expected_evidence": [
+            "Concurrent writes or stale-update ordering can leave old data in Redis; simultaneous TTL expiration on a hot key triggers a thundering herd against PostgreSQL."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Analyze cache-DB staleness and Cache Stampede' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Analyze cache-DB staleness and Cache Stampede' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Analyze cache-DB staleness and Cache Stampede', covering: Concurrent writes or stale-update ordering can leave old data in Redis; simultaneous TTL expiration on a hot key triggers a thundering herd against PostgreSQL."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "case.bt.cache_aside_invalidation.en.c2",
+          "criterion_type": "invariant_preservation",
+          "label": "Design Cache-Aside with DB-first write invalidation and TTL",
+          "expected_evidence": [
+            "Read: check Redis, on miss read DB and populate Redis with TTL. Write: commit DB first, then `DEL` cache key; use TTL jitter or per-key locking for stampedes."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Design Cache-Aside with DB-first write invalidation and TTL' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Design Cache-Aside with DB-first write invalidation and TTL' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Design Cache-Aside with DB-first write invalidation and TTL', covering: Read: check Redis, on miss read DB and populate Redis with TTL. Write: commit DB first, then `DEL` cache key; use TTL jitter or per-key locking for stampedes."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "case.bt.cache_aside_invalidation.en.c3",
+          "criterion_type": "test_design",
+          "label": "Test cache hit, miss, and write invalidation",
+          "expected_evidence": [
+            "Verify miss populates cache, second read hits Redis without DB query, update invalidates key, and third read returns updated data."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Test cache hit, miss, and write invalidation' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Test cache hit, miss, and write invalidation' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Test cache hit, miss, and write invalidation', covering: Verify miss populates cache, second read hits Redis without DB query, update invalidates key, and third read returns updated data."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Netflix; provenance source.system_design_primer."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.bt.rate_limiter_api_gateway.vi.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.system_design_primer",
+    "prompt": "Cần thiết kế bộ giới hạn tần suất (Rate Limiter) cho API Python cho phép tối đa 100 request/phút mỗi `api_key` trên hệ thống nhiều server. Vì sao lưu bộ đếm trong `dict` của từng process Python lại bị sai, chọn giải pháp phân tán nào với Redis (và thuật toán Token Bucket / Sliding Window), và kiểm thử ra sao?",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "Hệ thống chạy nhiều worker FastAPI sau Load Balancer.",
+      "Không được để race condition khi tăng bộ đếm khiến vượt ngưỡng 100."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": "BEGIN;\n-- Viết lệnh SQL / transaction hoặc ghi chú thiết kế...\nCOMMIT;\n",
+      "placeholder": "Tùy chọn: minh họa SQL transaction hoặc pseudo-code xử lý..."
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "Multi-worker FastAPI behind Load Balancer.",
+        "Shared Redis instance."
+      ],
+      "core_invariants": [
+        "Total accepted requests per key per window <= limit."
+      ],
+      "decision_focus": [
+        "Centralized atomic Redis operations (Lua / ZSET / INCR).",
+        "HTTP 429 response contract."
+      ],
+      "reference_notes": [
+        "Adapted from System Design Primer rate limiting."
+      ]
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "[Company: Stripe / Uber] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.system_design_primer theo phong cách phỏng vấn Python Backend (rate_limiter_api_gateway).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.case.bt.rate_limiter_api_gateway.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "case.bt.rate_limiter_api_gateway.vi.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Phân tích lỗi bộ đếm cục bộ và race condition",
+          "expected_evidence": [
+            "Mỗi worker có RAM riêng nên bộ đếm `dict` không chia sẻ được (N worker thành N*100); nếu đọc-kiểm tra-tăng rời rạc trên Redis vẫn bị vượt ngưỡng khi request tới song song."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phân tích lỗi bộ đếm cục bộ và race condition' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phân tích lỗi bộ đếm cục bộ và race condition' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phân tích lỗi bộ đếm cục bộ và race condition', đáp ứng rõ: Mỗi worker có RAM riêng nên bộ đếm `dict` không chia sẻ được (N worker thành N*100); nếu đọc-kiểm tra-tăng rời rạc trên Redis vẫn bị vượt ngưỡng khi request tới song song."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "case.bt.rate_limiter_api_gateway.vi.c2",
+          "criterion_type": "invariant_preservation",
+          "label": "Thiết kế Rate Limiter nguyên tử trên Redis",
+          "expected_evidence": [
+            "Dùng Redis dùng chung kết hợp Lua script (hoặc `INCR` + `EXPIRE` / Sorted Set Sliding Window nguyên tử) để kiểm tra và ghi nhận request trong một bước atomic, trả HTTP `429 Too Many Requests` kèm `Retry-After`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Thiết kế Rate Limiter nguyên tử trên Redis' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Thiết kế Rate Limiter nguyên tử trên Redis' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Thiết kế Rate Limiter nguyên tử trên Redis', đáp ứng rõ: Dùng Redis dùng chung kết hợp Lua script (hoặc `INCR` + `EXPIRE` / Sorted Set Sliding Window nguyên tử) để kiểm tra và ghi nhận request trong một bước atomic, trả HTTP `429 Too Many Requests` kèm `Retry-After`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "case.bt.rate_limiter_api_gateway.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử ngưỡng giới hạn và cửa sổ thời gian mới",
+          "expected_evidence": [
+            "Gửi 100 request hợp lệ (200), request thứ 101 trả 429, và sau khi hết cửa sổ thời gian gửi lại thành công."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử ngưỡng giới hạn và cửa sổ thời gian mới' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử ngưỡng giới hạn và cửa sổ thời gian mới' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử ngưỡng giới hạn và cửa sổ thời gian mới', đáp ứng rõ: Gửi 100 request hợp lệ (200), request thứ 101 trả 429, và sau khi hết cửa sổ thời gian gửi lại thành công."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Stripe / Uber; provenance source.system_design_primer."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.bt.rate_limiter_api_gateway.en.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.system_design_primer",
+    "prompt": "Design an API Rate Limiter in Python allowing at most 100 requests/minute per `api_key` across multiple app servers. Why does an in-process Python `dict` fail, which Redis-backed atomic algorithm (Token Bucket / Sliding Window) prevents races, and how do you test it?",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "Multiple FastAPI workers behind a Load Balancer.",
+      "Concurrent bursts must not exceed the 100-request cap."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": "BEGIN;\n-- Write SQL / transaction statements or architecture notes...\nCOMMIT;\n",
+      "placeholder": "Optional: write illustrative SQL transaction or pseudocode..."
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "Multiple FastAPI workers behind Load Balancer.",
+        "Shared Redis."
+      ],
+      "core_invariants": [
+        "Accepted requests per key per window <= 100."
+      ],
+      "decision_focus": [
+        "Atomic Redis Lua/ZSET rate limiting.",
+        "HTTP 429 + Retry-After."
+      ],
+      "reference_notes": [
+        "Adapted from System Design Primer."
+      ]
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "[Company: Stripe / Uber] Bilingual English edition adapted from source.system_design_primer in Big Tech Python Backend interview style (rate_limiter_api_gateway).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.case.bt.rate_limiter_api_gateway.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "case.bt.rate_limiter_api_gateway.en.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Explain per-process state split and non-atomic increment races",
+          "expected_evidence": [
+            "In-memory dicts are isolated per worker (effectively allowing N*100 requests); non-atomic read-then-increment on Redis allows burst overruns."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Explain per-process state split and non-atomic increment races' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Explain per-process state split and non-atomic increment races' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Explain per-process state split and non-atomic increment races', covering: In-memory dicts are isolated per worker (effectively allowing N*100 requests); non-atomic read-then-increment on Redis allows burst overruns."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "case.bt.rate_limiter_api_gateway.en.c2",
+          "criterion_type": "invariant_preservation",
+          "label": "Use atomic Redis operations and 429 contract",
+          "expected_evidence": [
+            "Centralize counters in Redis using an atomic Lua script (Token Bucket or Sliding Window ZSET) and return HTTP `429 Too Many Requests` with `Retry-After`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Use atomic Redis operations and 429 contract' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Use atomic Redis operations and 429 contract' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Use atomic Redis operations and 429 contract', covering: Centralize counters in Redis using an atomic Lua script (Token Bucket or Sliding Window ZSET) and return HTTP `429 Too Many Requests` with `Retry-After`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "case.bt.rate_limiter_api_gateway.en.c3",
+          "criterion_type": "test_design",
+          "label": "Test boundary 100 vs 101 and window reset",
+          "expected_evidence": [
+            "Send 100 requests (all succeed), 101st returns 429, and requests succeed again after window expiry."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Test boundary 100 vs 101 and window reset' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Test boundary 100 vs 101 and window reset' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Test boundary 100 vs 101 and window reset', covering: Send 100 requests (all succeed), 101st returns 429, and requests succeed again after window expiry."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Stripe / Uber; provenance source.system_design_primer."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.bt.url_shortener_collision.vi.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.system_design_primer",
+    "prompt": "Thiết kế backend cho dịch vụ rút gọn liên kết (URL Shortener kiểu TinyURL). Phân tích rủi ro trùng mã ngắn (hash collision) nếu băm URL bằng MD5/SHA256 rồi cắt 7 ký tự đầu, đề xuất cách sinh mã ngắn duy nhất không đụng độ (Base62 / Counter hoặc kiểm tra UNIQUE), và cách tối ưu truy vấn redirect `GET /{code}`.",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "Tỷ lệ đọc (redirect) lớn hơn ghi (tạo link) gấp 100 lần.",
+      "Hai URL khác nhau tuyệt đối không được trỏ cùng một mã ngắn."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": "BEGIN;\n-- Viết lệnh SQL / transaction hoặc ghi chú thiết kế...\nCOMMIT;\n",
+      "placeholder": "Tùy chọn: minh họa SQL transaction hoặc pseudo-code xử lý..."
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "100:1 read/write ratio.",
+        "PostgreSQL + Redis cache."
+      ],
+      "core_invariants": [
+        "Each short_code maps to at most one target URL."
+      ],
+      "decision_focus": [
+        "Base62 encoding or DB UNIQUE constraint + collision retry.",
+        "Redis cache for hot redirects."
+      ],
+      "reference_notes": [
+        "Adapted from System Design Primer TinyURL."
+      ]
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "[Company: Meta / TinyURL] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.system_design_primer theo phong cách phỏng vấn Python Backend (url_shortener_collision).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.case.bt.url_shortener_collision.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "case.bt.url_shortener_collision.vi.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Phân tích nguy cơ đụng độ khi cắt ngắn hash",
+          "expected_evidence": [
+            "Cắt 7 ký tự hash có thể gây đụng độ (Birthday Paradox), dẫn đến ghi đè link người khác nếu không kiểm tra tồn tại hoặc không có khóa UNIQUE."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phân tích nguy cơ đụng độ khi cắt ngắn hash' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phân tích nguy cơ đụng độ khi cắt ngắn hash' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phân tích nguy cơ đụng độ khi cắt ngắn hash', đáp ứng rõ: Cắt 7 ký tự hash có thể gây đụng độ (Birthday Paradox), dẫn đến ghi đè link người khác nếu không kiểm tra tồn tại hoặc không có khóa UNIQUE."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "case.bt.url_shortener_collision.vi.c2",
+          "criterion_type": "invariant_preservation",
+          "label": "Sinh mã Base62 duy nhất & tối ưu đọc",
+          "expected_evidence": [
+            "Dùng ID tăng dần/sequence hoặc UUID mã hóa Base62 kèm cột `short_code UNIQUE` (xử lý retry nếu random collision), trả HTTP `301`/`302` và cache các mã hot trên Redis."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Sinh mã Base62 duy nhất & tối ưu đọc' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Sinh mã Base62 duy nhất & tối ưu đọc' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Sinh mã Base62 duy nhất & tối ưu đọc', đáp ứng rõ: Dùng ID tăng dần/sequence hoặc UUID mã hóa Base62 kèm cột `short_code UNIQUE` (xử lý retry nếu random collision), trả HTTP `301`/`302` và cache các mã hot trên Redis."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "case.bt.url_shortener_collision.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử tạo mã, chống đụng độ và redirect",
+          "expected_evidence": [
+            "Test tạo 2 URL khác nhau sinh 2 mã riêng, truy cập `GET /{code}` trả về 301/302 đúng `Location`, và mã không tồn tại trả 404."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử tạo mã, chống đụng độ và redirect' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử tạo mã, chống đụng độ và redirect' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử tạo mã, chống đụng độ và redirect', đáp ứng rõ: Test tạo 2 URL khác nhau sinh 2 mã riêng, truy cập `GET /{code}` trả về 301/302 đúng `Location`, và mã không tồn tại trả 404."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Meta / TinyURL; provenance source.system_design_primer."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.bt.url_shortener_collision.en.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.system_design_primer",
+    "prompt": "Design the backend for a URL Shortener (TinyURL). Analyze the collision risk of truncating MD5/SHA256 hashes to 7 characters, propose a collision-safe short code generation strategy (Base62 sequence or UNIQUE + retry), and explain how to scale `GET /{code}` redirects.",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "Read-to-write ratio is 100:1.",
+      "Two distinct URLs must never overwrite each other's short code."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": "BEGIN;\n-- Write SQL / transaction statements or architecture notes...\nCOMMIT;\n",
+      "placeholder": "Optional: write illustrative SQL transaction or pseudocode..."
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "100:1 read/write ratio.",
+        "SQL DB + Redis cache."
+      ],
+      "core_invariants": [
+        "Bijective/unique mapping per short_code."
+      ],
+      "decision_focus": [
+        "Base62 sequence or UNIQUE constraint.",
+        "Caching hot redirects."
+      ],
+      "reference_notes": [
+        "Adapted from System Design Primer."
+      ]
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "[Company: Meta / TinyURL] Bilingual English edition adapted from source.system_design_primer in Big Tech Python Backend interview style (url_shortener_collision).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.case.bt.url_shortener_collision.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "case.bt.url_shortener_collision.en.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Analyze truncated hash collision risk",
+          "expected_evidence": [
+            "Truncating hashes to 7 chars risks collisions (Birthday Paradox), which silently corrupts mappings unless checked with a DB UNIQUE constraint."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Analyze truncated hash collision risk' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Analyze truncated hash collision risk' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Analyze truncated hash collision risk', covering: Truncating hashes to 7 chars risks collisions (Birthday Paradox), which silently corrupts mappings unless checked with a DB UNIQUE constraint."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "case.bt.url_shortener_collision.en.c2",
+          "criterion_type": "invariant_preservation",
+          "label": "Ensure unique Base62 code generation and cached reads",
+          "expected_evidence": [
+            "Encode a unique sequence/counter into Base62 (or random + DB `UNIQUE` retry), return HTTP `301`/`302` redirects, and cache hot codes in Redis."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Ensure unique Base62 code generation and cached reads' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Ensure unique Base62 code generation and cached reads' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Ensure unique Base62 code generation and cached reads', covering: Encode a unique sequence/counter into Base62 (or random + DB `UNIQUE` retry), return HTTP `301`/`302` redirects, and cache hot codes in Redis."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "case.bt.url_shortener_collision.en.c3",
+          "criterion_type": "test_design",
+          "label": "Test uniqueness, redirect location, and 404 handling",
+          "expected_evidence": [
+            "Verify distinct URLs yield distinct codes, `GET /{code}` returns 301/302 with expected `Location`, and unknown codes return 404."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Test uniqueness, redirect location, and 404 handling' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Test uniqueness, redirect location, and 404 handling' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Test uniqueness, redirect location, and 404 handling', covering: Verify distinct URLs yield distinct codes, `GET /{code}` returns 301/302 with expected `Location`, and unknown codes return 404."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Meta / TinyURL; provenance source.system_design_primer."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.bt.n_plus_one_orm_query.vi.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.c03.concurrent_inventory",
+    "prompt": "Một endpoint FastAPI lấy danh sách 100 đơn hàng gần nhất kèm tên khách hàng bằng SQLAlchemy ORM bất ngờ tạo ra tới 101 câu truy vấn SQL (1 query lấy 100 đơn + 100 query lấy từng khách hàng). Hãy giải thích bản chất lỗi N+1 query (lazy loading), đề xuất cách sửa bằng Eager Loading (`joinedload` / `selectinload`), và nêu cách test đếm số query.",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "Sử dụng SQLAlchemy 2.0 trên PostgreSQL/SQLite.",
+      "Không làm sai lệch kết quả JSON trả về."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": "BEGIN;\n-- Viết lệnh SQL / transaction hoặc ghi chú thiết kế...\nCOMMIT;\n",
+      "placeholder": "Tùy chọn: minh họa SQL transaction hoặc pseudo-code xử lý..."
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "SQLAlchemy ORM with relational DB.",
+        "List endpoint returning parent + child fields."
+      ],
+      "core_invariants": [
+        "Query count stays O(1) independent of page size N."
+      ],
+      "decision_focus": [
+        "selectinload / joinedload eager loading.",
+        "Query count regression test."
+      ],
+      "reference_notes": [
+        "Relational ORM performance pattern."
+      ]
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "[Company: Shopee / Grab] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.c03.concurrent_inventory theo phong cách phỏng vấn Python Backend (n_plus_one_orm_query).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.case.bt.n_plus_one_orm_query.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "case.bt.n_plus_one_orm_query.vi.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Giải thích cơ chế Lazy Loading gây N+1 queries",
+          "expected_evidence": [
+            "Truy vấn đầu lấy N đơn hàng; khi serialize từng đơn lại truy cập `order.customer`, ORM mặc định lazy-load kích hoạt thêm N câu `SELECT` riêng lẻ."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Giải thích cơ chế Lazy Loading gây N+1 queries' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Giải thích cơ chế Lazy Loading gây N+1 queries' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Giải thích cơ chế Lazy Loading gây N+1 queries', đáp ứng rõ: Truy vấn đầu lấy N đơn hàng; khi serialize từng đơn lại truy cập `order.customer`, ORM mặc định lazy-load kích hoạt thêm N câu `SELECT` riêng lẻ."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "case.bt.n_plus_one_orm_query.vi.c2",
+          "criterion_type": "invariant_preservation",
+          "label": "Áp dụng Eager Loading (`selectinload` / `joinedload`)",
+          "expected_evidence": [
+            "Dùng `.options(selectinload(Order.customer))` (2 queries tổng cộng) hoặc `joinedload` (1 query `JOIN`) để nạp sẵn quan hệ trước khi trả kết quả."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Áp dụng Eager Loading (`selectinload` / `joinedload`)' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Áp dụng Eager Loading (`selectinload` / `joinedload`)' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Áp dụng Eager Loading (`selectinload` / `joinedload`)', đáp ứng rõ: Dùng `.options(selectinload(Order.customer))` (2 queries tổng cộng) hoặc `joinedload` (1 query `JOIN`) để nạp sẵn quan hệ trước khi trả kết quả."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "case.bt.n_plus_one_orm_query.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử số lượng SQL queries thực thi",
+          "expected_evidence": [
+            "Gắn event listener `before_cursor_execute` trong SQLAlchemy để đếm số query: assert tổng số query <= 2 thay vì 101."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử số lượng SQL queries thực thi' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử số lượng SQL queries thực thi' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử số lượng SQL queries thực thi', đáp ứng rõ: Gắn event listener `before_cursor_execute` trong SQLAlchemy để đếm số query: assert tổng số query <= 2 thay vì 101."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Shopee / Grab; provenance source.c03.concurrent_inventory."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.bt.n_plus_one_orm_query.en.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.c03.concurrent_inventory",
+    "prompt": "A FastAPI endpoint fetching 100 recent orders with customer names via SQLAlchemy ORM issues 101 SQL queries (1 for orders + 100 for customers). Explain why default lazy loading causes this N+1 query problem, how to fix it with eager loading (`selectinload` / `joinedload`), and how to test query counts.",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "Assume SQLAlchemy 2.0 with PostgreSQL/SQLite.",
+      "Preserve identical JSON response data."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": "BEGIN;\n-- Write SQL / transaction statements or architecture notes...\nCOMMIT;\n",
+      "placeholder": "Optional: write illustrative SQL transaction or pseudocode..."
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "SQLAlchemy ORM.",
+        "Parent-child list serialization."
+      ],
+      "core_invariants": [
+        "O(1) query count with respect to list size N."
+      ],
+      "decision_focus": [
+        "selectinload vs joinedload.",
+        "Automated query-count assertion."
+      ],
+      "reference_notes": [
+        "Relational database optimization."
+      ]
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "[Company: Shopee / Grab] Bilingual English edition adapted from source.c03.concurrent_inventory in Big Tech Python Backend interview style (n_plus_one_orm_query).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.case.bt.n_plus_one_orm_query.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "case.bt.n_plus_one_orm_query.en.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Explain lazy loading causing N+1 queries",
+          "expected_evidence": [
+            "The initial query loads N orders; accessing `order.customer` per item during serialization triggers N separate `SELECT` queries."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Explain lazy loading causing N+1 queries' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Explain lazy loading causing N+1 queries' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Explain lazy loading causing N+1 queries', covering: The initial query loads N orders; accessing `order.customer` per item during serialization triggers N separate `SELECT` queries."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "case.bt.n_plus_one_orm_query.en.c2",
+          "criterion_type": "invariant_preservation",
+          "label": "Apply eager loading (`selectinload` or `joinedload`)",
+          "expected_evidence": [
+            "Use `.options(selectinload(Order.customer))` (2 total queries) or `joinedload` (1 `JOIN` query) to prefetch related rows."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Apply eager loading (`selectinload` or `joinedload`)' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Apply eager loading (`selectinload` or `joinedload`)' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Apply eager loading (`selectinload` or `joinedload`)', covering: Use `.options(selectinload(Order.customer))` (2 total queries) or `joinedload` (1 `JOIN` query) to prefetch related rows."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "case.bt.n_plus_one_orm_query.en.c3",
+          "criterion_type": "test_design",
+          "label": "Verify constant query count via SQL listener",
+          "expected_evidence": [
+            "Attach SQLAlchemy `before_cursor_execute` listener in tests and assert query count is `<= 2` regardless of N."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Verify constant query count via SQL listener' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Verify constant query count via SQL listener' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Verify constant query count via SQL listener', covering: Attach SQLAlchemy `before_cursor_execute` listener in tests and assert query count is `<= 2` regardless of N."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Shopee / Grab; provenance source.c03.concurrent_inventory."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.bt.optimistic_vs_pessimistic_lock.vi.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.c03.concurrent_inventory",
+    "prompt": "Hệ thống đặt ghế sự kiện/vé máy bay cần xử lý hai người dùng cùng bấm đặt một ghế `seat_id=12A` tại cùng thời điểm. Hãy so sánh hai chiến lược Khóa bi quan (`SELECT ... FOR UPDATE`) và Khóa lạc quan (dùng cột `version`), khi nào nên chọn cách nào, và nêu cách kiểm thử.",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "Cơ sở dữ liệu PostgreSQL dùng chung.",
+      "Một ghế chỉ được đặt thành công bởi tối đa một người."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": "BEGIN;\n-- Viết lệnh SQL / transaction hoặc ghi chú thiết kế...\nCOMMIT;\n",
+      "placeholder": "Tùy chọn: minh họa SQL transaction hoặc pseudo-code xử lý..."
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "PostgreSQL shared across workers."
+      ],
+      "core_invariants": [
+        "At most one booking succeeds per seat."
+      ],
+      "decision_focus": [
+        "Trade-off between FOR UPDATE contention and optimistic version retry."
+      ],
+      "reference_notes": [
+        "Adapted from PostgreSQL Chapter 13 MVCC."
+      ]
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "[Company: Amazon] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.c03.concurrent_inventory theo phong cách phỏng vấn Python Backend (optimistic_vs_pessimistic_lock).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.case.bt.optimistic_vs_pessimistic_lock.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "case.bt.optimistic_vs_pessimistic_lock.vi.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Nhận diện xung đột đặt trùng ghế (Lost Update)",
+          "expected_evidence": [
+            "Nếu cả hai giao dịch đọc `status='available'` cùng lúc rồi cùng `UPDATE`, giao dịch sau ghi đè giao dịch trước khiến bán trùng ghế."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Nhận diện xung đột đặt trùng ghế (Lost Update)' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Nhận diện xung đột đặt trùng ghế (Lost Update)' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Nhận diện xung đột đặt trùng ghế (Lost Update)', đáp ứng rõ: Nếu cả hai giao dịch đọc `status='available'` cùng lúc rồi cùng `UPDATE`, giao dịch sau ghi đè giao dịch trước khiến bán trùng ghế."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "case.bt.optimistic_vs_pessimistic_lock.vi.c2",
+          "criterion_type": "invariant_preservation",
+          "label": "So sánh Pessimistic (`FOR UPDATE`) vs Optimistic (`version`)",
+          "expected_evidence": [
+            "Pessimistic khóa dòng ngay khi đọc, phù hợp tranh chấp cao (flash sale). Optimistic đọc không khóa rồi `UPDATE ... WHERE version = :v AND status = 'available'`, kiểm tra `rowcount == 1`, phù hợp tranh chấp thấp để tránh giữ khóa lâu."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'So sánh Pessimistic (`FOR UPDATE`) vs Optimistic (`version`)' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'So sánh Pessimistic (`FOR UPDATE`) vs Optimistic (`version`)' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'So sánh Pessimistic (`FOR UPDATE`) vs Optimistic (`version`)', đáp ứng rõ: Pessimistic khóa dòng ngay khi đọc, phù hợp tranh chấp cao (flash sale). Optimistic đọc không khóa rồi `UPDATE ... WHERE version = :v AND status = 'available'`, kiểm tra `rowcount == 1`, phù hợp tranh chấp thấp để tránh giữ khóa lâu."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "case.bt.optimistic_vs_pessimistic_lock.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử tranh chấp hai luồng và xác nhận `rowcount`",
+          "expected_evidence": [
+            "Chạy 2 transaction đồng thời tranh chấp cùng `seat_id`: xác nhận chỉ 1 luồng `rowcount == 1` thành công, luồng còn lại nhận lỗi xung đột/retry."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử tranh chấp hai luồng và xác nhận `rowcount`' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử tranh chấp hai luồng và xác nhận `rowcount`' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử tranh chấp hai luồng và xác nhận `rowcount`', đáp ứng rõ: Chạy 2 transaction đồng thời tranh chấp cùng `seat_id`: xác nhận chỉ 1 luồng `rowcount == 1` thành công, luồng còn lại nhận lỗi xung đột/retry."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Amazon; provenance source.c03.concurrent_inventory."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.bt.optimistic_vs_pessimistic_lock.en.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.c03.concurrent_inventory",
+    "prompt": "A ticket booking system must handle two users attempting to reserve the same seat `seat_id=12A` simultaneously. Compare Pessimistic Locking (`SELECT ... FOR UPDATE`) and Optimistic Locking (`version` column), explain when to use each, and design concurrency tests.",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "Shared PostgreSQL database.",
+      "At most one user may successfully book the seat."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": "BEGIN;\n-- Write SQL / transaction statements or architecture notes...\nCOMMIT;\n",
+      "placeholder": "Optional: write illustrative SQL transaction or pseudocode..."
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "Shared PostgreSQL database."
+      ],
+      "core_invariants": [
+        "Single successful reservation per seat."
+      ],
+      "decision_focus": [
+        "Contention trade-off between FOR UPDATE and version CAS."
+      ],
+      "reference_notes": [
+        "Adapted from PostgreSQL MVCC documentation."
+      ]
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "[Company: Amazon] Bilingual English edition adapted from source.c03.concurrent_inventory in Big Tech Python Backend interview style (optimistic_vs_pessimistic_lock).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.case.bt.optimistic_vs_pessimistic_lock.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "case.bt.optimistic_vs_pessimistic_lock.en.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Identify Lost Update race on concurrent booking",
+          "expected_evidence": [
+            "Without locking or conditional updates, two transactions both read `available` and overwrite each other."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Identify Lost Update race on concurrent booking' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Identify Lost Update race on concurrent booking' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Identify Lost Update race on concurrent booking', covering: Without locking or conditional updates, two transactions both read `available` and overwrite each other."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "case.bt.optimistic_vs_pessimistic_lock.en.c2",
+          "criterion_type": "invariant_preservation",
+          "label": "Contrast Pessimistic (`FOR UPDATE`) vs Optimistic (`version`)",
+          "expected_evidence": [
+            "Pessimistic locks the row during read (best for high contention). Optimistic checks `WHERE version = :v AND status = 'available'` and verifies `rowcount == 1` (best for low contention)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Contrast Pessimistic (`FOR UPDATE`) vs Optimistic (`version`)' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Contrast Pessimistic (`FOR UPDATE`) vs Optimistic (`version`)' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Contrast Pessimistic (`FOR UPDATE`) vs Optimistic (`version`)', covering: Pessimistic locks the row during read (best for high contention). Optimistic checks `WHERE version = :v AND status = 'available'` and verifies `rowcount == 1` (best for low contention)."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "case.bt.optimistic_vs_pessimistic_lock.en.c3",
+          "criterion_type": "test_design",
+          "label": "Test concurrent booking and conflict handling",
+          "expected_evidence": [
+            "Run two concurrent threads booking `12A`; assert exactly one succeeds (`rowcount == 1`) and the other receives a conflict error."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Test concurrent booking and conflict handling' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Test concurrent booking and conflict handling' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Test concurrent booking and conflict handling', covering: Run two concurrent threads booking `12A`; assert exactly one succeeds (`rowcount == 1`) and the other receives a conflict error."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Amazon; provenance source.c03.concurrent_inventory."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.bt.outbox_pattern_consistency.vi.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.system_design_primer",
+    "prompt": "Service Python thực hiện tạo đơn hàng trong PostgreSQL rồi ngay sau đó bắn event `order.created` sang Kafka/RabbitMQ. Nếu DB đã commit nhưng mạng gửi Kafka bị sập (hoặc gửi Kafka xong mà DB rollback), dữ liệu giữa hai hệ thống bị lệch nhau (Dual-Write problem). Đề xuất giải pháp Transactional Outbox và cách kiểm thử.",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "Không dùng Two-Phase Commit (2PC) phân tán giữa DB và Broker.",
+      "Bảo đảm event cuối cùng phải được gửi đi nếu đơn hàng đã commit."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": "BEGIN;\n-- Viết lệnh SQL / transaction hoặc ghi chú thiết kế...\nCOMMIT;\n",
+      "placeholder": "Tùy chọn: minh họa SQL transaction hoặc pseudo-code xử lý..."
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "PostgreSQL + Kafka/RabbitMQ.",
+        "No distributed 2PC."
+      ],
+      "core_invariants": [
+        "Committed orders always produce an outbox event; rolled-back orders never do."
+      ],
+      "decision_focus": [
+        "Transactional Outbox table + asynchronous relay.",
+        "At-least-once relay with consumer idempotency."
+      ],
+      "reference_notes": [
+        "Microservice data consistency pattern."
+      ]
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "[Company: Uber / Stripe] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.system_design_primer theo phong cách phỏng vấn Python Backend (outbox_pattern_consistency).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.case.bt.outbox_pattern_consistency.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "case.bt.outbox_pattern_consistency.vi.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Phân tích lỗi Dual-Write giữa DB và Message Broker",
+          "expected_evidence": [
+            "DB và Kafka là hai hệ thống độc lập nên không có giao dịch nguyên tử chung; lỗi mạng giữa hai bước gây mất event hoặc phát event ma."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phân tích lỗi Dual-Write giữa DB và Message Broker' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phân tích lỗi Dual-Write giữa DB và Message Broker' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phân tích lỗi Dual-Write giữa DB và Message Broker', đáp ứng rõ: DB và Kafka là hai hệ thống độc lập nên không có giao dịch nguyên tử chung; lỗi mạng giữa hai bước gây mất event hoặc phát event ma."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "case.bt.outbox_pattern_consistency.vi.c2",
+          "criterion_type": "invariant_preservation",
+          "label": "Thiết kế mẫu Transactional Outbox",
+          "expected_evidence": [
+            "Ghi bảng `orders` và bảng `outbox_events` trong cùng một PostgreSQL transaction; một worker nền (hoặc CDC) đọc `outbox_events` chưa gửi để publish sang Kafka kèm Idempotency ở phía consumer."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Thiết kế mẫu Transactional Outbox' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Thiết kế mẫu Transactional Outbox' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Thiết kế mẫu Transactional Outbox', đáp ứng rõ: Ghi bảng `orders` và bảng `outbox_events` trong cùng một PostgreSQL transaction; một worker nền (hoặc CDC) đọc `outbox_events` chưa gửi để publish sang Kafka kèm Idempotency ở phía consumer."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "case.bt.outbox_pattern_consistency.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử kịch bản sập broker và rollback DB",
+          "expected_evidence": [
+            "Test khi DB rollback -> bảng `outbox_events` không có dòng nào (không phát event ma); khi Kafka sập tạm thời -> event vẫn nằm trong `outbox_events` và được gửi bù khi Kafka sống lại."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử kịch bản sập broker và rollback DB' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử kịch bản sập broker và rollback DB' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử kịch bản sập broker và rollback DB', đáp ứng rõ: Test khi DB rollback -> bảng `outbox_events` không có dòng nào (không phát event ma); khi Kafka sập tạm thời -> event vẫn nằm trong `outbox_events` và được gửi bù khi Kafka sống lại."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Uber / Stripe; provenance source.system_design_primer."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.bt.outbox_pattern_consistency.en.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.system_design_primer",
+    "prompt": "A Python service inserts an order into PostgreSQL and then publishes `order.created` to Kafka/RabbitMQ. If Kafka fails after DB commit (or DB rolls back after publishing), state diverges (Dual-Write problem). Propose the Transactional Outbox pattern and how to test failure recovery.",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "No distributed Two-Phase Commit (2PC) across DB and broker.",
+      "Committed orders must eventually emit their event."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": "BEGIN;\n-- Write SQL / transaction statements or architecture notes...\nCOMMIT;\n",
+      "placeholder": "Optional: write illustrative SQL transaction or pseudocode..."
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "PostgreSQL + Kafka/RabbitMQ."
+      ],
+      "core_invariants": [
+        "Event emission is atomically tied to DB commit."
+      ],
+      "decision_focus": [
+        "Transactional Outbox table + relay."
+      ],
+      "reference_notes": [
+        "Adapted from System Design Primer reliability patterns."
+      ]
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "[Company: Uber / Stripe] Bilingual English edition adapted from source.system_design_primer in Big Tech Python Backend interview style (outbox_pattern_consistency).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.case.bt.outbox_pattern_consistency.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "case.bt.outbox_pattern_consistency.en.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Explain Dual-Write atomicity gap",
+          "expected_evidence": [
+            "DB and message broker do not share an atomic transaction; crashing between steps causes lost events or phantom events."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Explain Dual-Write atomicity gap' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Explain Dual-Write atomicity gap' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Explain Dual-Write atomicity gap', covering: DB and message broker do not share an atomic transaction; crashing between steps causes lost events or phantom events."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "case.bt.outbox_pattern_consistency.en.c2",
+          "criterion_type": "invariant_preservation",
+          "label": "Design Transactional Outbox + async relay",
+          "expected_evidence": [
+            "Write `orders` and `outbox_events` in one atomic PostgreSQL transaction; a background relay/CDC publishes pending rows to Kafka with idempotent consumers."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Design Transactional Outbox + async relay' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Design Transactional Outbox + async relay' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Design Transactional Outbox + async relay', covering: Write `orders` and `outbox_events` in one atomic PostgreSQL transaction; a background relay/CDC publishes pending rows to Kafka with idempotent consumers."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "case.bt.outbox_pattern_consistency.en.c3",
+          "criterion_type": "test_design",
+          "label": "Test broker outage and DB rollback",
+          "expected_evidence": [
+            "Verify rolled-back orders leave no outbox row, and broker outage keeps the row pending until relay succeeds on recovery."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Test broker outage and DB rollback' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Test broker outage and DB rollback' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Test broker outage and DB rollback', covering: Verify rolled-back orders leave no outbox row, and broker outage keeps the row pending until relay succeeds on recovery."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Uber / Stripe; provenance source.system_design_primer."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.bt.db_connection_pool_exhaustion.vi.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.postgres.mvcc.deadlocks",
+    "prompt": "Dịch vụ Python FastAPI bị treo toàn bộ API và báo lỗi `TimeoutError: QueuePool limit of size 10 overflow 10 reached` khi lưu lượng tăng nhẹ. Kiểm tra cho thấy một endpoint đang giữ DB connection trong lúc gọi HTTP ra API thanh toán bên thứ ba chậm mất 15 giây. Hãy phân tích nguyên nhân cạn kiệt Connection Pool, cách khắc phục, và cách kiểm thử.",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "Pool size giới hạn 20 kết nối tối đa.",
+      "Không để kết nối DB bị giữ trong khi chờ I/O mạng bên ngoài."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": "BEGIN;\n-- Viết lệnh SQL / transaction hoặc ghi chú thiết kế...\nCOMMIT;\n",
+      "placeholder": "Tùy chọn: minh họa SQL transaction hoặc pseudo-code xử lý..."
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "SQLAlchemy connection pool.",
+        "External HTTP dependency."
+      ],
+      "core_invariants": [
+        "DB connections are held only for DB work, never across external network I/O."
+      ],
+      "decision_focus": [
+        "Shorten transaction scope.",
+        "Enforce timeouts on both HTTP and SQL."
+      ],
+      "reference_notes": [
+        "Backend production resilience."
+      ]
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "[Company: Grab / Shopee] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.postgres.mvcc.deadlocks theo phong cách phỏng vấn Python Backend (db_connection_pool_exhaustion).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.case.bt.db_connection_pool_exhaustion.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "case.bt.db_connection_pool_exhaustion.vi.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Phân tích giữ DB connection quá lâu gây cạn kiệt pool",
+          "expected_evidence": [
+            "Mỗi request giữ 1 DB connection suốt 15s chờ HTTP bên ngoài; chỉ cần >20 request đồng thời là toàn bộ pool cạn kiệt, làm sập cả các endpoint nhanh khác."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phân tích giữ DB connection quá lâu gây cạn kiệt pool' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phân tích giữ DB connection quá lâu gây cạn kiệt pool' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phân tích giữ DB connection quá lâu gây cạn kiệt pool', đáp ứng rõ: Mỗi request giữ 1 DB connection suốt 15s chờ HTTP bên ngoài; chỉ cần >20 request đồng thời là toàn bộ pool cạn kiệt, làm sập cả các endpoint nhanh khác."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "case.bt.db_connection_pool_exhaustion.vi.c2",
+          "criterion_type": "invariant_preservation",
+          "label": "Tách DB transaction khỏi external HTTP I/O & cấu hình timeout",
+          "expected_evidence": [
+            "Đóng/trả connection về pool trước khi gọi external API (hoặc gọi HTTP trước rồi mới mở transaction ngắn ghi DB), đặt `connect_timeout`/`statement_timeout` và HTTP timeout chặt."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Tách DB transaction khỏi external HTTP I/O & cấu hình timeout' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Tách DB transaction khỏi external HTTP I/O & cấu hình timeout' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Tách DB transaction khỏi external HTTP I/O & cấu hình timeout', đáp ứng rõ: Đóng/trả connection về pool trước khi gọi external API (hoặc gọi HTTP trước rồi mới mở transaction ngắn ghi DB), đặt `connect_timeout`/`statement_timeout` và HTTP timeout chặt."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "case.bt.db_connection_pool_exhaustion.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử với pool nhỏ và tác vụ HTTP chậm",
+          "expected_evidence": [
+            "Cấu hình `pool_size=2` giả lập HTTP chậm 1s trên 5 request đồng thời và xác nhận không bị cạn pool."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử với pool nhỏ và tác vụ HTTP chậm' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử với pool nhỏ và tác vụ HTTP chậm' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử với pool nhỏ và tác vụ HTTP chậm', đáp ứng rõ: Cấu hình `pool_size=2` giả lập HTTP chậm 1s trên 5 request đồng thời và xác nhận không bị cạn pool."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Grab / Shopee; provenance source.postgres.mvcc.deadlocks."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.bt.db_connection_pool_exhaustion.en.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.postgres.mvcc.deadlocks",
+    "prompt": "A FastAPI service stalls across all endpoints with `TimeoutError: QueuePool limit reached` under moderate traffic. Logs show one endpoint holds a DB session open while making a slow 15-second external payment HTTP call. Analyze the pool exhaustion, propose a fix, and design a test.",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "Max DB connection pool size is 20.",
+      "Never hold DB connections open across slow external network I/O."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": "BEGIN;\n-- Write SQL / transaction statements or architecture notes...\nCOMMIT;\n",
+      "placeholder": "Optional: write illustrative SQL transaction or pseudocode..."
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "Bounded SQLAlchemy pool.",
+        "Slow third-party HTTP API."
+      ],
+      "core_invariants": [
+        "DB connections are acquired only for short DB operations."
+      ],
+      "decision_focus": [
+        "Shrink transaction scope.",
+        "Enforce timeouts."
+      ],
+      "reference_notes": [
+        "Adapted from PostgreSQL concurrency best practices."
+      ]
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "[Company: Grab / Shopee] Bilingual English edition adapted from source.postgres.mvcc.deadlocks in Big Tech Python Backend interview style (db_connection_pool_exhaustion).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.case.bt.db_connection_pool_exhaustion.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "case.bt.db_connection_pool_exhaustion.en.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Explain connection pool starvation from long-held sessions",
+          "expected_evidence": [
+            "Holding a DB connection during a 15s external HTTP call lets just 20 slow requests exhaust the pool and starve unrelated fast endpoints."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Explain connection pool starvation from long-held sessions' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Explain connection pool starvation from long-held sessions' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Explain connection pool starvation from long-held sessions', covering: Holding a DB connection during a 15s external HTTP call lets just 20 slow requests exhaust the pool and starve unrelated fast endpoints."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "case.bt.db_connection_pool_exhaustion.en.c2",
+          "criterion_type": "invariant_preservation",
+          "label": "Decouple DB transactions from external HTTP I/O",
+          "expected_evidence": [
+            "Execute external HTTP calls outside DB transaction boundaries, commit/close sessions promptly, and enforce strict HTTP and SQL timeouts."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Decouple DB transactions from external HTTP I/O' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Decouple DB transactions from external HTTP I/O' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Decouple DB transactions from external HTTP I/O', covering: Execute external HTTP calls outside DB transaction boundaries, commit/close sessions promptly, and enforce strict HTTP and SQL timeouts."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "case.bt.db_connection_pool_exhaustion.en.c3",
+          "criterion_type": "test_design",
+          "label": "Test small pool concurrency with simulated slow HTTP",
+          "expected_evidence": [
+            "Configure `pool_size=2` with 5 concurrent slow HTTP calls and assert fast DB endpoints complete without pool timeout."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Test small pool concurrency with simulated slow HTTP' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Test small pool concurrency with simulated slow HTTP' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Test small pool concurrency with simulated slow HTTP', covering: Configure `pool_size=2` with 5 concurrent slow HTTP calls and assert fast DB endpoints complete without pool timeout."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Grab / Shopee; provenance source.postgres.mvcc.deadlocks."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.bt.cursor_vs_offset_pagination.vi.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.postgres.mvcc.deadlocks",
+    "prompt": "API bảng tin `GET /posts?page=5000&limit=20` dùng `OFFSET 100000 LIMIT 20` trên PostgreSQL chạy chậm dần theo số trang và bị trùng/sót bài khi có bài mới chèn vào lúc người dùng đang cuộn. Hãy giải thích tại sao `OFFSET` gây ra hai lỗi này, đề xuất thiết kế Keyset/Cursor Pagination thay thế, và nêu cách kiểm thử.",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "Bảng `posts(id, created_at, ...)` có hàng triệu dòng.",
+      "Thứ tự sắp xếp giảm dần theo `(created_at DESC, id DESC)`."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": "BEGIN;\n-- Viết lệnh SQL / transaction hoặc ghi chú thiết kế...\nCOMMIT;\n",
+      "placeholder": "Tùy chọn: minh họa SQL transaction hoặc pseudo-code xử lý..."
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "Millions of rows in PostgreSQL.",
+        "Live inserts during scrolling."
+      ],
+      "core_invariants": [
+        "No duplicate items across consecutive cursor pages during concurrent inserts."
+      ],
+      "decision_focus": [
+        "Composite keyset tuple comparison + index.",
+        "Opaque cursor encoding."
+      ],
+      "reference_notes": [
+        "Relational pagination scaling pattern."
+      ]
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "[Company: Meta / Twitter] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.postgres.mvcc.deadlocks theo phong cách phỏng vấn Python Backend (cursor_vs_offset_pagination).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.case.bt.cursor_vs_offset_pagination.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "case.bt.cursor_vs_offset_pagination.vi.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Phân tích chi phí O(offset) và lỗi lệch trang",
+          "expected_evidence": [
+            "`OFFSET 100000` buộc DB quét và bỏ đi 100.000 dòng trước khi lấy 20 dòng; khi có dòng mới chèn lên đầu, trang sau bị đẩy xuống gây lặp bài viết."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phân tích chi phí O(offset) và lỗi lệch trang' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phân tích chi phí O(offset) và lỗi lệch trang' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phân tích chi phí O(offset) và lỗi lệch trang', đáp ứng rõ: `OFFSET 100000` buộc DB quét và bỏ đi 100.000 dòng trước khi lấy 20 dòng; khi có dòng mới chèn lên đầu, trang sau bị đẩy xuống gây lặp bài viết."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "case.bt.cursor_vs_offset_pagination.vi.c2",
+          "criterion_type": "invariant_preservation",
+          "label": "Thiết kế Keyset/Cursor Pagination với index",
+          "expected_evidence": [
+            "Dùng điều kiện `WHERE (created_at, id) < (:cursor_ts, :cursor_id) ORDER BY created_at DESC, id DESC LIMIT 20` kết hợp composite index `(created_at DESC, id DESC)` để đạt thời gian ổn định."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Thiết kế Keyset/Cursor Pagination với index' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Thiết kế Keyset/Cursor Pagination với index' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Thiết kế Keyset/Cursor Pagination với index', đáp ứng rõ: Dùng điều kiện `WHERE (created_at, id) < (:cursor_ts, :cursor_id) ORDER BY created_at DESC, id DESC LIMIT 20` kết hợp composite index `(created_at DESC, id DESC)` để đạt thời gian ổn định."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "case.bt.cursor_vs_offset_pagination.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử không trùng lặp khi chèn bản ghi mới giữa các trang",
+          "expected_evidence": [
+            "Lấy trang 1, chèn thêm bản ghi mới vào đầu bảng, lấy trang 2 bằng `next_cursor` và xác nhận không có ID nào bị lặp giữa 2 trang."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử không trùng lặp khi chèn bản ghi mới giữa các trang' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử không trùng lặp khi chèn bản ghi mới giữa các trang' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử không trùng lặp khi chèn bản ghi mới giữa các trang', đáp ứng rõ: Lấy trang 1, chèn thêm bản ghi mới vào đầu bảng, lấy trang 2 bằng `next_cursor` và xác nhận không có ID nào bị lặp giữa 2 trang."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Meta / Twitter; provenance source.postgres.mvcc.deadlocks."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.bt.cursor_vs_offset_pagination.en.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.postgres.mvcc.deadlocks",
+    "prompt": "A feed endpoint `GET /posts?page=5000&limit=20` using `OFFSET 100000 LIMIT 20` on PostgreSQL degrades linearly on deep pages and shows duplicate posts when new rows are inserted mid-scroll. Explain why `OFFSET` fails, design Keyset/Cursor Pagination, and describe tests.",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "Table `posts(id, created_at, ...)` has millions of rows.",
+      "Deterministic ordering by `(created_at DESC, id DESC)`."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": "BEGIN;\n-- Write SQL / transaction statements or architecture notes...\nCOMMIT;\n",
+      "placeholder": "Optional: write illustrative SQL transaction or pseudocode..."
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "Large PostgreSQL table with concurrent inserts."
+      ],
+      "core_invariants": [
+        "Zero duplicate items across cursor pages."
+      ],
+      "decision_focus": [
+        "Keyset tuple comparison + composite index."
+      ],
+      "reference_notes": [
+        "Adapted from PostgreSQL indexing & pagination best practices."
+      ]
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "[Company: Meta / Twitter] Bilingual English edition adapted from source.postgres.mvcc.deadlocks in Big Tech Python Backend interview style (cursor_vs_offset_pagination).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.case.bt.cursor_vs_offset_pagination.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "case.bt.cursor_vs_offset_pagination.en.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Explain O(offset) scan cost and page drift",
+          "expected_evidence": [
+            "`OFFSET` forces PostgreSQL to scan and discard 100,000 rows; inserting new rows shifts offsets and causes duplicate items on the next page."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Explain O(offset) scan cost and page drift' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Explain O(offset) scan cost and page drift' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Explain O(offset) scan cost and page drift', covering: `OFFSET` forces PostgreSQL to scan and discard 100,000 rows; inserting new rows shifts offsets and causes duplicate items on the next page."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "case.bt.cursor_vs_offset_pagination.en.c2",
+          "criterion_type": "invariant_preservation",
+          "label": "Design indexed Keyset/Cursor pagination",
+          "expected_evidence": [
+            "Filter with `WHERE (created_at, id) < (:cursor_ts, :cursor_id) ORDER BY created_at DESC, id DESC LIMIT 20` backed by a composite index."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Design indexed Keyset/Cursor pagination' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Design indexed Keyset/Cursor pagination' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Design indexed Keyset/Cursor pagination', covering: Filter with `WHERE (created_at, id) < (:cursor_ts, :cursor_id) ORDER BY created_at DESC, id DESC LIMIT 20` backed by a composite index."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "case.bt.cursor_vs_offset_pagination.en.c3",
+          "criterion_type": "test_design",
+          "label": "Test stability under concurrent inserts",
+          "expected_evidence": [
+            "Fetch page 1, insert a newer post, fetch page 2 via `next_cursor`, and assert zero duplicate IDs."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Test stability under concurrent inserts' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Test stability under concurrent inserts' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Test stability under concurrent inserts', covering: Fetch page 1, insert a newer post, fetch page 2 via `next_cursor`, and assert zero duplicate IDs."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Meta / Twitter; provenance source.postgres.mvcc.deadlocks."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.bt.async_job_queue_retry.vi.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.system_design_primer",
+    "prompt": "Endpoint `POST /reports/export` xuất file PDF mất 45 giây nếu chạy trực tiếp trong HTTP request, gây timeout 504 tại Load Balancer và chiếm hết worker. Hãy thiết kế kiến trúc bất đồng bộ (HTTP `202 Accepted` + Job Queue + Polling/Webhook), cơ chế Retry với Exponential Backoff + Dead-Letter Queue (DLQ), và cách kiểm thử.",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "Load Balancer có HTTP timeout 30 giây.",
+      "Job thất bại tạm thời được retry tối đa 3 lần trước khi đưa vào DLQ."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": "BEGIN;\n-- Viết lệnh SQL / transaction hoặc ghi chú thiết kế...\nCOMMIT;\n",
+      "placeholder": "Tùy chọn: minh họa SQL transaction hoặc pseudo-code xử lý..."
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "30s LB timeout.",
+        "45s heavy export job."
+      ],
+      "core_invariants": [
+        "HTTP handler responds within ms; failed jobs bounded by max retries -> DLQ."
+      ],
+      "decision_focus": [
+        "202 Accepted + status endpoint.",
+        "Exponential backoff + jitter + DLQ."
+      ],
+      "reference_notes": [
+        "Adapted from System Design Primer async queues."
+      ]
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "[Company: Netflix / Uber] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.system_design_primer theo phong cách phỏng vấn Python Backend (async_job_queue_retry).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.case.bt.async_job_queue_retry.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "case.bt.async_job_queue_retry.vi.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Phân tích lỗi HTTP 504 và nghẽn worker khi chạy đồng bộ",
+          "expected_evidence": [
+            "Tác vụ 45s vượt ngưỡng timeout 30s của Load Balancer; nếu client retry liên tục còn tạo thêm các job nặng chạy chồng chéo làm sập server."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phân tích lỗi HTTP 504 và nghẽn worker khi chạy đồng bộ' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phân tích lỗi HTTP 504 và nghẽn worker khi chạy đồng bộ' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phân tích lỗi HTTP 504 và nghẽn worker khi chạy đồng bộ', đáp ứng rõ: Tác vụ 45s vượt ngưỡng timeout 30s của Load Balancer; nếu client retry liên tục còn tạo thêm các job nặng chạy chồng chéo làm sập server."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "case.bt.async_job_queue_retry.vi.c2",
+          "criterion_type": "invariant_preservation",
+          "label": "Thiết kế Async Job Queue (`202 Accepted`), Backoff & DLQ",
+          "expected_evidence": [
+            "`POST /reports/export` đẩy task vào hàng đợi (Redis/Celery/RQ) và trả ngay `202 Accepted` kèm `job_id` + endpoint `GET /jobs/{id}`. Worker thực thi với exponential backoff + jitter; quá 3 lần lỗi chuyển sang DLQ."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Thiết kế Async Job Queue (`202 Accepted`), Backoff & DLQ' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Thiết kế Async Job Queue (`202 Accepted`), Backoff & DLQ' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Thiết kế Async Job Queue (`202 Accepted`), Backoff & DLQ', đáp ứng rõ: `POST /reports/export` đẩy task vào hàng đợi (Redis/Celery/RQ) và trả ngay `202 Accepted` kèm `job_id` + endpoint `GET /jobs/{id}`. Worker thực thi với exponential backoff + jitter; quá 3 lần lỗi chuyển sang DLQ."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "case.bt.async_job_queue_retry.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử luồng `202 -> processing -> completed` và DLQ",
+          "expected_evidence": [
+            "Test tạo job trả 202, polling trạng thái chuyển sang `completed` có file; test job lỗi liên tiếp 3 lần được đẩy vào DLQ thay vì retry vô tận."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử luồng `202 -> processing -> completed` và DLQ' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử luồng `202 -> processing -> completed` và DLQ' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử luồng `202 -> processing -> completed` và DLQ', đáp ứng rõ: Test tạo job trả 202, polling trạng thái chuyển sang `completed` có file; test job lỗi liên tiếp 3 lần được đẩy vào DLQ thay vì retry vô tận."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Netflix / Uber; provenance source.system_design_primer."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.bt.async_job_queue_retry.en.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.system_design_primer",
+    "prompt": "An endpoint `POST /reports/export` generating a PDF takes 45 seconds synchronously, causing 504 Load Balancer timeouts and starving workers. Design an asynchronous architecture (`202 Accepted` + Job Queue + Status Polling), Retry with Exponential Backoff + Dead-Letter Queue (DLQ), and tests.",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "Load Balancer HTTP timeout is 30 seconds.",
+      "Transient failures retry up to 3 times before moving to a DLQ."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": "BEGIN;\n-- Write SQL / transaction statements or architecture notes...\nCOMMIT;\n",
+      "placeholder": "Optional: write illustrative SQL transaction or pseudocode..."
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "30s LB timeout.",
+        "Background worker queue."
+      ],
+      "core_invariants": [
+        "HTTP returns fast; retries bounded by DLQ."
+      ],
+      "decision_focus": [
+        "202 Accepted + exponential backoff + DLQ."
+      ],
+      "reference_notes": [
+        "Adapted from System Design Primer."
+      ]
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "[Company: Netflix / Uber] Bilingual English edition adapted from source.system_design_primer in Big Tech Python Backend interview style (async_job_queue_retry).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.case.bt.async_job_queue_retry.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "case.bt.async_job_queue_retry.en.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Analyze 504 timeouts and worker starvation",
+          "expected_evidence": [
+            "45s exceeds the 30s LB timeout; client retries spawn duplicate heavy jobs that exhaust workers."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Analyze 504 timeouts and worker starvation' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Analyze 504 timeouts and worker starvation' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Analyze 504 timeouts and worker starvation', covering: 45s exceeds the 30s LB timeout; client retries spawn duplicate heavy jobs that exhaust workers."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "case.bt.async_job_queue_retry.en.c2",
+          "criterion_type": "invariant_preservation",
+          "label": "Design Async `202` + Backoff + DLQ",
+          "expected_evidence": [
+            "Enqueue the task and return `202 Accepted` with `job_id` and `GET /jobs/{id}`. Workers retry transient errors with exponential backoff + jitter and route exhausted jobs to a DLQ."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Design Async `202` + Backoff + DLQ' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Design Async `202` + Backoff + DLQ' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Design Async `202` + Backoff + DLQ', covering: Enqueue the task and return `202 Accepted` with `job_id` and `GET /jobs/{id}`. Workers retry transient errors with exponential backoff + jitter and route exhausted jobs to a DLQ."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "case.bt.async_job_queue_retry.en.c3",
+          "criterion_type": "test_design",
+          "label": "Test `202` lifecycle and DLQ routing",
+          "expected_evidence": [
+            "Test `POST` returns `202`, status transitions to `completed`, and 3 consecutive failures move the job into the DLQ."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Test `202` lifecycle and DLQ routing' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Test `202` lifecycle and DLQ routing' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Test `202` lifecycle and DLQ routing', covering: Test `POST` returns `202`, status transitions to `completed`, and 3 consecutive failures move the job into the DLQ."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Netflix / Uber; provenance source.system_design_primer."
     }
   }
 ]

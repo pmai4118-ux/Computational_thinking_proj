@@ -56,7 +56,9 @@ def test_source_registry_and_notices_have_verified_real_open_source_provenance()
 
 def test_c02_to_c05_questions_satisfy_blueprint_coverage_provenance_and_review_rules() -> None:
     skills = {item["id"] for item in _load_json(SEED_DIR / "skills.json")}
-    [blueprint] = _load_json(SEED_DIR / "session_blueprints.json")
+    blueprint = next(
+        b for b in _load_json(SEED_DIR / "session_blueprints.json") if b["language"] == "vi"
+    )
     slot_by_category = {slot["category"]: slot for slot in blueprint["slots"]}
     sources = {item["id"]: item for item in _load_json(SEED_DIR / "source_registry.json")}
     handoff_text = HANDOFF_PATH.read_text(encoding="utf-8")
@@ -85,7 +87,7 @@ def test_c02_to_c05_questions_satisfy_blueprint_coverage_provenance_and_review_r
 
             assert record["example_only"] is False
             assert record["category"] == expected_category
-            assert record["language"] == blueprint["language"]
+            assert record["language"] in {blueprint["language"], "en"}
             assert record["role"] == blueprint["role"]
             assert record["level"] == blueprint["level"]
             assert record["difficulty"] in blueprint["allowed_difficulties"]
@@ -167,7 +169,9 @@ def test_c02_to_c05_review_fixtures_match_questions_and_verbatim_quotes() -> Non
 
 def test_c06_exercises_cover_all_seed_criterion_gaps_and_valid_prerequisites() -> None:
     skills = {item["id"] for item in _load_json(SEED_DIR / "skills.json")}
-    [blueprint] = _load_json(SEED_DIR / "session_blueprints.json")
+    blueprint = next(
+        b for b in _load_json(SEED_DIR / "session_blueprints.json") if b["language"] == "vi"
+    )
     sources = {item["id"]: item for item in _load_json(SEED_DIR / "source_registry.json")}
     raw_exercises = _load_json(SEED_DIR / "exercises.json")
     assert isinstance(raw_exercises, list)

@@ -14,7 +14,11 @@ SEED_DIR = Path(__file__).resolve().parents[1] / "data" / "seed"
 @pytest.fixture
 def required_skills() -> dict[str, SkillId]:
     skills = json.loads((SEED_DIR / "skills.json").read_text(encoding="utf-8"))
-    [blueprint] = json.loads((SEED_DIR / "session_blueprints.json").read_text(encoding="utf-8"))
+    blueprint = next(
+        b
+        for b in json.loads((SEED_DIR / "session_blueprints.json").read_text(encoding="utf-8"))
+        if b["language"] == "vi"
+    )
     slots = blueprint["slots"]
     catalog_ids = {skill["id"] for skill in skills}
     assert len(catalog_ids) == len(skills)
