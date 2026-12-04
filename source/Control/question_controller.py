@@ -4,7 +4,7 @@ Curated by Khoa + Phuc for the Computational Thinking technical interview platfo
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -327,7 +327,7 @@ def build_question_router(controller: QuestionController) -> APIRouter:
         category: str | None = Query(None),
         skill_id: str | None = Query(None),
         difficulty: str | None = Query(None),
-        language: str = Query("all"),
+        language: Literal["all", "vi", "en"] = Query("all"),
         search: str | None = Query(None),
     ) -> dict[str, Any]:
         return controller.list_questions(

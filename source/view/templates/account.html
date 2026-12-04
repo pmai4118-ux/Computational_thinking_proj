@@ -1,41 +1,42 @@
 {% extends "base.html" %}
-{% block title %}Hồ sơ cá nhân — interviewUS{% endblock %}
+{% set nav_active = "account" %}
+{% block title %}{{ 'Hồ sơ cá nhân — interviewUS' | tr }}{% endblock %}
 {% block body_class %}candidate-page-body{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/auth.css?v=20261202-topnav">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/auth.css?v=20261203-stash-fix">{% endblock %}
 {% block content %}
 <div class="candidate-page">
   <header class="candidate-page__header app-page-header">
     <div class="app-page-header__copy">
       {{ page_meta('account') }}
-      <h1>Hồ sơ cá nhân</h1>
-      <p>Thêm thông tin để cá nhân hóa câu hỏi và phản hồi luyện phỏng vấn.</p>
+      <h1 data-i18n-phrase="{{ 'Hồ sơ cá nhân' }}">{{ 'Hồ sơ cá nhân' | tr }}</h1>
+      <p data-i18n-phrase="{{ 'Thêm thông tin để cá nhân hóa câu hỏi và phản hồi luyện phỏng vấn.' }}">{{ 'Thêm thông tin để cá nhân hóa câu hỏi và phản hồi luyện phỏng vấn.' | tr }}</p>
     </div>
-    <span class="candidate-id"><span class="material-symbols-outlined" aria-hidden="true">verified_user</span> Tài khoản interviewUS</span>
+    <span class="candidate-id"><span class="material-symbols-outlined" aria-hidden="true">verified_user</span> <span data-i18n-phrase="{{ 'Tài khoản interviewUS' }}">{{ 'Tài khoản interviewUS' | tr }}</span></span>
   </header>
 
-  {% if profile_error %}<p class="candidate-alert candidate-alert--error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span>{{ profile_error }}</p>{% endif %}
-  {% if profile_saved %}<p class="candidate-alert candidate-alert--success" role="status"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>Đã lưu hồ sơ của bạn.</p>{% endif %}
-  {% if password_error %}<p class="candidate-alert candidate-alert--error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span>{{ password_error }}</p>{% endif %}
-  {% if password_changed %}<p class="candidate-alert candidate-alert--success" role="status"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>Mật khẩu đã được cập nhật.</p>{% endif %}
+  {% if profile_error %}<p class="candidate-alert candidate-alert--error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span data-i18n-error-phrase="{{ profile_error }}">{{ ui_error(profile_error) }}</span></p>{% endif %}
+  {% if profile_saved %}<p class="candidate-alert candidate-alert--success" role="status"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span data-i18n-phrase="{{ 'Đã lưu hồ sơ của bạn.' }}">{{ 'Đã lưu hồ sơ của bạn.' | tr }}</span></p>{% endif %}
+  {% if password_error %}<p class="candidate-alert candidate-alert--error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span data-i18n-error-phrase="{{ password_error }}">{{ ui_error(password_error) }}</span></p>{% endif %}
+  {% if password_changed %}<p class="candidate-alert candidate-alert--success" role="status"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span data-i18n-phrase="{{ 'Mật khẩu đã được cập nhật.' }}">{{ 'Mật khẩu đã được cập nhật.' | tr }}</span></p>{% endif %}
 
   <div class="candidate-layout">
     <aside class="candidate-summary" aria-labelledby="candidate-summary-heading">
       <div class="candidate-summary__identity">
         <span class="candidate-avatar" aria-hidden="true">{{ display_name[:1] | upper }}</span>
         <h2 id="candidate-summary-heading">{{ display_name }}</h2>
-        <p>{{ career_stage_labels.get(profile.career_stage, "Chưa chọn kinh nghiệm") }}</p>
+        <p data-i18n-phrase="{{ career_stage_labels.get(profile.career_stage, "Chưa chọn kinh nghiệm") }}">{{ career_stage_labels.get(profile.career_stage, "Chưa chọn kinh nghiệm") | tr }}</p>
       </div>
       <dl class="candidate-summary__facts">
         <div><dt><span class="material-symbols-outlined" aria-hidden="true">mail</span>Email</dt><dd>{{ email }}</dd></div>
-        <div><dt><span class="material-symbols-outlined" aria-hidden="true">school</span>Trường học</dt><dd>{{ profile.university or "Chưa cập nhật" }}</dd></div>
-        <div><dt><span class="material-symbols-outlined" aria-hidden="true">menu_book</span>Chuyên ngành</dt><dd>{{ profile.major or "Chưa cập nhật" }}</dd></div>
-        <div><dt><span class="material-symbols-outlined" aria-hidden="true">work</span>Vị trí mục tiêu</dt><dd>{{ profile.target_position or "Chưa chọn" }}</dd></div>
+        <div><dt><span class="material-symbols-outlined" aria-hidden="true">school</span><span data-i18n-phrase="{{ 'Trường học' }}">{{ 'Trường học' | tr }}</span></dt><dd data-i18n-phrase="{{ (profile.university or "Chưa cập nhật") }}">{{ (profile.university or "Chưa cập nhật") | tr }}</dd></div>
+        <div><dt><span class="material-symbols-outlined" aria-hidden="true">menu_book</span><span data-i18n-phrase="{{ 'Chuyên ngành' }}">{{ 'Chuyên ngành' | tr }}</span></dt><dd data-i18n-phrase="{{ (profile.major or "Chưa cập nhật") }}">{{ (profile.major or "Chưa cập nhật") | tr }}</dd></div>
+        <div><dt><span class="material-symbols-outlined" aria-hidden="true">work</span><span data-i18n-phrase="{{ 'Vị trí mục tiêu' }}">{{ 'Vị trí mục tiêu' | tr }}</span></dt><dd data-i18n-phrase="{{ (profile.target_position or "Chưa chọn") }}">{{ (profile.target_position or "Chưa chọn") | tr }}</dd></div>
       </dl>
-      <p class="candidate-summary__note"><span class="material-symbols-outlined" aria-hidden="true">shield</span>Thông tin hồ sơ được lưu trong tài khoản của bạn.</p>
-      <nav class="candidate-summary__links" aria-label="Mục hồ sơ">
-        <a href="#candidate-profile">Thông tin cá nhân</a>
-        <a href="#candidate-goal">Mục tiêu nghề nghiệp</a>
-        <a href="#account-security">Bảo mật tài khoản</a>
+      <p class="candidate-summary__note"><span class="material-symbols-outlined" aria-hidden="true">shield</span><span data-i18n-phrase="{{ 'Thông tin hồ sơ được lưu trong tài khoản của bạn.' }}">{{ 'Thông tin hồ sơ được lưu trong tài khoản của bạn.' | tr }}</span></p>
+      <nav class="candidate-summary__links" aria-label="{{ 'Mục hồ sơ' | tr }}" data-i18n-aria-label-phrase="{{ 'Mục hồ sơ' }}">
+        <a href="#candidate-profile" data-i18n-phrase="{{ 'Thông tin cá nhân' }}">{{ 'Thông tin cá nhân' | tr }}</a>
+        <a href="#candidate-goal" data-i18n-phrase="{{ 'Mục tiêu nghề nghiệp' }}">{{ 'Mục tiêu nghề nghiệp' | tr }}</a>
+        <a href="#account-security" data-i18n-phrase="{{ 'Bảo mật tài khoản' }}">{{ 'Bảo mật tài khoản' | tr }}</a>
       </nav>
     </aside>
 
@@ -44,57 +45,57 @@
       <section class="candidate-section" aria-labelledby="candidate-profile-heading">
         <header class="candidate-section__heading">
           <span class="candidate-section__icon material-symbols-outlined" aria-hidden="true">badge</span>
-          <div><h2 id="candidate-profile-heading">Thông tin cá nhân</h2><p>Dùng để hiển thị trong hồ sơ và cá nhân hóa nội dung luyện tập.</p></div>
-          <span class="candidate-section__hint">Có thể cập nhật bất cứ lúc nào</span>
+          <div><h2 id="candidate-profile-heading" data-i18n-phrase="{{ 'Thông tin cá nhân' }}">{{ 'Thông tin cá nhân' | tr }}</h2><p data-i18n-phrase="{{ 'Dùng để hiển thị trong hồ sơ và cá nhân hóa nội dung luyện tập.' }}">{{ 'Dùng để hiển thị trong hồ sơ và cá nhân hóa nội dung luyện tập.' | tr }}</p></div>
+          <span class="candidate-section__hint" data-i18n-phrase="{{ 'Có thể cập nhật bất cứ lúc nào' }}">{{ 'Có thể cập nhật bất cứ lúc nào' | tr }}</span>
         </header>
 
         <div class="candidate-form-grid">
           <div class="candidate-field">
-            <label for="profile-display-name">Họ và tên</label>
+            <label for="profile-display-name" data-i18n-phrase="{{ 'Họ và tên' }}">{{ 'Họ và tên' | tr }}</label>
             <input id="profile-display-name" name="display_name" type="text" value="{{ values.get('display_name', display_name) }}" autocomplete="name" maxlength="100" required>
           </div>
           <div class="candidate-field">
-            <label for="profile-email">Email tài khoản</label>
+            <label for="profile-email" data-i18n-phrase="{{ 'Email tài khoản' }}">{{ 'Email tài khoản' | tr }}</label>
             <input id="profile-email" type="email" value="{{ email }}" autocomplete="email" readonly aria-describedby="profile-email-help">
-            <small id="profile-email-help">Email dùng để đăng nhập và chưa thể đổi tại đây.</small>
+            <small id="profile-email-help" data-i18n-phrase="{{ 'Email dùng để đăng nhập và chưa thể đổi tại đây.' }}">{{ 'Email dùng để đăng nhập và chưa thể đổi tại đây.' | tr }}</small>
           </div>
           <div class="candidate-field">
-            <label for="profile-phone">Số điện thoại</label>
-            <input id="profile-phone" name="phone" type="tel" value="{{ values.get('phone', profile.phone) }}" autocomplete="tel" inputmode="tel" maxlength="30" placeholder="Ví dụ: 0912 345 678">
+            <label for="profile-phone" data-i18n-phrase="{{ 'Số điện thoại' }}">{{ 'Số điện thoại' | tr }}</label>
+            <input id="profile-phone" name="phone" type="tel" value="{{ values.get('phone', profile.phone) }}" autocomplete="tel" inputmode="tel" maxlength="30" placeholder="{{ 'Ví dụ: 0912 345 678' | tr }}" data-i18n-placeholder-phrase="{{ 'Ví dụ: 0912 345 678' }}">
           </div>
           <div class="candidate-field">
-            <label for="profile-linkedin">Hồ sơ LinkedIn</label>
+            <label for="profile-linkedin" data-i18n-phrase="{{ 'Hồ sơ LinkedIn' }}">{{ 'Hồ sơ LinkedIn' | tr }}</label>
             <input id="profile-linkedin" name="linkedin_url" type="text" inputmode="url" value="{{ values.get('linkedin_url', profile.linkedin_url) }}" autocomplete="url" maxlength="300" placeholder="linkedin.com/in/ten-cua-ban">
           </div>
           <div class="candidate-field">
-            <label for="profile-github">Hồ sơ GitHub</label>
+            <label for="profile-github" data-i18n-phrase="{{ 'Hồ sơ GitHub' }}">{{ 'Hồ sơ GitHub' | tr }}</label>
             <input id="profile-github" name="github_url" type="text" inputmode="url" value="{{ values.get('github_url', profile.github_url) }}" autocomplete="url" maxlength="300" placeholder="github.com/ten-cua-ban">
           </div>
           <div class="candidate-field">
-            <label for="profile-university">Trường đại học / học viện</label>
-            <input id="profile-university" name="university" type="text" value="{{ values.get('university', profile.university) }}" autocomplete="organization" maxlength="200" placeholder="Tên trường của bạn">
+            <label for="profile-university" data-i18n-phrase="{{ 'Trường đại học / học viện' }}">{{ 'Trường đại học / học viện' | tr }}</label>
+            <input id="profile-university" name="university" type="text" value="{{ values.get('university', profile.university) }}" autocomplete="organization" maxlength="200" placeholder="{{ 'Tên trường của bạn' | tr }}" data-i18n-placeholder-phrase="{{ 'Tên trường của bạn' }}">
           </div>
           <div class="candidate-field">
-            <label for="profile-major">Chuyên ngành</label>
-            <input id="profile-major" name="major" type="text" value="{{ values.get('major', profile.major) }}" maxlength="120" placeholder="Ví dụ: Khoa học máy tính">
+            <label for="profile-major" data-i18n-phrase="{{ 'Chuyên ngành' }}">{{ 'Chuyên ngành' | tr }}</label>
+            <input id="profile-major" name="major" type="text" value="{{ values.get('major', profile.major) }}" maxlength="120" placeholder="{{ 'Ví dụ: Khoa học máy tính' | tr }}" data-i18n-placeholder-phrase="{{ 'Ví dụ: Khoa học máy tính' }}">
           </div>
           <div class="candidate-field">
-            <label for="profile-graduation-year">Năm tốt nghiệp dự kiến</label>
+            <label for="profile-graduation-year" data-i18n-phrase="{{ 'Năm tốt nghiệp dự kiến' }}">{{ 'Năm tốt nghiệp dự kiến' | tr }}</label>
             <input id="profile-graduation-year" name="graduation_year" type="number" min="1950" max="{{ current_year + 10 }}" value="{{ values.get('graduation_year', '') }}" inputmode="numeric" placeholder="{{ current_year + 1 }}">
           </div>
           <div class="candidate-field">
-            <label for="profile-semester">Kỳ học hiện tại</label>
+            <label for="profile-semester" data-i18n-phrase="{{ 'Kỳ học hiện tại' }}">{{ 'Kỳ học hiện tại' | tr }}</label>
             <select id="profile-semester" name="semester">
-              <option value="">Chưa chọn</option>
+              <option value="" data-i18n-phrase="{{ 'Chưa chọn' }}">{{ 'Chưa chọn' | tr }}</option>
               {% for semester_option in range(1, 13) %}
-              <option value="{{ semester_option }}"{% if values.get('semester', '') == semester_option|string %} selected{% endif %}>Học kỳ {{ semester_option }}</option>
+              <option value="{{ semester_option }}"{% if values.get('semester', '') == semester_option|string %} selected{% endif %}>{{ 'Semester ' if current_lang() == 'en' else 'Học kỳ ' }}{{ semester_option }}</option>
               {% endfor %}
             </select>
           </div>
         </div>
 
         <fieldset class="candidate-stage">
-          <legend>Kinh nghiệm hiện tại</legend>
+          <legend data-i18n-phrase="{{ 'Kinh nghiệm hiện tại' }}">{{ 'Kinh nghiệm hiện tại' | tr }}</legend>
           <div class="candidate-stage__options">
             {% for stage, title, detail in [
               ('intern', 'Sinh viên thực tập', 'Đang tìm cơ hội thực tập'),
@@ -103,7 +104,7 @@
             ] %}
             <label class="candidate-stage__option{% if values.get('career_stage', profile.career_stage) == stage %} is-selected{% endif %}">
               <input type="radio" name="career_stage" value="{{ stage }}"{% if values.get('career_stage', profile.career_stage) == stage %} checked{% endif %}>
-              <span><strong>{{ title }}</strong><small>{{ detail }}</small></span>
+              <span><strong data-i18n-phrase="{{ title }}">{{ title | tr }}</strong><small data-i18n-phrase="{{ detail }}">{{ detail | tr }}</small></span>
             </label>
             {% endfor %}
           </div>
@@ -114,47 +115,47 @@
       <section class="candidate-section" id="candidate-goal" aria-labelledby="candidate-goal-heading">
         <header class="candidate-section__heading">
           <span class="candidate-section__icon material-symbols-outlined" aria-hidden="true">track_changes</span>
-          <div><h2 id="candidate-goal-heading">Mục tiêu nghề nghiệp</h2><p>Ghi lại vị trí bạn đang hướng tới để chuẩn bị câu hỏi phù hợp.</p></div>
+          <div><h2 id="candidate-goal-heading" data-i18n-phrase="{{ 'Mục tiêu nghề nghiệp' }}">{{ 'Mục tiêu nghề nghiệp' | tr }}</h2><p data-i18n-phrase="{{ 'Ghi lại vị trí bạn đang hướng tới để chuẩn bị câu hỏi phù hợp.' }}">{{ 'Ghi lại vị trí bạn đang hướng tới để chuẩn bị câu hỏi phù hợp.' | tr }}</p></div>
         </header>
         <div class="candidate-field">
-          <label for="profile-target-position">Vị trí mục tiêu</label>
-          <input id="profile-target-position" name="target_position" type="text" value="{{ values.get('target_position', profile.target_position) }}" maxlength="120" placeholder="Ví dụ: Backend Java Developer">
-          <small>Nhập chức danh hoặc lĩnh vực bạn muốn luyện phỏng vấn.</small>
+          <label for="profile-target-position" data-i18n-phrase="{{ 'Vị trí mục tiêu' }}">{{ 'Vị trí mục tiêu' | tr }}</label>
+          <input id="profile-target-position" name="target_position" type="text" value="{{ values.get('target_position', profile.target_position) }}" maxlength="120" placeholder="{{ 'Ví dụ: Backend Java Developer' | tr }}" data-i18n-placeholder-phrase="{{ 'Ví dụ: Backend Java Developer' }}">
+          <small data-i18n-phrase="{{ 'Nhập chức danh hoặc lĩnh vực bạn muốn luyện phỏng vấn.' }}">{{ 'Nhập chức danh hoặc lĩnh vực bạn muốn luyện phỏng vấn.' | tr }}</small>
         </div>
       </section>
       <div class="candidate-section__actions candidate-profile-actions">
-        <button class="auth-submit candidate-save" type="submit"><span class="material-symbols-outlined" aria-hidden="true">save</span>Lưu hồ sơ và mục tiêu</button>
+        <button class="auth-submit candidate-save" type="submit"><span class="material-symbols-outlined" aria-hidden="true">save</span><span data-i18n-phrase="{{ 'Lưu hồ sơ và mục tiêu' }}">{{ 'Lưu hồ sơ và mục tiêu' | tr }}</span></button>
       </div>
       </form>
 
       <form class="candidate-section" id="account-security" method="post" action="/auth/account/password">
         <header class="candidate-section__heading">
           <span class="candidate-section__icon material-symbols-outlined" aria-hidden="true">lock_reset</span>
-          <div><h2>Đổi mật khẩu</h2><p>Bảo vệ tài khoản bằng mật khẩu khó đoán và chỉ dùng ở đây.</p></div>
+          <div><h2 data-i18n-phrase="{{ 'Đổi mật khẩu' }}">{{ 'Đổi mật khẩu' | tr }}</h2><p data-i18n-phrase="{{ 'Bảo vệ tài khoản bằng mật khẩu khó đoán và chỉ dùng ở đây.' }}">{{ 'Bảo vệ tài khoản bằng mật khẩu khó đoán và chỉ dùng ở đây.' | tr }}</p></div>
         </header>
         <div class="candidate-form-grid candidate-form-grid--security">
           <div class="candidate-field">
-            <label for="current-password">Mật khẩu hiện tại</label>
+            <label for="current-password" data-i18n-phrase="{{ 'Mật khẩu hiện tại' }}">{{ 'Mật khẩu hiện tại' | tr }}</label>
             <input id="current-password" name="current_password" type="password" autocomplete="current-password" maxlength="256" required>
           </div>
           <div class="candidate-field">
-            <label for="new-password">Mật khẩu mới</label>
+            <label for="new-password" data-i18n-phrase="{{ 'Mật khẩu mới' }}">{{ 'Mật khẩu mới' | tr }}</label>
             <input id="new-password" name="new_password" type="password" autocomplete="new-password" minlength="8" maxlength="256" aria-describedby="new-password-help" required>
-            <small id="new-password-help">Tối thiểu 8 ký tự. Mật khẩu dễ đoán sẽ bị từ chối.</small>
+            <small id="new-password-help" data-i18n-phrase="{{ 'Tối thiểu 8 ký tự. Mật khẩu dễ đoán sẽ bị từ chối.' }}">{{ 'Tối thiểu 8 ký tự. Mật khẩu dễ đoán sẽ bị từ chối.' | tr }}</small>
           </div>
           <div class="candidate-field">
-            <label for="confirm-password">Xác nhận mật khẩu mới</label>
+            <label for="confirm-password" data-i18n-phrase="{{ 'Xác nhận mật khẩu mới' }}">{{ 'Xác nhận mật khẩu mới' | tr }}</label>
             <input id="confirm-password" name="password_confirm" type="password" autocomplete="new-password" minlength="8" maxlength="256" required>
           </div>
         </div>
         <div class="candidate-section__actions">
-          <button class="auth-submit candidate-save" type="submit"><span class="material-symbols-outlined" aria-hidden="true">lock_reset</span>Cập nhật mật khẩu</button>
+          <button class="auth-submit candidate-save" type="submit"><span class="material-symbols-outlined" aria-hidden="true">lock_reset</span><span data-i18n-phrase="{{ 'Cập nhật mật khẩu' }}">{{ 'Cập nhật mật khẩu' | tr }}</span></button>
         </div>
       </form>
 
       <footer class="candidate-footer-actions">
-        <a class="candidate-history-link" href="/history"><span class="material-symbols-outlined" aria-hidden="true">history</span>Mở lịch sử luyện tập</a>
-        <form method="post" action="/auth/logout"><button class="auth-signout" type="submit">Đăng xuất khỏi trình duyệt này</button></form>
+        <a class="candidate-history-link" href="/history"><span class="material-symbols-outlined" aria-hidden="true">history</span><span data-i18n-phrase="{{ 'Mở lịch sử luyện tập' }}">{{ 'Mở lịch sử luyện tập' | tr }}</span></a>
+        <form method="post" action="/auth/logout"><button class="auth-signout" type="submit" data-i18n-phrase="{{ 'Đăng xuất khỏi trình duyệt này' }}">{{ 'Đăng xuất khỏi trình duyệt này' | tr }}</button></form>
       </footer>
     </div>
   </div>

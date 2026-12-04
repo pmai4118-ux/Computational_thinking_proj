@@ -1,6 +1,8 @@
 /* Shared presentation of actual asynchronous work. Never simulates scores or progress. */
 (() => {
   "use strict";
+  const localeText = text => window.__I18N__?.tr?.(text) ?? text;
+  const fmt = (key, params, fallback) => window.__I18N__?.t?.(key, params) ?? fallback;
   const controllers = new Set();
   const element = (tag, className, text) => {
     const item = document.createElement(tag);
@@ -31,12 +33,12 @@
     const description = element("p", "activity-description");
     const steps = element("div", "activity-steps");
     steps.append(
-      element("span", "activity-step is-done", "✓ Bài đã lưu"),
-      element("span", "activity-step is-current", "Đối chiếu rubric"),
-      element("span", "activity-step", "Kết quả")
+      element("span", "activity-step is-done", localeText("✓ Bài đã lưu")),
+      element("span", "activity-step is-current", localeText("Đối chiếu rubric")),
+      element("span", "activity-step", localeText("Kết quả"))
     );
     const meter = element("progress", "activity-meter");
-    meter.setAttribute("aria-label", "Tiến độ xử lý");
+    meter.setAttribute("aria-label", localeText("Tiến độ xử lý"));
     const footer = element("div", "activity-footer");
     const count = element("span", "activity-count");
     const elapsed = element("span", "activity-elapsed");
@@ -52,7 +54,7 @@
 
     function tick() {
       const seconds = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
-      elapsed.textContent = seconds > 0 ? `Đã chờ ${seconds}s` : "";
+      elapsed.textContent = seconds > 0 ? fmt('activity.waited', {seconds}, `Đã chờ ${seconds}s`) : "";
       host.classList.toggle("is-long-wait", seconds >= 20);
     }
 
@@ -61,9 +63,12 @@
       currentKind = kind;
       host.dataset.state = kind;
       const assessment = kind === "assessment";
-      eyebrow.textContent = assessment ? "Đang xử lý bài làm" : kind === "saving" ? "Lưu câu trả lời" : "Chuẩn bị nội dung";
-      title.textContent = options.title || (assessment ? "AI đang đối chiếu bài làm" : "Đang tải nội dung");
-      description.textContent = options.description || (assessment ? "Bài đã lưu. Bạn có thể quay lại trang này để xem kết quả." : "Chỉ một chút nữa, nội dung của bạn đang được chuẩn bị.");
+      ['✓ Bài đã lưu', 'Đối chiếu rubric', 'Kết quả'].forEach((label, index) => {
+        steps.children[index].textContent = localeText(label);
+      });
+      eyebrow.textContent = assessment ? localeText("Đang xử lý bài làm") : kind === "saving" ? localeText("Lưu câu trả lời") : localeText("Chuẩn bị nội dung");
+      title.textContent = options.title || (assessment ? localeText("AI đang đối chiếu bài làm") : localeText("Đang tải nội dung"));
+      description.textContent = options.description || (assessment ? localeText("Bài đã lưu. Bạn có thể quay lại trang này để xem kết quả.") : localeText("Chỉ một chút nữa, nội dung của bạn đang được chuẩn bị."));
       steps.hidden = !assessment;
       skeleton.hidden = options.skeleton === false;
       const total = Number(options.total);
@@ -72,12 +77,12 @@
       if (measured) {
         meter.max = total;
         meter.value = completed;
-        count.textContent = `${completed}/${total} câu đã có kết quả`;
-        meter.setAttribute("aria-label", `${completed} trên ${total} câu đã có kết quả`);
+        count.textContent = fmt('activity.progress', {completed, total}, `${completed}/${total} câu đã có kết quả`);
+        meter.setAttribute("aria-label", fmt('activity.progress_aria', {completed, total}, `${completed} trên ${total} câu đã có kết quả`));
       } else {
         meter.removeAttribute("value");
-        count.textContent = assessment ? "Kết quả xuất hiện khi đối chiếu hoàn tất" : kind === "saving" ? "Đang chờ xác nhận từ máy chủ" : "Đang kết nối với máy chủ";
-        meter.setAttribute("aria-label", "Đang xử lý, chưa có số liệu tiến độ");
+        count.textContent = assessment ? localeText("Kết quả xuất hiện khi đối chiếu hoàn tất") : kind === "saving" ? localeText("Đang chờ xác nhận từ máy chủ") : localeText("Đang kết nối với máy chủ");
+        meter.setAttribute("aria-label", localeText("Đang xử lý, chưa có số liệu tiến độ"));
       }
     }
 

@@ -1,4 +1,4 @@
-/* Shared color scheme (Light Warm Off-White & Dark Deep Forest Teal).
+/* Shared color scheme (Light Warm Off-White & Deep Pitch Black).
  * All dark-mode token pairs are verified against WCAG 2.2 AA (>= 4.5:1 text).
  */
 :root {
@@ -8,127 +8,133 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  /* Core Surfaces */
-  --color-canvas: #131E1D;
-  --color-surface: #1B2827;
-  --color-surface-elevated: #21302F;
-  --color-surface-low: #172423;
-  --color-surface-container: #21302F;
-  --color-surface-high: #283A38;
-  --color-surface-highest: #304543;
-  --color-subtle: #0E4A45;
-  --question-knowledge-ink: #97DECD;
-  --question-knowledge-bg: #183A34;
-  --question-knowledge-border: #386557;
+  /* Core Surfaces (Deep Pitch Black) */
+  --color-canvas: #050607;
+  --color-surface: #0C0E0F;
+  --color-surface-elevated: #121516;
+  --color-surface-low: #090B0C;
+  --color-surface-container: #121516;
+  --color-surface-high: #181C1D;
+  --color-surface-highest: #1F2526;
+  --color-subtle: #0D1F1D;
+  --question-knowledge-ink: #8FC4BA;
+  --question-knowledge-bg: #10211E;
+  --question-knowledge-border: #1E3631;
   --question-case-ink: #A6D1F3;
-  --question-case-bg: #1B3347;
-  --question-case-border: #3D5E76;
+  --question-case-bg: #12212E;
+  --question-case-border: #243C4F;
   --question-algorithm-ink: #F1CB88;
-  --question-algorithm-bg: #3C3221;
-  --question-algorithm-border: #716044;
+  --question-algorithm-bg: #261F14;
+  --question-algorithm-border: #473C29;
   --question-reasoning-ink: #F0B7C9;
-  --question-reasoning-bg: #3E2933;
-  --question-reasoning-border: #755160;
-  --lesson-completed-surface: #3C3221;
-  --lesson-completed-ink: #F1CB88;
-  --lesson-completed-border: #716044;
-  --color-border: #2B3D3B;
-  --color-border-strong: #3B5451;
+  --question-reasoning-bg: #291A21;
+  --question-reasoning-border: #4A313C;
+  --lesson-completed-solid: #22C55E;
+  --lesson-completed-surface: #0F2018;
+  --lesson-completed-ink: #86EFAC;
+  --lesson-completed-border: #1B3B2B;
+  --lesson-in-progress-solid: #EAB308;
+  --lesson-in-progress-surface: #241E0E;
+  --lesson-in-progress-ink: #FDE047;
+  --lesson-in-progress-border: #473915;
+  --color-border: #1D2222;
+  --color-border-strong: #2A3232;
+  --color-border-accent: #24403B;
 
   /* Text Hierarchy (WCAG 2.2 AA verified) */
-  --color-text: #F1F5F4;
-  --color-text-secondary: #BFD0CE;
-  --color-text-muted: #9BB0AD;
+  --color-text: #F3F5F5;
+  --color-text-secondary: #C3CACA;
+  --color-text-muted: #98A3A3;
 
-  /* Brand & Interactive Overrides */
-  --color-primary: #38C7B2;
-  --color-primary-hover: #4FD1BE;
-  --color-primary-active: #5EEAD4;
-  --color-on-primary: #072220;
-  --color-primary-solid: #0E5E57;
-  --color-primary-solid-hover: #13736A;
+  /* Brand & Interactive Overrides (Calm Muted Sage-Teal) */
+  --color-primary: #5FA396;
+  --color-primary-hover: #74B5A9;
+  --color-primary-active: #89C7BC;
+  --color-on-primary: #041210;
+  --color-primary-solid: #163B36;
+  --color-primary-solid-hover: #1D4B45;
   --color-on-primary-solid: #FFFFFF;
-  --color-accent-bright: #38C7B2;
-  --color-on-accent-bright: #072220;
-  --color-badge-bg: #0E4A45;
-  --color-badge-text: #DDF3F0;
-  --color-accent-subtle: #0E4A45;
+  --color-accent-bright: #5FA396;
+  --color-on-accent-bright: #041210;
+  --color-badge-bg: #102926;
+  --color-badge-text: #CFE3DF;
+  --color-accent-subtle: #0D1F1D;
   --color-accent-violet-subtle: var(--color-accent-subtle);
-  --color-hero-start: #131E1D;
-  --color-hero-end: #131E1D;
+  --color-hero-start: #050607;
+  --color-hero-end: #050607;
 
   /* Stitch Palette Overrides */
-  --stitch-primary: #38C7B2;
-  --stitch-primary-container: #38C7B2;
-  --stitch-secondary: #0E5E57;
-  --stitch-secondary-container: #13736A;
-  --stitch-on-surface: #F1F5F4;
-  --stitch-on-surface-variant: #BFD0CE;
-  --stitch-primary-fixed: #0E4A45;
-  --stitch-primary-fixed-dim: #145E58;
-  --stitch-on-primary-fixed: #DDF3F0;
-  --stitch-secondary-fixed: #0E4A45;
-  --stitch-on-secondary-fixed: #CCFBF1;
-  --stitch-tertiary-fixed: #283A38;
-  --stitch-outline: #9BB0AD;
-  --stitch-outline-variant: #2B3D3B;
+  --stitch-primary: #5FA396;
+  --stitch-primary-container: #5FA396;
+  --stitch-secondary: #163B36;
+  --stitch-secondary-container: #1D4B45;
+  --stitch-on-surface: #F3F5F5;
+  --stitch-on-surface-variant: #C3CACA;
+  --stitch-primary-fixed: #0D1F1D;
+  --stitch-primary-fixed-dim: #143531;
+  --stitch-on-primary-fixed: #CFE3DF;
+  --stitch-secondary-fixed: #0D1F1D;
+  --stitch-on-secondary-fixed: #C5DED9;
+  --stitch-tertiary-fixed: #181C1D;
+  --stitch-outline: #98A3A3;
+  --stitch-outline-variant: #1F2424;
 
   /* Glass, Scrims & Shadows */
-  --surface-glass-bg: rgb(22 34 33 / 0.94);
-  --surface-glass-card: rgb(27 40 39 / 0.96);
-  --surface-glass-border: rgb(56 199 178 / 0.24);
-  --backdrop-scrim: rgba(6, 12, 12, 0.72);
-  --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.24);
-  --shadow-glass-tier1: 0 6px 20px -4px rgba(0, 0, 0, 0.34);
-  --shadow-glass-tier2: 0 16px 36px -6px rgba(0, 0, 0, 0.45);
-  --shadow-accent-glow: 0 4px 16px -2px rgba(56, 199, 178, 0.24);
+  --surface-glass-bg: rgb(9 11 12 / 0.94);
+  --surface-glass-card: rgb(12 14 15 / 0.96);
+  --surface-glass-border: rgb(95 163 150 / 0.14);
+  --backdrop-scrim: rgba(0, 0, 0, 0.82);
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.48);
+  --shadow-glass-tier1: 0 6px 20px -4px rgba(0, 0, 0, 0.58);
+  --shadow-glass-tier2: 0 16px 36px -6px rgba(0, 0, 0, 0.72);
+  --shadow-accent-glow: 0 4px 14px -2px rgba(95, 163, 150, 0.14);
   --shadow-violet-glow: var(--shadow-accent-glow);
 
   /* Criterion & Status Semantics */
-  --color-status-met-bg: #123D32;
-  --color-status-met-border: #34D399;
-  --color-status-met-text: #6EE7B7;
-  --color-status-unmet-bg: #4B222A;
-  --color-status-unmet-border: #F87171;
+  --color-status-met-bg: #0D241E;
+  --color-status-met-border: #235E46;
+  --color-status-met-text: #7CD6B0;
+  --color-status-unmet-bg: #33161B;
+  --color-status-unmet-border: #7F353F;
   --color-status-unmet-text: #FDA4AF;
-  --color-status-unresolved-bg: #45341B;
-  --color-status-unresolved-border: #FBBF24;
+  --color-status-unresolved-bg: #302412;
+  --color-status-unresolved-border: #7A5C1A;
   --color-status-unresolved-text: #FCD34D;
-  --color-status-error-bg: #4B222A;
-  --color-status-error-border: #FB7185;
+  --color-status-error-bg: #33161B;
+  --color-status-error-border: #7F353F;
   --color-status-error-text: #FDA4AF;
-  --color-evidence-highlight-bg: #0F4E49;
-  --color-evidence-highlight-active-bg: #147068;
-  --color-evidence-highlight-border: #38C7B2;
+  --color-evidence-highlight-bg: #0D2926;
+  --color-evidence-highlight-active-bg: #133E39;
+  --color-evidence-highlight-border: #2B524B;
 
   /* Focus Ring */
-  --focus-ring-color: #4FD1BE;
+  --focus-ring-color: #4D8278;
 
   /* Brand Ramp Dark Mapping */
-  --brand-50: #172423;
-  --brand-100: #0E4A45;
-  --brand-200: #145E58;
-  --brand-300: #2BB5A0;
-  --brand-400: #38C7B2;
+  --brand-50: #090B0C;
+  --brand-100: #0D1F1D;
+  --brand-200: #143531;
+  --brand-300: #4D8A7F;
+  --brand-400: #5FA396;
 
   /* Shared Theme Semantic Variables */
-  --theme-surface-rgb: 27 40 39;
-  --theme-tint-rgb: 33 48 47;
-  --theme-border-rgb: 43 61 59;
-  --theme-tint: #21302F;
-  --theme-border: #2B3D3B;
-  --theme-ink: #F1F5F4;
-  --theme-muted: #BFD0CE;
-  --theme-accent: #38C7B2;
-  --theme-green-bg: #123D32;
+  --theme-surface-rgb: 12 14 15;
+  --theme-tint-rgb: 18 21 22;
+  --theme-border-rgb: 31 36 36;
+  --theme-tint: #121516;
+  --theme-border: #1F2424;
+  --theme-ink: #F3F5F5;
+  --theme-muted: #C3CACA;
+  --theme-accent: #5FA396;
+  --theme-green-bg: #0D2921;
   --theme-green-text: #6EE7B7;
-  --theme-yellow-bg: #45341B;
+  --theme-yellow-bg: #302412;
   --theme-yellow-text: #FCD34D;
-  --theme-red-bg: #4B222A;
+  --theme-red-bg: #33161B;
   --theme-red-text: #FDA4AF;
-  --theme-blue-bg: #183B4A;
+  --theme-blue-bg: #102530;
   --theme-blue-text: #7DD3FC;
-  --theme-pink-bg: #47233D;
+  --theme-pink-bg: #301729;
   --theme-pink-text: #F472B6;
 }
 
@@ -148,14 +154,14 @@ html[data-theme="dark"] .site-header__inner {
 }
 
 html[data-theme="dark"] .session-owner-pill.is-active {
-  background: #173835;
-  border-color: rgba(56, 199, 178, 0.55);
+  background: #0D1F1D;
+  border-color: #24403B;
 }
 
-/* Authoritative dark-mode rule for brand-filled controls (7.62:1 white on #0E5E57). */
+/* Authoritative dark-mode rule for brand-filled controls (>= 11:1 white on #163B36). */
 html[data-theme="dark"] :is(.btn--primary, .session-owner-pill__avatar, .hub-step-badge) {
   background: var(--color-primary-solid);
-  border: 1px solid rgba(56, 199, 178, 0.42);
+  border: 1px solid #24403B;
   color: var(--color-on-primary-solid);
 }
 

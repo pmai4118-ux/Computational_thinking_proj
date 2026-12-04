@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-04",
+  "merge": {
+    "branch": "Demo-29-11-2026",
+    "source": "origin/feat/bilingual-question-bank-88",
+    "before": "134feeb",
+    "after": "fe7844f",
+    "mode": "fast-forward",
+    "recovery_stash_retained": true
+  },
+  "question_bank": {
+    "vi": 48,
+    "en": 40,
+    "total": 88
+  },
+  "python_baseline": {
+    "tests": 324,
+    "passed": 215,
+    "failures": 90,
+    "errors": 16,
+    "skipped": 3
+  },
+  "python_final": {
+    "tests": 337,
+    "passed": 230,
+    "failures": 89,
+    "errors": 16,
+    "skipped": 2
+  },
+  "new_failures_vs_pre_merge_baseline": [],
+  "resolved_baseline_failures": [
+    "test.service.test_question_bank_import::test_normal_app_import_is_reviewed_and_idempotent"
+  ],
+  "javascript": {
+    "passed": 55,
+    "failed": 0
+  },
+  "browser": {
+    "checks": [
+      "Public bank has 88 questions and independent content/UI language filters",
+      "Auth switches in place and preserves password and validation",
+      "Session language selection is independent from UI and English blueprint works",
+      "Switching workspace flushes latest input before reload without submitting or evaluating",
+      "Failed draft save blocks language navigation and retains editable answer",
+      "Learning plan form retains selections and Python/Java track on UI switch",
+      "Keyboard, display settings, account and JD preserve form data across VI/EN"
+    ],
+    "errors": [],
+    "provider": "fixture",
+    "date": "2026-12-04"
+  },
+  "limitations": [
+    "No live LLM run; prompt language routing is tested offline.",
+    "Full Python suite has pre-existing failures; this is not a clean-suite release.",
+    "No cross-language fairness benchmark or migration between question translations within a session."
+  ]
+}

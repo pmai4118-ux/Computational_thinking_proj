@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% set nav_active = "interview" %}
 
-{% block title %}Hướng dẫn ôn tập — interviewUS{% endblock %}
+{% block title %}{{ 'Hướng dẫn ôn tập — interviewUS' | tr }}{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="/static/css/results.css?v=20261202-reader">
 <link rel="stylesheet" href="/static/css/exercise.css?v=20261202-topnav">
@@ -17,23 +17,23 @@
     <div class="results-header">
       <div class="app-page-header__copy">
         {{ page_meta('exercise') }}
-        <h1 id="exercise-heading">Hướng dẫn ôn tập theo điểm thiếu</h1>
+        <h1 id="exercise-heading" data-i18n-phrase="{{ 'Hướng dẫn ôn tập theo điểm thiếu' }}">{{ 'Hướng dẫn ôn tập theo điểm thiếu' | tr }}</h1>
       </div>
       <div class="action-row">
         <a class="btn btn--secondary" href="/sessions/{{ session.session_id }}/summary">
           <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-          <span>Về tổng kết</span>
+          <span data-i18n-phrase="{{ 'Về tổng kết' }}">{{ 'Về tổng kết' | tr }}</span>
         </a>
       </div>
     </div>
-    <p class="results-subtitle reading-measure">
-      Bài tập chỉ xuất hiện khi dữ liệu đề xuất khớp với kỹ năng còn thiếu trong phiên. Thời lượng hiển thị là ước tính tham khảo.
+    <p class="results-subtitle reading-measure" data-i18n-phrase="{{ 'Bài tập chỉ xuất hiện khi dữ liệu đề xuất khớp với kỹ năng còn thiếu trong phiên. Thời lượng hiển thị là ước tính tham khảo.' }}">
+      {{ 'Bài tập chỉ xuất hiện khi dữ liệu đề xuất khớp với kỹ năng còn thiếu trong phiên. Thời lượng hiển thị là ước tính tham khảo.' | tr }}
     </p>
   </div>
 
   <div id="exercise-error" class="alert alert--error" role="alert" tabindex="-1" hidden></div>
-  <p id="exercise-status" class="alert alert--status" role="status" aria-live="polite">Đang tải đề xuất từ phiên…</p>
-  <section id="exercise-activity" aria-label="Trạng thái tải học liệu" hidden></section>
+  <p id="exercise-status" class="alert alert--status" role="status" aria-live="polite" data-i18n-phrase="{{ 'Đang tải đề xuất từ phiên…' }}">{{ 'Đang tải đề xuất từ phiên…' | tr }}</p>
+  <section id="exercise-activity" aria-label="{{ 'Trạng thái tải học liệu' | tr }}" data-i18n-aria-label-phrase="{{ 'Trạng thái tải học liệu' }}" hidden></section>
 
   <div id="exercise-content" class="stack" hidden>
     <p id="exercise-message" class="text-secondary reading-measure"></p>
@@ -43,18 +43,18 @@
       <div class="exercise-empty-card__icon" aria-hidden="true">
         <span class="material-symbols-outlined">menu_book</span>
       </div>
-      <h2>Chưa có bài tập phù hợp</h2>
-      <p id="exercise-empty-reason" class="exercise-empty-card__reason">
-        Không có đề xuất khớp với điểm thiếu đã xác nhận trong phiên này.
+      <h2 data-i18n-phrase="{{ 'Chưa có bài tập phù hợp' }}">{{ 'Chưa có bài tập phù hợp' | tr }}</h2>
+      <p id="exercise-empty-reason" class="exercise-empty-card__reason" data-i18n-phrase="{{ 'Không có đề xuất khớp với điểm thiếu đã xác nhận trong phiên này.' }}">
+        {{ 'Không có đề xuất khớp với điểm thiếu đã xác nhận trong phiên này.' | tr }}
       </p>
       <div class="action-row exercise-empty-card__actions">
         <a class="btn btn--primary" href="/learning-path">
           <span class="material-symbols-outlined" aria-hidden="true">route</span>
-          <span>Xem lộ trình học</span>
+          <span data-i18n-phrase="{{ 'Xem lộ trình học' }}">{{ 'Xem lộ trình học' | tr }}</span>
         </a>
         <a class="btn btn--secondary" href="/setup">
           <span class="material-symbols-outlined" aria-hidden="true">replay</span>
-          <span>Bắt đầu phiên mới</span>
+          <span data-i18n-phrase="{{ 'Bắt đầu phiên mới' }}">{{ 'Bắt đầu phiên mới' | tr }}</span>
         </a>
       </div>
     </div>

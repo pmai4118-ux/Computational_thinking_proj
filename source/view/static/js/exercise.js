@@ -1,5 +1,6 @@
 (() => {
   "use strict";
+  const ui = (key, fallback) => window.__I18N__?.t(key) ?? fallback;
 
   const page = document.querySelector("[data-exercise-page]");
   if (!page) return;
@@ -83,10 +84,14 @@
       }
       detail.replaceChildren();
       detail.append(node("h3", "", "Hướng dẫn thực hiện"));
-      detail.append(node("p", "", data.instructions));
+      const instrPara = node("p", "", data.instructions);
+      if (window.InterviewMarkdown) window.InterviewMarkdown.formatRichText(instrPara, data.instructions);
+      detail.append(instrPara);
       if (data.observable_outcome) {
         detail.append(node("h3", "", "Kết quả cần đạt"));
-        detail.append(node("p", "", data.observable_outcome));
+        const outPara = node("p", "", data.observable_outcome);
+        if (window.InterviewMarkdown) window.InterviewMarkdown.formatRichText(outPara, data.observable_outcome);
+        detail.append(outPara);
       }
       detail.hidden = false;
       button.hidden = true;
@@ -229,7 +234,7 @@
   async function loadRecommendations() {
     activity?.start({ kind: "loading", title: "Đang chuẩn bị hướng dẫn ôn tập", description: "Tìm học liệu có nguồn gắn với điểm thiếu đã được xác nhận trong phiên." });
     statusBox.hidden = false;
-    statusBox.textContent = "Đang tải đề xuất từ phiên…";
+    statusBox.textContent = ui("phrase.134374f6e6a4", "Đang tải đề xuất từ phiên…");
     errorBox.hidden = true;
     content.hidden = true;
     try {

@@ -238,3 +238,42 @@ Question list items and question details also expose an additive `source` object
 come from the existing source registry through `ContentRepository.get_source`;
 URLs are limited to HTTP(S). Consumers are the question-bank source tags and its
 “Thông tin & nguồn” tab. Existing question, rubric and practice fields are unchanged.
+
+
+## Bổ sung ngày 04/12/2026 — ngôn ngữ trình bày toàn bộ nội dung
+
+- HTML: query `lang=vi|en` hợp lệ → cookie `interviewus.lang` hợp lệ → `vi`.
+  Query không hợp lệ không ghi đè cookie. Response có `Content-Language`; nội dung
+  có tài khoản vẫn dùng `private, no-store` và phân biệt cache theo cookie.
+- `/question-bank` mặc định một variant/family theo locale: 48 thẻ VI hoặc 48 thẻ
+  EN. Bỏ bộ lọc ngôn ngữ riêng; `question_language` cũ không ghi đè locale.
+- Raw `GET /api/questions?language=all|vi|en` giữ hợp đồng: 88/48/40 record;
+  giá trị ngoài tập trả 422. Thêm header `X-Display-Locale: vi|en` để yêu cầu
+  presentation: chọn một bản mỗi family trong tập đầu vào, thêm `display_language`
+  và `source_language`, dịch các trường công khai. Không gửi header thì không
+  thay response dữ liệu gốc. Tám câu VI-only có bản dịch hiển thị EN, không có ID
+  native EN mới; manifest chứa refs/version thật.
+- Các API JSON khác có header trên được trình bày theo locale **sau kiểm tra
+  account/ownership**. Bài gốc, response_text, quote, code, IDs/version/revision,
+  enum, URL, timestamp, số liệu và score/null giữ nguyên. Không sửa request hoặc
+  dữ liệu repository. Header không bỏ qua 401/403 hoặc các khóa guidance.
+- Presentation JSON có `Content-Language` và `Vary: X-Display-Locale`; giữ các
+  header lặp như Set-Cookie. Khi feedback chưa có bản dịch, trường prose hiển thị
+  thông báo dịch chưa sẵn sàng và `translation_originals` chứa bản gốc để xem riêng.
+  Trường bổ sung này chỉ tồn tại trên response đã được phép đọc.
+- `/api/learning-paths/catalog` giữ raw catalog ngay cả với display header: client
+  giữ một bản gốc và render bản dịch công khai theo locale. Lesson/resource IDs,
+  URL và dữ liệu tiến độ không đổi. API export Markdown cũ vẫn xuất catalog nguồn;
+  đây chưa phải export bản trình bày đa ngôn ngữ.
+- `POST /api/sessions` vẫn chọn blueprint bằng `language`. Đổi display locale
+  không sửa `Session.language`, question/rubric refs, hoặc đánh giá lại.
+- Prompt `interpret_answer/v4` nhận `response_language` từ câu hỏi. Provider có
+  thể trả `explanation_i18n`, `observation_i18n`, `unresolved_reason_i18n` với hai
+  khóa vi/en trong lần đánh giá bình thường. Server lưu bản dịch vào sidecar riêng,
+  không dùng chúng để tính điểm/quote/offset. Không có dịch vụ ngoài được gọi chỉ
+  vì người học đổi VI/EN. Prompt hint hiện tại là `generate_hint/v2`.
+- GET đang chạy khi đổi tại chỗ được lấy lại bằng locale hiện tại (tối đa ba lần);
+  POST/PUT không bị gửi lại để dịch. Machine error/retryable/answer_ref giữ hợp đồng.
+- Default SQLite import seed idempotent khi startup; không có migration schema,
+  xóa bài, hoặc ghi đè nội dung cùng ID/version. Độc lập review và bias audit VI/EN
+  vẫn là việc kiểm định nội dung, không được suy ra từ test giao diện.

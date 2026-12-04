@@ -107,9 +107,9 @@ const out = path.resolve('../outputs/evidence-findings');
     await page.locator('.review-detail-card').screenshot({ path: path.join(out, 'highlight-panel.png'),
       style: '.site-header { visibility: hidden !important; }' });
     if (await page.locator('#saved-answer-disclosure').getAttribute('open') !== null) await page.locator('#saved-answer-disclosure > summary').click();
-    assert.equal(await page.locator('#review-strengths > li').count(), 1);
+    assert.equal(await page.locator('#review-strengths').count(), 0);
     assert.equal(await page.locator('.review-correction-list #criteria-list .criterion-button').count(), 5);
-    await page.locator('.review-findings').screenshot({ path: path.join(out, 'review-findings.png') });
+    await page.locator('.review-top-grid').screenshot({ path: path.join(out, 'review-findings.png') });
     await page.locator('#criteria-list .criterion-button[data-criterion-id="c2"]').first().click();
     assert.equal(await page.locator('#criteria-list .criterion-button[aria-pressed="true"]').count(), 1);
     assert.match(await page.locator('#evidence-detail').textContent(), /Đoạn trích chưa khớp bài gốc/);
@@ -133,12 +133,12 @@ const out = path.resolve('../outputs/evidence-findings');
     const summaryUrl = `${base}/sessions/${sid}/summary`;
     await visit(summaryUrl);
     await page.locator('#summary-content').waitFor();
-    assert.equal(await page.locator('#summary-strengths > .finding-list > li').count(), 3);
-    assert.equal(await page.locator('#summary-strengths details .finding-list > li').count(), 1);
+    assert.equal(await page.locator('#summary-strengths > .finding-list > li').count(), 4);
+    assert.equal(await page.locator('.overview-axis-card').count(), 0);
     assert.equal(await page.locator('#summary-improvements .session-finding').count(), 1);
     assert.equal(await page.locator('#summary-unresolved .session-finding').count(), 1);
     assert.equal(await page.locator('#gaps-list > li').count(), 1, 'Empty proposals must not hide observed gaps');
-    await page.locator('#summary-strengths summary').click();
+    await page.locator('.summary-finding-block.finding-group--strength > summary').click();
     const sourceLink = page.locator('#summary-improvements a').first();
     assert.match(await sourceLink.getAttribute('href'), /criterion=c2/);
     assert.match(await sourceLink.getAttribute('href'), /revision=1/);
@@ -175,7 +175,7 @@ const out = path.resolve('../outputs/evidence-findings');
             };
             return { list: bounds('.review-correction-list'), evidence: bounds('.review-correction-workspace .evidence-panel'),
               workspaceWidth: bounds('.review-correction-workspace').width,
-              score: bounds('.review-score-card'), strengths: bounds('.review-strength-card'),
+              score: bounds('.review-score-card'), question: bounds('.review-question-card'),
               rubricInsideCorrections: Boolean(document.querySelector('.review-correction-list #criteria-list')),
               strengthsOutside: !document.querySelector('.review-correction-workspace #review-strengths') };
           });
@@ -188,11 +188,11 @@ const out = path.resolve('../outputs/evidence-findings');
             assert(Math.abs(positions.list.y - positions.evidence.y) <= 1, 'Correction list and evidence must align');
             assert(positions.list.x + positions.list.width < positions.evidence.x, 'Correction list must sit beside evidence');
             assert(positions.evidence.width > positions.workspaceWidth * .6, 'Evidence must use the wider column');
-            assert(Math.abs(positions.score.y - positions.strengths.y) <= 1, 'Score and strengths must align');
-            assert(positions.score.x + positions.score.width < positions.strengths.x, 'Score and strengths must be side by side');
+            assert(Math.abs(positions.score.y - positions.question.y) <= 1, 'Question and score must align');
+            assert(positions.question.x + positions.question.width < positions.score.x, 'Question and score must be side by side');
           } else {
             assert(positions.evidence.y >= positions.list.y + positions.list.height, 'Mobile layout must stack');
-            assert(positions.strengths.y >= positions.score.y + positions.score.height, 'Mobile score and strengths must stack');
+            assert(positions.score.y >= positions.question.y + positions.question.height, 'Mobile question and score must stack');
           }
           const overviewType = await page.evaluate(() => {
             const selectors = {
@@ -230,7 +230,7 @@ const out = path.resolve('../outputs/evidence-findings');
             await page.locator('.review-correction-workspace').screenshot({ path: path.join(out, `corrections-workspace-${width}.png`),
               style: '.site-header { visibility: hidden !important; }' });
             await page.locator('#adaptive-probe-section').screenshot({ path: path.join(out, `probe-reading-${width}.png`) });
-            await page.locator('.review-top-grid').screenshot({ path: path.join(out, `score-strengths-${width}.png`),
+            await page.locator('.review-top-grid').screenshot({ path: path.join(out, `question-score-${width}.png`),
               style: '.site-header { visibility: hidden !important; }' });
           }
           if (await page.locator('#saved-answer-disclosure').getAttribute('open') === null) await page.locator('#saved-answer-disclosure > summary').click();
@@ -248,13 +248,13 @@ const out = path.resolve('../outputs/evidence-findings');
     await page.setViewportSize({ width: 1440, height: 1000 });
     await visit(review);
     await page.locator('#review-content').waitFor();
-    assert.equal(await page.locator('#review-strengths .finding-empty').count(), 1);
-    await page.locator('.review-top-grid').screenshot({ path: path.join(out, 'score-strengths-empty.png'),
+    assert.equal(await page.locator('#review-strengths').count(), 0);
+    await page.locator('.review-top-grid').screenshot({ path: path.join(out, 'question-score-empty.png'),
       style: '.site-header { visibility: hidden !important; }' });
     assert.equal(errors.length, 0, JSON.stringify(errors));
     fs.writeFileSync(path.join(out, 'checks.json'), JSON.stringify({ commitBaseline: '84479f2', fixtureOnly: true,
       exactText: true, keyboardFocusPreserved: true, overlapSelection: true, invalidQuoteWarning: true,
       criterionDeepLink: true, unresolvedSeparate: true, emptyProposalFallback: true, layouts, errors }, null, 2));
-    console.log('PASS: rubric in corrections, parallel strengths, parallel correction/evidence, empty strengths, formatted answers, source offsets, keyboard focus and 12 responsive layouts.');
+    console.log('PASS: rubric in corrections, question and score alignment, parallel correction/evidence, empty strengths, formatted answers, source offsets, keyboard focus and 12 responsive layouts.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

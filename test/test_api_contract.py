@@ -136,7 +136,7 @@ def test_p04_schemas_reject_blank_answers_and_coerced_unresolved_scores() -> Non
 
 def test_p05_case_question_rubric_provenance_and_review_fixture_are_aligned() -> None:
     skills = {item["id"] for item in _load_json(SEED_DIR / "skills.json")}
-    [blueprint] = _load_json(SEED_DIR / "session_blueprints.json")
+    blueprint = next(item for item in _load_json(SEED_DIR / "session_blueprints.json") if item["language"] == "vi")
     case_slot = next(
         slot for slot in blueprint["slots"] if slot["category"] == "technical_case"
     )

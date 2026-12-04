@@ -3100,5 +3100,291 @@
       },
       "notes": "Bilingual (EN) Big Tech interview normalization for Google / Apple; provenance source.thealgorithms.python.bisect_left."
     }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.c04.bisect_left_bounds.en.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "foundational",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.thealgorithms.python.bisect_left",
+    "prompt": "The `bisect_left` function below receives a sorted integer array `sorted_collection` and `item`. It returns the first position whose element is `>= item`, or `len(sorted_collection)` if all elements are smaller. Explain the loop invariant proving correct left-bound lookup with duplicates, analyze time and auxiliary space, and propose boundary tests.",
+    "code": "def bisect_left(\n    sorted_collection: list[int], item: int, lo: int = 0, hi: int = -1\n) -> int:\n    if hi < 0:\n        hi = len(sorted_collection)\n\n    while lo < hi:\n        mid = lo + (hi - lo) // 2\n        if sorted_collection[mid] < item:\n            lo = mid + 1\n        else:\n            hi = mid\n\n    return lo",
+    "code_language": "python",
+    "constraints": [
+      "Assume `sorted_collection` is sorted in nondecreasing order and `0 <= lo`.",
+      "The array can be empty, contain duplicates, or contain only elements smaller/larger than `item`."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "# Example boundary tests for bisect_left\nassert bisect_left([1, 2, 2, 2, 4], 2) == 1\nassert bisect_left([], 5) == 0\n",
+      "placeholder": "Optional: write Python assertions or illustrative examples if needed..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_algorithm",
+      "summary": "English edition adapted directly from `bisect_left` in TheAlgorithms/Python (`searches/binary_search.py` @ 30507bbe41397065728167fb09aa820f9fce8dc7, MIT license), asking candidates to explain the half-open `[lo, hi)` loop invariant, loop termination, complexity, and boundary tests.",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.c04.bisect_left_bounds.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "c04.q1.correctness.en",
+          "criterion_type": "correctness_argument",
+          "label": "Explain the invariant and correct left-bound result",
+          "expected_evidence": [
+            "All elements before `lo` are `< item`, and all from `hi` onward are `>= item`; equality at `sorted_collection[mid] == item` takes `else` and sets `hi = mid`, preserving earlier matches.",
+            "Every step shrinks `hi - lo`, since `lo <= mid < hi` when `lo < hi`, so the loop terminates at `lo == hi`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misexplains `else` or claims absence returns `-1`."
+            },
+            {
+              "score": 1,
+              "description": "Describes halving but not why `hi = mid` preserves the first duplicate or why the loop terminates."
+            },
+            {
+              "score": 2,
+              "description": "Explains the `< item` / `>= item` partition, duplicate handling through `hi = mid`, and termination at `lo == hi`."
+            }
+          ],
+          "equivalent_answers": "The term 'loop invariant' is optional if the partition before `lo` and from `hi` onward is correctly described."
+        },
+        {
+          "id": "c04.q1.complexity.en",
+          "criterion_type": "complexity_analysis",
+          "label": "Analyze time and space complexity",
+          "expected_evidence": [
+            "Time is `O(log n)` for search-range size `n = hi - lo`, since each step halves the range.",
+            "Auxiliary space is `O(1)`: only integer indices `lo`, `hi`, `mid`, without auxiliary structures or recursion."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Incorrect time, such as `O(n)`, or incorrect auxiliary space."
+            },
+            {
+              "score": 1,
+              "description": "Correct `O(log n)` time but missing `O(1)` auxiliary space or the halving explanation."
+            },
+            {
+              "score": 2,
+              "description": "Correct `O(log n)` time linked to halving, and `O(1)` auxiliary space."
+            }
+          ],
+          "equivalent_answers": "Accept `O(log(hi - lo))` or `O(log N)` notation."
+        },
+        {
+          "id": "c04.q1.edge_tests.en",
+          "criterion_type": "test_design",
+          "label": "Test boundary conditions",
+          "expected_evidence": [
+            "A duplicate array, for example `[1, 2, 2, 2, 4]` with `item = 2`, returns `1`.",
+            "Empty `[]` returns `0`; an `item` larger than every element returns `len(sorted_collection)`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "No tests or incorrect expected results for the supplied code."
+            },
+            {
+              "score": 1,
+              "description": "Only one boundary group: misses empty/right-bound or duplicate cases."
+            },
+            {
+              "score": 2,
+              "description": "Covers duplicates and empty/larger-than-all boundaries with exact returned indices."
+            }
+          ],
+          "equivalent_answers": "Accept any concrete numbers correctly illustrating these boundaries."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign unmet (score = 0) if a mandatory requirement is omitted; assign insufficient_evidence (score = null) if the answer cites external files not present in the task.",
+        "provider_failure": "processing_error, do not assign a score",
+        "equivalent_answers": "Accept mathematically equivalent explanations."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-04T15:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) edition of algo.c04.bisect_left_bounds.v1; source TheAlgorithms/Python searches/binary_search.py (MIT) @ 30507bbe41397065728167fb09aa820f9fce8dc7."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.c04.balanced_brackets_stack.en.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "foundational",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.thealgorithms.python.balanced_parentheses",
+    "prompt": "The `balanced_parentheses` function below uses a stack (`Stack`) to check three bracket types: `()`, `[]`, `{}`. Explain why LIFO validates nested opening/closing order, analyze time and space in terms of string length `n`, and design boundary tests.",
+    "code": "def balanced_parentheses(parentheses: str) -> bool:\n    stack: list[str] = []\n    bracket_pairs = {\"(\": \")\", \"[\": \"]\", \"{\": \"}\"}\n    for bracket in parentheses:\n        if bracket in bracket_pairs:\n            stack.append(bracket)\n        elif bracket in (\")\", \"]\", \"}\") and (\n            not stack or bracket_pairs[stack.pop()] != bracket\n        ):\n            return False\n    return not stack",
+    "code_language": "python",
+    "constraints": [
+      "Input may contain non-bracket characters such as digits/operators and may be empty.",
+      "Each `append` or `pop` at the end of a Python `list` has amortized cost `O(1)`."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "# Example boundary tests for balanced_parentheses\nassert balanced_parentheses(\"([{}])\") is True\nassert balanced_parentheses(\"[(])\") is False\n",
+      "placeholder": "Optional: write Python boundary tests if needed..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_algorithm",
+      "summary": "English edition adapted from `data_structures/stacks/balanced_parentheses.py` in TheAlgorithms/Python (@ 30507bbe41397065728167fb09aa820f9fce8dc7, MIT license), replacing the internal `Stack` wrapper with standard Python `list[str]` so the prompt is fully self-contained.",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.c04.balanced_brackets_stack.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "c04.q2.correctness.en",
+          "criterion_type": "correctness_argument",
+          "label": "Explain LIFO correctness and the final condition",
+          "expected_evidence": [
+            "The most recent unclosed opening bracket is on top and must match first; closing with an empty stack or a mismatched type (`[(])`) immediately returns `False`.",
+            "The final `not stack` check rejects leftover opening brackets, such as `'(('`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Claims equal opening/closing counts suffice without LIFO order."
+            },
+            {
+              "score": 1,
+              "description": "Correct top-of-stack matching but misses the role of final `return not stack` or an initial closing bracket with an empty stack."
+            },
+            {
+              "score": 2,
+              "description": "Fully explains nested LIFO matching, empty-stack/type-mismatch rejection and the final empty-stack condition."
+            }
+          ],
+          "equivalent_answers": "Accept an intuitive explanation that the latest opening bracket closes first."
+        },
+        {
+          "id": "c04.q2.complexity.en",
+          "criterion_type": "complexity_analysis",
+          "label": "Analyze worst-case time and space",
+          "expected_evidence": [
+            "Time is `O(n)` for `n = len(parentheses)`: each character is visited once and pushed/popped at most once.",
+            "Worst-case auxiliary space is `O(n)` for all opening brackets, for example `'(' * n`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Claims `O(1)` space or `O(n^2)` time."
+            },
+            {
+              "score": 1,
+              "description": "Correct `O(n)` time but missing/incorrect worst-case `O(n)` space."
+            },
+            {
+              "score": 2,
+              "description": "Correct `O(n)` time and worst-case `O(n)` space, explaining an all-opening input."
+            }
+          ],
+          "equivalent_answers": "Accept noting that `bracket_pairs` uses constant `O(1)` space while total auxiliary space remains `O(n)`."
+        },
+        {
+          "id": "c04.q2.edge_tests.en",
+          "criterion_type": "test_design",
+          "label": "Test edge cases",
+          "expected_evidence": [
+            "Test crossed `'[(])'` (`False`), closing before opening `'))(('` (`False`), and unclosed `'(('` (`False`).",
+            "Test empty `''` or bracket-free `'1+2*3'` (`True`), and valid nesting `'([{}])'` (`True`)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "No tests or incorrect `True`/`False` expectations."
+            },
+            {
+              "score": 1,
+              "description": "One valid and one invalid case, missing important crossed `'[(])'`, leftover `'(('`, or empty boundaries."
+            },
+            {
+              "score": 2,
+              "description": "Covers invalid boundaries (crossing, early closing, leftover openings) and valid boundaries (empty/ordinary text, nested levels)."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent examples for each boundary type."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign unmet (score = 0) if a mandatory requirement is omitted; assign insufficient_evidence (score = null) if the answer cites external files not present in the task.",
+        "provider_failure": "processing_error, do not assign a score",
+        "equivalent_answers": "Accept equivalent test datasets."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-04T15:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) edition of algo.c04.balanced_brackets_stack.v1; source TheAlgorithms/Python data_structures/stacks/balanced_parentheses.py (MIT) @ 30507bbe41397065728167fb09aa820f9fce8dc7."
+    }
   }
 ]

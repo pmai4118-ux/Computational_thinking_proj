@@ -21,7 +21,7 @@
 {% macro page_meta(key, tag=none, note=none, tag_id=none) -%}
 {% set config = PAGE_META.get(key, {'tag': 'Luyện tập', 'note': ''}) %}
 <div class="app-page-meta">
-  <span class="app-page-meta__tag"{% if tag_id %} id="{{ tag_id }}"{% endif %}>{{ tag if tag is not none else config.tag }}</span>
-  <span class="app-page-meta__note">{{ note if note is not none else config.note }}</span>
+  <span class="app-page-meta__tag"{% if tag_id %} id="{{ tag_id }}"{% endif %} data-i18n-phrase="{{ (tag if tag is not none else config.tag) }}">{{ (tag if tag is not none else config.tag) | tr }}</span>
+  <span class="app-page-meta__note" data-i18n-phrase="{{ (note if note is not none else config.note) }}">{{ (note if note is not none else config.note) | tr }}</span>
 </div>
 {%- endmacro %}

@@ -1,16 +1,15 @@
 {% extends "base.html" %}
 {% set nav_active = "history" %}
-{% block title %}Lịch sử phiên phỏng vấn — interviewUS{% endblock %}
+{% block title %}{{ 'Lịch sử phiên phỏng vấn — interviewUS' | tr }}{% endblock %}
 {% block content %}
 <header class="history-page-header app-page-header">
   <div class="app-page-header__copy">
     {{ page_meta('history') }}
-    <h1>Lịch sử phiên phỏng vấn</h1>
-    <p class="text-secondary">Các phiên trong tài khoản của bạn. Chọn một phiên để tiếp tục hoặc xem tổng kết.</p>
+    <h1 data-i18n-phrase="{{ 'Lịch sử phiên phỏng vấn' }}">{{ 'Lịch sử phiên phỏng vấn' | tr }}</h1>
   </div>
   <a class="btn btn--primary" href="/setup">
     <span class="material-symbols-outlined" aria-hidden="true">add_circle</span>
-    <span>Bắt đầu phiên mới</span>
+    <span data-i18n-phrase="{{ 'Bắt đầu phiên mới' }}">{{ 'Bắt đầu phiên mới' | tr }}</span>
   </a>
 </header>
 {% include "partials/session_history.html" %}

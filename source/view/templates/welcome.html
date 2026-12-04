@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% set nav_active = "home" %}
-{% block title %}Trang chủ — interviewUS{% endblock %}
+{% block title %}{{ 'Trang chủ — interviewUS' | tr }}{% endblock %}
 {% block body_class %}homepage-shell{% endblock %}
 {% block extra_head %}
   <link rel="stylesheet" href="/static/css/homepage.colors.css?v=20261202-topnav">
   <link rel="stylesheet" href="/static/css/homepage.utilities.css?v=20261202-topnav">
-  <link rel="stylesheet" href="/static/css/homepage.css?v=20261202-topnav">
+  <link rel="stylesheet" href="/static/css/homepage.css?v=20261204-pitch-black">
 {% endblock %}
 {% block content %}
 <div class="homepage-content" aria-labelledby="welcome-heading">
@@ -16,19 +16,19 @@
         <div class="home-hero__copy">
           <div class="home-hero-badge">
             <span class="material-symbols-outlined home-hero-badge__icon" aria-hidden="true">verified</span>
-            <span>Nền tảng luyện phỏng vấn kỹ thuật cho sinh viên &amp; Fresher</span>
+            <span data-i18n-phrase="{{ 'Nền tảng luyện phỏng vấn kỹ thuật cho sinh viên & Fresher' }}">{{ 'Nền tảng luyện phỏng vấn kỹ thuật cho sinh viên & Fresher' | tr }}</span>
           </div>
 
           <h1 id="welcome-heading" class="home-hero__title">
-            Luyện từng câu,<br>
-            <span class="home-hero__accent">vững từng bước.</span>
+            <span data-i18n-phrase="{{ 'Luyện từng câu,' }}">{{ 'Luyện từng câu,' | tr }}</span><br>
+            <span class="home-hero__accent" data-i18n-phrase="{{ 'vững từng bước.' }}">{{ 'vững từng bước.' | tr }}</span>
           </h1>
 
           <p class="home-hero__lead">
             {% if account_authenticated %}
-            Luyện trả lời tự luận kỹ thuật cùng <strong>Trợ lý Us-Bot AI</strong>, mô phỏng tình huống Backend và theo dõi tiến độ học tập trong tài khoản của bạn.
+            <span data-i18n-phrase="{{ 'Hoàn thành phiên 4 câu tự luận kỹ thuật Backend, đối chiếu bằng chứng nguyên văn theo rubric và luyện thêm câu hỏi đào sâu khi còn thiếu ý.' }}">{{ 'Hoàn thành phiên 4 câu tự luận kỹ thuật Backend, đối chiếu bằng chứng nguyên văn theo rubric và luyện thêm câu hỏi đào sâu khi còn thiếu ý.' | tr }}</span>
             {% else %}
-            Xem câu hỏi phỏng vấn kỹ thuật miễn phí. Đăng nhập để mở bài luyện, nhận đánh giá theo Rubric và lưu tiến độ cá nhân.
+            <span data-i18n-phrase="{{ 'Xem câu hỏi phỏng vấn kỹ thuật miễn phí. Đăng nhập để mở bài luyện, nhận đánh giá theo Rubric và lưu tiến độ cá nhân.' }}">{{ 'Xem câu hỏi phỏng vấn kỹ thuật miễn phí. Đăng nhập để mở bài luyện, nhận đánh giá theo Rubric và lưu tiến độ cá nhân.' | tr }}</span>
             {% endif %}
           </p>
 
@@ -36,88 +36,88 @@
             {% if account_authenticated %}
             <a class="home-btn home-btn--primary" href="/setup">
               <span class="material-symbols-outlined" aria-hidden="true">play_circle</span>
-              <span>Bắt đầu luyện tập</span>
+              <span data-i18n-phrase="{{ 'Bắt đầu luyện tập' }}">{{ 'Bắt đầu luyện tập' | tr }}</span>
             </a>
             <a class="home-btn home-btn--secondary" href="/interview">
               <span class="material-symbols-outlined" aria-hidden="true">forum</span>
-              <span>Khám phá phỏng vấn ảo</span>
+              <span data-i18n-phrase="{{ 'Khám phá phỏng vấn ảo' }}">{{ 'Khám phá phỏng vấn ảo' | tr }}</span>
             </a>
             {% else %}
             <a class="home-btn home-btn--primary" href="/question-bank">
               <span class="material-symbols-outlined" aria-hidden="true">quiz</span>
-              <span>Xem kho câu hỏi</span>
+              <span data-i18n-phrase="{{ 'Xem kho câu hỏi' }}">{{ 'Xem kho câu hỏi' | tr }}</span>
             </a>
             <a class="home-btn home-btn--secondary" href="/auth/login?next=%2Fsetup">
               <span class="material-symbols-outlined" aria-hidden="true">login</span>
-              <span>Đăng nhập để luyện</span>
+              <span data-i18n-phrase="{{ 'Đăng nhập để luyện' }}">{{ 'Đăng nhập để luyện' | tr }}</span>
             </a>
             {% endif %}
           </div>
 
-          <ul class="home-trust-strip" aria-label="Nguyên tắc luyện tập">
+          <ul class="home-trust-strip" aria-label="{{ 'Nguyên tắc luyện tập' | tr }}" data-i18n-aria-label-phrase="{{ 'Nguyên tắc luyện tập' }}">
             <li class="home-trust-chip">
               <span class="material-symbols-outlined" aria-hidden="true">fact_check</span>
-              <span>Chấm theo tiêu chí Rubric rõ ràng</span>
+              <span data-i18n-phrase="{{ 'Chấm theo tiêu chí Rubric rõ ràng' }}">{{ 'Chấm theo tiêu chí Rubric rõ ràng' | tr }}</span>
             </li>
             <li class="home-trust-chip">
               <span class="material-symbols-outlined" aria-hidden="true">format_quote</span>
-              <span>Trích dẫn nguyên văn từ bài làm</span>
+              <span data-i18n-phrase="{{ 'Trích dẫn nguyên văn từ bài làm' }}">{{ 'Trích dẫn nguyên văn từ bài làm' | tr }}</span>
             </li>
             <li class="home-trust-chip">
               <span class="material-symbols-outlined" aria-hidden="true">shield_person</span>
-              <span>Dữ liệu cá nhân được bảo vệ bằng tài khoản</span>
+              <span data-i18n-phrase="{{ 'Dữ liệu cá nhân được bảo vệ bằng tài khoản' }}">{{ 'Dữ liệu cá nhân được bảo vệ bằng tài khoản' | tr }}</span>
             </li>
           </ul>
         </div>
 
         <div class="home-console-wrap">
-          <div class="home-console" aria-label="Minh họa luồng luyện tập cùng Us-Bot AI">
+          <div class="home-console" aria-label="{{ 'Minh họa luồng luyện tập cùng Us-Bot AI' | tr }}" data-i18n-aria-label-phrase="{{ 'Minh họa luồng luyện tập cùng Us-Bot AI' }}">
             <div class="home-console__head">
               <div class="home-console__brand">
                 <div class="home-console__avatar" aria-hidden="true">
                   <span class="material-symbols-outlined">smart_toy</span>
                 </div>
                 <div class="home-console__identity">
-                  <span class="home-console__name">Us-Bot AI Interviewer</span>
-                  <span class="home-console__role">Trợ lý luyện phỏng vấn tự luận</span>
+                  <span class="home-console__name" data-i18n="home.bot_name">{{ t('home.bot_name') }}</span>
+                  <span class="home-console__role" data-i18n-phrase="{{ 'Trợ lý luyện phỏng vấn tự luận' }}">{{ 'Trợ lý luyện phỏng vấn tự luận' | tr }}</span>
                 </div>
               </div>
-              <span class="home-console__demo-tag">MINH HỌA</span>
+              <span class="home-console__demo-tag" data-i18n-phrase="{{ 'MINH HỌA' }}">{{ 'MINH HỌA' | tr }}</span>
             </div>
 
             <div class="home-console__prompt-box">
               <div class="home-console__prompt-meta">
-                <span class="home-console__eyebrow">Quy trình luyện phỏng vấn</span>
-                <span class="home-console__pill">Tự luận kỹ thuật</span>
+                <span class="home-console__eyebrow" data-i18n-phrase="{{ 'Quy trình luyện phỏng vấn' }}">{{ 'Quy trình luyện phỏng vấn' | tr }}</span>
+                <span class="home-console__pill" data-i18n-phrase="{{ 'Tự luận kỹ thuật' }}">{{ 'Tự luận kỹ thuật' | tr }}</span>
               </div>
-              <p class="home-console__prompt-text">
-                Đọc câu hỏi, trình bày lập luận của bạn và nhận phản hồi dựa trên bằng chứng ngay trong bài làm.
+              <p class="home-console__prompt-text" data-i18n-phrase="{{ 'Đọc câu hỏi, trình bày lập luận của bạn và nhận phản hồi dựa trên bằng chứng ngay trong bài làm.' }}">
+                {{ 'Đọc câu hỏi, trình bày lập luận của bạn và nhận phản hồi dựa trên bằng chứng ngay trong bài làm.' | tr }}
               </p>
             </div>
 
             <div class="home-console__check-row">
               <div class="home-console__check-title">
                 <span class="material-symbols-outlined" aria-hidden="true">data_object</span>
-                <span>Đối chiếu câu trả lời theo rubric</span>
+                <span data-i18n-phrase="{{ 'Đối chiếu câu trả lời theo rubric' }}">{{ 'Đối chiếu câu trả lời theo rubric' | tr }}</span>
               </div>
-              <span class="home-console__status-pill">Có căn cứ</span>
+              <span class="home-console__status-pill" data-i18n-phrase="{{ 'Có căn cứ' }}">{{ 'Có căn cứ' | tr }}</span>
             </div>
 
             <div class="home-console__feedback-box">
               <div class="home-console__feedback-main">
                 <div class="home-console__ai-badge" aria-hidden="true">AI</div>
                 <div class="home-console__feedback-copy">
-                  <strong>Phản hồi theo từng tiêu chí</strong>
-                  <span>Bằng chứng · nhận xét · gợi ý ôn tập</span>
+                  <strong data-i18n-phrase="{{ 'Phản hồi theo từng tiêu chí' }}">{{ 'Phản hồi theo từng tiêu chí' | tr }}</strong>
+                  <span data-i18n-phrase="{{ 'Bằng chứng · nhận xét · gợi ý ôn tập' }}">{{ 'Bằng chứng · nhận xét · gợi ý ôn tập' | tr }}</span>
                 </div>
               </div>
               <span class="material-symbols-outlined home-console__verified" aria-hidden="true">verified</span>
             </div>
 
-            <ol class="home-console__steps" aria-label="3 bước trong phiên luyện tập">
-              <li><span>1. Trình bày</span></li>
-              <li><span>2. Đối chiếu</span></li>
-              <li><span>3. Ôn đúng lỗ hổng</span></li>
+            <ol class="home-console__steps" aria-label="{{ '3 bước trong phiên luyện tập' | tr }}" data-i18n-aria-label-phrase="{{ '3 bước trong phiên luyện tập' }}">
+              <li><span data-i18n-phrase="{{ '1. Trình bày' }}">{{ '1. Trình bày' | tr }}</span></li>
+              <li><span data-i18n-phrase="{{ '2. Đối chiếu' }}">{{ '2. Đối chiếu' | tr }}</span></li>
+              <li><span data-i18n-phrase="{{ '3. Ôn đúng lỗ hổng' }}">{{ '3. Ôn đúng lỗ hổng' | tr }}</span></li>
             </ol>
           </div>
         </div>
@@ -127,10 +127,10 @@
     <!-- Section 2: Unified 4-Card Ecosystem Grid -->
     <section class="home-section home-eco-section" aria-labelledby="ecosystem-heading">
       <div class="home-section__head">
-        <span class="home-section__eyebrow">Hệ sinh thái interviewUS</span>
-        <h2 id="ecosystem-heading" class="home-section__title">Hệ sinh thái luyện tập toàn diện</h2>
-        <p class="home-section__lead">
-          Kết nối liền mạch từ phòng phỏng vấn tự luận, rẽ nhánh tình huống thực tế đến phân tích tin tuyển dụng và lộ trình Java Backend.
+        <span class="home-section__eyebrow" data-i18n-phrase="{{ 'Hệ sinh thái interviewUS' }}">{{ 'Hệ sinh thái interviewUS' | tr }}</span>
+        <h2 id="ecosystem-heading" class="home-section__title" data-i18n-phrase="{{ 'Hệ sinh thái luyện tập toàn diện' }}">{{ 'Hệ sinh thái luyện tập toàn diện' | tr }}</h2>
+        <p class="home-section__lead" data-i18n-phrase="{{ 'Kết nối liền mạch từ phòng phỏng vấn tự luận, rẽ nhánh tình huống thực tế đến phân tích tin tuyển dụng và lộ trình Java Backend.' }}">
+          {{ 'Kết nối liền mạch từ phòng phỏng vấn tự luận, rẽ nhánh tình huống thực tế đến phân tích tin tuyển dụng và lộ trình Java Backend.' | tr }}
         </p>
       </div>
 
@@ -140,22 +140,22 @@
             <div class="home-eco-card__icon home-eco-card__icon--solid" aria-hidden="true">
               <span class="material-symbols-outlined">forum</span>
             </div>
-            <span class="home-eco-card__badge">Trọng tâm</span>
+            <span class="home-eco-card__badge" data-i18n-phrase="{{ 'Trọng tâm' }}">{{ 'Trọng tâm' | tr }}</span>
           </div>
           <div class="home-eco-card__body">
-            <span class="home-eco-card__kicker">Thực hành phỏng vấn</span>
-            <h3 class="home-eco-card__title">Phỏng vấn ảo Us-Bot AI</h3>
-            <p class="home-eco-card__desc">
-              Hoàn thành phiên 4 câu tự luận kỹ thuật Backend, đối chiếu bằng chứng nguyên văn theo rubric và luyện thêm câu hỏi đào sâu khi còn thiếu ý.
+            <span class="home-eco-card__kicker" data-i18n-phrase="{{ 'Thực hành phỏng vấn' }}">{{ 'Thực hành phỏng vấn' | tr }}</span>
+            <h3 class="home-eco-card__title" data-i18n-phrase="{{ 'Phỏng vấn ảo Us-Bot AI' }}">{{ 'Phỏng vấn ảo Us-Bot AI' | tr }}</h3>
+            <p class="home-eco-card__desc" data-i18n-phrase="{{ 'Hoàn thành phiên 4 câu tự luận kỹ thuật Backend, đối chiếu bằng chứng nguyên văn theo rubric và luyện thêm câu hỏi đào sâu khi còn thiếu ý.' }}">
+              {{ 'Hoàn thành phiên 4 câu tự luận kỹ thuật Backend, đối chiếu bằng chứng nguyên văn theo rubric và luyện thêm câu hỏi đào sâu khi còn thiếu ý.' | tr }}
             </p>
             <div class="home-eco-chips">
-              <span class="home-eco-chip">Phản hồi từng câu</span>
-              <span class="home-eco-chip">Tổng kết cuối phiên</span>
+              <span class="home-eco-chip" data-i18n-phrase="{{ 'Phản hồi từng câu' }}">{{ 'Phản hồi từng câu' | tr }}</span>
+              <span class="home-eco-chip" data-i18n-phrase="{{ 'Tổng kết cuối phiên' }}">{{ 'Tổng kết cuối phiên' | tr }}</span>
             </div>
           </div>
           <div class="home-eco-card__foot">
             <a class="home-eco-cta home-eco-cta--solid" href="/interview">
-              <span>Vào phỏng vấn ảo</span>
+              <span data-i18n-phrase="{{ 'Vào phỏng vấn ảo' }}">{{ 'Vào phỏng vấn ảo' | tr }}</span>
               <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
             </a>
           </div>
@@ -168,19 +168,19 @@
             </div>
           </div>
           <div class="home-eco-card__body">
-            <span class="home-eco-card__kicker">Học theo mục tiêu</span>
-            <h3 class="home-eco-card__title">Lộ trình Java Backend</h3>
-            <p class="home-eco-card__desc">
-              Thiết kế kế hoạch học Java theo vị trí Intern/Fresher, số tuần và quỹ giờ rảnh — đi kèm bài đọc chính thống, thực hành có nguồn và lịch học mỗi ngày.
+            <span class="home-eco-card__kicker" data-i18n-phrase="{{ 'Học theo mục tiêu' }}">{{ 'Học theo mục tiêu' | tr }}</span>
+            <h3 class="home-eco-card__title" data-i18n-phrase="{{ 'Lộ trình Java Backend' }}">{{ 'Lộ trình Java Backend' | tr }}</h3>
+            <p class="home-eco-card__desc" data-i18n-phrase="{{ 'Thiết kế kế hoạch học Java theo vị trí Intern/Fresher, số tuần và quỹ giờ rảnh — đi kèm bài đọc chính thống, thực hành có nguồn và lịch học mỗi ngày.' }}">
+              {{ 'Thiết kế kế hoạch học Java theo vị trí Intern/Fresher, số tuần và quỹ giờ rảnh — đi kèm bài đọc chính thống, thực hành có nguồn và lịch học mỗi ngày.' | tr }}
             </p>
             <div class="home-eco-chips">
-              <span class="home-eco-chip">Theo chặng rõ ràng</span>
-              <span class="home-eco-chip">Nguồn mở xác minh</span>
+              <span class="home-eco-chip" data-i18n-phrase="{{ 'Theo chặng rõ ràng' }}">{{ 'Theo chặng rõ ràng' | tr }}</span>
+              <span class="home-eco-chip" data-i18n-phrase="{{ 'Nguồn mở xác minh' }}">{{ 'Nguồn mở xác minh' | tr }}</span>
             </div>
           </div>
           <div class="home-eco-card__foot">
             <a class="home-eco-link" href="/learning-path">
-              <span>Thiết kế lộ trình của bạn</span>
+              <span data-i18n-phrase="{{ 'Thiết kế lộ trình của bạn' }}">{{ 'Thiết kế lộ trình của bạn' | tr }}</span>
               <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
             </a>
           </div>
@@ -193,23 +193,23 @@
             </div>
           </div>
           <div class="home-eco-card__body">
-            <span class="home-eco-card__kicker">Định hướng thị trường</span>
-            <h3 class="home-eco-card__title">Phân tích JD &amp; Hồ sơ năng lực</h3>
-            <p class="home-eco-card__desc">
-              Dán tin tuyển dụng thực tế để phát hiện nhanh kỹ năng cần bù đắp, đồng thời theo dõi các tiêu chí đã vững và cần luyện qua từng phiên phỏng vấn.
+            <span class="home-eco-card__kicker" data-i18n-phrase="{{ 'Định hướng thị trường' }}">{{ 'Định hướng thị trường' | tr }}</span>
+            <h3 class="home-eco-card__title" data-i18n-phrase="{{ 'Phân tích JD & Hồ sơ năng lực' }}">{{ 'Phân tích JD & Hồ sơ năng lực' | tr }}</h3>
+            <p class="home-eco-card__desc" data-i18n-phrase="{{ 'Dán tin tuyển dụng thực tế để phát hiện nhanh kỹ năng cần bù đắp, đồng thời theo dõi các tiêu chí đã vững và cần luyện qua từng phiên phỏng vấn.' }}">
+              {{ 'Dán tin tuyển dụng thực tế để phát hiện nhanh kỹ năng cần bù đắp, đồng thời theo dõi các tiêu chí đã vững và cần luyện qua từng phiên phỏng vấn.' | tr }}
             </p>
             <div class="home-eco-chips">
-              <span class="home-eco-chip">Đối chiếu JD thực tế</span>
-              <span class="home-eco-chip">Tích lũy năng lực</span>
+              <span class="home-eco-chip" data-i18n-phrase="{{ 'Đối chiếu JD thực tế' }}">{{ 'Đối chiếu JD thực tế' | tr }}</span>
+              <span class="home-eco-chip" data-i18n-phrase="{{ 'Tích lũy năng lực' }}">{{ 'Tích lũy năng lực' | tr }}</span>
             </div>
           </div>
           <div class="home-eco-card__foot home-eco-card__foot--split">
             <a class="home-eco-link" href="/jd">
-              <span>Phân tích JD</span>
+              <span data-i18n-phrase="{{ 'Phân tích JD' }}">{{ 'Phân tích JD' | tr }}</span>
               <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
             </a>
             <a class="home-eco-link home-eco-link--muted" href="/profile">
-              <span>Hồ sơ năng lực</span>
+              <span data-i18n-phrase="{{ 'Hồ sơ năng lực' }}">{{ 'Hồ sơ năng lực' | tr }}</span>
               <span class="material-symbols-outlined" aria-hidden="true">analytics</span>
             </a>
           </div>
@@ -222,19 +222,19 @@
             </div>
           </div>
           <div class="home-eco-card__body">
-            <span class="home-eco-card__kicker">Phòng thí nghiệm rẽ nhánh</span>
-            <h3 class="home-eco-card__title">Mô phỏng tình huống Replay</h3>
-            <p class="home-eco-card__desc">
-              Thử nghiệm các phương án xử lý khác nhau từ chính bài tình huống Backend bạn đã nộp để đối chiếu an toàn dữ liệu và hiệu năng vận hành.
+            <span class="home-eco-card__kicker" data-i18n-phrase="{{ 'Phòng thí nghiệm rẽ nhánh' }}">{{ 'Phòng thí nghiệm rẽ nhánh' | tr }}</span>
+            <h3 class="home-eco-card__title" data-i18n-phrase="{{ 'Mô phỏng tình huống Replay' }}">{{ 'Mô phỏng tình huống Replay' | tr }}</h3>
+            <p class="home-eco-card__desc" data-i18n-phrase="{{ 'Thử nghiệm các phương án xử lý khác nhau từ chính bài tình huống Backend bạn đã nộp để đối chiếu an toàn dữ liệu và hiệu năng vận hành.' }}">
+              {{ 'Thử nghiệm các phương án xử lý khác nhau từ chính bài tình huống Backend bạn đã nộp để đối chiếu an toàn dữ liệu và hiệu năng vận hành.' | tr }}
             </p>
             <div class="home-eco-chips">
-              <span class="home-eco-chip">Cây quyết định tương tác</span>
-              <span class="home-eco-chip">Không đổi điểm gốc</span>
+              <span class="home-eco-chip" data-i18n-phrase="{{ 'Cây quyết định tương tác' }}">{{ 'Cây quyết định tương tác' | tr }}</span>
+              <span class="home-eco-chip" data-i18n-phrase="{{ 'Không đổi điểm gốc' }}">{{ 'Không đổi điểm gốc' | tr }}</span>
             </div>
           </div>
           <div class="home-eco-card__foot">
             <a class="home-eco-link" href="/replays">
-              <span>Mở mô phỏng tình huống</span>
+              <span data-i18n-phrase="{{ 'Mở mô phỏng tình huống' }}">{{ 'Mở mô phỏng tình huống' | tr }}</span>
               <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
             </a>
           </div>
@@ -246,30 +246,30 @@
     <section class="home-section home-final-section">
       <div class="home-final-banner">
         <div class="home-final-banner__copy">
-          <span class="home-final-banner__eyebrow">Sẵn sàng bắt đầu luyện tập?</span>
-          <h2 class="home-final-banner__title">Bắt đầu phiên phỏng vấn thử đầu tiên ngay hôm nay.</h2>
-          <p class="home-final-banner__desc">
-            Chọn chế độ đánh giá phù hợp, trình bày lập luận kỹ thuật của bạn và nhận phản hồi minh bạch dựa trên rubric.
+          <span class="home-final-banner__eyebrow" data-i18n-phrase="{{ 'Sẵn sàng bắt đầu luyện tập?' }}">{{ 'Sẵn sàng bắt đầu luyện tập?' | tr }}</span>
+          <h2 class="home-final-banner__title" data-i18n-phrase="{{ 'Bắt đầu phiên phỏng vấn thử đầu tiên ngay hôm nay.' }}">{{ 'Bắt đầu phiên phỏng vấn thử đầu tiên ngay hôm nay.' | tr }}</h2>
+          <p class="home-final-banner__desc" data-i18n-phrase="{{ 'Chọn chế độ đánh giá phù hợp, trình bày lập luận kỹ thuật của bạn và nhận phản hồi minh bạch dựa trên rubric.' }}">
+            {{ 'Chọn chế độ đánh giá phù hợp, trình bày lập luận kỹ thuật của bạn và nhận phản hồi minh bạch dựa trên rubric.' | tr }}
           </p>
         </div>
         <div class="home-final-banner__actions">
           {% if account_authenticated %}
           <a class="home-banner-btn home-banner-btn--light" href="/interview">
-            <span>Bắt đầu phỏng vấn</span>
+            <span data-i18n-phrase="{{ 'Bắt đầu phỏng vấn' }}">{{ 'Bắt đầu phỏng vấn' | tr }}</span>
             <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
           </a>
           <a class="home-banner-btn home-banner-btn--outline" href="/history">
             <span class="material-symbols-outlined" aria-hidden="true">history</span>
-            <span>Lịch sử phiên</span>
+            <span data-i18n-phrase="{{ 'Lịch sử phiên' }}">{{ 'Lịch sử phiên' | tr }}</span>
           </a>
           {% else %}
           <a class="home-banner-btn home-banner-btn--light" href="/question-bank">
-            <span>Xem kho câu hỏi</span>
+            <span data-i18n-phrase="{{ 'Xem kho câu hỏi' }}">{{ 'Xem kho câu hỏi' | tr }}</span>
             <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
           </a>
           <a class="home-banner-btn home-banner-btn--outline" href="/auth/login?next=%2Fsetup">
             <span class="material-symbols-outlined" aria-hidden="true">login</span>
-            <span>Đăng nhập để luyện</span>
+            <span data-i18n-phrase="{{ 'Đăng nhập để luyện' }}">{{ 'Đăng nhập để luyện' | tr }}</span>
           </a>
           {% endif %}
         </div>

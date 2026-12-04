@@ -1,24 +1,26 @@
 {% extends "base.html" %}
 {% set nav_active = "interview" %}
 
-{% block title %}Phòng phỏng vấn ảo — Thiết lập phiên — interviewUS{% endblock %}
+{% block title %}{{ 'Phòng phỏng vấn ảo — Thiết lập phiên — interviewUS' | tr }}{% endblock %}
 {% block extra_head %}
-  <link rel="stylesheet" href="/static/css/interview_hub.css?v=20261202-topnav">
+  <link rel="stylesheet" href="/static/css/interview_hub.css?v=20261204-setup">
 {% endblock %}
 
 {% block content %}
 <div class="hub-stage" data-interview-hub>
   <div class="hub-content">
-    <!-- Compact Hero Header -->
-    <section class="hub-hero app-page-header" aria-labelledby="setup-heading">
-      <div class="hub-hero__copy app-page-header__copy">
+    <!-- Hero Header -->
+    <section class="setup-hero app-page-header" aria-labelledby="setup-heading">
+      <div class="setup-hero__copy app-page-header__copy">
+        <span class="setup-eyebrow" data-i18n="setup.eyebrow">{{ t('setup.eyebrow') }}</span>
         {% if is_diagnostic %}
-          <h1 id="setup-heading" class="hub-hero__title">Kiểm tra năng lực đầu vào (4 câu)</h1>
-          <p class="hub-hero__subtitle">
-            4 câu Python Backend để cập nhật hồ sơ năng lực.
+          <h1 id="setup-heading" class="hub-hero__title" data-i18n-phrase="{{ 'Kiểm tra năng lực đầu vào (4 câu)' }}">{{ 'Kiểm tra năng lực đầu vào (4 câu)' | tr }}</h1>
+          <p class="hub-hero__subtitle" data-i18n-phrase="{{ '4 câu Python Backend để cập nhật hồ sơ năng lực.' }}">
+            {{ '4 câu Python Backend để cập nhật hồ sơ năng lực.' | tr }}
           </p>
         {% else %}
-          <h1 id="setup-heading" class="hub-hero__title">Phòng phỏng vấn ảo</h1>
+          <h1 id="setup-heading" class="hub-hero__title" data-i18n="setup.title">{{ t('setup.title') }}</h1>
+          <p class="hub-hero__subtitle" data-i18n="setup.subtitle">{{ t('setup.subtitle') }}</p>
         {% endif %}
       </div>
     </section>
@@ -28,174 +30,231 @@
     <form method="post" action="/setup" class="hub-form" novalidate id="setup-form">
       <input type="hidden" name="evaluation_timing" id="evaluation-timing-input" value="after_session">
 
-      <!-- Mode Selection Cards -->
-      <section class="hub-section" aria-labelledby="step-mode-heading">
-        <div class="hub-section__header">
-          <h2 id="step-mode-heading" class="hub-section__heading">Chọn chế độ</h2>
-        </div>
-
-        <div class="hub-mode-grid" id="mode-selector-group" role="group" aria-label="Chế độ đánh giá phiên phỏng vấn">
-          <button type="button"
-                  class="hub-mode-card hub-mode-card--active"
-                  id="mode-card-realistic"
-                  data-mode-card="after_session"
-                  aria-pressed="true">
-            <span class="hub-mode-card__bar" aria-hidden="true"></span>
-            <div class="hub-mode-card__top">
-              <div class="hub-mode-card__lead">
-                <span class="hub-mode-card__icon" aria-hidden="true">
-                  <span class="material-symbols-outlined">shield</span>
-                </span>
-                <div>
-                  <h3 class="hub-mode-card__title">Mô phỏng thực tế</h3>
-                  <p class="hub-mode-card__desc"><span>Chấm cuối phiên</span><span>Không có gợi ý</span></p>
+      <div class="setup-grid">
+        <!-- Left Column: Steps 1, 2, 3 + Fixed Structure -->
+        <div class="setup-main">
+          <!-- Step 1: Track & Language -->
+          <section class="setup-step" aria-labelledby="step-track-heading">
+            <h2 id="step-track-heading" class="setup-step__heading" data-i18n="setup.step1">{{ t('setup.step1') }}</h2>
+            <div class="setup-option-grid">
+              <div class="setup-option-card setup-option-card--active">
+                <div class="setup-option-card__top">
+                  <strong class="setup-option-card__title" data-i18n="setup.track_python_title">{{ t('setup.track_python_title') }}</strong>
+                  <span class="setup-radio-dot setup-radio-dot--checked" aria-hidden="true"></span>
+                </div>
+                <p class="setup-option-card__desc" data-i18n="setup.track_python_desc">{{ t('setup.track_python_desc') }}</p>
+                <div class="setup-option-card__select">
+                  <label class="sr-only" for="role-select" data-i18n-phrase="{{ 'Vị trí phỏng vấn' }}">{{ 'Vị trí phỏng vấn' | tr }}</label>
+                  <select
+                    id="role-select"
+                    name="role"
+                    class="hub-select setup-select-compact"
+                    {% if field_errors and field_errors.get("role") %}aria-invalid="true" aria-describedby="role-error"{% endif %}
+                  >
+                    <option value="backend_developer" {% if selected_role == "backend_developer" %}selected{% endif %}>
+                      Backend Developer
+                    </option>
+                  </select>
+                  {% if field_errors and field_errors.get("role") %}
+                    <p id="role-error" class="form-error"><span data-i18n-error-phrase="{{ field_errors.get("role") }}">{{ ui_error(field_errors.get("role")) }}</span></p>
+                  {% endif %}
                 </div>
               </div>
-              <div class="hub-mode-card__top-right">
-                <span class="hub-mode-radio" aria-hidden="true">
-                  <span class="material-symbols-outlined">check</span>
-                </span>
+
+              <div class="setup-option-card setup-option-card--field">
+                <div class="setup-option-card__top">
+                  <label class="setup-option-card__title" for="language-select" data-i18n-phrase="{{ 'Ngôn ngữ đề & phản hồi' }}">{{ 'Ngôn ngữ đề & phản hồi' | tr }}</label>
+                  <span class="material-symbols-outlined setup-option-card__icon" aria-hidden="true">translate</span>
+                </div>
+                <select id="language-select" name="language" class="hub-select setup-select-compact">
+                  <option value="vi" {% if selected_language == "vi" %}selected{% endif %} data-i18n-phrase="{{ 'Tiếng Việt (kèm thuật ngữ chuẩn)' }}">
+                    {{ 'Tiếng Việt (kèm thuật ngữ chuẩn)' | tr }}
+                  </option>
+                  <option value="en" {% if selected_language == "en" %}selected{% endif %} data-i18n="language.en">{{ t('language.en') }}</option>
+                </select>
+                <p class="setup-option-card__desc" data-i18n="setup.language_note">{{ t('setup.language_note') }}</p>
               </div>
             </div>
-          </button>
+          </section>
 
-          <button type="button"
-                  class="hub-mode-card"
-                  id="mode-card-guided"
-                  data-mode-card="per_question"
-                  aria-pressed="false">
-            <span class="hub-mode-card__bar" aria-hidden="true"></span>
-            <div class="hub-mode-card__top">
-              <div class="hub-mode-card__lead">
-                <span class="hub-mode-card__icon" aria-hidden="true">
-                  <span class="material-symbols-outlined">fact_check</span>
-                </span>
-                <div>
-                  <h3 class="hub-mode-card__title">Luyện có hướng dẫn</h3>
-                  <p class="hub-mode-card__desc"><span>Phản hồi từng câu</span><span>Có gợi ý</span></p>
+          <!-- Step 2: Target Level -->
+          <section class="setup-step" aria-labelledby="step-level-heading">
+            <h2 id="step-level-heading" class="setup-step__heading" data-i18n="setup.step2">{{ t('setup.step2') }}</h2>
+            <div class="setup-option-grid">
+              <div class="setup-option-card setup-option-card--active">
+                <div class="setup-option-card__top">
+                  <strong class="setup-option-card__title" data-i18n="setup.level_intern_title">{{ t('setup.level_intern_title') }}</strong>
+                  <span class="setup-radio-dot setup-radio-dot--checked" aria-hidden="true"></span>
+                </div>
+                <p class="setup-option-card__desc" data-i18n="setup.level_intern_desc">{{ t('setup.level_intern_desc') }}</p>
+                <div class="setup-option-card__select">
+                  <label class="sr-only" for="level-select" data-i18n-phrase="{{ 'Cấp độ ứng tuyển' }}">{{ 'Cấp độ ứng tuyển' | tr }}</label>
+                  <select
+                    id="level-select"
+                    name="level"
+                    class="hub-select setup-select-compact"
+                    {% if field_errors and field_errors.get("level") %}aria-invalid="true" aria-describedby="level-error"{% endif %}
+                  >
+                    <option value="intern_fresher" {% if selected_level == "intern_fresher" %}selected{% endif %}>
+                      Intern / Fresher
+                    </option>
+                  </select>
+                  {% if field_errors and field_errors.get("level") %}
+                    <p id="level-error" class="form-error"><span data-i18n-error-phrase="{{ field_errors.get("level") }}">{{ ui_error(field_errors.get("level")) }}</span></p>
+                  {% endif %}
                 </div>
               </div>
-              <div class="hub-mode-card__top-right">
-                <span class="hub-mode-radio" aria-hidden="true">
-                  <span class="material-symbols-outlined">check</span>
-                </span>
+
+              <div class="setup-option-card setup-option-card--disabled" aria-disabled="true">
+                <div class="setup-option-card__top">
+                  <strong class="setup-option-card__title" data-i18n="setup.level_soon_title">{{ t('setup.level_soon_title') }}</strong>
+                  <span class="setup-radio-dot" aria-hidden="true"></span>
+                </div>
+                <p class="setup-option-card__desc" data-i18n="setup.level_soon_desc">{{ t('setup.level_soon_desc') }}</p>
               </div>
             </div>
-          </button>
-        </div>
-        <noscript>
-          <p class="form-hint">Khi tắt JavaScript, biểu mẫu mặc định tạo phiên với chế độ đánh giá cuối phiên (4 câu).</p>
-        </noscript>
-      </section>
+          </section>
 
-      <!-- Unified Session Scope & Goal Launchpad Panel -->
-      <section class="hub-panel hub-launchpad" aria-labelledby="launchpad-config-heading">
-        <div class="hub-panel__header">
-          <div>
-            <h2 id="launchpad-config-heading" class="hub-section__heading">Thông tin phiên</h2>
-          </div>
-          <div class="hub-panel__meta-actions">
-            <span class="hub-duration-chip">
-              <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
-              <span>4 câu · 25–35 phút ước tính</span>
-            </span>
-          </div>
-        </div>
+          <!-- Step 3: Interview Mode (Preserved exact mode cards & controls) -->
+          <section class="setup-step" aria-labelledby="step-mode-heading">
+            <h2 id="step-mode-heading" class="setup-step__heading" data-i18n="setup.step3">{{ t('setup.step3') }}</h2>
 
-        <div class="hub-launchpad__grid">
-          <!-- Scope & 4 Question Groups -->
-          <div class="hub-scope-box">
-            <div class="hub-scope-box__head">
-              <span class="hub-field-label">
-                <span class="material-symbols-outlined" aria-hidden="true">layers</span>
-                <span>Nội dung phiên</span>
-              </span>
-            </div>
-            <div class="hub-blueprint-tags" aria-label="Các nhóm câu hỏi trong phiên">
-              <span class="hub-blueprint-tag">Kiến thức lập trình</span>
-              <span class="hub-blueprint-tag">Tình huống kỹ thuật</span>
-              <span class="hub-blueprint-tag">Giải thích thuật toán</span>
-              <span class="hub-blueprint-tag">Đánh giá mã nguồn</span>
-            </div>
-          </div>
+            <div class="hub-mode-grid" id="mode-selector-group" role="group" aria-label="{{ 'Chế độ đánh giá phiên phỏng vấn' | tr }}" data-i18n-aria-label-phrase="{{ 'Chế độ đánh giá phiên phỏng vấn' }}">
+              <button type="button"
+                      class="hub-mode-card hub-mode-card--active"
+                      id="mode-card-realistic"
+                      data-mode-card="after_session"
+                      aria-pressed="true">
+                <span class="hub-mode-card__bar" aria-hidden="true"></span>
+                <div class="hub-mode-card__top">
+                  <div class="hub-mode-card__lead">
+                    <span class="hub-mode-card__icon" aria-hidden="true">
+                      <span class="material-symbols-outlined">shield</span>
+                    </span>
+                    <div>
+                      <h3 class="hub-mode-card__title" data-i18n-phrase="{{ 'Mô phỏng thực tế' }}">{{ 'Mô phỏng thực tế' | tr }}</h3>
+                      <p class="hub-mode-card__desc"><span data-i18n-phrase="{{ 'Chấm cuối phiên' }}">{{ 'Chấm cuối phiên' | tr }}</span><span data-i18n-phrase="{{ 'Không có gợi ý' }}">{{ 'Không có gợi ý' | tr }}</span></p>
+                    </div>
+                  </div>
+                  <div class="hub-mode-card__top-right">
+                    <span class="hub-mode-radio" aria-hidden="true">
+                      <span class="material-symbols-outlined">check</span>
+                    </span>
+                  </div>
+                </div>
+                <p class="hub-mode-card__note" data-i18n="setup.mode_realistic_desc">{{ t('setup.mode_realistic_desc') }}</p>
+              </button>
 
-          <!-- Inline Role / Level / Language Selects -->
-          <div class="hub-config-inline">
-            <div class="hub-inline-field">
-              <label class="hub-field-label" for="role-select">
-                <span class="material-symbols-outlined" aria-hidden="true">work</span>
-                <span>Vị trí phỏng vấn</span>
-              </label>
-              <select
-                id="role-select"
-                name="role"
-                class="hub-select"
-                {% if field_errors and field_errors.get("role") %}aria-invalid="true" aria-describedby="role-error"{% endif %}
-              >
-                <option value="backend_developer" {% if selected_role == "backend_developer" %}selected{% endif %}>
-                  Backend Developer
-                </option>
-              </select>
-              {% if field_errors and field_errors.get("role") %}
-                <p id="role-error" class="form-error">{{ field_errors.get("role") }}</p>
-              {% endif %}
+              <button type="button"
+                      class="hub-mode-card"
+                      id="mode-card-guided"
+                      data-mode-card="per_question"
+                      aria-pressed="false">
+                <span class="hub-mode-card__bar" aria-hidden="true"></span>
+                <div class="hub-mode-card__top">
+                  <div class="hub-mode-card__lead">
+                    <span class="hub-mode-card__icon" aria-hidden="true">
+                      <span class="material-symbols-outlined">fact_check</span>
+                    </span>
+                    <div>
+                      <h3 class="hub-mode-card__title" data-i18n-phrase="{{ 'Luyện có hướng dẫn' }}">{{ 'Luyện có hướng dẫn' | tr }}</h3>
+                      <p class="hub-mode-card__desc"><span data-i18n-phrase="{{ 'Phản hồi từng câu' }}">{{ 'Phản hồi từng câu' | tr }}</span><span data-i18n-phrase="{{ 'Có gợi ý' }}">{{ 'Có gợi ý' | tr }}</span></p>
+                    </div>
+                  </div>
+                  <div class="hub-mode-card__top-right">
+                    <span class="hub-mode-radio" aria-hidden="true">
+                      <span class="material-symbols-outlined">check</span>
+                    </span>
+                  </div>
+                </div>
+                <p class="hub-mode-card__note" data-i18n="setup.mode_guided_desc">{{ t('setup.mode_guided_desc') }}</p>
+              </button>
             </div>
+            <noscript>
+              <p class="form-hint">Khi tắt JavaScript, biểu mẫu mặc định tạo phiên với chế độ đánh giá cuối phiên (4 câu).</p>
+            </noscript>
+          </section>
 
-            <div class="hub-inline-field">
-              <label class="hub-field-label" for="level-select">
-                <span class="material-symbols-outlined" aria-hidden="true">military_tech</span>
-                <span>Cấp độ ứng tuyển</span>
-              </label>
-              <select
-                id="level-select"
-                name="level"
-                class="hub-select"
-                {% if field_errors and field_errors.get("level") %}aria-invalid="true" aria-describedby="level-error"{% endif %}
-              >
-                <option value="intern_fresher" {% if selected_level == "intern_fresher" %}selected{% endif %}>
-                  Intern / Fresher
-                </option>
-              </select>
-              {% if field_errors and field_errors.get("level") %}
-                <p id="level-error" class="form-error">{{ field_errors.get("level") }}</p>
-              {% endif %}
+          <!-- Fixed 4-Question Structure Box -->
+          <section class="setup-structure-card" aria-labelledby="setup-structure-heading">
+            <h2 id="setup-structure-heading" class="setup-structure-card__title" data-i18n="setup.structure_title">{{ t('setup.structure_title') }}</h2>
+            <p class="setup-structure-card__desc" data-i18n="setup.structure_desc">{{ t('setup.structure_desc') }}</p>
+            <div class="setup-cat-pills" aria-label="{{ 'Các nhóm câu hỏi trong phiên' | tr }}" data-i18n-aria-label-phrase="{{ 'Các nhóm câu hỏi trong phiên' }}">
+              <span class="setup-cat-pill setup-cat-pill--1" data-i18n="setup.cat1">{{ t('setup.cat1') }}</span>
+              <span class="setup-cat-pill setup-cat-pill--2" data-i18n="setup.cat2">{{ t('setup.cat2') }}</span>
+              <span class="setup-cat-pill setup-cat-pill--3" data-i18n="setup.cat3">{{ t('setup.cat3') }}</span>
+              <span class="setup-cat-pill setup-cat-pill--4" data-i18n="setup.cat4">{{ t('setup.cat4') }}</span>
             </div>
-
-            <div class="hub-inline-field">
-              <label class="hub-field-label" for="language-select">
-                <span class="material-symbols-outlined" aria-hidden="true">translate</span>
-                <span>Ngôn ngữ đề &amp; phản hồi</span>
-              </label>
-              <select id="language-select" name="language" class="hub-select">
-                <option value="vi" {% if selected_language == "vi" %}selected{% endif %}>
-                  Tiếng Việt (kèm thuật ngữ chuẩn)
-                </option>
-              </select>
-            </div>
-          </div>
+          </section>
         </div>
 
-        <div id="setup-api-error" class="alert alert--error" role="alert" tabindex="-1" hidden></div>
+        <!-- Right Column: Sticky Summary & Primary Submit -->
+        <aside class="setup-summary-card" aria-labelledby="setup-summary-heading">
+          <h2 id="setup-summary-heading" class="setup-summary-card__title" data-i18n="setup.summary_title">{{ t('setup.summary_title') }}</h2>
 
-        <div class="hub-launchpad__footer">
-          <div class="hub-launchpad__footer-left">
-            <a class="btn btn--secondary" href="/interview">
-              <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-              <span>Quay lại</span>
-            </a>
-            <span class="sr-only" id="selected-mode-hint" aria-live="polite">Đang chọn: Mô phỏng thực tế</span>
+          <dl class="setup-summary-rows">
+            <div class="setup-summary-row">
+              <dt data-i18n="setup.summary_track">{{ t('setup.summary_track') }}</dt>
+              <dd data-i18n="setup.track_python_title">{{ t('setup.track_python_title') }}</dd>
+            </div>
+            <div class="setup-summary-row">
+              <dt data-i18n="setup.summary_level">{{ t('setup.summary_level') }}</dt>
+              <dd>Intern / Fresher</dd>
+            </div>
+            <div class="setup-summary-row">
+              <dt data-i18n="setup.summary_mode">{{ t('setup.summary_mode') }}</dt>
+              <dd id="summary-mode-value" data-i18n-phrase="{{ 'Mô phỏng thực tế' }}">{{ 'Mô phỏng thực tế' | tr }}</dd>
+            </div>
+            <div class="setup-summary-row">
+              <dt data-i18n="setup.summary_count">{{ t('setup.summary_count') }}</dt>
+              <dd data-i18n="setup.summary_count_val">{{ t('setup.summary_count_val') }}</dd>
+            </div>
+            <div class="setup-summary-row">
+              <dt data-i18n="setup.summary_duration">{{ t('setup.summary_duration') }}</dt>
+              <dd data-i18n="setup.summary_duration_val">{{ t('setup.summary_duration_val') }}</dd>
+            </div>
+            <div class="setup-summary-row">
+              <dt data-i18n="setup.summary_lang">{{ t('setup.summary_lang') }}</dt>
+              <dd id="summary-lang-value" data-i18n="{{ 'setup.summary_lang_en' if selected_language == 'en' else 'setup.summary_lang_vi' }}">
+                {{ t('setup.summary_lang_en' if selected_language == 'en' else 'setup.summary_lang_vi') }}
+              </dd>
+            </div>
+          </dl>
+
+          <p class="setup-summary-note" data-i18n="setup.summary_note">{{ t('setup.summary_note') }}</p>
+
+          <div class="setup-summary-privacy">
+            <p data-i18n="setup.summary_privacy">{{ t('setup.summary_privacy') }}</p>
           </div>
-          <button type="submit" id="start-session-btn" class="btn btn--primary hub-cta">
-            <span data-cta-label>Xác nhận bắt đầu phỏng vấn</span>
+
+          <div id="setup-api-error" class="alert alert--error" role="alert" tabindex="-1" hidden></div>
+          <span class="sr-only" id="selected-mode-hint" aria-live="polite" data-i18n-phrase="{{ 'Đang chọn: Mô phỏng thực tế' }}">{{ 'Đang chọn: Mô phỏng thực tế' | tr }}</span>
+
+          <button type="submit" id="start-session-btn" class="btn btn--primary hub-cta setup-summary-cta">
             <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+            <span data-cta-label data-i18n="setup.cta_start">{{ t('setup.cta_start') }}</span>
           </button>
-        </div>
-      </section>
+
+          <div class="setup-summary-footer">
+            <div class="setup-summary-quick">
+              <span data-i18n="setup.quick_hint">{{ t('setup.quick_hint') }}</span>
+              <a href="/question-bank">
+                <span data-i18n="setup.quick_link">{{ t('setup.quick_link') }}</span>
+                <span aria-hidden="true">→</span>
+              </a>
+            </div>
+            <a class="setup-summary-back" href="/interview">
+              <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+              <span data-i18n-phrase="{{ 'Quay lại' }}">{{ 'Quay lại' | tr }}</span>
+            </a>
+          </div>
+        </aside>
+      </div>
     </form>
   </div>
 </div>
 {% endblock %}
 
 {% block extra_scripts %}
-  <script src="/static/js/interview_hub.js?v=20261128-ux2" defer></script>
+  <script src="/static/js/interview_hub.js?v=20261204-setup" defer></script>
 {% endblock %}

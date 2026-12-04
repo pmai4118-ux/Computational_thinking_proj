@@ -1,0 +1,129 @@
+"""Tests for VI/EN system-only i18n and redesigned Question Bank & Notifications pages."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import re
+
+from fastapi.testclient import TestClient
+
+from source.config import ProviderMode, Settings
+from source.main import create_app
+
+
+def _make_client(tmp_path: Path) -> TestClient:
+    settings = Settings(
+        provider=ProviderMode.FIXTURE,
+        database_path=tmp_path / "i18n_ui.sqlite3",
+        gemini_timeout_seconds=5.0,
+    )
+    app = create_app(settings=settings, auto_seed=True)
+    return TestClient(app)
+
+
+def test_question_bank_valid_difficulty_options_and_system_only_i18n(tmp_path: Path) -> None:
+    with _make_client(tmp_path) as client:
+        vi_resp = client.get("/question-bank")
+        assert vi_resp.status_code == 200
+        assert '<html lang="vi">' in vi_resp.text
+        assert '</option value=' not in vi_resp.text
+        assert re.search(r'<option\b[^>]*value="foundational"[^>]*>Nền tảng</option>', vi_resp.text)
+        assert "Kho câu hỏi kỹ thuật" in vi_resp.text
+        assert "Kiểm tra dấu ngoặc bằng ngăn xếp" in vi_resp.text
+
+        en_resp = client.get("/question-bank?lang=en")
+        assert en_resp.status_code == 200
+        assert '<html lang="en">' in en_resp.text
+        assert en_resp.cookies.get("interviewus.lang") == "en"
+        assert "Technical Question Bank" in en_resp.text
+        assert re.search(r'<option\b[^>]*value="foundational"[^>]*>Foundational</option>', en_resp.text)
+        assert "View question" in en_resp.text
+        # The display follows the system locale; immutable source data remains in
+        # the raw API, while eight legacy questions use display adaptations.
+        assert "Validate brackets using a stack" in en_resp.text
+        assert 'data-language="en"' in en_resp.text
+        assert en_resp.text.count('class="qb-card"') == 48
+
+
+def test_notifications_page_renders_in_vi_and_en_with_search_clear(tmp_path: Path) -> None:
+    with _make_client(tmp_path) as client:
+        password = "Test-User!2026-Strong"
+        reg = client.post(
+            "/auth/register",
+            headers={"Origin": "http://testserver"},
+            data={
+                "display_name": "Tester",
+                "email": "tester@example.test",
+                "password": password,
+                "password_confirm": password,
+                "next": "/notifications",
+            },
+            follow_redirects=False,
+        )
+        assert reg.status_code in (200, 303)
+
+        vi_notif = client.get("/notifications")
+        assert vi_notif.status_code == 200
+        assert '<html lang="vi">' in vi_notif.text
+        assert "Thông báo" in vi_notif.text
+        assert "Hoàn thiện hồ sơ cá nhân" in vi_notif.text
+
+        client.cookies.set("interviewus.lang", "en")
+        en_notif_all = client.get("/notifications")
+        assert en_notif_all.status_code == 200
+        assert '<html lang="en">' in en_notif_all.text
+        assert "Complete your profile" in en_notif_all.text
+        assert "Add your education and target role to personalize practice content." in en_notif_all.text
+
+        en_notif = client.get("/notifications?q=account")
+        assert en_notif.status_code == 200
+        assert '<html lang="en">' in en_notif.text
+        assert "Notifications" in en_notif.text
+        assert 'class="notifications-search__clear"' in en_notif.text
+        assert "Clear filters" in en_notif.text
+
+        en_home = client.get("/")
+        assert en_home.status_code == 200
+        assert '<html lang="en">' in en_home.text
+        assert "Practice one question," in en_home.text
+        assert "Complete technical practice ecosystem" in en_home.text
+
+        en_account = client.get("/auth/account")
+        assert en_account.status_code == 200
+        assert "Personal profile" in en_account.text
+        assert "Save profile &amp; goal" in en_account.text or "Save profile & goal" in en_account.text
+
+        en_interview = client.get("/interview")
+        assert en_interview.status_code == 200
+        assert "Adaptive interviews for your strengths" in en_interview.text
+        assert "Start adaptive practice" in en_interview.text
+        assert "Mock Interview 1" in en_interview.text
+
+        en_jd = client.get("/jd")
+        assert en_jd.status_code == 200
+        assert "Job Description (JD) Analysis" in en_jd.text
+        assert "Paste JD content to match" in en_jd.text
+        assert "Recent JD analyses" in en_jd.text
+
+        en_dash = client.get("/dashboard")
+        assert en_dash.status_code == 200
+        assert "Practice Overview" in en_dash.text
+        assert "Practice activity heatmap" in en_dash.text
+
+        en_lp = client.get("/learning-path")
+        assert en_lp.status_code == 200
+        assert "Personalized Roadmap" in en_lp.text
+        assert "Today&#39;s tasks" in en_lp.text or "Today's tasks" in en_lp.text
+
+        en_replays = client.get("/replays")
+        assert en_replays.status_code == 200
+        assert "Decision Branching Lab From Your Answers" in en_replays.text
+
+        en_profile = client.get("/profile")
+        assert en_profile.status_code == 200
+        assert "Competency Profile Across Sessions" in en_profile.text
+
+        en_setup = client.get("/setup")
+        assert en_setup.status_code == 200
+        assert "Mock Interview Room" in en_setup.text
+        assert "Start interview session" in en_setup.text

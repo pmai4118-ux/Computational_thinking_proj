@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import json
 from pathlib import Path
 from secrets import token_urlsafe
 from urllib.parse import parse_qs
@@ -10,7 +11,7 @@ from urllib.parse import parse_qs
 from fastapi import APIRouter, Query, Request, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
-from jinja2 import Environment, FileSystemLoader, select_autoescape
+from jinja2 import Environment, FileSystemLoader, select_autoescape, pass_context
 from pydantic import ValidationError
 
 from source.Control.competency_profile_controller import CompetencyProfileController
@@ -40,6 +41,8 @@ from source.Control.saved_evaluation_controller import SavedEvaluationController
 from source.Model.evaluation import AnswerRevisionRef
 from source.Model.ids import AnswerId
 from source.Model.ids import SessionId
+from source.view.i18n import get_current_lang, t, tr, ui_catalogs, ui_error
+from source.service.content_localization_service import present, bank as localized_bank
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 MAX_SETUP_FORM_BODY_BYTES = 8 * 1024
@@ -55,12 +58,16 @@ def _format_session_display(
     created_at: datetime | None,
     index: int | None = None,
 ) -> dict[str, str]:
-    """Build learner-friendly Vietnamese labels while keeping technical IDs secondary."""
+    """Build learner-friendly labels while keeping technical IDs secondary."""
+    is_en = get_current_lang() == "en"
     is_practice = (
         str(session_dto.session_id).startswith("session.practice.")
         or session_dto.progress.total_questions == 1
     )
-    kind_label = "Lượt luyện bổ trợ" if is_practice else "Phiên luyện phỏng vấn"
+    if is_en:
+        kind_label = "Targeted practice" if is_practice else "Mock interview session"
+    else:
+        kind_label = "Lượt luyện bổ trợ" if is_practice else "Phiên luyện phỏng vấn"
     ordinal = f" #{index}" if index is not None else ""
     created_label = ""
     if created_at is not None:
@@ -72,7 +79,8 @@ def _format_session_display(
         created_label = aware.astimezone(VIETNAM_TZ).strftime("%d/%m/%Y %H:%M")
         title = f"{kind_label}{ordinal} · {created_label}"
     else:
-        title = f"{kind_label}{ordinal} ({session_dto.progress.total_questions} câu)"
+        unit = "questions" if is_en else "câu"
+        title = f"{kind_label}{ordinal} ({session_dto.progress.total_questions} {unit})"
     return {
         "title": title,
         "kind_label": kind_label,
@@ -101,10 +109,21 @@ def _build_session_labels(
 
 
 def create_template_environment() -> Environment:
-    return Environment(
+    env = Environment(
         loader=FileSystemLoader(str(TEMPLATES_DIR)),
         autoescape=select_autoescape(["html", "xml"]),
     )
+    env.globals["t"] = t
+    env.globals["tr"] = tr
+    # A locale-dependent filter must not be constant-folded into cached templates.
+    @pass_context
+    def translate_for_request(context, text):
+        return tr(text)
+    env.filters["tr"] = translate_for_request
+    env.globals["current_lang"] = get_current_lang
+    env.globals["ui_catalogs"] = ui_catalogs
+    env.globals["ui_error"] = ui_error
+    return env
 
 
 def _first_form_value(parsed: dict[str, list[str]], key: str, default: str) -> str:
@@ -119,7 +138,7 @@ def _setup_payload_too_large(controller: InterviewController) -> HTMLResponse:
         demo_mode_label=controller.demo_mode_label,
         selected_role="backend_developer",
         selected_level="intern_fresher",
-        selected_language="vi",
+        selected_language=get_current_lang(),
         field_errors={},
         error_message="Yêu cầu thiết lập quá lớn hoặc có quá nhiều trường.",
         recovery_action="Vui lòng tải lại trang và chỉ gửi các lựa chọn trên biểu mẫu.",
@@ -196,6 +215,9 @@ def build_pages_router(
             self._name = name
 
         def render(self, **context: object) -> str:
+            for key in ("session", "sessions", "report", "rows", "summary", "history", "grouped_entries", "dashboard"):
+                if key in context:
+                    context[key] = present(context[key], get_current_lang())
             return self._env.get_template(self._name).render(**context)
 
     welcome_template = _LiveTemplate(env, "welcome.html")
@@ -259,6 +281,7 @@ def build_pages_router(
             if question_controller is not None
             else {"total": 0, "questions": [], "categories": []}
         )
+        questions_data = localized_bank(questions_data, get_current_lang())
         return HTMLResponse(
             question_bank_template.render(
                 demo_mode_label=controller.demo_mode_label,
@@ -280,7 +303,7 @@ def build_pages_router(
         html = dashboard_template.render(
             demo_mode_label=controller.demo_mode_label,
             dashboard=dashboard_dto,
-            initial_dashboard_json=_safe_inline_json(dashboard_dto.model_dump_json()),
+            initial_dashboard_json=_safe_inline_json(json.dumps(present(dashboard_dto.model_dump(mode="json"), get_current_lang()), ensure_ascii=False)),
         )
         response = HTMLResponse(content=html)
         response.headers["Cache-Control"] = "no-store"
@@ -288,8 +311,17 @@ def build_pages_router(
 
     @router.get("/interview", response_class=HTMLResponse)
     def interview_intro_page(request: Request) -> HTMLResponse:
+        owner_token = request.cookies.get(OWNER_COOKIE_NAME)
+        adaptive_counts = {"strength": 0, "practice": 0}
+        if profile_controller is not None:
+            profile_dto = profile_controller.read(owner_token)
+            adaptive_counts = {
+                "strength": sum(1 for e in profile_dto.entries if e.state.value == "observed_strength"),
+                "practice": sum(1 for e in profile_dto.entries if e.state.value == "needs_practice"),
+            }
         return HTMLResponse(interview_intro_template.render(
             demo_mode_label=controller.demo_mode_label,
+            adaptive_counts=adaptive_counts,
             **history_context(request, recent_only=True),
         ))
 
@@ -347,7 +379,7 @@ def build_pages_router(
             demo_mode_label=controller.demo_mode_label,
             selected_role="backend_developer",
             selected_level="intern_fresher",
-            selected_language="vi",
+            selected_language=get_current_lang(),
             field_errors={},
             is_diagnostic=(mode == "diagnostic"),
         )
@@ -819,7 +851,10 @@ def build_pages_router(
     def replays_index_page(request: Request) -> HTMLResponse:
         owner_token = request.cookies.get(OWNER_COOKIE_NAME)
         hub = (
-            decision_replay_controller.get_hub(owner_token=owner_token)
+            decision_replay_controller.get_hub(
+                owner_token=owner_token,
+                language=get_current_lang(),
+            )
             if decision_replay_controller is not None
             else None
         )
@@ -847,7 +882,10 @@ def build_pages_router(
                 async_generate=True,
             )
         except ApiControllerError as error:
-            hub = decision_replay_controller.get_hub(owner_token=token)
+            hub = decision_replay_controller.get_hub(
+                owner_token=token,
+                language=get_current_lang(),
+            )
             html = replay_template.render(
                 demo_mode_label=controller.demo_mode_label,
                 eligible_answers=hub.eligible_answers,
@@ -874,7 +912,10 @@ def build_pages_router(
         try:
             active_run = decision_replay_controller.get_run(run_id, owner_token=owner_token)
         except ApiControllerError as error:
-            hub = decision_replay_controller.get_hub(owner_token=owner_token)
+            hub = decision_replay_controller.get_hub(
+                owner_token=owner_token,
+                language=get_current_lang(),
+            )
             html = replay_template.render(
                 demo_mode_label=controller.demo_mode_label,
                 eligible_answers=hub.eligible_answers,
@@ -917,7 +958,10 @@ def build_pages_router(
                 async_generate=True,
             )
         except ApiControllerError as error:
-            hub = decision_replay_controller.get_hub(owner_token=owner_token)
+            hub = decision_replay_controller.get_hub(
+                owner_token=owner_token,
+                language=get_current_lang(),
+            )
             html = replay_template.render(
                 demo_mode_label=controller.demo_mode_label,
                 eligible_answers=hub.eligible_answers,

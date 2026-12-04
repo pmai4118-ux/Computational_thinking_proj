@@ -69,10 +69,14 @@ def test_dashboard_empty_state_top_navigation_and_three_card_layout(tmp_path: Pa
         assert 'href="/dashboard" aria-current="page"' in page.text
         assert "Tổng câu hỏi đã giải" in page.text
         assert "Điểm rubric trung bình" in page.text
-        assert "Chuỗi ngày liên tục" in page.text
-        # Card 4 (Gamification XP) must be removed
+        assert "Chuỗi hiện tại" in page.text
+        assert "Điểm kinh nghiệm" in page.text
         assert "Gamification" not in page.text
-        assert "420" not in page.text
+        # Public translation catalogs contain arbitrary key hashes; inspect the
+        # visible page rather than matching digits inside its JSON bootstrap.
+        import re
+        visible_html = re.sub(r"<script\b[^>]*>.*?</script>", "", page.text, flags=re.S)
+        assert "420" not in visible_html
         assert page.text.count("dash-kpi-card\"") == 3
 
         # Dashboard JSON API empty state
@@ -98,6 +102,11 @@ def test_dashboard_updates_in_real_time_across_session_lifecycle_and_isolates_ow
     app, _ = _make_app(tmp_path)
 
     with TestClient(app) as owner, TestClient(app) as stranger:
+        for account, email in ((owner, "owner@example.test"), (stranger, "stranger@example.test")):
+            account.post("/auth/register", headers={"Origin": "http://testserver"}, data={
+                "display_name": "Dashboard", "email": email,
+                "password": "Local-Fixture-Only-2026!", "password_confirm": "Local-Fixture-Only-2026!",
+            })
         # 1. Start a session and answer the first question (with a code block)
         created = owner.post(
             "/api/sessions",
@@ -132,6 +141,7 @@ def test_dashboard_updates_in_real_time_across_session_lifecycle_and_isolates_ow
         assert live["recent_sessions"][0]["state"] == "in_progress"
         assert live["kpis"]["answered_questions_total"] == 1
         assert live["kpis"]["unique_questions_solved"] == 1
+        assert live["kpis"]["experience_points"] == 10
         assert live["kpis"]["code_answered_count"] == 1
         assert live["kpis"]["current_streak_days"] == 1
         assert live["kpis"]["longest_streak_days"] == 1

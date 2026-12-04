@@ -3446,5 +3446,338 @@
       },
       "notes": "Bilingual (EN) Big Tech interview normalization for Netflix / Uber; provenance source.system_design_primer."
     }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.c03.inventory_race.en.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.c03.concurrent_inventory",
+    "prompt": "One item remains in stock. Two purchase requests arrive concurrently, possibly at different application instances. Propose how to allow at most one successful order without negative stock; explain transactions and testing.",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "The database is shared by application instances.",
+      "If order creation fails, the stock change must also roll back.",
+      "An external payment system or shipping workflow is outside this scenario."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": "BEGIN;\n-- Write safe inventory update and order creation within the same transaction\nCOMMIT;\n",
+      "placeholder": "Optional: write an illustrative SQL transaction or pseudocode..."
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "The system runs two or more application instances sharing one PostgreSQL database under Read Committed isolation.",
+        "The product starts with stock = 1; two purchase requests arrive nearly concurrently on different instances.",
+        "External payment processing and shipping workflows are outside the problem scope."
+      ],
+      "core_invariants": [
+        "At most one order is created successfully for the last remaining item.",
+        "Inventory stock must never become negative (stock >= 0).",
+        "If inserting into the orders table fails, the stock deduction must roll back atomically."
+      ],
+      "decision_focus": [
+        "Synchronization mechanism across multiple instances: local RAM locks vs atomic database locking/updates in shared storage.",
+        "Transaction boundary between updating inventory and inserting orders (two separate transactions vs one shared transaction).",
+        "How to test concurrent contention (multi-thread/multi-instance) and rollback on order-insertion failure."
+      ],
+      "reference_notes": [
+        "Per PostgreSQL Documentation Chapter 13 (Read Committed & Row-Level Locking): plain SELECT statements do not lock rows, so two transactions can both read stock = 1 before either commits.",
+        "The primary cause of lock-timeout cascades and connection-pool exhaustion is inserting slow operations (such as external API calls) inside an open transaction before COMMIT — both SELECT ... FOR UPDATE and UPDATE ... WHERE hold row locks until COMMIT or ROLLBACK.",
+        "When both keep transactions short and DB-only, an atomic conditional UPDATE (UPDATE ... SET stock = stock - 1 WHERE stock >= 1) differs from SELECT ... FOR UPDATE in three practical ways: (1) one fewer network round-trip, keeping the lock window narrower; (2) updating only non-key columns (stock) acquires a lighter FOR NO KEY UPDATE lock instead of FOR UPDATE (which also blocks child foreign-key checks FOR KEY SHARE from tables like orders); (3) avoids the trap of developers inserting slow logic between SELECT ... FOR UPDATE and UPDATE.",
+        "To guard against cascading lock contention, PostgreSQL provides safety valves such as SET LOCAL lock_timeout or NOWAIT / SKIP LOCKED to fail fast rather than exhausting the connection pool."
+      ]
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "English edition adapted from official PostgreSQL Chapter 13 Concurrency Control documentation (doc/src/sgml/mvcc.sgml @ 83cefb7b738c32a66a91537aa502d99891a63b11, Read Committed & Row-Level Locking SELECT FOR UPDATE / UPDATE), framed around deducting the last item across multiple instances sharing one database with transactional rollback on order failure.",
+      "translator_id": "hwngMP"
+    },
+    "rubric": {
+      "id": "rubric.c03.inventory_race.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "c03.race.en",
+          "criterion_type": "failure_analysis",
+          "label": "Recognize the contended operation",
+          "expected_evidence": [
+            "Both threads may read stock=1 before either writes.",
+            "The analysis must cover multiple independent application instances."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Assumes separate reads/writes are always safe or misses the data race."
+            },
+            {
+              "score": 1,
+              "description": "Recognizes concurrency but not the read-check-write interleaving, or considers only one instance."
+            },
+            {
+              "score": 2,
+              "description": "Clearly describes check-then-act interleaving across multiple instances sharing a database."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent descriptions of both requests reading available stock before either updates it."
+        },
+        {
+          "id": "c03.atomicity.en",
+          "criterion_type": "invariant_preservation",
+          "label": "Preserve invariants at the shared data layer",
+          "expected_evidence": [
+            "The purchase condition and stock decrement are protected atomically in the shared database.",
+            "Order creation and stock deduction share a transaction that rolls back on failure."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Only uses per-instance memory locks, such as synchronized/threading.Lock, or allows both orders and negative stock."
+            },
+            {
+              "score": 1,
+              "description": "Protects stock in the shared database but misses transactional order creation or rollback on failure."
+            },
+            {
+              "score": 2,
+              "description": "At most one stock deduction/order succeeds at the shared data layer, with atomic stock/order rollback on failure."
+            }
+          ],
+          "equivalent_answers": "Accept conditional atomic update (UPDATE ... SET stock = stock - 1 WHERE stock >= 1 with affected rows = 1), pessimistic row locking (SELECT ... FOR UPDATE in a transaction), or optimistic version locking with correct conflict handling/rollback."
+        },
+        {
+          "id": "c03.concurrent_tests.en",
+          "criterion_type": "test_design",
+          "label": "Test invariants",
+          "expected_evidence": [
+            "Send two concurrent purchase requests through two threads or application instances.",
+            "Check successful orders (=1), final stock (=0), and rollback by injecting an order-creation failure."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "No tests, or expected results violate the stock invariant."
+            },
+            {
+              "score": 1,
+              "description": "Concurrent requests are tested, but order/stock assertions or the order-failure rollback scenario is missing."
+            },
+            {
+              "score": 2,
+              "description": "Includes concurrent and rollback tests with explicit expected order counts and stock quantities."
+            }
+          ],
+          "equivalent_answers": "No particular test tool is required; explain concurrency, failure injection and expected results."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign unmet (score = 0) if a mandatory requirement is omitted; assign insufficient_evidence (score = null) if the answer cites external files not present in the task.",
+        "provider_failure": "processing_error, do not assign a score",
+        "equivalent_answers": "Accept other solutions satisfying the stated constraints; avoid mechanical keyword matching."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "hwngMP",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-04T15:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) edition of case.c03.inventory_race.v1: single-row check-then-act race condition across shared DB instances."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.c03.transfer_deadlock.en.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.postgres.mvcc.deadlocks",
+    "prompt": "An internal wallet service transfers points using one database transaction: it locks/updates the source wallet before the destination. When A transfers to B while B transfers to A concurrently, occasional deadlocks cause a transaction to abort. Explain the lock sequence, prevent circular waits while conserving total balances, and describe tests.",
+    "code": "-- Request 1 (transfer from wallet 11111 to wallet 22222):\nBEGIN;\nUPDATE wallets SET balance = balance - 100 WHERE wallet_id = 11111 AND balance >= 100;\nUPDATE wallets SET balance = balance + 100 WHERE wallet_id = 22222;\nCOMMIT;\n\n-- Request 2 running concurrently (transfer from wallet 22222 to wallet 11111):\nBEGIN;\nUPDATE wallets SET balance = balance - 50 WHERE wallet_id = 22222 AND balance >= 50;\nUPDATE wallets SET balance = balance + 50 WHERE wallet_id = 11111;\nCOMMIT;",
+    "code_language": "sql",
+    "constraints": [
+      "The two requests may run on separate application instances connected to one relational database.",
+      "The sum of both balances must be conserved after completed transactions, and neither wallet may become negative.",
+      "Unlike a single-row inventory deduction, this scenario concerns lock ordering across two different rows."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": "BEGIN;\n-- Lock both wallet rows in consistent order before debiting/crediting balances\nCOMMIT;\n",
+      "placeholder": "Optional: write ordered wallet-locking SQL and transfer transaction..."
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "Two opposite transfer requests A->B (wallet 11111 -> 22222) and B->A (wallet 22222 -> 11111) run concurrently over two separate database connections on PostgreSQL Read Committed.",
+        "Initially wallet 11111 has balance = 200 and wallet 22222 has balance = 200 (total balance = 400).",
+        "Both transactions rely on relational row-level locks on the wallets table."
+      ],
+      "core_invariants": [
+        "No circular wait / deadlock occurs between concurrent opposite-direction transfers.",
+        "The sum balance(11111) + balance(22222) is always conserved before and after transactions.",
+        "Neither wallet ever has a negative balance (balance >= 0), even if a transaction fails midway."
+      ],
+      "decision_focus": [
+        "Identifying the cross-lock cycle: T1 holds 11111 and waits for 22222 while T2 holds 22222 and waits for 11111.",
+        "Preventing deadlock via global lock ordering (min(id) -> max(id) with SELECT ... ORDER BY wallet_id FOR UPDATE) vs retrying only after DB abort vs splitting transactions and breaking atomicity.",
+        "Testing parallel cross-transfers repeatedly and asserting total balance conservation."
+      ],
+      "reference_notes": [
+        "Per PostgreSQL Chapter 13 (Deadlocks): when T1 updates row 11111 then row 22222 while T2 updates in reverse order, PostgreSQL detects a deadlock after deadlock_timeout and aborts one transaction (ERROR 40P01).",
+        "To eliminate the circular wait, ensure all transactions acquire row locks on the modified set in the same deterministic order (e.g., SELECT ... WHERE wallet_id IN (:a, :b) ORDER BY wallet_id FOR UPDATE) and check balances only AFTER locking.",
+        "Splitting debit and credit into two separate transactions reduces lock contention but breaks atomicity if the credit fails or crashes midway; keep one short transaction with SET LOCAL lock_timeout to fail fast under contention."
+      ]
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "English edition adapted directly from the two-account transfer example (11111 and 22222) in the 'Deadlocks' section of official PostgreSQL Chapter 13 documentation (doc/src/sgml/mvcc.sgml @ 83cefb7b738c32a66a91537aa502d99891a63b11), requiring explanation of reverse lock cycles, deterministic lock ordering, and balance-conservation tests.",
+      "translator_id": "nguyentrg"
+    },
+    "rubric": {
+      "id": "rubric.c03.transfer_deadlock.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "c03.q2.deadlock_cycle.en",
+          "criterion_type": "failure_analysis",
+          "label": "Explain reverse lock acquisition and waiting",
+          "expected_evidence": [
+            "Transaction 1 holds row `11111` and waits for row `22222`.",
+            "Transaction 2 simultaneously holds row `22222` and waits for row `11111`, forming a circular wait that forces the database to abort one transaction."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Mistakes deadlock for a network error or assumes only one locked row."
+            },
+            {
+              "score": 1,
+              "description": "Vaguely says transactions collide without showing opposite `11111` ↔ `22222` acquisition."
+            },
+            {
+              "score": 2,
+              "description": "Explains T1 holding `11111` while waiting for `22222` and T2 holding `22222` while waiting for `11111`, forming a row-lock cycle."
+            }
+          ],
+          "equivalent_answers": "Wallet A/B notation may replace `11111`/`22222` if crossed acquisition order is correct."
+        },
+        {
+          "id": "c03.q2.lock_ordering.en",
+          "criterion_type": "invariant_preservation",
+          "label": "Prevent deadlock with consistent lock ordering and atomic transactions",
+          "expected_evidence": [
+            "Apply deterministic ordering to every transaction: lock with `SELECT ... FOR UPDATE` or update ascending `wallet_id`, taking `min(a, b)` before `max(a, b)`.",
+            "Check nonnegative balances and atomically debit/credit both wallets in one database transaction, rolling back insufficient funds."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Splits two UPDATE statements across separate transactions or relies only on local per-instance RAM locks."
+            },
+            {
+              "score": 1,
+              "description": "Only proposes deadlock retries without ordered locking, or orders locks but omits rollback/nonnegative balance guarantees in one transaction."
+            },
+            {
+              "score": 2,
+              "description": "Consistent wallet-ID lock order, such as `ORDER BY wallet_id FOR UPDATE`, combined with balance checks and atomic updates in one transaction."
+            }
+          ],
+          "equivalent_answers": "Accept `SELECT ... WHERE wallet_id IN (:a, :b) ORDER BY wallet_id FOR UPDATE`, or an atomic SQL statement/strict lock order with bounded retries."
+        },
+        {
+          "id": "c03.q2.tests.en",
+          "criterion_type": "test_design",
+          "label": "Test concurrent opposite transfers and balance conservation",
+          "expected_evidence": [
+            "Repeatedly run concurrent A→B and B→A requests over two connections/instances.",
+            "Verify no unhandled deadlocks, no negative wallets, and unchanged total `balance(A) + balance(B)`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "No tests or only sequential one-way transfers."
+            },
+            {
+              "score": 1,
+              "description": "Runs A→B and B→A concurrently but omits total-balance and nonnegative checks."
+            },
+            {
+              "score": 2,
+              "description": "Tests opposite concurrent transfers, completion without stuck locks, total-balance conservation and nonnegative wallets."
+            }
+          ],
+          "equivalent_answers": "Accept thread pools, async clients or parallel load tools with total-balance assertions."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign unmet (score = 0) if a mandatory requirement is omitted; assign insufficient_evidence (score = null) if the answer cites external files not present in the task.",
+        "provider_failure": "processing_error, do not assign a score",
+        "equivalent_answers": "Accept any globally consistent database lock ordering."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nguyentrg",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-04T15:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) edition of case.c03.transfer_deadlock.v1: multi-row lock ordering and deadlock prevention."
+    }
   }
 ]

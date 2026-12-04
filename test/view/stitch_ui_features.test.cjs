@@ -265,6 +265,7 @@ test("Workspace: structured outline boxes serialize cleanly into canonical answe
   const container = el("#argument-boxes-container");
   const textareas = container.querySelectorAll(".argument-box__textarea");
   assert.equal(textareas.length, 3);
+  assert.deepEqual(Array.from(container.querySelectorAll(".argument-box__heading-input"), input => input.value), ["Luận điểm 1", "Luận điểm 2", "Luận điểm 3"]);
 
   textareas[0].value = "Phân tích giả định hệ thống.";
   textareas[0].dispatch("input");
@@ -273,7 +274,7 @@ test("Workspace: structured outline boxes serialize cleanly into canonical answe
 
   assert.equal(
     el("#answer-text").value,
-    "Phân tích vấn đề:\nPhân tích giả định hệ thống.\n\nCách xác minh:\nViết test kiểm tra biên."
+    "Phân tích giả định hệ thống.\n\nViết test kiểm tra biên."
   );
   assert.ok(storage.has("draft:v2:sess-outline:q-outline:v1"));
 
@@ -282,7 +283,7 @@ test("Workspace: structured outline boxes serialize cleanly into canonical answe
 
   assert.equal(
     submittedBody.text,
-    "Phân tích vấn đề:\nPhân tích giả định hệ thống.\n\nCách xác minh:\nViết test kiểm tra biên."
+    "Phân tích giả định hệ thống.\n\nViết test kiểm tra biên."
   );
 });
 

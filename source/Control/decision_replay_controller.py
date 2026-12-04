@@ -392,13 +392,14 @@ class DecisionReplayController:
             ),
         ) from error
 
-    def get_hub(self, *, owner_token: str | None) -> ReplayHubDTO:
+    def get_hub(self, *, owner_token: str | None, language: str = "vi") -> ReplayHubDTO:
         token_hash = hash_owner_token(owner_token) if owner_token else ""
         eligible = (
             tuple(
                 self._eligible_dto(item)
                 for item in self._service.list_eligible_answers_for_owner(
-                    owner_token_hash=token_hash
+                    owner_token_hash=token_hash,
+                    language=language,
                 )
             )
             if token_hash
@@ -412,7 +413,10 @@ class DecisionReplayController:
             if token_hash
             else ()
         )
-        cases = tuple(self._case_dto(item) for item in self._service.list_catalog_cases())
+        cases = tuple(
+            self._case_dto(item)
+            for item in self._service.list_catalog_cases(language=language)
+        )
         return ReplayHubDTO(
             eligible_answers=eligible,
             recent_runs=recent,
@@ -728,7 +732,16 @@ def build_decision_replay_router(controller: DecisionReplayController) -> APIRou
 
     @router.get("/api/replays", response_model=ReplayHubDTO)
     def get_replay_hub(request: Request) -> ReplayHubDTO:
-        return controller.get_hub(owner_token=request.cookies.get(OWNER_COOKIE_NAME))
+        lang = (
+            request.headers.get("x-display-locale")
+            or request.query_params.get("lang")
+            or request.cookies.get("interviewus_lang")
+            or "vi"
+        )
+        return controller.get_hub(
+            owner_token=request.cookies.get(OWNER_COOKIE_NAME),
+            language="en" if lang == "en" else "vi",
+        )
 
     @router.post(
         "/api/replays/cases/{question_id}/runs",

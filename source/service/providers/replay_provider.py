@@ -323,6 +323,7 @@ class FixtureReplaySimulator:
     """Deterministic offline simulator producing rich grounded multi-branch Replay trees."""
 
     DEMO_LABEL = "Mô phỏng mẫu (Fixture — không gọi AI)"
+    DEMO_LABEL_EN = "Sample simulation (Fixture — no AI call)"
 
     def generate_initial_tree(
         self,
@@ -333,10 +334,19 @@ class FixtureReplaySimulator:
     ) -> ReplayTreeGenerationResult:
         del evaluation_notes
         qid = str(question.id)
+        is_en = question.language == "en"
         if qid.startswith("case.c03.inventory_race"):
-            raw = self._build_inventory_race_tree(question, answer_text)
+            raw = (
+                self._build_inventory_race_tree_en(question, answer_text)
+                if is_en
+                else self._build_inventory_race_tree(question, answer_text)
+            )
         elif qid.startswith("case.c03.transfer_deadlock"):
-            raw = self._build_transfer_deadlock_tree(question, answer_text)
+            raw = (
+                self._build_transfer_deadlock_tree_en(question, answer_text)
+                if is_en
+                else self._build_transfer_deadlock_tree(question, answer_text)
+            )
         else:
             raw = self._build_generic_grounded_tree(question, answer_text)
         root_id, nodes = validate_and_anchor_tree(raw, answer_text=answer_text)
@@ -347,7 +357,7 @@ class FixtureReplaySimulator:
             nodes=nodes,
             prompt_version=REPLAY_PROMPT_VERSION,
             model_id="fixture-replay-v1",
-            demo_mode_label=self.DEMO_LABEL,
+            demo_mode_label=self.DEMO_LABEL_EN if is_en else self.DEMO_LABEL,
         )
 
     def simulate_custom_branch(
@@ -364,6 +374,16 @@ class FixtureReplaySimulator:
         del path_titles, answer_text
         proposal = user_proposal.strip()
         lower = proposal.lower()
+        is_en = question.language == "en"
+        if is_en:
+            return self._simulate_custom_branch_en(
+                question=question,
+                parent_node=parent_node,
+                proposal=proposal,
+                lower=lower,
+                new_node_id=new_node_id,
+                new_option_id=new_option_id,
+            )
         assumptions = (
             question.replay_grounding.environment_assumptions
             if question.replay_grounding
@@ -516,6 +536,147 @@ class FixtureReplaySimulator:
         option = ReplayOptionBranch(
             option_id=new_option_id,
             label=f"Phương án bạn đề xuất: {short_label}",
+            action_summary=proposal,
+            target_node_id=new_node_id,
+        )
+        return CustomBranchGenerationResult(
+            node=node,
+            option=option,
+            model_id="fixture-replay-v1",
+        )
+
+    def _simulate_custom_branch_en(
+        self,
+        *,
+        question: Question,
+        parent_node: ReplayTreeNode,
+        proposal: str,
+        lower: str,
+        new_node_id: str,
+        new_option_id: str,
+    ) -> CustomBranchGenerationResult:
+        assumptions = (
+            question.replay_grounding.environment_assumptions
+            if question.replay_grounding
+            else ("Multiple application instances share one PostgreSQL database.",)
+        )
+        invariants_src = (
+            question.replay_grounding.core_invariants
+            if question.replay_grounding
+            else ("Preserve data consistency under concurrent load.", "Roll back cleanly on errors.")
+        )
+        if any(k in lower for k in ("redis", "redlock", "distributed lock", "etcd", "zookeeper")):
+            title = "Custom branch: Distributed Lock (Redis / Redlock)"
+            state_delta = "Redis TTL lock -> DB update; TTL expiry or DB lock contention risks remain"
+            trace = (
+                ReplayTraceStep("Request 1", "Acquires distributed lock key=lock:resource with TTL = 5s.", "lock_holder = Req 1", "t = 0ms"),
+                ReplayTraceStep("Request 2 (Instance 2)", "Arrives concurrently; lock request is rejected or retried while Req 1 runs.", "Req 2 waits/returns 429", "t = 5ms (concurrent)"),
+                ReplayTraceStep("GC / Slow network", "If Req 1 pauses > 5s, TTL expires before the DB transaction commits.", "2 requests can touch DB concurrently without DB-level guards", "t = 5100ms"),
+                ReplayTraceStep("PostgreSQL", "Requires atomic DB condition + shared transaction boundary (plus SET LOCAL lock_timeout) to guarantee rollback safety.", "Safety still depends on DB guards", "t = 5150ms"),
+            )
+            impact = "Reduces contention before hitting PostgreSQL, but an external TTL lease cannot guarantee DB atomicity on its own."
+            tradeoff = "Adds Redis operational dependency and lease-expiry edge cases; keep atomic DB constraints as the final safety net."
+            inv_checks = (
+                *(
+                    ReplayInvariantCheck(
+                        name=inv,
+                        status="warning" if "rollback" not in inv.lower() else "uncertain",
+                        detail="Distributed lock limits concurrent entry but still requires DB transaction and atomic checks to uphold invariants.",
+                        category="safety",
+                    )
+                    for inv in invariants_src
+                ),
+                ReplayInvariantCheck(
+                    name="Extra dependency & lock TTL management",
+                    status="warning",
+                    detail="Adds Redis SPOF/latency and fencing-token requirements if application workers stall longer than TTL.",
+                    category="operational",
+                ),
+            )
+            comparison = "Solves single-instance memory lock limitations, but still needs DB-level transaction boundaries and atomic predicates."
+        elif any(k in lower for k in ("for update", "where", "optimistic", "version", "lock_timeout", "min", "order", "atomic", "outbox", "idempoten")):
+            title = "Custom branch: Database-level synchronization & transaction boundary"
+            state_delta = "Shared DB locking/atomicity preserves core invariants across instances"
+            trace = (
+                ReplayTraceStep("Request 1", f"Starts a shared DB transaction using: {proposal[:110]}.", "Holds DB row lock / atomic predicate", "t = 0ms"),
+                ReplayTraceStep("Request 2 (Instance 2)", "Arrives concurrently and is serialized by PostgreSQL against the committed state.", "Zero conflicting write", "t = 4ms (concurrent)"),
+                ReplayTraceStep("Commit / Rollback", "Commits once all steps succeed, or rolls back cleanly on error.", "Data remains consistent", "t = 12ms"),
+            )
+            impact = "Enforces invariants at the shared source of truth regardless of how many app instances run."
+            tradeoff = "Keep transactions brief (no external HTTP calls inside locks) and configure lock_timeout to protect connection pools."
+            inv_checks = (
+                *(
+                    ReplayInvariantCheck(
+                        name=inv,
+                        status="preserved",
+                        detail="Upheld by atomic constraints/locks and transaction boundaries on the shared database.",
+                        category="safety",
+                    )
+                    for inv in invariants_src
+                ),
+                ReplayInvariantCheck(
+                    name="Lock hold window & connection pool safety",
+                    status="preserved" if ("lock_timeout" in lower or "nowait" in lower or "short" in lower) else "warning",
+                    detail="Safe under load when keeping transactions DB-only and bounding wait time with SET LOCAL lock_timeout / NOWAIT.",
+                    category="operational",
+                ),
+            )
+            comparison = "Aligns directly with shared-DB guarantees; concise transactions plus lock_timeout protect both safety and liveness."
+        else:
+            title = "Custom branch: Your proposal"
+            state_delta = "Proposal does not yet specify shared-DB locking or rollback boundaries"
+            trace = (
+                ReplayTraceStep("Request 1", f"Applies custom approach: \"{proposal[:120]}\".", "Starts concurrent execution", "t = 0ms"),
+                ReplayTraceStep("Request 2 (Instance 2)", "Arrives concurrently on a second instance while Request 1 is still active.", "Both workers reach shared state", "t = 4ms (concurrent)"),
+                ReplayTraceStep("PostgreSQL", "Without explicit shared-DB locks and transaction boundaries, race risks remain under multi-instance concurrency.", "Requires stronger guarantees", "t = 10ms"),
+            )
+            impact = "Does not explicitly isolate concurrent writers or guarantee rollback across failures."
+            tradeoff = "Clarify (1) how shared DB synchronization is enforced and (2) which writes share the same transaction."
+            inv_checks = (
+                *(
+                    ReplayInvariantCheck(
+                        name=inv,
+                        status="uncertain",
+                        detail="Proposal lacks explicit shared locking and rollback boundaries to verify this invariant.",
+                        category="safety",
+                    )
+                    for inv in invariants_src
+                ),
+                ReplayInvariantCheck(
+                    name="Concurrency contention & timeout handling",
+                    status="warning",
+                    detail="No explicit queueing/timeout guard (lock_timeout / NOWAIT) specified under concurrent bursts.",
+                    category="operational",
+                ),
+            )
+            comparison = "Rewind to the parent split point and specify explicit DB locks or atomic predicates to compare outcomes."
+
+        short_label = proposal if len(proposal) <= 64 else f"{proposal[:61]}..."
+        node = ReplayTreeNode(
+            id=new_node_id,
+            parent_id=parent_node.id,
+            branch_label=f"Custom: {short_label}",
+            depth=parent_node.depth + 1,
+            origin="custom_user_branch",
+            answer_alignment="what_if_branch",
+            title=title,
+            situation=f"Simulating your proposed approach at \"{parent_node.title}\": {proposal}",
+            consequence_summary=impact,
+            system_impact=impact,
+            tradeoff_note=tradeoff,
+            assumptions_used=assumptions,
+            state_delta=state_delta,
+            trace_steps=trace,
+            is_terminal=True,
+            invariants=inv_checks,
+            comparison_note=comparison,
+            options=(),
+            user_proposal=proposal,
+            created_at=datetime.now(UTC),
+        )
+        option = ReplayOptionBranch(
+            option_id=new_option_id,
+            label=f"Your proposal: {short_label}",
             action_summary=proposal,
             target_node_id=new_node_id,
         )
@@ -1017,28 +1178,146 @@ class FixtureReplaySimulator:
     def _build_generic_grounded_tree(
         self, question: Question, answer_text: str | None
     ) -> GeneratedTreeResponseDTO:
+        is_en = question.language == "en"
         grounding = question.replay_grounding
         assumptions = list(
             grounding.environment_assumptions
             if grounding
-            else ["Hệ thống backend nhiều instance dùng chung cơ sở dữ liệu."]
+            else (
+                ["Multi-instance backend sharing a single PostgreSQL database."]
+                if is_en
+                else ["Hệ thống backend nhiều instance dùng chung cơ sở dữ liệu."]
+            )
         )
         invariants = list(
             grounding.core_invariants
             if grounding
-            else ["Bảo toàn bất biến dữ liệu dưới tải đồng thời.", "Rollback toàn vẹn khi xảy ra lỗi."]
+            else (
+                ["Preserve data invariants under concurrent load.", "Roll back cleanly when errors occur."]
+                if is_en
+                else ["Bảo toàn bất biến dữ liệu dưới tải đồng thời.", "Rollback toàn vẹn khi xảy ra lỗi."]
+            )
         )
         focus = (
             grounding.decision_focus[0]
             if grounding and grounding.decision_focus
-            else "Lựa chọn cơ chế đồng bộ và ranh giới transaction."
+            else (
+                "Choosing synchronization and transaction boundaries."
+                if is_en
+                else "Lựa chọn cơ chế đồng bộ và ranh giới transaction."
+            )
         )
         matched = _find_exact_quote_match(
-            answer_text, (r"transaction", r"rollback", r"lock", r"khóa", r"update", r"index", r"cache")
+            answer_text,
+            (
+                r"transaction", r"rollback", r"lock", r"khóa", r"update", r"index",
+                r"cache", r"keyset", r"cursor", r"idempoten", r"outbox", r"pool",
+            ),
         )
         alignment: Literal["matched_from_answer", "unspecified"] = (
             "matched_from_answer" if matched else "unspecified"
         )
+        if is_en:
+            return GeneratedTreeResponseDTO(
+                title=f"Decision Replay: {question.prompt[:72]}",
+                summary="Step-by-step what-if simulation grounded in the approved assumptions and core invariants for this technical scenario.",
+                root_node_id="root",
+                nodes=[
+                    GeneratedNodeDTO(
+                        id="root",
+                        parent_id=None,
+                        branch_label="Starting point",
+                        depth=0,
+                        origin="answer_start",
+                        answer_alignment=alignment,
+                        answer_quote=matched,
+                        title="Starting point: Inspect architecture choices",
+                        situation=(
+                            "Your answer touches on a key control mechanism; open a branch below to inspect how the system behaves step by step."
+                            if matched
+                            else "Choose a concrete approach below (or propose your own branch) to simulate data safety and operational behavior."
+                        ),
+                        consequence_summary=focus,
+                        system_impact="Initial baseline before applying synchronization, caching, or query guarantees.",
+                        tradeoff_note="Each branch highlights concrete trade-offs between correctness, latency, and operational complexity.",
+                        assumptions_used=assumptions,
+                        state_delta="Initial state under concurrent production requests",
+                        trace_steps=[
+                            GeneratedTraceStepDTO(time_label="t = 0ms", actor="System", event=assumptions[0], state_after="Ready for concurrent traffic"),
+                            GeneratedTraceStepDTO(time_label="t = 1ms", actor="Decision point", event=focus, state_after="Select a branch below to simulate"),
+                        ],
+                        is_terminal=False,
+                        options=[
+                            GeneratedOptionDTO(
+                                option_id="opt_naive",
+                                label="Naive app-layer check or unguarded multi-step execution",
+                                action_summary="Separates checks, external side effects, or query steps without shared atomic guarantees.",
+                                target_node_id="n_naive_leaf",
+                            ),
+                            GeneratedOptionDTO(
+                                option_id="opt_grounded_tx",
+                                label="Enforce atomic constraints & cohesive boundaries at the shared data store",
+                                action_summary="Keeps invariants protected inside a single atomic transaction/query boundary.",
+                                target_node_id="n_safe_leaf",
+                            ),
+                        ],
+                    ),
+                    GeneratedNodeDTO(
+                        id="n_naive_leaf",
+                        parent_id="root",
+                        branch_label="Unguarded multi-step handling",
+                        depth=1,
+                        origin="prebuilt_branch",
+                        answer_alignment="what_if_branch",
+                        title="Outcome: Data race or tail-latency bottleneck under load",
+                        situation="Concurrent requests interleave between separate checks and writes before state updates commit cleanly.",
+                        consequence_summary="Produces inconsistent state, duplicate side effects, or pool/lock saturation on failure.",
+                        system_impact="Violates core correctness and operational reliability invariants.",
+                        tradeoff_note="Appears simple in isolated single-threaded testing, but fails under concurrent instances or partial failures.",
+                        assumptions_used=assumptions,
+                        state_delta="Shared state diverges or stalls under concurrent requests",
+                        trace_steps=[
+                            GeneratedTraceStepDTO(time_label="t = 0ms", actor="Request 1 & 2", event="Read stale snapshot or hold shared resources simultaneously.", state_after="Both pass naive app check"),
+                            GeneratedTraceStepDTO(time_label="t = 12ms (concurrent)", actor="Database / Worker", event="Conflicting writes or partial commit leave corrupted state.", state_after="Core invariant violated"),
+                        ],
+                        is_terminal=True,
+                        invariants=[
+                            GeneratedInvariantDTO(category="safety", name=inv, status="broken", detail="Lacks atomic shared-store protection or cohesive rollback boundary.")
+                            for inv in invariants
+                        ] + [
+                            GeneratedInvariantDTO(category="operational", name="Operational stability under concurrency", status="broken", detail="Produces corrupt records or cascading timeouts needing manual recovery."),
+                        ],
+                        comparison_note="This simulated branch illustrates what happens when concurrency or failure boundaries are omitted.",
+                    ),
+                    GeneratedNodeDTO(
+                        id="n_safe_leaf",
+                        parent_id="root",
+                        branch_label="Atomic shared-store boundary",
+                        depth=1,
+                        origin="prebuilt_branch",
+                        answer_alignment="what_if_branch",
+                        title="Outcome: Core invariants preserved under concurrency",
+                        situation="Condition checks, indexing/locking, and state mutations are enforced atomically at the shared store with short transactions.",
+                        consequence_summary="Concurrent requests stay serialized safely and partial failures roll back cleanly without leaving corrupt state.",
+                        system_impact="Maintains consistency across arbitrary application instances.",
+                        tradeoff_note="Keep transaction windows DB-only and verify concurrency + failure-rollback paths with automated tests.",
+                        assumptions_used=assumptions,
+                        state_delta="Shared state stays consistent with zero partial corruption",
+                        trace_steps=[
+                            GeneratedTraceStepDTO(time_label="t = 0ms", actor="Request 1", event="Enters short atomic transaction/query boundary and commits cleanly.", state_after="Committed consistently"),
+                            GeneratedTraceStepDTO(time_label="t = 4ms (concurrent)", actor="Request 2", event="Reads/updates post-commit state safely without stale overwrite.", state_after="Invariants preserved"),
+                        ],
+                        is_terminal=True,
+                        invariants=[
+                            GeneratedInvariantDTO(category="safety", name=inv, status="preserved", detail="Protected by atomic constraints and cohesive transaction boundaries.")
+                            for inv in invariants
+                        ] + [
+                            GeneratedInvariantDTO(category="operational", name="Bounded contention & timeout hygiene", status="preserved", detail="Keeping slow I/O out of DB transactions and setting timeouts prevents pool exhaustion."),
+                        ],
+                        comparison_note="Reference simulated branch preserving all reviewed safety and operational invariants.",
+                    ),
+                ],
+            )
         return GeneratedTreeResponseDTO(
             title=f"Decision Replay: {question.prompt[:72]}",
             summary="Mô phỏng nhánh quyết định bám sát các giả định và bất biến đã kiểm duyệt của câu hỏi Tình huống kỹ thuật.",
@@ -1136,6 +1415,260 @@ class FixtureReplaySimulator:
                         GeneratedInvariantDTO(category="operational", name="An toàn vận hành & thời lượng khóa", status="preserved", detail="Giữ transaction gọn kèm SET LOCAL lock_timeout giúp tránh treo pool."),
                     ],
                     comparison_note="Đây là nhánh tham chiếu bảo vệ trọn vẹn các bất biến đã kiểm duyệt trong đề bài.",
+                ),
+            ],
+        )
+
+    def _build_inventory_race_tree_en(
+        self, question: Question, answer_text: str | None
+    ) -> GeneratedTreeResponseDTO:
+        assumptions = list(
+            question.replay_grounding.environment_assumptions
+            if question.replay_grounding
+            else ["2+ app instances sharing 1 PostgreSQL database (Read Committed), initial stock = 1."]
+        )
+        db_quote = _find_exact_quote_match(
+            answer_text, (r"for update", r"where\s+stock\s*>=\s*1", r"atomic", r"transaction", r"rollback")
+        )
+        alignment: Literal["matched_from_answer", "unspecified"] = (
+            "matched_from_answer" if db_quote else "unspecified"
+        )
+        return GeneratedTreeResponseDTO(
+            title="Decision Replay: Inventory race condition with 1 item remaining",
+            summary="Step-by-step simulation of two concurrent purchase requests across multiple app instances sharing PostgreSQL.",
+            root_node_id="root",
+            nodes=[
+                GeneratedNodeDTO(
+                    id="root",
+                    parent_id=None,
+                    branch_label="Starting point",
+                    depth=0,
+                    origin="answer_start",
+                    answer_alignment=alignment,
+                    answer_quote=db_quote,
+                    title="Starting point: Multi-instance stock contention",
+                    situation="When stock = 1 and two purchase requests arrive concurrently on separate instances, locking strategy and transaction boundaries determine whether stock oversells.",
+                    consequence_summary="Choose one of the strategies below (or propose your own branch) to compare data safety and lock contention.",
+                    system_impact="Initial state before picking locking and rollback behavior.",
+                    tradeoff_note="Each option balances lock duration, error handling, and pool overhead differently.",
+                    assumptions_used=assumptions,
+                    state_delta="Initial: stock = 1, orders = 0, 2 concurrent requests",
+                    trace_steps=[
+                        GeneratedTraceStepDTO(time_label="t = 0ms", actor="PostgreSQL", event="Product starts at stock = 1.", state_after="stock = 1, orders = 0"),
+                        GeneratedTraceStepDTO(time_label="t = 1ms (concurrent)", actor="Instance A & B", event="Req 1 and Req 2 arrive nearly simultaneously.", state_after="Select a branch below to simulate"),
+                    ],
+                    is_terminal=False,
+                    options=[
+                        GeneratedOptionDTO(
+                            option_id="opt_app_check",
+                            label="SELECT stock first, check `stock >= 1` in app code (or local RAM lock)",
+                            action_summary="Splits read and write without PostgreSQL row locking.",
+                            target_node_id="n_app_race",
+                        ),
+                        GeneratedOptionDTO(
+                            option_id="opt_atomic_update",
+                            label="Single-transaction `UPDATE ... SET stock = stock - 1 WHERE stock >= 1`",
+                            action_summary="Enforces atomic check-and-decrement + order insert inside one DB transaction.",
+                            target_node_id="n_atomic_ok",
+                        ),
+                        GeneratedOptionDTO(
+                            option_id="opt_for_update_slow",
+                            label="Keep a slow external HTTP call inside an open row-locked transaction",
+                            action_summary="Holds row lock + DB connection while waiting on external network I/O.",
+                            target_node_id="n_pool_exhaust",
+                        ),
+                    ],
+                ),
+                GeneratedNodeDTO(
+                    id="n_app_race",
+                    parent_id="root",
+                    branch_label="Unguarded app check",
+                    depth=1,
+                    origin="prebuilt_branch",
+                    answer_alignment="what_if_branch",
+                    title="Outcome: Oversold inventory (stock = -1)",
+                    situation="Both instances read `stock = 1` under Read Committed before either commits, then both decrement stock.",
+                    consequence_summary="Creates 2 orders for 1 physical item and pushes stock negative.",
+                    system_impact="Breaks core single-order and non-negative stock invariants.",
+                    tradeoff_note="Per-instance RAM locks cannot serialize requests across multiple instances.",
+                    assumptions_used=assumptions,
+                    state_delta="stock = -1, orders = 2 (OVERSOLD)",
+                    trace_steps=[
+                        GeneratedTraceStepDTO(time_label="t = 0ms", actor="Instance A & B", event="Both run plain SELECT stock -> read 1.", state_after="stock = 1 on both"),
+                        GeneratedTraceStepDTO(time_label="t = 6ms (concurrent)", actor="PostgreSQL", event="Both issue blind decrements and create 2 orders.", state_after="stock = -1, orders = 2"),
+                    ],
+                    is_terminal=True,
+                    invariants=[
+                        GeneratedInvariantDTO(category="safety", name=inv, status="broken", detail="No shared DB row lock or atomic conditional UPDATE prevented double decrement.")
+                        for inv in (question.replay_grounding.core_invariants if question.replay_grounding else ["At most 1 order created", "stock >= 0"])
+                    ] + [
+                        GeneratedInvariantDTO(category="operational", name="Post-incident manual recovery", status="broken", detail="Requires manual refund and inventory reconciliation."),
+                    ],
+                    comparison_note="Illustrates classic check-then-act race conditions across independent app instances.",
+                ),
+                GeneratedNodeDTO(
+                    id="n_atomic_ok",
+                    parent_id="root",
+                    branch_label="Atomic DB transaction",
+                    depth=1,
+                    origin="prebuilt_branch",
+                    answer_alignment="what_if_branch",
+                    title="Outcome: Strictly 1 order created, stock stays >= 0",
+                    situation="Req 1 updates `stock = stock - 1 WHERE stock >= 1`, inserts the order, and commits. Req 2 sees `0 rows affected` and exits cleanly.",
+                    consequence_summary="Guarantees no oversell and full rollback if inserting into `orders` fails.",
+                    system_impact="Preserves every invariant across all instances.",
+                    tradeoff_note="Requires only 1 SQL round-trip for stock check+decrement and takes lightweight `FOR NO KEY UPDATE` lock.",
+                    assumptions_used=assumptions,
+                    state_delta="stock = 0, orders = 1, 0 oversells",
+                    trace_steps=[
+                        GeneratedTraceStepDTO(time_label="t = 0ms", actor="Req 1 (PostgreSQL)", event="Atomic UPDATE decrements stock (1 row affected), inserts order, COMMIT & release lock.", state_after="stock = 0, orders = 1, lock = released"),
+                        GeneratedTraceStepDTO(time_label="t = 4ms (concurrent)", actor="Req 2 (PostgreSQL)", event="Waits briefly for row lock, evaluates WHERE stock >= 1 -> 0 rows affected, ends cleanly.", state_after="stock = 0, orders = 1 (out of stock)"),
+                    ],
+                    is_terminal=True,
+                    invariants=[
+                        GeneratedInvariantDTO(category="safety", name=inv, status="preserved", detail="Enforced atomically inside a single PostgreSQL transaction.")
+                        for inv in (question.replay_grounding.core_invariants if question.replay_grounding else ["At most 1 order created", "stock >= 0"])
+                    ] + [
+                        GeneratedInvariantDTO(category="operational", name="Lock window & throughput", status="preserved", detail="Short DB-only transaction with 1 round-trip and optional lock_timeout protects the pool."),
+                    ],
+                    comparison_note="Reference strategy protecting both correctness and connection-pool efficiency.",
+                ),
+                GeneratedNodeDTO(
+                    id="n_pool_exhaust",
+                    parent_id="root",
+                    branch_label="Slow I/O inside transaction",
+                    depth=1,
+                    origin="prebuilt_branch",
+                    answer_alignment="what_if_branch",
+                    title="Outcome: Data safe, but pool & lock contention spikes",
+                    situation="Keeping a slow external HTTP call inside the open transaction forces queued requests to block holding DB connections.",
+                    consequence_summary="Data invariants hold, yet tail latency surges and the connection pool can saturate.",
+                    system_impact="Operational bottleneck despite passing data correctness.",
+                    tradeoff_note="Move slow HTTP calls outside transactions (Outbox/async workflow) and set `SET LOCAL lock_timeout`.",
+                    assumptions_used=assumptions,
+                    state_delta="stock = 0, orders = 1, pool connections blocked > 1.2s",
+                    trace_steps=[
+                        GeneratedTraceStepDTO(time_label="t = 0ms", actor="Req 1", event="Acquires row lock, then stalls waiting 1200ms on external HTTP call before COMMIT.", state_after="Row lock + pool slot held"),
+                        GeneratedTraceStepDTO(time_label="t = 5ms (concurrent)", actor="Req 2+", event="Blocks waiting for row lock while occupying connection pool slots.", state_after="Pool saturation risk"),
+                    ],
+                    is_terminal=True,
+                    invariants=[
+                        GeneratedInvariantDTO(category="safety", name=inv, status="preserved", detail="Locking still prevents double decrement.")
+                        for inv in (question.replay_grounding.core_invariants if question.replay_grounding else ["At most 1 order created", "stock >= 0"])
+                    ] + [
+                        GeneratedInvariantDTO(category="operational", name="Connection pool & lock-hold duration", status="warning", detail="Holding external I/O inside an open transaction causes tail latency and pool exhaustion."),
+                    ],
+                    comparison_note="Shows why separating slow I/O from DB locks matters even when row locking keeps data accurate.",
+                ),
+            ],
+        )
+
+    def _build_transfer_deadlock_tree_en(
+        self, question: Question, answer_text: str | None
+    ) -> GeneratedTreeResponseDTO:
+        assumptions = list(
+            question.replay_grounding.environment_assumptions
+            if question.replay_grounding
+            else ["Two concurrent wallet transfers: T1 (11111 -> 22222) and T2 (22222 -> 11111)."]
+        )
+        matched = _find_exact_quote_match(
+            answer_text, (r"min", r"max", r"order", r"sort", r"for update", r"deadlock")
+        )
+        alignment: Literal["matched_from_answer", "unspecified"] = (
+            "matched_from_answer" if matched else "unspecified"
+        )
+        return GeneratedTreeResponseDTO(
+            title="Decision Replay: Preventing deadlocks in two-way wallet transfers",
+            summary="Simulating opposing concurrent transfers between wallets 11111 and 22222.",
+            root_node_id="root",
+            nodes=[
+                GeneratedNodeDTO(
+                    id="root",
+                    parent_id=None,
+                    branch_label="Starting point",
+                    depth=0,
+                    origin="answer_start",
+                    answer_alignment=alignment,
+                    answer_quote=matched,
+                    title="Starting point: Opposite-direction wallet locks",
+                    situation="T1 transfers 100 from 11111 to 22222 while T2 simultaneously transfers 50 from 22222 to 11111.",
+                    consequence_summary="Compare lock ordering vs un-ordered acquisition below.",
+                    system_impact="Initial state: wallet(11111)=200, wallet(22222)=200, total=400.",
+                    tradeoff_note="Lock acquisition order determines whether circular waits can occur.",
+                    assumptions_used=assumptions,
+                    state_delta="11111 = 200, 22222 = 200, sum = 400",
+                    trace_steps=[
+                        GeneratedTraceStepDTO(time_label="t = 0ms", actor="PostgreSQL", event="Both wallets start with balance 200.", state_after="sum = 400"),
+                        GeneratedTraceStepDTO(time_label="t = 2ms (concurrent)", actor="T1 & T2", event="Two reverse transfers arrive concurrently.", state_after="Choose locking order below"),
+                    ],
+                    is_terminal=False,
+                    options=[
+                        GeneratedOptionDTO(
+                            option_id="opt_naive_order",
+                            label="Lock source wallet first, then destination wallet",
+                            action_summary="Locks in parameter order (11111->22222 vs 22222->11111).",
+                            target_node_id="n_deadlock_leaf",
+                        ),
+                        GeneratedOptionDTO(
+                            option_id="opt_sorted_order",
+                            label="Canonical lock ordering (always lock lower wallet ID first)",
+                            action_summary="Sorts wallet IDs min->max before `SELECT ... FOR UPDATE` and checks balance inside lock.",
+                            target_node_id="n_sorted_leaf",
+                        ),
+                    ],
+                ),
+                GeneratedNodeDTO(
+                    id="n_deadlock_leaf",
+                    parent_id="root",
+                    branch_label="Unordered source->dest locking",
+                    depth=1,
+                    origin="prebuilt_branch",
+                    answer_alignment="what_if_branch",
+                    title="Outcome: Circular wait triggers PostgreSQL DeadlockDetected",
+                    situation="T1 holds 11111 and waits for 22222 while T2 holds 22222 and waits for 11111.",
+                    consequence_summary="PostgreSQL aborts one transaction (~deadlock_timeout) so the other can proceed, requiring retry handling.",
+                    system_impact="Deadlock aborts requests and spikes retry latency under hot accounts.",
+                    tradeoff_note="Relying solely on retry still stalls transactions for `deadlock_timeout` (~1s default).",
+                    assumptions_used=assumptions,
+                    state_delta="Deadlock detected -> 1 transaction rolled back",
+                    trace_steps=[
+                        GeneratedTraceStepDTO(time_label="t = 0ms", actor="T1 & T2", event="T1 locks 11111; T2 simultaneously locks 22222.", state_after="Both hold 1 lock"),
+                        GeneratedTraceStepDTO(time_label="t = 5ms (concurrent)", actor="Circular Wait", event="T1 requests 22222 and T2 requests 11111.", state_after="DeadlockDetected aborted"),
+                    ],
+                    is_terminal=True,
+                    invariants=[
+                        GeneratedInvariantDTO(category="safety", name="No lock deadlock cycle", status="broken", detail="Opposite acquisition orders create a circular wait."),
+                        GeneratedInvariantDTO(category="safety", name="Conserve total wallet balance", status="preserved", detail="Rollback restores victim wallet atomically."),
+                        GeneratedInvariantDTO(category="operational", name="Predictable tail latency", status="warning", detail="Deadlock detection waits up to deadlock_timeout (~1s) before aborting."),
+                    ],
+                    comparison_note="Demonstrates why locking arbitrary source-then-destination causes cyclic waits.",
+                ),
+                GeneratedNodeDTO(
+                    id="n_sorted_leaf",
+                    parent_id="root",
+                    branch_label="Canonical ID order + balance check",
+                    depth=1,
+                    origin="prebuilt_branch",
+                    answer_alignment="what_if_branch",
+                    title="Outcome: Zero deadlocks, 150 + 250 = 400",
+                    situation="Both T1 and T2 sort lock order as `11111 -> 22222`. T1 completes and releases locks; T2 runs cleanly afterward.",
+                    consequence_summary="Eliminates circular waits, preserves total balance 400, and validates balance >= amount inside the lock.",
+                    system_impact="Consistent balances with zero deadlock aborts.",
+                    tradeoff_note="Pair canonical ordering with `SET LOCAL lock_timeout` for hot-wallet contention.",
+                    assumptions_used=assumptions,
+                    state_delta="wallet(11111) = 150, wallet(22222) = 250, sum = 400, deadlocks = 0",
+                    trace_steps=[
+                        GeneratedTraceStepDTO(time_label="t = 0ms", actor="T1", event="Locks 11111 -> 22222, transfers 100, COMMIT & release locks.", state_after="11111 = 100, 22222 = 300"),
+                        GeneratedTraceStepDTO(time_label="t = 3ms (concurrent)", actor="T2", event="Waits on 11111, locks 11111 -> 22222, transfers 50, COMMIT & release.", state_after="11111 = 150, 22222 = 250, deadlocks = 0"),
+                    ],
+                    is_terminal=True,
+                    invariants=[
+                        GeneratedInvariantDTO(category="safety", name="No lock deadlock cycle", status="preserved", detail="Deterministic min->max lock order prevents circular waits."),
+                        GeneratedInvariantDTO(category="safety", name="Conserve total wallet balance", status="preserved", detail="Total remains 400 (150 + 250)."),
+                        GeneratedInvariantDTO(category="safety", name="No negative wallet balance", status="preserved", detail="Balance >= amount checked after row locks are acquired."),
+                        GeneratedInvariantDTO(category="operational", name="Serialized lock wait efficiency", status="preserved", detail="Short transaction + SET LOCAL lock_timeout protects pool."),
+                    ],
+                    comparison_note="Reference strategy eliminating circular deadlocks while upholding balance invariants.",
                 ),
             ],
         )

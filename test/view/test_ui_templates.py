@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from jinja2 import Environment, FileSystemLoader, select_autoescape
+from source.view.pages import create_template_environment
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 TEMPLATES_DIR = ROOT_DIR / "source" / "view" / "templates"
@@ -20,7 +20,7 @@ STATIC_CSS_DIR = ROOT_DIR / "source" / "view" / "static" / "css"
     ("profile", "/profile"),
 ])
 def test_top_navigation_keeps_destinations_and_marks_current_page(nav: str, href: str) -> None:
-    env = Environment(loader=FileSystemLoader(str(TEMPLATES_DIR)), autoescape=True)
+    env = create_template_environment()
     rendered = env.get_template("base.html").render(account_authenticated=True, nav_active=nav)
     navigation = rendered.split('id="app-navigation">', 1)[1].split("</nav>", 1)[0]
     assert navigation.count("<a ") == 7
@@ -36,7 +36,7 @@ def test_top_navigation_keeps_destinations_and_marks_current_page(nav: str, href
 
 
 def test_public_navigation_and_auth_pages_keep_their_access_boundaries() -> None:
-    env = Environment(loader=FileSystemLoader(str(TEMPLATES_DIR)), autoescape=True)
+    env = create_template_environment()
     public = env.get_template("base.html").render(account_authenticated=False, nav_active="home")
     navigation = public.split('id="app-navigation">', 1)[1].split("</nav>", 1)[0]
     assert navigation.count("<a ") == 1
@@ -50,7 +50,7 @@ def test_public_navigation_and_auth_pages_keep_their_access_boundaries() -> None
 
 @pytest.mark.parametrize("nav", ["home", "history"])
 def test_removed_tabs_remain_reachable_through_logo_and_account_menu(nav: str) -> None:
-    env = Environment(loader=FileSystemLoader(str(TEMPLATES_DIR)), autoescape=True)
+    env = create_template_environment()
     rendered = env.get_template("base.html").render(account_authenticated=True, nav_active=nav)
     assert 'aria-label="interviewUS — Trang chủ" href="/"' in rendered
     menu = rendered.split('<details class="account-menu">', 1)[1].split('</details>', 1)[0]
@@ -60,10 +60,7 @@ def test_removed_tabs_remain_reachable_through_logo_and_account_menu(nav: str) -
 
 
 def test_u01_base_template_renders_semantic_vietnamese_landmarks_skip_link_and_demo_badge() -> None:
-    env = Environment(
-        loader=FileSystemLoader(str(TEMPLATES_DIR)),
-        autoescape=select_autoescape(["html", "xml"]),
-    )
+    env = create_template_environment()
     child = env.from_string(
         '{% extends "base.html" %}'
         "{% block content %}"

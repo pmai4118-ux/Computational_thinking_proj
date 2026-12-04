@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from contextlib import asynccontextmanager
 from pathlib import Path
+import json
 from urllib.parse import urlencode
 
 from fastapi import FastAPI, Request, Response
@@ -86,9 +87,17 @@ from source.service.providers.factory import create_evidence_interpreter, create
 from source.service.providers.interfaces import EvidenceInterpreter
 from source.service.providers.replay_provider import ReplaySimulator
 from source.service.seed_loader import load_seed_catalog_into_repository
+from source.service.content_localization_service import present, bank as localized_bank
 from source.view.pages import build_pages_router
 from source.view.learning_pages import build_learning_pages_router
 from source.view.auth_pages import build_auth_pages_router
+from source.view.i18n import (
+    LANG_COOKIE_NAME,
+    SUPPORTED_LANGUAGES,
+    normalize_lang,
+    reset_current_lang,
+    set_current_lang,
+)
 from source.view.notification_pages import build_notification_pages_router
 from source.Control.evaluation_controller import build_evaluation_router
 
@@ -198,7 +207,10 @@ def create_app(
                 or (q.category == "technical_case" and q.replay_grounding is None)
                 for q in approved_qs
             )
-        if not existing_skills or needs_metadata_backfill:
+        # The built-in SQLite catalog receives new immutable seed versions on
+        # upgrade too. The importer validates and preserves existing submissions.
+        # Injected repositories retain the existing opt-in seeding behavior.
+        if not existing_skills or needs_metadata_backfill or resolved_content_repo is default_store:
             load_seed_catalog_into_repository(resolved_content_repo)
 
     resolved_interpreter = (
@@ -377,6 +389,70 @@ def create_app(
             and bool(question_preview[0])
             and question_preview[1] == "preview"
         )
+
+    @app.middleware("http")
+    async def bind_ui_language(request: Request, call_next):
+        query_lang = request.query_params.get("lang")
+        cookie_lang = request.cookies.get(LANG_COOKIE_NAME)
+        active_lang = normalize_lang(
+            query_lang if query_lang and query_lang.strip().casefold() in SUPPORTED_LANGUAGES else cookie_lang
+        )
+        token = set_current_lang(active_lang)
+        try:
+            response = await call_next(request)
+        finally:
+            reset_current_lang(token)
+        if response.headers.get("content-type", "").startswith("text/html"):
+            response.headers["Content-Language"] = active_lang
+            vary = response.headers.get("Vary", "")
+            if "cookie" not in vary.lower().split(","):
+                response.headers["Vary"] = ", ".join(filter(None, [vary, "Cookie"]))
+        if query_lang and query_lang.strip().casefold() in SUPPORTED_LANGUAGES:
+            response.set_cookie(
+                LANG_COOKIE_NAME,
+                active_lang,
+                max_age=31536000,
+                path="/",
+                samesite="lax",
+                secure=request.url.scheme == "https",
+            )
+        return response
+
+    @app.middleware("http")
+    async def localized_presentation(request: Request, call_next):
+        # This adapter runs after authorization, and transforms responses only.
+        # Requests, repositories, scoring and evidence input are never rewritten.
+        response = await call_next(request)
+        locale = request.headers.get("x-display-locale")
+        if (locale not in SUPPORTED_LANGUAGES or not request.url.path.startswith("/api/")
+            or request.url.path == "/api/learning-paths/catalog"
+            or not response.headers.get("content-type", "").startswith("application/json")):
+            return response
+        body = b"".join([chunk async for chunk in response.body_iterator])
+        try:
+            payload = json.loads(body)
+        except (ValueError, UnicodeDecodeError):
+            unchanged = Response(body, status_code=response.status_code, background=response.background)
+            unchanged.raw_headers = response.raw_headers
+            return unchanged
+        if response.status_code == 200 and request.url.path == "/api/questions" and isinstance(payload, dict) and "questions" in payload:
+            payload = localized_bank(payload, locale)
+        else:
+            payload = present(payload, locale)
+        localized = JSONResponse(payload, status_code=response.status_code, background=response.background)
+        # Preserve repeated headers (especially Set-Cookie) and replace body metadata.
+        vary = [part.strip() for part in response.headers.get("vary", "").split(",") if part.strip()]
+        if "x-display-locale" not in {part.casefold() for part in vary}:
+            vary.append("X-Display-Locale")
+        localized.raw_headers = [
+            (key, value) for key, value in response.raw_headers
+            if key.lower() not in {b"content-length", b"content-language", b"vary"}
+        ] + [
+            (b"content-length", str(len(localized.body)).encode("ascii")),
+            (b"content-language", locale.encode("ascii")),
+            (b"vary", ", ".join(vary).encode("latin-1")),
+        ]
+        return localized
 
     @app.middleware("http")
     async def require_account(request: Request, call_next):

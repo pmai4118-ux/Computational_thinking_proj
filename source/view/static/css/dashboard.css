@@ -23,13 +23,13 @@
 }
 
 html[data-theme="dark"] .dashboard-page {
-  --dash-hm-l0: #223231;
-  --dash-hm-l1: #11433E;
-  --dash-hm-l2: #16665E;
-  --dash-hm-l3: #1E9687;
-  --dash-hm-l4: #38C7B2;
-  --dash-hm-future: #172423;
-  --dash-warm-bg: #45341B;
+  --dash-hm-l0: #161A1B;
+  --dash-hm-l1: #0E2623;
+  --dash-hm-l2: #16403B;
+  --dash-hm-l3: #2E6E64;
+  --dash-hm-l4: #5FA396;
+  --dash-hm-future: #090B0C;
+  --dash-warm-bg: #302412;
   --dash-warm-border: rgba(251, 191, 36, 0.34);
   --dash-warm-text: #FCD34D;
   --dash-warm-bar: #F59E0B;
@@ -83,7 +83,7 @@ html[data-theme="dark"] .dashboard-page {
 }
 
 html[data-theme="dark"] .dashboard-page .dash-eyebrow-pill {
-  border-color: rgba(56, 199, 178, 0.34);
+  border-color: rgba(95, 163, 150, 0.2);
 }
 
 .dashboard-page .dash-live-dot {
@@ -310,7 +310,7 @@ html[data-theme="dark"] .dashboard-page .dash-eyebrow-pill {
 
 html[data-theme="dark"] .dashboard-page .dash-kpi-card__icon--accent {
   color: var(--color-accent-bright);
-  border-color: rgba(56, 199, 178, 0.32);
+  border-color: rgba(95, 163, 150, 0.2);
 }
 
 .dashboard-page .dash-kpi-card__icon--warm {
@@ -1058,3 +1058,30 @@ html[data-theme="dark"] .dashboard-page .dash-kpi-card__icon--accent {
     transition: none;
   }
 }
+
+.dash-profile-intro { display: flex; align-items: center; gap: clamp(14px, 2vw, 28px); min-width: 0; }
+.dash-profile-cover { display: grid; place-items: center; width: clamp(72px, 9vw, 128px); aspect-ratio: 1; flex: none; border-radius: 8px; background: repeating-linear-gradient(135deg, #185e56 0 12px, #206b62 12px 14px); text-decoration: none; }
+.dash-profile-avatar { display: grid; place-items: center; width: 64%; aspect-ratio: 1; border-radius: 50%; background: #e5f4ec; color: #114940; font: 600 clamp(22px,3vw,38px)/1 var(--font-sans); border: 3px solid #fff; outline: 2px solid #86b6a7; }
+.dash-profile-name { color: var(--color-primary); font-size: var(--font-size-sm); overflow-wrap: anywhere; }
+.dash-profile-intro .dash-hero__copy { min-width: 0; }
+@media (max-width: 40rem) { .dash-profile-intro { align-items: flex-start; } }
+.profile-banner,.portrait-preview { --hill:#428879; --sky:#c7e6d5; --land:#195951; background: radial-gradient(ellipse 64% 145% at 90% 160%,var(--land) 65%,transparent 65.5%),radial-gradient(ellipse 84% 145% at 23% 155%,var(--hill) 65%,transparent 65.5%),var(--sky); background-size:cover; background-position:center; }
+[data-cover=ocean] { --hill:#4984a5; --sky:#b5dcec; --land:#224d71; }
+[data-cover=sunset] { --hill:#bb725f; --sky:#f4d8bc; --land:#7c4b54; }
+.profile-banner { grid-column:1/-1; min-height:clamp(155px,18vw,290px); display:flex; justify-content:flex-end; align-items:flex-end; padding:16px; border-radius:8px; }
+.profile-edit { padding:10px 16px; background:white; color:#194a43; border:1px solid #c2d4ce; border-radius:6px; font:600 1rem var(--font-sans); cursor:pointer; }
+.dash-profile-intro { padding-inline:clamp(4px,2vw,28px); }
+.portrait-button,.portrait-preview span { background:#d9eee1 center/cover; color:#17493f; border:5px solid var(--portrait-ring,#368573); border-radius:50%; box-shadow:0 0 0 4px var(--color-surface); }
+.portrait-button { position:relative; width:clamp(76px,9vw,134px); aspect-ratio:1; flex:none; margin-top:-58px; font:600 clamp(24px,3vw,44px) var(--font-sans); cursor:pointer; }
+.portrait-camera { position:absolute; right:-3px; bottom:0; background:var(--color-surface); color:var(--color-text); border-radius:50%; padding:5px; font-size:18px; }
+.dash-profile-intro .dash-profile-name { font-size:clamp(21px,2vw,30px); font-weight:650; text-decoration:none; }
+.dashboard-page .dash-profile-intro .dash-hero__title { font-size:var(--font-size-base); }
+#profile-editor { width:min(440px,94vw); max-height:90dvh; overflow:auto; padding:24px; background:var(--color-surface); color:var(--color-text); border:1px solid var(--color-border); border-radius:10px; }
+#profile-editor::backdrop { background:#10272199; }
+#profile-editor form,#profile-editor label { display:grid; gap:8px; }
+#profile-editor form { gap:16px; }
+#profile-editor h2,#profile-editor p { margin:0; }
+#profile-editor input,#profile-editor select { min-width:0; max-width:100%; font:inherit; }
+.portrait-preview { height:92px; padding:14px; border-radius:5px; }
+.portrait-preview span { display:grid; place-items:center; width:64px; height:64px; font-size:24px; }
+.profile-editor-note { color:var(--color-text-secondary); }

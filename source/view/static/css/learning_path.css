@@ -178,8 +178,25 @@
 }
 
 html[data-theme="dark"] .baseline-banner {
-  border-color: rgba(56, 199, 178, 0.36);
-  background: var(--color-primary-solid);
+  border-color: rgba(95, 163, 150, 0.24);
+  background: linear-gradient(135deg, #0D1918 0%, #0A1110 100%);
+  box-shadow: var(--shadow-card);
+}
+
+html[data-theme="dark"] .baseline-banner .stitch-eyebrow {
+  color: #8FC4BA;
+}
+
+html[data-theme="dark"] .baseline-banner #baseline-status-pill {
+  background: rgba(95, 163, 150, 0.12);
+  border-color: rgba(95, 163, 150, 0.28);
+  color: #CFE3DF;
+}
+
+html[data-theme="dark"] .baseline-cta-btn {
+  background: #163B36;
+  color: #F3F5F5;
+  border-color: rgba(95, 163, 150, 0.34);
 }
 
 /* Roadmap Plan Entry (immediately above LESSON 01) */
@@ -481,23 +498,24 @@ html[data-theme="dark"] .baseline-banner {
 }
 
 html[data-theme="dark"] .phase-intro {
-  background: var(--color-primary-solid);
+  background: linear-gradient(135deg, #0F1D1B 0%, #0C1413 100%);
+  border-bottom: 1px solid var(--color-border);
 }
 
 html[data-theme="dark"] .phase-button {
-  background: var(--color-surface-elevated, #21302F);
-  border-color: var(--color-border, #2B3D3B);
+  background: var(--color-surface-elevated, #121516);
+  border-color: var(--color-border, #1F2424);
 }
 
 html[data-theme="dark"] .phase-button.is-active {
-  background: #183835;
-  border-color: var(--color-accent-bright, #38C7B2);
+  background: #0F1D1B;
+  border-color: var(--color-border-accent, #24403B);
 }
 
 html[data-theme="dark"] .phase-button.is-active .phase-icon-badge,
 html[data-theme="dark"] .phase-button.is-active .phase-num-pill {
-  background: var(--color-accent-bright, #38C7B2);
-  color: var(--color-on-accent-bright, #072220);
+  background: var(--color-accent-bright, #5FA396);
+  color: var(--color-on-accent-bright, #041210);
 }
 
 .phase-tip {
@@ -715,6 +733,8 @@ html[data-theme="dark"] .phase-button.is-active .phase-num-pill {
   justify-content: center;
   width: 76px;
   height: 76px;
+  min-width: 0;
+  padding: 0;
   background: var(--color-primary-solid, #0B4E4A);
   border: 4px solid var(--color-surface, #FFFFFF);
   border-radius: 50%;
@@ -750,6 +770,14 @@ html[data-theme="dark"] .phase-button.is-active .phase-num-pill {
   outline-color: var(--lesson-completed-border);
   outline-style: solid;
   box-shadow: 0 0 0 9px var(--lesson-completed-surface);
+}
+
+.is-in-progress .lesson-node {
+  background: var(--lesson-in-progress-solid);
+  color: var(--color-on-primary-solid);
+  outline-color: var(--lesson-in-progress-border);
+  outline-style: solid;
+  box-shadow: 0 0 0 9px var(--lesson-in-progress-surface);
 }
 
 .lesson-card {
@@ -788,6 +816,22 @@ html[data-theme="dark"] .phase-button.is-active .phase-num-pill {
 .learning-lesson.is-complete .lesson-progress__meter { accent-color: var(--lesson-completed-ink); }
 .learning-lesson.is-complete .lesson-progress__meter::-webkit-progress-value { background: var(--lesson-completed-ink); }
 .learning-lesson.is-complete .lesson-progress__meter::-moz-progress-bar { background: var(--lesson-completed-ink); }
+
+.learning-lesson.is-in-progress .lesson-card {
+  background: var(--lesson-in-progress-surface);
+  border-color: var(--lesson-in-progress-border);
+}
+.learning-lesson.is-in-progress :is(.lesson-card-meta .stitch-eyebrow, .lesson-progress__value) {
+  color: var(--lesson-in-progress-ink);
+}
+.learning-lesson.is-in-progress .lesson-state.is-in-progress {
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--lesson-in-progress-border);
+  color: var(--lesson-in-progress-ink);
+}
+.learning-lesson.is-in-progress .lesson-progress__meter { accent-color: var(--lesson-in-progress-ink); }
+.learning-lesson.is-in-progress .lesson-progress__meter::-webkit-progress-value { background: var(--lesson-in-progress-ink); }
+.learning-lesson.is-in-progress .lesson-progress__meter::-moz-progress-bar { background: var(--lesson-in-progress-ink); }
 
 .lesson-card-meta {
   display: flex;
@@ -1325,9 +1369,9 @@ html[data-theme="dark"] .phase-button.is-active .phase-num-pill {
 }
 
 html[data-theme="dark"] .settings-track-chip.is-selected {
-  background: var(--color-accent-bright, #38C7B2);
-  color: var(--color-on-accent-bright, #072220);
-  border-color: var(--color-accent-bright, #38C7B2);
+  background: var(--color-primary-solid, #163B36);
+  color: var(--color-on-primary-solid, #FFFFFF);
+  border-color: var(--color-border-accent, #24403B);
 }
 
 .settings-inner-head {
@@ -1382,8 +1426,8 @@ html[data-theme="dark"] .settings-track-chip.is-selected {
 }
 
 html[data-theme="dark"] .settings-mode-tab.is-active {
-  background: var(--color-accent-bright, #38C7B2);
-  color: var(--color-on-accent-bright, #072220);
+  background: var(--color-primary-solid, #163B36);
+  color: var(--color-on-primary-solid, #FFFFFF);
 }
 
 .settings-select-grid {
@@ -1588,14 +1632,14 @@ html[data-theme="dark"] .settings-mode-tab.is-active {
 
 html[data-theme="dark"] .duration-chips button.is-selected,
 html[data-theme="dark"] .hours-chips button.is-selected {
-  background: var(--color-accent-bright, #38C7B2);
-  border-color: var(--color-accent-bright, #38C7B2);
-  color: var(--color-on-accent-bright, #072220);
+  background: var(--color-primary-solid, #163B36);
+  border-color: var(--color-border-accent, #24403B);
+  color: var(--color-on-primary-solid, #FFFFFF);
 }
 
 html[data-theme="dark"] .duration-chips button.is-selected small,
 html[data-theme="dark"] .hours-chips button.is-selected small {
-  color: #0B302D;
+  color: #CFE3DF;
 }
 
 .settings-hours-summary {
@@ -2167,9 +2211,9 @@ html[data-theme="dark"] .confirmation-card {
 }
 
 html[data-theme="dark"] .stitch-check-btn.is-checked {
-  background: var(--color-accent-bright, #38C7B2);
-  border-color: var(--color-accent-bright, #38C7B2);
-  color: var(--color-on-accent-bright, #072220);
+  background: var(--color-primary-solid, #163B36);
+  border-color: var(--color-border-accent, #24403B);
+  color: var(--color-on-primary-solid, #FFFFFF);
 }
 
 .stitch-check-btn.is-checked .material-symbols-outlined {
@@ -2237,9 +2281,9 @@ html[data-theme="dark"] .stitch-check-btn.is-checked {
 }
 
 html[data-theme="dark"] .practice-kind-pill.is-original {
-  background: var(--color-accent-bright, #38C7B2);
-  color: var(--color-on-accent-bright, #072220);
-  border-color: var(--color-accent-bright, #38C7B2);
+  background: var(--color-primary-solid, #163B36);
+  color: var(--color-on-primary-solid, #FFFFFF);
+  border-color: var(--color-border-accent, #24403B);
 }
 
 .practice-kind-icon {
@@ -2666,6 +2710,12 @@ html[data-theme="dark"] .today-tab.is-active {
     background: #E6F4F1;
     color: #083B38;
     transform: translateY(-1px);
+  }
+
+  html[data-theme="dark"] .baseline-cta-btn:hover:not(:disabled) {
+    background: #1D4B45;
+    color: #FFFFFF;
+    border-color: rgba(95, 163, 150, 0.5);
   }
 
   .phase-button:hover:not(:disabled) {
@@ -3133,4 +3183,18 @@ html[data-theme="dark"] .today-tab.is-active {
   .phase-sidebar {
     display: none;
   }
+}
+
+/* Keep lesson contents inside their grid tracks without clipping text. */
+.learning-lesson, .lesson-card, .lesson-card-actions { min-width: 0; }
+.lesson-card :is(h3, p, button, .lesson-duration-tag, .lesson-state) { overflow-wrap: anywhere; }
+.lesson-card-actions > button { min-width: 0; white-space: normal; }
+@media (max-width: 600px) {
+  .lesson-duration-tag { max-width: 100%; }
+  .lesson-card-footer { align-items: stretch; }
+}
+
+.today-schedule-card > .today-schedule-card__actions { flex: 0 1 auto; margin-left: auto; justify-content: flex-end; }
+@media (max-width: 1100px) {
+  .today-schedule-card__actions { justify-content: flex-end; justify-self: end; }
 }

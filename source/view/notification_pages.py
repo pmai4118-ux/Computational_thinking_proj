@@ -16,14 +16,15 @@ from source.Control.interview_controller import (
 from source.Control.notification_controller import NotificationController
 from source.Model.identity import hash_owner_token
 from source.Model.notification import Notification, NotificationCategory
+from source.view.i18n import get_current_lang, t
 from source.view.pages import create_template_environment
 
 MAX_NOTIFICATION_FORM_BYTES = 4096
 VIETNAM_TZ = timezone(timedelta(hours=7))
-CATEGORY_LABELS = {
-    NotificationCategory.INTERVIEW: "Phỏng vấn",
-    NotificationCategory.ASSESSMENT: "Đánh giá",
-    NotificationCategory.ACCOUNT: "Tài khoản",
+CATEGORY_LABEL_KEYS = {
+    NotificationCategory.INTERVIEW: "notif.cat.interview",
+    NotificationCategory.ASSESSMENT: "notif.cat.assessment",
+    NotificationCategory.ACCOUNT: "notif.cat.account",
 }
 CATEGORY_ICONS = {
     NotificationCategory.INTERVIEW: "forum",
@@ -70,27 +71,61 @@ def _return_path(category: str, state: str, query: str) -> str:
     return "/notifications" + suffix
 
 
+_EN_NOTIFICATION_TEXT = {
+    "Hoàn thiện hồ sơ cá nhân": "Complete your profile",
+    "Thêm thông tin học tập và vị trí mục tiêu để chuẩn bị nội dung luyện tập.": "Add your education and target role to personalize practice content.",
+    "Mật khẩu tài khoản đã thay đổi": "Account password changed",
+    "Nếu bạn không tự đổi mật khẩu, hãy đổi lại ngay và đăng xuất khỏi trình duyệt hiện tại.": "If you did not make this change, update your password immediately and sign out.",
+    "Phiên luyện phỏng vấn đã hoàn tất": "Interview session completed",
+    "Phiên luyện phỏng vấn đã kết thúc": "Interview session ended",
+    "Mở tổng kết để xem lại tiến độ và các câu trả lời trong phiên.": "Open the summary to review your progress and answers in this session.",
+    "Bạn có thể mở tổng kết để xem lại những câu đã trả lời.": "You can open the summary to review the questions you answered.",
+    "Kết quả đánh giá đã sẵn sàng": "Evaluation results ready",
+    "Mở phản hồi rubric để xem điểm và bằng chứng trong câu trả lời của bạn.": "Open rubric feedback to review your score and evidence quotes.",
+    "Đánh giá chưa hoàn tất": "Evaluation incomplete",
+    "Câu trả lời vẫn được lưu. Mở trạng thái đánh giá để xem liệu có thể thử lại.": "Your saved answer is preserved. Open evaluation status to see if you can retry.",
+    "Đánh giá câu trả lời hoàn tất": "Answer evaluation completed",
+    "Đánh giá câu trả lời chưa thành công": "Answer evaluation failed",
+    "Kết quả rubric và bằng chứng đã sẵn sàng để bạn xem lại.": "Your rubric score and evidence quotes are ready to review.",
+    "Câu trả lời đã lưu vẫn được giữ nguyên. Bạn có thể mở lại để thử đánh giá.": "Your saved answer is preserved. Open it to retry evaluation.",
+}
+
+
+def _localize_notification_text(title: str, message: str) -> tuple[str, str]:
+    if get_current_lang() != "en":
+        return title, message
+    return (
+        _EN_NOTIFICATION_TEXT.get(title, title),
+        _EN_NOTIFICATION_TEXT.get(message, message),
+    )
+
+
 def _display_item(notification: Notification, now: datetime) -> dict[str, object]:
     local_time = notification.created_at.astimezone(VIETNAM_TZ)
     today = now.astimezone(VIETNAM_TZ).date()
     delta_seconds = max(0, int((now - notification.created_at).total_seconds()))
     if delta_seconds < 60:
-        age_label = "Vừa xong"
+        age_label = t("notif.just_now")
     elif delta_seconds < 3600:
-        age_label = f"{delta_seconds // 60} phút trước"
+        age_label = t("notif.minutes_ago", n=delta_seconds // 60)
     elif delta_seconds < 86_400:
-        age_label = f"{delta_seconds // 3600} giờ trước"
+        age_label = t("notif.hours_ago", n=delta_seconds // 3600)
     else:
         age_label = local_time.strftime("%d/%m/%Y · %H:%M")
     if local_time.date() == today:
-        group_label = "Hôm nay"
+        group_label = t("notif.today")
     elif local_time.date() == today - timedelta(days=1):
-        group_label = "Hôm qua"
+        group_label = t("notif.yesterday")
     else:
         group_label = local_time.strftime("%d/%m/%Y")
+    display_title, display_message = _localize_notification_text(
+        notification.title, notification.message
+    )
     return {
         "notification": notification,
-        "category_label": CATEGORY_LABELS[notification.category],
+        "title": display_title,
+        "message": display_message,
+        "category_label": t(CATEGORY_LABEL_KEYS[notification.category]),
         "category_icon": CATEGORY_ICONS[notification.category],
         "age_label": age_label,
         "group_label": group_label,
@@ -150,7 +185,7 @@ def build_notification_pages_router(controller: NotificationController) -> APIRo
                     "unread" if unread_only else "all",
                     search_query,
                 ),
-                category_labels={key.value: label for key, label in CATEGORY_LABELS.items()},
+                category_labels={key.value: t(label_key) for key, label_key in CATEGORY_LABEL_KEYS.items()},
             )
         )
         if created_cookie:
@@ -160,11 +195,11 @@ def build_notification_pages_router(controller: NotificationController) -> APIRo
     @router.post("/notifications/read-all")
     async def mark_all_read(request: Request) -> Response:
         if not _same_origin(request):
-            return HTMLResponse("Yêu cầu không hợp lệ.", status_code=status.HTTP_403_FORBIDDEN)
+            return HTMLResponse(t("notif.invalid_request"), status_code=status.HTTP_403_FORBIDDEN)
         form = await _form_fields(request)
         if form is None:
             return HTMLResponse(
-                "Biểu mẫu quá lớn hoặc không hợp lệ.",
+                t("notif.invalid_form"),
                 status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
             )
         token = request.cookies.get(OWNER_COOKIE_NAME)
@@ -182,11 +217,11 @@ def build_notification_pages_router(controller: NotificationController) -> APIRo
     @router.post("/notifications/{notification_id}/read")
     async def mark_notification_read(notification_id: str, request: Request) -> Response:
         if not _same_origin(request):
-            return HTMLResponse("Yêu cầu không hợp lệ.", status_code=status.HTTP_403_FORBIDDEN)
+            return HTMLResponse(t("notif.invalid_request"), status_code=status.HTTP_403_FORBIDDEN)
         form = await _form_fields(request)
         if form is None:
             return HTMLResponse(
-                "Biểu mẫu quá lớn hoặc không hợp lệ.",
+                t("notif.invalid_form"),
                 status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
             )
         token = request.cookies.get(OWNER_COOKIE_NAME)
@@ -204,7 +239,7 @@ def build_notification_pages_router(controller: NotificationController) -> APIRo
     @router.post("/notifications/{notification_id}/open")
     async def open_notification(notification_id: str, request: Request) -> Response:
         if not _same_origin(request):
-            return HTMLResponse("Yêu cầu không hợp lệ.", status_code=status.HTTP_403_FORBIDDEN)
+            return HTMLResponse(t("notif.invalid_request"), status_code=status.HTTP_403_FORBIDDEN)
         token = request.cookies.get(OWNER_COOKIE_NAME)
         if not token:
             return RedirectResponse("/notifications", status_code=status.HTTP_303_SEE_OTHER)

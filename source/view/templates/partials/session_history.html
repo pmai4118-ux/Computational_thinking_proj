@@ -3,39 +3,39 @@
   <div class="stack">
     <div class="welcome-history__head">
       <div>
-        <h2 id="history-heading">{{ 'Toàn bộ phiên đã lưu' if history_is_full else '3 phiên gần nhất' }}</h2>
-        <p class="text-secondary reading-measure">
-          {{ 'Các phiên được sắp từ mới nhất đến cũ nhất.' if history_is_full else 'Tiếp tục phiên đang làm hoặc xem lại kết quả gần đây.' }}
+        <h2 id="history-heading" data-i18n-phrase="{{ ('Toàn bộ phiên đã lưu' if history_is_full else '3 phiên gần nhất') }}">{{ ('Toàn bộ phiên đã lưu' if history_is_full else '3 phiên gần nhất') | tr }}</h2>
+        <p class="text-secondary reading-measure" data-i18n-phrase="{{ ('Các phiên được sắp từ mới nhất đến cũ nhất.' if history_is_full else 'Tiếp tục phiên đang làm hoặc xem lại kết quả gần đây.') }}">
+          {{ ('Các phiên được sắp từ mới nhất đến cũ nhất.' if history_is_full else 'Tiếp tục phiên đang làm hoặc xem lại kết quả gần đây.') | tr }}
         </p>
       </div>
       <div class="action-row history-preview-actions">
         {% if history_total is defined %}
-          <span class="badge" data-history-count aria-live="polite">{{ sessions|default([])|length }}{% if not history_is_full %} / {{ history_total }}{% endif %} phiên</span>
+          <span class="badge" data-history-count aria-live="polite">{{ sessions|default([])|length }}{% if not history_is_full %} / {{ history_total }}{% endif %} {{ 'phiên' if current_lang() != 'en' else 'sessions' }}</span>
         {% endif %}
         {% if not history_is_full %}
-          <a class="btn btn--secondary" href="/history" data-history-all>Xem tất cả {{ icon('arrow') }}</a>
+          <a class="btn btn--secondary" href="/history" data-history-all><span data-i18n-phrase="{{ 'Xem tất cả' }}">{{ 'Xem tất cả' | tr }}</span> {{ icon('arrow') }}</a>
         {% endif %}
       </div>
     </div>
 
     {% if sessions is defined and sessions %}
       {% if history_is_full %}
-        <div class="history-filters" role="group" aria-label="Lọc phiên theo trạng thái">
+        <div class="history-filters" role="group" aria-label="{{ 'Lọc phiên theo trạng thái' | tr }}" data-i18n-aria-label-phrase="{{ 'Lọc phiên theo trạng thái' }}">
           <button type="button" class="history-filter-chip is-active" data-history-filter="all" aria-pressed="true">
             <span class="material-symbols-outlined" aria-hidden="true">view_list</span>
-            <span>Tất cả</span>
+            <span data-i18n-phrase="{{ 'Tất cả' }}">{{ 'Tất cả' | tr }}</span>
           </button>
           <button type="button" class="history-filter-chip" data-history-filter="active" aria-pressed="false">
             <span class="material-symbols-outlined" aria-hidden="true">pending</span>
-            <span>Đang thực hiện</span>
+            <span data-i18n-phrase="{{ 'Đang thực hiện' }}">{{ 'Đang thực hiện' | tr }}</span>
           </button>
           <button type="button" class="history-filter-chip" data-history-filter="completed" aria-pressed="false">
             <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
-            <span>Đã hoàn thành</span>
+            <span data-i18n-phrase="{{ 'Đã hoàn thành' }}">{{ 'Đã hoàn thành' | tr }}</span>
           </button>
           <button type="button" class="history-filter-chip" data-history-filter="early" aria-pressed="false">
             <span class="material-symbols-outlined" aria-hidden="true">stop_circle</span>
-            <span>Kết thúc sớm</span>
+            <span data-i18n-phrase="{{ 'Kết thúc sớm' }}">{{ 'Kết thúc sớm' | tr }}</span>
           </button>
         </div>
       {% endif %}
@@ -103,9 +103,9 @@
 
             <div class="action-row session-item__actions">
               {% if item.state.value == "in_progress" %}
-                <a class="btn btn--primary" href="/sessions/{{ item.session_id }}">Tiếp tục phiên</a>
+                <a class="btn btn--primary" href="/sessions/{{ item.session_id }}" data-i18n-phrase="{{ 'Tiếp tục phiên' }}">{{ 'Tiếp tục phiên' | tr }}</a>
               {% else %}
-                <a class="btn btn--secondary" href="/sessions/{{ item.session_id }}/summary">Xem tổng kết</a>
+                <a class="btn btn--secondary" href="/sessions/{{ item.session_id }}/summary" data-i18n-phrase="{{ 'Xem tổng kết' }}">{{ 'Xem tổng kết' | tr }}</a>
               {% endif %}
             </div>
           </li>
@@ -114,21 +114,21 @@
 
       {% if history_is_full %}
         <div class="card card--subtle history-filter-empty" id="history-filter-empty" hidden>
-          <p>Không có phiên nào thuộc trạng thái đang chọn.</p>
-          <button type="button" class="btn btn--secondary" id="history-filter-reset">Hiển thị tất cả phiên</button>
+          <p data-i18n-phrase="{{ 'Không có phiên nào thuộc trạng thái đang chọn.' }}">{{ 'Không có phiên nào thuộc trạng thái đang chọn.' | tr }}</p>
+          <button type="button" class="btn btn--secondary" id="history-filter-reset" data-i18n-phrase="{{ 'Hiển thị tất cả phiên' }}">{{ 'Hiển thị tất cả phiên' | tr }}</button>
         </div>
       {% endif %}
     {% else %}
       <div class="card card--subtle">
         <p style="margin-top: 0;">
           {% if sessions is not defined %}
-            Mở lịch sử để xem các phiên đã lưu của bạn.
+            <span data-i18n-phrase="{{ 'Mở lịch sử để xem các phiên đã lưu của bạn.' }}">{{ 'Mở lịch sử để xem các phiên đã lưu của bạn.' | tr }}</span>
           {% else %}
-            Chưa có phiên luyện tập nào trên trình duyệt này. Bạn có thể thiết lập phiên 4 câu ngay bây giờ.
+            <span data-i18n-phrase="{{ 'Chưa có phiên luyện tập nào trên trình duyệt này. Bạn có thể thiết lập phiên 4 câu ngay bây giờ.' }}">{{ 'Chưa có phiên luyện tập nào trên trình duyệt này. Bạn có thể thiết lập phiên 4 câu ngay bây giờ.' | tr }}</span>
           {% endif %}
         </p>
         <div class="action-row">
-          <a class="btn btn--secondary" href="/setup">Thiết lập phiên đầu tiên</a>
+          <a class="btn btn--secondary" href="/setup" data-i18n-phrase="{{ 'Thiết lập phiên đầu tiên' }}">{{ 'Thiết lập phiên đầu tiên' | tr }}</a>
         </div>
       </div>
     {% endif %}

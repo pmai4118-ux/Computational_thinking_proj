@@ -2994,6 +2994,278 @@
           "model_id": "gemini-3.8-flash-medium"
         }
       ]
+    },
+    "review.c05.binary_search_precheck.en.v1": {
+      "question_id": "review.c05.binary_search_precheck.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.c05.binary_search_precheck.en.v1",
+          "level": 1,
+          "title": "Preconditions and hot-path time costs",
+          "content": "In high-load systems, an O(log n) hot path must not include a global linear O(n) scan or validation. If storage guarantees sorted input, rechecking the full array on every query directly breaks the algorithm's performance contract.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.c05.binary_search_precheck.en.v1",
+          "level": 2,
+          "title": "Restore the performance contract and verify it",
+          "content": "Consider removing the initial ordering check to restore O(log n), or validating once at data ingestion/write time. Preserve leftward upper-bound narrowing after finding a match so lookup reaches the first occurrence. Benchmark large arrays to verify the lookup's scaling behavior.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.c05.binary_search_precheck.en.v1",
+          "level": 3,
+          "title": "Boundary tests for independent correctness and performance",
+          "content": "Cover empty and one-element arrays, and targets below the minimum or above the maximum. Test consecutive duplicates to ensure the first index is returned. Add an independent performance test counting main-loop iterations, checking they do not exceed ceil(log2(n)) comparisons on large arrays.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.c05.sql_query_parameterization.en.v1": {
+      "question_id": "review.c05.sql_query_parameterization.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.c05.sql_query_parameterization.en.v1",
+          "level": 1,
+          "title": "Parameterization and fetchone return values",
+          "content": "Query security requires separating executable SQL syntax from data using DB-API 2.0 parameterization instead of concatenation. `cursor.fetchone()` returns a row or `None` if no record matches.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.c05.sql_query_parameterization.en.v1",
+          "level": 2,
+          "title": "Parameterize queries and handle results safely",
+          "content": "Replace string formatting with SQLite `?` placeholders and pass data as `cursor.execute()`'s second argument. Store `fetchone()` in a variable and check existence before indexing, preserving the `int` or `None` contract. Use SQLite `:memory:` fixtures to independently test valid accounts, absent accounts and malicious injection strings.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.c05.sql_query_parameterization.en.v1",
+          "level": 3,
+          "title": "Single-element tuple syntax and SQL injection edge tests",
+          "content": "A single DB-API parameter tuple needs the trailing comma `(username,)`; otherwise a string may be treated as separate characters. Test special strings such as `' OR '1'='1` and single quotes `'` to verify literal handling and a safe `None` result without syntax errors or leaking other users' data.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.c04.bisect_left_bounds.en.v1": {
+      "question_id": "algo.c04.bisect_left_bounds.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.c04.bisect_left_bounds.en.v1",
+          "level": 1,
+          "title": "Partitioning and the half-open search interval",
+          "content": "Binary search operates on [lo, hi), partitioning elements smaller than item from those greater than or equal to it. The left bound is the first index satisfying element >= item.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.c04.bisect_left_bounds.en.v1",
+          "level": 2,
+          "title": "Establish loop invariants and analyze complexity",
+          "content": "Define all indices < lo as containing values < item and all indices >= hi as containing values >= item. Explain how lo = mid + 1 when sorted_collection[mid] < item, otherwise hi = mid, preserves this invariant and shrinks the range until lo == hi. Use halving of hi - lo and the fixed number of index variables to derive time and space complexity.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.c04.bisect_left_bounds.en.v1",
+          "level": 3,
+          "title": "Boundary cases and duplicate elements",
+          "content": "Test empty input and arrays whose elements are all below or above item, giving endpoint results 0 or len. In particular, test several consecutive copies of item to verify the first index. Also consider a customized [lo, hi] range and a one-element array.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.c04.balanced_brackets_stack.en.v1": {
+      "question_id": "algo.c04.balanced_brackets_stack.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.c04.balanced_brackets_stack.en.v1",
+          "level": 1,
+          "title": "LIFO and nested bracket expressions",
+          "content": "A stack's LIFO (Last-In, First-Out) order matches nested scopes: the latest opening bracket must close first. Valid balance requires every closing bracket to match the stack top and no unclosed openings after traversal.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.c04.balanced_brackets_stack.en.v1",
+          "level": 2,
+          "title": "Complexity analysis and a correctness argument",
+          "content": "Relate `append` and `pop` counts to string length n to explain runtime and worst-case space. Prove rejection for closing with an empty/mismatched stack and for a nonempty stack after traversal. Separate valid nesting, ordinary-character mixtures and invalid bracket structures in tests.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.c04.balanced_brackets_stack.en.v1",
+          "level": 3,
+          "title": "Boundary tests and violated-condition traps",
+          "content": "Include empty `\"\"`, bracket-free text and input starting with a closing bracket before the stack has elements. Include only-open inputs such as `\"(((\"` or `\"[{(\"` to test final `not stack`, and crossed pairs such as `\"{[(])}\"` to verify rejection of incorrect nesting.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.c03.inventory_race.en.v1": {
+      "question_id": "case.c03.inventory_race.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.c03.inventory_race.en.v1",
+          "level": 1,
+          "title": "Concurrent contention and data invariants",
+          "content": "The core issue is a check-then-act race: independent application instances read the same stock state before updating it. Since they do not share memory, protecting data integrity and invariants requires ACID transactions and concurrency control in the shared database.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.c03.inventory_race.en.v1",
+          "level": 2,
+          "title": "Transaction control and concurrent testing",
+          "content": "Consider a database transaction with pessimistic locking or a conditional atomic update at the data layer. Keep stock updates and order insertion in one transaction so any failed step rolls everything back. Design integration tests triggering concurrent requests to verify successful orders do not exceed stock and stock never becomes negative.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.c03.inventory_race.en.v1",
+          "level": 3,
+          "title": "Edge cases, resource cleanup and parallel-test traps",
+          "content": "Conditional updates must check affected rows before creating the order and committing. Configure lock timeouts and protected resource cleanup to avoid connection leaks or stuck transactions after exceptions. Use a barrier/latch so test threads truly contend simultaneously rather than accidentally run sequentially.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.c03.transfer_deadlock.en.v1": {
+      "question_id": "case.c03.transfer_deadlock.en.v1",
+      "model_id": "gemini-3.8-flash-low",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.c03.transfer_deadlock.en.v1",
+          "level": 1,
+          "title": "Exclusive locks and circular wait",
+          "content": "Deadlock occurs when transactions form a circular resource wait. A relational UPDATE takes an exclusive row lock (X-lock) until the transaction ends with COMMIT/ROLLBACK.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-low"
+        },
+        {
+          "question_id": "case.c03.transfer_deadlock.en.v1",
+          "level": 2,
+          "title": "Deterministic lock ordering",
+          "content": "Remove circular wait while preserving ACID by ordering lock acquisition deterministically regardless of transfer direction. Instead of source-then-destination roles, sort resources by ascending/descending ID, for example smaller wallet_id first, and lock using `SELECT ... FOR UPDATE` before balance calculations.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-low"
+        },
+        {
+          "question_id": "case.c03.transfer_deadlock.en.v1",
+          "level": 3,
+          "title": "Check affected rows and test balance conservation under races",
+          "content": "Handle insufficient source funds carefully: if a conditional source UPDATE with `balance >= amount` affects no rows (affected rows = 0), roll back instead of crediting the destination. Repeatedly run opposite concurrent transfers across threads, then verify the invariant that total wallet balances remain exactly conserved.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-low"
+        }
+      ]
+    },
+    "prog.c02.mutable_default_arg.en.v1": {
+      "question_id": "prog.c02.mutable_default_arg.en.v1",
+      "model_id": "gemini-3.8-flash-low",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.c02.mutable_default_arg.en.v1",
+          "level": 1,
+          "title": "Default argument initialization and mutability",
+          "content": "Python evaluates and initializes function defaults once at definition time, not on every call. A mutable default such as `list` therefore gives every argument-omitting call a reference to the same object in memory.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-low"
+        },
+        {
+          "question_id": "prog.c02.mutable_default_arg.en.v1",
+          "level": 2,
+          "title": "Sentinel values and the argument contract",
+          "content": "Avoid shared state by using an immutable sentinel, commonly `None`, as the default. Compare the received argument with that sentinel to choose a fresh list or update the supplied one. Test both default and explicit-list branches using identity (`is`).",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-low"
+        },
+        {
+          "question_id": "prog.c02.mutable_default_arg.en.v1",
+          "level": 3,
+          "title": "Avoid falsy checks on explicit empty lists",
+          "content": "`if not events:` wrongly treats an explicit empty `[]` like `None`, breaking caller-list identity. Check sentinel identity explicitly and test `events=[]` separately to verify `result is events`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-low"
+        }
+      ]
+    },
+    "prog.c02.closure_late_binding.en.v1": {
+      "question_id": "prog.c02.closure_late_binding.en.v1",
+      "model_id": "gemini-3.8-flash-low",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.c02.closure_late_binding.en.v1",
+          "level": 1,
+          "title": "Late binding in Python closures",
+          "content": "Python closures refer to free variables in the enclosing lexical scope by name rather than copying their values at definition. When a function executes, it looks up that variable's current value in the outer scope.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-low"
+        },
+        {
+          "question_id": "prog.c02.closure_late_binding.en.v1",
+          "level": 2,
+          "title": "Capture values and isolate scopes",
+          "content": "To remember each iteration's value while keeping no-argument calls, use defaults evaluated at definition time or create a new scope with a closure factory or functools.partial. Test the full function list rather than only isolated elements.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-low"
+        },
+        {
+          "question_id": "prog.c02.closure_late_binding.en.v1",
+          "level": 3,
+          "title": "Function-signature boundaries and independence tests",
+          "content": "When using default arguments, consider accidental explicit arguments while preserving the required zero-argument call contract. Also verify that changing, overwriting or deleting (del) the outer variable after creating the list does not change returned results.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-low"
+        }
+      ]
     }
   }
 }

@@ -1,10 +1,14 @@
 /* Real-time Dashboard synchronization & interactive activity heatmap — interviewUS */
 (() => {
   "use strict";
+  const localeText = text => window.__I18N__?.tr?.(text) ?? text;
+  const fmt = (key, params, fallback) => window.__I18N__?.t?.(key, params) ?? fallback;
+  const ui = (key, fallback) => window.__I18N__?.t(key) ?? fallback;
 
   const root = document.querySelector("[data-dashboard-root]");
   if (!root) return;
 
+  let isEn = typeof document !== "undefined" && document.documentElement?.lang === "en";
   const api = window.InterviewApi;
   const initialScript = document.getElementById("dashboard-initial-data");
 
@@ -14,11 +18,15 @@
   let pollTimer = null;
   let isFetching = false;
 
-  const WEEKDAYS_VI = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"];
-  const MONTHS_SHORT_VI = [
-    "Tháng 1", "Tháng 2", "Tháng 3", "Tháng 4", "Tháng 5", "Tháng 6",
-    "Tháng 7", "Tháng 8", "Tháng 9", "Tháng 10", "Tháng 11", "Tháng 12",
-  ];
+  const WEEKDAYS_VI = isEn
+    ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    : [localeText("Thứ 2"), localeText("Thứ 3"), localeText("Thứ 4"), localeText("Thứ 5"), localeText("Thứ 6"), localeText("Thứ 7"), "Chủ nhật"];
+  const MONTHS_SHORT_VI = isEn
+    ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    : [
+        localeText("Tháng 1"), localeText("Tháng 2"), localeText("Tháng 3"), localeText("Tháng 4"), localeText("Tháng 5"), localeText("Tháng 6"),
+        localeText("Tháng 7"), localeText("Tháng 8"), localeText("Tháng 9"), localeText("Tháng 10"), localeText("Tháng 11"), localeText("Tháng 12"),
+      ];
 
   const $ = (selector) => root.querySelector(selector);
   const $$ = (selector) => Array.from(root.querySelectorAll(selector));
@@ -54,16 +62,18 @@
   }
 
   function formatDayReadout(day) {
-    if (!day) return "Di chuột hoặc chọn một ô ngày để xem chi tiết hoạt động.";
+    if (!day) return isEn ? "Hover or select a day cell to inspect activity details." : ui("phrase.f508bd453b16", "Di chuột hoặc chọn một ô ngày để xem chi tiết hoạt động.");
     const label = formatDateVi(day.date, day.weekday_index);
-    const prefix = day.is_today ? `Hôm nay (${label})` : label;
+    const prefix = day.is_today ? (isEn ? `Today (${day.date})` : `Hôm nay (${label})`) : label;
     if (day.count <= 0) {
-      return `${prefix}: Chưa có hoạt động luyện tập.`;
+      return isEn ? `${prefix}: No practice activity.` : `${prefix}: Chưa có hoạt động luyện tập.`;
     }
     const details = [];
-    if (day.answers_count > 0) details.push(`${day.answers_count} câu trả lời`);
-    if (day.sessions_count > 0) details.push(`${day.sessions_count} phiên mở`);
-    return `${prefix}: ${day.count} hoạt động (${details.join(" · ")})`;
+    if (day.answers_count > 0) details.push(isEn ? `${day.answers_count} answers` : `${day.answers_count} câu trả lời`);
+    if (day.sessions_count > 0) details.push(isEn ? `${day.sessions_count} sessions` : `${day.sessions_count} phiên mở`);
+    return isEn
+      ? `${prefix}: ${day.count} activities (${details.join(" · ")})`
+      : `${prefix}: ${day.count} hoạt động (${details.join(" · ")})`;
   }
 
   function renderHero(data) {
@@ -73,11 +83,11 @@
       const icon = resumeLink.querySelector(".material-symbols-outlined");
       if (data.resume_session_id) {
         resumeLink.setAttribute("href", `/sessions/${encodeURIComponent(data.resume_session_id)}`);
-        resumeLabel.textContent = "Tiếp tục phiên gần nhất";
+        resumeLabel.textContent = isEn ? "Resume latest session" : ui("phrase.10e2cb3f0734", "Tiếp tục phiên gần nhất");
         if (icon) icon.textContent = "play_circle";
       } else {
         resumeLink.setAttribute("href", "/learning-path");
-        resumeLabel.textContent = "Mở lộ trình Java";
+        resumeLabel.textContent = isEn ? "Open Java roadmap" : ui("phrase.9853818cc358", "Mở lộ trình Java");
         if (icon) icon.textContent = "route";
       }
     }
@@ -87,8 +97,8 @@
       syncText.classList.remove("is-error");
       const timeStr = formatTimeHms(data.generated_at);
       syncText.textContent = data.has_pending_evaluations
-        ? `Đang chấm bài · cập nhật lúc ${timeStr}`
-        : `Đồng bộ lúc ${timeStr}`;
+        ? (isEn ? `Evaluating · updated ${timeStr}` : `Đang chấm bài · cập nhật lúc ${timeStr}`)
+        : (isEn ? `Synced at ${timeStr}` : `Đồng bộ lúc ${timeStr}`);
     }
   }
 
@@ -105,14 +115,16 @@
       ? clampPercent((kpis.unique_questions_solved / kpis.question_bank_total) * 100)
       : 0;
 
+    const experience = $("[data-dash-exp]");
+    if (experience) experience.textContent = String(kpis.experience_points);
     if (qSolved) qSolved.textContent = String(kpis.unique_questions_solved);
-    if (qBank) qBank.textContent = `/ ${kpis.question_bank_total} câu`;
+    if (qBank) qBank.textContent = isEn ? `/ ${kpis.question_bank_total} questions` : `/ ${kpis.question_bank_total} câu`;
     if (qBar) qBar.style.width = `${qPct.toFixed(1)}%`;
     if (qBarWrap) qBarWrap.setAttribute("aria-valuenow", String(Math.round(qPct)));
     if (qSplit) {
-      qSplit.textContent = `${kpis.unique_questions_solved} câu đã trả lời`;
+      qSplit.textContent = isEn ? `${kpis.unique_questions_solved} answered` : `${kpis.unique_questions_solved} câu đã trả lời`;
     }
-    if (qWeek) qWeek.textContent = `+${kpis.answered_last_7_days} tuần này`;
+    if (qWeek) qWeek.textContent = isEn ? `+${kpis.answered_last_7_days} this week` : `+${kpis.answered_last_7_days} tuần này`;
 
     // Card 2: Rubric average
     const rAvg = $("[data-dash-rubric-avg]");
@@ -128,24 +140,24 @@
     if (rBar) rBar.style.width = `${avgVal.toFixed(1)}%`;
     if (rBarWrap) {
       rBarWrap.setAttribute("aria-valuenow", String(Math.round(avgVal)));
-      rBarWrap.setAttribute("aria-valuetext", hasAvg ? `${avgVal.toFixed(1)}%` : "Chưa có dữ liệu");
+      rBarWrap.setAttribute("aria-valuetext", hasAvg ? `${avgVal.toFixed(1)}%` : (isEn ? "No data" : localeText("Chưa có dữ liệu")));
     }
     if (rBand) {
-      rBand.textContent = kpis.rubric_band_label;
+      rBand.textContent = (isEn && kpis.rubric_band_label === localeText("Chưa có dữ liệu")) ? "No data yet" : kpis.rubric_band_label;
       rBand.classList.toggle("is-empty", !hasAvg);
     }
     if (rMeta) {
       if (kpis.pending_evaluations_count > 0) {
-        rMeta.textContent = `Đang chấm ${kpis.pending_evaluations_count} câu`;
+        rMeta.textContent = isEn ? `Evaluating ${kpis.pending_evaluations_count}` : `Đang chấm ${kpis.pending_evaluations_count} câu`;
       } else if (kpis.decidable_evaluations_count > 0) {
         const suffix = kpis.unresolved_evaluations_count > 0
-          ? ` · ${kpis.unresolved_evaluations_count} chưa đủ căn cứ`
+          ? (isEn ? ` · ${kpis.unresolved_evaluations_count} unresolved` : ` · ${kpis.unresolved_evaluations_count} chưa đủ căn cứ`)
           : "";
-        rMeta.textContent = `${kpis.decidable_evaluations_count} câu đã chấm${suffix}`;
+        rMeta.textContent = isEn ? `${kpis.decidable_evaluations_count} scored${suffix}` : `${kpis.decidable_evaluations_count} câu đã chấm${suffix}`;
       } else if (kpis.unresolved_evaluations_count > 0) {
-        rMeta.textContent = `${kpis.unresolved_evaluations_count} câu chưa đủ căn cứ`;
+        rMeta.textContent = isEn ? `${kpis.unresolved_evaluations_count} unresolved` : `${kpis.unresolved_evaluations_count} câu chưa đủ căn cứ`;
       } else {
-        rMeta.textContent = "Hoàn tất phiên để chấm điểm";
+        rMeta.textContent = isEn ? "Complete a session to score" : ui("phrase.f2f9684162fb", "Hoàn tất phiên để chấm điểm");
       }
     }
 
@@ -164,13 +176,13 @@
     if (sCurr) sCurr.textContent = String(kpis.current_streak_days);
     if (sBar) sBar.style.width = `${sPct.toFixed(1)}%`;
     if (sBarWrap) sBarWrap.setAttribute("aria-valuenow", String(Math.round(sPct)));
-    if (sGoal) sGoal.textContent = `Mục tiêu mốc ${kpis.streak_goal_days} ngày`;
-    if (sRem) sRem.textContent = `Còn ${sRemaining} ngày`;
+    if (sGoal) sGoal.textContent = isEn ? `Goal: ${kpis.streak_goal_days} days` : `Mục tiêu mốc ${kpis.streak_goal_days} ngày`;
+    if (sRem) sRem.textContent = isEn ? `${sRemaining} days left` : `Còn ${sRemaining} ngày`;
 
     const footerCurrent = $("[data-dash-footer-current]");
     const footerLongest = $("[data-dash-footer-longest]");
-    if (footerCurrent) footerCurrent.textContent = `${kpis.current_streak_days} ngày liên tục`;
-    if (footerLongest) footerLongest.textContent = `${kpis.longest_streak_days} ngày`;
+    if (footerCurrent) footerCurrent.textContent = isEn ? `${kpis.current_streak_days} day streak` : `${kpis.current_streak_days} ngày liên tục`;
+    if (footerLongest) footerLongest.textContent = isEn ? `${kpis.longest_streak_days} days` : `${kpis.longest_streak_days} ngày`;
   }
 
   function renderWeeklyStreak(heatmap) {
@@ -178,7 +190,7 @@
     if (!host) return;
     // The API calendar is Monday-aligned and ends on this week's Sunday (Vietnam time).
     const days = Array.isArray(heatmap.days) ? heatmap.days.slice(-7) : [];
-    const labels = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+    const labels = isEn ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] : ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
     const fragment = document.createDocumentFragment();
     for (const day of days) {
       const active = day.count > 0 && !day.is_future;
@@ -186,7 +198,9 @@
       item.classList.toggle("is-active", active);
       item.classList.toggle("is-today", day.is_today);
       item.classList.toggle("is-future", day.is_future);
-      const status = day.is_future ? "Chưa đến ngày" : active ? "Đã luyện tập" : "Chưa luyện tập";
+      const status = isEn
+        ? (day.is_future ? "Upcoming" : active ? "Practiced" : "Not practiced")
+        : (day.is_future ? localeText("Chưa đến ngày") : active ? localeText("Đã luyện tập") : localeText("Chưa luyện tập"));
       item.setAttribute("aria-label", `${formatDateVi(day.date, day.weekday_index)}: ${status}`);
       if (day.is_today) item.setAttribute("aria-current", "date");
       const label = el("span", "dash-week-day__label", labels[day.weekday_index]);
@@ -207,8 +221,8 @@
     }
     const note = $("[data-dash-week-note]");
     if (note) note.textContent = count === 7
-      ? "Trọn tuần luyện tập. Tiếp tục giữ nhịp nhé!"
-      : "Mở một phiên hoặc nộp bài để ghi nhận ngày luyện tập.";
+      ? (isEn ? "Full week streak! Keep up the momentum!" : ui("phrase.dfe1dfec1655", "Trọn tuần luyện tập. Tiếp tục giữ nhịp nhé!"))
+      : (isEn ? "Start a session or submit an answer to log today's practice." : ui("phrase.1f84144b1019", "Mở một phiên hoặc nộp bài để ghi nhận ngày luyện tập."));
   }
 
   function renderHeatmap(heatmap) {
@@ -225,11 +239,12 @@
     const totalCols = Math.max(1, Math.ceil(visibleDays.length / 7));
 
     canvas.dataset.range = activeRange;
+    root.querySelectorAll('.dash-heatmap-weekdays > span').forEach((node,n) => { if(n%2===0) node.textContent = isEn ? ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][n] : ['T2','T3','T4','T5','T6','T7','CN'][n]; });
 
     if (totalPill) {
       totalPill.textContent = is90d
-        ? `${heatmap.total_activities_90d} hoạt động trong 90 ngày qua`
-        : `${heatmap.total_activities_52w} hoạt động trong 52 tuần qua`;
+        ? (isEn ? `${heatmap.total_activities_90d} activities in last 90 days` : `${heatmap.total_activities_90d} hoạt động trong 90 ngày qua`)
+        : (isEn ? `${heatmap.total_activities_52w} activities in last 52 weeks` : `${heatmap.total_activities_52w} hoạt động trong 52 tuần qua`);
     }
 
     // Build month labels aligned to the week column where each month begins.
@@ -243,7 +258,7 @@
       if (firstDayOfWeek && firstDayOfWeek.date) {
         const monthNum = Number(firstDayOfWeek.date.slice(5, 7)) - 1;
         if (monthNum !== prevMonth && col - lastLabeledCol >= (is90d ? 2 : 3)) {
-          cell.textContent = `T${monthNum + 1}`;
+          cell.textContent = isEn ? MONTHS_SHORT_VI[monthNum] : `T${monthNum + 1}`;
           cell.title = MONTHS_SHORT_VI[monthNum] || "";
           cell.setAttribute("aria-label", cell.title);
           lastLabeledCol = col;
@@ -297,7 +312,7 @@
             const todayObj = visibleDays.find((d) => d.is_today);
             readout.textContent = todayObj
               ? formatDayReadout(todayObj)
-              : "Di chuột hoặc chọn một ô ngày để xem chi tiết hoạt động.";
+              : ui("phrase.f508bd453b16", "Di chuột hoặc chọn một ô ngày để xem chi tiết hoạt động.");
           }
         });
       }
@@ -325,25 +340,25 @@
     if (item.state === "in_progress") {
       badge.classList.add("badge--unresolved");
       icon.textContent = "pending";
-      label.textContent = `Đang thực hiện · Câu ${item.current_index + 1}/${item.total_questions}`;
+      label.textContent = fmt('dash.in_progress', {n:item.current_index+1,total:item.total_questions}, '');
     } else if (item.state === "completed") {
       badge.classList.add("badge--met");
       icon.textContent = "check_circle";
       label.textContent = item.has_pending_evaluations
-        ? `Đang chấm · ${item.evaluated_count}/${item.total_questions} câu`
-        : `Đã hoàn thành · ${item.evaluated_count}/${item.total_questions} câu`;
+        ? fmt('dash.evaluating', {n:item.evaluated_count,total:item.total_questions}, '')
+        : fmt('dash.completed', {n:item.evaluated_count,total:item.total_questions}, '');
     } else if (item.state === "ended_early") {
       badge.classList.add("badge--neutral");
       icon.textContent = "stop_circle";
-      label.textContent = `Đã kết thúc sớm · ${item.evaluated_count}/${item.total_questions} câu có kết quả`;
+      label.textContent = fmt('dash.ended', {n:item.evaluated_count,total:item.total_questions}, '');
     } else if (item.state === "expired") {
       badge.classList.add("badge--error");
       icon.textContent = "schedule";
-      label.textContent = `Đã hết hạn · ${item.evaluated_count}/${item.total_questions} câu có kết quả`;
+      label.textContent = fmt('dash.expired', {n:item.evaluated_count,total:item.total_questions}, '');
     } else {
       badge.classList.add("badge--neutral");
       icon.textContent = "bookmark";
-      label.textContent = `Đã lưu · ${item.answered_count}/${item.total_questions} câu`;
+      label.textContent = fmt('dash.saved', {n:item.answered_count,total:item.total_questions}, '');
     }
 
     badge.append(icon, label);
@@ -357,24 +372,26 @@
 
     const items = Array.isArray(data.recent_sessions) ? data.recent_sessions : [];
     if (countBadge) {
-      countBadge.textContent = `${items.length} / ${data.history_total} phiên`;
+      countBadge.textContent = isEn ? `${items.length} / ${data.history_total} sessions` : `${items.length} / ${data.history_total} phiên`;
     }
 
     if (!items.length) {
       const box = el("div", "card card--subtle dash-empty-sessions");
       const copy = el("div", "dash-empty-sessions__copy");
       copy.append(
-        el("strong", "", "Chưa có phiên luyện tập nào trên trình duyệt này."),
+        el("strong", "", isEn ? "No practice sessions yet on this browser." : ui("phrase.689124faee37", "Chưa có phiên luyện tập nào trên trình duyệt này.")),
         el(
           "p",
           "text-secondary",
-          "Bắt đầu phiên phỏng vấn thử 4 câu để hệ thống tự động ghi nhận điểm Rubric, chuỗi ngày luyện tập và biểu đồ chuyên cần tại đây.",
+          isEn
+            ? "Start a 4-question mock interview to track your rubric scores, streaks, and activity heatmap here."
+            : ui("phrase.7621fd727b1f", "Bắt đầu phiên phỏng vấn thử 4 câu để hệ thống tự động ghi nhận điểm Rubric, chuỗi ngày luyện tập và biểu đồ chuyên cần tại đây."),
         ),
       );
       const actions = el("div", "action-row");
-      const startBtn = el("a", "btn btn--primary", "Thiết lập phiên đầu tiên");
+      const startBtn = el("a", "btn btn--primary", isEn ? "Set up your first session" : ui("phrase.fe4d4f3107fb", "Thiết lập phiên đầu tiên"));
       startBtn.href = "/setup";
-      const introBtn = el("a", "btn btn--secondary", "Tìm hiểu phỏng vấn ảo");
+      const introBtn = el("a", "btn btn--secondary", isEn ? "Explore mock interview" : ui("phrase.93274905237b", "Tìm hiểu phỏng vấn ảo"));
       introBtn.href = "/interview";
       actions.append(startBtn, introBtn);
       box.append(copy, actions);
@@ -394,10 +411,10 @@
       const meta = el(
         "span",
         "session-item__meta",
-        `Vai trò: Backend Developer (Intern / Fresher) · Tiếng Việt · ${item.total_questions} câu`,
+        fmt('dash.session_meta', {n:item.total_questions}, ''),
       );
       const codeRow = el("span", "session-item__code");
-      codeRow.append(document.createTextNode("Mã tham chiếu: "), el("code", "", item.session_id));
+      codeRow.append(document.createTextNode(localeText("Mã tham chiếu: ")), el("code", "", item.session_id));
 
       content.append(head, meta, codeRow);
 
@@ -454,7 +471,7 @@
       const syncText = $("[data-dash-sync-text]");
       if (syncText) {
         syncText.classList.add("is-error");
-        syncText.textContent = "Chưa cập nhật được dữ liệu mới · đang giữ số liệu gần nhất";
+        syncText.textContent = localeText("Chưa cập nhật được dữ liệu mới · đang giữ số liệu gần nhất");
       }
       scheduleNextPoll();
     } finally {
@@ -503,6 +520,13 @@
     if (event.persisted) {
       void refreshLive(false);
     }
+  });
+
+  document.addEventListener?.('ui:locale-changed', () => {
+    isEn = document.documentElement?.lang === 'en';
+    WEEKDAYS_VI.splice(0, 7, ...(isEn ? ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] : ['Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7','Chủ nhật']));
+    MONTHS_SHORT_VI.splice(0, 12, ...Array.from({length:12}, (_,n) => isEn ? new Intl.DateTimeFormat('en-US',{month:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2026,n,1))) : `Tháng ${n+1}`));
+    void refreshLive(true);
   });
 
   // Hydrate initial server payload immediately

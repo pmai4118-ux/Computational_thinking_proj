@@ -1,3 +1,13 @@
+> **Language update — 4 December 2026:** VI/EN controls the presentation of
+> home, question bank, active questions, both learning roadmaps and historical
+> summaries/reviews. The bank shows 48 logical families per locale. Source seed
+> remains 48 VI + 40 EN; eight EN presentations are display adaptations, not
+> independently approved native EN records. Session references, answers, quotes,
+> offsets and deterministic scores remain immutable. Untranslated historical
+> free-form feedback has an explicit fallback and a separate original. See
+> [implementation and limits](BILINGUAL_LANGUAGE_HANDOFF.md). This supersedes the
+> earlier UI-only behavior; it does not certify bilingual evaluation fairness.
+
 # P01 MVP scope: Backend Intern/Fresher interview practice
 
 > **MVP flow update — 27 November 2026:** Sessions require all answers in

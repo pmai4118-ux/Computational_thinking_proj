@@ -28,10 +28,14 @@
   --question-reasoning-border: #D7B3C0;
   --question-dialog-width: 70vw;
   --question-reader-size: clamp(1.1875rem, 1vw + .375rem, 1.375rem);
-  --lesson-completed-solid: #80531D;
-  --lesson-completed-surface: #F3EBD9;
-  --lesson-completed-ink: #80531D;
-  --lesson-completed-border: #D7C39C;
+  --lesson-completed-solid: #15803D;
+  --lesson-completed-surface: #ECFDF5;
+  --lesson-completed-ink: #166534;
+  --lesson-completed-border: #86EFAC;
+  --lesson-in-progress-solid: #B45309;
+  --lesson-in-progress-surface: #FEFCE8;
+  --lesson-in-progress-ink: #92400E;
+  --lesson-in-progress-border: #FDE047;
   /* Shared light surfaces, originally established on the learning roadmap. */
   --color-canvas: #F4F6F5;
   --color-surface: #FFFFFF;
@@ -177,7 +181,7 @@
 
   --layout-max-width: 90vw;   /* 5% breathing room on each side at every viewport. */
   --layout-narrow-breakpoint: 48rem; /* 768px */
-  --app-header-height: 8rem;
+  --app-header-height: 4rem;
   --app-header-offset: calc(var(--app-header-height) + 1rem);
   --layout-phase-width: clamp(320px, 25vw, 390px);
   --layout-phase-width-compact: 300px;

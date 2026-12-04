@@ -120,9 +120,17 @@ def _clean_markdown_preview(text: str, *, limit: int = 160) -> str:
 def _short_question_title(question: Question) -> str:
     qid = str(question.id)
     if qid.startswith("case.c03.inventory_race"):
-        return "Tranh chấp tồn kho khi chỉ còn 1 sản phẩm"
+        return (
+            "Inventory race condition with 1 item remaining"
+            if question.language == "en"
+            else "Tranh chấp tồn kho khi chỉ còn 1 sản phẩm"
+        )
     if qid.startswith("case.c03.transfer_deadlock"):
-        return "Phòng tránh Deadlock khi chuyển ví hai chiều"
+        return (
+            "Preventing deadlocks in two-way wallet transfers"
+            if question.language == "en"
+            else "Phòng tránh Deadlock khi chuyển ví hai chiều"
+        )
     prompt = question.prompt.strip()
     return prompt if len(prompt) <= 84 else f"{prompt[:81]}..."
 
@@ -169,7 +177,17 @@ class DecisionReplayService:
             if question.replay_grounding is not None
             else ()
         )
-        root_label = "Xuất phát từ bài làm" if linked_answer_ref is not None else "Điểm xuất phát"
+        is_en = question.language == "en"
+        if is_en:
+            root_label = "From your answer" if linked_answer_ref is not None else "Starting point"
+            pending_situation = (
+                "Analyzing the scenario and building initial decision branches…"
+            )
+        else:
+            root_label = "Xuất phát từ bài làm" if linked_answer_ref is not None else "Điểm xuất phát"
+            pending_situation = (
+                "Đang phân tích tình huống và khởi tạo các nhánh quyết định ban đầu…"
+            )
         placeholder_root = ReplayTreeNode(
             id="root",
             parent_id=None,
@@ -178,7 +196,7 @@ class DecisionReplayService:
             origin="answer_start",
             answer_alignment="unspecified",
             title=root_label,
-            situation="Đang phân tích tình huống và khởi tạo các nhánh quyết định ban đầu…",
+            situation=pending_situation,
             consequence_summary="",
             system_impact="",
             tradeoff_note="",
@@ -289,15 +307,22 @@ class DecisionReplayService:
             with self._gen_lock:
                 self._scheduled_runs.discard(run_id)
 
-    def list_catalog_cases(self) -> tuple[ReplayCaseCatalogItem, ...]:
+    def list_catalog_cases(self, *, language: str = "vi") -> tuple[ReplayCaseCatalogItem, ...]:
         """List all approved technical_case questions from ContentRepository."""
         if self._content_repo is None:
             return ()
+        lang = "en" if language == "en" else "vi"
         questions = self._content_repo.list_approved_questions(
             role="backend_developer",
             level="intern_fresher",
-            language="vi",
+            language=lang,
         )
+        if not questions and lang != "vi":
+            questions = self._content_repo.list_approved_questions(
+                role="backend_developer",
+                level="intern_fresher",
+                language="vi",
+            )
         items: list[ReplayCaseCatalogItem] = []
         for q in questions:
             if q.category != "technical_case":
@@ -324,24 +349,35 @@ class DecisionReplayService:
             found = self._content_repo.get_question(VersionedRef(QuestionId(question_id), version))
             if found is not None and found.category == "technical_case":
                 return found
-        approved = self._content_repo.list_approved_questions(
-            role="backend_developer",
-            level="intern_fresher",
-            language="vi",
-        )
-        for q in approved:
-            if str(q.id) == question_id and q.category == "technical_case":
-                return q
+        for lang in ("en", "vi"):
+            approved = self._content_repo.list_approved_questions(
+                role="backend_developer",
+                level="intern_fresher",
+                language=lang,
+            )
+            for q in approved:
+                if str(q.id) == question_id and q.category == "technical_case":
+                    return q
         raise ScenarioNotFoundError(
             f"Không tìm thấy câu hỏi Tình huống kỹ thuật '{question_id}' hỗ trợ Decision Replay."
         )
 
     def list_eligible_answers_for_owner(
-        self, *, owner_token_hash: str
+        self, *, owner_token_hash: str, language: str = "vi"
     ) -> tuple[EligibleAnswerReplay, ...]:
         """Collect all technical_case answers from the browser owner's sessions for /replays hub."""
         if not owner_token_hash or self._session_repo is None or self._content_repo is None:
             return ()
+        lang = "en" if language == "en" else "vi"
+        localized_titles_by_source: dict[str, str] = {}
+        if lang == "en":
+            for localized_q in self._content_repo.list_approved_questions(
+                role="backend_developer",
+                level="intern_fresher",
+                language="en",
+            ):
+                if localized_q.category == "technical_case":
+                    localized_titles_by_source[str(localized_q.source_id)] = _short_question_title(localized_q)
         sessions = self._session_repo.list_sessions_by_owner(owner_token_hash)
         existing_runs = self._replay_repo.list_replay_runs_by_owner(owner_token_hash)
         runs_by_key: dict[tuple[SessionId, AnswerRevisionRef], ReplayRun] = {}
@@ -375,14 +411,25 @@ class DecisionReplayService:
                 existing_run = runs_by_key.get((session.id, answer.ref))
                 if not session_completed:
                     eligible = False
-                    lock_reason = (
-                        f"Cần hoàn tất toàn bộ {total_q}/{total_q} câu của phiên "
-                        f"(hiện đã nộp {answered_count}/{total_q} câu) mới mở được Decision Replay."
-                    )
+                    if lang == "en":
+                        lock_reason = (
+                            f"Complete all {total_q}/{total_q} questions in this session "
+                            f"({answered_count}/{total_q} submitted so far) before opening Decision Replay."
+                        )
+                    else:
+                        lock_reason = (
+                            f"Cần hoàn tất toàn bộ {total_q}/{total_q} câu của phiên "
+                            f"(hiện đã nộp {answered_count}/{total_q} câu) mới mở được Decision Replay."
+                        )
                 else:
                     eligible = True
                     lock_reason = None
 
+                display_title = (
+                    localized_titles_by_source.get(str(question.source_id))
+                    if lang == "en" and question.language != "en"
+                    else None
+                ) or _short_question_title(question)
                 excerpt = _clean_markdown_preview(answer.text, limit=160)
                 entries.append(
                     EligibleAnswerReplay(
@@ -396,7 +443,7 @@ class DecisionReplayService:
                         answer_ref=answer.ref,
                         question_id=question.id,
                         question_version=question.version,
-                        question_title=_short_question_title(question),
+                        question_title=display_title,
                         answer_excerpt=excerpt,
                         evaluation_status=eval_status,
                         total_score=completed_eval.total_score if completed_eval else None,
