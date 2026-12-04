@@ -3,7 +3,7 @@
 
 {% block title %}{{ 'Decision Replay — Cây quyết định tương tác — interviewUS' | tr }}{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="/static/css/features.css?v=20261204-v2">
+<link rel="stylesheet" href="/static/css/features.css?v={{ asset_v | default('20261204-v3') }}">
 {% endblock %}
 
 {% block content %}
@@ -17,13 +17,9 @@
          data-run-id="{{ active_run.run_id }}"
          data-view-mode="overview"
          aria-labelledby="replay-run-heading">
-  <header class="replay-prompt-band app-page-header">
+  <header class="replay-prompt-band">
     <div class="replay-topbar">
-      <div class="replay-topbar__title-group app-page-header__copy">
-        <span class="replay-topbar__kicker">
-          <span class="material-symbols-outlined" aria-hidden="true">account_tree</span>
-          <span data-i18n-phrase="{{ 'Mô phỏng tình huống' }}">{{ 'Mô phỏng tình huống' | tr }}</span>
-        </span>
+      <div class="replay-topbar__title-group">
         <h1 id="replay-run-heading" class="replay-prompt-title">{{ display_title }}</h1>
       </div>
 
@@ -31,10 +27,9 @@
         {% if has_linked_answer %}
           <button id="replay-open-answer-btn"
                   type="button"
-                  class="btn btn--highlight btn--sm replay-answer-trigger"
+                  class="btn btn--secondary btn--sm replay-answer-trigger"
                   aria-haspopup="dialog"
                   aria-controls="replay-answer-dialog">
-            <span class="material-symbols-outlined" aria-hidden="true">article</span>
             <span data-i18n-phrase="{{ 'Xem bài trả lời của bạn' }}">{{ 'Xem bài trả lời của bạn' | tr }}</span>
           </button>
         {% endif %}
@@ -42,12 +37,10 @@
         <nav class="replay-leave-nav" aria-label="{{ 'Điều hướng rời trang Replay' | tr }}">
           {% if active_run.linked_session_id %}
             <a class="replay-leave-link" href="/sessions/{{ active_run.linked_session_id }}/summary">
-              <span class="material-symbols-outlined" aria-hidden="true">summarize</span>
               <span data-i18n-phrase="{{ 'Về tổng kết phiên' }}">{{ 'Về tổng kết phiên' | tr }}</span>
             </a>
           {% endif %}
           <a class="replay-leave-link" href="/replays">
-            <span class="material-symbols-outlined" aria-hidden="true">grid_view</span>
             <span data-i18n-phrase="{{ 'Trung tâm Replay' }}">{{ 'Trung tâm Replay' | tr }}</span>
           </a>
         </nav>
@@ -59,11 +52,11 @@
                class="replay-disclosure-trigger"
                aria-controls="replay-full-prompt-panel"
                aria-expanded="false">
+        <span class="replay-prompt-preview" data-md-inline>{{ active_run.summary or active_run.question_prompt }}</span>
         <span class="replay-disclosure-trigger__pill">
-          <span class="replay-disclosure-trigger__caret material-symbols-outlined" aria-hidden="true">chevron_right</span>
           <span class="replay-disclosure-trigger__label" data-i18n-phrase="{{ 'Xem đầy đủ đề bài' }}">{{ 'Xem đầy đủ đề bài' | tr }}</span>
+          {{ icon('chevron-right', 14, 'replay-disclosure-trigger__caret') }}
         </span>
-        <span class="replay-prompt-preview" data-md-inline>{{ active_run.question_prompt or active_run.summary }}</span>
       </summary>
 
       <div id="replay-full-prompt-panel" class="replay-full-prompt">
@@ -122,12 +115,15 @@
     <div class="replay-stage-bar">
       <div class="replay-stage-bar__info">
         <p class="replay-sim-notice">
-          <span class="material-symbols-outlined" aria-hidden="true">science</span>
+          {{ icon('info', 16) }}
           <span data-i18n-phrase="{{ 'Kết quả mô phỏng · Không tính vào điểm phỏng vấn' }}">{{ 'Kết quả mô phỏng · Không tính vào điểm phỏng vấn' | tr }}</span>
         </p>
-        <p id="replay-overview-hint" class="replay-overview-hint" data-i18n-phrase="{{ 'Chọn một nhánh để xem kết quả' }}">{{ 'Chọn một nhánh để xem kết quả' | tr }}</p>
       </div>
       <div class="replay-stage-controls">
+        <button id="replay-parent-btn" type="button" class="btn btn--ghost btn--sm" hidden>
+          {{ icon('chevron-left', 16) }}
+          <span data-i18n-phrase="{{ 'Về nhánh trước' }}">{{ 'Về nhánh trước' | tr }}</span>
+        </button>
         <div class="replay-segmented" role="group" aria-label="{{ 'Mức mở rộng sơ đồ cây' | tr }}">
           <button id="replay-mode-compact" type="button" class="replay-segmented__btn" aria-pressed="true" data-i18n-phrase="{{ 'Thu gọn' }}">
             {{ 'Thu gọn' | tr }}
@@ -136,15 +132,15 @@
             {{ 'Toàn cây' | tr }}
           </button>
         </div>
-        <button id="replay-parent-btn" type="button" class="btn btn--secondary btn--sm" hidden>
-          <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-          <span data-i18n-phrase="{{ 'Về nhánh trước' }}">{{ 'Về nhánh trước' | tr }}</span>
-        </button>
       </div>
     </div>
 
     <div id="replay-stage-viewport" class="replay-stage-viewport">
       <div id="replay-overview-layer" class="replay-overview-layer">
+        <div class="replay-canvas-head">
+          <p id="replay-overview-hint" class="replay-overview-hint" data-i18n-phrase="{{ 'Chọn một nhánh để xem kết quả' }}">{{ 'Chọn một nhánh để xem kết quả' | tr }}</p>
+        </div>
+
         <div id="replay-gen-status" class="replay-gen-status" role="status" aria-live="polite" hidden>
           <span class="replay-spinner" aria-hidden="true"></span>
           <span data-i18n-phrase="{{ 'Đang khởi tạo các nhánh quyết định… Bạn có thể đọc đề bài hoặc xem bài làm trong lúc chờ.' }}">{{ 'Đang khởi tạo các nhánh quyết định… Bạn có thể đọc đề bài hoặc xem bài làm trong lúc chờ.' | tr }}</span>
@@ -181,7 +177,7 @@
                   class="replay-detail-close"
                   aria-label="{{ 'Đóng' | tr }}" data-i18n-aria-label-phrase="{{ 'Đóng' }}"
                   title="{{ 'Đóng' | tr }}" data-i18n-title-phrase="{{ 'Đóng' }}">
-            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            {{ icon('close', 15) }}
             <span data-i18n-phrase="{{ 'Đóng' }}">{{ 'Đóng' | tr }}</span>
           </button>
         </div>
@@ -231,8 +227,8 @@
 
             <details id="replay-sim-details" class="replay-sim-details">
               <summary id="replay-sim-details-summary" class="replay-sim-details__summary">
-                <span class="replay-sim-details__caret material-symbols-outlined" aria-hidden="true">chevron_right</span>
                 <span data-i18n-phrase="{{ 'Xem chi tiết mô phỏng' }}">{{ 'Xem chi tiết mô phỏng' | tr }}</span>
+                {{ icon('chevron-right', 16, 'replay-sim-details__caret') }}
               </summary>
               <div id="replay-sim-details-body" class="replay-sim-details__body"></div>
             </details>
@@ -288,8 +284,8 @@
             </section>
 
             <div id="replay-terminal-actions" class="replay-terminal-actions" hidden>
-              <button id="replay-terminal-parent-btn" type="button" class="btn btn--primary btn--sm" data-i18n-phrase="{{ 'Về nhánh trước' }}">{{ 'Về nhánh trước' | tr }}</button>
-              <button id="replay-terminal-overview-btn" type="button" class="btn btn--secondary btn--sm replay-terminal-overview-btn" data-i18n-phrase="{{ 'Toàn cây' }}">{{ 'Toàn cây' | tr }}</button>
+              <button id="replay-terminal-parent-btn" type="button" class="btn btn--secondary btn--sm" data-i18n-phrase="{{ 'Về nhánh trước' }}">{{ 'Về nhánh trước' | tr }}</button>
+              <button id="replay-terminal-overview-btn" type="button" class="btn btn--ghost btn--sm replay-terminal-overview-btn" data-i18n-phrase="{{ 'Toàn cây' }}">{{ 'Toàn cây' | tr }}</button>
             </div>
           </div>
         </div>
@@ -345,6 +341,7 @@
   <script id="replay-initial-data" type="application/json">{{ initial_run_json | safe }}</script>
 </section>
 {% else %}
+{% set has_ready_answer = (eligible_answers | selectattr('eligible') | list | length) > 0 %}
 <section class="mvp-page replay-hub" data-locale-reload aria-labelledby="replays-hub-heading">
   <header class="mvp-hero app-page-header">
     <div class="mvp-hero__copy app-page-header__copy">
@@ -355,10 +352,12 @@
       </p>
     </div>
     <div class="mvp-hero__actions action-row">
-      <a class="btn btn--primary" href="/setup">
-        <span data-i18n-phrase="{{ 'Bắt đầu phiên luyện tập' }}">{{ 'Bắt đầu phiên luyện tập' | tr }}</span>
-        {{ icon('arrow-right', 16) }}
-      </a>
+      {% if eligible_answers %}
+        <a class="btn {{ 'btn--secondary' if has_ready_answer else 'btn--primary' }}" href="/setup">
+          <span data-i18n-phrase="{{ 'Bắt đầu phiên luyện tập' }}">{{ 'Bắt đầu phiên luyện tập' | tr }}</span>
+          {{ icon('arrow-right', 16) }}
+        </a>
+      {% endif %}
       <a class="btn btn--secondary" href="/history">
         <span data-i18n-phrase="{{ 'Lịch sử phiên' }}">{{ 'Lịch sử phiên' | tr }}</span>
       </a>
@@ -379,6 +378,7 @@
     </div>
 
     {% if eligible_answers %}
+      {% set ns = namespace(primary_used=false) %}
       <ul class="replay-list">
         {% for item in eligible_answers %}
           <li class="replay-hub-card{% if item.eligible %} replay-hub-card--ready{% else %} replay-hub-card--locked{% endif %}">
@@ -428,9 +428,11 @@
 
                 <div class="action-row">
                   {% if item.eligible %}
+                    {% set use_primary = not ns.primary_used %}
+                    {% if use_primary %}{% set ns.primary_used = true %}{% endif %}
                     <form method="post"
                           action="/sessions/{{ item.session_id }}/answers/{{ item.answer_ref.id }}/replay/start?revision={{ item.answer_ref.revision }}">
-                      <button type="submit" class="btn btn--primary" data-i18n-phrase="{{ ('Tiếp tục khám phá cây' if item.existing_run_id else 'Mở Decision Replay từ bài làm này') }}">
+                      <button type="submit" class="btn {{ 'btn--primary' if use_primary else 'btn--secondary' }}" data-i18n-phrase="{{ ('Tiếp tục khám phá cây' if item.existing_run_id else 'Mở Decision Replay từ bài làm này') }}">
                         {{ ('Tiếp tục khám phá cây' if item.existing_run_id else 'Mở Decision Replay từ bài làm này') | tr }}
                       </button>
                     </form>
@@ -451,7 +453,10 @@
           {{ 'Hãy bắt đầu và hoàn tất một phiên luyện phỏng vấn Backend. Ngay khi xong, bài Tình huống kỹ thuật của bạn sẽ tự động xuất hiện ở đây để bấm mở Decision Replay trong 1 click.' | tr }}
         </p>
         <div class="action-row">
-          <a class="btn btn--primary" href="/setup" data-i18n-phrase="{{ 'Bắt đầu phiên luyện tập' }}">{{ 'Bắt đầu phiên luyện tập' | tr }}</a>
+          <a class="btn btn--primary" href="/setup">
+            <span data-i18n-phrase="{{ 'Bắt đầu phiên luyện tập' }}">{{ 'Bắt đầu phiên luyện tập' | tr }}</span>
+            {{ icon('arrow-right', 16) }}
+          </a>
         </div>
       </div>
     {% endif %}
@@ -499,6 +504,6 @@
 
 {% block extra_scripts %}
 {% if active_run %}
-<script src="/static/js/replay.js?v=20261204-v2" defer></script>
+<script src="/static/js/replay.js?v={{ asset_v | default('20261204-v3') }}" defer></script>
 {% endif %}
 {% endblock %}

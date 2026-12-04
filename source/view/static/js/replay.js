@@ -237,7 +237,12 @@
         const child = nodeMap.get(opt.target_node_id);
         if (child && !seen.has(child.id)) {
           seen.add(child.id);
-          ordered.push({ node: child, optionId: opt.option_id, optionLabel: opt.label });
+          ordered.push({
+            node: child,
+            optionId: opt.option_id,
+            optionLabel: opt.label,
+            actionSummary: opt.action_summary || "",
+          });
         }
       }
       childrenByParent.set(n.id, ordered);
@@ -248,7 +253,7 @@
       if (!pId || !nodeMap.has(pId)) continue;
       const list = childrenByParent.get(pId) || [];
       if (!list.some((entry) => entry.node.id === n.id)) {
-        list.push({ node: n, optionId: null, optionLabel: n.branch_label || n.title });
+        list.push({ node: n, optionId: null, optionLabel: n.branch_label || n.title, actionSummary: "" });
         childrenByParent.set(pId, list);
       }
     }
@@ -1498,10 +1503,16 @@
       if (genState !== "ready") {
         overviewHint.hidden = true;
       } else if (viewMode === "overview") {
-        overviewHint.textContent = ui("phrase.1654b901e473", "Chọn một nhánh để xem kết quả");
+        overviewHint.textContent = tReplay(
+          "Cây quyết định (chọn trực tiếp node để thử nhánh)",
+          "Decision tree (select any node to explore)"
+        );
         overviewHint.hidden = false;
       } else if (splitMode) {
-        overviewHint.textContent = "Chọn nhánh khác trên sơ đồ để so sánh nhanh";
+        overviewHint.textContent = tReplay(
+          "Cây quyết định (chọn trực tiếp node để thử nhánh)",
+          "Decision tree (select any node to compare)"
+        );
         overviewHint.hidden = false;
       } else {
         overviewHint.hidden = true;
@@ -1677,12 +1688,28 @@
       card.append(buildCardTopRow(parts, sev, Boolean(node.is_terminal)));
       card.append(el("span", "dtree__label", parts.title));
 
-      if (seen) {
+      if (isRoot && state.linked_answer_text) {
+        const rootTag = el(
+          "span",
+          "dtree__seen dtree__seen--root",
+          seen
+            ? tReplay("Bài làm gốc · Đã xem", "Original answer · Viewed")
+            : tReplay("Bài làm gốc", "Original answer")
+        );
+        card.append(rootTag);
+      } else if (seen) {
         const seenTag = el("span", "dtree__seen");
         const mark = el("span", "dtree__seen-mark", "✓");
         if (typeof mark.setAttribute === "function") mark.setAttribute("aria-hidden", "true");
-        seenTag.append(mark, document.createTextNode(tReplay("Đã xem", "Viewed")));
+        seenTag.append(
+          mark,
+          document.createTextNode(
+            isSelected ? tReplay("Đang xem · Đã xem", "Viewing · Viewed") : tReplay("Đã xem", "Viewed")
+          )
+        );
         card.append(seenTag);
+      } else if (!node.is_terminal) {
+        card.append(el("span", "dtree__unseen", tReplay("Chưa thử", "Untried")));
       }
 
       card.addEventListener("click", () =>
@@ -1890,6 +1917,9 @@
 
       btn.append(buildCardTopRow(parts, sev, Boolean(child.is_terminal)));
       btn.append(el("span", "dtree__label", parts.title));
+      if (entry.actionSummary && entry.actionSummary !== parts.title) {
+        btn.append(el("span", "replay-child-card__summary", entry.actionSummary));
+      }
       if (seen) {
         const seenTag = el("span", "dtree__seen");
         const mark = el("span", "dtree__seen-mark", "✓");
@@ -1925,7 +1955,16 @@
     }
 
     if (remaining > 0) {
-      proposeBtn.append(el("span", "", tReplay("+ Đề xuất nhánh", "+ Propose branch")));
+      proposeBtn.append(
+        el(
+          "span",
+          "",
+          tReplay(
+            `+ Đề xuất nhánh (còn ${remaining}/${limit} lượt)`,
+            `+ Propose branch (${remaining}/${limit} left)`
+          )
+        )
+      );
       proposeBtn.addEventListener("click", toggleCustomPanel);
     } else {
       proposeBtn.append(el("span", "", tReplay("+ Đề xuất nhánh", "+ Propose branch")));

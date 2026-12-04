@@ -4,7 +4,7 @@
 {% set active_lang = lang | default(current_lang()) %}
 
 {% block title %}{{ 'Không gian trả lời — interviewUS' | tr }}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/workspace.css?v=20261204-v2">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/workspace.css?v={{ asset_v | default('20261204-v3') }}">{% endblock %}
 
 {% block global_alerts %}{% endblock %}
 {% block content %}
@@ -17,6 +17,8 @@
 {% set track_label = 'Java Backend' if track_raw == 'java_backend' else 'Python Backend' %}
 {% set level_raw = session.level if session.level is defined and session.level else 'intern_fresher' %}
 {% set level_label = 'Intern' if level_raw == 'intern' else ('Fresher' if level_raw == 'fresher' else 'Intern / Fresher') %}
+{% set mode_label = ('Mô phỏng thực tế' if session.evaluation_timing == 'after_session' and not is_practice else 'Luyện có hướng dẫn') | tr %}
+{% set slot_cats = session.slot_categories if (session.slot_categories is defined and session.slot_categories) else () %}
 
 <section class="workspace-card v2-focus-workspace" aria-labelledby="workspace-heading"
          data-workspace
@@ -29,17 +31,19 @@
          data-answer-id="{{ session.current_answer.answer_id if session.current_answer else '' }}"
          data-answer-revision="{{ session.current_answer.revision if session.current_answer else '' }}">
 
-  <!-- Dedicated 68px Focus Mode Top Bar (D04 / D16 / M02) -->
+  <!-- Dedicated 64px Focus Mode Top Bar (D04 / D16 / M02) -->
   <header class="v2-focus-topbar">
     <div class="v2-focus-topbar__left">
       <button type="button" class="workspace-back-button" id="workspace-back" aria-haspopup="dialog" aria-controls="workspace-leave-dialog" title="{{ 'Rời phiên luyện tập' | tr }}" data-i18n-title-phrase="{{ 'Rời phiên luyện tập' }}">
-        {{ icon('arrow-left', 18) }}
-        <span class="v2-hide-mobile" data-i18n-phrase="{{ 'Rời phiên' }}">{{ 'Rời phiên' | tr }}</span>
+        {{ icon('arrow-left', 16) }}
+        <span class="sr-only" data-i18n-phrase="{{ 'Rời phiên' }}">{{ 'Rời phiên' | tr }}</span>
       </button>
 
-      <div class="v2-focus-identity">
-        <span class="v2-focus-brand">{{ brand_symbol('site-brand__mark', 24) }} <strong>interviewUS</strong></span>
-        <span class="v2-focus-sep" aria-hidden="true">·</span>
+      <div class="v2-focus-brand-mark" aria-hidden="true">
+        {{ brand_symbol('site-brand__mark', 26) }}
+      </div>
+
+      <div class="v2-focus-meta">
         <h1 id="workspace-heading" class="v2-focus-title">
           {% if is_practice %}
             <span data-i18n-phrase="{{ 'Luyện nhanh 1 câu' }}">{{ 'Luyện nhanh 1 câu' | tr }}</span>
@@ -47,10 +51,11 @@
             {{ track_label ~ " · " ~ level_label }}
           {% endif %}
         </h1>
-        <span class="badge badge--neutral" id="question-progress-label">{{ 'Question ' if active_lang == 'en' else 'Câu ' }}{{ current_num }} / {{ total_q }}</span>
-        {% if demo_mode_label %}
-          <span class="v2-demo-chip v2-demo-chip--compact" data-i18n-phrase="{{ demo_mode_label }}">{{ demo_mode_label | tr }}</span>
-        {% endif %}
+        <p class="v2-focus-subtitle">
+          <span>{{ mode_label }}</span>
+          <span aria-hidden="true"> · </span>
+          <span id="question-progress-label">{{ 'Question ' if active_lang == 'en' else 'Câu ' }}{{ current_num }} / {{ total_q }}</span>
+        </p>
       </div>
     </div>
 
@@ -60,12 +65,35 @@
           {% for step_idx in range(total_q) %}
             {% set step_done = step_idx < session.progress.current_index or (step_idx == session.progress.current_index and session.current_answer) %}
             {% set step_current = step_idx == session.progress.current_index and not session.current_answer %}
+            {% set step_cat = slot_cats[step_idx] if step_idx < (slot_cats | length) else (session.current_question.category if step_idx == session.progress.current_index else '') %}
+            {% if step_cat == 'programming_knowledge' %}
+              {% set short_cat = 'Knowledge' if active_lang == 'en' else 'Kiến thức' %}
+            {% elif step_cat == 'technical_case' %}
+              {% set short_cat = 'Case' if active_lang == 'en' else 'Tình huống' %}
+            {% elif step_cat == 'algorithm_explanation' %}
+              {% set short_cat = 'Algorithm' if active_lang == 'en' else 'Thuật toán' %}
+            {% elif step_cat == 'ai_code_review' %}
+              {% set short_cat = 'AI Critique' if active_lang == 'en' else 'Phản biện AI' %}
+            {% else %}
+              {% set short_cat = ('Q' ~ (step_idx + 1)) if active_lang == 'en' else ('Câu ' ~ (step_idx + 1)) %}
+            {% endif %}
+            {% set step_status_text = ('Submitted · under review' if active_lang == 'en' else 'Đã nộp · đang đối chiếu') if step_done else (('Answering' if active_lang == 'en' else 'Đang trả lời') if step_current else ('Upcoming' if active_lang == 'en' else 'Chưa mở')) %}
             <li class="v2-stepper__seg{% if step_done %} is-done{% elif step_current %} is-current{% endif %}"
                 {% if step_current %}aria-current="step"{% endif %}
-                title="{{ 'Question ' if active_lang == 'en' else 'Câu ' }}{{ step_idx + 1 }}: {% if step_done %}{{ 'Submitted · under review' if active_lang == 'en' else 'Đã nộp · đang đối chiếu' }}{% elif step_current %}{{ 'Answering' if active_lang == 'en' else 'Đang trả lời' }}{% else %}{{ 'Upcoming' if active_lang == 'en' else 'Chưa mở' }}{% endif %}">
-              <span class="sr-only">
-                {{ 'Question ' if active_lang == 'en' else 'Câu ' }}{{ step_idx + 1 }}: {% if step_done %}{{ 'Submitted · under review' if active_lang == 'en' else 'Đã nộp · đang đối chiếu' }}{% elif step_current %}{{ 'Answering' if active_lang == 'en' else 'Đang trả lời' }}{% else %}{{ 'Upcoming' if active_lang == 'en' else 'Chưa mở' }}{% endif %}
+                title="{{ step_idx + 1 }}. {{ short_cat }} — {{ step_status_text }}">
+              <span class="v2-stepper__bar" aria-hidden="true"></span>
+              <span class="v2-stepper__label">
+                {% if step_cat in ('programming_knowledge', 'technical_case', 'algorithm_explanation', 'ai_code_review') %}
+                  {{ step_idx + 1 }}. {{ short_cat }}
+                {% else %}
+                  {{ short_cat }}
+                {% endif %}
               </span>
+              {% if step_done and (total_q <= 4 or step_idx == session.progress.current_index - 1 or (step_idx == session.progress.current_index and session.current_answer)) %}
+                <span class="v2-stepper__sub" data-i18n-phrase="{{ 'Đã nộp · đang đối chiếu' }}">{{ 'Đã nộp · đang đối chiếu' | tr }}</span>
+              {% else %}
+                <span class="sr-only">{{ step_status_text }}</span>
+              {% endif %}
             </li>
           {% endfor %}
         </ol>
@@ -74,8 +102,15 @@
     {% endif %}
 
     <div class="v2-focus-topbar__right workspace-secondary-actions">
-      <span class="v2-save-status" id="draft-label" data-draft-label role="status" aria-live="polite" data-i18n-phrase="{{ ('Đã lưu câu trả lời' if session.current_answer else ('Đã khôi phục bản nháp' if session.current_draft else 'Bản nháp được lưu để tiếp tục sau')) }}">
-        {{ ('Đã lưu câu trả lời' if session.current_answer else ('Đã khôi phục bản nháp' if session.current_draft else 'Bản nháp được lưu để tiếp tục sau')) | tr }}
+      {% if demo_mode_label %}
+        <span class="v2-demo-chip v2-demo-chip--compact" data-i18n-phrase="{{ demo_mode_label }}">{{ demo_mode_label | tr }}</span>
+      {% endif %}
+
+      <span class="v2-save-chip" title="{{ ('Đã lưu câu trả lời' if session.current_answer else ('Đã khôi phục bản nháp' if session.current_draft else 'Bản nháp được lưu để tiếp tục sau')) | tr }}">
+        {{ icon('jd', 13) }}
+        <span class="v2-save-status" id="draft-label" data-draft-label role="status" aria-live="polite" data-i18n-phrase="{{ ('Đã lưu câu trả lời' if session.current_answer else ('Đã khôi phục bản nháp' if session.current_draft else 'Bản nháp được lưu để tiếp tục sau')) }}">
+          {{ ('Đã lưu câu trả lời' if session.current_answer else ('Đã khôi phục bản nháp' if session.current_draft else 'Bản nháp được lưu để tiếp tục sau')) | tr }}
+        </span>
       </span>
 
       <div class="v2-lang-toggle v2-lang-toggle--compact" role="group" aria-label="{{ t('header.lang_aria') }}" data-i18n-aria-label="header.lang_aria">
@@ -83,13 +118,13 @@
         <button type="button" class="v2-lang-btn{% if active_lang == 'en' %} is-active{% endif %}" data-lang-mode="en" aria-pressed="{{ 'true' if active_lang == 'en' else 'false' }}" title="{{ t('header.lang_switch_to_en') }}" data-i18n-title="header.lang_switch_to_en">EN</button>
       </div>
 
-      <div class="v2-theme-toggle v2-theme-toggle--compact" role="group" aria-label="{{ t('settings.theme_group_aria') }}" data-i18n-aria-label="settings.theme_group_aria">
+      <div class="v2-theme-toggle v2-theme-toggle--compact v2-hide-mobile" role="group" aria-label="{{ t('settings.theme_group_aria') }}" data-i18n-aria-label="settings.theme_group_aria">
         <button type="button" class="theme-switch__button v2-theme-btn" data-theme-mode="light" aria-pressed="true" title="{{ t('settings.theme_light') }}">{{ icon('sun', 14) }}<span class="sr-only">{{ t('settings.theme_light') }}</span></button>
         <button type="button" class="theme-switch__button v2-theme-btn" data-theme-mode="dark" aria-pressed="false" title="{{ t('settings.theme_dark') }}">{{ icon('moon', 14) }}<span class="sr-only">{{ t('settings.theme_dark') }}</span></button>
       </div>
 
       {% if session.current_question %}
-        <button class="btn btn--ghost btn--sm" id="save-exit" type="submit" form="answer-form" name="action" value="save_exit" data-i18n-phrase="{{ 'Lưu và thoát' }}">
+        <button class="btn btn--ghost btn--sm v2-save-exit-btn" id="save-exit" type="submit" form="answer-form" name="action" value="save_exit" data-i18n-phrase="{{ 'Lưu và thoát' }}">
           {{ 'Lưu và thoát' | tr }}
         </button>
 
@@ -110,6 +145,12 @@
     </div>
   </header>
 
+  <!-- S8: Server Save Toast (HTTP 200 confirmation, non-blocking) -->
+  <div id="server-save-toast" class="v2-save-toast" role="status" aria-live="polite" data-toast-ready="true" hidden>
+    {{ icon('check-circle', 15) }}
+    <span id="server-save-toast-text">{{ ('Saved Q' ~ current_num ~ '/' ~ total_q) if active_lang == 'en' else ('Đã lưu Câu ' ~ current_num ~ '/' ~ total_q) }}</span>
+  </div>
+
   {% if session.selection_notice is defined and session.selection_notice %}
     <div class="v2-focus-banner alert alert--status" role="status">{{ session.selection_notice }}</div>
   {% endif %}
@@ -123,8 +164,8 @@
 
   {% if session.current_question %}
     <div class="workspace-layout v2-focus-split">
-      <!-- Left Column: Question Sheet, Constraints, Dark Code & Optional Hints -->
-      <article class="workspace-question v2-question-sheet reading-measure" aria-labelledby="question-heading">
+      <!-- Left Column: Question Sheet, Constraints, Dark Code & Collapsible Hints -->
+      <article class="workspace-question v2-question-sheet" aria-labelledby="question-heading">
         <div class="workspace-question__header">
           <div class="workspace-tags">
             {% set cat = session.current_question.category %}
@@ -135,12 +176,18 @@
               {% elif cat == "ai_code_review" %}<span data-i18n-phrase="{{ 'Phản biện code AI' }}">{{ 'Phản biện code AI' | tr }}</span>
               {% else %}{{ cat }}{% endif %}
             </span>
-            <span class="badge badge--neutral" data-i18n-phrase="{{ ('Mô phỏng thực tế' if session.evaluation_timing == 'after_session' else 'Luyện có hướng dẫn') }}">
-              {{ ('Mô phỏng thực tế' if session.evaluation_timing == 'after_session' else 'Luyện có hướng dẫn') | tr }}
+            <span class="v2-subtle-pill">{{ mode_label }}</span>
+            <span class="v2-source-inline">
+              {% if session.current_question.source.url %}
+                <span data-i18n-phrase="{{ 'Nguồn tham chiếu:' }}">{{ 'Nguồn tham chiếu:' | tr }}</span>
+                <a href="{{ session.current_question.source.url }}" rel="noopener noreferrer" target="_blank">{{ session.current_question.source.source_id }}</a>
+              {% else %}
+                <span data-i18n-phrase="{{ 'Nguồn tham chiếu:' }}">{{ 'Nguồn tham chiếu:' | tr }}</span> {{ session.current_question.source.source_id }}
+              {% endif %}
+              {% if session.current_question.source.license_spdx %}
+                <span> · {{ session.current_question.source.license_spdx }}</span>
+              {% endif %}
             </span>
-            {% if session.current_question.source.license_spdx %}
-              <span class="badge badge--neutral">{{ 'Source · ' if active_lang == 'en' else 'Nguồn · ' }}{{ session.current_question.source.license_spdx }}</span>
-            {% endif %}
           </div>
           <a class="v2-skip-answer-link v2-show-mobile" href="#answer-text" data-i18n-phrase="{{ 'Xuống ô trả lời' }}">{{ 'Xuống ô trả lời' | tr }}</a>
         </div>
@@ -150,7 +197,7 @@
 
         {% if session.current_question.constraints %}
           <div class="workspace-constraints-box v2-constraints-callout">
-            <h3>{{ icon('info', 16) }} <span data-i18n-phrase="{{ 'Ràng buộc cần lưu ý' }}">{{ 'Ràng buộc cần lưu ý' | tr }}</span></h3>
+            <h3 data-i18n-phrase="{{ 'Ràng buộc cần lưu ý' }}">{{ 'Ràng buộc cần lưu ý' | tr }}</h3>
             <ul class="constraint-list">
               {% for item in session.current_question.constraints %}<li data-md-inline>{{ item }}</li>{% endfor %}
             </ul>
@@ -160,8 +207,8 @@
         {% if session.current_question.code %}
           <div class="workspace-code-frame">
             <div class="workspace-code-frame__bar">
-              <span class="workspace-code-frame__title">{{ icon('code', 15) }} <span data-i18n-phrase="{{ 'Đoạn mã tham chiếu (chỉ đọc)' }}">{{ 'Đoạn mã tham chiếu (chỉ đọc)' | tr }}</span></span>
-              <span class="workspace-code-lang">{{ session.current_question.code_language or "Code" }}</span>
+              <span class="workspace-code-frame__title"><span data-i18n-phrase="{{ 'Đoạn mã tham chiếu (chỉ đọc)' }}">{{ 'Đoạn mã tham chiếu (chỉ đọc)' | tr }}</span></span>
+              <span class="workspace-code-lang">{{ session.current_question.code_language or "Code" }} · <span data-i18n-phrase="{{ 'Cuộn ngang riêng' }}">{{ 'Cuộn ngang riêng' | tr }}</span></span>
             </div>
             <pre class="code-block" tabindex="0"><code>{{ session.current_question.code }}</code></pre>
           </div>
@@ -170,15 +217,15 @@
         {% if hints_locked %}
           <section class="workspace-hints-card workspace-hints-card--locked" aria-labelledby="hints-locked-heading" data-hints-locked>
             <div class="workspace-hints-card__heading">
-              {{ icon('lock', 16) }}
+              {{ icon('lock', 15) }}
               <h3 id="hints-locked-heading" data-i18n-phrase="{{ 'Gợi ý tư duy' }}">{{ 'Gợi ý tư duy' | tr }}</h3>
               <span class="badge badge--neutral" data-i18n-phrase="{{ 'Đã khóa ở chế độ mô phỏng' }}">{{ 'Đã khóa ở chế độ mô phỏng' | tr }}</span>
             </div>
             <p data-i18n-phrase="{{ 'Gợi ý được tắt trong chế độ mô phỏng thực tế. Bạn có thể dùng gợi ý khi luyện có hướng dẫn hoặc luyện từng câu.' }}">{{ 'Gợi ý được tắt trong chế độ mô phỏng thực tế. Bạn có thể dùng gợi ý khi luyện có hướng dẫn hoặc luyện từng câu.' | tr }}</p>
           </section>
         {% else %}
-          <details class="workspace-hints-card ui-disclosure">
-            <summary>{{ icon('bulb', 18) }} <span data-i18n-phrase="{{ 'Gợi ý tư duy (3 cấp độ)' }}">{{ 'Gợi ý tư duy (3 cấp độ)' | tr }}</span></summary>
+          <details class="workspace-hints-card ui-disclosure v2-hint-disclosure">
+            <summary>{{ icon('bulb', 16) }} <span data-i18n-phrase="{{ 'Gợi ý tư duy' }}">{{ 'Gợi ý tư duy' | tr }}</span></summary>
             <div class="ui-disclosure__body stack">
               <p class="form-hint" style="margin: 0;" data-i18n-phrase="{{ 'Gợi ý tham khảo đã biên soạn. Hãy tự trình bày giả định, phương án và cách kiểm tra.' }}">{{ 'Gợi ý tham khảo đã biên soạn. Hãy tự trình bày giả định, phương án và cách kiểm tra.' | tr }}</p>
               <div class="v2-hint-buttons">
@@ -192,34 +239,34 @@
             </div>
           </details>
         {% endif %}
-
-        <footer class="workspace-question__footer">
-          <div>
-            {% if session.current_question.source.url %}
-              <span data-i18n-phrase="{{ 'Nguồn tham chiếu:' }}">{{ 'Nguồn tham chiếu:' | tr }} </span>
-              <a href="{{ session.current_question.source.url }}" rel="noopener noreferrer" target="_blank">
-                {{ session.current_question.source.source_id }}
-              </a>
-            {% else %}
-              <span><span data-i18n-phrase="{{ 'Nguồn tham chiếu:' }}">{{ 'Nguồn tham chiếu:' | tr }}</span> {{ session.current_question.source.source_id }}</span>
-            {% endif %}
-          </div>
-        </footer>
       </article>
 
-      <!-- Right Column: Seamless Single-Sheet Answer Composer -->
+      <!-- Right Column: Balanced Single-Sheet Answer Editor (Above-the-Fold Submit at 1440x900) -->
       <form id="answer-form" class="workspace-answer-form v2-composer-card" method="post" action="/sessions/{{ session.session_id }}/answers" novalidate>
         <input type="hidden" name="question_id" value="{{ session.current_question.id }}">
         <input type="hidden" name="question_version" value="{{ session.current_question.version }}">
         <input type="hidden" name="client_submission_id" value="{{ submission_id }}">
 
         <div class="v2-composer-head">
-          <div>
+          <div class="v2-composer-head__labels">
             <label class="form-label" for="answer-text">{{ 'Câu trả lời của bạn' | tr }}</label>
-            <p class="form-hint" id="answer-guidance" data-i18n-phrase="{{ 'Tối đa 20.000 ký tự (bao gồm cả phần mã). Bản nháp được lưu để tiếp tục sau.' }}">
-              {{ 'Tối đa 20.000 ký tự (bao gồm cả phần mã). Bản nháp được lưu để tiếp tục sau.' | tr }}
+            <p class="form-hint" id="answer-guidance" data-i18n-phrase="{{ 'Viết bằng tiếng Việt; giữ nguyên thuật ngữ tiếng Anh (transaction, deadlock…) hoặc gạch đầu dòng đều hợp lệ.' }}">
+              {{ 'Viết bằng tiếng Việt; giữ nguyên thuật ngữ tiếng Anh (transaction, deadlock…) hoặc gạch đầu dòng đều hợp lệ.' | tr }}
             </p>
           </div>
+
+          {% if not session.current_answer %}
+            <div class="v2-composer-toolbar" id="editor-toolbar">
+              <button type="button" class="btn btn--secondary btn--sm v2-tool-btn" id="insert-outline-btn" data-insert-outline>
+                {{ icon('plus', 15) }}
+                <span data-i18n-phrase="{{ 'Chèn sườn 3 ý' }}">{{ 'Chèn sườn 3 ý' | tr }}</span>
+              </button>
+              <button type="button" class="btn btn--secondary btn--sm v2-tool-btn" id="insert-code-fence-btn" data-open-code-panel>
+                {{ icon('code', 15) }}
+                <span data-i18n-phrase="{{ 'Chèn khối mã' }}">{{ 'Chèn khối mã' | tr }}</span>
+              </button>
+            </div>
+          {% endif %}
         </div>
 
         {% if session.current_answer %}
@@ -227,24 +274,13 @@
             <strong data-i18n-phrase="{{ 'Câu trả lời đã được lưu trên máy chủ.' }}">{{ 'Câu trả lời đã được lưu trên máy chủ.' | tr }}</strong>
             <span data-i18n-phrase="{{ 'Câu trả lời đã khóa. Tiếp tục sang câu kế tiếp; điểm và nhận xét chi tiết sẽ mở sau khi hoàn tất cả phiên.' }}">{{ 'Câu trả lời đã khóa. Tiếp tục sang câu kế tiếp; điểm và nhận xét chi tiết sẽ mở sau khi hoàn tất cả phiên.' | tr }}</span>
           </div>
-        {% else %}
-          <div class="v2-composer-toolbar" id="editor-toolbar">
-            <button type="button" class="btn btn--secondary btn--sm" id="insert-outline-btn" data-insert-outline>
-              {{ icon('list-plus', 16) }}
-              <span data-i18n-phrase="{{ 'Chèn sườn 3 ý' }}">{{ 'Chèn sườn 3 ý' | tr }}</span>
-            </button>
-            <button type="button" class="btn btn--secondary btn--sm" id="insert-code-fence-btn" data-open-code-panel>
-              {{ icon('code', 16) }}
-              <span data-i18n-phrase="{{ 'Chèn khối mã' }}">{{ 'Chèn khối mã' | tr }}</span>
-            </button>
-          </div>
         {% endif %}
 
-        <div class="form-field" id="canonical-answer-wrap">
+        <div class="form-field v2-answer-field" id="canonical-answer-wrap">
           <textarea id="answer-text"
                     name="text"
                     class="form-textarea v2-answer-textarea"
-                    rows="11"
+                    rows="9"
                     maxlength="20000"
                     placeholder="{{ 'Nêu giả định môi trường, cơ chế xử lý chính, đánh đổi và cách kiểm chứng kết quả…' | tr }}"
                     data-i18n-placeholder-phrase="{{ 'Nêu giả định môi trường, cơ chế xử lý chính, đánh đổi và cách kiểm chứng kết quả…' }}"
@@ -264,7 +300,7 @@
             <input type="hidden" name="code_language" value="{{ coding_lang }}">
             <div class="coding-box__header">
               <div class="coding-box__title-group">
-                {{ icon('code', 16) }}
+                {{ icon('code', 15) }}
                 <label class="form-label coding-box__label" for="answer-code" data-i18n-phrase="{{ 'Khung viết mã / kiểm thử' }}">{{ 'Khung viết mã / kiểm thử' | tr }}</label>
                 <span class="badge coding-box__lang">{{ coding_lang }}</span>
                 {% if coding_mode == "required" %}
@@ -295,7 +331,7 @@
               {% if not session.current_answer %}
                 <div id="source-import" class="source-import" hidden>
                   <label for="source-file" class="source-import__picker btn btn--secondary btn--sm">
-                    {{ icon('upload', 15) }}
+                    {{ icon('upload', 14) }}
                     <span data-i18n-phrase="{{ 'Tải tệp mã nguồn' }}">{{ 'Tải tệp mã nguồn' | tr }}</span>
                   </label>
                   <input type="file" class="sr-only" id="source-file" accept=".py,.java,.js,.ts,.go,.rs,.c,.cpp,.cs,.kt,.rb,.php,.swift,.sql,.sh,.txt" aria-describedby="source-file-help source-file-status">
@@ -322,16 +358,22 @@
 
         <!-- S11: 2-Step Inline Ctrl+Enter Confirm -->
         <div id="ctrl-enter-confirm" class="v2-inline-confirm" role="alertdialog" aria-labelledby="ctrl-enter-title" hidden>
-          <p id="ctrl-enter-title">
-            <strong>{{ ('Submit question ' ~ current_num ~ '?') if active_lang == 'en' else ('Xác nhận nộp câu ' ~ current_num ~ '?') }}</strong>
-            <span data-i18n-phrase="{{ 'Sau khi nộp, câu trả lời sẽ khóa để đối chiếu rubric.' }}">{{ 'Sau khi nộp, câu trả lời sẽ khóa để đối chiếu rubric.' | tr }}</span>
-          </p>
+          <div class="v2-inline-confirm__copy">
+            <p id="ctrl-enter-title">
+              <strong>{{ ('Submit Question ' ~ current_num ~ '/' ~ total_q ~ '?') if active_lang == 'en' else ('Nộp Câu ' ~ current_num ~ '/' ~ total_q ~ '?') }}</strong>
+              <span data-i18n-phrase="{{ 'Sau khi nộp, câu trả lời sẽ khóa để đối chiếu rubric.' }}">{{ 'Sau khi nộp, câu trả lời sẽ khóa để đối chiếu rubric.' | tr }}</span>
+            </p>
+            <p class="v2-inline-confirm__hint">
+              <span data-i18n-phrase="{{ 'Nhấn Ctrl + Enter lần nữa để nộp · Esc để hủy' }}">{{ 'Nhấn Ctrl + Enter lần nữa để nộp · Esc để hủy' | tr }}</span>
+            </p>
+          </div>
           <div class="action-row">
-            <button type="button" class="btn btn--ghost btn--sm" id="ctrl-enter-cancel" data-i18n-phrase="{{ 'Tiếp tục viết (Esc)' }}">{{ 'Tiếp tục viết (Esc)' | tr }}</button>
+            <button type="button" class="btn btn--secondary btn--sm" id="ctrl-enter-cancel" data-i18n-phrase="{{ 'Tiếp tục viết (Esc)' }}">{{ 'Tiếp tục viết (Esc)' | tr }}</button>
             <button type="button" class="btn btn--primary btn--sm" id="ctrl-enter-submit" data-i18n-phrase="{{ 'Xác nhận gửi' }}">{{ 'Xác nhận gửi' | tr }}</button>
           </div>
         </div>
 
+        <!-- S3: Save/Submit Failure Banner (preserves draft & submission ID) -->
         <p class="alert alert--error" id="workspace-error" role="alert" tabindex="-1" hidden></p>
         <div id="workspace-error-actions" class="action-row" hidden>
           <button type="button" class="btn btn--secondary btn--sm" id="copy-draft-btn">{{ icon('copy', 15) }} <span id="copy-draft-label" data-i18n-phrase="{{ 'Sao chép bản nháp' }}">{{ 'Sao chép bản nháp' | tr }}</span></button>
@@ -347,18 +389,25 @@
         <div class="v2-composer-footer">
           <div class="v2-composer-counts">
             <span class="workspace-counter" id="answer-counter" aria-live="polite">{{ '0 words · usually 80–180 words' if active_lang == 'en' else '0 từ · thường 80–180 từ' }}</span>
-            <span class="form-hint v2-hide-mobile"><span data-i18n-phrase="{{ 'Phím tắt:' }}">{{ 'Phím tắt:' | tr }}</span> <kbd>Ctrl</kbd>+<kbd>Enter</kbd></span>
+            <span class="v2-composer-lock-note" data-i18n-phrase="{{ 'Sau khi gửi câu trả lời, bài sẽ được khóa và chấm nền để bạn sang ngay câu tiếp theo.' }}">{{ 'Sau khi gửi câu trả lời, bài sẽ được khóa và chấm nền để bạn sang ngay câu tiếp theo.' | tr }}</span>
           </div>
 
           <div class="workspace-primary-actions">
-            <button class="btn btn--primary" id="submit-answer" type="submit" {% if session.current_answer %}hidden{% endif %}>
+            {% if not session.current_answer %}
+              <span class="v2-shortcut-hint v2-hide-mobile">
+                <kbd>Ctrl</kbd>
+                <kbd>Enter</kbd>
+                <span data-i18n-phrase="{{ 'để nộp' }}">{{ 'để nộp' | tr }}</span>
+              </span>
+            {% endif %}
+            <button class="btn btn--primary v2-submit-btn" id="submit-answer" type="submit" {% if session.current_answer %}hidden{% endif %}>
+              {{ icon('arrow-right', 16) }}
               <span data-i18n-phrase="{{ 'Gửi câu trả lời' }}">{{ 'Gửi câu trả lời' | tr }}</span>
-              {{ icon('arrow-right', 18) }}
             </button>
             {% if session.current_answer %}
-              <button class="btn btn--primary" id="continue-saved" type="submit" name="action" value="continue_saved">
+              <button class="btn btn--primary v2-submit-btn" id="continue-saved" type="submit" name="action" value="continue_saved">
                 <span data-i18n-phrase="{{ 'Câu tiếp theo' }}">{{ 'Câu tiếp theo' | tr }}</span>
-                {{ icon('arrow-right', 18) }}
+                {{ icon('arrow-right', 16) }}
               </button>
             {% endif %}
           </div>
@@ -432,6 +481,6 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="/static/js/workspace.js?v=20261204-v2" defer></script>
-<script src="/static/js/workspace_hints.js?v=20261204-v2" defer></script>
+<script src="/static/js/workspace.js?v={{ asset_v | default('20261204-v3') }}" defer></script>
+<script src="/static/js/workspace_hints.js?v={{ asset_v | default('20261204-v3') }}" defer></script>
 {% endblock %}

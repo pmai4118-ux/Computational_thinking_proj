@@ -2,7 +2,8 @@
 .app-workspace > .page-shell {
   width: 100%;
   max-width: none;
-  padding: 0 0 var(--space-6);
+  margin: 0;
+  padding: 0;
   gap: var(--layout-page-gap);
 }
 .page-shell > :is(.qb-container, .mvp-page, .hub-stage, .results-stage, .results-page, .homepage-content) {
@@ -23,18 +24,18 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 12px;
-  margin: 0 0 12px;
-  font: 500 var(--font-size-sm)/1.5 var(--font-sans);
+  margin: 0 0 6px;
+  font: 500 0.8125rem/1.45 var(--font-sans);
 }
 .app-page-meta__tag {
   display: inline-flex;
   align-items: center;
-  min-height: 28px;
+  min-height: 22px;
   padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: var(--color-text-muted);
+  color: var(--text-muted);
   font-weight: 500;
 }
 .app-page-meta__note { display: none; }

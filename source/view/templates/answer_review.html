@@ -3,7 +3,7 @@
 
 {% block title %}{{ 'Kết quả câu trả lời — interviewUS' | tr }}{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="/static/css/results.css?v=20261204-v2">
+<link rel="stylesheet" href="/static/css/results.css?v={{ asset_v | default('20261204-v3') }}">
 {% endblock %}
 
 {% block content %}
@@ -21,26 +21,34 @@
            data-current-answer-revision="{{ session.current_answer.revision if session.current_answer else '' }}"
            aria-labelledby="review-heading">
 
-    <!-- Top Breadcrumb & Score Summary Header (D05 / D05b / D05 Dark) -->
+    <!-- Top Breadcrumb, H1, Prompt Disclosure Trigger & Score Summary Card (D05 / D05b) -->
     <header class="v2-evidence-header app-page-header">
       <div class="v2-evidence-header__main app-page-header__copy">
         <nav class="v2-breadcrumb" aria-label="{{ 'Đường dẫn' | tr }}">
-          <a href="/sessions/{{ session.session_id }}/summary">{{ icon('arrow-left', 15) }} <span data-i18n-phrase="{{ 'Tổng kết phiên' }}">{{ 'Tổng kết phiên' | tr }}</span></a>
+          <a href="/sessions/{{ session.session_id }}/summary">{{ icon('arrow-left', 14) }} <span data-i18n-phrase="{{ 'Tổng kết phiên' }}">{{ 'Tổng kết phiên' | tr }}</span></a>
           <span aria-hidden="true">/</span>
-          <span data-i18n-phrase="{{ 'Đối chiếu bằng chứng' }}">{{ 'Đối chiếu bằng chứng' | tr }}</span>
+          <span data-i18n-phrase="{{ 'Đối chiếu căn cứ' }}">{{ 'Đối chiếu căn cứ' | tr }}</span>
         </nav>
         <h1 id="review-heading" data-i18n-phrase="{{ 'Đối chiếu câu trả lời theo tiêu chí' }}">{{ 'Đối chiếu câu trả lời theo tiêu chí' | tr }}</h1>
-        <p class="results-subtitle reading-measure" data-i18n-phrase="{{ 'Chọn một tiêu chí để xem đúng đoạn trích trong bài đã gửi. “Chưa đủ bằng chứng” không được tính thành 0 điểm.' }}">
-          {{ 'Chọn một tiêu chí để xem đúng đoạn trích trong bài đã gửi. “Chưa đủ bằng chứng” không được tính thành 0 điểm.' | tr }}
-        </p>
+
+        <details class="v2-prompt-inline-disclosure" id="review-question-disclosure">
+          <summary>
+            <span data-i18n-phrase="{{ 'Xem đề bài, ràng buộc & mã nguồn gốc' }}">{{ 'Xem đề bài, ràng buộc & mã nguồn gốc' | tr }}</span>
+            {{ icon('chevron-down', 15) }}
+          </summary>
+          <div class="v2-prompt-inline-disclosure__body stack">
+            <p id="review-question-prompt" class="review-question-prompt reading-measure" style="margin: 0;"></p>
+            <pre id="review-question-code" class="code-block" tabindex="0" hidden></pre>
+          </div>
+        </details>
       </div>
 
       <div class="v2-evidence-score-box" aria-live="polite">
-        <span id="evaluation-state" class="badge badge--neutral" data-i18n-phrase="{{ 'Đang tải…' }}">{{ 'Đang tải…' | tr }}</span>
-        <div class="v2-evidence-score-figure">
-          <strong id="evaluation-total">—</strong>
-          <span id="evaluation-decidable-meta" class="text-muted" data-i18n-phrase="{{ 'Điểm và đánh giá chung' }}">{{ 'Điểm và đánh giá chung' | tr }}</span>
+        <div class="v2-evidence-score-row">
+          <span id="evaluation-state" class="badge badge--neutral" data-i18n-phrase="{{ 'Đang tải…' }}">{{ 'Đang tải…' | tr }}</span>
+          <strong id="evaluation-total" class="v2-evidence-score-total">—</strong>
         </div>
+        <span id="evaluation-decidable-meta" class="v2-evidence-score-sub text-muted" data-i18n-phrase="{{ 'Điểm và đánh giá chung' }}">{{ 'Điểm và đánh giá chung' | tr }}</span>
         {% if demo_mode_label %}
           <span class="v2-demo-chip v2-demo-chip--compact" data-i18n-phrase="{{ demo_mode_label }}">{{ demo_mode_label | tr }}</span>
         {% endif %}
@@ -52,67 +60,57 @@
     <section id="review-activity" aria-label="{{ 'Trạng thái đối chiếu bài làm' | tr }}" hidden></section>
 
     <div class="action-row" id="review-recovery-actions">
-      <button id="retry-review-evaluation" class="btn btn--primary" type="button" hidden data-i18n-phrase="{{ 'Thử đánh giá lại' }}">{{ 'Thử đánh giá lại' | tr }}</button>
+      <button id="retry-review-evaluation" class="btn btn--secondary" type="button" hidden data-i18n-phrase="{{ 'Thử đánh giá lại' }}">{{ 'Thử đánh giá lại' | tr }}</button>
       <button id="retry-review-load" class="btn btn--secondary" type="button" hidden data-i18n-phrase="{{ 'Tải lại kết quả' }}">{{ 'Tải lại kết quả' | tr }}</button>
     </div>
 
     <div id="review-content" class="v2-evidence-body" hidden>
-      <!-- Collapsible Original Question, Constraints & Reference Code -->
-      <details class="ui-disclosure v2-question-disclosure" id="review-question-disclosure">
-        <summary>
-          {{ icon('book', 18) }}
-          <span data-i18n-phrase="{{ 'Xem đề bài, ràng buộc & mã nguồn gốc' }}">{{ 'Xem đề bài, ràng buộc & mã nguồn gốc' | tr }}</span>
-        </summary>
-        <div class="ui-disclosure__body stack">
-          <p id="review-question-prompt" class="review-question-prompt reading-measure" style="margin: 0;"></p>
-          <pre id="review-question-code" class="code-block" tabindex="0" hidden></pre>
-        </div>
-      </details>
-
-      <!-- 2-Column Evidence Lens Workspace (D05 / M03) -->
+      <!-- 2-Column Evidence Lens Split: minmax(0, 1.15fr) minmax(360px, 0.85fr) -->
       <div class="v2-lens-grid">
-        <!-- Left Sticky Column: Read-Only Student Answer + Yellow Marker Highlights -->
+        <!-- Left Sticky Column: Read-Only Student Answer Sheet (max-width: 680px measure) -->
         <section class="card v2-lens-answer-card" aria-labelledby="saved-answer-heading">
           <div class="v2-lens-answer-head">
-            <div>
-              <h2 id="saved-answer-heading" data-i18n-phrase="{{ 'Toàn văn bài trả lời đã lưu' }}">{{ 'Toàn văn bài trả lời đã lưu' | tr }}</h2>
-              <span class="text-muted" id="detail-answer-meta">0</span>
+            <div class="v2-lens-answer-head__title">
+              <h2 id="saved-answer-heading" data-i18n-phrase="{{ 'Bài trả lời đã lưu của bạn (chỉ đọc)' }}">{{ 'Bài trả lời đã lưu của bạn (chỉ đọc)' | tr }}</h2>
+              <span class="v2-locked-pill" data-i18n-phrase="{{ 'Bản nộp đã khóa' }}">{{ 'Bản nộp đã khóa' | tr }}</span>
             </div>
-            <div class="action-row">
+            <div class="action-row v2-lens-answer-actions">
+              <span class="text-muted v2-lens-word-count" id="detail-answer-meta">0</span>
               <button type="button" class="btn btn--ghost btn--sm" id="jump-primary-unmet-btn" hidden>
-                {{ icon('alert-triangle', 15) }}
+                {{ icon('alert-triangle', 14) }}
                 <span data-i18n-phrase="{{ 'Xem lỗi chính' }}">{{ 'Xem lỗi chính' | tr }}</span>
               </button>
               <button type="button" class="btn btn--secondary btn--sm" id="copy-answer-btn">
-                {{ icon('copy', 15) }}
+                {{ icon('copy', 14) }}
                 <span id="copy-answer-label" data-i18n-phrase="{{ 'Sao chép bài làm' }}">{{ 'Sao chép bài làm' | tr }}</span>
               </button>
             </div>
           </div>
 
+          <p class="v2-lens-guide" data-i18n-phrase="{{ 'Chọn một tiêu chí ở cột phải để làm sáng đoạn trích tương ứng trong bài viết. “Chưa đủ bằng chứng” không được tính thành 0 điểm.' }}">
+            {{ 'Chọn một tiêu chí ở cột phải để làm sáng đoạn trích tương ứng trong bài viết. “Chưa đủ bằng chứng” không được tính thành 0 điểm.' | tr }}
+          </p>
+
           <div class="v2-lens-badges" aria-label="{{ 'Thống kê trích dẫn trên bài làm' | tr }}">
             <span class="badge badge--met" id="detail-met-count-badge">0</span>
-            <span class="badge badge--unmet" id="detail-unmet-count-badge">0</span>
+            <span class="badge badge--partial" id="detail-unmet-count-badge">0</span>
             <span class="badge badge--unresolved" id="detail-unresolved-count-badge" hidden>0</span>
           </div>
 
-          <div id="answer-source" class="answer-source answer-document v2-lens-answer-body" aria-label="{{ 'Toàn văn bài trả lời đã lưu' | tr }}"></div>
-
-          <p class="form-hint v2-lens-note" data-i18n-phrase="{{ 'Chọn đoạn được đánh dấu để xem căn cứ. Màu thể hiện trạng thái tiêu chí, không phải kết luận đúng/sai cho toàn bộ đoạn văn. Phần không tô màu chưa được gắn trích dẫn.' }}">
-            {{ 'Chọn đoạn được đánh dấu để xem căn cứ. Màu thể hiện trạng thái tiêu chí, không phải kết luận đúng/sai cho toàn bộ đoạn văn. Phần không tô màu chưa được gắn trích dẫn.' | tr }}
-          </p>
+          <div id="answer-source" class="answer-source answer-document v2-lens-answer-body" aria-label="{{ 'Bài trả lời đã lưu của bạn (chỉ đọc)' | tr }}"></div>
         </section>
 
-        <!-- Right Column: Tabs (Theo tiêu chí | Tóm tắt nhận xét) + Criterion Cards + Active Criterion Detail -->
+        <!-- Right Column: Segmented Tabs + Stacked CriterionCards -->
         <div class="v2-lens-criteria-col">
-          <div class="v2-tabs" role="tablist" aria-label="{{ 'Chế độ xem nhận xét' | tr }}">
+          <div class="v2-lens-tabs" role="tablist" aria-label="{{ 'Chế độ xem nhận xét' | tr }}">
             <button type="button"
                     role="tab"
                     id="review-tab-overview"
                     class="v2-tab is-active"
                     aria-selected="true"
                     aria-controls="tab-panel-overview">
-              <span data-i18n-phrase="{{ 'Tiêu chí rubric' }}">{{ 'Tiêu chí rubric' | tr }}</span> <span class="v2-tab-count" id="criteria-count-pill">0</span>
+              <span data-i18n-phrase="{{ 'Theo tiêu chí' }}">{{ 'Theo tiêu chí' | tr }}</span>
+              <span class="v2-tab-count" id="criteria-count-pill">0</span>
             </button>
             <button type="button"
                     role="tab"
@@ -120,43 +118,33 @@
                     class="v2-tab"
                     aria-selected="false"
                     aria-controls="tab-panel-detail"
-                    data-i18n-phrase="{{ 'Tóm tắt kết quả' }}">
-              {{ 'Tóm tắt kết quả' | tr }}
+                    data-i18n-phrase="{{ 'Tóm tắt nhận xét' }}">
+              {{ 'Tóm tắt nhận xét' | tr }}
             </button>
           </div>
 
-          <!-- Tab 1: Criterion-by-Criterion Rubric & Evidence -->
-          <div id="tab-panel-overview" role="tabpanel" aria-labelledby="review-tab-overview" class="stack">
-            <section class="card v2-criteria-card" aria-labelledby="criteria-heading">
-              <div class="v2-section-head">
-                <h2 id="criteria-heading" data-i18n-phrase="{{ 'Tiêu chí rubric' }}">{{ 'Tiêu chí rubric' | tr }}</h2>
-                <span class="text-muted" data-i18n-phrase="{{ 'Chọn tiêu chí để xem điểm, trạng thái và căn cứ tương ứng.' }}">{{ 'Chọn tiêu chí để xem điểm, trạng thái và căn cứ tương ứng.' | tr }}</span>
-              </div>
-              <div id="criteria-list" class="criterion-list v2-criterion-list"></div>
-            </section>
+          <!-- Tab 1: Stacked CriterionCards + Inline Expanded Evidence Detail -->
+          <div id="tab-panel-overview" role="tabpanel" aria-labelledby="review-tab-overview" class="v2-criteria-stack">
+            <h2 id="criteria-heading" class="sr-only" data-i18n-phrase="{{ 'Tiêu chí rubric' }}">{{ 'Tiêu chí rubric' | tr }}</h2>
+            <div id="criteria-list" class="criterion-list v2-criterion-list"></div>
 
-            <section class="card evidence-panel v2-active-criterion-panel" aria-labelledby="evidence-heading">
-              <div class="v2-section-head">
-                <div>
-                  <h2 id="evidence-heading" tabindex="-1">
-                    <span id="evidence-panel-title" data-i18n-phrase="{{ 'Nhận xét và căn cứ đánh giá' }}">{{ 'Nhận xét và căn cứ đánh giá' | tr }}</span>
-                  </h2>
-                  <p class="form-hint" id="evidence-panel-subtitle" style="margin: 2px 0 0;"></p>
-                </div>
-                <div class="action-row">
-                  <span class="badge badge--neutral" id="evidence-panel-index-badge"></span>
-                  <span class="badge badge--neutral" id="evidence-panel-score-badge"></span>
-                </div>
+            <section id="active-criterion-panel" class="evidence-panel v2-active-criterion-panel" aria-labelledby="evidence-heading">
+              <div class="v2-active-criterion-panel__head sr-only">
+                <h3 id="evidence-heading" tabindex="-1">
+                  <span id="evidence-panel-title" data-i18n-phrase="{{ 'Nhận xét và căn cứ đánh giá' }}">{{ 'Nhận xét và căn cứ đánh giá' | tr }}</span>
+                </h3>
+                <p id="evidence-panel-subtitle"></p>
+                <span id="evidence-panel-index-badge"></span>
+                <span id="evidence-panel-score-badge"></span>
               </div>
 
               <div id="criterion-selection-context" class="stack" aria-live="polite"></div>
 
+              <div id="evidence-detail" class="evidence-detail stack" aria-live="polite"></div>
+
               <div class="evidence-explanation-card v2-explanation-box">
-                <h3 class="v2-mini-heading" data-i18n-phrase="{{ 'Nhận định theo tiêu chí' }}">{{ 'Nhận định theo tiêu chí' | tr }}</h3>
                 <p id="selected-criterion-explanation" style="margin: 0;"></p>
               </div>
-
-              <div id="evidence-detail" class="evidence-detail stack" aria-live="polite"></div>
             </section>
           </div>
 
@@ -212,7 +200,7 @@
                       placeholder="{{ 'Bổ sung giải thích trực tiếp bằng văn bản cho tiêu chí đang hỏi đào sâu...' | tr }}" data-i18n-placeholder-phrase="{{ 'Bổ sung giải thích trực tiếp bằng văn bản cho tiêu chí đang hỏi đào sâu...' }}"></textarea>
           </div>
           <div class="action-row">
-            <button id="probe-submit" class="btn btn--primary" type="submit" data-i18n-phrase="{{ 'Gửi câu trả lời làm rõ' }}">{{ 'Gửi câu trả lời làm rõ' | tr }}</button>
+            <button id="probe-submit" class="btn btn--secondary" type="submit" data-i18n-phrase="{{ 'Gửi câu trả lời làm rõ' }}">{{ 'Gửi câu trả lời làm rõ' | tr }}</button>
           </div>
         </form>
         <div id="probe-error" class="alert alert--error" role="alert" hidden></div>
@@ -220,35 +208,38 @@
         <p id="probe-variant-note" class="form-hint"></p>
       </section>
 
-      <!-- Decision Replay Callout (for technical_case) -->
+      <!-- Hidden Replay Metadata Carrier (synced to Footer Replay Button) -->
       <section id="answer-replay-section" class="v2-priority-card v2-replay-banner" aria-labelledby="answer-replay-heading" hidden>
         <div class="v2-replay-banner__body">
           <span class="v2-type-chip v2-type-chip--case" data-i18n-phrase="{{ 'Mô phỏng tình huống' }}">{{ 'Mô phỏng tình huống' | tr }}</span>
           <h2 id="answer-replay-heading" data-i18n-phrase="{{ 'Decision Replay từ bài trả lời này' }}">{{ 'Decision Replay từ bài trả lời này' | tr }}</h2>
           <p id="answer-replay-summary" class="text-secondary"></p>
         </div>
-        <form id="answer-replay-form" method="post" action="#">
-          <button id="answer-replay-submit" class="btn btn--secondary" type="submit" data-i18n-phrase="{{ 'Mở & tua lại Decision Replay từ bài làm' }}">{{ 'Mở & tua lại Decision Replay từ bài làm' | tr }}</button>
-        </form>
       </section>
     </div>
 
-    <!-- Footer Navigation Bar (Single Primary CTA) -->
-    <footer class="v2-evidence-footer">
+    <!-- D05 Footer Navigation Card (Sole Primary CTA: Về tổng kết phiên, Secondary: Mở Mô phỏng từ bài này) -->
+    <footer class="card v2-evidence-footer">
       <div class="action-row">
         <a class="btn btn--secondary" href="/sessions/{{ session.session_id }}/exercises" data-i18n-phrase="{{ 'Xem bài tập theo điểm thiếu' }}">{{ 'Xem bài tập theo điểm thiếu' | tr }}</a>
       </div>
       <div class="action-row">
+        <form id="answer-replay-form" method="post" action="#" hidden>
+          <button id="answer-replay-submit" class="btn btn--secondary" type="submit">
+            {{ icon('replays', 16) }}
+            <span data-replay-btn-label data-i18n-phrase="{{ 'Mở Mô phỏng từ bài này' }}">{{ 'Mở Mô phỏng từ bài này' | tr }}</span>
+          </button>
+        </form>
+
         {% if session.state == "in_progress" and session.current_answer and answer_id == session.current_answer.answer_id and answer_revision|int == session.current_answer.revision %}
           <button id="next-question" class="btn btn--primary" type="button" hidden>
             <span data-i18n-phrase="{{ ('Hoàn tất phiên' if session.progress.current_index + 1 == session.progress.total_questions else 'Câu tiếp theo') }}">{{ ('Hoàn tất phiên' if session.progress.current_index + 1 == session.progress.total_questions else 'Câu tiếp theo') | tr }}</span>
-            {{ icon('arrow-right', 18) }}
+            {{ icon('arrow-right', 16) }}
           </button>
           <a class="btn btn--ghost" href="/sessions/{{ session.session_id }}/summary" data-i18n-phrase="{{ 'Về tổng kết phiên' }}">{{ 'Về tổng kết phiên' | tr }}</a>
         {% else %}
           <a class="btn btn--primary" href="/sessions/{{ session.session_id }}/summary">
             <span data-i18n-phrase="{{ 'Về tổng kết phiên' }}">{{ 'Về tổng kết phiên' | tr }}</span>
-            {{ icon('arrow-right', 18) }}
           </a>
         {% endif %}
       </div>
@@ -257,4 +248,4 @@
 </div>
 {% endblock %}
 
-{% block extra_scripts %}<script src="/static/js/evidence.js?v=20261204-v2" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="/static/js/evidence.js?v={{ asset_v | default('20261204-v3') }}" defer></script>{% endblock %}

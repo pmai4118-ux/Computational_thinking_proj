@@ -3,7 +3,7 @@
 
 {% block title %}{{ 'Phỏng vấn ảo — interviewUS' | tr }}{% endblock %}
 {% block extra_head %}
-  <link rel="stylesheet" href="/static/css/interview_hub.css?v=20261204-v2">
+  <link rel="stylesheet" href="/static/css/interview_hub.css?v={{ asset_v | default('20261204-v3') }}">
 {% endblock %}
 
 {% block global_alerts %}{% endblock %}
@@ -15,12 +15,12 @@
   </div>
 {% endif %}
 
-<section class="card v2-intro-card app-page-header" aria-labelledby="welcome-heading">
+<section class="card v2-intro-card" aria-labelledby="welcome-heading">
   <div class="v2-intro-grid">
-    <div class="stack app-page-header__copy">
-      {{ page_meta('interview') }}
+    <div class="stack v2-intro-copy">
+      <span class="v2-eyebrow-chip" data-i18n="setup.eyebrow">{{ t('setup.eyebrow') }}</span>
       <h1 id="welcome-heading" data-i18n="interview.hero_title">{{ t('interview.hero_title') }}</h1>
-      <p class="reading-measure" data-i18n="interview.hero_lead">{{ t('interview.hero_lead') }}</p>
+      <p class="reading-measure text-secondary" data-i18n="interview.hero_lead">{{ t('interview.hero_lead') }}</p>
 
       <div class="v2-chip-row">
         {% set counts = adaptive_counts | default({'strength': 0, 'practice': 0}) %}
@@ -41,10 +41,10 @@
       <div class="action-row">
         <a class="btn btn--primary" href="/setup" id="open-interview-setup">
           <span data-i18n="interview.cta_adaptive">{{ t('interview.cta_adaptive') }}</span>
-          {{ icon('arrow-right', 18) }}
+          {{ icon('arrow-right', 16) }}
         </a>
         <a class="btn btn--secondary" href="/question-bank">
-          {{ icon('book', 18) }}
+          {{ icon('book', 16) }}
           <span data-i18n="nav.question_bank">{{ t('nav.question_bank') }}</span>
         </a>
       </div>
@@ -59,9 +59,9 @@
         <span class="v2-type-chip v2-type-chip--critique" data-i18n-phrase="{{ 'Phản biện code AI' }}">{{ 'Phản biện code AI' | tr }}</span>
       </div>
       <ul class="v2-plain-checks">
-        <li><strong data-i18n="interview.spec_duration_label">{{ t('interview.spec_duration_label') }}</strong>: <span data-i18n-phrase="{{ 'khoảng 25–35 phút (ước tính), không giới hạn đồng hồ đếm ngược cứng.' }}">{{ 'khoảng 25–35 phút (ước tính), không giới hạn đồng hồ đếm ngược cứng.' | tr }}</span></li>
-        <li><strong data-i18n="interview.spec_rubric_label">{{ t('interview.spec_rubric_label') }}</strong>: <span data-i18n="interview.spec_rubric_value">{{ t('interview.spec_rubric_value') }}</span></li>
-        <li><strong data-i18n="interview.spec_privacy_label">{{ t('interview.spec_privacy_label') }}</strong>: <span data-i18n="interview.spec_privacy_value">{{ t('interview.spec_privacy_value') }}</span></li>
+        <li><strong data-i18n="interview.spec_duration_label">{{ t('interview.spec_duration_label') }}</strong> <span data-i18n-phrase="{{ 'khoảng 25–35 phút (ước tính), không giới hạn đồng hồ đếm ngược cứng.' }}">{{ 'khoảng 25–35 phút (ước tính), không giới hạn đồng hồ đếm ngược cứng.' | tr }}</span></li>
+        <li><strong data-i18n="interview.spec_rubric_label">{{ t('interview.spec_rubric_label') }}</strong> <span data-i18n="interview.spec_rubric_value">{{ t('interview.spec_rubric_value') }}</span></li>
+        <li><strong data-i18n="interview.spec_privacy_label">{{ t('interview.spec_privacy_label') }}</strong> <span data-i18n="interview.spec_privacy_value">{{ t('interview.spec_privacy_value') }}</span></li>
       </ul>
     </div>
   </div>
@@ -71,5 +71,5 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="/static/js/interview_hub.js?v=20261204-v2" defer></script>
+<script src="/static/js/interview_hub.js?v={{ asset_v | default('20261204-v3') }}" defer></script>
 {% endblock %}

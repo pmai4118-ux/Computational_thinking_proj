@@ -26,7 +26,7 @@ def test_u07_api_client_is_loaded_before_each_screen_script(
             )
     static_js = ui_client.get("/static/js/api_client.js")
     assert static_js.status_code == 200
-    assert static_js.headers.get("cache-control") == "no-cache"
+    assert static_js.headers.get("cache-control") == "no-store, max-age=0"
     assert "saveDraft(" in static_js.text
 
     session = ui_session

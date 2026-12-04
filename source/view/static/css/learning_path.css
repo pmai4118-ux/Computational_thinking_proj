@@ -1,18 +1,75 @@
-/* Notebook V2 Learning Path Styles (D10 + S9) */
+/* Figma V2 Learning Path — D10 · Lộ trình học + S9 TimeBudgetWarning */
 
 .v2-roadmap-page,
 .v2-roadmap-stack {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 22px;
 }
 
+/* ── Top Header Row (LPHdr) ───────────────────────────────────────────────── */
 .v2-roadmap-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 16px;
+}
+
+.v2-roadmap-header__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.v2-lp-kicker {
+  font-family: var(--font-sans);
+  font-size: 0.78125rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+  color: var(--text-muted, #6b6e78);
+}
+
+.v2-roadmap-page .roadmap-page-title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: clamp(1.625rem, 2.5vw, 2rem);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--text-primary, #17181f);
+}
+
+.v2-lp-goal-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.v2-lp-goal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--primary-soft, #eef1f8);
+  color: var(--primary-default, #213a8f);
+  font-family: var(--font-sans);
+  font-size: 0.78125rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.v2-lp-goal-note {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.375rem;
+  color: var(--text-secondary, #4a4d58);
 }
 
 .v2-roadmap-header__controls {
@@ -24,68 +81,145 @@
 
 .v2-lang-switch {
   display: inline-flex;
-  gap: 4px;
+  gap: 2px;
   padding: 3px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-default);
-  background: var(--bg-sunken);
+  border-radius: 10px;
+  border: 1px solid var(--border-default, #e4dfd3);
+  background: var(--bg-sunken, #efece4);
 }
 
 .v2-lang-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 38px;
-  padding: 4px 12px;
-  border: 0;
-  border-radius: calc(var(--radius-md) - 2px);
+  min-height: 36px;
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  border-radius: 7px;
   background: transparent;
-  color: var(--text-secondary);
-  font-size: 0.875rem;
+  color: var(--text-muted, #6b6e78);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
   font-weight: 500;
+  line-height: 1.125rem;
   cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
 }
 
 .v2-lang-btn[aria-pressed="true"],
 .v2-lang-btn.is-active {
-  background: var(--bg-surface);
-  color: var(--text-primary);
+  background: var(--bg-surface, #ffffff);
+  border-color: var(--border-default, #e4dfd3);
+  color: var(--text-primary, #17181f);
   font-weight: 600;
   box-shadow: 0 1px 2px rgba(23, 24, 31, 0.06);
 }
 
-/* S9 Feasibility Warning Banner */
+/* ── S9 Feasibility Warning Banner (TimeBudgetWarning) ────────────────────── */
 .v2-s9-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--status-partial-border, #9e3b24);
+  background: var(--status-partial-bg, #faf0ec);
+}
+
+.v2-s9-banner[hidden] {
+  display: none !important;
+}
+
+.v2-s9-banner__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--status-partial-text, #9e3b24);
+}
+
+.v2-s9-banner__copy {
+  flex: 1 1 0%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.v2-s9-banner__title {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+  color: var(--status-partial-text, #9e3b24);
+}
+
+.v2-s9-banner__msg {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.375rem;
+  color: var(--text-primary, #17181f);
+}
+
+.v2-s9-banner__btn {
+  flex-shrink: 0;
+  background: var(--bg-surface, #ffffff);
+}
+
+/* ── Việc cần làm hôm nay Hero Card (TodayChecklist) ──────────────────────── */
+.v2-today-checklist {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px 24px;
+  border-radius: 14px;
+  border: 1px solid var(--border-default, #e4dfd3);
+  border-left: 3px solid var(--primary-default, #213a8f);
+  background: var(--bg-surface, #ffffff);
+  box-shadow: 0 1px 2px rgba(23, 24, 31, 0.06);
+}
+
+.v2-today-checklist__hdr {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 12px;
+  padding-bottom: 4px;
 }
 
-/* Top Split: Today's Checklist + Goal Summary */
-.v2-roadmap-top-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.95fr);
-  gap: 18px;
-  align-items: stretch;
+.v2-today-checklist__title-wrap {
+  min-width: 0;
 }
 
-.v2-today-checklist,
-.v2-goal-summary-card,
-.v2-stage-section,
-.v2-plan-card,
-.v2-courses-card {
-  padding: 20px 24px;
+.v2-today-checklist__title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.625rem;
+  color: var(--text-primary, #17181f);
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.v2-today-checklist__meta {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary, #17181f);
+  font-variant-numeric: tabular-nums;
+}
+
+.v2-today-checklist__actions {
   display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.v2-today-checklist h2,
-.v2-goal-summary-card h2 {
-  margin: 2px 0 0;
-  font-size: 1.0625rem;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .v2-today-inline-list {
@@ -98,195 +232,518 @@
 
 .v2-today-row {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--border-hairline);
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-hairline, #ece8de);
 }
 
 .v2-today-row:last-child {
   border-bottom: 0;
+  padding-bottom: 2px;
 }
 
-.v2-today-row__mark {
-  font-weight: 700;
-  color: var(--primary-default);
-}
-
-.v2-today-row.is-done .v2-today-row__mark {
-  color: var(--status-met-text);
-}
-
-.v2-today-row.is-done strong {
-  text-decoration: line-through;
-  color: var(--text-muted);
-}
-
-.v2-today-row__copy {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 0.875rem;
-}
-
-.v2-today-row__copy span {
-  font-size: 0.75rem;
-}
-
-.v2-today-checklist__foot {
-  margin-top: auto;
+.v2-today-row__left {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+}
+
+.v2-today-row__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: var(--text-muted, #6b6e78);
+}
+
+.v2-today-row.is-done .v2-today-row__icon {
+  color: var(--status-met-text, #1e7a46);
+}
+
+.v2-today-row__btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.375rem;
+  color: var(--text-primary, #17181f);
+  text-align: left;
+  cursor: pointer;
+}
+
+.v2-today-row__btn:hover {
+  color: var(--primary-default, #213a8f);
+  text-decoration: underline;
+}
+
+.v2-today-row.is-done .v2-today-row__btn {
+  color: var(--status-met-text, #1e7a46);
+}
+
+.v2-today-row__right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.v2-today-row__context {
+  font-family: var(--font-sans);
+  font-size: 0.78125rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+  color: var(--text-secondary, #4a4d58);
+}
+
+.v2-lp-duration-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-hairline, #ece8de);
+  background: var(--bg-canvas, #f7f5f0);
+  color: var(--text-secondary, #4a4d58);
+  font-family: var(--font-sans);
+  font-size: 0.78125rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ── 5-Stage Horizontal Prerequisite Rail (PhaseRailSection) ──────────────── */
+.v2-phase-rail-section {
+  display: flex;
+  flex-direction: column;
   gap: 10px;
 }
 
-/* 5-Stage Horizontal Tablist Rail */
-.v2-stage-section__head {
+.v2-phase-rail-section__head {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 12px;
 }
 
-.v2-stage-section__head h2 {
-  margin: 2px 0 0;
+.v2-lp-section-title {
+  margin: 0;
+  font-family: var(--font-sans);
   font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.625rem;
+  color: var(--text-primary, #17181f);
 }
 
 .v2-lesson-search-wrap {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 10px;
 }
 
-.v2-lesson-search {
-  min-width: 240px;
-  min-height: 40px;
-}
-
-.v2-stage-rail {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+.v2-lp-search {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--border-default);
+  min-width: 248px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-default, #e4dfd3);
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-muted, #6b6e78);
 }
 
-.v2-stage-tab {
+.v2-lp-search:focus-within {
+  border-color: var(--primary-default, #213a8f);
+  box-shadow: 0 0 0 3px rgba(33, 58, 143, 0.12);
+}
+
+.v2-lp-search input {
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  color: var(--text-primary, #17181f);
+}
+
+.v2-roadmap-page .v2-stage-rail {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.v2-roadmap-page .v2-stage-tab {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 3px;
-  min-height: 44px;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-default);
-  background: var(--bg-canvas);
-  color: var(--text-secondary);
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 102px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-default, #e4dfd3);
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-primary, #17181f);
   text-align: left;
   cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
 }
 
-.v2-stage-tab:hover {
-  border-color: var(--border-strong);
-  color: var(--text-primary);
+.v2-roadmap-page .v2-stage-tab:hover {
+  border-color: var(--border-strong, #cfc8b8);
 }
 
-.v2-stage-tab.is-active {
-  border: 2px solid var(--primary-default);
-  padding: 9px 11px;
-  background: var(--primary-soft);
-  color: var(--text-primary);
+.v2-roadmap-page .v2-stage-tab.is-active {
+  padding: 13px;
+  border: 2px solid var(--primary-default, #213a8f);
+  background: var(--primary-soft, #eef1f8);
+}
+
+.v2-stage-tab__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
 }
 
 .v2-stage-tab__kicker {
-  font-size: 0.6875rem;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+  color: var(--text-muted, #6b6e78);
+}
+
+.v2-roadmap-page .v2-stage-tab.is-active .v2-stage-tab__kicker {
+  color: var(--primary-default, #213a8f);
   font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--primary-default);
+}
+
+.v2-lp-status-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-family: var(--font-sans);
+  font-size: 0.78125rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+  white-space: nowrap;
+}
+
+.v2-lp-status-chip--done {
+  background: var(--status-met-bg, #e6f4ec);
+  color: var(--status-met-text, #1e7a46);
+}
+
+.v2-lp-status-chip--active {
+  background: var(--primary-soft, #eef1f8);
+  color: var(--primary-default, #213a8f);
+}
+
+.v2-roadmap-page .v2-stage-tab.is-active .v2-lp-status-chip--active {
+  background: var(--bg-surface, #ffffff);
+  box-shadow: inset 0 0 0 1px rgba(33, 58, 143, 0.18);
+}
+
+.v2-lp-status-chip--idle {
+  background: var(--bg-sunken, #efece4);
+  color: var(--text-muted, #6b6e78);
 }
 
 .v2-stage-tab__title {
-  font-size: 0.875rem;
-  font-weight: 600;
-  line-height: 1.3;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  color: var(--text-primary, #17181f);
 }
 
 .v2-stage-tab__meta {
-  font-size: 0.75rem;
-  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 0.78125rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+  color: var(--text-secondary, #4a4d58);
+  font-variant-numeric: tabular-nums;
 }
 
-/* Lesson Rows (Hairline Dividers, Zero Nested Cream Boxes) */
-.v2-lesson-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--border-hairline);
-}
-
-.v2-lesson-row:last-child {
-  border-bottom: 0;
-}
-
-.v2-lesson-row__main {
+/* ── Selected Stage Lesson Cards (SelectedPhaseLessons) ───────────────────── */
+.v2-roadmap-page .v2-selected-phase-card {
+  padding: 22px 24px;
+  border-radius: 14px;
+  border: 1px solid var(--border-default, #e4dfd3);
+  background: var(--bg-surface, #ffffff);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+}
+
+.v2-selected-phase-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 4px;
+}
+
+.v2-lp-selected-title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.625rem;
+  color: var(--text-primary, #17181f);
+}
+
+.v2-lp-phase-progress {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-muted, #6b6e78);
+  font-variant-numeric: tabular-nums;
+}
+
+.v2-lesson-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.v2-lesson-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border-hairline, #ece8de);
+}
+
+.v2-lesson-row[hidden] {
+  display: none !important;
+}
+
+.v2-lesson-row:last-of-type {
+  border-bottom: 0;
+  padding-bottom: 4px;
+}
+
+.v2-lesson-row__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+}
+
+.v2-lesson-row__tl {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
   min-width: 0;
+}
+
+.v2-lesson-row__index {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+  color: var(--text-muted, #6b6e78);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .v2-lesson-row__title {
   margin: 0;
+  min-width: 0;
 }
 
 .v2-lesson-title-btn {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--text-primary);
-  font-size: 1rem;
-  font-weight: 600;
+  color: var(--text-primary, #17181f);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
   text-align: left;
   cursor: pointer;
 }
 
 .v2-lesson-title-btn:hover {
-  color: var(--primary-default);
+  color: var(--primary-default, #213a8f);
   text-decoration: underline;
 }
 
-.v2-lesson-row__sub {
-  margin: 0;
-  font-size: 0.875rem;
-}
-
-.v2-lesson-row__actions {
+.v2-lesson-row__tr {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   flex-shrink: 0;
 }
 
-/* Plan & Courses */
+.v2-lesson-row__duration {
+  font-family: var(--font-sans);
+  font-size: 0.78125rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+  color: var(--text-secondary, #4a4d58);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.v2-lesson-complete-mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border-default, #e4dfd3);
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-muted, #6b6e78);
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.v2-lesson-complete-mini:hover {
+  border-color: var(--primary-default, #213a8f);
+  color: var(--primary-default, #213a8f);
+}
+
+.v2-lesson-complete-mini.is-checked {
+  border-color: var(--status-met-border, #1e7a46);
+  background: var(--status-met-bg, #e6f4ec);
+  color: var(--status-met-text, #1e7a46);
+}
+
+.v2-lesson-action-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--primary-default, #213a8f);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.v2-lesson-action-link:hover {
+  text-decoration: underline;
+}
+
+.v2-lesson-row__bot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  width: 100%;
+  font-family: var(--font-sans);
+  font-size: 0.78125rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+}
+
+.v2-lesson-row__why {
+  margin: 0;
+  color: var(--primary-default, #213a8f);
+}
+
+.v2-lesson-row__source {
+  margin: 0;
+  color: var(--text-muted, #6b6e78);
+}
+
+/* ── Collapsible Weekly Plan & Reference Courses ──────────────────────────── */
+.v2-roadmap-page .v2-plan-disclosure {
+  padding: 0;
+  border-radius: 14px;
+  border: 1px solid var(--border-default, #e4dfd3);
+  background: var(--bg-surface, #ffffff);
+  overflow: hidden;
+}
+
+.v2-plan-disclosure__summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 22px;
+  cursor: pointer;
+}
+
+.v2-plan-disclosure__summary::-webkit-details-marker {
+  display: none;
+}
+
+.v2-plan-disclosure__title-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.v2-lp-section-sub {
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-primary, #17181f);
+}
+
+.v2-plan-disclosure__chevron {
+  display: inline-flex;
+  color: var(--text-muted, #6b6e78);
+  transition: transform 150ms ease;
+}
+
+.v2-plan-disclosure[open] .v2-plan-disclosure__chevron {
+  transform: rotate(180deg);
+}
+
+.v2-plan-disclosure__body {
+  padding: 0 22px 20px;
+  border-top: 1px solid var(--border-hairline, #ece8de);
+  padding-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .v2-plan-metrics {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 12px;
-  margin-bottom: 12px;
 }
 
 .v2-plan-metric {
   padding: 12px 14px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-hairline);
-  background: var(--bg-canvas);
+  border-radius: 10px;
+  border: 1px solid var(--border-hairline, #ece8de);
+  background: var(--bg-canvas, #f7f5f0);
   display: flex;
   flex-direction: column;
   gap: 2px;
+  font-variant-numeric: tabular-nums;
 }
 
 .v2-plan-metric strong {
@@ -304,7 +761,7 @@
 
 .v2-course-row {
   padding: 12px 0;
-  border-bottom: 1px solid var(--border-hairline);
+  border-bottom: 1px solid var(--border-hairline, #ece8de);
 }
 
 .v2-course-row:last-child {
@@ -316,7 +773,19 @@
   cursor: pointer;
 }
 
-/* Dialog Helpers */
+/* ── Dialog Helpers ───────────────────────────────────────────────────────── */
+.v2-lp-dialog-profile-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-hairline, #ece8de);
+  background: var(--bg-canvas, #f7f5f0);
+}
+
 .v2-check-row {
   display: inline-flex;
   align-items: center;
@@ -339,8 +808,8 @@
 
 .v2-prereq-banner {
   padding: 12px 14px;
-  border-left: 2px solid var(--primary-default);
-  background: var(--bg-canvas);
+  border-left: 2px solid var(--primary-default, #213a8f);
+  background: var(--bg-canvas, #f7f5f0);
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -350,7 +819,7 @@
 
 .v2-reader-block {
   padding: 14px 0;
-  border-bottom: 1px solid var(--border-hairline);
+  border-bottom: 1px solid var(--border-hairline, #ece8de);
 }
 
 .v2-reader-block h4,
@@ -367,21 +836,46 @@
   padding: 8px 0;
 }
 
-@media (max-width: 899px) {
-  .v2-roadmap-top-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .v2-stage-rail {
+/* ── Responsive Breakpoints (1024px & Mobile 390px) ───────────────────────── */
+@media (max-width: 1099px) {
+  .v2-roadmap-page .v2-stage-rail {
     display: flex;
     overflow-x: auto;
+    padding-bottom: 4px;
+    scroll-snap-type: x proximity;
   }
 
-  .v2-stage-tab {
-    flex: 0 0 180px;
+  .v2-roadmap-page .v2-stage-tab {
+    flex: 0 0 206px;
+    scroll-snap-align: start;
   }
+}
 
-  .v2-lesson-row {
+@media (max-width: 767px) {
+  .v2-today-row,
+  .v2-lesson-row__top {
     flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .v2-today-row__right,
+  .v2-lesson-row__tr {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .v2-s9-banner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .v2-lp-search {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .v2-lesson-search-wrap {
+    width: 100%;
   }
 }

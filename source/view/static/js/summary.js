@@ -124,28 +124,63 @@
     });
   }
 
-  function resolveOutcomeBadge(outcome) {
+  function resolveOutcomeStatus(outcome) {
     const isEn = (window.__I18N__?.getLocale?.() ?? document.documentElement?.lang) === "en";
     const isUnanswered = (!outcome.answer_ref || !outcome.answer_ref.id) && (outcome.answer_text === null || outcome.answer_text === undefined);
     if (isUnanswered || outcome.evaluation_status === "unanswered") {
-      return { cls: "badge badge--unresolved", text: isEn ? "? Unanswered · Not counted as 0" : "? Chưa trả lời · Không tính 0 điểm" };
+      return {
+        cls: "badge badge--unresolved",
+        text: isEn ? "Unanswered" : "Chưa trả lời",
+        scoreText: isEn ? "Not counted as 0" : "Không tính 0 điểm",
+        scoreMuted: true,
+      };
     }
     if (outcome.evaluation_status === "pending" || outcome.evaluation_status === "processing") {
-      return { cls: "badge badge--unresolved", text: isEn ? "Evaluating…" : "Đang đối chiếu…" };
+      return {
+        cls: "v2-status-assessing",
+        text: isEn ? "Evaluating…" : "Đang đánh giá…",
+        scoreText: isEn ? "Background review" : "Đang chấm nền",
+        scoreMuted: true,
+      };
     }
     if (outcome.evaluation_status === "failed") {
-      return { cls: "badge badge--error", text: isEn ? "! Evaluation failed · Answer preserved" : "! Lỗi đối chiếu · Giữ nguyên bài gốc" };
+      return {
+        cls: "badge badge--error",
+        text: isEn ? "Evaluation failed" : "Lỗi đối chiếu",
+        scoreText: isEn ? "Answer preserved" : "Giữ nguyên bài gốc",
+        scoreMuted: true,
+      };
     }
     if (outcome.total_score === null || outcome.total_score === undefined) {
-      return { cls: "badge badge--unresolved", text: isEn ? "? Total score withheld (insufficient evidence)" : "? Chưa tính tổng điểm (thiếu bằng chứng)" };
+      return {
+        cls: "badge badge--unresolved",
+        text: isEn ? "Insufficient evidence" : "Chưa đủ bằng chứng",
+        scoreText: isEn ? "Score withheld" : "Chưa tính tổng",
+        scoreMuted: false,
+      };
     }
     if (outcome.maximum_score && outcome.total_score === outcome.maximum_score) {
-      return { cls: "badge badge--met", text: isEn ? `✓ Met · ${outcome.total_score}/${outcome.maximum_score}` : `✓ Đạt · ${outcome.total_score}/${outcome.maximum_score}` };
+      return {
+        cls: "badge badge--met",
+        text: isEn ? "Evaluated" : "Đã đánh giá",
+        scoreText: `${outcome.total_score} / ${outcome.maximum_score}`,
+        scoreMuted: false,
+      };
     }
     if (outcome.total_score > 0) {
-      return { cls: "badge badge--partial", text: isEn ? `◐ Partial · ${outcome.total_score}/${outcome.maximum_score}` : `◐ Cần bổ sung · ${outcome.total_score}/${outcome.maximum_score}` };
+      return {
+        cls: "badge badge--partial",
+        text: isEn ? "Needs additions" : "Cần bổ sung",
+        scoreText: `${outcome.total_score} / ${outcome.maximum_score}`,
+        scoreMuted: false,
+      };
     }
-    return { cls: "badge badge--unmet", text: isEn ? `✕ Unmet · 0/${outcome.maximum_score}` : `✕ Chưa đạt · 0/${outcome.maximum_score}` };
+    return {
+      cls: "badge badge--unmet",
+      text: isEn ? "Unmet" : "Chưa đạt",
+      scoreText: `0 / ${outcome.maximum_score}`,
+      scoreMuted: false,
+    };
   }
 
   function renderOutcome(outcome, criterionLabels, detail, index, openAnswerIds) {
@@ -161,19 +196,83 @@
 
     const mainRow = node("div", "outcome-card__main");
     const summaryCol = node("div", "outcome-card__summary");
-    const meta = node("div", "outcome-meta");
+
+    const indexLabel = Number.isInteger(index)
+      ? fmt("display.question_short", { n: index + 1 }, `Câu ${index + 1}`)
+      : localeText("Câu");
+    summaryCol.append(node("span", "v2-outcome-index", indexLabel));
+
     const catChip = node("span", "v2-type-chip", categoryName(outcome.category) || localeText("Câu trả lời kỹ thuật"));
     catChip.setAttribute("data-category", outcome.category || "");
-    meta.append(catChip);
+    summaryCol.append(catChip);
 
-    const statusInfo = resolveOutcomeBadge(outcome);
-    meta.append(node("span", statusInfo.cls, statusInfo.text));
-    summaryCol.append(meta);
-
+    const titleWrap = node("div", "v2-outcome-title-wrap");
     const questionTitle = outcome.question_title || categoryName(outcome.category) || localeText("Câu trả lời kỹ thuật");
-    const prefix = Number.isInteger(index) ? fmt("display.question", {n:index+1}, `Câu ${index + 1}: `) : "";
-    summaryCol.append(node("h3", "v2-outcome-title", `${prefix}${questionTitle}`));
+    titleWrap.append(node("h3", "v2-outcome-title", questionTitle));
 
+    if (outcome.unresolved_criteria_count > 0) {
+      titleWrap.append(node("p", "outcome-note-line", fmt("display.unresolved_count", {n:outcome.unresolved_criteria_count}, `${outcome.unresolved_criteria_count} tiêu chí chưa đủ bằng chứng (không tính 0 điểm).`)));
+    }
+    if (outcome.confirmed_gap_criterion_ids && outcome.confirmed_gap_criterion_ids.length) {
+      const gapNames = outcome.confirmed_gap_criterion_ids
+        .map((criterionId) => criterionLabels.get(criterionId) || humanizeId(criterionId))
+        .filter(Boolean);
+      titleWrap.append(node("p", "outcome-note-line", fmt("display.gaps", {names:gapNames.join(", ")}, `Điểm cần củng cố: ${gapNames.join(", ")}`)));
+    }
+    if (outcome.evaluation_status === "failed") {
+      titleWrap.append(node("p", "outcome-note-line", outcome.failure_message || localeText("Chưa thể hoàn tất đánh giá. Câu trả lời vẫn được lưu.")));
+    }
+    summaryCol.append(titleWrap);
+    mainRow.append(summaryCol);
+
+    const rightCol = node("div", "outcome-card__right");
+    const statusInfo = resolveOutcomeStatus(outcome);
+    rightCol.append(node("span", statusInfo.cls, statusInfo.text));
+    rightCol.append(node(
+      "span",
+      statusInfo.scoreMuted ? "v2-outcome-score v2-outcome-score--muted" : "v2-outcome-score",
+      statusInfo.scoreText
+    ));
+
+    if (outcome.evaluation_status === "failed" && outcome.retryable && outcome.answer_ref) {
+      const retry = node("button", "btn btn--secondary", ui("phrase.5fe4dbf4b4ce", "Thử đánh giá lại"));
+      retry.type = "button";
+      retry.addEventListener("click", async () => {
+        retry.disabled = true;
+        window.InterviewActivity?.buttonBusy(retry, true);
+        activity?.start({ kind: "assessment", title: localeText("AI đang chấm lại bài đã lưu"), description: localeText("Giữ nguyên câu trả lời gốc và đối chiếu lại theo rubric của câu hỏi.") });
+        statusBox.hidden = false;
+        statusBox.textContent = localeText("Đang thử chấm lại từ câu trả lời đã lưu…");
+        try {
+          await api.evaluateAnswer(sessionId, outcome.answer_ref.id, outcome.answer_ref.revision);
+          await loadSummary(true);
+        } catch (error) {
+          errorBox.textContent = `${error.message || localeText("Chưa thể đánh giá lại.")} Bài trả lời vẫn được lưu.`;
+          errorBox.hidden = false;
+          retry.disabled = false;
+        } finally {
+          window.InterviewActivity?.buttonBusy(retry, false);
+        }
+      });
+      rightCol.append(retry);
+    }
+
+    if (outcome.answer_ref && outcome.answer_ref.id) {
+      const isPendingEval = ["pending", "processing"].includes(outcome.evaluation_status);
+      const reviewLabel = isPendingEval
+        ? ui("phrase.fee50c4328b7", "Xem bài đã nộp")
+        : localeText("Xem căn cứ");
+      const review = node("a", "v2-outcome-link", reviewLabel);
+      const reviewUrl = new URL(`/sessions/${encodeURIComponent(sessionId)}/review`, window.location.origin);
+      reviewUrl.searchParams.set("answer_id", outcome.answer_ref.id);
+      reviewUrl.searchParams.set("revision", String(outcome.answer_ref.revision));
+      review.href = reviewUrl.toString();
+      rightCol.append(review);
+    }
+    mainRow.append(rightCol);
+    item.append(mainRow);
+
+    const auxRow = node("div", "outcome-card__aux");
     let prompt = null;
     if (outcome.question_prompt) {
       prompt = node("details", "outcome-prompt");
@@ -183,29 +282,37 @@
       const promptBody = node("p", "", outcome.question_prompt);
       if (window.InterviewMarkdown) window.InterviewMarkdown.formatRichText(promptBody, outcome.question_prompt);
       prompt.append(node("summary", "", localeText("Đọc đề bài")), promptBody);
+    }
+    if (prompt) auxRow.append(prompt);
 
-    }
-
-    if (outcome.unresolved_criteria_count > 0) {
-      summaryCol.append(node("p", "outcome-note-line", fmt("display.unresolved_count", {n:outcome.unresolved_criteria_count}, `${outcome.unresolved_criteria_count} tiêu chí chưa đủ bằng chứng (không tính 0 điểm).`)));
-    }
-    if (outcome.confirmed_gap_criterion_ids && outcome.confirmed_gap_criterion_ids.length) {
-      const gapNames = outcome.confirmed_gap_criterion_ids
-        .map((criterionId) => criterionLabels.get(criterionId) || humanizeId(criterionId))
-        .filter(Boolean);
-      summaryCol.append(node("p", "outcome-note-line", fmt("display.gaps", {names:gapNames.join(", ")}, `Điểm cần củng cố: ${gapNames.join(", ")}`)));
-    }
-    if (outcome.evaluation_status === "failed") {
-      summaryCol.append(node("p", "outcome-note-line", outcome.failure_message || localeText("Chưa thể hoàn tất đánh giá. Câu trả lời vẫn được lưu.")));
+    if (outcome.question_code) {
+      const reference = node("details", "outcome-prompt");
+      const qId = outcome.question_ref ? `${outcome.question_ref.id}:${outcome.question_ref.version}` : String(index);
+      reference.dataset.answerKey = `reference:${qId}`;
+      reference.open = Boolean(openAnswerIds?.has(reference.dataset.answerKey));
+      reference.append(node("summary", "", localeText("Mã tham chiếu")), node("pre", "code-block", outcome.question_code));
+      if (prompt) prompt.append(reference);
+      else auxRow.append(reference);
     }
 
-    mainRow.append(summaryCol);
+    if (outcome.answer_text !== null && outcome.answer_text !== undefined) {
+      const details = node("details", "outcome-saved-answer");
+      const answerKey = outcome.answer_ref ? `${outcome.answer_ref.id}:${outcome.answer_ref.revision}` : "";
+      if (answerKey) {
+        details.dataset.answerKey = answerKey;
+        if (openAnswerIds && openAnswerIds.has(answerKey)) details.open = true;
+      }
+      details.append(node("summary", "", ui("phrase.fee50c4328b7", "Xem bài đã nộp")));
+      const answerDocument = node("div", "answer-source answer-document", outcome.answer_text);
+      if (window.InterviewAnswerDocument) window.InterviewAnswerDocument.render(answerDocument, outcome.answer_text);
+      details.append(answerDocument);
+      auxRow.append(details);
+    }
 
     const hasFindings = Boolean(detail && detail.findings && detail.findings.length);
     let drawer = null;
-    let controls = null;
+    const subActions = node("div", "outcome-card__subrow action-row");
     if (hasFindings) {
-      controls = node("div", "outcome-card__controls");
       const expandBtn = node("button", "btn btn--ghost btn--sm outcome-expand-btn");
       expandBtn.type = "button";
       const labelSpan = node("span", "", allDetailsExpanded ? localeText("Thu gọn nhận xét") : localeText("Xem nhận xét"));
@@ -237,9 +344,9 @@
           bodyWrap.append(document.createTextNode(finding.explanation || ""));
         }
         if (finding.translation_originals) {
-          const original = node('details', 'feedback-original');
-          original.append(node('summary', '', window.__I18N__?.t('content.original') || 'Xem nguyên bản'));
-          for (const text of Object.values(finding.translation_originals)) original.append(node('p', '', text));
+          const original = node("details", "feedback-original");
+          original.append(node("summary", "", window.__I18N__?.t("content.original") || "Xem nguyên bản"));
+          for (const text of Object.values(finding.translation_originals)) original.append(node("p", "", text));
           bodyWrap.append(original);
         }
         const evidence = (finding.evidence || []).map((ev) => ev.quote || ev.observation).filter(Boolean);
@@ -256,84 +363,26 @@
         setCardDetailsExpanded(drawer, expandBtn, nextState);
       });
 
-      controls.append(expandBtn);
-
+      subActions.append(expandBtn);
     }
 
-    item.append(mainRow);
-    if (prompt) item.append(prompt);
-    if (controls) item.append(controls, drawer);
-    if (outcome.question_code) {
-      const reference = node("details", "outcome-prompt");
-      const qId = outcome.question_ref ? `${outcome.question_ref.id}:${outcome.question_ref.version}` : String(index);
-      reference.dataset.answerKey = `reference:${qId}`;
-      reference.open = Boolean(openAnswerIds?.has(reference.dataset.answerKey));
-      reference.append(node("summary", "", localeText("Mã tham chiếu")), node("pre", "code-block", outcome.question_code));
-      if (prompt) prompt.append(reference);
-      else item.append(reference);
-    }
-
-    if (outcome.answer_text !== null && outcome.answer_text !== undefined) {
-      const details = node("details", "outcome-saved-answer");
-      const answerKey = outcome.answer_ref ? `${outcome.answer_ref.id}:${outcome.answer_ref.revision}` : "";
-      if (answerKey) {
-        details.dataset.answerKey = answerKey;
-        if (openAnswerIds && openAnswerIds.has(answerKey)) details.open = true;
-      }
-      details.append(node("summary", "", ui("phrase.fee50c4328b7", "Xem bài đã nộp")));
-      const answerDocument = node("div", "answer-source answer-document", outcome.answer_text);
-      if (window.InterviewAnswerDocument) window.InterviewAnswerDocument.render(answerDocument, outcome.answer_text);
-      details.append(answerDocument);
-      item.append(details);
-    }
-
-
-    const actions = node("div", "outcome-card__actions action-row");
-    if (outcome.evaluation_status === "failed" && outcome.retryable && outcome.answer_ref) {
-      const retry = node("button", "btn btn--secondary", ui("phrase.5fe4dbf4b4ce", "Thử đánh giá lại"));
-      retry.type = "button";
-      retry.addEventListener("click", async () => {
-        retry.disabled = true;
-        window.InterviewActivity?.buttonBusy(retry, true);
-        activity?.start({ kind: "assessment", title: localeText("AI đang chấm lại bài đã lưu"), description: localeText("Giữ nguyên câu trả lời gốc và đối chiếu lại theo rubric của câu hỏi.") });
-        statusBox.hidden = false;
-        statusBox.textContent = localeText("Đang thử chấm lại từ câu trả lời đã lưu…");
-        try {
-          await api.evaluateAnswer(sessionId, outcome.answer_ref.id, outcome.answer_ref.revision);
-          await loadSummary(true);
-        } catch (error) {
-          errorBox.textContent = `${error.message || localeText("Chưa thể đánh giá lại.")} Bài trả lời vẫn được lưu.`;
-          errorBox.hidden = false;
-          retry.disabled = false;
-        } finally {
-          window.InterviewActivity?.buttonBusy(retry, false);
-        }
-      });
-      actions.append(retry);
-    }
-    if (outcome.answer_ref && outcome.answer_ref.id) {
-      const review = node("a", "btn btn--secondary btn--sm", localeText("Xem chi tiết và căn cứ"));
-      const reviewUrl = new URL(`/sessions/${encodeURIComponent(sessionId)}/review`, window.location.origin);
-      reviewUrl.searchParams.set("answer_id", outcome.answer_ref.id);
-      reviewUrl.searchParams.set("revision", String(outcome.answer_ref.revision));
-      review.href = reviewUrl.toString();
-      actions.append(review);
-    }
     if (outcome.category === "technical_case" && outcome.evaluation_status === "completed" && outcome.answer_ref && outcome.answer_ref.id) {
       const replayForm = node("form", "");
       replayForm.method = "post";
       replayForm.action = `/sessions/${encodeURIComponent(sessionId)}/answers/${encodeURIComponent(outcome.answer_ref.id)}/replay/start?revision=${encodeURIComponent(String(outcome.answer_ref.revision))}`;
-      const replayBtn = node("button", "btn btn--secondary btn--sm", localeText("Tua lại Decision Replay"));
+      const replayBtn = node("button", "btn btn--ghost btn--sm", localeText("Mở Mô phỏng"));
       replayBtn.type = "submit";
       replayForm.append(replayBtn);
-      actions.append(replayForm);
+      subActions.append(replayForm);
     }
     if (outcome.confirmed_gap_criterion_ids && outcome.confirmed_gap_criterion_ids.length) {
       const exercise = node("a", "btn btn--ghost btn--sm", localeText("Bài luyện liên quan"));
       exercise.href = `/sessions/${encodeURIComponent(sessionId)}/exercises?skill_id=${encodeURIComponent(outcome.skill_id || "")}`;
-      actions.append(exercise);
+      subActions.append(exercise);
     }
-    if (actions.childElementCount) item.append(actions);
+    if (subActions.childElementCount) auxRow.append(subActions);
+    if (auxRow.childElementCount) item.append(auxRow);
+    if (drawer) item.append(drawer);
     return item;
   }
 
@@ -356,15 +405,20 @@
     const textEl = document.querySelector("#summary-replay-text");
     const actionsEl = document.querySelector("#summary-replay-actions");
     if (!banner || !textEl || !actionsEl) return;
-    const caseOutcomes = (data.outcomes || []).filter((item) => item.category === "technical_case");
-    if (!caseOutcomes.length) {
-      banner.hidden = true;
-      return;
-    }
+
     banner.hidden = false;
     actionsEl.replaceChildren();
 
     const isEn = (window.__I18N__?.getLocale?.() ?? document.documentElement?.lang) === "en";
+    const caseOutcomes = (data.outcomes || []).filter((item) => item.category === "technical_case");
+    if (!caseOutcomes.length) {
+      textEl.textContent = localeText("Thử rẽ nhánh quyết định từ tình huống kỹ thuật để so sánh đánh đổi kiến trúc khi tải tăng đột biến.");
+      const fallbackLink = node("a", "btn btn--secondary", localeText("Mở Mô phỏng"));
+      fallbackLink.href = "/replays";
+      actionsEl.append(fallbackLink);
+      return;
+    }
+
     const readyCases = caseOutcomes.filter(
       (c) => c.answer_ref && c.answer_ref.id && c.evaluation_status === "completed"
     );
@@ -381,8 +435,8 @@
         form.method = "post";
         form.action = `/sessions/${encodeURIComponent(sessionId)}/answers/${encodeURIComponent(caseItem.answer_ref.id)}/replay/start?revision=${encodeURIComponent(String(caseItem.answer_ref.revision))}`;
         const label = readyCases.length > 1
-          ? (isEn ? `Open Decision Replay #${idx + 1}` : `Mở Mô phỏng tình huống #${idx + 1}`)
-          : localeText("Mở Decision Replay từ bài làm");
+          ? (isEn ? `Open Simulation #${idx + 1}` : `Mở Mô phỏng #${idx + 1}`)
+          : localeText("Mở Mô phỏng");
         const btn = node("button", "btn btn--secondary", label);
         btn.type = "submit";
         form.append(btn);
@@ -392,11 +446,17 @@
     }
 
     if (pendingCases.length) {
-      textEl.textContent = localeText("Câu Tình huống kỹ thuật đang được AI đối chiếu rubric. Nút mở Decision Replay sẽ kích hoạt ngay sau khi chấm xong.");
+      textEl.textContent = localeText("Câu Tình huống kỹ thuật đang được AI đối chiếu rubric. Nút mở Mô phỏng từ bài làm sẽ kích hoạt ngay sau khi chấm xong.");
+      const replayHubLink = node("a", "btn btn--secondary", localeText("Mở Mô phỏng"));
+      replayHubLink.href = "/replays";
+      actionsEl.append(replayHubLink);
       return;
     }
 
-    textEl.textContent = localeText("Chưa có bài trả lời đã lưu cho câu Tình huống kỹ thuật.");
+    textEl.textContent = localeText("Chưa có bài trả lời đã lưu cho câu Tình huống kỹ thuật trong phiên này. Bạn có thể mở danh sách tình huống mẫu.");
+    const replayHubLink = node("a", "btn btn--secondary", localeText("Mở Mô phỏng"));
+    replayHubLink.href = "/replays";
+    actionsEl.append(replayHubLink);
   }
 
   function renderSessionFindings(data) {
@@ -417,24 +477,44 @@
       const count = document.querySelector(`${selector}-count`);
       const isEn = (window.__I18N__?.getLocale?.() ?? document.documentElement?.lang) === "en";
       if (count) count.textContent = isEn ? `${items.length} notes` : `${items.length} nhận xét`;
-      const openFindings = new Set(Array.from(host.querySelectorAll('details[data-finding-key][open]'), item => item.dataset.findingKey));
+      const openFindings = new Set(Array.from(host.querySelectorAll("details[data-finding-key][open]"), item => item.dataset.findingKey));
       host.replaceChildren();
       if (!items.length && emptyText) host.append(node("p", "finding-empty text-secondary", emptyText));
       const list = node("ul", "finding-list v2-hairline-list");
       items.forEach((finding, index) => {
         const row = node("li", "session-finding");
+        const questionIndex = finding.answer_ref?.id
+          ? (data.outcomes || []).findIndex((item) =>
+              item.answer_ref?.id === finding.answer_ref.id && item.answer_ref?.revision === finding.answer_ref.revision)
+          : -1;
+        const evidenceCount = Array.isArray(finding.evidence) ? finding.evidence.length : 0;
+        const metaParts = [];
+        if (evidenceCount > 0) {
+          metaParts.push(isEn ? `${evidenceCount} citation(s)` : `${evidenceCount} căn cứ trích dẫn`);
+        } else if (finding.status === "insufficient_evidence") {
+          metaParts.push(isEn ? "Insufficient evidence" : "Chưa đủ bằng chứng");
+        }
+        if (questionIndex >= 0) {
+          metaParts.push(isEn ? `Question ${questionIndex + 1}` : `Câu ${questionIndex + 1}`);
+        }
+
         const disclosure = node("details", "session-finding-disclosure");
         disclosure.dataset.findingKey = `${finding.answer_ref?.id || ""}:${finding.answer_ref?.revision || ""}:${finding.criterion_id || index}`;
         disclosure.open = openFindings.has(disclosure.dataset.findingKey);
         const title = node("summary", "");
-        title.append(node("h3", "", finding.criterion_label));
+        const h3 = node("h3", "");
+        if (window.InterviewMarkdown?.formatInline) {
+          window.InterviewMarkdown.formatInline(h3, finding.criterion_label || "");
+        } else {
+          h3.textContent = finding.criterion_label || "";
+        }
+        title.append(h3);
+        if (metaParts.length) {
+          title.append(node("p", "session-finding-meta", metaParts.join(" · ")));
+        }
         const body = node("div", "session-finding-body");
         body.append(node("p", "", finding.unresolved_reason || finding.explanation));
-        disclosure.append(title, body);
-        row.append(disclosure);
         if (finding.answer_ref?.id) {
-          const questionIndex = (data.outcomes || []).findIndex((item) =>
-            item.answer_ref?.id === finding.answer_ref.id && item.answer_ref?.revision === finding.answer_ref.revision);
           const link = node("a", "finding-source", questionIndex >= 0 ? fmt("display.view_question", {n:questionIndex+1}, `Xem căn cứ ở câu ${questionIndex + 1}`) : localeText("Xem căn cứ trong bài đã nộp"));
           const url = new URL(`/sessions/${encodeURIComponent(sessionId)}/review`, window.location.origin);
           url.searchParams.set("answer_id", finding.answer_ref.id);
@@ -443,10 +523,11 @@
           link.href = url.toString();
           body.append(link);
         }
+        disclosure.append(title, body);
+        row.append(disclosure);
         list.append(row);
       });
       if (items.length) host.append(list);
-
     }
     const unresolvedSection = document.querySelector("#summary-unresolved-section");
     if (unresolvedSection) unresolvedSection.hidden = !findings.some((item) => item.status === "insufficient_evidence");
@@ -551,7 +632,12 @@
       outcomesList.append(renderOutcome(outcome, criterionLabels, detail, index, openAnswerIds));
     });
     if (outcomesCountMeta) {
-      outcomesCountMeta.textContent = rawOutcomes.length ? fmt("display.session_questions", {n:rawOutcomes.length}, `(${rawOutcomes.length} câu trong phiên)`) : "";
+      const pending = Boolean(report && report.status === "assessing");
+      outcomesCountMeta.textContent = rawOutcomes.length
+        ? (pending
+            ? fmt("display.provisional_count", { completed: data.completed_question_count, total: rawOutcomes.length }, `· Tạm tính từ ${data.completed_question_count}/${rawOutcomes.length} câu đã chấm`)
+            : fmt("display.session_questions", { n: rawOutcomes.length }, `· ${rawOutcomes.length} câu trong phiên`))
+        : "";
     }
     updateToggleAllButton(hasAnyDetails);
     outcomesEmpty.hidden = Boolean(rawOutcomes.length);
@@ -565,7 +651,7 @@
         item.append(node("p", "text-secondary", proposal.priority_reason));
         item.append(node("p", "", fmt("display.goal", {text:proposal.goal}, `Mục tiêu: ${proposal.goal}`)));
         item.append(node("p", "text-secondary", proposal.exercise_titles.length
-          ? fmt('display.exercise_order', {titles:proposal.exercise_titles.join(' · '), duration:proposal.estimated_minutes ? fmt('display.estimated_duration', {minutes:proposal.estimated_minutes}, ` (~${proposal.estimated_minutes} phút ước tính)`) : ''}, `Bài luyện theo thứ tự: ${proposal.exercise_titles.join(" · ")}${proposal.estimated_minutes ? ` (~${proposal.estimated_minutes} phút ước tính)` : ""}.`)
+          ? fmt("display.exercise_order", {titles:proposal.exercise_titles.join(" · "), duration:proposal.estimated_minutes ? fmt("display.estimated_duration", {minutes:proposal.estimated_minutes}, ` (~${proposal.estimated_minutes} phút ước tính)`) : ""}, `Bài luyện theo thứ tự: ${proposal.exercise_titles.join(" · ")}${proposal.estimated_minutes ? ` (~${proposal.estimated_minutes} phút ước tính)` : ""}.`)
           : proposal.note));
         const link = node("a", "btn btn--secondary btn--sm", localeText("Xem bài luyện phù hợp"));
         link.href = `/sessions/${encodeURIComponent(sessionId)}/exercises`;
@@ -583,7 +669,7 @@
     if (pending) {
       activity?.start({ kind: "assessment", title: localeText("AI đang đối chiếu phiên phỏng vấn"), description: localeText("Bài làm đã lưu. Kết quả từng câu sẽ xuất hiện ngay khi đối chiếu hoàn tất; bạn có thể quay lại trang này bất cứ lúc nào."), completed: report.overview.evaluated_count, total: report.overview.answered_count, skeleton: false });
       statusBox.replaceChildren(document.createTextNode(
-        fmt('display.assessing_session', {completed:report.overview.evaluated_count,total:report.overview.answered_count}, `Tạm tính từ ${report.overview.evaluated_count}/${report.overview.answered_count} câu đã chấm. Bạn có thể đọc trước các câu đã nộp bên dưới; kết quả sẽ tự cập nhật. `)
+        fmt("display.assessing_session", {completed:report.overview.evaluated_count,total:report.overview.answered_count}, `Tạm tính từ ${report.overview.evaluated_count}/${report.overview.answered_count} câu đã chấm. Bạn có thể đọc trước các câu đã nộp bên dưới; kết quả sẽ tự cập nhật. `)
       ));
       const progress = node("progress", "");
       progress.max = report.overview.answered_count;
@@ -649,7 +735,7 @@
     window.clearTimeout(pollTimer);
     activity?.stop();
   });
-  document.addEventListener?.('ui:locale-changed', () => {
+  document.addEventListener?.("ui:locale-changed", () => {
     loadSummary(true);
   });
   loadSummary(false);

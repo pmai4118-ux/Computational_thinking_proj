@@ -1,15 +1,16 @@
-/* Forest Teal Activity Presentation: skeletons, progress meter, and bounded result reveal. */
+/* Notebook V2 Activity Presentation: skeletons, progress meter, and bounded result reveal. */
 .activity-card {
   position: relative;
   display: grid;
   grid-template-columns: 88px minmax(0, 1fr);
   align-items: center;
   gap: 24px;
-  padding: 26px 30px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-glass-tier1);
+  padding: 24px 28px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+  font-family: var(--font-sans);
   overflow: hidden;
   animation: activity-enter 220ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
 }
@@ -28,8 +29,8 @@
   border-radius: var(--radius-lg);
   display: grid;
   place-items: center;
-  color: var(--color-on-primary-solid, #FFFFFF);
-  background: var(--color-primary-solid, #0B4E4A);
+  color: var(--on-primary, #FFFFFF);
+  background: var(--primary-default, #213A8F);
   box-shadow: none;
 }
 
@@ -45,14 +46,14 @@
 
 .activity-orbit--outer {
   inset: 0;
-  border: 1px solid var(--color-border-strong);
-  border-top: 2px solid var(--color-accent-bright, #2BB5A0);
+  border: 1px solid var(--border-strong);
+  border-top: 2px solid var(--primary-default, #213A8F);
   animation: activity-spin 3.8s linear infinite;
 }
 
 .activity-orbit--inner {
   inset: 8px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border-default);
 }
 
 .activity-orbit--outer::after {
@@ -63,8 +64,8 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--color-accent-bright, #2BB5A0);
-  box-shadow: 0 0 12px rgba(43, 181, 160, 0.4);
+  background: var(--primary-default, #213A8F);
+  box-shadow: none;
 }
 
 .activity-copy {
@@ -131,29 +132,29 @@
   border: 0;
   border-radius: 9999px;
   overflow: hidden;
-  background: var(--color-surface-high);
+  background: var(--bg-sunken);
   margin-top: 16px;
-  color: var(--color-accent-bright, #2BB5A0);
+  color: var(--primary-default, #213A8F);
 }
 
 .activity-meter::-webkit-progress-bar {
   border-radius: 9999px;
-  background: var(--color-surface-high);
+  background: var(--bg-sunken);
 }
 
 .activity-meter::-webkit-progress-value {
   border-radius: 9999px;
-  background: var(--color-primary-solid);
+  background: var(--primary-default, #213A8F);
   transition: width 320ms var(--ease-out, ease);
 }
 
 .activity-meter::-moz-progress-bar {
   border-radius: 9999px;
-  background: var(--color-accent-bright, #2BB5A0);
+  background: var(--primary-default, #213A8F);
 }
 
 .activity-meter:indeterminate {
-  background: linear-gradient(100deg, var(--color-surface-high) 15%, var(--color-accent-bright, #2BB5A0) 45%, var(--color-surface-high) 75%);
+  background: linear-gradient(100deg, var(--bg-sunken) 15%, var(--primary-default, #213A8F) 45%, var(--bg-sunken) 75%);
   background-size: 200% 100%;
   animation: activity-sweep 2.2s ease-in-out infinite;
 }

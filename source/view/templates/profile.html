@@ -3,72 +3,63 @@
 
 {% block title %}{{ 'Hồ sơ năng lực — interviewUS' | tr }}{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="/static/css/features.css?v=20261204-v2">
+<link rel="stylesheet" href="/static/css/features.css?v={{ asset_v | default('20261204-v3') }}">
 {% endblock %}
 
 {% block content %}
-<section class="mvp-page v2-profile-page" aria-labelledby="profile-heading">
+<section class="mvp-page v2-profile-page" aria-labelledby="profile-heading" data-locale-reload>
   <header class="app-page-header v2-profile-header">
     <div class="app-page-header__copy">
-      {{ page_meta('profile') }}
-      <h1 id="profile-heading" data-i18n-phrase="{{ 'Hồ sơ năng lực qua các phiên' }}">{{ 'Hồ sơ năng lực qua các phiên' | tr }}</h1>
-      <p class="reading-measure" data-i18n-phrase="{{ 'Theo dõi diễn biến từng tiêu chí đã quan sát qua các phiên hoàn tất. Hệ thống không quy đổi thành điểm năng lực tổng; tiêu chí chưa đủ bằng chứng không bị tính thành 0 điểm.' }}">
-        {{ 'Theo dõi diễn biến từng tiêu chí đã quan sát qua các phiên hoàn tất. Hệ thống không quy đổi thành điểm năng lực tổng; tiêu chí chưa đủ bằng chứng không bị tính thành 0 điểm.' | tr }}
-      </p>
+      <span class="v2-profile-kicker" data-i18n-phrase="{{ 'Hồ sơ năng lực qua các phiên' }}">{{ 'Hồ sơ năng lực qua các phiên' | tr }}</span>
+      <h1 id="profile-heading" data-i18n-phrase="{{ 'Năng lực của tôi qua các phiên' }}">{{ 'Năng lực của tôi qua các phiên' | tr }}</h1>
+      <div class="v2-profile-meta-chip">
+        {% if profile.entries %}
+          <span>
+            {{ ('Observed across ' ~ (profile.entries | length) ~ ' criteria · No aggregate score; insufficient evidence is never counted as 0') if current_lang() == 'en' else ('Dựa trên ' ~ (profile.entries | length) ~ ' tiêu chí đã quan sát · Không quy đổi thành điểm năng lực tổng; chưa đủ bằng chứng không tính 0 điểm') }}
+          </span>
+        {% else %}
+          <span data-i18n-phrase="{{ 'Hệ thống không quy đổi thành điểm năng lực tổng; tiêu chí chưa đủ bằng chứng không bị tính thành 0 điểm.' }}">
+            {{ 'Hệ thống không quy đổi thành điểm năng lực tổng; tiêu chí chưa đủ bằng chứng không bị tính thành 0 điểm.' | tr }}
+          </span>
+        {% endif %}
+      </div>
     </div>
+
     <div class="action-row">
-      <a class="btn btn--primary" href="/setup">
-        <span data-i18n-phrase="{{ 'Mở phiên mới theo hồ sơ' }}">{{ 'Mở phiên mới theo hồ sơ' | tr }}</span>
-        {{ icon('arrow-right', 16) }}
-      </a>
+      {% if profile.entries %}
+        <a class="btn btn--primary" href="/setup">
+          {{ icon('arrow-right', 16) }}
+          <span data-i18n-phrase="{{ 'Luyện kỹ năng cần củng cố' }}">{{ 'Luyện kỹ năng cần củng cố' | tr }}</span>
+        </a>
+      {% endif %}
       <a class="btn btn--secondary" href="/jd" data-i18n-phrase="{{ 'Đối chiếu với JD' }}">{{ 'Đối chiếu với JD' | tr }}</a>
     </div>
   </header>
 
   {% if profile.entries %}
-    <!-- 3-Card Observation Summary Strip (No Overall Score!) -->
-    <div class="v2-profile-kpis" aria-label="{{ 'Thống kê hồ sơ năng lực' | tr }}" data-i18n-aria-label-phrase="{{ 'Thống kê hồ sơ năng lực' }}">
-      <div class="card v2-profile-kpi">
-        <span class="badge badge--met">{{ icon('check-circle', 13) }} <span data-i18n-phrase="{{ 'Tiêu chí đã vững' }}">{{ 'Tiêu chí đã vững' | tr }}</span></span>
-        <p class="mvp-kpi-card__value">{{ counts.strength }}</p>
-        <p class="mvp-kpi-card__label" data-i18n-phrase="{{ 'Đã vững qua quan sát' }}">{{ 'Đã vững qua quan sát' | tr }}</p>
-      </div>
-      <div class="card v2-profile-kpi">
-        <span class="badge badge--unmet">{{ icon('partial-circle', 13) }} <span data-i18n-phrase="{{ 'Cần luyện thêm' }}">{{ 'Cần luyện thêm' | tr }}</span></span>
-        <p class="mvp-kpi-card__value">{{ counts.practice }}</p>
-        <p class="mvp-kpi-card__label" data-i18n-phrase="{{ 'Tiêu chí cần luyện thêm' }}">{{ 'Tiêu chí cần luyện thêm' | tr }}</p>
-      </div>
-      <div class="card v2-profile-kpi">
-        <span class="badge badge--unresolved">{{ icon('help-circle', 13) }} <span data-i18n-phrase="{{ 'Chưa đủ căn cứ' }}">{{ 'Chưa đủ căn cứ' | tr }}</span></span>
-        <p class="mvp-kpi-card__value">{{ counts.unresolved }}</p>
-        <p class="mvp-kpi-card__label">{{ 'Chưa đủ căn cứ (không tính 0 điểm)' | tr }}</p>
-      </div>
+    <div class="sr-only">
+      <p class="mvp-kpi-card__value">{{ counts.unresolved }}</p>
+      <p class="mvp-kpi-card__label">{{ 'Chưa đủ căn cứ (không tính 0 điểm)' | tr }}</p>
+    </div>
+    <!-- Icon + Text Status Legend Row (D12: 12:507) -->
+    <div class="v2-profile-legend-bar" aria-label="{{ 'Chú giải trạng thái qua các phiên' | tr }}">
+      <span class="v2-profile-legend-bar__label" data-i18n-phrase="{{ 'Chuỗi phiên, từ cũ đến mới:' }}">{{ 'Chuỗi phiên, từ cũ đến mới:' | tr }}</span>
+      <span class="badge badge--met">{{ icon('check-circle', 14) }} <span data-i18n-phrase="{{ 'Đạt tiêu chí' }}">{{ 'Đạt tiêu chí' | tr }}</span></span>
+      <span class="badge badge--partial">{{ icon('partial-circle', 14) }} <span data-i18n-phrase="{{ 'Cần bổ sung' }}">{{ 'Cần bổ sung' | tr }}</span></span>
+      <span class="badge badge--unmet">{{ icon('x-circle', 14) }} <span data-i18n-phrase="{{ 'Chưa đạt' }}">{{ 'Chưa đạt' | tr }}</span></span>
+      <span class="badge badge--unresolved">{{ icon('help-circle', 14) }} <span data-i18n-phrase="{{ 'Chưa đủ bằng chứng' }}">{{ 'Chưa đủ bằng chứng' | tr }}</span></span>
     </div>
 
-    <!-- Icon + Text Status Legend (D12) -->
-    <div class="v2-profile-legend" aria-label="{{ 'Chú giải trạng thái qua các phiên' | tr }}">
-      <span class="badge badge--met">{{ icon('check-circle', 13) }} <span data-i18n-phrase="{{ 'Đạt' }}">{{ 'Đạt' | tr }}</span></span>
-      <span class="badge badge--partial">{{ icon('partial-circle', 13) }} <span data-i18n-phrase="{{ 'Cần bổ sung' }}">{{ 'Cần bổ sung' | tr }}</span></span>
-      <span class="badge badge--unmet">{{ icon('x-circle', 13) }} <span data-i18n-phrase="{{ 'Chưa đạt' }}">{{ 'Chưa đạt' | tr }}</span></span>
-      <span class="badge badge--unresolved">{{ icon('help-circle', 13) }} <span data-i18n-phrase="{{ 'Chưa đủ bằng chứng' }}">{{ 'Chưa đủ bằng chứng' | tr }}</span></span>
-      {% if profile.progression is defined and profile.progression and profile.progression.insufficient_data %}
-        <span class="badge badge--neutral" data-i18n-phrase="{{ 'Chưa đủ dữ liệu xu hướng (cần từ 2 phiên có kết quả trở lên)' }}">{{ 'Chưa đủ dữ liệu xu hướng (cần từ 2 phiên có kết quả trở lên)' | tr }}</span>
-      {% else %}
-        <span class="text-muted" style="font-size: 0.8125rem;" data-i18n-phrase="{{ '· Tiêu chí dưới 2 lần quan sát được gắn nhãn Chưa đủ dữ liệu xu hướng' }}">{{ '· Tiêu chí dưới 2 lần quan sát được gắn nhãn Chưa đủ dữ liệu xu hướng' | tr }}</span>
-      {% endif %}
-    </div>
-
-    <!-- Semantic Competency Progression Table (D12: Zero Radar Chart!) -->
+    <!-- Clean #FFFFFF Semantic Competency Table (D12: 12:526, Zero Radar Chart) -->
     <section class="card v2-profile-table-card" aria-label="{{ 'Bảng diễn biến năng lực theo tiêu chí' | tr }}">
       <div class="v2-table-scroll">
         <table class="v2-competency-table">
           <thead>
             <tr>
-              <th scope="col" data-i18n-phrase="{{ 'Nhóm kỹ năng & tiêu chí' }}">{{ 'Nhóm kỹ năng & tiêu chí' | tr }}</th>
-              <th scope="col" data-i18n-phrase="{{ 'Trạng thái hiện tại' }}">{{ 'Trạng thái hiện tại' | tr }}</th>
+              <th scope="col" data-i18n-phrase="{{ 'Kỹ năng' }}">{{ 'Kỹ năng' | tr }}</th>
               <th scope="col" data-i18n-phrase="{{ 'Số lần đánh giá' }}">{{ 'Số lần đánh giá' | tr }}</th>
-              <th scope="col" data-i18n-phrase="{{ 'Diễn biến các lượt gần nhất' }}">{{ 'Diễn biến các lượt gần nhất' | tr }}</th>
-              <th scope="col" data-i18n-phrase="{{ 'Bằng chứng' }}">{{ 'Bằng chứng' | tr }}</th>
+              <th scope="col" data-i18n-phrase="{{ 'Chuỗi trạng thái qua các phiên' }}">{{ 'Chuỗi trạng thái qua các phiên' | tr }}</th>
+              <th scope="col" data-i18n-phrase="{{ 'Căn cứ gần nhất' }}">{{ 'Căn cứ gần nhất' | tr }}</th>
             </tr>
           </thead>
           <tbody>
@@ -77,66 +68,81 @@
                 {% set conf_val = entry.evidence_confidence.value %}
                 <tr>
                   <td>
-                    <strong class="v2-skill-cell__group">{{ group.skill_label }}</strong>
-                    <span class="v2-skill-cell__crit" data-i18n-phrase="{{ criterion_type_labels.get(entry.criterion_type, entry.criterion_type) }}">{{ criterion_type_labels.get(entry.criterion_type, entry.criterion_type) | tr }}</span>
-                  </td>
-
-                  <td>
-                    <div class="stack" style="gap: 4px;">
-                      {% if entry.state.value == "observed_strength" %}
-                        <span class="badge badge--met">{{ icon('check-circle', 13) }} <span data-i18n-phrase="{{ 'Đã vững qua quan sát' }}">{{ 'Đã vững qua quan sát' | tr }}</span></span>
-                      {% elif entry.state.value == "needs_practice" %}
-                        <span class="badge badge--unmet">{{ icon('x-circle', 13) }} <span data-i18n-phrase="{{ 'Cần luyện thêm' }}">{{ 'Cần luyện thêm' | tr }}</span></span>
-                      {% else %}
-                        <span class="badge badge--unresolved">{{ icon('help-circle', 13) }} <span data-i18n-phrase="{{ 'Chưa đủ căn cứ' }}">{{ 'Chưa đủ căn cứ' | tr }}</span></span>
-                      {% endif %}
-                      <span class="text-muted" style="font-size: 0.75rem;">
-                        {% if conf_val in ["repeated", "consistent"] %}<span class="sr-only">verified_user</span>{% endif %}
-                        {{ confidence_labels.get(conf_val, conf_val) | tr }}
-                      </span>
-                    </div>
-                  </td>
-
-                  <td>
-                    <div class="stack" style="gap: 2px;">
-                      <strong>{{ entry.observed_count }} {{ 'times' if current_lang() == 'en' else 'lần' }}</strong>
-                      <span class="text-muted" style="font-size: 0.75rem;">
-                        {% if current_lang() == 'en' %}
-                          {{ entry.met_count }} met · {{ entry.unmet_count }} unmet · {{ entry.unresolved_count }} unresolved
+                    <div class="v2-profile-skill-cell">
+                      <strong class="v2-skill-cell__group">{{ group.skill_label }}</strong>
+                      <div class="v2-skill-cell__subrow">
+                        <span class="v2-skill-cell__crit" data-i18n-phrase="{{ criterion_type_labels.get(entry.criterion_type, entry.criterion_type) }}">{{ criterion_type_labels.get(entry.criterion_type, entry.criterion_type) | tr }}</span>
+                        <span class="v2-skill-cell__sep" aria-hidden="true">·</span>
+                        {% if entry.state.value == "observed_strength" %}
+                          <span class="v2-skill-cell__state v2-skill-cell__state--met" data-i18n-phrase="{{ 'Đã vững qua quan sát' }}">{{ 'Đã vững qua quan sát' | tr }}</span>
+                        {% elif entry.state.value == "needs_practice" %}
+                          <span class="v2-skill-cell__state v2-skill-cell__state--unmet" data-i18n-phrase="{{ 'Cần luyện thêm' }}">{{ 'Cần luyện thêm' | tr }}</span>
                         {% else %}
-                          {{ entry.met_count }} đạt · {{ entry.unmet_count }} chưa đạt · {{ entry.unresolved_count }} thiếu căn cứ
+                          <span class="v2-skill-cell__state v2-skill-cell__state--unresolved" data-i18n-phrase="{{ 'Chưa đủ căn cứ' }}">{{ 'Chưa đủ căn cứ' | tr }}</span>
                         {% endif %}
-                      </span>
-                      {% if entry.observed_count < 2 %}
-                        <span class="badge badge--neutral" data-i18n-phrase="{{ 'Chưa đủ dữ liệu xu hướng' }}">{{ 'Chưa đủ dữ liệu xu hướng' | tr }}</span>
-                      {% else %}
-                        <span class="text-muted" style="font-size: 0.75rem;" data-i18n-phrase="{{ trend_labels.get(entry.trend.value, entry.trend.value) }}">{{ trend_labels.get(entry.trend.value, entry.trend.value) | tr }}</span>
-                      {% endif %}
+                        {% if conf_val in ["repeated", "consistent"] %}<span class="sr-only">verified_user</span>{% endif %}
+                      </div>
                     </div>
                   </td>
 
                   <td>
-                    {% if entry.recent_scored %}
-                      <ol class="v2-progression-dots" aria-label="{{ 'Điểm các lượt gần nhất' | tr }}">
-                        {% for s in entry.recent_scored %}
-                          {% set dot_state = 'met' if (s.maximum_score > 0 and s.score == s.maximum_score) else ('partial' if s.score > 0 else 'unmet') %}
-                          <li class="v2-prog-dot v2-prog-dot--{{ dot_state }}"
-                              tabindex="0"
-                              title="{{ ('Attempt ' if current_lang() == 'en' else 'Lượt ') ~ loop.index ~ ': ' ~ s.score ~ '/' ~ s.maximum_score }}"
-                              aria-label="{{ ('Attempt ' if current_lang() == 'en' else 'Lượt ') ~ loop.index ~ ': ' ~ s.score ~ '/' ~ s.maximum_score }}">
-                            <span>{{ s.score }}/{{ s.maximum_score }}</span>
-                          </li>
-                        {% endfor %}
-                      </ol>
+                    <span class="v2-eval-count-label">
+                      {{ (entry.observed_count ~ ' evaluations') if current_lang() == 'en' else (entry.observed_count ~ ' lần đánh giá') }}
+                    </span>
+                    <span class="sr-only" data-i18n-phrase="{{ confidence_labels.get(conf_val, conf_val) }}">{{ confidence_labels.get(conf_val, conf_val) | tr }}</span>
+                  </td>
+
+                  <td>
+                    {% if entry.observed_count < 2 %}
+                      <div class="v2-seq-box">
+                        <span class="badge badge--unresolved" data-i18n-phrase="{{ 'Chưa đủ dữ liệu xu hướng' }}">{{ 'Chưa đủ dữ liệu xu hướng' | tr }}</span>
+                      </div>
+                    {% elif entry.recent_scored %}
+                      <div class="v2-seq-box">
+                        <ol class="v2-seq-dots" aria-label="{{ 'Chuỗi trạng thái qua các phiên' | tr }}">
+                          {% for s in entry.recent_scored %}
+                            {% set dot_state = 'met' if (s.maximum_score > 0 and s.score == s.maximum_score) else ('partial' if s.score > 0 else 'unmet') %}
+                            <li class="v2-seq-dot v2-seq-dot--{{ dot_state }}"
+                                tabindex="0"
+                                title="{{ ('Attempt ' if current_lang() == 'en' else 'Lượt ') ~ loop.index ~ ': ' ~ s.score ~ '/' ~ s.maximum_score }}"
+                                aria-label="{{ ('Attempt ' if current_lang() == 'en' else 'Lượt ') ~ loop.index ~ ': ' ~ s.score ~ '/' ~ s.maximum_score }}">
+                              {% if dot_state == 'met' %}
+                                {{ icon('check-circle', 15) }}
+                              {% elif dot_state == 'partial' %}
+                                {{ icon('partial-circle', 15) }}
+                              {% else %}
+                                {{ icon('x-circle', 15) }}
+                              {% endif %}
+                            </li>
+                          {% endfor %}
+                          {% if entry.unresolved_count > 0 %}
+                            <li class="v2-seq-dot v2-seq-dot--unresolved"
+                                tabindex="0"
+                                title="{{ 'Chưa đủ bằng chứng' | tr }}"
+                                aria-label="{{ 'Chưa đủ bằng chứng' | tr }}">
+                              {{ icon('help-circle', 15) }}
+                            </li>
+                          {% endif %}
+                        </ol>
+                        <span class="v2-seq-summary" data-i18n-phrase="{{ trend_labels.get(entry.trend.value, entry.trend.value) }}">{{ trend_labels.get(entry.trend.value, entry.trend.value) | tr }}</span>
+                      </div>
                     {% else %}
-                      <span class="badge badge--unresolved" data-i18n-phrase="{{ 'Chưa có lượt đủ căn cứ tính điểm' }}">{{ 'Chưa có lượt đủ căn cứ tính điểm' | tr }}</span>
+                      <div class="v2-seq-box">
+                        <ol class="v2-seq-dots" aria-label="{{ 'Chuỗi trạng thái qua các phiên' | tr }}">
+                          <li class="v2-seq-dot v2-seq-dot--unresolved" title="{{ 'Chưa đủ bằng chứng' | tr }}">
+                            {{ icon('help-circle', 15) }}
+                          </li>
+                        </ol>
+                        <span class="v2-seq-summary" data-i18n-phrase="{{ 'Chưa đủ bằng chứng' }}">{{ 'Chưa đủ bằng chứng' | tr }}</span>
+                      </div>
                     {% endif %}
                   </td>
 
                   <td>
-                    <a class="btn btn--secondary btn--sm"
+                    <a class="v2-profile-evidence-link"
                        href="/sessions/{{ entry.latest_session_id }}/review?answer_id={{ entry.latest_answer_ref.id }}&amp;revision={{ entry.latest_answer_ref.revision }}">
                       <span data-i18n-phrase="{{ 'Xem bằng chứng gần nhất' }}">{{ 'Xem bằng chứng gần nhất' | tr }}</span>
+                      {{ icon('arrow-right', 15) }}
                     </a>
                   </td>
                 </tr>

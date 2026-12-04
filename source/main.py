@@ -127,7 +127,10 @@ STATIC_DIR = Path(__file__).resolve().parent / "view" / "static"
 
 
 class _RevalidatingStaticFiles(StaticFiles):
-    """Serve static assets with Cache-Control: no-cache to force ETag revalidation."""
+    """Serve static assets directly with 200 OK and Cache-Control: no-store, max-age=0."""
+
+    def is_not_modified(self, response_headers, request_headers) -> bool:
+        return False
 
     def file_response(
         self,
@@ -142,7 +145,12 @@ class _RevalidatingStaticFiles(StaticFiles):
             scope,
             status_code=status_code,
         )
-        response.headers.setdefault("Cache-Control", "no-cache")
+        response.headers["Cache-Control"] = "no-store, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+        for conditional_header in ("etag", "last-modified"):
+            if conditional_header in response.headers:
+                del response.headers[conditional_header]
         return response
 
 

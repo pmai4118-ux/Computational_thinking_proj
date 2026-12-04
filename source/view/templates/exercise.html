@@ -3,8 +3,8 @@
 
 {% block title %}{{ 'Hướng dẫn ôn tập — interviewUS' | tr }}{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="/static/css/results.css?v=20261204-v2">
-<link rel="stylesheet" href="/static/css/exercise.css?v=20261204-v2">
+<link rel="stylesheet" href="/static/css/results.css?v={{ asset_v | default('20261204-v3') }}">
+<link rel="stylesheet" href="/static/css/exercise.css?v={{ asset_v | default('20261204-v3') }}">
 {% endblock %}
 
 {% block content %}
@@ -15,22 +15,22 @@
          aria-labelledby="exercise-heading">
 
   <header class="app-page-header v2-exercise-header">
-    <div class="app-page-header__copy">
+    <div class="app-page-header__copy v2-exercise-header__copy">
       <nav class="v2-breadcrumb" aria-label="{{ 'Đường dẫn' | tr }}">
         <a href="/sessions/{{ session.session_id }}/summary">{{ icon('arrow-left', 15) }} <span data-i18n-phrase="{{ 'Tổng kết phiên' }}">{{ 'Tổng kết phiên' | tr }}</span></a>
         <span aria-hidden="true">/</span>
         <span data-i18n-phrase="{{ 'Bài ôn tập theo điểm thiếu' }}">{{ 'Bài ôn tập theo điểm thiếu' | tr }}</span>
       </nav>
       <h1 id="exercise-heading" data-i18n-phrase="{{ 'Hướng dẫn ôn tập theo điểm thiếu' }}">{{ 'Hướng dẫn ôn tập theo điểm thiếu' | tr }}</h1>
-      <p class="results-subtitle reading-measure" data-i18n-phrase="{{ 'Bài tập chỉ xuất hiện khi dữ liệu đề xuất khớp với kỹ năng còn thiếu trong phiên. Thời lượng hiển thị là ước tính tham khảo.' }}">
-        {{ 'Bài tập chỉ xuất hiện khi dữ liệu đề xuất khớp với kỹ năng còn thiếu trong phiên. Thời lượng hiển thị là ước tính tham khảo.' | tr }}
+      <p class="v2-exercise-subtitle" data-i18n-phrase="{{ 'Các tiêu chí còn thiếu thuộc cùng một bài tập được gom vào một thẻ. Thời lượng hiển thị là ước tính tham khảo.' }}">
+        {{ 'Các tiêu chí còn thiếu thuộc cùng một bài tập được gom vào một thẻ. Thời lượng hiển thị là ước tính tham khảo.' | tr }}
       </p>
     </div>
 
     <div class="action-row">
       <a class="btn btn--secondary" href="/sessions/{{ session.session_id }}/summary">
         {{ icon('arrow-left', 16) }}
-        <span data-i18n-phrase="{{ 'Về tổng kết' }}">{{ 'Về tổng kết' | tr }}</span>
+        <span data-i18n-phrase="{{ 'Về tổng kết phiên' }}">{{ 'Về tổng kết phiên' | tr }}</span>
       </a>
     </div>
   </header>
@@ -39,9 +39,27 @@
   <p id="exercise-status" class="alert alert--status" role="status" aria-live="polite" data-i18n-phrase="{{ 'Đang tải đề xuất từ phiên…' }}">{{ 'Đang tải đề xuất từ phiên…' | tr }}</p>
   <section id="exercise-activity" aria-label="{{ 'Trạng thái tải học liệu' | tr }}" data-i18n-aria-label-phrase="{{ 'Trạng thái tải học liệu' }}" hidden></section>
 
-  <div id="exercise-content" class="stack" hidden>
+  <div id="exercise-content" class="v2-exercise-stack" hidden>
     <p id="exercise-message" class="text-secondary reading-measure"></p>
-    <div id="exercise-list" class="exercise-list stack"></div>
+    <div id="exercise-list" class="exercise-list v2-exercise-list"></div>
+
+    <footer id="exercise-footer-cta" class="card v2-exercise-footer-card">
+      <div class="v2-exercise-footer-card__copy">
+        <strong data-i18n-phrase="{{ 'Tiếp tục kiểm chứng sau khi ôn tập' }}">{{ 'Tiếp tục kiểm chứng sau khi ôn tập' | tr }}</strong>
+        <p class="text-secondary" data-i18n-phrase="{{ 'Khi đã nắm tài liệu nguồn và các bước thực hành trên, bạn có thể chọn câu hỏi mới trong Kho câu hỏi để tự kiểm tra lại.' }}">
+          {{ 'Khi đã nắm tài liệu nguồn và các bước thực hành trên, bạn có thể chọn câu hỏi mới trong Kho câu hỏi để tự kiểm tra lại.' | tr }}
+        </p>
+      </div>
+      <div class="action-row v2-exercise-footer-card__actions">
+        <a class="btn btn--secondary" href="/sessions/{{ session.session_id }}/summary">
+          <span data-i18n-phrase="{{ 'Về tổng kết phiên' }}">{{ 'Về tổng kết phiên' | tr }}</span>
+        </a>
+        <a class="btn btn--primary" href="/question-bank">
+          {{ icon('refresh', 16) }}
+          <span data-i18n-phrase="{{ 'Luyện lại với câu hỏi khác' }}">{{ 'Luyện lại với câu hỏi khác' | tr }}</span>
+        </a>
+      </div>
+    </footer>
 
     <div id="exercise-empty" class="card v2-empty-state exercise-empty-card" hidden>
       <h2 data-i18n-phrase="{{ 'Chưa có bài tập phù hợp' }}">{{ 'Chưa có bài tập phù hợp' | tr }}</h2>
@@ -60,4 +78,4 @@
 </section>
 {% endblock %}
 
-{% block extra_scripts %}<script src="/static/js/exercise.js?v=20261204-v2" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="/static/js/exercise.js?v={{ asset_v | default('20261204-v3') }}" defer></script>{% endblock %}

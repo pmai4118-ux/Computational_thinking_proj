@@ -1,48 +1,65 @@
 {% set history_is_full = history_is_full | default(false) %}
-<section class="card session-history v2-history-card" aria-labelledby="history-heading" data-session-history data-history-scope="{{ 'all' if history_is_full else 'recent' }}">
-  <div class="stack">
-    <div class="welcome-history__head">
-      <div>
-        <h2 id="history-heading" data-i18n-phrase="{{ ('Toàn bộ phiên đã lưu' if history_is_full else 'Phiên phỏng vấn gần đây') }}">{{ ('Toàn bộ phiên đã lưu' if history_is_full else 'Phiên phỏng vấn gần đây') | tr }}</h2>
-        <p class="text-secondary reading-measure" data-i18n-phrase="{{ ('Các phiên được sắp từ mới nhất đến cũ nhất. Tiêu chí chưa đủ bằng chứng và câu chưa trả lời được giữ riêng — không tính 0 điểm.' if history_is_full else 'Tiếp tục phiên đang làm hoặc xem lại kết quả đối chiếu gần đây.') }}">
-          {{ ('Các phiên được sắp từ mới nhất đến cũ nhất. Tiêu chí chưa đủ bằng chứng và câu chưa trả lời được giữ riêng — không tính 0 điểm.' if history_is_full else 'Tiếp tục phiên đang làm hoặc xem lại kết quả đối chiếu gần đây.') | tr }}
-        </p>
+{% if not history_is_full %}
+  <link rel="stylesheet" href="/static/css/session_history.css?v=20261204-v3">
+{% endif %}
+<section class="card session-history v2-history-card{% if history_is_full %} v2-history-card--full{% endif %}" aria-labelledby="history-heading" data-session-history data-history-scope="{{ 'all' if history_is_full else 'recent' }}">
+  <div class="v2-history-card__inner">
+    {% if not history_is_full %}
+      <div class="welcome-history__head v2-history-preview-head">
+        <div>
+          <h2 id="history-heading" data-i18n-phrase="Phiên phỏng vấn gần đây">{{ 'Phiên phỏng vấn gần đây' | tr }}</h2>
+          <p class="text-secondary" data-i18n-phrase="Tiếp tục phiên đang làm hoặc xem lại kết quả đối chiếu gần đây.">{{ 'Tiếp tục phiên đang làm hoặc xem lại kết quả đối chiếu gần đây.' | tr }}</p>
+        </div>
+        <div class="action-row history-preview-actions">
+          {% if history_total is defined %}
+            <span class="badge badge--neutral" data-history-count aria-live="polite">{{ sessions|default([])|length }} / {{ history_total }} {{ 'sessions' if current_lang() == 'en' else 'phiên' }}</span>
+          {% endif %}
+          <a class="v2-inline-link" href="/history" data-history-all>
+            <span data-i18n-phrase="Xem tất cả">{{ 'Xem tất cả' | tr }}</span>
+            {{ icon('arrow-right', 15) }}
+          </a>
+        </div>
       </div>
-      <div class="action-row history-preview-actions">
-        {% if history_total is defined %}
-          <span class="badge" data-history-count aria-live="polite">{{ sessions|default([])|length }}{% if not history_is_full %} / {{ history_total }}{% endif %} {{ 'sessions' if current_lang() == 'en' else 'phiên' }}</span>
-        {% endif %}
-        {% if not history_is_full %}
-          <a class="btn btn--secondary" href="/history" data-history-all><span data-i18n-phrase="{{ 'Xem tất cả' }}">{{ 'Xem tất cả' | tr }}</span> {{ icon('arrow-right', 16) }}</a>
-        {% endif %}
-      </div>
-    </div>
+    {% else %}
+      <h2 id="history-heading" class="sr-only" data-i18n-phrase="Toàn bộ phiên đã lưu">{{ 'Toàn bộ phiên đã lưu' | tr }}</h2>
+    {% endif %}
 
     {% if sessions is defined and sessions %}
       {% if history_is_full %}
-        <div class="history-filters" role="group" aria-label="{{ 'Lọc phiên theo trạng thái' | tr }}" data-i18n-aria-label-phrase="{{ 'Lọc phiên theo trạng thái' }}">
-          <button type="button" class="history-filter-chip is-active" data-history-filter="all" aria-pressed="true">
-            <span data-i18n-phrase="{{ 'Tất cả' }}">{{ 'Tất cả' | tr }}</span>
-          </button>
-          <button type="button" class="history-filter-chip" data-history-filter="active" aria-pressed="false">
-            <span data-i18n-phrase="{{ 'Đang thực hiện' }}">{{ 'Đang thực hiện' | tr }}</span>
-          </button>
-          <button type="button" class="history-filter-chip" data-history-filter="completed" aria-pressed="false">
-            <span data-i18n-phrase="{{ 'Đã hoàn thành' }}">{{ 'Đã hoàn thành' | tr }}</span>
-          </button>
-          <button type="button" class="history-filter-chip" data-history-filter="early" aria-pressed="false">
-            <span data-i18n-phrase="{{ 'Kết thúc sớm' }}">{{ 'Kết thúc sớm' | tr }}</span>
-          </button>
+        <div class="v2-history-toolbar">
+          <div class="history-filters" role="group" aria-label="{{ 'Lọc phiên theo trạng thái' | tr }}" data-i18n-aria-label-phrase="Lọc phiên theo trạng thái">
+            <button type="button" class="history-filter-chip is-active" data-history-filter="all" aria-pressed="true">
+              <span data-i18n-phrase="Tất cả">{{ 'Tất cả' | tr }}</span>
+            </button>
+            <button type="button" class="history-filter-chip" data-history-filter="active" aria-pressed="false">
+              <span data-i18n-phrase="Đang thực hiện">{{ 'Đang thực hiện' | tr }}</span>
+            </button>
+            <button type="button" class="history-filter-chip" data-history-filter="completed" aria-pressed="false">
+              <span data-i18n-phrase="Đã hoàn thành">{{ 'Đã hoàn thành' | tr }}</span>
+            </button>
+            <button type="button" class="history-filter-chip" data-history-filter="early" aria-pressed="false">
+              <span data-i18n-phrase="Kết thúc sớm">{{ 'Kết thúc sớm' | tr }}</span>
+            </button>
+          </div>
+          {% if history_total is defined %}
+            <span class="v2-history-count-label" data-history-count aria-live="polite">{{ sessions|length }} {{ 'sessions' if current_lang() == 'en' else 'phiên' }}</span>
+          {% endif %}
+        </div>
+
+        <div class="v2-history-table-head" aria-hidden="true">
+          <span data-i18n-phrase="Phiên luyện tập">{{ 'Phiên luyện tập' | tr }}</span>
+          <span data-i18n-phrase="Chế độ & Tiến độ">{{ 'Chế độ & Tiến độ' | tr }}</span>
+          <span data-i18n-phrase="Trạng thái">{{ 'Trạng thái' | tr }}</span>
+          <span data-i18n-phrase="Ngày tạo">{{ 'Ngày tạo' | tr }}</span>
+          <span class="v2-history-table-head__action" data-i18n-phrase="Hành động">{{ 'Hành động' | tr }}</span>
         </div>
       {% endif %}
 
-      <ul class="session-list v2-hairline-list">
+      <ul class="session-list v2-history-list">
         {% for item in sessions %}
           {% set state_val = item.state.value if item.state.value is defined else (item.state | string) %}
-          {% set item_track = item.track if item.track is defined and item.track else 'python_backend' %}
-          {% set item_track_label = 'Java Backend' if item_track == 'java_backend' else 'Python Backend' %}
-          {% set item_level = item.level if item.level is defined and item.level else 'intern_fresher' %}
-          {% set item_level_label = 'Intern' if item_level == 'intern' else ('Fresher' if item_level == 'fresher' else 'Intern / Fresher') %}
+          {% set timing_val = item.evaluation_timing.value if item.evaluation_timing is defined and item.evaluation_timing.value is defined else (item.evaluation_timing | default('after_session') | string) %}
+          {% set display = (session_labels.get(item.session_id) if session_labels is defined else None) %}
           {% if state_val == "in_progress" %}
             {% set filter_key = "active" %}
           {% elif state_val == "completed" %}
@@ -54,62 +71,67 @@
           {% else %}
             {% set filter_key = "saved" %}
           {% endif %}
-          <li class="session-item v2-session-row" data-session-id="{{ item.session_id }}" data-history-state="{{ filter_key }}">
-            <div class="stack session-item__content">
-              <div class="session-item__head">
-                {% set display = (session_labels.get(item.session_id) if session_labels is defined else None) %}
-                <strong class="session-item__title">
-                  {% if display %}
-                    {{ display.title }}
-                  {% elif item.progress.total_questions == 1 %}
-                    {{ 'Single-question practice (1 question)' if current_lang() == 'en' else 'Lượt luyện bổ trợ (1 câu)' }}
-                  {% else %}
-                    {{ 'Mock interview (' ~ item.progress.total_questions ~ ' questions)' if current_lang() == 'en' else 'Phiên luyện phỏng vấn (' ~ item.progress.total_questions ~ ' câu)' }}
-                  {% endif %}
-                </strong>
-                {% if state_val == "in_progress" %}
-                  <span class="badge badge--unresolved">
-                    {{ icon('clock', 14) }}
-                    <span>{{ t('dash.in_progress', n=item.progress.current_index + 1, total=item.progress.total_questions) }}</span>
-                  </span>
-                {% elif state_val == "completed" %}
-                  <span class="badge badge--met">
-                    {{ icon('check-circle', 14) }}
-                    <span>{{ t('dash.completed', n=item.progress.evaluated_count, total=item.progress.total_questions) }}</span>
-                  </span>
-                {% elif state_val == "ended_early" %}
-                  <span class="badge badge--unresolved">
-                    {{ icon('help-circle', 14) }}
-                    <span>{{ ('Ended early · ' ~ item.progress.answered_count ~ '/' ~ item.progress.total_questions ~ ' answered') if current_lang() == 'en' else ('Kết thúc sớm · ' ~ item.progress.answered_count ~ '/' ~ item.progress.total_questions ~ ' câu đã trả lời') }}</span>
-                  </span>
-                {% elif state_val == "expired" %}
-                  <span class="badge badge--error">
-                    {{ icon('alert-triangle', 14) }}
-                    {% if item.progress.answered_count >= item.progress.total_questions %}
-                      <span>{{ t('dash.expired', n=item.progress.evaluated_count, total=item.progress.total_questions) }}</span>
-                    {% else %}
-                      <span>{{ ('Expired · ' ~ item.progress.answered_count ~ '/' ~ item.progress.total_questions ~ ' saved') if current_lang() == 'en' else ('Đã hết hạn · ' ~ item.progress.answered_count ~ '/' ~ item.progress.total_questions ~ ' câu đã lưu') }}</span>
-                    {% endif %}
-                  </span>
+
+          <li class="session-item v2-history-row" data-session-id="{{ item.session_id }}" data-history-state="{{ filter_key }}">
+            <div class="v2-history-col v2-history-col--title">
+              <strong class="session-item__title">
+                {% if display %}
+                  {{ display.title }}
+                {% elif item.progress.total_questions == 1 %}
+                  {{ 'Single-question practice (1 question)' if current_lang() == 'en' else 'Lượt luyện bổ trợ (1 câu)' }}
                 {% else %}
-                  <span class="badge badge--neutral">
-                    {{ icon('info', 14) }}
-                    <span>{{ t('dash.saved', n=item.progress.answered_count, total=item.progress.total_questions) }}</span>
-                  </span>
+                  {{ 'Mock interview (' ~ item.progress.total_questions ~ ' questions)' if current_lang() == 'en' else 'Phiên luyện phỏng vấn (' ~ item.progress.total_questions ~ ' câu)' }}
                 {% endif %}
-              </div>
+              </strong>
               <span class="session-item__meta">
-                {{ 'Track:' if current_lang() == 'en' else 'Hướng chuyên môn:' }} {{ item_track_label }} ({{ item_level_label }}) · {{ 'English' if item.language == 'en' else 'Tiếng Việt' }} · {{ item.progress.total_questions }} {{ 'questions' if current_lang() == 'en' else 'câu' }} · {{ 'ID:' if current_lang() == 'en' else 'Mã:' }} <code>{{ item.session_id }}</code>
+                {{ 'ID:' if current_lang() == 'en' else 'Mã:' }} <code>{{ item.session_id }}</code>
               </span>
             </div>
 
-            <div class="action-row session-item__actions">
-              {% if state_val == "in_progress" %}
-                <a class="btn btn--primary" href="/sessions/{{ item.session_id }}" data-i18n-phrase="{{ 'Tiếp tục phiên' }}">{{ 'Tiếp tục phiên' | tr }}</a>
-              {% elif state_val in ("completed", "ended_early") or item.progress.answered_count >= item.progress.total_questions %}
-                <a class="btn btn--secondary" href="/sessions/{{ item.session_id }}/summary" data-i18n-phrase="{{ 'Xem tổng kết' }}">{{ 'Xem tổng kết' | tr }}</a>
+            <div class="v2-history-col v2-history-col--mode">
+              {% if item.progress.total_questions == 1 %}
+                <span data-i18n-phrase="Luyện nhanh 1 câu">{{ 'Luyện nhanh 1 câu' | tr }}</span>
+              {% elif timing_val == 'per_question' %}
+                <span data-i18n-phrase="Luyện có hướng dẫn">{{ 'Luyện có hướng dẫn' | tr }}</span>
               {% else %}
-                <a class="btn btn--secondary" data-i18n-phrase="{{ 'Xem trạng thái' }}" href="/sessions/{{ item.session_id }}">{{ 'Xem trạng thái' | tr }}</a>
+                <span data-i18n-phrase="Mô phỏng thực tế">{{ 'Mô phỏng thực tế' | tr }}</span>
+              {% endif %}
+              <span> · {{ item.progress.answered_count }} / {{ item.progress.total_questions }} {{ 'questions' if current_lang() == 'en' else 'câu' }}{% if item.language is defined and item.language == 'en' %} · English{% endif %}</span>
+            </div>
+
+            <div class="v2-history-col v2-history-col--status">
+              {% if state_val == "in_progress" %}
+                <span class="v2-history-chip v2-history-chip--progress" data-i18n-phrase="Đang thực hiện">{{ 'Đang thực hiện' | tr }}</span>
+              {% elif state_val == "completed" %}
+                <span class="v2-history-chip v2-history-chip--met" data-i18n-phrase="Đã hoàn thành">{{ 'Đã hoàn thành' | tr }}</span>
+              {% elif state_val == "ended_early" %}
+                <span class="v2-history-chip v2-history-chip--ended" data-i18n-phrase="Kết thúc sớm">{{ 'Kết thúc sớm' | tr }}</span>
+              {% elif state_val == "expired" %}
+                <span class="v2-history-chip v2-history-chip--error" data-i18n-phrase="Đã hết hạn">{{ 'Đã hết hạn' | tr }}</span>
+              {% else %}
+                <span class="v2-history-chip v2-history-chip--ended" data-i18n-phrase="Đã lưu">{{ 'Đã lưu' | tr }}</span>
+              {% endif %}
+            </div>
+
+            {% if history_is_full %}
+              <div class="v2-history-col v2-history-col--date">
+                {{ display.created_label if display and display.created_label else '—' }}
+              </div>
+            {% endif %}
+
+            <div class="v2-history-col v2-history-col--action">
+              {% if state_val == "in_progress" %}
+                <a class="v2-inline-link v2-history-action-link" href="/sessions/{{ item.session_id }}">
+                  <span data-i18n-phrase="Tiếp tục phiên">{{ 'Tiếp tục phiên' | tr }}</span>
+                  {{ icon('arrow-right', 14) }}
+                </a>
+              {% elif state_val in ("completed", "ended_early") or item.progress.answered_count >= item.progress.total_questions %}
+                <a class="v2-inline-link v2-history-action-link" href="/sessions/{{ item.session_id }}/summary">
+                  <span data-i18n-phrase="Xem tổng kết">{{ 'Xem tổng kết' | tr }}</span>
+                  {{ icon('arrow-right', 14) }}
+                </a>
+              {% else %}
+                <a class="v2-inline-link v2-history-action-link" data-i18n-phrase="Xem trạng thái" href="/sessions/{{ item.session_id }}">{{ 'Xem trạng thái' | tr }}</a>
               {% endif %}
             </div>
           </li>
@@ -118,23 +140,23 @@
 
       {% if history_is_full %}
         <div class="v2-empty-inline history-filter-empty" id="history-filter-empty" hidden>
-          <p data-i18n-phrase="{{ 'Không có phiên nào thuộc trạng thái đang chọn.' }}">{{ 'Không có phiên nào thuộc trạng thái đang chọn.' | tr }}</p>
-          <button type="button" class="btn btn--secondary" id="history-filter-reset" data-i18n-phrase="{{ 'Hiển thị tất cả phiên' }}">{{ 'Hiển thị tất cả phiên' | tr }}</button>
+          <p data-i18n-phrase="Không có phiên nào thuộc trạng thái đang chọn.">{{ 'Không có phiên nào thuộc trạng thái đang chọn.' | tr }}</p>
+          <button type="button" class="btn btn--secondary btn--sm" id="history-filter-reset" data-i18n-phrase="Hiển thị tất cả phiên">{{ 'Hiển thị tất cả phiên' | tr }}</button>
         </div>
       {% endif %}
     {% else %}
       <div class="v2-empty-state" data-empty-history>
-        <h3 data-i18n-phrase="{{ 'Chưa có phiên luyện tập nào trên trình duyệt này' }}">{{ 'Chưa có phiên luyện tập nào trên trình duyệt này' | tr }}</h3>
+        <h3 data-i18n-phrase="Chưa có phiên luyện tập nào trên trình duyệt này">{{ 'Chưa có phiên luyện tập nào trên trình duyệt này' | tr }}</h3>
         <p class="text-secondary reading-measure">
           {% if sessions is not defined %}
-            <span data-i18n-phrase="{{ 'Mở lịch sử để xem các phiên đã lưu của bạn.' }}">{{ 'Mở lịch sử để xem các phiên đã lưu của bạn.' | tr }}</span>
+            <span data-i18n-phrase="Mở lịch sử để xem các phiên đã lưu của bạn.">{{ 'Mở lịch sử để xem các phiên đã lưu của bạn.' | tr }}</span>
           {% else %}
-            <span data-i18n-phrase="{{ 'Bắt đầu phiên phỏng vấn đầu tiên để đối chiếu câu trả lời theo rubric và lưu lại lịch sử từng câu.' }}">{{ 'Bắt đầu phiên phỏng vấn đầu tiên để đối chiếu câu trả lời theo rubric và lưu lại lịch sử từng câu.' | tr }}</span>
+            <span data-i18n-phrase="Bắt đầu phiên phỏng vấn đầu tiên để đối chiếu câu trả lời theo rubric và lưu lại lịch sử từng câu.">{{ 'Bắt đầu phiên phỏng vấn đầu tiên để đối chiếu câu trả lời theo rubric và lưu lại lịch sử từng câu.' | tr }}</span>
           {% endif %}
         </p>
         <div class="action-row">
-          <a class="btn btn--primary" href="/setup" data-i18n-phrase="{{ 'Bắt đầu phiên phỏng vấn' }}">{{ 'Bắt đầu phiên phỏng vấn' | tr }}</a>
-          <a class="btn btn--secondary" href="/question-bank" data-i18n-phrase="{{ 'Xem kho câu hỏi' }}">{{ 'Xem kho câu hỏi' | tr }}</a>
+          <a class="btn btn--secondary" href="/setup" data-i18n-phrase="Bắt đầu phiên phỏng vấn">{{ 'Bắt đầu phiên phỏng vấn' | tr }}</a>
+          <a class="btn btn--ghost" href="/question-bank" data-i18n-phrase="Xem kho câu hỏi">{{ 'Xem kho câu hỏi' | tr }}</a>
         </div>
       </div>
     {% endif %}

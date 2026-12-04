@@ -2,34 +2,43 @@
 {% set nav_active = "learning_path" %}
 {% block title %}{{ 'Lộ trình cá nhân hóa — interviewUS' | tr }}{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="/static/css/learning_path.css?v=20261204-v2">
+<link rel="stylesheet" href="/static/css/learning_path.css?v={{ asset_v | default('20261204-v3') }}">
 {% endblock %}
 
 {% block content %}
 <div class="v2-roadmap-page">
-  <header class="app-page-header v2-roadmap-header">
-    <div class="app-page-header__copy">
-      {{ page_meta('learning_path', tag_id='roadmap-language-caption') }}
-      <h1 class="roadmap-page-title" data-i18n-phrase="{{ 'Lộ trình cá nhân hóa' }}">{{ 'Lộ trình cá nhân hóa' | tr }}</h1>
-      <p class="roadmap-page-subtitle reading-measure" id="roadmap-description" data-i18n-phrase="{{ '5 chặng học từ nền tảng đến vận hành, sắp xếp theo quan hệ tiên quyết và quỹ giờ hàng tuần của bạn (thời lượng là ước tính).' }}">
+  <header class="v2-roadmap-header">
+    <div class="v2-roadmap-header__copy">
+      <span class="v2-lp-kicker" id="roadmap-language-caption" data-i18n-phrase="{{ 'Lộ trình cá nhân hóa' }}">{{ 'Lộ trình cá nhân hóa' | tr }}</span>
+      <h1 class="roadmap-page-title" id="roadmap-main-title" data-i18n-phrase="{{ 'Lộ trình học Python Backend' }}">{{ 'Lộ trình học Python Backend' | tr }}</h1>
+      <div class="v2-lp-goal-meta">
+        <span class="v2-lp-goal-chip">
+          {{ icon('calendar', 14) }}
+          <span id="budget-chip" data-i18n-phrase="{{ '8 giờ/tuần · 12 tuần (ước tính)' }}">{{ '8 giờ/tuần · 12 tuần (ước tính)' | tr }}</span>
+        </span>
+        <p id="baseline-summary-copy" class="v2-lp-goal-note" data-i18n-phrase="{{ 'Cá nhân hóa theo điểm thiếu từ các phiên gần đây' }}">
+          {{ 'Cá nhân hóa theo điểm thiếu từ các phiên gần đây' | tr }}
+        </p>
+      </div>
+      <p class="sr-only" id="roadmap-description" data-i18n-phrase="{{ '5 chặng học từ nền tảng đến vận hành, sắp xếp theo quan hệ tiên quyết và quỹ giờ hàng tuần của bạn (thời lượng là ước tính).' }}">
         {{ '5 chặng học từ nền tảng đến vận hành, sắp xếp theo quan hệ tiên quyết và quỹ giờ hàng tuần của bạn (thời lượng là ước tính).' | tr }}
       </p>
     </div>
 
     <div class="v2-roadmap-header__controls">
       <div class="v2-lang-switch" role="group" aria-label="{{ 'Chọn ngôn ngữ lộ trình' | tr }}" data-i18n-aria-label-phrase="{{ 'Chọn ngôn ngữ lộ trình' }}">
-        <button type="button" class="v2-lang-btn" data-roadmap-language="python" aria-pressed="false">
-          <img src="/static/img/python-mark.svg" alt="" width="20" height="20">
+        <button type="button" class="v2-lang-btn" data-roadmap-language="python" aria-pressed="true">
+          <img src="/static/img/python-mark.svg" alt="" width="18" height="18">
           <span>Python</span>
         </button>
-        <button type="button" class="v2-lang-btn" data-roadmap-language="java" aria-pressed="true">
-          <img src="/static/img/java-mark.svg" alt="" width="20" height="20">
+        <button type="button" class="v2-lang-btn" data-roadmap-language="java" aria-pressed="false">
+          <img src="/static/img/java-mark.svg" alt="" width="18" height="18">
           <span>Java</span>
         </button>
       </div>
       <button class="btn btn--secondary" id="open-learning-settings" type="button">
         {{ icon('settings', 16) }}
-        <span data-i18n-phrase="{{ 'Thiết lập mục tiêu & lịch học' }}">{{ 'Thiết lập mục tiêu & lịch học' | tr }}</span>
+        <span data-i18n-phrase="{{ 'Thiết lập mục tiêu & lịch' }}">{{ 'Thiết lập mục tiêu & lịch' | tr }}</span>
       </button>
     </div>
   </header>
@@ -42,121 +51,109 @@
 
   <div id="learning-content" class="v2-roadmap-stack" hidden>
     <!-- S9: Deadline / Time Budget Feasibility Alert Banner -->
-    <section id="s9-feasibility-banner" class="alert alert--warning v2-s9-banner" role="status" hidden>
+    <section id="s9-feasibility-banner" class="v2-s9-banner" role="status" hidden>
+      <span class="v2-s9-banner__icon" aria-hidden="true">{{ icon('alert-triangle', 18) }}</span>
       <div class="v2-s9-banner__copy">
-        <strong>{{ icon('alert-triangle', 16) }} <span data-i18n-phrase="{{ 'Quỹ thời gian chưa đủ cho toàn bộ mục tiêu' }}">{{ 'Quỹ thời gian chưa đủ cho toàn bộ mục tiêu' | tr }}</span></strong>
-        <p id="s9-feasibility-message" style="margin: 4px 0 0;"></p>
+        <strong class="v2-s9-banner__title" data-i18n-phrase="{{ 'Lịch hiện tại chưa đủ cho toàn bộ lộ trình' }}">{{ 'Lịch hiện tại chưa đủ cho toàn bộ lộ trình' | tr }}</strong>
+        <p id="s9-feasibility-message" class="v2-s9-banner__msg"></p>
       </div>
-      <button type="button" class="btn btn--secondary btn--sm" id="s9-adjust-schedule-btn" data-i18n-phrase="{{ 'Điều chỉnh lịch học' }}">{{ 'Điều chỉnh lịch học' | tr }}</button>
+      <button type="button" class="btn btn--secondary btn--sm v2-s9-banner__btn" id="s9-adjust-schedule-btn" data-i18n-phrase="{{ 'Điều chỉnh lịch' }}">{{ 'Điều chỉnh lịch' | tr }}</button>
     </section>
 
-    <!-- Top Goal & Today's Actionable Checklist Split (D10) -->
-    <div class="v2-roadmap-top-grid">
-      <!-- Today's Actionable Checklist (k / 3 hoàn thành + Sole Primary CTA) -->
-      <section class="v2-priority-card v2-today-checklist" id="today-schedule-card" aria-labelledby="today-checklist-heading">
-        <div class="v2-section-head">
-          <div>
-            <span class="v2-mini-heading" data-i18n-phrase="{{ 'Lịch trình hôm nay' }}">{{ 'Lịch trình hôm nay' | tr }}</span>
-            <h2 id="today-checklist-heading"><span data-i18n-phrase="{{ 'Việc cần làm hôm nay' }}">{{ 'Việc cần làm hôm nay' | tr }}</span> <span id="today-done-counter" class="text-muted">(0 / 3)</span></h2>
-          </div>
-          <span class="badge badge--neutral" id="active-phase-title" data-i18n-phrase="{{ 'Chặng 1' }}">{{ 'Chặng 1' | tr }}</span>
+    <!-- D10 Hero Card: Việc cần làm hôm nay (1 sole Primary button on screen) -->
+    <section class="v2-today-checklist" id="today-schedule-card" aria-labelledby="today-checklist-heading">
+      <div class="v2-today-checklist__hdr">
+        <div class="v2-today-checklist__title-wrap">
+          <h2 id="today-checklist-heading" class="v2-today-checklist__title">
+            <span data-i18n-phrase="{{ 'Việc cần làm hôm nay' }}">{{ 'Việc cần làm hôm nay' | tr }}</span>
+            <span id="today-done-counter" class="v2-today-checklist__meta">(0 / 3 hoàn thành)</span>
+          </h2>
+          <p id="today-schedule-summary" class="sr-only"></p>
         </div>
 
-        <p id="today-schedule-summary" class="text-secondary" style="margin: 0;"></p>
-        <ul id="today-inline-list" class="v2-today-inline-list" aria-label="{{ 'Việc cần làm hôm nay' | tr }}"></ul>
-
-        <div class="v2-today-checklist__foot">
-          <button class="btn btn--primary" id="start-next-daily-btn" type="button">
-            <span data-i18n-phrase="{{ 'Bài tiếp theo' }}">{{ 'Bài tiếp theo' | tr }}</span>
-            {{ icon('arrow-right', 16) }}
-          </button>
+        <div class="v2-today-checklist__actions">
           <button class="btn btn--ghost btn--sm" id="open-today-schedule" type="button" data-i18n-phrase="{{ 'Phân bổ theo tuần' }}">{{ 'Phân bổ theo tuần' | tr }}</button>
-        </div>
-      </section>
-
-      <!-- Goal & Competency Sync Summary Card -->
-      <section class="card v2-goal-summary-card" aria-labelledby="baseline-heading">
-        <div class="v2-section-head">
-          <span class="badge badge--neutral" id="baseline-status-pill" data-i18n-phrase="{{ 'Chưa làm kiểm tra đầu vào' }}">{{ 'Chưa làm kiểm tra đầu vào' | tr }}</span>
-          <span class="badge badge--neutral" id="plan-config-tag" data-i18n-phrase="{{ 'Chưa thiết lập' }}">{{ 'Chưa thiết lập' | tr }}</span>
-        </div>
-        <h2 id="baseline-heading" data-i18n-phrase="{{ 'Mục tiêu & quỹ thời gian' }}">{{ 'Mục tiêu & quỹ thời gian' | tr }}</h2>
-        <p id="baseline-summary-copy" class="text-secondary" style="margin: 0;" data-i18n-phrase="{{ 'Dùng kết quả phỏng vấn để ưu tiên các kỹ năng cần củng cố theo đúng thứ tự bài tiên quyết.' }}">
-          {{ 'Dùng kết quả phỏng vấn để ưu tiên các kỹ năng cần củng cố theo đúng thứ tự bài tiên quyết.' | tr }}
-        </p>
-
-        <div class="v2-chip-row">
-          <span class="badge badge--neutral" id="roadmap-role-label">Backend Developer</span>
-          <span class="badge badge--neutral" id="budget-chip" data-i18n-phrase="{{ '8 giờ/tuần · 12 tuần' }}">{{ '8 giờ/tuần · 12 tuần' | tr }}</span>
-          <span class="text-muted" id="catalog-count" style="font-size: 0.8125rem;"></span>
-        </div>
-
-        <img id="roadmap-language-logo" src="/static/img/python-mark.svg" alt="" width="24" height="24" hidden>
-
-        <div class="action-row" style="margin-top: auto;">
-          <button id="baseline-plan-btn" type="button" class="btn btn--secondary btn--sm">
-            <span id="baseline-plan-label" data-i18n-phrase="{{ 'Thiết lập lộ trình' }}">{{ 'Thiết lập lộ trình' | tr }}</span>
+          <button class="btn btn--primary" id="start-next-daily-btn" type="button">
+            {{ icon('arrow-right', 16) }}
+            <span data-i18n-phrase="{{ 'Bắt đầu bài tiếp theo' }}">{{ 'Bắt đầu bài tiếp theo' | tr }}</span>
           </button>
-          <a class="btn btn--ghost btn--sm" id="baseline-start-btn" href="/setup?mode=diagnostic">
-            <span id="baseline-start-label" data-i18n-phrase="{{ 'Kiểm tra đầu vào' }}">{{ 'Kiểm tra đầu vào' | tr }}</span>
-          </a>
         </div>
-      </section>
-    </div>
+      </div>
 
-    <!-- 5-Stage Horizontal Prerequisite Rail (role="tablist", D10) -->
-    <section class="card v2-stage-section" aria-labelledby="phase-heading">
-      <div class="v2-stage-section__head">
+      <ul id="today-inline-list" class="v2-today-inline-list" aria-label="{{ 'Việc cần làm hôm nay' | tr }}"></ul>
+    </section>
+
+    <!-- D10 5-Stage Horizontal Prerequisite Rail -->
+    <section class="v2-phase-rail-section" aria-labelledby="phase-heading">
+      <div class="v2-phase-rail-section__head">
         <div>
-          <span class="v2-mini-heading" id="phase-language-label" data-i18n-phrase="{{ 'Lộ trình Backend Java' }}">{{ 'Lộ trình Backend Java' | tr }}</span>
-          <h2 id="phase-heading" data-i18n-phrase="{{ '5 chặng học theo thứ tự tiên quyết' }}">{{ '5 chặng học theo thứ tự tiên quyết' | tr }}</h2>
-          <p id="phase-count-label" class="text-muted" style="margin: 2px 0 0;"></p>
+          <h2 id="phase-heading" class="v2-lp-section-title" data-i18n-phrase="{{ 'Chọn chặng học (5 chặng · thứ tự tiên quyết)' }}">{{ 'Chọn chặng học (5 chặng · thứ tự tiên quyết)' | tr }}</h2>
+          <span class="sr-only" id="phase-language-label"></span>
+          <span class="sr-only" id="phase-count-label"></span>
         </div>
 
         <div class="v2-lesson-search-wrap">
-          <label class="v2-qb-search v2-lesson-search" for="lesson-search">
+          <label class="v2-lp-search" for="lesson-search">
             {{ icon('search', 16) }}
-            <input id="lesson-search" type="search" placeholder="{{ 'Tìm Java, Spring, transaction…' | tr }}" data-i18n-placeholder-phrase="{{ 'Tìm Java, Spring, transaction…' }}" aria-label="{{ 'Tìm Java, Spring, transaction…' | tr }}" data-i18n-aria-label-phrase="{{ 'Tìm Java, Spring, transaction…' }}">
+            <input id="lesson-search" type="search" placeholder="{{ 'Tìm Python, FastAPI, transaction…' | tr }}" data-i18n-placeholder-phrase="{{ 'Tìm Python, FastAPI, transaction…' }}" aria-label="{{ 'Tìm Python, FastAPI, transaction…' | tr }}" data-i18n-aria-label-phrase="{{ 'Tìm Python, FastAPI, transaction…' }}">
           </label>
-          <span id="phase-progress-label" class="badge badge--neutral"></span>
         </div>
       </div>
 
       <div id="phase-list" class="v2-stage-rail" role="tablist" aria-label="{{ 'Chọn chặng học' | tr }}"></div>
+    </section>
+
+    <!-- D10 Selected Stage Lesson Cards -->
+    <section class="card v2-selected-phase-card" aria-labelledby="selected-phase-heading">
+      <div class="v2-selected-phase-card__head">
+        <h3 id="selected-phase-heading" class="v2-lp-selected-title">
+          <span id="active-phase-title" data-i18n-phrase="{{ 'Chặng 1' }}">{{ 'Chặng 1' | tr }}</span>
+        </h3>
+        <span id="phase-progress-label" class="v2-lp-phase-progress"></span>
+      </div>
 
       <p id="lesson-filter-status" class="sr-only" role="status" aria-live="polite"></p>
-      <div id="lesson-list" class="v2-hairline-list v2-lesson-rows"></div>
+      <div id="lesson-list" class="v2-lesson-rows"></div>
     </section>
 
-    <!-- Generated Weekly Plan Summary -->
-    <section class="card v2-plan-card" aria-labelledby="plan-result-heading">
-      <div class="v2-section-head">
-        <div>
-          <span class="v2-mini-heading" data-i18n-phrase="{{ 'Quỹ thời gian của bạn' }}">{{ 'Quỹ thời gian của bạn' | tr }}</span>
-          <h2 id="plan-result-heading" data-i18n-phrase="{{ 'Kế hoạch học tập' }}">{{ 'Kế hoạch học tập' | tr }}</h2>
+    <!-- Generated Weekly Plan Summary (shown compactly when user generates/views plan) -->
+    <details class="card v2-plan-disclosure" id="plan-summary-disclosure">
+      <summary class="v2-plan-disclosure__summary">
+        <div class="v2-plan-disclosure__title-group">
+          <span class="v2-lp-section-sub" id="plan-result-heading" data-i18n-phrase="{{ 'Kế hoạch học tập theo tuần' }}">{{ 'Kế hoạch học tập theo tuần' | tr }}</span>
+          <span id="plan-config-tag" class="badge badge--neutral" data-i18n-phrase="{{ 'Chưa thiết lập' }}">{{ 'Chưa thiết lập' | tr }}</span>
         </div>
-        <button id="download-plan" class="btn btn--secondary btn--sm" type="button" hidden>
-          {{ icon('download', 15) }}
-          <span data-i18n-phrase="{{ 'Tải kế hoạch' }}">{{ 'Tải kế hoạch' | tr }}</span>
-        </button>
+        <span class="v2-plan-disclosure__chevron" aria-hidden="true">{{ icon('chevron-down', 16) }}</span>
+      </summary>
+      <div class="v2-plan-disclosure__body">
+        <div class="v2-section-head">
+          <p id="plan-status" class="text-secondary" role="status" aria-live="polite" style="margin: 0;" data-i18n-phrase="{{ 'Thiết lập mục tiêu và xác nhận quỹ thời gian để tạo kế hoạch của riêng bạn.' }}">
+            {{ 'Thiết lập mục tiêu và xác nhận quỹ thời gian để tạo kế hoạch của riêng bạn.' | tr }}
+          </p>
+          <button id="download-plan" class="btn btn--secondary btn--sm" type="button" hidden>
+            {{ icon('download', 15) }}
+            <span data-i18n-phrase="{{ 'Tải kế hoạch' }}">{{ 'Tải kế hoạch' | tr }}</span>
+          </button>
+        </div>
+        <div id="plan-result"></div>
       </div>
-      <p id="plan-status" class="text-secondary" role="status" aria-live="polite" data-i18n-phrase="{{ 'Thiết lập mục tiêu và xác nhận quỹ thời gian để tạo kế hoạch của riêng bạn.' }}">
-        {{ 'Thiết lập mục tiêu và xác nhận quỹ thời gian để tạo kế hoạch của riêng bạn.' | tr }}
-      </p>
-      <div id="plan-result"></div>
-    </section>
+    </details>
 
     <!-- Verified Reference Courses -->
-    <section class="card v2-courses-card" aria-labelledby="course-heading">
-      <div class="v2-section-head">
-        <div>
-          <h2 id="course-heading" data-i18n-phrase="{{ 'Học từ những nguồn đáng tin cậy' }}">{{ 'Học từ những nguồn đáng tin cậy' | tr }}</h2>
-          <p class="text-secondary" style="margin: 2px 0 0;" data-i18n-phrase="{{ 'Tài liệu miễn phí là phần chính. Chương trình trả phí được ghi rõ để tham khảo.' }}">{{ 'Tài liệu miễn phí là phần chính. Chương trình trả phí được ghi rõ để tham khảo.' | tr }}</p>
+    <details class="card v2-plan-disclosure">
+      <summary class="v2-plan-disclosure__summary">
+        <div class="v2-plan-disclosure__title-group">
+          <span class="v2-lp-section-sub" id="course-heading" data-i18n-phrase="{{ 'Học từ những nguồn đáng tin cậy' }}">{{ 'Học từ những nguồn đáng tin cậy' | tr }}</span>
+          <span class="text-muted" id="catalog-count" style="font-size: 0.8125rem;"></span>
         </div>
+        <span class="v2-plan-disclosure__chevron" aria-hidden="true">{{ icon('chevron-down', 16) }}</span>
+      </summary>
+      <div class="v2-plan-disclosure__body">
+        <p class="text-secondary" style="margin: 0 0 8px;" data-i18n-phrase="{{ 'Tài liệu miễn phí là phần chính. Chương trình trả phí được ghi rõ để tham khảo.' }}">{{ 'Tài liệu miễn phí là phần chính. Chương trình trả phí được ghi rõ để tham khảo.' | tr }}</p>
+        <div id="course-list" class="v2-hairline-list"></div>
+        <p id="catalog-provenance" class="form-hint" style="margin: 8px 0 0;"></p>
       </div>
-      <div id="course-list" class="v2-hairline-list"></div>
-      <p id="catalog-provenance" class="form-hint" style="margin: 8px 0 0;"></p>
-    </section>
+    </details>
   </div>
 </div>
 
@@ -165,13 +162,25 @@
   <form id="learning-form" class="v2-dialog-form">
     <header class="app-dialog__header">
       <div>
-        <h2 id="plan-heading" data-i18n-phrase="{{ 'Thiết lập mục tiêu & lịch học' }}">{{ 'Thiết lập mục tiêu & lịch học' | tr }}</h2>
+        <h2 id="plan-heading" data-i18n-phrase="{{ 'Thiết lập mục tiêu & lịch' }}">{{ 'Thiết lập mục tiêu & lịch' | tr }}</h2>
         <p class="form-hint" style="margin: 2px 0 0;" data-i18n-phrase="{{ 'Sắp xếp bài học theo tiên quyết và quỹ giờ hàng tuần của bạn.' }}">{{ 'Sắp xếp bài học theo tiên quyết và quỹ giờ hàng tuần của bạn.' | tr }}</p>
       </div>
       <button class="icon-button btn btn--ghost btn--sm" id="close-learning-settings" type="button" aria-label="{{ 'Đóng cấu hình' | tr }}" data-i18n-aria-label-phrase="{{ 'Đóng cấu hình' }}">{{ icon('close', 18) }}</button>
     </header>
 
     <div class="app-dialog__body stack">
+      <div class="v2-lp-dialog-profile-bar">
+        <div class="v2-chip-row">
+          <span class="badge badge--neutral" id="baseline-status-pill" data-i18n-phrase="{{ 'Chưa có dữ liệu phiên' }}">{{ 'Chưa có dữ liệu phiên' | tr }}</span>
+          <span class="badge badge--neutral" id="roadmap-role-label">Backend Developer</span>
+          <img id="roadmap-language-logo" src="/static/img/python-mark.svg" alt="" width="20" height="20" hidden>
+        </div>
+        <a class="btn btn--ghost btn--sm" id="baseline-start-btn" href="/setup?mode=diagnostic">
+          <span id="baseline-start-label" data-i18n-phrase="{{ 'Kiểm tra đầu vào' }}">{{ 'Kiểm tra đầu vào' | tr }}</span>
+        </a>
+        <button id="baseline-plan-btn" type="button" hidden><span id="baseline-plan-label"></span></button>
+      </div>
+
       <section class="stack" aria-labelledby="settings-sec-1">
         <h3 id="settings-sec-1" style="margin: 0; font-size: 0.9375rem;">1. <span data-i18n-phrase="{{ 'Mục tiêu & Ưu tiên' }}">{{ 'Mục tiêu & Ưu tiên' | tr }}</span></h3>
         <div class="v2-chip-row" role="group" aria-label="{{ 'Mục tiêu lộ trình' | tr }}">
@@ -320,12 +329,12 @@
   </div>
   <footer class="app-dialog__footer">
     <button type="button" class="btn btn--secondary" id="today-open-settings" data-i18n-phrase="{{ 'Thiết lập lộ trình' }}">{{ 'Thiết lập lộ trình' | tr }}</button>
-    <button type="button" class="btn btn--primary" id="today-close-btn" data-i18n-phrase="{{ 'Đóng' }}">{{ 'Đóng' | tr }}</button>
+    <button type="button" class="btn btn--secondary" id="today-close-btn" data-i18n-phrase="{{ 'Đóng' }}">{{ 'Đóng' | tr }}</button>
   </footer>
 </dialog>
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="/static/js/learning_celebration.js?v=20261204-v2" defer></script>
-<script src="/static/js/learning_path.js?v=20261204-v2" defer></script>
+<script src="/static/js/learning_celebration.js?v={{ asset_v | default('20261204-v3') }}" defer></script>
+<script src="/static/js/learning_path.js?v={{ asset_v | default('20261204-v3') }}" defer></script>
 {% endblock %}

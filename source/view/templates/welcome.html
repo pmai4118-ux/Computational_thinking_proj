@@ -3,16 +3,18 @@
 {% set public_shell = true %}
 {% set active_lang = lang | default(current_lang()) %}
 {% block title %}{{ 'Trang chủ — interviewUS' | tr }}{% endblock %}
+{% block body_class %}home-page{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/homepage.css?v=20261204-v3">{% endblock %}
 
 {% block public_header %}
 <header class="v2-public-header">
   <div class="v2-public-header__inner">
     <div class="v2-public-header__left">
-      <a class="v2-brand-link" href="/" aria-label="{{ t('brand.home_aria') }}" data-i18n-aria-label="brand.home_aria">
-        {{ brand_symbol('site-brand__mark', 32) }}
-        <span class="v2-brand-copy">
-          <span class="v2-brand-title">interview<span class="v2-brand-accent">US</span></span>
-          <span class="v2-brand-subtitle" data-i18n-phrase="{{ 'Sổ tay phỏng vấn' }}">{{ 'Sổ tay phỏng vấn' | tr }}</span>
+      <a class="v2-home-brand" href="/" aria-label="{{ t('brand.home_aria') }}" data-i18n-aria-label="brand.home_aria">
+        {{ brand_symbol('v2-home-brand__mark', 30) }}
+        <span class="v2-home-brand__copy">
+          <span class="v2-home-brand__name">interviewUS</span>
+          <span class="v2-home-brand__sub" data-i18n-phrase="Sổ tay phỏng vấn">{{ 'Sổ tay phỏng vấn' | tr }}</span>
         </span>
       </a>
       {% if demo_mode_label %}
@@ -21,26 +23,29 @@
     </div>
 
     {% if account_authenticated %}
-      <nav class="v2-public-auth-nav" aria-label="{{ 'Điều hướng nhanh' | tr }}" data-i18n-aria-label-phrase="{{ 'Điều hướng nhanh' }}" id="app-navigation">
-        <a href="/dashboard" data-i18n-phrase="{{ 'Hôm nay · Tổng quan' }}">{{ 'Hôm nay · Tổng quan' | tr }}</a>
-        <a href="/interview" data-i18n-phrase="{{ 'Phỏng vấn thử' }}">{{ 'Phỏng vấn thử' | tr }}</a>
+      <nav class="v2-public-nav" aria-label="{{ 'Điều hướng nhanh' | tr }}" data-i18n-aria-label-phrase="Điều hướng nhanh" id="app-navigation">
+        <a href="/dashboard" data-i18n-phrase="Hôm nay · Tổng quan">{{ 'Hôm nay · Tổng quan' | tr }}</a>
+        <a href="/interview" data-i18n-phrase="Phỏng vấn thử">{{ 'Phỏng vấn thử' | tr }}</a>
         <a href="/question-bank" data-i18n="nav.question_bank">{{ t('nav.question_bank') }}</a>
         <a href="/learning-path" data-i18n="nav.learning_path">{{ t('nav.learning_path') }}</a>
       </nav>
+    {% else %}
+      <nav class="v2-public-nav" aria-label="{{ 'Điều hướng trang chủ' | tr }}" data-i18n-aria-label-phrase="Điều hướng trang chủ">
+        <a href="#how-it-works" data-i18n-phrase="Cách hoạt động">{{ 'Cách hoạt động' | tr }}</a>
+        <a href="/question-bank" data-i18n-phrase="Kho câu hỏi">{{ 'Kho câu hỏi' | tr }}</a>
+        <a href="#public-footer" data-i18n-phrase="Nguồn & Giấy phép">{{ 'Nguồn & Giấy phép' | tr }}</a>
+      </nav>
     {% endif %}
 
-    <div class="v2-public-header__right action-row">
+    <div class="v2-public-header__actions">
       <div class="v2-lang-toggle v2-lang-toggle--compact" role="group" aria-label="{{ t('header.lang_aria') }}" data-i18n-aria-label="header.lang_aria">
         <button type="button" class="v2-lang-btn{% if active_lang == 'vi' %} is-active{% endif %}" data-lang-mode="vi" aria-pressed="{{ 'true' if active_lang == 'vi' else 'false' }}">VI</button>
         <button type="button" class="v2-lang-btn{% if active_lang == 'en' %} is-active{% endif %}" data-lang-mode="en" aria-pressed="{{ 'true' if active_lang == 'en' else 'false' }}">EN</button>
       </div>
       {% if account_authenticated %}
-        <a class="btn btn--primary btn--sm" href="/dashboard">
-          <span data-i18n-phrase="{{ 'Vào Sổ tay hôm nay' }}">{{ 'Vào Sổ tay hôm nay' | tr }}</span>
-          {{ icon('arrow-right', 16) }}
-        </a>
+        <a class="btn btn--secondary v2-home-header-btn" href="/dashboard" data-i18n-phrase="Vào Sổ tay hôm nay">{{ 'Vào Sổ tay hôm nay' | tr }}</a>
       {% else %}
-        <a class="btn btn--secondary btn--sm" href="/auth/login?next=%2Fsetup" data-i18n="header.login">{{ t('header.login') }}</a>
+        <a class="btn btn--secondary v2-home-header-btn" href="/auth/login?next=%2Fsetup" data-i18n="header.login">{{ t('header.login') }}</a>
       {% endif %}
     </div>
   </div>
@@ -49,124 +54,120 @@
 
 {% block content %}
 <div class="v2-home" aria-labelledby="welcome-heading" data-locale-in-place>
-  <!-- Section 1: Asymmetric Editorial Hero + Evidence Lens Specimen (D00) -->
+  <!-- Section 1: D00 Asymmetric Editorial Hero + Evidence Lens Specimen -->
   <section class="v2-home-hero">
     <div class="v2-home-hero__copy">
-      <span class="v2-mini-heading" data-i18n-phrase="{{ 'Dành cho sinh viên CNTT & Backend Intern / Fresher' }}">{{ 'Dành cho sinh viên CNTT & Backend Intern / Fresher' | tr }}</span>
-      <h1 id="welcome-heading" class="v2-home-hero__title">
-        <span data-i18n-phrase="{{ 'Trình bày lập luận kỹ thuật.' }}">{{ 'Trình bày lập luận kỹ thuật.' | tr }}</span><br>
-        <span data-i18n-phrase="{{ 'Đối chiếu bằng chứng ngay trên bài làm.' }}">{{ 'Đối chiếu bằng chứng ngay trên bài làm.' | tr }}</span>
-      </h1>
-      <p class="v2-home-hero__lead" data-i18n-phrase="{{ 'Luyện phỏng vấn tự luận Java & Python Backend với tiêu chí Rubric đã kiểm duyệt. Mỗi nhận xét đều chỉ rõ đoạn trích nguyên văn của bạn — tách biệt rạch ròi giữa điểm thiếu thật sự và tiêu chí chưa đủ bằng chứng.' }}">
-        {{ 'Luyện phỏng vấn tự luận Java & Python Backend với tiêu chí Rubric đã kiểm duyệt. Mỗi nhận xét đều chỉ rõ đoạn trích nguyên văn của bạn — tách biệt rạch ròi giữa điểm thiếu thật sự và tiêu chí chưa đủ bằng chứng.' | tr }}
-      </p>
+      <span class="v2-home-eyebrow-chip" data-i18n-phrase="Luyện tự luận phỏng vấn Backend · Tiếng Việt">{{ 'Luyện tự luận phỏng vấn Backend · Tiếng Việt' | tr }}</span>
 
-      <div class="action-row v2-home-hero__actions">
+      <h1 id="welcome-heading" class="v2-home-hero__title" data-i18n-phrase="Luyện trả lời kỹ thuật có căn cứ từ chính bài làm của bạn.">{{ 'Luyện trả lời kỹ thuật có căn cứ từ chính bài làm của bạn.' | tr }}</h1>
+
+      <p class="v2-home-hero__lead" data-i18n-phrase="Trả lời tình huống Backend bằng tiếng Việt. Mỗi tiêu chí rubric được đối chiếu với đúng câu chữ bạn viết, nên bạn biết vì sao mình được điểm và cần bổ sung gì.">{{ 'Trả lời tình huống Backend bằng tiếng Việt. Mỗi tiêu chí rubric được đối chiếu với đúng câu chữ bạn viết, nên bạn biết vì sao mình được điểm và cần bổ sung gì.' | tr }}</p>
+
+      <div class="v2-home-hero__actions">
         {% if account_authenticated %}
-          <a class="btn btn--primary" href="/setup">
-            <span data-i18n-phrase="{{ 'Bắt đầu luyện tập' }}">{{ 'Bắt đầu luyện tập' | tr }}</span>
-            {{ icon('arrow-right', 18) }}
+          <a class="btn btn--primary v2-home-cta-primary" href="/setup">
+            {{ icon('arrow-right', 16) }}
+            <span data-i18n-phrase="Bắt đầu luyện tập">{{ 'Bắt đầu luyện tập' | tr }}</span>
           </a>
-          <a class="btn btn--secondary" href="/question-bank" data-i18n-phrase="{{ 'Xem kho câu hỏi' }}">{{ 'Xem kho câu hỏi' | tr }}</a>
+          <a class="btn btn--secondary v2-home-cta-secondary" href="/question-bank" data-i18n-phrase="Xem kho câu hỏi">{{ 'Xem kho câu hỏi' | tr }}</a>
         {% else %}
-          <a class="btn btn--primary" href="/auth/login?next=%2Fsetup">
-            <span data-i18n-phrase="{{ 'Bắt đầu luyện tập' }}">{{ 'Bắt đầu luyện tập' | tr }}</span>
-            {{ icon('arrow-right', 18) }}
+          <a class="btn btn--primary v2-home-cta-primary" href="/auth/login?next=%2Fsetup">
+            {{ icon('arrow-right', 16) }}
+            <span data-i18n-phrase="Bắt đầu luyện tập">{{ 'Bắt đầu luyện tập' | tr }}</span>
           </a>
-          <a class="btn btn--secondary" href="/question-bank" data-i18n-phrase="{{ 'Xem Kho câu hỏi miễn phí' }}">{{ 'Xem Kho câu hỏi miễn phí' | tr }}</a>
+          <a class="btn btn--secondary v2-home-cta-secondary" href="/auth/login?next=%2Fdashboard" data-i18n="header.login">{{ t('header.login') }}</a>
         {% endif %}
       </div>
+
+      <p class="v2-home-hero__trust" data-i18n-phrase="Miễn phí · Chỉ cần email để lưu bài · Câu hỏi từ nguồn mở đã kiểm duyệt.">{{ 'Miễn phí · Chỉ cần email để lưu bài · Câu hỏi từ nguồn mở đã kiểm duyệt.' | tr }}</p>
     </div>
 
-    <!-- Editorial Product Specimen Card -->
-    <figure class="v2-specimen-figure">
-      <div class="card v2-specimen-card" aria-label="{{ 'Ví dụ đối chiếu bằng chứng nguyên văn' | tr }}" data-i18n-aria-label-phrase="{{ 'Ví dụ đối chiếu bằng chứng nguyên văn' }}">
-        <div class="v2-specimen-card__head">
-          <span class="v2-type-chip v2-type-chip--case" data-i18n-phrase="{{ 'Tình huống kỹ thuật · PostgreSQL' }}">{{ 'Tình huống kỹ thuật · PostgreSQL' | tr }}</span>
-          <span class="badge badge--met">{{ icon('check-circle', 13) }} <span data-i18n-phrase="{{ 'Đã đối chiếu Rubric' }}">{{ 'Đã đối chiếu Rubric' | tr }}</span></span>
+    <figure class="v2-home-specimen-figure">
+      <div class="v2-home-specimen-card" aria-label="{{ 'Ví dụ đối chiếu bằng chứng nguyên văn' | tr }}" data-i18n-aria-label-phrase="Ví dụ đối chiếu bằng chứng nguyên văn">
+        <div class="v2-home-specimen-card__top">
+          <span class="v2-type-chip v2-type-chip--case" data-i18n-phrase="Tình huống kỹ thuật · Tranh chấp tồn kho">{{ 'Tình huống kỹ thuật · Tranh chấp tồn kho' | tr }}</span>
         </div>
 
-        <div class="v2-specimen-card__excerpt">
-          <p>
-            “<span data-i18n-phrase="{{ 'Hai request đọc cùng stock = 1 trước khi cập nhật. Em bọc thao tác kiểm tra và trừ kho trong một giao dịch dùng' }}">{{ 'Hai request đọc cùng stock = 1 trước khi cập nhật. Em bọc thao tác kiểm tra và trừ kho trong một giao dịch dùng' | tr }}</span>
-            <mark class="evidence-mark evidence-mark--active">SELECT ... FOR UPDATE / UPDATE ... WHERE stock &gt;= qty</mark>
-            <span data-i18n-phrase="{{ 'để đảm bảo tính nguyên tử…' }}">{{ 'để đảm bảo tính nguyên tử…' | tr }}</span>”
-          </p>
+        <div class="v2-home-specimen-card__excerpt">
+          <span class="v2-home-specimen-card__label" data-i18n-phrase="Trích bài làm mẫu">{{ 'Trích bài làm mẫu' | tr }}</span>
+          <blockquote class="v2-home-specimen-quote">
+            <p>
+              “<span data-i18n-phrase="Em gói thao tác trừ kho và tạo đơn vào chung một transaction với">{{ 'Em gói thao tác trừ kho và tạo đơn vào chung một transaction với' | tr }}</span>
+              <mark class="v2-home-marker">SELECT ... FOR UPDATE</mark>
+              <span data-i18n-phrase="trên dòng sản phẩm.">{{ 'trên dòng sản phẩm.' | tr }}</span>”
+            </p>
+          </blockquote>
         </div>
 
-        <div class="v2-specimen-card__checks">
-          <div class="v2-specimen-check">
-            <span data-i18n-phrase="{{ '1. Bảo toàn bất biến tồn kho không âm' }}">{{ '1. Bảo toàn bất biến tồn kho không âm' | tr }}</span>
-            <span class="badge badge--met">{{ icon('check-circle', 13) }} <span data-i18n-phrase="{{ 'Đạt · 2/2' }}">{{ 'Đạt · 2/2' | tr }}</span></span>
+        <div class="v2-home-specimen-crits">
+          <div class="v2-home-crit-box v2-home-crit-box--active">
+            <span class="v2-home-crit-chip v2-home-crit-chip--met">
+              {{ icon('check-circle', 14) }}
+              <span data-i18n-phrase="Đạt · 2/2">{{ 'Đạt · 2/2' | tr }}</span>
+            </span>
+            <strong class="v2-home-crit-box__title" data-i18n-phrase="Giữ bất biến tại dữ liệu chia sẻ">{{ 'Giữ bất biến tại dữ liệu chia sẻ' | tr }}</strong>
+            <span class="v2-home-crit-box__sub" data-i18n-phrase="Trích từ bài làm">{{ 'Trích từ bài làm' | tr }}</span>
           </div>
-          <div class="v2-specimen-check">
-            <span data-i18n-phrase="{{ '2. Nêu đánh đổi chờ khóa khi tải cao' }}">{{ '2. Nêu đánh đổi chờ khóa khi tải cao' | tr }}</span>
-            <span class="badge badge--partial">{{ icon('partial-circle', 13) }} <span data-i18n-phrase="{{ 'Cần bổ sung · 1/2' }}">{{ 'Cần bổ sung · 1/2' | tr }}</span></span>
-          </div>
-          <div class="v2-specimen-check">
-            <span data-i18n-phrase="{{ '3. Ca kiểm thử đồng thời hai luồng' }}">{{ '3. Ca kiểm thử đồng thời hai luồng' | tr }}</span>
-            <span class="badge badge--unresolved">{{ icon('help-circle', 13) }} <span data-i18n-phrase="{{ 'Chưa đủ bằng chứng ≠ 0' }}">{{ 'Chưa đủ bằng chứng ≠ 0' | tr }}</span></span>
+
+          <div class="v2-home-crit-box v2-home-crit-box--unresolved">
+            <span class="v2-home-crit-chip v2-home-crit-chip--unresolved" data-i18n-phrase="Chưa đủ bằng chứng">{{ 'Chưa đủ bằng chứng' | tr }}</span>
+            <strong class="v2-home-crit-box__title" data-i18n-phrase="Kiểm thử rollback khi tạo đơn lỗi">{{ 'Kiểm thử rollback khi tạo đơn lỗi' | tr }}</strong>
+            <span class="v2-home-crit-box__sub" data-i18n-phrase="Chưa tính điểm · cần thêm căn cứ">{{ 'Chưa tính điểm · cần thêm căn cứ' | tr }}</span>
           </div>
         </div>
       </div>
-      <figcaption class="v2-specimen-caption" data-i18n-phrase="{{ 'Ví dụ minh họa · Đối chiếu trích dẫn nguyên văn theo từng tiêu chí Rubric, không chấm cảm tính.' }}">
-        {{ 'Ví dụ minh họa · Đối chiếu trích dẫn nguyên văn theo từng tiêu chí Rubric, không chấm cảm tính.' | tr }}
-      </figcaption>
+      <figcaption class="v2-home-specimen-caption" data-i18n-phrase="Ví dụ minh họa · Câu tình huống Java Backend với bài làm mẫu, không phải dữ liệu người dùng thật">{{ 'Ví dụ minh họa · Câu tình huống Java Backend với bài làm mẫu, không phải dữ liệu người dùng thật' | tr }}</figcaption>
     </figure>
   </section>
 
-  <!-- Section 2: 3-Step Workflow -->
-  <section class="v2-home-steps" aria-labelledby="how-it-works-heading">
-    <h2 id="how-it-works-heading" class="v2-home-section-title" data-i18n-phrase="{{ 'Cách hoạt động trong 3 bước' }}">{{ 'Cách hoạt động trong 3 bước' | tr }}</h2>
-    <ol class="v2-steps-grid">
-      <li class="card v2-step-card">
-        <span class="v2-step-num">01</span>
-        <h3 data-i18n-phrase="{{ 'Trả lời tự luận không đếm ngược cứng' }}">{{ 'Trả lời tự luận không đếm ngược cứng' | tr }}</h3>
-        <p class="text-secondary" data-i18n-phrase="{{ 'Trình bày giả định, cơ chế xử lý và đoạn mã kiểm chứng trong không gian tập trung lưu nháp hai lớp.' }}">{{ 'Trình bày giả định, cơ chế xử lý và đoạn mã kiểm chứng trong không gian tập trung lưu nháp hai lớp.' | tr }}</p>
+  <!-- Section 2: 3-Step Session Workflow -->
+  <section id="how-it-works" class="v2-home-section" aria-labelledby="how-it-works-heading">
+    <h2 id="how-it-works-heading" class="v2-home-section__title" data-i18n-phrase="Cách hoạt động trong một phiên 4 câu">{{ 'Cách hoạt động trong một phiên 4 câu' | tr }}</h2>
+    <ol class="v2-home-steps-grid">
+      <li class="v2-home-step-card">
+        <span class="v2-home-step-card__num" data-i18n-phrase="Bước 01">{{ 'Bước 01' | tr }}</span>
+        <h3 data-i18n-phrase="Trả lời tự luận trong Focus Mode">{{ 'Trả lời tự luận trong Focus Mode' | tr }}</h3>
+        <p data-i18n-phrase="4 câu đại diện 4 nhóm: Kiến thức, Tình huống, Thuật toán và Phản biện code AI. Bài lưu an toàn từng câu.">{{ '4 câu đại diện 4 nhóm: Kiến thức, Tình huống, Thuật toán và Phản biện code AI. Bài lưu an toàn từng câu.' | tr }}</p>
       </li>
-      <li class="card v2-step-card">
-        <span class="v2-step-num">02</span>
-        <h3 data-i18n-phrase="{{ 'Xem bằng chứng vàng trên chính bài viết' }}">{{ 'Xem bằng chứng vàng trên chính bài viết' | tr }}</h3>
-        <p class="text-secondary" data-i18n-phrase="{{ 'Nhấp từng tiêu chí để xem đúng câu chữ đã nộp. Tiêu chí thiếu thông tin được giữ riêng, không tính 0 điểm.' }}">{{ 'Nhấp từng tiêu chí để xem đúng câu chữ đã nộp. Tiêu chí thiếu thông tin được giữ riêng, không tính 0 điểm.' | tr }}</p>
+      <li class="v2-home-step-card">
+        <span class="v2-home-step-card__num" data-i18n-phrase="Bước 02">{{ 'Bước 02' | tr }}</span>
+        <h3 data-i18n-phrase="Đối chiếu bút dạ trên Evidence Lens">{{ 'Đối chiếu bút dạ trên Evidence Lens' | tr }}</h3>
+        <p data-i18n-phrase="Mọi điểm tiêu chí dẫn thẳng tới câu chữ bạn viết. Chỗ còn thiếu căn cứ được đánh dấu riêng để bạn bổ sung.">{{ 'Mọi điểm tiêu chí dẫn thẳng tới câu chữ bạn viết. Chỗ còn thiếu căn cứ được đánh dấu riêng để bạn bổ sung.' | tr }}</p>
       </li>
-      <li class="card v2-step-card">
-        <span class="v2-step-num">03</span>
-        <h3 data-i18n-phrase="{{ 'Ôn đúng điểm thiếu & thử nhánh Replay' }}">{{ 'Ôn đúng điểm thiếu & thử nhánh Replay' | tr }}</h3>
-        <p class="text-secondary" data-i18n-phrase="{{ 'Nhận bài tập có nguồn mở xác minh hoặc mở cây quyết định để kiểm nghiệm phương án khác mà không đổi điểm gốc.' }}">{{ 'Nhận bài tập có nguồn mở xác minh hoặc mở cây quyết định để kiểm nghiệm phương án khác mà không đổi điểm gốc.' | tr }}</p>
+      <li class="v2-home-step-card">
+        <span class="v2-home-step-card__num" data-i18n-phrase="Bước 03">{{ 'Bước 03' | tr }}</span>
+        <h3 data-i18n-phrase="Ôn đúng điểm thiếu & rẽ nhánh Replay">{{ 'Ôn đúng điểm thiếu & rẽ nhánh Replay' | tr }}</h3>
+        <p data-i18n-phrase="Mở bài ôn tập có nguồn mở, thử rẽ nhánh quyết định ở câu Tình huống hoặc thêm vào lộ trình tuần.">{{ 'Mở bài ôn tập có nguồn mở, thử rẽ nhánh quyết định ở câu Tình huống hoặc thêm vào lộ trình tuần.' | tr }}</p>
       </li>
     </ol>
   </section>
 
-  <!-- Section 3: 4 Equal-Height Tool Cards -->
-  <section class="v2-home-tools" aria-labelledby="ecosystem-heading">
-    <h2 id="ecosystem-heading" class="v2-home-section-title" data-i18n-phrase="{{ 'Bộ công cụ chuẩn bị phỏng vấn Backend' }}">{{ 'Bộ công cụ chuẩn bị phỏng vấn Backend' | tr }}</h2>
-    <div class="v2-tools-grid">
-      <article class="card v2-tool-card">
-        <span class="v2-type-chip v2-type-chip--knowledge" data-i18n-phrase="{{ 'Trọng tâm' }}">{{ 'Trọng tâm' | tr }}</span>
-        <h3 data-i18n-phrase="{{ 'Phỏng vấn thử theo phiên' }}">{{ 'Phỏng vấn thử theo phiên' | tr }}</h3>
-        <p class="text-secondary" data-i18n-phrase="{{ 'Chọn Java hoặc Python Backend, chế độ mô phỏng thực tế hoặc có gợi ý tư duy 3 cấp độ.' }}">{{ 'Chọn Java hoặc Python Backend, chế độ mô phỏng thực tế hoặc có gợi ý tư duy 3 cấp độ.' | tr }}</p>
-        <a class="v2-tool-link" href="/interview"><span data-i18n-phrase="{{ 'Mở Phỏng vấn thử' }}">{{ 'Mở Phỏng vấn thử' | tr }}</span> {{ icon('arrow-right', 15) }}</a>
+  <!-- Section 3: 4 Equal-Height Toolkit Cards -->
+  <section class="v2-home-section" aria-labelledby="ecosystem-heading">
+    <h2 id="ecosystem-heading" class="v2-home-section__title" data-i18n-phrase="Bộ công cụ luyện tập kỹ thuật">{{ 'Bộ công cụ luyện tập kỹ thuật' | tr }}</h2>
+    <div class="v2-home-tools-grid">
+      <article class="v2-home-tool-card">
+        <span class="v2-home-tool-card__icon">{{ icon('interview', 22) }}</span>
+        <h3><a class="v2-home-tool-card__link" href="/interview" data-i18n-phrase="Phỏng vấn thử 4 câu">{{ 'Phỏng vấn thử 4 câu' | tr }}</a></h3>
+        <p data-i18n-phrase="Luồng chính: Java/Python Backend, chấm rubric có căn cứ trích dẫn.">{{ 'Luồng chính: Java/Python Backend, chấm rubric có căn cứ trích dẫn.' | tr }}</p>
       </article>
 
-      <article class="card v2-tool-card">
-        <span class="v2-type-chip v2-type-chip--algorithm" data-i18n-phrase="{{ 'Tra cứu & Luyện lẻ' }}">{{ 'Tra cứu & Luyện lẻ' | tr }}</span>
-        <h3 data-i18n-phrase="{{ 'Kho câu hỏi có nguồn mở' }}">{{ 'Kho câu hỏi có nguồn mở' | tr }}</h3>
-        <p class="text-secondary" data-i18n-phrase="{{ 'Lọc nhanh theo 4 dạng bài, xem trước ràng buộc và luyện nhanh 1 câu khi chỉ có 10 phút.' }}">{{ 'Lọc nhanh theo 4 dạng bài, xem trước ràng buộc và luyện nhanh 1 câu khi chỉ có 10 phút.' | tr }}</p>
-        <a class="v2-tool-link" href="/question-bank"><span data-i18n-phrase="{{ 'Xem kho câu hỏi' }}">{{ 'Xem kho câu hỏi' | tr }}</span> {{ icon('arrow-right', 15) }}</a>
+      <article class="v2-home-tool-card">
+        <span class="v2-home-tool-card__icon">{{ icon('book', 22) }}</span>
+        <h3><a class="v2-home-tool-card__link" href="/question-bank" data-i18n-phrase="Kho câu hỏi đã duyệt">{{ 'Kho câu hỏi đã duyệt' | tr }}</a></h3>
+        <p data-i18n-phrase="Tìm kiếm không dấu, lọc 4 dạng câu, đọc đề kèm nguồn & giấy phép.">{{ 'Tìm kiếm không dấu, lọc 4 dạng câu, đọc đề kèm nguồn & giấy phép.' | tr }}</p>
       </article>
 
-      <article class="card v2-tool-card">
-        <span class="v2-type-chip v2-type-chip--case" data-i18n-phrase="{{ 'Phòng thí nghiệm' }}">{{ 'Phòng thí nghiệm' | tr }}</span>
-        <h3 data-i18n-phrase="{{ 'Mô phỏng tình huống (Replay)' }}">{{ 'Mô phỏng tình huống (Replay)' | tr }}</h3>
-        <p class="text-secondary" data-i18n-phrase="{{ 'Rẽ nhánh quyết định từ chính bài tình huống đã nộp để quan sát tác động lên dữ liệu và vận hành.' }}">{{ 'Rẽ nhánh quyết định từ chính bài tình huống đã nộp để quan sát tác động lên dữ liệu và vận hành.' | tr }}</p>
-        <a class="v2-tool-link" href="/replays"><span data-i18n-phrase="{{ 'Mở Mô phỏng' }}">{{ 'Mở Mô phỏng' | tr }}</span> {{ icon('arrow-right', 15) }}</a>
+      <article class="v2-home-tool-card">
+        <span class="v2-home-tool-card__icon">{{ icon('replays', 22) }}</span>
+        <h3><a class="v2-home-tool-card__link" href="/replays" data-i18n-phrase="Mô phỏng tình huống (Replay)">{{ 'Mô phỏng tình huống (Replay)' | tr }}</a></h3>
+        <p data-i18n-phrase="Thử các phương án thiết kế trên cây quyết định để luyện lập luận.">{{ 'Thử các phương án thiết kế trên cây quyết định để luyện lập luận.' | tr }}</p>
       </article>
 
-      <article class="card v2-tool-card">
-        <span class="v2-type-chip v2-type-chip--critique" data-i18n-phrase="{{ 'Cá nhân hóa' }}">{{ 'Cá nhân hóa' | tr }}</span>
-        <h3 data-i18n-phrase="{{ 'Phân tích JD & Lộ trình 5 chặng' }}">{{ 'Phân tích JD & Lộ trình 5 chặng' | tr }}</h3>
-        <p class="text-secondary" data-i18n-phrase="{{ 'Dán tin tuyển dụng để lọc kỹ năng cần luyện thêm và xếp lịch học ước tính theo quỹ giờ tuần.' }}">{{ 'Dán tin tuyển dụng để lọc kỹ năng cần luyện thêm và xếp lịch học ước tính theo quỹ giờ tuần.' | tr }}</p>
-        <a class="v2-tool-link" href="/jd"><span data-i18n-phrase="{{ 'Phân tích JD' }}">{{ 'Phân tích JD' | tr }}</span> {{ icon('arrow-right', 15) }}</a>
+      <article class="v2-home-tool-card">
+        <span class="v2-home-tool-card__icon">{{ icon('route', 22) }}</span>
+        <h3><a class="v2-home-tool-card__link" href="/learning-path" data-i18n-phrase="Lộ trình & Phân tích JD">{{ 'Lộ trình & Phân tích JD' | tr }}</a></h3>
+        <p data-i18n-phrase="Đối chiếu kỹ năng JD với hồ sơ và lập kế hoạch ôn tập theo tuần.">{{ 'Đối chiếu kỹ năng JD với hồ sơ và lập kế hoạch ôn tập theo tuần.' | tr }}</p>
       </article>
     </div>
   </section>
@@ -174,13 +175,13 @@
 {% endblock %}
 
 {% block public_footer %}
-<footer class="v2-public-footer">
+<footer id="public-footer" class="v2-public-footer">
   <div class="v2-public-footer__inner">
     <div class="v2-public-footer__brand">
-      {{ brand_symbol('site-brand__mark', 24) }}
-      <span><strong>interviewUS</strong> · <span data-i18n-phrase="{{ 'Sổ tay luyện phỏng vấn kỹ thuật cho sinh viên & Fresher' }}">{{ 'Sổ tay luyện phỏng vấn kỹ thuật cho sinh viên & Fresher' | tr }}</span></span>
+      {{ brand_symbol('v2-home-brand__mark', 24) }}
+      <span><strong>interviewUS</strong> · <span data-i18n="footer.copyright">{{ t('footer.copyright') }}</span></span>
     </div>
-    <span class="text-muted" data-i18n-phrase="{{ 'Chưa đủ bằng chứng ≠ 0 điểm · Học liệu ghi rõ nguồn & giấy phép' }}">{{ 'Chưa đủ bằng chứng ≠ 0 điểm · Học liệu ghi rõ nguồn & giấy phép' | tr }}</span>
+    <p class="v2-public-footer__license" data-i18n-phrase="Ngân hàng câu hỏi và bài tập từ nguồn mở có giấy phép đã xác minh (MIT, CC BY-NC-SA, PostgreSQL).">{{ 'Ngân hàng câu hỏi và bài tập từ nguồn mở có giấy phép đã xác minh (MIT, CC BY-NC-SA, PostgreSQL).' | tr }}</p>
   </div>
 </footer>
 {% endblock %}

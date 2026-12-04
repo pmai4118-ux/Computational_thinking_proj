@@ -1,10 +1,13 @@
 """Public UI catalogs and exact public display phrase lookup; answers remain untouched."""
 from __future__ import annotations
 
+import base64
 from contextvars import ContextVar, Token
+import hashlib
 import json
 from pathlib import Path
 from string import Formatter
+import time
 from typing import Final
 from source.Control.localization_controller import content_catalog, translate
 
@@ -87,6 +90,31 @@ def ui_error(text: str) -> str:
     return t("errors.invalid_input")
 
 
+def _compute_asset_version() -> str:
+    """Compute a startup + content digest token (base32 a-z2-7) to bust stale browser caches."""
+    static_dir = Path(__file__).with_name("static")
+    digest = hashlib.sha256(str(time.time_ns()).encode("ascii"))
+    try:
+        for folder in ("css", "js", "fonts"):
+            folder_path = static_dir / folder
+            if folder_path.is_dir():
+                for asset in sorted(folder_path.glob("*.*")):
+                    stat = asset.stat()
+                    digest.update(f"{asset.name}:{stat.st_mtime_ns}:{stat.st_size};".encode("utf-8"))
+    except OSError:
+        pass
+    token = base64.b32encode(digest.digest()).decode("ascii").lower().rstrip("=")[:12]
+    return f"v3-{token}"
+
+
+asset_v: Final[str] = _compute_asset_version()
+
+
 def ui_catalogs() -> dict[str, object]:
     """Only public labels. Serialize with Jinja tojson, never raw script HTML."""
-    return {"catalogs": _TRANSLATIONS, "phrases": _PHRASE_KEYS, "content": content_catalog("public")}
+    return {
+        "catalogs": _TRANSLATIONS,
+        "phrases": _PHRASE_KEYS,
+        "content": content_catalog("public"),
+        "asset_v": asset_v,
+    }

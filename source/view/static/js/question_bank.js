@@ -1,4 +1,4 @@
-/* Question Bank — Notebook V2 Non-Modal 560px Right Drawer & Mobile Sheet (D08 / M05a / M05b / S4) */
+/* Question Bank — Figma V2 D08 Fixed Right 560px Drawer & M05b Full-Screen Mobile Sheet */
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -7,21 +7,24 @@
   const api = window.InterviewApi;
   let isEn = document.documentElement.lang === 'en';
   const canViewGuidance = grid.dataset.accountAuthenticated === 'true';
+  const page = $('qb-page');
   const workspace = $('qb-workspace');
   const cards = [...grid.querySelectorAll('.qb-card')];
   const chips = [...document.querySelectorAll('.qb-chip')];
+  const diffPills = [...document.querySelectorAll('[data-difficulty-pill]')];
   const rail = $('qb-filter-scroll');
   const input = $('qb-search-input');
   const languageSelect = $('qb-language');
   const clearSearchBtn = $('qb-search-clear');
   const difficulty = $('qb-difficulty');
   const drawer = $('qb-modal');
+  const drawerMeta = $('qb-drawer-meta');
+  const drawerTabsSlot = $('qb-drawer-tabs-slot');
   const backdrop = $('qb-drawer-backdrop');
   const content = $('qb-modal-details');
   const practiceButton = $('qb-modal-practice-btn');
   const prevBtn = $('qb-prev-btn');
   const nextBtn = $('qb-next-btn');
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   const MSG_EN = {
     labels: {
@@ -38,22 +41,17 @@
     },
     allQuestions: 'All questions',
     showingCount: (count, total) => `Showing ${count}/${total} questions`,
-    actionFailed: 'Could not complete the action. Please try again.',
     openingPractice: 'Opening practice…',
     practiceError: 'Could not open practice session.',
     practiceRetryHint: 'You can try again.',
     practiceLabel: 'Practice this',
     newTab: '(opens in new tab)',
     tabAria: 'Question details',
-    tabContent: 'Question',
+    tabContent: 'Content',
     tabInfo: 'Info & source',
     defaultCategory: 'Technical question',
-    difficultyPrefix: 'Difficulty: ',
-    sourceMissing: 'Verified',
-    sourceBtn: label => `Source: ${label}`,
-    idPrefix: 'ID:',
-    versionLabel: v => `Version ${v}`,
-    promptHeading: 'Prompt',
+    sourceMissing: 'Approved bank',
+    provenanceLine: (src, lic, ver) => `Source: ${src}${lic ? ` · License ${lic}` : ''} · Approved v${ver || 1}`,
     skillsAria: 'Skills',
     infoHeading: 'Question metadata',
     infoCode: 'Question ID',
@@ -70,21 +68,20 @@
     revisionLabel: 'Source revision',
     noLink: 'No link available',
     noSourceInfo: 'No source metadata available for this question.',
-    rubricTitle: 'Evaluation rubric',
-    criteriaCount: n => `${n} criteria`,
+    rubricTitle: n => `Scoring criteria (${n})`,
+    rubricSub: 'Expand to review the rubric before practicing',
     expectedEvidence: 'Expected evidence',
-    scoringLevels: 'Scoring levels',
     scoreUnit: s => `${s} pts: `,
     noCriteria: 'No rubric criteria published for this question yet.',
-    hintsTitle: 'Reference hints',
-    hintsCount: n => `${n} levels`,
-    noHintsTag: 'No hints yet',
+    hintsTitle: 'Thinking hints',
+    hintsSub: n => n ? `Includes ${n} open-ended prompts without revealing sample answers` : 'Guidance prompts without sample answers',
     noHintsBody: 'State your assumptions, constraints, and verification plan.',
-    loginNotice: 'Sign in to view the rubric, 3-level hints, and start practicing this question.',
+    loginNotice: 'Sign in to view the rubric, thinking hints, and start practicing this question.',
     loginCta: 'Sign in to continue',
     loading: 'Loading question details…',
     loadError: 'Could not load the question. Please retry; your filters are preserved.',
     retry: 'Retry loading',
+    modalFallbackTitle: 'Question details',
   };
   const MSG_VI = {
     labels: {
@@ -101,7 +98,6 @@
     },
     allQuestions: 'Tất cả câu hỏi',
     showingCount: (count, total) => `Hiển thị ${count}/${total} câu hỏi`,
-    actionFailed: 'Chưa thực hiện được thao tác. Hãy thử lại.',
     openingPractice: 'Đang mở bài luyện…',
     practiceError: 'Chưa mở được bài luyện.',
     practiceRetryHint: 'Bạn có thể thử lại.',
@@ -111,12 +107,8 @@
     tabContent: 'Nội dung',
     tabInfo: 'Thông tin & nguồn',
     defaultCategory: 'Câu hỏi kỹ thuật',
-    difficultyPrefix: 'Độ khó: ',
-    sourceMissing: 'Đã xác minh',
-    sourceBtn: label => `Nguồn: ${label}`,
-    idPrefix: 'ID:',
-    versionLabel: v => `Phiên bản ${v}`,
-    promptHeading: 'Đề bài',
+    sourceMissing: 'Ngân hàng đã duyệt',
+    provenanceLine: (src, lic, ver) => `Nguồn: ${src}${lic ? ` · Giấy phép ${lic}` : ''} · Bản duyệt v${ver || 1}`,
     skillsAria: 'Kỹ năng',
     infoHeading: 'Thông tin câu hỏi',
     infoCode: 'Mã tham chiếu',
@@ -133,21 +125,20 @@
     revisionLabel: 'Phiên bản nguồn',
     noLink: 'Chưa có liên kết',
     noSourceInfo: 'Chưa có thông tin nguồn cho câu hỏi này.',
-    rubricTitle: 'Tiêu chí đánh giá · Rubric',
-    criteriaCount: n => `${n} tiêu chí`,
+    rubricTitle: n => `Tiêu chí chấm (${n})`,
+    rubricSub: 'Mở để xem khung chấm điểm trước khi luyện',
     expectedEvidence: 'Bằng chứng cần thể hiện',
-    scoringLevels: 'Các mức đánh giá',
     scoreUnit: s => `${s} điểm: `,
     noCriteria: 'Chưa có tiêu chí được công bố cho câu này.',
-    hintsTitle: 'Gợi ý tham khảo',
-    hintsCount: n => `${n} cấp độ`,
-    noHintsTag: 'Chưa có gợi ý riêng',
+    hintsTitle: 'Gợi ý tư duy',
+    hintsSub: n => n ? `Gồm ${n} câu hỏi gợi mở, không lộ đáp án mẫu` : 'Câu hỏi gợi mở tư duy, không lộ đáp án mẫu',
     noHintsBody: 'Hãy nêu rõ giả định, ràng buộc và cách kiểm chứng phương án.',
-    loginNotice: 'Đăng nhập để xem tiêu chí Rubric, gợi ý 3 cấp độ và bắt đầu luyện câu hỏi này.',
+    loginNotice: 'Đăng nhập để xem tiêu chí Rubric, gợi ý tư duy và bắt đầu luyện câu hỏi này.',
     loginCta: 'Đăng nhập để tiếp tục',
     loading: 'Đang tải chi tiết câu hỏi…',
     loadError: 'Chưa tải được câu hỏi. Hãy thử lại; các bộ lọc vẫn được giữ.',
     retry: 'Thử tải lại',
+    modalFallbackTitle: 'Chi tiết câu hỏi',
   };
   let MSG = isEn ? MSG_EN : MSG_VI;
 
@@ -159,7 +150,24 @@
     return node;
   };
 
-  // Format only explicit Markdown spans; question text never becomes HTML.
+  function createChevronSvg() {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('width', '16');
+    svg.setAttribute('height', '16');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.75');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('class', 'qb-disclosure__caret');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'm9 18 6-6-6-6');
+    svg.append(path);
+    return svg;
+  }
+
   function formatPrompt(node, value) {
     if (window.InterviewMarkdown) {
       return window.InterviewMarkdown.formatInline(node, value);
@@ -183,6 +191,7 @@
   let category = 'all', selectedQuestion = null, returnFocus = null, drawerOpen = false;
   let requestController = null, requestVersion = 0, practicePending = false;
 
+  const cardById = new Map(cards.map(c => [c.dataset.id, c]));
   const searchable = new Map(cards.map(card => [
     card,
     normalize(`${card.querySelector('.qb-card__question')?.textContent || ''} ${card.querySelector('.qb-card__skills')?.textContent || ''} ${card.dataset.id} ${card.dataset.company || ''} ${MSG_VI.labels[card.dataset.category] || ''} ${MSG_EN.labels[card.dataset.category] || ''}`),
@@ -207,6 +216,15 @@
     updatePrevNextState();
   }
 
+  function syncDifficultyPills() {
+    const val = difficulty ? difficulty.value : 'all';
+    diffPills.forEach(pill => {
+      const active = pill.dataset.difficultyPill === val;
+      pill.classList.toggle('is-active', active);
+      pill.setAttribute('aria-pressed', String(active));
+    });
+  }
+
   function updateClearSearch() {
     if (clearSearchBtn) clearSearchBtn.hidden = !input.value.trim();
   }
@@ -215,6 +233,7 @@
     const term = normalize(input.value.trim());
     const langVal = document.documentElement.lang;
     updateClearSearch();
+    syncDifficultyPills();
     let count = 0;
     cards.forEach(card => {
       const visible = (category === 'all' || card.dataset.category === category)
@@ -269,6 +288,13 @@
     });
   });
 
+  diffPills.forEach(pill => {
+    pill.addEventListener('click', () => {
+      difficulty.value = pill.dataset.difficultyPill || 'all';
+      filter();
+    });
+  });
+
   input.addEventListener('input', () => filter());
   if (clearSearchBtn) {
     clearSearchBtn.addEventListener('click', () => {
@@ -289,7 +315,6 @@
   });
   window.addEventListener('popstate', restoreFilters);
 
-  // Keyboard shortcuts: `/` to focus search, Escape to close drawer
   document.addEventListener('keydown', event => {
     const tag = document.activeElement?.tagName;
     const inEditable = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable;
@@ -309,6 +334,7 @@
     drawer.hidden = false;
     if (backdrop) backdrop.hidden = false;
     workspace?.classList.add('is-drawer-open');
+    page?.classList.add('is-drawer-open');
   }
 
   function closeDrawer() {
@@ -317,19 +343,22 @@
     drawer.hidden = true;
     if (backdrop) backdrop.hidden = true;
     workspace?.classList.remove('is-drawer-open');
+    page?.classList.remove('is-drawer-open');
     requestController?.abort();
     requestVersion++;
     selectedQuestion = null;
     syncSelectedCardHighlight();
     if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
   }
+
   async function practice(id, button) {
     if (!id || practicePending || !api || typeof api.practiceQuestion !== 'function') return;
     practicePending = true;
-    const original = button.textContent;
+    const labelNode = button.querySelector('span') || button;
+    const original = labelNode.textContent;
     button.disabled = true;
     button.setAttribute('aria-busy', 'true');
-    button.textContent = MSG.openingPractice;
+    labelNode.textContent = MSG.openingPractice;
     $('qb-page-error').hidden = true;
     try {
       const data = await api.practiceQuestion(id);
@@ -347,18 +376,23 @@
       }
       button.disabled = false;
       button.removeAttribute('aria-busy');
-      button.textContent = original;
+      labelNode.textContent = original;
       practicePending = false;
     }
   }
 
-  function disclosure(title, count, id) {
-    const details = element('details', 'ui-disclosure');
+  function disclosure(title, subtext, id) {
+    const details = element('details', 'qb-disclosure');
     details.id = id;
     details.open = false; // Closed by default per Figma D08
     const summary = element('summary');
-    summary.append(element('span', '', title), element('span', 'ui-disclosure__count', count));
-    const body = element('div', 'ui-disclosure__body');
+    const copy = element('div', 'qb-disclosure__copy');
+    copy.append(
+      element('span', 'qb-disclosure__title', title),
+      element('span', 'qb-disclosure__sub', subtext)
+    );
+    summary.append(copy, createChevronSvg());
+    const body = element('div', 'qb-disclosure__body');
     details.append(summary, body);
     return { details, body };
   }
@@ -373,7 +407,7 @@
     return ul;
   }
 
-  function webLink(value, label, className = '') {
+  function webLink(value, label, className = 'v2-inline-link') {
     try {
       const url = new URL(value);
       if (!['https:', 'http:'].includes(url.protocol)) return null;
@@ -425,32 +459,51 @@
       });
     });
     select(0);
-    content.append(tabs, ...panels);
+    if (drawerTabsSlot) {
+      drawerTabsSlot.replaceChildren(tabs);
+    } else {
+      content.append(tabs);
+    }
+    content.append(...panels);
     return { main: panels[0], info: panels[1], showInfo: () => select(1, true) };
+  }
+
+  function renderDrawerHeaderMeta(q, displayTitle) {
+    if (!drawerMeta) return;
+    drawerMeta.replaceChildren();
+    const srTitle = element('h2', 'sr-only', displayTitle || MSG.modalFallbackTitle);
+    srTitle.id = 'qb-modal-title';
+    const typeChip = element('span', 'v2-type-chip', MSG.labels[q.category] || MSG.defaultCategory);
+    typeChip.setAttribute('data-category', q.category || '');
+    drawerMeta.append(srTitle, typeChip);
+    if (q.difficulty) {
+      drawerMeta.append(element('span', 'badge badge--neutral', MSG.difficultyLabels[q.difficulty] || q.difficulty));
+    }
   }
 
   function renderQuestion(q) {
     content.replaceChildren();
     drawer.dataset.category = q.category;
-    const tabs = detailTabs();
-    const sheet = element('section', 'qb-question-sheet stack');
-    sheet.setAttribute('aria-labelledby', 'qb-question-sheet-title');
-    const heading = element('div', 'v2-chip-row');
-    const typeChip = element('span', 'v2-type-chip', MSG.labels[q.category] || MSG.defaultCategory);
-    typeChip.setAttribute('data-category', q.category || '');
-    heading.append(typeChip);
-    if (q.difficulty) heading.append(element('span', 'badge badge--neutral', `${MSG.difficultyPrefix}${MSG.difficultyLabels[q.difficulty] || q.difficulty}`));
-    const sourceLabel = q.source?.author?.split(',')[0] || q.source?.id || MSG.sourceMissing;
-    const sourceButton = element('button', 'btn btn--ghost btn--sm', MSG.sourceBtn(sourceLabel));
-    sourceButton.type = 'button';
-    sourceButton.addEventListener('click', tabs.showInfo);
-    heading.append(sourceButton);
 
-    const title = element('h3', 'v2-mini-heading', MSG.promptHeading);
-    title.id = 'qb-question-sheet-title';
+    const matchedCard = cardById.get(q.id);
+    const cardHeadingText = matchedCard?.querySelector('.qb-card__title')?.textContent?.trim() || '';
+    const displayTitle = q.title || cardHeadingText || (q.prompt ? String(q.prompt).slice(0, 90) : MSG.modalFallbackTitle);
+
+    renderDrawerHeaderMeta(q, displayTitle);
+    const tabs = detailTabs();
+
+    const sheet = element('section', 'qb-question-sheet stack');
+    const h2 = element('h3', 'qb-drawer-h2');
+    formatPrompt(h2, displayTitle);
+
+    const sourceLabel = q.source?.author?.split(',')[0] || q.source?.id || MSG.sourceMissing;
+    const licLabel = q.source?.license_identifier || '';
+    const provenance = element('p', 'qb-drawer-provenance', MSG.provenanceLine(sourceLabel, licLabel, q.version));
+
     const prompt = element('p', 'qb-question-prompt');
     formatPrompt(prompt, q.prompt);
-    sheet.append(heading, title, prompt);
+    sheet.append(h2, provenance, prompt);
+
     if (q.language && q.language !== document.documentElement.lang) {
       sheet.append(element('p', 'form-hint', window.__I18N__?.t('content.display_adaptation') || 'Display translation of the original question; scoring criteria remain unchanged.'));
     }
@@ -487,11 +540,13 @@
       const row = element('div');
       const dd = element('dd');
       if (breakOnTokens && value) {
+        const codeEl = element('code', '');
         String(value).split(/([._])/).forEach(part => {
           if (!part) return;
-          dd.append(document.createTextNode(part));
-          if (part === '.' || part === '_') dd.append(document.createElement('wbr'));
+          codeEl.append(document.createTextNode(part));
+          if (part === '.' || part === '_') codeEl.append(document.createElement('wbr'));
         });
+        dd.append(codeEl);
       } else {
         dd.textContent = value || MSG.sourceMissing;
       }
@@ -524,7 +579,7 @@
 
     if (canViewGuidance) {
       const criteria = q.rubric?.criteria || [];
-      const rubric = disclosure(MSG.rubricTitle, MSG.criteriaCount(criteria.length), 'qb-rubric');
+      const rubric = disclosure(MSG.rubricTitle(criteria.length), MSG.rubricSub, 'qb-rubric');
       criteria.forEach(criterion => {
         const card = element('article', 'qb-criterion stack');
         card.append(element('h4', '', criterion.label), element('h5', 'v2-mini-heading', MSG.expectedEvidence), list(criterion.expected_evidence));
@@ -541,7 +596,7 @@
       tabs.main.append(rubric.details);
 
       const hints = q.hints || [];
-      const guidance = disclosure(MSG.hintsTitle, hints.length ? MSG.hintsCount(hints.length) : MSG.noHintsTag, 'qb-hints');
+      const guidance = disclosure(MSG.hintsTitle, MSG.hintsSub(hints.length), 'qb-hints');
       hints.forEach(hint => {
         const item = element('article', 'qb-hint');
         item.append(element('h4', '', hint.title), element('p', '', hint.content));
@@ -550,11 +605,8 @@
       if (!hints.length) guidance.body.append(element('p', 'text-muted', MSG.noHintsBody));
       tabs.main.append(guidance.details);
     } else {
-      const callout = element('div', 'stack');
+      const callout = element('div', 'v2-constraints-callout stack');
       callout.append(element('p', 'form-hint', MSG.loginNotice));
-      const login = element('a', 'btn btn--primary btn--sm', MSG.loginCta);
-      login.href = '/auth/login?next=%2Fquestion-bank';
-      callout.append(login);
       tabs.main.append(callout);
     }
     content.scrollTop = 0;
@@ -568,9 +620,11 @@
     syncSelectedCardHighlight();
     if (canViewGuidance && practiceButton.tagName === 'BUTTON') {
       practiceButton.disabled = true;
-      practiceButton.textContent = MSG.practiceLabel;
+      const labelNode = practiceButton.querySelector('span') || practiceButton;
+      labelNode.textContent = MSG.practiceLabel;
       practiceButton.removeAttribute('aria-busy');
     }
+    if (drawerTabsSlot) drawerTabsSlot.replaceChildren();
     content.setAttribute('aria-busy', 'true');
     const loading = element('p', 'qb-loading text-muted', MSG.loading);
     loading.setAttribute('role', 'status');
@@ -609,20 +663,34 @@
     if (!nextCard) return;
     loadQuestion(nextCard.dataset.id);
   }
-  document.querySelectorAll('.js-qb-detail').forEach(button => button.addEventListener('click', () => {
+
+  cards.forEach(card => {
+    card.addEventListener('click', event => {
+      if (event.target.closest('.js-qb-practice, a')) return;
+      const detailBtn = card.querySelector('.js-qb-detail');
+      returnFocus = detailBtn || card;
+      openDrawerShell();
+      loadQuestion(card.dataset.id);
+    });
+  });
+
+  document.querySelectorAll('.js-qb-detail').forEach(button => button.addEventListener('click', event => {
+    event.stopPropagation();
     returnFocus = button;
     openDrawerShell();
     loadQuestion(button.dataset.questionId);
     $('qb-modal-close')?.focus({ preventScroll: true });
   }));
-  document.querySelectorAll('.js-qb-practice').forEach(button => button.addEventListener('click', () => practice(button.dataset.questionId, button)));
+  document.querySelectorAll('.js-qb-practice').forEach(button => button.addEventListener('click', event => {
+    event.stopPropagation();
+    practice(button.dataset.questionId, button);
+  }));
   if (canViewGuidance && practiceButton.tagName === 'BUTTON') {
     practiceButton.addEventListener('click', () => practice(selectedQuestion, practiceButton));
   }
   prevBtn?.addEventListener('click', () => stepDrawerQuestion(-1));
   nextBtn?.addEventListener('click', () => stepDrawerQuestion(1));
   $('qb-modal-close')?.addEventListener('click', closeDrawer);
-  $('qb-modal-done')?.addEventListener('click', closeDrawer);
   backdrop?.addEventListener('click', closeDrawer);
 
   document.addEventListener?.('ui:locale-changed', () => {

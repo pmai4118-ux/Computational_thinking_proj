@@ -1,21 +1,352 @@
 {% extends "base.html" %}
 {% set nav_active = "notifications" %}
 {% block title %}{{ t('notif.page_title') }}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/notifications.css?v=20261204-v2">{% endblock %}
+{% block body_class %}notifications-body{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="/static/css/notifications.css?v=20261204-v2">
+<style>
+  /* D13 · Thông báo — Notebook V2 Scoped Layout */
+  body.notifications-body .v2-notifications-page {
+    width: 100%;
+    max-width: 1120px;
+    margin-inline: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    font-family: var(--font-sans);
+  }
+
+  body.notifications-body .v2-notif-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 20px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  body.notifications-body .v2-notif-header__copy {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  body.notifications-body .v2-notif-header h1 {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: 32px;
+    line-height: 40px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: var(--text-primary, #17181F);
+  }
+
+  body.notifications-body .v2-notif-header__sub {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 22px;
+    color: var(--text-secondary, #4A4D58);
+  }
+
+  body.notifications-body .v2-notif-mark-all-btn {
+    min-height: 40px;
+    padding: 9px 16px;
+    border-radius: 10px;
+    border: 1px solid var(--border-default, #E4DFD3);
+    background: var(--bg-surface, #FFFFFF);
+    color: var(--text-primary, #17181F);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 500;
+  }
+
+  body.notifications-body .v2-notif-controls-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 16px;
+  }
+
+  body.notifications-body .v2-notif-pills {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  body.notifications-body .v2-notif-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 30px;
+    padding: 5px 11px;
+    border-radius: 6px;
+    border: 1px solid var(--border-default, #E4DFD3);
+    background: var(--bg-surface, #FFFFFF);
+    color: var(--text-secondary, #4A4D58);
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    line-height: 18px;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  body.notifications-body .v2-notif-pill:hover {
+    border-color: var(--border-strong, #CFC8B8);
+    color: var(--text-primary, #17181F);
+  }
+
+  body.notifications-body .v2-notif-pill.is-active {
+    background: var(--primary-soft, #EEF1F8);
+    border-color: var(--primary-default, #213A8F);
+    color: var(--primary-default, #213A8F);
+  }
+
+  body.notifications-body .v2-notif-search-form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 1 320px;
+    min-width: min(100%, 220px);
+  }
+
+  body.notifications-body .v2-notif-search-box {
+    flex: 1 1 auto;
+    height: 38px;
+    padding: 0 10px 0 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border-default, #E4DFD3);
+    background: var(--bg-surface, #FFFFFF);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-muted, #6B6E78);
+  }
+
+  body.notifications-body .v2-notif-search-box:focus-within {
+    outline: 2px solid var(--primary-default, #213A8F);
+    outline-offset: 0;
+    border-color: var(--primary-default, #213A8F);
+  }
+
+  body.notifications-body .v2-notif-search-box input {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    color: var(--text-primary, #17181F);
+  }
+
+  body.notifications-body .v2-notif-filter-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: var(--bg-surface, #FFFFFF);
+    border: 1px solid var(--border-default, #E4DFD3);
+    font-size: 13px;
+    color: var(--text-secondary, #4A4D58);
+  }
+
+  body.notifications-body .v2-notif-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  body.notifications-body .v2-notif-group {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  body.notifications-body .v2-notif-day-heading {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 500;
+    color: var(--text-muted, #6B6E78);
+  }
+
+  body.notifications-body .v2-notif-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    padding: 16px 20px;
+    border-radius: 14px;
+    border: 1px solid var(--border-default, #E4DFD3);
+    background: var(--bg-canvas, #F7F5F0);
+  }
+
+  body.notifications-body .v2-notif-card.is-unread {
+    background: var(--bg-surface, #FFFFFF);
+    box-shadow: 0 1px 2px rgba(23, 24, 31, 0.06);
+  }
+
+  body.notifications-body .v2-notif-card__main {
+    flex: 1 1 26rem;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  body.notifications-body .v2-notif-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  body.notifications-body .v2-unread-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--primary-default, #213A8F);
+    flex-shrink: 0;
+  }
+
+  body.notifications-body .v2-notif-chip-unread {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: var(--primary-soft, #EEF1F8);
+    color: var(--primary-default, #213A8F);
+    font-size: 12.5px;
+    line-height: 18px;
+    font-weight: 500;
+  }
+
+  body.notifications-body .v2-notif-chip-cat {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: var(--bg-sunken, #EFECE4);
+    color: var(--text-secondary, #4A4D58);
+    font-size: 12.5px;
+    line-height: 18px;
+    font-weight: 500;
+  }
+
+  body.notifications-body .v2-notif-time {
+    font-size: 12.5px;
+    line-height: 18px;
+    font-weight: 500;
+    color: var(--text-muted, #6B6E78);
+  }
+
+  body.notifications-body .v2-notif-card__title {
+    margin: 2px 0 0;
+    font-family: var(--font-sans);
+    font-size: 17px;
+    line-height: 25px;
+    font-weight: 600;
+    color: var(--text-primary, #17181F);
+  }
+
+  body.notifications-body .v2-notif-card__desc {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 22px;
+    color: var(--text-secondary, #4A4D58);
+  }
+
+  body.notifications-body .v2-notif-card__actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
+  body.notifications-body .v2-notif-link-btn {
+    padding: 6px 2px;
+    border: 0;
+    background: transparent;
+    color: var(--primary-default, #213A8F);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  body.notifications-body .v2-notif-link-btn:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  body.notifications-body .v2-notif-mark-btn {
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-muted, #6B6E78);
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    line-height: 18px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  body.notifications-body .v2-notif-mark-btn:hover {
+    background: var(--bg-sunken, #EFECE4);
+    color: var(--text-primary, #17181F);
+  }
+
+  body.notifications-body .v2-notif-empty-card {
+    padding: 28px 24px;
+    border-radius: 14px;
+    background: var(--bg-surface, #FFFFFF);
+    border: 1px solid var(--border-default, #E4DFD3);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  @media (max-width: 720px) {
+    body.notifications-body .v2-notif-header h1 {
+      font-size: 26px;
+      line-height: 34px;
+    }
+    body.notifications-body .v2-notif-search-form {
+      flex: 1 1 100%;
+    }
+  }
+</style>
+{% endblock %}
 
 {% block content %}
 <div class="notifications-page v2-notifications-page" data-locale-reload>
-  <header class="app-page-header v2-notif-header">
-    <div class="app-page-header__copy">
-      {{ page_meta('notifications') }}
-      <div class="action-row">
-        <h1 style="margin: 0;" data-i18n="notif.heading">{{ t('notif.heading') }}</h1>
-        <span class="badge badge--neutral">{{ t('notif.total_one') if category_counts.total == 1 else t('notif.total_many', count=category_counts.total) }}</span>
-        {% if unread_count %}
-          <span class="badge badge--partial" data-i18n="notif.unread_count" data-i18n-params='{{ {"count": unread_count} | tojson }}'>{{ t('notif.unread_count', count=unread_count) }}</span>
-        {% endif %}
-      </div>
-      <p class="text-secondary" data-i18n-phrase="{{ 'Kết quả đối chiếu phiên phỏng vấn, cập nhật lộ trình và bảo mật tài khoản của bạn.' }}">{{ 'Kết quả đối chiếu phiên phỏng vấn, cập nhật lộ trình và bảo mật tài khoản của bạn.' | tr }}</p>
+  <header class="v2-notif-header">
+    <div class="v2-notif-header__copy">
+      <h1 data-i18n="notif.heading">{{ t('notif.heading') }}</h1>
+      <p class="v2-notif-header__sub" data-i18n-phrase="Cập nhật kết quả chấm nền và nhắc lịch lộ trình học của bạn.">{{ 'Cập nhật kết quả chấm nền và nhắc lịch lộ trình học của bạn.' | tr }}</p>
     </div>
 
     {% if unread_count %}
@@ -23,20 +354,35 @@
         <input type="hidden" name="category" value="{{ selected_category }}">
         <input type="hidden" name="state" value="{{ selected_state }}">
         <input type="hidden" name="q" value="{{ query }}">
-        <button class="btn btn--secondary btn--sm" type="submit">
-          {{ icon('check', 15) }}
+        <button class="btn btn--secondary v2-notif-mark-all-btn" type="submit">
+          {{ icon('check', 16) }}
           <span data-i18n="notif.mark_all">{{ t('notif.mark_all') }}</span>
-          <span>({{ unread_count }})</span>
         </button>
       </form>
     {% endif %}
   </header>
 
-  <section class="card v2-qb-filter-bar" aria-label="{{ t('notif.toolbar_aria') }}" data-i18n-aria-label="notif.toolbar_aria">
-    <form class="v2-notif-search-row" method="get" action="/notifications">
-      <label class="v2-qb-search" for="notification-search" style="flex: 1 1 260px;">
+  <section class="v2-notif-controls-row" aria-label="{{ t('notif.toolbar_aria') }}" data-i18n-aria-label="notif.toolbar_aria">
+    <nav class="v2-notif-pills" aria-label="{{ t('notif.filters_aria') }}" data-i18n-aria-label="notif.filters_aria">
+      <a class="v2-notif-pill{% if not selected_category and selected_state == 'all' %} is-active{% endif %}" href="/notifications{% if query %}?q={{ query | urlencode }}{% endif %}"{% if not selected_category and selected_state == 'all' %} aria-current="page"{% endif %}>
+        <span data-i18n="notif.filter_all">{{ t('notif.filter_all') }}</span>
+        <span>({{ category_counts.total }})</span>
+      </a>
+      <a class="v2-notif-pill{% if selected_state == 'unread' and not selected_category %} is-active{% endif %}" href="/notifications?state=unread{% if query %}&amp;q={{ query | urlencode }}{% endif %}"{% if selected_state == 'unread' and not selected_category %} aria-current="page"{% endif %}>
+        <span data-i18n="notif.filter_unread">{{ t('notif.filter_unread') }}</span>
+        <span>({{ category_counts.unread }})</span>
+      </a>
+      {% for category_key, category_label in category_labels.items() %}
+        <a class="v2-notif-pill{% if selected_category == category_key %} is-active{% endif %}" href="/notifications?category={{ category_key }}{% if selected_state == 'unread' %}&amp;state=unread{% endif %}{% if query %}&amp;q={{ query | urlencode }}{% endif %}"{% if selected_category == category_key %} aria-current="page"{% endif %}>
+          <span>{{ category_label }}</span>
+        </a>
+      {% endfor %}
+    </nav>
+
+    <form class="v2-notif-search-form" method="get" action="/notifications">
+      <label class="v2-notif-search-box" for="notification-search">
         <span class="sr-only" data-i18n="notif.search_label">{{ t('notif.search_label') }}</span>
-        {{ icon('search', 16) }}
+        {{ icon('search', 15) }}
         <input id="notification-search" name="q" type="search" value="{{ query }}" maxlength="100" placeholder="{{ t('notif.search_placeholder') }}" data-i18n-placeholder="notif.search_placeholder">
         {% if query %}
           <a class="notifications-search__clear" href="/notifications{% if selected_category %}?category={{ selected_category }}{% if selected_state == 'unread' %}&amp;state=unread{% endif %}{% elif selected_state == 'unread' %}?state=unread{% endif %}" aria-label="{{ t('notif.search_clear') }}" data-i18n-aria-label="notif.search_clear" title="{{ t('notif.search_clear') }}" data-i18n-title="notif.search_clear">×</a>
@@ -46,72 +392,73 @@
       <input type="hidden" name="state" value="{{ selected_state }}">
       <button class="btn btn--secondary btn--sm" type="submit" data-i18n="notif.search_submit">{{ t('notif.search_submit') }}</button>
     </form>
-
-    <nav class="v2-qb-type-chips" aria-label="{{ t('notif.filters_aria') }}" data-i18n-aria-label="notif.filters_aria">
-      <a class="qb-chip{% if not selected_category and selected_state == 'all' %} is-active{% endif %}" href="/notifications{% if query %}?q={{ query | urlencode }}{% endif %}"{% if not selected_category and selected_state == 'all' %} aria-current="page"{% endif %}><span data-i18n="notif.filter_all">{{ t('notif.filter_all') }}</span> <span class="qb-chip__count">{{ category_counts.total }}</span></a>
-      <a class="qb-chip{% if selected_state == 'unread' and not selected_category %} is-active{% endif %}" href="/notifications?state=unread{% if query %}&amp;q={{ query | urlencode }}{% endif %}"{% if selected_state == 'unread' and not selected_category %} aria-current="page"{% endif %}><span data-i18n="notif.filter_unread">{{ t('notif.filter_unread') }}</span> <span class="qb-chip__count">{{ category_counts.unread }}</span></a>
-      {% for category_key, category_label in category_labels.items() %}
-        <a class="qb-chip{% if selected_category == category_key %} is-active{% endif %}" href="/notifications?category={{ category_key }}{% if selected_state == 'unread' %}&amp;state=unread{% endif %}{% if query %}&amp;q={{ query | urlencode }}{% endif %}"{% if selected_category == category_key %} aria-current="page"{% endif %}>{{ category_label }} <span class="qb-chip__count">{{ category_counts.get(category_key, 0) }}</span></a>
-      {% endfor %}
-    </nav>
   </section>
 
-  <section class="card v2-notif-list-card" aria-label="{{ t('notif.list_aria') }}" data-i18n-aria-label="notif.list_aria" aria-live="polite">
+  <section aria-label="{{ t('notif.list_aria') }}" data-i18n-aria-label="notif.list_aria" aria-live="polite">
     {% if query or selected_category or selected_state == 'unread' %}
-      <div class="v2-notif-filter-summary">
-        <span><span data-i18n="notif.showing_filtered" data-i18n-params='{{ {"count": notifications | length} | tojson }}'>{{ t('notif.showing_filtered', count=notifications | length) }}</span>{% if query %} <span data-i18n="notif.showing_query" data-i18n-params='{{ {"query": query} | tojson }}'>{{ t('notif.showing_query', query=query) }}</span>{% endif %}</span>
-        <a href="/notifications" data-i18n="notif.clear_filters">{{ t('notif.clear_filters') }}</a>
+      <div class="v2-notif-filter-summary" style="margin-bottom: 16px;">
+        <span>
+          <span data-i18n="notif.showing_filtered" data-i18n-params='{{ {"count": notifications | length} | tojson }}'>{{ t('notif.showing_filtered', count=notifications | length) }}</span>{% if query %} <span data-i18n="notif.showing_query" data-i18n-params='{{ {"query": query} | tojson }}'>{{ t('notif.showing_query', query=query) }}</span>{% endif %}
+        </span>
+        <a class="v2-inline-link" href="/notifications" data-i18n="notif.clear_filters">{{ t('notif.clear_filters') }}</a>
       </div>
     {% endif %}
 
     {% if notifications %}
       {% set day = namespace(value='') %}
-      <div class="v2-hairline-list">
+      <div class="v2-notif-groups">
         {% for row in notifications %}
           {% if row.group_label != day.value %}
+            {% if not loop.first %}</div>{% endif %}
             {% set day.value = row.group_label %}
-            <h2 class="v2-notif-day-heading">{{ row.group_label }}</h2>
+            <div class="v2-notif-group">
+              <h2 class="v2-notif-day-heading">{{ row.group_label }}</h2>
           {% endif %}
           {% set notice = row.notification %}
-          <article class="v2-notif-row{% if notice.read_at is none %} is-unread{% endif %}" aria-labelledby="notification-title-{{ loop.index }}">
-            <div class="v2-notif-row__body">
-              <div class="v2-chip-row">
+          <article class="v2-notif-card{% if notice.read_at is none %} is-unread{% endif %}" aria-labelledby="notification-title-{{ loop.index }}">
+            <div class="v2-notif-card__main">
+              <div class="v2-notif-meta">
                 {% if notice.read_at is none %}
                   <span class="v2-unread-dot" aria-hidden="true"></span>
-                  <span class="badge badge--partial" data-i18n="notif.status_unread">{{ t('notif.status_unread') }}</span>
-                {% else %}
-                  <span class="badge badge--neutral" data-i18n="notif.status_read">{{ t('notif.status_read') }}</span>
+                  <span class="v2-notif-chip-unread" data-i18n="notif.status_unread">{{ t('notif.status_unread') }}</span>
                 {% endif %}
-                <span class="badge badge--neutral">{{ row.category_label }}</span>
-                <time class="text-muted" style="font-size: 0.75rem;" datetime="{{ row.local_created_at }}">{{ row.age_label }}</time>
+                <span class="v2-notif-chip-cat">{{ row.category_label }}</span>
+                <time class="v2-notif-time" datetime="{{ row.local_created_at }}">{{ row.age_label }}</time>
               </div>
-              <h3 id="notification-title-{{ loop.index }}" style="margin: 6px 0 4px; font-size: 0.9375rem;">{{ row.title | default(notice.title) }}</h3>
-              <p class="text-secondary" style="margin: 0; font-size: 0.875rem;">{{ row.message | default(notice.message) }}</p>
+              <h3 class="v2-notif-card__title" id="notification-title-{{ loop.index }}">{{ row.title | default(notice.title) }}</h3>
+              <p class="v2-notif-card__desc">{{ row.message | default(notice.message) }}</p>
             </div>
 
-            <div class="action-row">
+            <div class="v2-notif-card__actions">
               {% if notice.read_at is none %}
-                <form method="post" action="/notifications/{{ notice.notification_id }}/open">
-                  <button class="btn btn--secondary btn--sm" type="submit" data-i18n="notif.open_unread">{{ t('notif.open_unread') }}</button>
-                </form>
                 <form method="post" action="/notifications/{{ notice.notification_id }}/read">
                   <input type="hidden" name="category" value="{{ selected_category }}">
                   <input type="hidden" name="state" value="{{ selected_state }}">
                   <input type="hidden" name="q" value="{{ query }}">
-                  <button class="btn btn--ghost btn--sm" type="submit" data-i18n="notif.mark_read">{{ t('notif.mark_read') }}</button>
+                  <button class="v2-notif-mark-btn" type="submit" data-i18n="notif.mark_read">{{ t('notif.mark_read') }}</button>
+                </form>
+                <form method="post" action="/notifications/{{ notice.notification_id }}/open">
+                  <button class="v2-notif-link-btn" type="submit">
+                    <span data-i18n="notif.open_unread">{{ t('notif.open_unread') }}</span>
+                    {{ icon('arrow-right', 15) }}
+                  </button>
                 </form>
               {% else %}
-                <a class="btn btn--secondary btn--sm" href="{{ notice.target_url }}" data-i18n="notif.open_read">{{ t('notif.open_read') }}</a>
+                <a class="v2-notif-link-btn" href="{{ notice.target_url }}">
+                  <span data-i18n="notif.open_read">{{ t('notif.open_read') }}</span>
+                  {{ icon('arrow-right', 15) }}
+                </a>
               {% endif %}
             </div>
           </article>
+          {% if loop.last %}</div>{% endif %}
         {% endfor %}
       </div>
       {% if total_count > 100 %}
         <p class="form-hint" style="margin-top: 12px;" data-i18n="notif.limit_note" data-i18n-params='{{ {"total": total_count} | tojson }}'>{{ t('notif.limit_note', total=total_count) }}</p>
       {% endif %}
     {% elif total_count == 0 %}
-      <div class="v2-empty-state">
+      <div class="v2-notif-empty-card v2-empty-state">
         <h2 data-i18n="notif.empty_title">{{ t('notif.empty_title') }}</h2>
         <p class="text-secondary" data-i18n="notif.empty_desc">{{ t('notif.empty_desc') }}</p>
         <div class="action-row">
@@ -119,7 +466,7 @@
         </div>
       </div>
     {% else %}
-      <div class="v2-empty-state">
+      <div class="v2-notif-empty-card v2-empty-state">
         <h2 data-i18n="notif.empty_filtered_title">{{ t('notif.empty_filtered_title') }}</h2>
         <p class="text-secondary" data-i18n="notif.empty_filtered_desc">{{ t('notif.empty_filtered_desc') }}</p>
         <div class="action-row">

@@ -12,16 +12,19 @@
   const api = window.InterviewApi;
   function appendOriginalFeedback(parent, item) {
     if (!item?.translation_originals) return;
-    const disclosure = document.createElement('details');
-    disclosure.className = 'feedback-original';
-    const title = document.createElement('summary');
-    title.textContent = window.__I18N__?.t('content.original') || 'Xem nguyên bản';
+    const disclosure = document.createElement("details");
+    disclosure.className = "feedback-original";
+    const title = document.createElement("summary");
+    title.textContent = window.__I18N__?.t("content.original") || "Xem nguyên bản";
     disclosure.append(title);
     for (const text of Object.values(item.translation_originals)) {
-      const paragraph = document.createElement('p'); paragraph.textContent = text; disclosure.append(paragraph);
+      const paragraph = document.createElement("p");
+      paragraph.textContent = text;
+      disclosure.append(paragraph);
     }
     parent.append(disclosure);
   }
+
   const statusBox = document.querySelector("#review-status");
   const errorBox = document.querySelector("#review-error");
   const retryButton = document.querySelector("#retry-review-load");
@@ -30,6 +33,7 @@
   const content = document.querySelector("#review-content");
   const activity = window.InterviewActivity?.mount("review-activity", statusBox);
   const criteriaList = document.querySelector("#criteria-list");
+  const activeCriterionPanel = document.querySelector("#active-criterion-panel");
   const total = document.querySelector("#evaluation-total");
   const decidableMeta = document.querySelector("#evaluation-decidable-meta");
   const evaluationState = document.querySelector("#evaluation-state");
@@ -326,7 +330,6 @@
     } else {
       explanation.textContent = check.explanation;
     }
-    appendOriginalFeedback(detail, check);
     const assessmentCard = document.querySelector(".evidence-explanation-card");
     if (assessmentCard) assessmentCard.setAttribute("data-status", dispStatus);
     const checks = evaluation.criterion_checks || [];
@@ -352,16 +355,6 @@
     if (peekLabel) peekLabel.textContent = `Tiêu chí ${checkIndex + 1}/${checks.length}: ${check.criterion_label}`;
     if (peekStatus) peekStatus.textContent = `${statusLabel(dispStatus)} (${check.score === null || check.score === undefined ? localeText("Chưa xác định") : `${check.score}/${check.max_score}`})`;
 
-    const feedback = feedbackItems.find((item) => item.criterion_id === check.criterion_id);
-    if (feedback) {
-      if (feedback.message && feedback.message !== check.explanation) detail.append(feedbackSection(localeText("Nhận xét chi tiết"), feedback.message));
-      if (feedback.suggestion) {
-        detail.append(feedbackSection(localeText("Gợi ý cải thiện"), feedback.suggestion, "feedback-section--action"));
-      }
-    }
-    if (check.unresolved_reason) {
-      detail.append(element("p", "evidence-observation", fmt("display.unresolved", {text:check.unresolved_reason}, `Chưa đủ bằng chứng: ${check.unresolved_reason} (tiêu chí này không bị tính thành 0 điểm).`)));
-    }
     const quotes = [];
     for (const evidence of check.evidence || []) {
       if (evidence.quote !== null && evidence.quote !== undefined) {
@@ -369,8 +362,8 @@
           range.criterionId === check.criterion_id && range.start === evidence.start_offset
           && range.end === evidence.end_offset && range.quote === evidence.quote);
         const quote = element("blockquote", "evidence-quote");
-        quote.append(element("strong", "", validRange ? localeText("Trích dẫn nguyên văn") : localeText("Đoạn trích chưa khớp bài gốc")));
-        quote.append(element("p", "", evidence.quote));
+        quote.append(element("strong", "", validRange ? localeText("Trích từ bài làm của bạn") : localeText("Đoạn trích chưa khớp bài gốc")));
+        quote.append(element("p", "", `“${evidence.quote}”`));
         if (validRange) {
           const openQuote = element("button", "evidence-text-action", localeText("Xem đoạn này trong bài đã nộp"));
           openQuote.type = "button";
@@ -392,12 +385,25 @@
         detail.append(observation);
       }
     }
-    if (!quotes.length && !(check.evidence || []).some((item) => item.observation)) {
+    if (!quotes.length && !(check.evidence || []).some((item) => item.observation) && dispStatus !== "unresolved") {
       detail.append(element("p", "text-secondary", localeText("Chưa có đoạn trích hoặc quan sát gắn với tiêu chí này.")));
     }
 
+    appendOriginalFeedback(detail, check);
+
+    const feedback = feedbackItems.find((item) => item.criterion_id === check.criterion_id);
+    if (feedback) {
+      if (feedback.message && feedback.message !== check.explanation) detail.append(feedbackSection(localeText("Nhận xét chi tiết"), feedback.message));
+      if (feedback.suggestion) {
+        detail.append(feedbackSection(localeText("Gợi ý cải thiện"), feedback.suggestion, "feedback-section--action"));
+      }
+    }
+    if (check.unresolved_reason) {
+      detail.append(element("p", "evidence-observation", fmt("display.unresolved", {text:check.unresolved_reason}, `Chưa đủ bằng chứng: ${check.unresolved_reason} (tiêu chí này không bị tính thành 0 điểm).`)));
+    }
+
     if (dispStatus === "unmet" || dispStatus === "partial") {
-      const exLink = element("a", "btn btn--secondary btn--sm", localeText("Ôn điểm thiếu này"));
+      const exLink = element("a", "v2-criterion-gap-link", localeText("Ôn điểm thiếu này"));
       const skillParam = check.skill_id ? `?skill_id=${encodeURIComponent(check.skill_id)}` : "";
       exLink.href = `/sessions/${encodeURIComponent(sessionId)}/exercises${skillParam}`;
       detail.append(exLink);
@@ -498,17 +504,23 @@
       btn.setAttribute("aria-pressed", isActive ? "true" : "false");
     }
 
+    let activeCardNode = null;
     if (typeof criteriaList.querySelectorAll === "function") {
       const cards = criteriaList.querySelectorAll(".criterion-card");
       for (const card of cards) {
         const btn = typeof card.querySelectorAll === "function"
           ? card.querySelectorAll(".criterion-button")[0]
           : null;
-        const isActive = btn && btn.getAttribute("data-criterion-id") === criterionId;
+        const isActive = Boolean(btn && btn.getAttribute("data-criterion-id") === criterionId);
         if (card.classList) {
-          card.classList.toggle("criterion-card--selected", Boolean(isActive));
+          card.classList.toggle("criterion-card--selected", isActive);
         }
+        if (isActive) activeCardNode = card;
       }
+    }
+
+    if (sideBySideLens && activeCardNode && activeCriterionPanel && typeof activeCardNode.append === "function") {
+      activeCardNode.append(activeCriterionPanel);
     }
 
     for (const button of findingButtons) {
@@ -572,27 +584,32 @@
     const checks = data.criterion_checks || [];
     const decidableCount = checks.filter((c) => !(c.score === null || c.score === undefined || c.status === "insufficient_evidence")).length;
     const hasUnresolved = checks.some((check) => check.status === "insufficient_evidence" || check.score === null || check.score === undefined);
+    const isEn = (window.__I18N__?.getLocale?.() ?? document.documentElement?.lang) === "en";
 
     if (data.total_score === null || data.total_score === undefined) {
       total.setAttribute("data-score-state", "unresolved");
       total.textContent = data.status === "completed" && hasUnresolved
-        ? localeText("Chưa tính tổng điểm (còn tiêu chí chưa đủ bằng chứng)")
+        ? localeText("Chưa tính tổng điểm")
         : localeText("Chưa có điểm vì đánh giá chưa hoàn tất");
       if (decidableMeta) {
-        decidableMeta.textContent = checks.length
-          ? `${decidableCount}/${checks.length}`
+        decidableMeta.textContent = data.status === "completed" && hasUnresolved
+          ? localeText("Còn tiêu chí chưa đủ bằng chứng (không tính 0 điểm)")
           : localeText("Chưa hoàn tất đánh giá");
       }
     } else {
       total.setAttribute("data-score-state", "scored");
       total.textContent = `${data.total_score} / ${data.maximum_score}`;
       if (decidableMeta) {
-        decidableMeta.textContent = `Đã chấm ${checks.length}/${checks.length} tiêu chí`;
+        decidableMeta.textContent = isEn
+          ? `Scored ${checks.length}/${checks.length} criteria`
+          : `Đã chấm ${checks.length}/${checks.length} tiêu chí`;
       }
     }
 
     if (data.status === "completed" && hasUnresolved) {
-      evaluationState.textContent = `? ${localeText("Chưa đủ bằng chứng")}`;
+      evaluationState.textContent = checks.length
+        ? (isEn ? `Scored ${decidableCount}/${checks.length} criteria` : `Đã chấm ${decidableCount}/${checks.length} tiêu chí`)
+        : `? ${localeText("Chưa đủ bằng chứng")}`;
       evaluationState.className = "badge badge--unresolved";
     } else if (data.status === "completed") {
       evaluationState.textContent = `✓ ${localeText("Đã đánh giá")}`;
@@ -623,17 +640,17 @@
     }
 
     if (tabCriteriaCount) tabCriteriaCount.textContent = fmt("display.criteria", {n:checks.length}, `${checks.length} tiêu chí`);
-    if (criteriaCountPill) criteriaCountPill.textContent = fmt("display.criteria", {n:checks.length}, `${checks.length} tiêu chí`);
+    if (criteriaCountPill) criteriaCountPill.textContent = `(${checks.length})`;
     if (tabQuotesCount) tabQuotesCount.textContent = fmt("display.quotes", {n:parsedHighlights.uniqueQuoteCount}, `${parsedHighlights.uniqueQuoteCount} đoạn trích`);
     if (detailMetBadge) detailMetBadge.textContent = fmt("display.met_quotes", {n:uniqueByStatus.met.size}, `Đạt: ${uniqueByStatus.met.size} trích dẫn`);
-    if (detailUnmetBadge) detailUnmetBadge.textContent = fmt("display.unmet_quotes", {n:uniqueByStatus.unmet.size}, `Cần bổ sung / chưa đạt: ${uniqueByStatus.unmet.size} trích dẫn`);
+    if (detailUnmetBadge) detailUnmetBadge.textContent = fmt("display.unmet_quotes", {n:uniqueByStatus.unmet.size}, `Cần cải thiện: ${uniqueByStatus.unmet.size} trích dẫn`);
     const mixedCount = splitIntoAtomicSegments(Array.from(data.answer_text || "").length, parsedHighlights.validRanges)
       .filter((segment) => segmentVisualStatus(segment.entries) === "mixed").length;
     if (detailUnresolvedBadge) {
       detailUnresolvedBadge.hidden = uniqueByStatus.other.size === 0 && mixedCount === 0;
       detailUnresolvedBadge.textContent = [
         uniqueByStatus.other.size ? fmt("display.unresolved_quotes", {n:uniqueByStatus.other.size}, `Chưa đủ bằng chứng: ${uniqueByStatus.other.size}`) : "",
-        mixedCount ? fmt('display.overlap', {n:mixedCount}, `Đoạn chồng lấn: ${mixedCount}`) : "",
+        mixedCount ? fmt("display.overlap", {n:mixedCount}, `Đoạn chồng lấn: ${mixedCount}`) : "",
       ].filter(Boolean).join(" · ");
     }
     if (detailAnswerMeta) {
@@ -696,6 +713,9 @@
       questionCode.hidden = !data.question_code;
     }
     feedbackItems = response.feedback_items || [];
+    if (sideBySideLens && activeCriterionPanel && tabPanelOverview && typeof tabPanelOverview.append === "function") {
+      tabPanelOverview.append(activeCriterionPanel);
+    }
     criteriaList.replaceChildren();
     answerSource.textContent = data.answer_text;
     highlightedAnswerText = null;
@@ -743,27 +763,50 @@
       || checks.find(check => ["unmet", "partial"].includes(resolveDisplayStatus(check)))
       || checks[0];
 
-    checks.forEach((check, idx) => {
+    checks.forEach((check) => {
       const dispStatus = resolveDisplayStatus(check);
-      const card = element("article", "criterion-card");
+      const isUnresolved = dispStatus === "unresolved";
+      const card = element("article", `criterion-card criterion-card--${dispStatus}`);
       const button = element("button", "criterion-button");
       button.type = "button";
       button.setAttribute("aria-pressed", "false");
       button.setAttribute("data-criterion-id", check.criterion_id);
-      const title = element("span", "criterion-button__title", `${idx + 1}. ${check.criterion_label}`);
-      const status = element(
+
+      const topRow = element("span", "criterion-button__top");
+      const scoreCompact = check.score === null || check.score === undefined
+        ? ""
+        : ` · ${check.score}/${check.max_score}`;
+      const statusBadge = element(
         "span",
         `badge ${badgeClassForStatus(dispStatus)}`,
-        `${statusPrefixSymbol(dispStatus)}${statusLabel(dispStatus)}`
+        `${statusPrefixSymbol(dispStatus)}${statusLabel(dispStatus)}${scoreCompact}`
       );
-      button.append(title, status);
-      const score = check.score === null || check.score === undefined
-        ? localeText("Chưa xác định")
-        : fmt("display.score", {score:check.score,max:check.max_score}, `${check.score}/${check.max_score} điểm`);
-      const metaRow = element("div", "criterion-card__meta");
-      metaRow.append(element("span", "form-hint", score));
-      metaRow.append(element("span", "form-hint", localeText("Xem căn cứ")));
-      card.append(button, metaRow);
+      topRow.append(statusBadge);
+
+      if (isUnresolved) {
+        topRow.append(element("span", "v2-unresolved-score-note", localeText("Chưa tính điểm")));
+      } else {
+        const chevron = element("span", "criterion-button__chevron", "›");
+        chevron.setAttribute("aria-hidden", "true");
+        topRow.append(chevron);
+      }
+
+      const title = element("span", "criterion-button__title");
+      if (window.InterviewMarkdown?.formatInline) {
+        window.InterviewMarkdown.formatInline(title, check.criterion_label || "");
+      } else {
+        title.textContent = check.criterion_label || "";
+      }
+      button.append(topRow, title);
+      card.append(button);
+
+      if (isUnresolved && (check.unresolved_reason || check.explanation)) {
+        card.append(element("p", "criterion-card__unresolved-preview", check.unresolved_reason || check.explanation));
+      } else {
+        const metaRow = element("div", "criterion-card__meta");
+        metaRow.append(element("span", "criterion-card__cta", localeText("Xem căn cứ trên bài làm")));
+        card.append(metaRow);
+      }
 
       button.addEventListener("click", () => {
         selectCriterionById(check.criterion_id, { scrollToHighlight: true });
@@ -801,23 +844,31 @@
       const info = await api.getAnswerReplay(sessionId, answerId, answerRevision);
       if (!info.available || !info.eligible_now) {
         replaySection.hidden = true;
+        if (replayForm) replayForm.hidden = true;
         return;
       }
       replaySection.hidden = false;
       if (replaySummary) {
         const title = info.question_title || ui("phrase.7aa50fe269f1", "Tình huống kỹ thuật");
-        replaySummary.textContent = fmt('display.replay_intro', {title}, `${title}: mở mô phỏng rẽ nhánh từ bài làm gốc để đối chiếu an toàn dữ liệu và vận hành (không thay đổi điểm phiên thi).`);
+        replaySummary.textContent = fmt("display.replay_intro", {title}, `${title}: mở mô phỏng rẽ nhánh từ bài làm gốc để đối chiếu an toàn dữ liệu và vận hành (không thay đổi điểm phiên thi).`);
       }
       if (replayForm) {
         replayForm.action = `/sessions/${encodeURIComponent(sessionId)}/answers/${encodeURIComponent(answerId)}/replay/start?revision=${encodeURIComponent(String(answerRevision))}`;
+        replayForm.hidden = false;
       }
       if (replayButton) {
-        replayButton.textContent = info.existing_run_id
+        const nextText = info.existing_run_id
           ? localeText("Tiếp tục khám phá cây Decision Replay")
-          : ui("phrase.71d915e80305", "Mở Decision Replay từ bài làm này");
+          : localeText("Mở Mô phỏng từ bài này");
+        const labelSpan = typeof replayButton.querySelector === "function"
+          ? replayButton.querySelector("[data-replay-btn-label]")
+          : null;
+        if (labelSpan) labelSpan.textContent = nextText;
+        else replayButton.textContent = nextText;
       }
     } catch (_error) {
       replaySection.hidden = true;
+      if (replayForm) replayForm.hidden = true;
     }
   }
 
@@ -837,7 +888,7 @@
     const renderPlan = (plan) => {
       probeSection.hidden = false;
       if (probePolicy) {
-        probePolicy.textContent = fmt('display.probe_policy', {policy:plan.policy_summary, used:plan.answer_probes_used,limit:plan.answer_probe_limit,sessionUsed:plan.session_probes_used,sessionLimit:plan.session_probe_limit}, plan.policy_summary);
+        probePolicy.textContent = fmt("display.probe_policy", {policy:plan.policy_summary, used:plan.answer_probes_used,limit:plan.answer_probe_limit,sessionUsed:plan.session_probes_used,sessionLimit:plan.session_probe_limit}, plan.policy_summary);
       }
       if (probeVariantNote) probeVariantNote.textContent = plan.alternate_variant_note || "";
       if (probeError) probeError.hidden = true;
@@ -1104,7 +1155,7 @@
   if (window.location?.search) {
     selectedCriterionId = new URLSearchParams(window.location.search).get("criterion");
   }
-  document.addEventListener?.('ui:locale-changed', () => {
+  document.addEventListener?.("ui:locale-changed", () => {
     loadEvaluation();
   });
   loadEvaluation();

@@ -41,8 +41,21 @@
   const status = document.querySelector("#workspace-status");
   const error = document.querySelector("#workspace-error");
   const label = document.querySelector("#draft-label") || document.querySelector("[data-draft-label]");
+  const saveToast = document.querySelector("#server-save-toast");
   const counter = document.querySelector("#answer-counter");
   const activity = window.InterviewActivity?.mount("workspace-activity", status);
+  let toastTimer = null;
+
+  function showServerSaveToast() {
+    if (!saveToast || !saveToast.dataset || saveToast.dataset.toastReady !== "true") return;
+    saveToast.hidden = false;
+    if (typeof window.clearTimeout === "function") window.clearTimeout(toastTimer);
+    if (typeof window.setTimeout === "function") {
+      toastTimer = window.setTimeout(() => {
+        saveToast.hidden = true;
+      }, 4000);
+    }
+  }
 
   const key = `submission:${sessionId}:${questionId}`;
   const draftKey = `draft:${sessionId}:${questionId}`;
@@ -263,7 +276,10 @@
       if (label) label.textContent = localeText("Đang lưu bản nháp…");
       await api.saveDraft(sessionId, { question_id: questionId, question_version: questionVersion, text });
       savedText = text;
-      if (composeAnswerText() === text) draftDirty = false;
+      if (composeAnswerText() === text) {
+        draftDirty = false;
+        showServerSaveToast();
+      }
       if (label) label.textContent = composeAnswerText() === text ? ui("phrase.511c02e0d083", "Đã lưu bản nháp") : localeText("Đang lưu bản nháp…");
     });
     return saveChain;

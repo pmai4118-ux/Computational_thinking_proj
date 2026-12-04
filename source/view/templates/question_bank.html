@@ -31,18 +31,17 @@
   'review.c05.sql_query_parameterization.en.v1': 'Truy vấn SQL với tham số an toàn'
 } %}
 {% block title %}{{ t('qb.page_title') }}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/question_bank.css?v=20261204-v2">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/question_bank.css?v={{ asset_v | default('20261204-v3') }}">{% endblock %}
 
 {% block content %}
-<section class="qb-container v2-qb-page" aria-labelledby="qb-heading">
-  <header class="app-page-header v2-qb-header">
-    <div class="app-page-header__copy">
-      {{ page_meta('question_bank') }}
-      <h1 id="qb-heading" data-i18n="qb.heading">{{ t('qb.heading') }}</h1>
-      <p class="reading-measure" data-i18n="qb.subtitle">{{ t('qb.subtitle') }}</p>
-    </div>
-    <div class="v2-qb-header__meta">
-      <span class="badge badge--neutral" data-i18n="qb.summary_count" data-i18n-params='{{ {"count": questions_data.total} | tojson }}'>{{ t('qb.summary_count', count=questions_data.total) }}</span>
+<section class="qb-container v2-qb-page" id="qb-page" aria-labelledby="qb-heading">
+  <header class="v2-qb-header">
+    <div class="v2-qb-header__copy">
+      <div class="v2-qb-title-row">
+        <h1 id="qb-heading" data-i18n="qb.heading">{{ t('qb.heading') }}</h1>
+        <span class="v2-qb-approved-count" id="qb-approved-pill" data-i18n="qb.summary_count" data-i18n-params='{{ {"count": questions_data.total} | tojson }}'>{{ t('qb.summary_count', count=questions_data.total) }}</span>
+      </div>
+      <p class="v2-qb-subtitle" data-i18n="qb.subtitle">{{ t('qb.subtitle') }}</p>
     </div>
   </header>
 
@@ -51,59 +50,65 @@
       <div>
         <strong data-i18n="qb.access_note">{{ t('qb.access_note') }}</strong>
       </div>
-      <a class="btn btn--primary btn--sm" href="/auth/login?next=%2Fquestion-bank" data-i18n="qb.access_login">{{ t('qb.access_login') }}</a>
+      <a class="btn btn--secondary btn--sm" href="/auth/login?next=%2Fquestion-bank" data-i18n="qb.access_login">{{ t('qb.access_login') }}</a>
     </div>
   {% endif %}
 
-  <!-- Filter & Search Bar (D08 / M05a: All 5 Type Chips Wrapping Cleanly, Zero Truncation) -->
-  <section class="card v2-qb-filter-bar" aria-label="{{ t('qb.categories_aria') }}" data-i18n-aria-label="qb.categories_aria">
-    <div class="v2-qb-toolbar">
-      <label class="v2-qb-search" for="qb-search-input">
-        <span class="sr-only" data-i18n="qb.search_label">{{ t('qb.search_label') }}</span>
-        {{ icon('search', 18) }}
-        <input type="search" id="qb-search-input" name="q" placeholder="{{ t('qb.search_placeholder') }}" data-i18n-placeholder="qb.search_placeholder" autocomplete="off">
-        <button type="button" id="qb-search-clear" class="btn btn--ghost btn--sm" aria-label="{{ t('qb.search_clear') }}" data-i18n-aria-label="qb.search_clear" title="{{ t('qb.search_clear') }}" data-i18n-title="qb.search_clear" hidden>×</button>
-        <kbd class="v2-keycap" aria-hidden="true">/</kbd>
-      </label>
-
-      <div class="v2-qb-selects">
-        <label for="qb-difficulty">
-          <span class="sr-only" data-i18n="qb.diff_label">{{ t('qb.diff_label') }}</span>
-          <select id="qb-difficulty" class="form-select">
-            <option value="all" data-i18n="qb.diff.all">{{ t('qb.diff.all') }}</option>
-            <option value="foundational" data-i18n="qb.diff.foundational">{{ t('qb.diff.foundational') }}</option>
-            <option value="applied" data-i18n="qb.diff.applied">{{ t('qb.diff.applied') }}</option>
-            <option value="intermediate" data-i18n="qb.diff.intermediate">{{ t('qb.diff.intermediate') }}</option>
-            <option value="advanced" data-i18n="qb.diff.advanced">{{ t('qb.diff.advanced') }}</option>
-          </select>
-        </label>
-      </div>
-    </div>
+  <!-- D08 Filter Controls: Clean Search Box + Horizontal Category Segments + Difficulty Pills -->
+  <section class="v2-qb-controls" aria-label="{{ t('qb.categories_aria') }}" data-i18n-aria-label="qb.categories_aria">
+    <label class="v2-qb-search" for="qb-search-input">
+      <span class="sr-only" data-i18n="qb.search_label">{{ t('qb.search_label') }}</span>
+      {{ icon('search', 18) }}
+      <input type="search" id="qb-search-input" name="q" placeholder="{{ t('qb.search_placeholder') }}" data-i18n-placeholder="qb.search_placeholder" autocomplete="off">
+      <button type="button" id="qb-search-clear" class="v2-qb-search__clear" aria-label="{{ t('qb.search_clear') }}" data-i18n-aria-label="qb.search_clear" title="{{ t('qb.search_clear') }}" data-i18n-title="qb.search_clear" hidden>×</button>
+      <kbd class="v2-keycap" aria-hidden="true">/</kbd>
+    </label>
 
     <div class="qb-filter-scroll" id="qb-filter-scroll">
-      <div class="qb-filter-chips v2-qb-type-chips" role="group" aria-label="{{ t('qb.categories_aria') }}" data-i18n-aria-label="qb.categories_aria">
+      <div class="qb-filter-chips v2-qb-type-segments" role="group" aria-label="{{ t('qb.categories_aria') }}" data-i18n-aria-label="qb.categories_aria">
         <button type="button" class="qb-chip is-active" data-category="all" aria-pressed="true">
           <span data-i18n="qb.cat_all">{{ t('qb.cat_all') }}</span>
-          <span class="qb-chip__count">{{ questions_data.total }}</span>
+          <span class="qb-chip__count">({{ questions_data.total }})</span>
         </button>
         {% for category, label in category_labels.items() %}
           <button type="button" class="qb-chip" data-category="{{ category }}" aria-pressed="false">
             <span>{{ label }}</span>
-            <span class="qb-chip__count">{{ questions_data.questions | selectattr('category', 'equalto', category) | list | length }}</span>
+            <span class="qb-chip__count">({{ questions_data.questions | selectattr('category', 'equalto', category) | list | length }})</span>
           </button>
         {% endfor %}
       </div>
     </div>
-  </section>
 
-  <!-- Split List + Non-Modal 560px Right Drawer (D08 / M05b) -->
-  <div class="v2-qb-workspace" id="qb-workspace">
-    <section class="qb-library v2-qb-list-col" aria-labelledby="qb-results-heading">
-      <div class="v2-qb-results-bar">
-        <h2 id="qb-results-heading" data-i18n="qb.cat_all">{{ t('qb.cat_all') }}</h2>
-        <p id="qb-count-display" class="text-muted" role="status" aria-live="polite" data-i18n="qb.summary_count" data-i18n-params='{{ {"count": questions_data.total} | tojson }}'>{{ t('qb.summary_count', count=questions_data.total) }}</p>
+    <div class="v2-qb-diff-row">
+      <span class="v2-qb-diff-label" data-i18n="qb.diff_label">{{ t('qb.diff_label') }}:</span>
+      <div class="v2-qb-diff-pills" role="group" aria-label="{{ t('qb.diff_label') }}" data-i18n-aria-label="qb.diff_label">
+        <button type="button" class="qb-diff-pill is-active" data-difficulty-pill="all" aria-pressed="true" data-i18n="qb.diff.all">{{ t('qb.diff.all') }}</button>
+        <button type="button" class="qb-diff-pill" data-difficulty-pill="foundational" aria-pressed="false" data-i18n="qb.diff.foundational">{{ t('qb.diff.foundational') }}</button>
+        <button type="button" class="qb-diff-pill" data-difficulty-pill="applied" aria-pressed="false" data-i18n="qb.diff.applied">{{ t('qb.diff.applied') }}</button>
+        <button type="button" class="qb-diff-pill" data-difficulty-pill="intermediate" aria-pressed="false" data-i18n="qb.diff.intermediate">{{ t('qb.diff.intermediate') }}</button>
+        <button type="button" class="qb-diff-pill" data-difficulty-pill="advanced" aria-pressed="false" data-i18n="qb.diff.advanced">{{ t('qb.diff.advanced') }}</button>
       </div>
 
+      <!-- Synchronized accessible select preserved for keyboard/form & test contracts -->
+      <label class="sr-only" for="qb-difficulty">
+        <span data-i18n="qb.diff_label">{{ t('qb.diff_label') }}</span>
+        <select id="qb-difficulty" class="form-select" tabindex="-1">
+          <option value="all" data-i18n="qb.diff.all">{{ t('qb.diff.all') }}</option>
+          <option value="foundational" data-i18n="qb.diff.foundational">{{ t('qb.diff.foundational') }}</option>
+          <option value="applied" data-i18n="qb.diff.applied">{{ t('qb.diff.applied') }}</option>
+          <option value="intermediate" data-i18n="qb.diff.intermediate">{{ t('qb.diff.intermediate') }}</option>
+          <option value="advanced" data-i18n="qb.diff.advanced">{{ t('qb.diff.advanced') }}</option>
+        </select>
+      </label>
+
+      <p id="qb-count-display" class="v2-qb-showing-meta" role="status" aria-live="polite" data-i18n="qb.summary_count" data-i18n-params='{{ {"count": questions_data.total} | tojson }}'>{{ t('qb.summary_count', count=questions_data.total) }}</p>
+    </div>
+  </section>
+
+  <!-- Split List + Fixed Right 560px Drawer (D08 / M05b) -->
+  <div class="v2-qb-workspace" id="qb-workspace">
+    <section class="qb-library v2-qb-list-col" aria-labelledby="qb-results-heading">
+      <h2 id="qb-results-heading" class="sr-only" data-i18n="qb.cat_all">{{ t('qb.cat_all') }}</h2>
       <p class="qb-page-error alert alert--error" id="qb-page-error" role="alert" hidden></p>
 
       <div class="qb-grid v2-qb-grid" id="qb-grid" data-account-authenticated="{{ 'true' if account_authenticated else 'false' }}" data-question-display-language="{{ current_lang() }}">
@@ -117,48 +122,44 @@
             <div class="v2-qb-card__top">
               <span class="v2-type-chip qb-tag" data-category="{{ q.category }}">{{ category_labels.get(q.category, q.category) }}</span>
               <div class="v2-qb-card__badges">
-                <span class="badge badge--neutral qb-lang-badge">{{ (q.display_language or q.language) | upper }}</span>
-                <span class="badge badge--neutral qb-difficulty">{{ difficulty_labels.get(q.difficulty, q.difficulty) }}</span>
+                {% if q.practiced is defined and q.practiced %}
+                  <span class="v2-qb-practiced-chip">
+                    {{ icon('check', 12) }}
+                    <span data-i18n-phrase="{{ 'Đã luyện' }}">{{ 'Đã luyện' | tr }}</span>
+                  </span>
+                {% endif %}
+                <span class="sr-only qb-lang-badge">{{ 'EN' if (q.display_language or q.language) == 'en' else 'VI' }}</span>
                 {% if q.company %}
                   <span class="badge badge--neutral qb-company-badge" title="{{ t('qb.company_context') }}" data-i18n-title="qb.company_context">{{ q.company }}</span>
-                {% endif %}
-                {% if q.practiced is defined and q.practiced %}
-                  <span class="badge badge--met">{{ icon('check-circle', 13) }} <span data-i18n-phrase="{{ 'Đã luyện' }}">{{ 'Đã luyện' | tr }}</span></span>
                 {% endif %}
               </div>
             </div>
 
             <div class="qb-card__question">
-              <h3 class="qb-card__title">{{ display_titles.get(q.id, q.prompt | truncate(95)) | tr }}</h3>
+              <h3 class="qb-card__title">{{ display_titles.get(q.id, q.prompt | truncate(90)) | tr }}</h3>
+              <p class="v2-qb-card__submeta">
+                <span class="qb-difficulty">{{ difficulty_labels.get(q.difficulty, q.difficulty) }}</span>
+                {% if q.criteria_count is defined and q.criteria_count %}
+                  <span>· {{ q.criteria_count }} {{ 'criteria' if current_lang() == 'en' else 'tiêu chí' }}</span>
+                {% endif %}
+              </p>
               <p class="qb-card__excerpt">{{ q.prompt }}</p>
             </div>
 
             <ul class="qb-card__skills qb-skill-list" aria-label="{{ t('qb.skills_aria') }}" data-i18n-aria-label="qb.skills_aria">
-              {% for skill in q.skill_labels %}<li>{{ skill }}</li>{% endfor %}
+              {% for skill in q.skill_labels[:3] %}<li>{{ skill }}</li>{% endfor %}
             </ul>
 
             <div class="v2-qb-card__bottom">
-              <div class="qb-card__references">
-                {% if q.source and q.source.url %}
-                  <a class="qb-source-tag" href="{{ q.source.url }}" target="_blank" rel="noopener noreferrer" title="{{ t('qb.source_prefix') }} {{ q.source.author or q.source.id }}">
-                    {{ icon('external', 13) }}
-                    <span>{{ (q.source.author or q.source.id).split(',')[0] }}</span>
-                  </a>
-                {% else %}
-                  <span class="text-muted" data-i18n="qb.source_missing">{{ t('qb.source_missing') }}</span>
-                {% endif %}
-              </div>
-
-              <div class="qb-card__actions action-row">
-                <button type="button" class="btn btn--secondary btn--sm js-qb-detail" data-question-id="{{ q.id }}">
-                  <span data-i18n="qb.view_question">{{ t('qb.view_question') }}</span>
+              <button type="button" class="v2-qb-card__open-btn js-qb-detail" data-question-id="{{ q.id }}">
+                <span data-i18n="qb.view_question">{{ t('qb.view_question') }}</span>
+                {{ icon('chevron-right', 14) }}
+              </button>
+              {% if account_authenticated %}
+                <button type="button" class="v2-qb-card__practice-link js-qb-practice" data-question-id="{{ q.id }}">
+                  <span data-i18n="qb.practice_question">{{ t('qb.practice_question') }}</span>
                 </button>
-                {% if account_authenticated %}
-                  <button type="button" class="btn btn--primary btn--sm js-qb-practice" data-question-id="{{ q.id }}">
-                    <span data-i18n="qb.practice_question">{{ t('qb.practice_question') }}</span>
-                  </button>
-                {% endif %}
-              </div>
+              {% endif %}
             </div>
           </article>
         {% endfor %}
@@ -174,7 +175,7 @@
       </div>
     </section>
 
-    <!-- Non-Modal 560px Right Drawer on Desktop / Full Sheet on Mobile (D08 / M05b) -->
+    <!-- Fixed Right 560px Drawer on Desktop / Full Sheet on Mobile (D08 / M05b) -->
     <div class="v2-qb-drawer-backdrop" id="qb-drawer-backdrop" hidden></div>
     <aside class="v2-qb-drawer qb-modal"
            id="qb-modal"
@@ -183,30 +184,33 @@
            aria-labelledby="qb-modal-title"
            hidden>
       <header class="v2-qb-drawer__header">
-        <div class="v2-qb-drawer__title-wrap">
-          <h2 id="qb-modal-title" data-i18n="qb.modal_title">{{ t('qb.modal_title') }}</h2>
+        <div class="v2-qb-drawer__top">
+          <div class="v2-qb-drawer__meta" id="qb-drawer-meta">
+            <h2 id="qb-modal-title" class="v2-qb-drawer__fallback-title" data-i18n="qb.modal_title">{{ t('qb.modal_title') }}</h2>
+          </div>
+          <div class="v2-qb-drawer__controls">
+            <button type="button" id="qb-prev-btn" class="v2-drawer-icon-btn" aria-label="{{ 'Câu hỏi trước' | tr }}" data-i18n-aria-label-phrase="{{ 'Câu hỏi trước' }}" title="{{ 'Câu hỏi trước' | tr }}" data-i18n-title-phrase="{{ 'Câu hỏi trước' }}">
+              {{ icon('chevron-up', 18) }}
+            </button>
+            <button type="button" id="qb-next-btn" class="v2-drawer-icon-btn" aria-label="{{ 'Câu hỏi tiếp theo' | tr }}" data-i18n-aria-label-phrase="{{ 'Câu hỏi tiếp theo' }}" title="{{ 'Câu hỏi tiếp theo' | tr }}" data-i18n-title-phrase="{{ 'Câu hỏi tiếp theo' }}">
+              {{ icon('chevron-down', 18) }}
+            </button>
+            <button type="button" id="qb-modal-close" class="v2-drawer-icon-btn v2-drawer-icon-btn--close" aria-label="{{ t('qb.modal_close') }}" data-i18n-aria-label="qb.modal_close">
+              {{ icon('close', 18) }}
+            </button>
+          </div>
         </div>
-        <div class="v2-qb-drawer__controls">
-          <button type="button" id="qb-prev-btn" class="v2-drawer-icon-btn" aria-label="{{ 'Câu hỏi trước' | tr }}" data-i18n-aria-label-phrase="{{ 'Câu hỏi trước' }}" title="{{ 'Câu hỏi trước' | tr }}" data-i18n-title-phrase="{{ 'Câu hỏi trước' }}">
-            {{ icon('arrow-up', 17) }}
-          </button>
-          <button type="button" id="qb-next-btn" class="v2-drawer-icon-btn" aria-label="{{ 'Câu hỏi tiếp theo' | tr }}" data-i18n-aria-label-phrase="{{ 'Câu hỏi tiếp theo' }}" title="{{ 'Câu hỏi tiếp theo' | tr }}" data-i18n-title-phrase="{{ 'Câu hỏi tiếp theo' }}">
-            {{ icon('arrow-down', 17) }}
-          </button>
-          <button type="button" id="qb-modal-close" class="v2-drawer-icon-btn" aria-label="{{ t('qb.modal_close') }}" data-i18n-aria-label="qb.modal_close">
-            {{ icon('close', 18) }}
-          </button>
-        </div>
+        <div id="qb-drawer-tabs-slot" class="v2-qb-drawer__tabs-slot"></div>
       </header>
 
       <div class="v2-qb-drawer__body qb-modal__body" id="qb-modal-details" aria-busy="false"></div>
 
       <footer class="v2-qb-drawer__footer">
-        <button type="button" class="btn btn--secondary" id="qb-modal-done" data-i18n="qb.modal_done">{{ t('qb.modal_done') }}</button>
+        <p class="v2-qb-drawer__footer-note" data-i18n-phrase="{{ 'Phiên luyện 1 câu · Mở kết quả ngay (1/1)' }}">{{ 'Phiên luyện 1 câu · Mở kết quả ngay (1/1)' | tr }}</p>
         {% if account_authenticated %}
           <button type="button" class="btn btn--primary" id="qb-modal-practice-btn" disabled>
-            <span data-i18n="qb.practice_question">{{ t('qb.practice_question') }}</span>
             {{ icon('arrow-right', 16) }}
+            <span data-i18n="qb.practice_question">{{ t('qb.practice_question') }}</span>
           </button>
         {% else %}
           <a class="btn btn--primary" id="qb-modal-practice-btn" href="/auth/login?next=%2Fquestion-bank" data-i18n="qb.access_login">{{ t('qb.access_login') }}</a>
@@ -217,4 +221,4 @@
 </section>
 {% endblock %}
 
-{% block extra_scripts %}<script src="/static/js/question_bank.js?v=20261204-v2" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="/static/js/question_bank.js?v={{ asset_v | default('20261204-v3') }}" defer></script>{% endblock %}

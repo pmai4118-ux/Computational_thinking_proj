@@ -1,6 +1,7 @@
 (() => {
   "use strict";
   const ui = (key, fallback) => window.__I18N__?.t(key) ?? fallback;
+  const trText = (text) => window.__I18N__?.tr?.(text) ?? text;
 
   const mockTrack = document.querySelector("#mock-slides-track");
   const mockPrev = document.querySelector("#mock-slides-prev");
@@ -42,9 +43,13 @@
   const summaryTrack = document.querySelector("#summary-track-text");
   const summaryLevel = document.querySelector("#summary-level-text");
   const summaryMode = document.querySelector("#summary-mode-text");
+  const summaryCount = document.querySelector("#summary-count-text");
+  const summaryDuration = document.querySelector("#summary-duration-text");
   const summaryLang = document.querySelector("#summary-lang-text");
   const summaryModeEl = document.querySelector("#summary-mode-value");
   const summaryLangEl = document.querySelector("#summary-lang-value");
+  const structureCountBadge = document.querySelector("#structure-count-badge");
+  const slotPill7 = document.querySelector("#slot-pill-7");
 
   const modeDescriptions = {
     after_session: () => ui("phrase.c348f6d26591", "Đang chọn: Mô phỏng thực tế (chấm sau khi kết thúc phiên)"),
@@ -57,12 +62,20 @@
   const levelNames = {
     intern: "Intern",
     fresher: "Fresher",
-    intern_fresher: "Fresher (Intern / Fresher)",
+    intern_fresher: "Fresher",
   };
   const modeSummaryLabels = {
-    after_session: () => window.__I18N__?.tr?.("Mô phỏng thực tế") ?? "Mô phỏng thực tế",
-    per_question: () => window.__I18N__?.tr?.("Luyện có hướng dẫn") ?? "Luyện có hướng dẫn",
+    after_session: () => trText("Mô phỏng thực tế"),
+    per_question: () => trText("Luyện có hướng dẫn"),
   };
+
+  function isEnglishLocale() {
+    return (window.__I18N__?.getLocale?.() ?? document.documentElement?.lang) === "en";
+  }
+
+  function hasAttachedJd() {
+    return Boolean(jdAnalysisInput && jdAnalysisInput.value && jdAnalysisInput.value.trim());
+  }
 
   function updateRadioVisual(card, isSelected) {
     if (card.classList) {
@@ -80,6 +93,38 @@
     if (indicator) indicator.textContent = isSelected ? "◉" : "○";
   }
 
+  function syncQuestionCountAndStructure(levelValue) {
+    const hasJd = hasAttachedJd();
+    const qCount = (hasJd || levelValue === "fresher") ? 7 : 6;
+    const isEn = isEnglishLocale();
+
+    if (summaryCount) {
+      if (hasJd) {
+        summaryCount.textContent = isEn ? "7 questions (JD-weighted)" : trText("7 câu (ưu tiên theo JD)");
+      } else if (qCount === 7) {
+        summaryCount.textContent = isEn ? "7 questions (all 4 types)" : trText("7 câu (đủ 4 dạng)");
+      } else {
+        summaryCount.textContent = isEn ? "6 questions (all 4 types)" : trText("6 câu (đủ 4 dạng)");
+      }
+    }
+
+    if (summaryDuration) {
+      summaryDuration.textContent = qCount === 7
+        ? (isEn ? "~30–35 min (estimated)" : trText("~30–35 phút (ước tính)"))
+        : ui("setup.summary_duration_val", "~25–35 phút (ước tính)");
+    }
+
+    if (structureCountBadge) {
+      structureCountBadge.textContent = qCount === 7
+        ? (isEn ? "7 questions · 4 categories" : "7 câu · đủ 4 dạng bài")
+        : (isEn ? "6 questions · 4 categories" : "6 câu · đủ 4 dạng bài");
+    }
+
+    if (slotPill7) {
+      slotPill7.hidden = qCount < 7;
+    }
+  }
+
   function setSelectedTrack(track) {
     const normalized = track === "java_backend" ? "java_backend" : "python_backend";
     if (trackSelect) trackSelect.value = normalized;
@@ -92,15 +137,16 @@
   }
 
   function setSelectedLevel(level) {
-    const normalized = ["intern", "fresher", "intern_fresher"].includes(level) ? level : "intern_fresher";
+    const normalized = level === "intern" ? "intern" : "fresher";
     if (levelSelect) levelSelect.value = normalized;
     for (const card of levelCards) {
       const cardVal = card.getAttribute("data-level-card");
-      const selected = cardVal === normalized || (normalized === "intern_fresher" && cardVal !== "intern");
+      const selected = cardVal === normalized;
       card.setAttribute("aria-checked", selected ? "true" : "false");
       updateRadioVisual(card, selected);
     }
-    if (summaryLevel) summaryLevel.textContent = levelNames[normalized] || "Intern / Fresher";
+    if (summaryLevel) summaryLevel.textContent = levelNames[normalized] || "Fresher";
+    syncQuestionCountAndStructure(normalized);
   }
 
   function syncSummaryLang() {
@@ -165,7 +211,8 @@
     setSelectedTrack(trackSelect && trackSelect.value ? trackSelect.value : "python_backend");
   }
   if (levelCards.length) {
-    setSelectedLevel(levelSelect && levelSelect.value ? levelSelect.value : "intern_fresher");
+    const rawInitialLevel = levelSelect && levelSelect.value ? levelSelect.value : "fresher";
+    setSelectedLevel(rawInitialLevel === "intern" ? "intern" : "fresher");
   }
   setSelectedMode(timingInput ? timingInput.value : "after_session");
   syncSummaryLang();
@@ -184,8 +231,11 @@
 
   let submitting = false;
   window.__I18N__?.registerGuard(() => !submitting);
-  document.addEventListener?.('ui:locale-changed', () => {
-    setSelectedMode(timingInput ? timingInput.value : 'after_session');
+  document.addEventListener?.("ui:locale-changed", () => {
+    setSelectedMode(timingInput ? timingInput.value : "after_session");
+    if (levelCards.length) {
+      syncQuestionCountAndStructure(levelSelect ? levelSelect.value : "fresher");
+    }
     syncSummaryLang();
   });
   form.addEventListener("submit", async (event) => {
@@ -258,7 +308,7 @@
       submitting = false;
       if (submitBtn) {
         submitBtn.disabled = false;
-        setSubmitLabel(ui("setup.start_btn", "Xác nhận bắt đầu"));
+        setSubmitLabel(ui("setup.cta_start", "Xác nhận bắt đầu"));
       }
       if (apiErrorBox) {
         const msg = [
