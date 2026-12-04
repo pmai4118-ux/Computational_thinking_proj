@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from source.config import ProviderMode, Settings
 from source.main import create_app
 from test.fixtures.repositories import InMemoryRepositoryStore
+from test.fixtures.session_flow import ensure_authenticated_client
 @pytest.fixture
 def ui_client(tmp_path: Path):
     store = InMemoryRepositoryStore()
@@ -27,6 +28,7 @@ def ui_client(tmp_path: Path):
             auto_seed=True,
         )
     ) as client:
+        ensure_authenticated_client(client)
         yield client
 
 

@@ -106,8 +106,11 @@
 
   async function json(url, options = {}) {
     const response = await fetch(url, options);
-    const result = await response.json();
-    if (!response.ok) throw new Error(typeof result.detail === 'string' ? result.detail : 'Chưa thực hiện được thao tác. Hãy thử lại.');
+    const result = await response.json().catch(() => ({}));
+    if (response.status === 401 && result && typeof result.login_url === 'string') {
+      location.assign(result.login_url);
+    }
+    if (!response.ok) throw new Error(result && typeof result.detail === 'string' ? result.detail : 'Chưa thực hiện được thao tác. Hãy thử lại.');
     return result;
   }
   async function practice(id, button) {

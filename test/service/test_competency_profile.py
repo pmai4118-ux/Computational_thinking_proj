@@ -166,6 +166,8 @@ def test_profile_tracks_latest_completed_observation_by_assessment_time(tmp_path
 
 
 def test_profile_api_updates_after_completed_evaluation_and_is_owner_scoped(tmp_path: Path) -> None:
+    from test.fixtures.session_flow import ensure_authenticated_client
+
     app = create_app(
         settings=load_settings({
             "EVALUATION_PROVIDER": "fixture",
@@ -174,6 +176,8 @@ def test_profile_api_updates_after_completed_evaluation_and_is_owner_scoped(tmp_
         interpreter=FixtureProvider(),
     )
     with TestClient(app) as first, TestClient(app) as second:
+        ensure_authenticated_client(first)
+        ensure_authenticated_client(second)
         assert second.get("/api/profile").json()["entries"] == []
         assert first.get("/api/profile").json()["entries"] == []
         session_id, answers = complete_session(

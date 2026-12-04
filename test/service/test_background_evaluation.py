@@ -127,8 +127,11 @@ def test_provider_failure_requires_explicit_retry(tmp_path):
 
 
 def test_partial_results_are_not_exposed(tmp_path):
+    from test.fixtures.session_flow import ensure_authenticated_client
+
     app = create_app(settings=Settings(ProviderMode.FIXTURE, tmp_path / "app.sqlite3", 30.0))
     with TestClient(app) as client:
+        ensure_authenticated_client(client)
         session = client.post("/api/sessions", json={}).json()
         question = session["current_question"]
         saved = client.post(f"/api/sessions/{session['session_id']}/answers", json={

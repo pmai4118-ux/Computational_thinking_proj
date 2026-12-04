@@ -4,11 +4,34 @@ from __future__ import annotations
 
 import sqlite3
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Iterator
+from threading import Lock
+from typing import Iterator, Protocol
 
 from source.Model.notification import Notification, NotificationCategory
+
+
+class NotificationStore(Protocol):
+    """Persistence contract for owner-scoped notifications."""
+
+    def add(self, notification: Notification) -> bool: ...
+    def list_for_owner(
+        self,
+        owner_token_hash: str,
+        *,
+        category: NotificationCategory | None = None,
+        unread_only: bool = False,
+        query: str = "",
+        limit: int = 100,
+    ) -> tuple[Notification, ...]: ...
+    def counts_for_owner(self, owner_token_hash: str) -> dict[str, int]: ...
+    def unread_count(self, owner_token_hash: str) -> int: ...
+    def find_for_owner(self, notification_id: str, owner_token_hash: str) -> Notification | None: ...
+    def mark_read(self, notification_id: str, owner_token_hash: str, now: datetime) -> bool: ...
+    def mark_all_read(self, owner_token_hash: str, now: datetime) -> int: ...
+    def transfer_owner(self, old_owner_hash: str, new_owner_hash: str) -> None: ...
 
 
 class NotificationRepository:
@@ -179,4 +202,117 @@ class NotificationRepository:
             )
 
 
-__all__ = ["NotificationRepository"]
+class MemoryNotificationRepository:
+    """In-memory notification store for composition-root tests without SQLite I/O."""
+
+    def __init__(self) -> None:
+        self._lock = Lock()
+        self._items: dict[str, Notification] = {}
+
+    def add(self, notification: Notification) -> bool:
+        with self._lock:
+            if notification.notification_id in self._items or any(
+                item.owner_token_hash == notification.owner_token_hash
+                and item.event_key == notification.event_key
+                for item in self._items.values()
+            ):
+                return False
+            self._items[notification.notification_id] = notification
+            return True
+
+    def list_for_owner(
+        self,
+        owner_token_hash: str,
+        *,
+        category: NotificationCategory | None = None,
+        unread_only: bool = False,
+        query: str = "",
+        limit: int = 100,
+    ) -> tuple[Notification, ...]:
+        lowered = query.casefold()
+        with self._lock:
+            matched = [
+                item
+                for item in self._items.values()
+                if item.owner_token_hash == owner_token_hash
+                and (category is None or item.category is category)
+                and (not unread_only or item.read_at is None)
+                and (
+                    not lowered
+                    or lowered in item.title.casefold()
+                    or lowered in item.message.casefold()
+                )
+            ]
+        matched.sort(
+            key=lambda n: (n.created_at.astimezone(UTC).isoformat(), n.notification_id),
+            reverse=True,
+        )
+        return tuple(matched[:limit])
+
+    def counts_for_owner(self, owner_token_hash: str) -> dict[str, int]:
+        counts = {"total": 0, "unread": 0, **{cat.value: 0 for cat in NotificationCategory}}
+        with self._lock:
+            for item in self._items.values():
+                if item.owner_token_hash != owner_token_hash:
+                    continue
+                counts["total"] += 1
+                if item.read_at is None:
+                    counts["unread"] += 1
+                counts[item.category.value] += 1
+        return counts
+
+    def unread_count(self, owner_token_hash: str) -> int:
+        with self._lock:
+            return sum(
+                1
+                for item in self._items.values()
+                if item.owner_token_hash == owner_token_hash and item.read_at is None
+            )
+
+    def find_for_owner(self, notification_id: str, owner_token_hash: str) -> Notification | None:
+        with self._lock:
+            item = self._items.get(notification_id)
+            return item if item and item.owner_token_hash == owner_token_hash else None
+
+    def mark_read(self, notification_id: str, owner_token_hash: str, now: datetime) -> bool:
+        with self._lock:
+            item = self._items.get(notification_id)
+            if item is None or item.owner_token_hash != owner_token_hash:
+                return False
+            if item.read_at is None:
+                self._items[notification_id] = replace(item, read_at=now.astimezone(UTC))
+            return True
+
+    def mark_all_read(self, owner_token_hash: str, now: datetime) -> int:
+        moment = now.astimezone(UTC)
+        updated = 0
+        with self._lock:
+            for nid, item in list(self._items.items()):
+                if item.owner_token_hash == owner_token_hash and item.read_at is None:
+                    self._items[nid] = replace(item, read_at=moment)
+                    updated += 1
+        return updated
+
+    def transfer_owner(self, old_owner_hash: str, new_owner_hash: str) -> None:
+        if not old_owner_hash or old_owner_hash == new_owner_hash:
+            return
+        with self._lock:
+            existing_keys = {
+                item.event_key
+                for item in self._items.values()
+                if item.owner_token_hash == new_owner_hash
+            }
+            for nid, item in list(self._items.items()):
+                if item.owner_token_hash != old_owner_hash:
+                    continue
+                if item.event_key in existing_keys:
+                    del self._items[nid]
+                else:
+                    self._items[nid] = replace(item, owner_token_hash=new_owner_hash)
+
+
+__all__ = [
+    "MemoryNotificationRepository",
+    "NotificationRepository",
+    "NotificationStore",
+]

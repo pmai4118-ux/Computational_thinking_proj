@@ -10,6 +10,7 @@ from source.Model.competency_profile import CompetencyState
 from source.Model.repositories.interfaces import RepositoryError
 from source.config import load_settings
 from source.main import create_app
+from test.fixtures.session_flow import ensure_authenticated_client
 
 
 @pytest.fixture
@@ -19,6 +20,7 @@ def app(tmp_path):
 
 def test_catalog_page_markdown_and_confirmed_plan(app):
     with TestClient(app) as client:
+        ensure_authenticated_client(client)
         assert client.get("/learning-path").status_code == 200
         data = client.get("/api/learning-paths/catalog").json()
         assert len(data["lessons"]) == 24
@@ -34,21 +36,21 @@ def test_catalog_page_markdown_and_confirmed_plan(app):
 
 def test_profile_is_read_only_for_cookie_owner_and_cannot_be_spoofed_in_payload(app):
     entry = SimpleNamespace(skill_id="skill.backend.data_consistency",state=CompetencyState.NEEDS_PRACTICE,selection_priority=0.5,criterion_type="failure_analysis")
-    app.state.container.profile_service.refresh = Mock(side_effect=lambda owner: (entry,) if owner == hash_owner_token("owner-a") else ())
     with TestClient(app) as a, TestClient(app) as b:
-        a.cookies.set(OWNER_COOKIE_NAME,"owner-a")
-        b.cookies.set(OWNER_COOKIE_NAME,"owner-b")
+        token_a = ensure_authenticated_client(a)
+        ensure_authenticated_client(b)
+        app.state.container.profile_service.refresh = Mock(side_effect=lambda owner: (entry,) if owner == hash_owner_token(token_a) else ())
         payload = {"confirm_goal":True,"mode":"confirmed_gaps"}
         assert a.post("/api/learning-paths/plan",json=payload).json()["target_lesson_ids"] == ["JB15"]
         assert b.post("/api/learning-paths/plan",json=payload).json()["confirmed_gap_lesson_ids"] == []
-        assert b.post("/api/learning-paths/plan",json={**payload,"owner_token":"owner-a"}).status_code == 422
+        assert b.post("/api/learning-paths/plan",json={**payload,"owner_token":token_a}).status_code == 422
         assert a.post("/api/learning-paths/plan",json={**payload,"use_profile":False}).json()["confirmed_gap_lesson_ids"] == []
 
 
 def test_profile_read_failure_preserves_explicit_goal_and_returns_fallback_plan(app):
     app.state.container.profile_service.refresh = Mock(side_effect=RepositoryError("unavailable"))
     with TestClient(app) as client:
-        client.cookies.set(OWNER_COOKIE_NAME,"owner")
+        ensure_authenticated_client(client)
         response = client.post("/api/learning-paths/plan",json={"confirm_goal":True,"target_lesson_ids":["JB03"]})
         assert response.status_code == 200
         assert response.json()["target_lesson_ids"] == ["JB03"]
@@ -58,6 +60,7 @@ def test_profile_read_failure_preserves_explicit_goal_and_returns_fallback_plan(
 @pytest.mark.parametrize("language,prefix,count", [("python", "PY", 12), ("java", "JB", 24)])
 def test_selected_language_controls_catalog_plan_and_markdown(app, language, prefix, count):
     with TestClient(app) as client:
+        ensure_authenticated_client(client)
         catalog = client.get(f"/api/learning-paths/catalog?language={language}").json()
         assert len(catalog["lessons"]) == count
         assert all(lesson["id"].startswith(prefix) for lesson in catalog["lessons"])
@@ -80,6 +83,7 @@ def test_selected_language_controls_catalog_plan_and_markdown(app, language, pre
 
 def test_language_rejects_mixed_lesson_ids_and_unknown_languages(app):
     with TestClient(app) as client:
+        ensure_authenticated_client(client)
         response = client.post("/api/learning-paths/plan?language=java", json={
             "confirm_goal": True, "target_lesson_ids": ["PY01"],
         })
@@ -90,6 +94,7 @@ def test_language_rejects_mixed_lesson_ids_and_unknown_languages(app):
 
 def test_python_learning_plan_and_markdown_export(app):
     with TestClient(app) as client:
+        ensure_authenticated_client(client)
         cat = client.get("/api/learning-paths/catalog?track=python").json()
         assert cat["schema_version"] == "python-roadmap/1.0"
         md = client.get("/api/learning-paths/markdown?track=python")

@@ -293,10 +293,17 @@ class DecisionReplayService:
         """List all approved technical_case questions from ContentRepository."""
         if self._content_repo is None:
             return ()
-        questions = self._content_repo.list_approved_questions(
-            role="backend_developer",
-            level="intern_fresher",
-            language="vi",
+        questions = (
+            *self._content_repo.list_approved_questions(
+                role="backend_developer",
+                level="intern_fresher",
+                language="vi",
+            ),
+            *self._content_repo.list_approved_questions(
+                role="backend_developer",
+                level="intern_fresher",
+                language="en",
+            ),
         )
         items: list[ReplayCaseCatalogItem] = []
         for q in questions:
@@ -324,10 +331,17 @@ class DecisionReplayService:
             found = self._content_repo.get_question(VersionedRef(QuestionId(question_id), version))
             if found is not None and found.category == "technical_case":
                 return found
-        approved = self._content_repo.list_approved_questions(
-            role="backend_developer",
-            level="intern_fresher",
-            language="vi",
+        approved = (
+            *self._content_repo.list_approved_questions(
+                role="backend_developer",
+                level="intern_fresher",
+                language="vi",
+            ),
+            *self._content_repo.list_approved_questions(
+                role="backend_developer",
+                level="intern_fresher",
+                language="en",
+            ),
         )
         for q in approved:
             if str(q.id) == question_id and q.category == "technical_case":

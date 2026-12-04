@@ -21,6 +21,7 @@ from source.Model.ids import AnswerId, CriterionId, EvaluationId, QuestionId, Ru
 from source.Model.interview import Answer, EvaluationTiming, Session, SessionState
 from source.service.dashboard_service import DashboardService
 from test.fixtures.repositories import InMemoryRepositoryStore
+from test.fixtures.session_flow import ensure_authenticated_client
 
 
 def _make_app(tmp_path: Path):
@@ -98,6 +99,8 @@ def test_dashboard_updates_in_real_time_across_session_lifecycle_and_isolates_ow
     app, _ = _make_app(tmp_path)
 
     with TestClient(app) as owner, TestClient(app) as stranger:
+        ensure_authenticated_client(owner)
+        ensure_authenticated_client(stranger)
         # 1. Start a session and answer the first question (with a code block)
         created = owner.post(
             "/api/sessions",

@@ -9,7 +9,11 @@ from fastapi.testclient import TestClient
 from source.config import load_settings
 from source.main import create_app
 from source.service.providers.fixture_provider import FixtureProvider
-from test.fixtures.session_flow import complete_session, wait_for_evaluation_queue
+from test.fixtures.session_flow import (
+    complete_session,
+    ensure_authenticated_client,
+    wait_for_evaluation_queue,
+)
 
 
 SAMPLE_JD = (
@@ -36,6 +40,7 @@ def _app(tmp_path: Path, name: str):
 def test_jd_analysis_extracts_verbatim_evidence_gaps_and_outside_catalog_terms(tmp_path: Path) -> None:
     app = _app(tmp_path, "jd-gap.sqlite3")
     with TestClient(app) as client, TestClient(app) as other:
+        ensure_authenticated_client(other)
         # First complete a session with short answers -> produces needs_practice entries in profile.
         complete_session(
             client,
@@ -95,6 +100,7 @@ def test_jd_analysis_extracts_verbatim_evidence_gaps_and_outside_catalog_terms(t
 def test_jd_analysis_rejects_invalid_url_and_handles_missing_metadata_as_null(tmp_path: Path) -> None:
     app = _app(tmp_path, "jd-validate.sqlite3")
     with TestClient(app) as client:
+        ensure_authenticated_client(client)
         bad_url = client.post(
             "/api/jd-analyses",
             json={"raw_text": "Python and SQL.", "source_url": "javascript:alert(1)"},

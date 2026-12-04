@@ -12,7 +12,11 @@ from source.config import load_settings
 from source.main import create_app
 from source.service.providers.fixture_provider import FixtureProvider
 from source.service.providers.interfaces import ProviderErrorKind, ProviderFailureError
-from test.fixtures.session_flow import complete_session, wait_for_evaluation_queue
+from test.fixtures.session_flow import (
+    complete_session,
+    ensure_authenticated_client,
+    wait_for_evaluation_queue,
+)
 
 
 def test_deferred_four_question_flow_and_three_part_report(tmp_path: Path) -> None:
@@ -35,6 +39,7 @@ def test_deferred_four_question_flow_and_three_part_report(tmp_path: Path) -> No
         interpreter=interpreter,
     )
     with TestClient(app) as client:
+        ensure_authenticated_client(client)
         try:
             created = client.post("/api/sessions", json={}).json()
             session_id = created["session_id"]
@@ -106,6 +111,7 @@ def test_early_end_is_rejected_until_all_four_questions_are_answered(tmp_path: P
         interpreter=FixtureProvider(),
     )
     with TestClient(app) as client:
+        ensure_authenticated_client(client)
         session = client.post("/api/sessions", json={}).json()
         session_id = session["session_id"]
         question = session["current_question"]

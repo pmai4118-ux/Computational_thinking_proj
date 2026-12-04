@@ -12,7 +12,7 @@ from source.Model.ids import AnswerId, SessionId
 from source.Model.interview import SessionState
 from source.config import load_settings
 from source.main import create_app
-from test.fixtures.session_flow import wait_for_evaluation_queue
+from test.fixtures.session_flow import ensure_authenticated_client, wait_for_evaluation_queue
 
 
 def _fixture_app(tmp_path: Path, name: str):
@@ -25,6 +25,8 @@ def _fixture_app(tmp_path: Path, name: str):
 def test_summary_is_locked_until_all_questions_have_answers(tmp_path: Path) -> None:
     app = _fixture_app(tmp_path, "summary.sqlite3")
     with TestClient(app) as owner, TestClient(app) as stranger:
+        ensure_authenticated_client(owner)
+        ensure_authenticated_client(stranger)
         session = owner.post("/api/sessions", json={
             "role": "backend_developer", "level": "intern_fresher", "language": "vi"
         }).json()
@@ -78,6 +80,8 @@ def test_i05_four_question_flow_unlocks_summary_after_all_answers(
 ) -> None:
     app = _fixture_app(tmp_path, "four-questions.sqlite3")
     with TestClient(app) as owner, TestClient(app) as stranger:
+        ensure_authenticated_client(owner)
+        ensure_authenticated_client(stranger)
         session = owner.post("/api/sessions", json={}).json()
         session_id = session["session_id"]
         next_url = f"/api/sessions/{session_id}/next"
@@ -152,6 +156,8 @@ def test_i05_legacy_ended_early_session_resumes_at_first_unanswered_question(
 ) -> None:
     app = _fixture_app(tmp_path, "ended-early.sqlite3")
     with TestClient(app) as owner, TestClient(app) as stranger:
+        ensure_authenticated_client(owner)
+        ensure_authenticated_client(stranger)
         session = owner.post("/api/sessions", json={}).json()
         session_id = session["session_id"]
         question = session["current_question"]
@@ -191,6 +197,7 @@ def test_session_summary_controller_delegates_persistence_to_service(tmp_path: P
 def test_expired_incomplete_session_never_exposes_partial_summary(tmp_path: Path) -> None:
     app = _fixture_app(tmp_path, "expired-summary.sqlite3")
     with TestClient(app) as owner:
+        ensure_authenticated_client(owner)
         session = owner.post("/api/sessions", json={}).json()
         session_id = session["session_id"]
         question = session["current_question"]

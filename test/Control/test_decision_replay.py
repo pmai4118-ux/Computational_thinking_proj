@@ -17,7 +17,7 @@ from source.service.providers.replay_provider import (
     GeneratedTreeResponseDTO,
     validate_and_anchor_tree,
 )
-from test.fixtures.session_flow import wait_for_evaluation_queue
+from test.fixtures.session_flow import ensure_authenticated_client, wait_for_evaluation_queue
 
 
 def _app(tmp_path: Path, name: str):
@@ -37,6 +37,7 @@ def _submit_case_text(
     *,
     stop_after: int | None = None,
 ) -> tuple[str, list[dict]]:
+    ensure_authenticated_client(client)
     created = client.post("/api/sessions", json={})
     assert created.status_code == 201
     session = created.json()
@@ -72,6 +73,7 @@ def test_branching_replay_hub_non_destructive_rewind_custom_branch_and_score_imm
 ) -> None:
     app = _app(tmp_path, "replay-branching.sqlite3")
     with TestClient(app) as client, TestClient(app) as other:
+        ensure_authenticated_client(other)
         case_text = "Em dùng khóa cục bộ trong Python rồi trừ tồn kho sau."
         session_id, answers = _submit_case_text(client, case_text, "replay-branch")
         wait_for_evaluation_queue(app)
@@ -93,7 +95,7 @@ def test_branching_replay_hub_non_destructive_rewind_custom_branch_and_score_imm
         assert len(hub_data["eligible_answers"]) == 1
         assert hub_data["eligible_answers"][0]["eligible"] is True
         assert hub_data["eligible_answers"][0]["session_id"] == session_id
-        assert len(hub_data["cases"]) == 2
+        assert len(hub_data["cases"]) == 22
         assert "Mở Decision Replay từ bài làm này" in client.get("/replays").text
 
         # Starting replay returns cached multi-branch tree with exact quote anchor on root.
@@ -299,6 +301,7 @@ def test_anti_guessing_validator_downgrades_fabricated_quote_to_unspecified() ->
 def test_standalone_replay_and_html_studio_page_render_cleanly(tmp_path: Path) -> None:
     app = _app(tmp_path, "replay-standalone.sqlite3")
     with TestClient(app) as client:
+        ensure_authenticated_client(client)
         hub = client.get("/api/replays").json()
         first_case = hub["cases"][0]
 
@@ -480,84 +483,6 @@ def test_repair_tree_links_heals_missing_parent_ids_on_cached_runs(tmp_path: Pat
     from source.service.question_bank_service import QuestionBankService
     from source.service.decision_replay_service import DecisionReplayService
 
-    store = SQLiteRepositoryStore(tmp_path / "heal-replay.sqlite3")
-    QuestionBankService().import_seed(store)
-    owner = "owner-heal-1"
-    owner_hash = hash_owner_token(owner)
-    now = datetime.now(UTC)
-
-    # Deliberately save a cached tree where child parent_id is None and visited misses intermediate step
-    broken_run = ReplayRun(
-        id="replayrun.brokenlinks",
-        question_id=QuestionId("case.c03.inventory_race.v1"),
-        question_version=1,
-        owner_token_hash=owner_hash,
-        root_node_id="node_root",
-        active_node_id="node_leaf",
-        visited_node_ids=("node_root", "node_leaf"),
-        nodes=(
-            ReplayTreeNode(
-                id="node_root",
-                parent_id=None,
-                branch_label="Gốc",
-                depth=0,
-                origin="answer_start",
-                answer_alignment="unspecified",
-                title="Root",
-                situation="Start",
-                consequence_summary="Start",
-                system_impact="Start",
-                tradeoff_note="Start",
-                options=(
-                    ReplayOptionBranch("o1", "Bước 1", "Desc 1", "node_mid"),
-                ),
-            ),
-            ReplayTreeNode(
-                id="node_mid",
-                parent_id=None,  # Missing parent!
-                branch_label="Nhánh giữa",
-                depth=0,  # Wrong depth!
-                origin="prebuilt_branch",
-                answer_alignment="what_if_branch",
-                title="Mid",
-                situation="Mid",
-                consequence_summary="Mid",
-                system_impact="Mid",
-                tradeoff_note="Mid",
-                options=(
-                    ReplayOptionBranch("o2", "Bước 2", "Desc 2", "node_leaf"),
-                ),
-            ),
-            ReplayTreeNode(
-                id="node_leaf",
-                parent_id=None,  # Missing parent!
-                branch_label="Kết cục",
-                depth=0,
-                origin="prebuilt_branch",
-                answer_alignment="what_if_branch",
-                title="Leaf",
-                situation="Leaf",
-                consequence_summary="Leaf",
-                system_impact="Leaf",
-                tradeoff_note="Leaf",
-                trace_steps=(ReplayTraceStep("Req 1", "Lock", "held", "t = 0ms"),),
-                is_terminal=True,
-                invariants=(
-                    ReplayInvariantCheck("Safety 1", "preserved", "OK", category="safety"),
-                    ReplayInvariantCheck("Operational", "warning", "Wait spike", category="operational"),
-                ),
-                comparison_note="Compare cleanly.",
-            ),
-        ),
-        created_at=now,
-        updated_at=now,
-        title="Heal Test",
-        summary="Heal Summary",
-        linked_session_id=SessionId("session.heal"),
-        linked_answer_ref=AnswerRevisionRef(AnswerId("answer.heal"), 1),
-    )
-    store.save_replay_run(broken_run)
-
     app = create_app(
         settings=load_settings({
             "EVALUATION_PROVIDER": "fixture",
@@ -566,7 +491,81 @@ def test_repair_tree_links_heals_missing_parent_ids_on_cached_runs(tmp_path: Pat
         interpreter=FixtureProvider(),
     )
     with TestClient(app) as client:
-        client.cookies.set("interview_owner_id", owner)
+        owner = ensure_authenticated_client(client)
+        owner_hash = hash_owner_token(owner)
+        now = datetime.now(UTC)
+
+        # Deliberately save a cached tree where child parent_id is None and visited misses intermediate step
+        broken_run = ReplayRun(
+            id="replayrun.brokenlinks",
+            question_id=QuestionId("case.c03.inventory_race.v1"),
+            question_version=1,
+            owner_token_hash=owner_hash,
+            root_node_id="node_root",
+            active_node_id="node_leaf",
+            visited_node_ids=("node_root", "node_leaf"),
+            nodes=(
+                ReplayTreeNode(
+                    id="node_root",
+                    parent_id=None,
+                    branch_label="Gốc",
+                    depth=0,
+                    origin="answer_start",
+                    answer_alignment="unspecified",
+                    title="Root",
+                    situation="Start",
+                    consequence_summary="Start",
+                    system_impact="Start",
+                    tradeoff_note="Start",
+                    options=(
+                        ReplayOptionBranch("o1", "Bước 1", "Desc 1", "node_mid"),
+                    ),
+                ),
+                ReplayTreeNode(
+                    id="node_mid",
+                    parent_id=None,  # Missing parent!
+                    branch_label="Nhánh giữa",
+                    depth=0,  # Wrong depth!
+                    origin="prebuilt_branch",
+                    answer_alignment="what_if_branch",
+                    title="Mid",
+                    situation="Mid",
+                    consequence_summary="Mid",
+                    system_impact="Mid",
+                    tradeoff_note="Mid",
+                    options=(
+                        ReplayOptionBranch("o2", "Bước 2", "Desc 2", "node_leaf"),
+                    ),
+                ),
+                ReplayTreeNode(
+                    id="node_leaf",
+                    parent_id=None,  # Missing parent!
+                    branch_label="Kết cục",
+                    depth=0,
+                    origin="prebuilt_branch",
+                    answer_alignment="what_if_branch",
+                    title="Leaf",
+                    situation="Leaf",
+                    consequence_summary="Leaf",
+                    system_impact="Leaf",
+                    tradeoff_note="Leaf",
+                    trace_steps=(ReplayTraceStep("Req 1", "Lock", "held", "t = 0ms"),),
+                    is_terminal=True,
+                    invariants=(
+                        ReplayInvariantCheck("Safety 1", "preserved", "OK", category="safety"),
+                        ReplayInvariantCheck("Operational", "warning", "Wait spike", category="operational"),
+                    ),
+                    comparison_note="Compare cleanly.",
+                ),
+            ),
+            created_at=now,
+            updated_at=now,
+            title="Heal Test",
+            summary="Heal Summary",
+            linked_session_id=SessionId("session.heal"),
+            linked_answer_ref=AnswerRevisionRef(AnswerId("answer.heal"), 1),
+        )
+        app.state.container.session_repo.save_replay_run(broken_run)
         fetched = client.get("/api/replays/runs/replayrun.brokenlinks")
         assert fetched.status_code == 200
         data = fetched.json()
@@ -652,6 +651,7 @@ def test_async_replay_generation_enters_page_immediately_and_supports_retry_afte
         replay_simulator=GatedReplaySimulator(),
     )
     with TestClient(app) as client:
+        ensure_authenticated_client(client)
         hub = client.get("/api/replays").json()
         qid = hub["cases"][0]["question_id"]
 

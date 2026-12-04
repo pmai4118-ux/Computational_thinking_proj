@@ -17,7 +17,7 @@ from source.Model.repositories.interfaces import EvaluationInProgressError
 from source.service.providers.fixture_provider import FixtureProvider
 from source.service.providers.interfaces import ProviderErrorKind, ProviderFailureError
 from test.Control.test_saved_evaluation import _app, _submit
-from test.fixtures.session_flow import wait_for_evaluation_queue
+from test.fixtures.session_flow import ensure_authenticated_client, wait_for_evaluation_queue
 
 
 class BlockingInterpreter(FixtureProvider):
@@ -51,8 +51,9 @@ def test_parallel_evaluation_exposes_processing_and_commits_once(tmp_path: Path)
     provider = BlockingInterpreter()
     app = _app(tmp_path, provider)
     with TestClient(app) as owner, TestClient(app) as same_owner, TestClient(app) as stranger:
+        ensure_authenticated_client(stranger)
         session_id, answer_id = _submit(owner, "Atomic update and rollback.")
-        same_owner.cookies.set(OWNER_COOKIE_NAME, owner.cookies.get(OWNER_COOKIE_NAME))
+        same_owner.cookies.set(OWNER_COOKIE_NAME, owner.cookies.get(OWNER_COOKIE_NAME), domain="testserver.local", path="/")
         evaluate_url = f"/api/sessions/{session_id}/answers/{answer_id}/evaluate"
         read_url = f"/api/sessions/{session_id}/answers/{answer_id}/evaluations/1"
         assert stranger.get(read_url).status_code == 403

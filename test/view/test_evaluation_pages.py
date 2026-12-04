@@ -14,7 +14,11 @@ from source.config import ProviderMode, Settings
 from source.main import create_app
 from source.service.providers.fixture_provider import FixtureProvider
 from source.service.providers.interfaces import ProviderErrorKind, ProviderFailureError
-from test.fixtures.session_flow import complete_session, wait_for_evaluation_queue
+from test.fixtures.session_flow import (
+    complete_session,
+    ensure_authenticated_client,
+    wait_for_evaluation_queue,
+)
 
 
 def _app(tmp_path: Path, name: str, provider: object | None = None):
@@ -37,6 +41,8 @@ def test_web_form_saves_answer_and_advances_without_showing_partial_results(tmp_
     )
 
     with TestClient(app) as owner, TestClient(app) as stranger:
+        ensure_authenticated_client(owner)
+        ensure_authenticated_client(stranger)
         created = owner.post("/api/sessions", json={}).json()
         session_id = created["session_id"]
         question = created["current_question"]
@@ -74,6 +80,7 @@ def test_web_form_saves_answer_and_advances_without_showing_partial_results(tmp_
 def test_web_form_rejects_blank_answer_without_losing_draft(tmp_path: Path) -> None:
     app = _app(tmp_path, "invalid.sqlite3")
     with TestClient(app) as client:
+        ensure_authenticated_client(client)
         created = client.post("/api/sessions", json={}).json()
         session_id = created["session_id"]
         question = created["current_question"]
@@ -97,6 +104,7 @@ def test_web_form_rejects_blank_answer_without_losing_draft(tmp_path: Path) -> N
 def test_web_form_rejects_oversized_or_excess_field_payload_with_413(tmp_path: Path) -> None:
     app = _app(tmp_path, "oversized.sqlite3")
     with TestClient(app) as client:
+        ensure_authenticated_client(client)
         created = client.post("/api/sessions", json={}).json()
         session_id = created["session_id"]
         oversized = client.post(
@@ -221,6 +229,7 @@ def test_web_answer_post_and_health_remain_responsive_while_grading_runs(tmp_pat
     interpreter.interpret = Mock(side_effect=blocking_interpret)
     app = _app(tmp_path, "nonblocking.sqlite3", interpreter)
     with TestClient(app) as client:
+        ensure_authenticated_client(client)
         try:
             created = client.post("/api/sessions", json={}).json()
             session_id = created["session_id"]

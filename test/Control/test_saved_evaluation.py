@@ -15,7 +15,11 @@ from source.Model.ids import AnswerId
 from source.main import create_app
 from source.service.providers.fixture_provider import FixtureProvider
 from source.service.providers.interfaces import ProviderErrorKind, ProviderFailureError
-from test.fixtures.session_flow import complete_session, wait_for_evaluation_queue
+from test.fixtures.session_flow import (
+    complete_session,
+    ensure_authenticated_client,
+    wait_for_evaluation_queue,
+)
 
 
 def _app(tmp_path: Path, interpreter: object):
@@ -40,6 +44,7 @@ def test_saved_answer_api_validates_scores_persists_and_replays(tmp_path: Path) 
     answer_text = "An atomic transaction checks the current stock before decrementing it. "                   "A concurrent buyer cannot observe the same remaining item twice."
 
     with TestClient(app) as owner, TestClient(app) as stranger:
+        ensure_authenticated_client(stranger)
         session_id, answer_id = _submit(owner, answer_text)
         wait_for_evaluation_queue(app)
         base = f"/api/sessions/{session_id}/answers/{answer_id}"
@@ -70,8 +75,11 @@ def test_saved_answer_api_validates_scores_persists_and_replays(tmp_path: Path) 
     reopened_provider = Mock(wraps=FixtureProvider())
     reopened = _app(tmp_path, reopened_provider)
     with TestClient(reopened) as client:
+        assert client.get(read_url).status_code == 401
+        ensure_authenticated_client(client)
         assert client.get(read_url).status_code == 403
-        client.cookies.set(OWNER_COOKIE_NAME, owner_cookie)
+        client.cookies.clear()
+        client.cookies.set(OWNER_COOKIE_NAME, owner_cookie, domain="testserver.local", path="/")
         assert client.get(read_url).json() == first_response.json()
         reopened_provider.interpret.assert_not_called()
 

@@ -9,11 +9,14 @@ from uuid import uuid4
 from source.Model.evaluation import EvaluationResult, EvaluationStatus
 from source.Model.interview import Answer, Session, SessionState
 from source.Model.notification import Notification, NotificationCategory
-from source.Model.repositories.notification_repository import NotificationRepository
+from source.Model.repositories.notification_repository import (
+    NotificationRepository,
+    NotificationStore,
+)
 
 
 class NotificationService:
-    def __init__(self, repository: NotificationRepository) -> None:
+    def __init__(self, repository: NotificationStore) -> None:
         self._repository = repository
 
     def list_for_owner(

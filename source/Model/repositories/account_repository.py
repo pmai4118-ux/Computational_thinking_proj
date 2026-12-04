@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import sqlite3
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Iterator
+from threading import Lock
+from typing import Iterator, Protocol
 
 from source.Model.account import Account
 from source.Model.candidate_profile import CandidateProfile
@@ -14,6 +16,21 @@ from source.Model.candidate_profile import CandidateProfile
 
 class AccountExistsError(ValueError):
     """An account already uses the requested email."""
+
+
+class AccountRepository(Protocol):
+    """Persistence contract for account identities, profiles, and login rate limits."""
+
+    def find_by_email(self, email: str) -> Account | None: ...
+    def find_by_id(self, account_id: str) -> Account | None: ...
+    def create(self, account: Account) -> Account: ...
+    def get_candidate_profile(self, account_id: str) -> CandidateProfile: ...
+    def save_candidate_profile(self, profile: CandidateProfile, *, display_name: str) -> None: ...
+    def update_password_hash(self, account_id: str, password_hash: str) -> bool: ...
+    def claim_anonymous_history(self, old_owner_hash: str, account_owner_hash: str) -> None: ...
+    def rate_limited(self, fingerprints: tuple[str, ...], cutoff: datetime, limit: int) -> bool: ...
+    def record_failed_attempt(self, fingerprints: tuple[str, ...], now: datetime) -> None: ...
+    def clear_attempts(self, fingerprints: tuple[str, ...]) -> None: ...
 
 
 class SQLiteAccountRepository:
@@ -175,14 +192,32 @@ class SQLiteAccountRepository:
         if not old_owner_hash or old_owner_hash == account_owner_hash:
             return
         with self._connect() as connection, connection:
-            connection.execute(
-                "UPDATE sessions SET owner_token_hash = ? WHERE owner_token_hash = ?",
-                (account_owner_hash, old_owner_hash),
-            )
-            connection.execute(
-                "UPDATE competency_profiles SET owner_token_hash = ? WHERE owner_token_hash = ?",
-                (account_owner_hash, old_owner_hash),
-            )
+            tables = {
+                row[0]
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                )
+            }
+            if "competency_profiles" in tables:
+                connection.execute(
+                    """DELETE FROM competency_profiles
+                    WHERE owner_token_hash = ? AND (skill_id, criterion_type) IN (
+                        SELECT skill_id, criterion_type FROM competency_profiles WHERE owner_token_hash = ?
+                    )""",
+                    (old_owner_hash, account_owner_hash),
+                )
+            for table in (
+                "sessions",
+                "competency_profiles",
+                "job_analyses",
+                "follow_up_probes",
+                "decision_replay_runs",
+            ):
+                if table in tables:
+                    connection.execute(
+                        f"UPDATE {table} SET owner_token_hash = ? WHERE owner_token_hash = ?",
+                        (account_owner_hash, old_owner_hash),
+                    )
 
     def rate_limited(self, fingerprints: tuple[str, ...], cutoff: datetime, limit: int) -> bool:
         if not fingerprints:
@@ -218,4 +253,97 @@ class SQLiteAccountRepository:
             )
 
 
-__all__ = ["AccountExistsError", "SQLiteAccountRepository"]
+class MemoryAccountRepository:
+    """In-memory account store for composition-root tests with injected fake repositories."""
+
+    def __init__(self) -> None:
+        self._lock = Lock()
+        self._accounts_by_id: dict[str, Account] = {}
+        self._id_by_email: dict[str, str] = {}
+        self._profiles: dict[str, CandidateProfile] = {}
+        self._attempts: list[tuple[str, datetime]] = []
+
+    def find_by_email(self, email: str) -> Account | None:
+        with self._lock:
+            account_id = self._id_by_email.get(email.casefold())
+            return self._accounts_by_id.get(account_id) if account_id else None
+
+    def find_by_id(self, account_id: str) -> Account | None:
+        with self._lock:
+            return self._accounts_by_id.get(account_id)
+
+    def create(self, account: Account) -> Account:
+        key = account.email.casefold()
+        with self._lock:
+            if key in self._id_by_email or account.account_id in self._accounts_by_id:
+                raise AccountExistsError("That email is already registered.")
+            self._accounts_by_id[account.account_id] = account
+            self._id_by_email[key] = account.account_id
+            return account
+
+    def get_candidate_profile(self, account_id: str) -> CandidateProfile:
+        with self._lock:
+            return self._profiles.get(account_id, CandidateProfile(account_id=account_id))
+
+    def save_candidate_profile(
+        self, profile: CandidateProfile, *, display_name: str
+    ) -> None:
+        with self._lock:
+            existing = self._accounts_by_id.get(profile.account_id)
+            if existing is None:
+                raise LookupError("Account does not exist.")
+            self._accounts_by_id[profile.account_id] = replace(
+                existing, display_name=display_name
+            )
+            self._profiles[profile.account_id] = profile
+
+    def update_password_hash(self, account_id: str, password_hash: str) -> bool:
+        with self._lock:
+            existing = self._accounts_by_id.get(account_id)
+            if existing is None:
+                return False
+            self._accounts_by_id[account_id] = replace(
+                existing, password_hash=password_hash
+            )
+            return True
+
+    def claim_anonymous_history(self, old_owner_hash: str, account_owner_hash: str) -> None:
+        del old_owner_hash, account_owner_hash
+
+    def rate_limited(self, fingerprints: tuple[str, ...], cutoff: datetime, limit: int) -> bool:
+        if not fingerprints:
+            return False
+        fp_set = set(fingerprints)
+        cutoff_utc = cutoff.astimezone(UTC)
+        with self._lock:
+            count = sum(
+                1
+                for fp, ts in self._attempts
+                if fp in fp_set and ts.astimezone(UTC) >= cutoff_utc
+            )
+        return count >= limit
+
+    def record_failed_attempt(self, fingerprints: tuple[str, ...], now: datetime) -> None:
+        moment = now.astimezone(UTC)
+        retention_cutoff = datetime.fromtimestamp(datetime.now(UTC).timestamp() - 86_400, UTC)
+        with self._lock:
+            self._attempts = [
+                (fp, ts) for fp, ts in self._attempts if ts >= retention_cutoff
+            ]
+            for fp in set(fingerprints):
+                self._attempts.append((fp, moment))
+
+    def clear_attempts(self, fingerprints: tuple[str, ...]) -> None:
+        if not fingerprints:
+            return
+        fp_set = set(fingerprints)
+        with self._lock:
+            self._attempts = [(fp, ts) for fp, ts in self._attempts if fp not in fp_set]
+
+
+__all__ = [
+    "AccountExistsError",
+    "AccountRepository",
+    "MemoryAccountRepository",
+    "SQLiteAccountRepository",
+]

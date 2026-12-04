@@ -230,20 +230,39 @@ class DashboardService:
         now_vn = _to_vn_datetime(now or datetime.now(UTC))
         today_vn = now_vn.date()
 
-        approved_questions = self._content_repo.list_approved_questions(
-            role="backend_developer",
-            level="intern_fresher",
-            language="vi",
+        approved_questions = (
+            *self._content_repo.list_approved_questions(
+                role="backend_developer",
+                level="intern_fresher",
+                language="vi",
+            ),
+            *self._content_repo.list_approved_questions(
+                role="backend_developer",
+                level="intern_fresher",
+                language="en",
+            ),
         )
-        question_bank_total = len(approved_questions)
+        question_bank_total = len({q.id for q in approved_questions})
         question_cache: dict[VersionedRef[QuestionId], Question | None] = {
             q.ref: q for q in approved_questions
         }
 
-        sessions: tuple[Session, ...] = (
+        raw_sessions: tuple[Session, ...] = (
             self._session_repo.list_sessions_by_owner(owner_token_hash)
             if owner_token_hash
             else ()
+        )
+        sessions = tuple(
+            sorted(
+                raw_sessions,
+                key=lambda s: (
+                    (s.created_at or datetime.min.replace(tzinfo=UTC)).astimezone(UTC)
+                    if (s.created_at is None or s.created_at.tzinfo is not None)
+                    else s.created_at.replace(tzinfo=UTC),
+                    str(s.id),
+                ),
+                reverse=True,
+            )
         )
 
         total_answered = 0

@@ -32,7 +32,7 @@ class QuestionFilterDTO(BaseModel):
 
 class HintRequestDTO(BaseModel):
     level: int = Field(default=1, ge=1, le=3)
-    current_answer: str | None = None
+    current_answer: str | None = Field(default=None, max_length=20000)
 
 
 class QuestionController:
@@ -111,6 +111,7 @@ class QuestionController:
             role=role, level=level, language=language
         )
         skills_map = {s.id: s.label for s in self._content_repo.list_skills()}
+        source_cache: dict[SourceId, dict[str, Any] | None] = {}
 
         filtered = []
         for q in all_questions:
@@ -135,6 +136,9 @@ class QuestionController:
 
             hints = self._hint_service.get_hints_for_question(str(q.id))
 
+            if q.source_id not in source_cache:
+                source_cache[q.source_id] = self._source_metadata(q.source_id)
+
             filtered.append(
                 {
                     "id": str(q.id),
@@ -158,7 +162,7 @@ class QuestionController:
                     "criteria_count": criteria_count,
                     "max_score": max_score,
                     "hints_count": len(hints),
-                    "source": self._source_metadata(q.source_id),
+                    "source": source_cache[q.source_id],
                 }
             )
 
@@ -248,6 +252,7 @@ class QuestionController:
             "level",
             "difficulty",
             "language",
+            "company",
             "prompt",
             "code",
             "code_language",

@@ -618,6 +618,24 @@ class InterviewService:
         if self._notification_service is not None:
             try:
                 self._notification_service.record_session_finished(session)
+                if self._evaluation_repo is not None and session.state in {
+                    SessionState.COMPLETED,
+                    SessionState.ENDED_EARLY,
+                }:
+                    latest_by_q: dict[VersionedRef[QuestionId], Answer] = {}
+                    for ans in self._session_repo.list_answers_for_session(session.id):
+                        if ans.question_ref not in session.question_refs:
+                            continue
+                        prev = latest_by_q.get(ans.question_ref)
+                        if prev is None or ans.revision > prev.revision:
+                            latest_by_q[ans.question_ref] = ans
+                    for ans in latest_by_q.values():
+                        latest_eval = self._evaluation_repo.get_latest_evaluation_for_answer(ans.ref)
+                        if latest_eval is not None and latest_eval.status in {
+                            EvaluationStatus.COMPLETED,
+                            EvaluationStatus.FAILED,
+                        }:
+                            self._notification_service.record_evaluation(session, ans, latest_eval)
             except Exception:
                 logger.exception("Could not record notification for finished session %s", session.id)
         if self._profile_service is not None:

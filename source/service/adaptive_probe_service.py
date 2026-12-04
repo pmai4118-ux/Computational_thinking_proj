@@ -20,6 +20,7 @@ from source.Model.repositories.interfaces import (
 from source.service.evaluation_service import EvaluationService
 from source.service.interview_service import InterviewService, SessionExpiredError
 from source.service.providers.interfaces import EvidenceInterpreter, ProviderFailureError
+from source.service.scoring_service import ScoringError
 
 MAX_PROBES_PER_ANSWER = 1
 MAX_PROBES_PER_SESSION = 2
@@ -145,12 +146,18 @@ class AdaptiveProbeService:
                 answer_probes, session_probes, alt_question, alt_note,
             )
 
-        if len(answer_probes) >= MAX_PROBES_PER_ANSWER:
+        evaluated_answer_probes = [
+            p for p in answer_probes if p.status is ProbeStatus.EVALUATED
+        ]
+        evaluated_session_probes = [
+            p for p in session_probes if p.status is ProbeStatus.EVALUATED
+        ]
+        if len(evaluated_answer_probes) >= MAX_PROBES_PER_ANSWER:
             return self._stopped_plan(
                 session_id, answer_ref, "answer_probe_limit_reached", policy_summary,
                 answer_probes, session_probes, alt_question, alt_note,
             )
-        if len(session_probes) >= MAX_PROBES_PER_SESSION:
+        if len(evaluated_session_probes) >= MAX_PROBES_PER_SESSION:
             return self._stopped_plan(
                 session_id, answer_ref, "session_probe_limit_reached", policy_summary,
                 answer_probes, session_probes, alt_question, alt_note,
@@ -171,9 +178,9 @@ class AdaptiveProbeService:
             can_probe=True,
             stop_reason=None,
             policy_summary=policy_summary,
-            answer_probes_used=len(answer_probes),
+            answer_probes_used=len(evaluated_answer_probes),
             answer_probe_limit=MAX_PROBES_PER_ANSWER,
-            session_probes_used=len(session_probes),
+            session_probes_used=len(evaluated_session_probes),
             session_probe_limit=MAX_PROBES_PER_SESSION,
             recommended_criterion_id=criterion.id,
             recommended_criterion_label=criterion.label,
@@ -299,7 +306,10 @@ class AdaptiveProbeService:
                 created_at=now,
                 answered_at=datetime.now(UTC),
             )
-        except ProviderFailureError as error:
+        except (ProviderFailureError, ScoringError) as error:
+            failure_msg = (
+                error.message if isinstance(error, ProviderFailureError) else str(error)
+            )
             probe = FollowUpProbe(
                 id=probe_id,
                 session_id=session_id,
@@ -317,7 +327,7 @@ class AdaptiveProbeService:
                 outcome_status=None,
                 outcome_score=None,
                 outcome_max_score=target_criterion.max_score,
-                outcome_explanation=error.message,
+                outcome_explanation=failure_msg,
                 outcome_quote=None,
                 created_at=now,
                 answered_at=datetime.now(UTC),
@@ -342,9 +352,13 @@ class AdaptiveProbeService:
             can_probe=False,
             stop_reason=stop_reason,
             policy_summary=policy_summary,
-            answer_probes_used=len(answer_probes),
+            answer_probes_used=sum(
+                1 for p in answer_probes if p.status is ProbeStatus.EVALUATED
+            ),
             answer_probe_limit=MAX_PROBES_PER_ANSWER,
-            session_probes_used=len(session_probes),
+            session_probes_used=sum(
+                1 for p in session_probes if p.status is ProbeStatus.EVALUATED
+            ),
             session_probe_limit=MAX_PROBES_PER_SESSION,
             recommended_criterion_id=None,
             recommended_criterion_label=None,

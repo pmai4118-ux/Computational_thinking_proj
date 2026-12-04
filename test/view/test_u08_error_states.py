@@ -103,6 +103,9 @@ def test_u08_session_expiry_mutation_returns_410_with_recovery_guidance(
     app = create_app(settings=settings)
 
     with TestClient(app) as client:
+        from test.fixtures.session_flow import ensure_authenticated_client
+
+        ensure_authenticated_client(client)
         created = client.post("/api/sessions", json={}).json()
         session_id = created["session_id"]
         question = created["current_question"]
@@ -207,6 +210,9 @@ def test_u08_provider_failure_remains_hidden_until_all_questions_are_answered(
     app = create_app(settings=settings, interpreter=provider)
 
     with TestClient(app) as client:
+        from test.fixtures.session_flow import ensure_authenticated_client
+
+        ensure_authenticated_client(client)
         created = client.post("/api/sessions", json={}).json()
         session_id = created["session_id"]
         question = created["current_question"]

@@ -9,7 +9,11 @@ from fastapi.testclient import TestClient
 from source.config import load_settings
 from source.main import create_app
 from source.service.providers.fixture_provider import FixtureProvider
-from test.fixtures.session_flow import complete_session, wait_for_evaluation_queue
+from test.fixtures.session_flow import (
+    complete_session,
+    ensure_authenticated_client,
+    wait_for_evaluation_queue,
+)
 
 
 def test_profile_page_renders_empty_state_then_owner_scoped_competency_data(tmp_path: Path) -> None:
@@ -21,6 +25,8 @@ def test_profile_page_renders_empty_state_then_owner_scoped_competency_data(tmp_
         interpreter=FixtureProvider(),
     )
     with TestClient(app) as student_a, TestClient(app) as student_b:
+        ensure_authenticated_client(student_a)
+        ensure_authenticated_client(student_b)
         empty = student_a.get("/profile")
         assert empty.status_code == 200
         assert "Hồ sơ năng lực qua các phiên" in empty.text

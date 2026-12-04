@@ -2,12 +2,20 @@
 (() => {
   'use strict';
   const api = window.InterviewApi;
+  function currentWorkspaceDraft() {
+    const prose = document.getElementById('answer-text')?.value || '';
+    const code = document.getElementById('answer-code')?.value || '';
+    if (!code.trim()) return prose.trim();
+    const lang = document.querySelector('[data-coding-panel]')?.dataset?.codingLang || 'python';
+    const block = `\`\`\`${lang}\n${code.replace(/\s+$/, '')}\n\`\`\``;
+    return prose.trim() ? `${prose.replace(/\s+$/, '')}\n\n${block}` : block;
+  }
   document.querySelectorAll('.js-load-hint').forEach(button => {
     let loadedDraft = null;
     button.addEventListener('click', async () => {
       const content = document.getElementById(button.getAttribute('aria-controls'));
       if (!content) return;
-      const draft = document.getElementById('answer-text')?.value.trim() || '';
+      const draft = currentWorkspaceDraft();
       if (button.dataset.loaded === 'true' && loadedDraft === draft) {
         content.hidden = !content.hidden;
         button.setAttribute('aria-expanded', String(!content.hidden));

@@ -2,7 +2,53 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
+from uuid import uuid4
+
+from source.Control.interview_controller import OWNER_COOKIE_NAME
+from source.Model.account import Account
+
+
+def ensure_authenticated_client(
+    client: Any,
+    *,
+    email: str | None = None,
+    display_name: str = "Synthetic Test Learner",
+) -> str:
+    """Bind a synthetic signed-in account cookie to `client` when not already authenticated."""
+    auth_controller = client.app.state.container.auth_controller
+    existing_tokens = [
+        cookie.value
+        for cookie in client.cookies.jar
+        if cookie.name == OWNER_COOKIE_NAME and cookie.value
+    ]
+    for existing_token in existing_tokens:
+        if auth_controller.account_for_owner_token(existing_token) is not None:
+            return str(existing_token)
+
+    uid = uuid4().hex[:12]
+    resolved_email = (email or f"learner.{uid}@example.test").strip().casefold()
+    auth_service = auth_controller._service
+    existing = auth_service._repository.find_by_email(resolved_email)
+    if existing is None:
+        account = auth_service._repository.create(
+            Account(
+                account_id=uid,
+                email=resolved_email,
+                password_hash=None,
+                created_at=datetime.now(UTC),
+                display_name=display_name,
+            )
+        )
+    else:
+        account = existing
+    token = auth_service.owner_token(account)
+    host = getattr(getattr(client, "base_url", None), "host", "") or "testserver"
+    cookie_domain = host if "." in host else f"{host}.local"
+    client.cookies.delete(OWNER_COOKIE_NAME)
+    client.cookies.set(OWNER_COOKIE_NAME, token, domain=cookie_domain, path="/")
+    return token
 
 
 def complete_session(
@@ -12,6 +58,7 @@ def complete_session(
     submission_prefix: str = "complete-session",
 ) -> tuple[str, list[dict[str, Any]]]:
     """Create a four-question session, answer each question in order, and finish it."""
+    ensure_authenticated_client(client)
     created = client.post("/api/sessions", json={})
     assert created.status_code == 201
     session = created.json()

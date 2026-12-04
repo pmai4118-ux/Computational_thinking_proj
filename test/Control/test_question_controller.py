@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from source.config import load_settings
 from source.main import create_app
+from test.fixtures.session_flow import ensure_authenticated_client
 
 
 @pytest.fixture
@@ -16,6 +17,7 @@ def client(tmp_path):
     )
     app = create_app(settings=settings)
     with TestClient(app) as test_client:
+        ensure_authenticated_client(test_client)
         yield test_client
 
 
@@ -146,6 +148,7 @@ def test_post_hints_invokes_live_hint_generator_when_draft_provided(tmp_path):
     )
     app = create_app(settings=settings, interpreter=FakeLiveHintProvider())
     with TestClient(app) as live_client:
+        ensure_authenticated_client(live_client)
         res = live_client.post(
             "/api/questions/case.c03.inventory_race.v1/hints",
             json={"level": 2, "current_answer": "Em dùng lock để chặn 2 request."},

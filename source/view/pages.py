@@ -229,9 +229,11 @@ def build_pages_router(
         "insufficient_history": "Mới quan sát 1 lần",
     }
     confidence_labels = {
-        "limited": "Bằng chứng còn ít",
-        "mixed": "Kết quả qua các phiên không đồng đều",
+        "limited": "Mới quan sát 1 lần (bằng chứng còn ít)",
+        "mixed": "Kết quả chưa đồng đều qua các phiên",
+        "repeated": "Quan sát lặp lại ổn định",
         "consistent": "Quan sát lặp lại ổn định",
+        "unresolved": "Chưa đủ căn cứ để kết luận",
     }
 
     def history_context(request: Request, *, recent_only: bool) -> dict[str, object]:
@@ -328,7 +330,7 @@ def build_pages_router(
         counts = {
             "strength": sum(1 for e in profile_dto.entries if e.state.value == "observed_strength"),
             "practice": sum(1 for e in profile_dto.entries if e.state.value == "needs_practice"),
-            "unresolved": sum(1 for e in profile_dto.entries if e.state.value == "unresolved"),
+            "unresolved": sum(1 for e in profile_dto.entries if e.state.value == "insufficient_evidence"),
         }
         html = profile_template.render(
             demo_mode_label=controller.demo_mode_label,
@@ -369,6 +371,7 @@ def build_pages_router(
         role = _first_form_value(parsed, "role", "backend_developer")
         level = _first_form_value(parsed, "level", "intern_fresher")
         language = _first_form_value(parsed, "language", "vi")
+        evaluation_timing = _first_form_value(parsed, "evaluation_timing", "after_session")
 
         token, created_new = ensure_owner_cookie_token(
             request.cookies.get(OWNER_COOKIE_NAME)
@@ -380,6 +383,7 @@ def build_pages_router(
                 level=level,
                 language=language,
                 owner_token=token,
+                evaluation_timing=evaluation_timing,
             )
         except ApiControllerError as error:
             html = setup_template.render(
@@ -397,8 +401,7 @@ def build_pages_router(
             url=f"/sessions/{created.session_id}",
             status_code=status.HTTP_303_SEE_OTHER,
         )
-        if created_new:
-            apply_owner_cookie(redirect, token)
+        apply_owner_cookie(redirect, token)
         return redirect
 
     def _get_owned_session_page_data(
@@ -461,7 +464,7 @@ def build_pages_router(
                 demo_mode_label=controller.demo_mode_label,
                 session=session_dto,
                 submission_id=token_urlsafe(16),
-                answer_text="",
+                answer_text=session_dto.current_draft or "",
                 error_message="Yêu cầu gửi câu trả lời quá lớn hoặc có quá nhiều trường.",
                 recovery_action="Vui lòng rút gọn nội dung (tối đa 20.000 ký tự) rồi gửi lại.",
             )

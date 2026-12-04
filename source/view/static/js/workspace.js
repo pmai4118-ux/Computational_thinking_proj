@@ -423,14 +423,15 @@
     }
   }
 
+  const hadServerDraft = Boolean(field && field.value);
   restoreSplitDraft();
   if (!page.dataset.answerId) {
-    const restoredPlain = (!field || !field.value) ? storage.get(draftKey) : null;
+    const restoredPlain = !hadServerDraft ? storage.get(draftKey) : null;
     if (restoredPlain !== null && field) {
       field.value = restoredPlain;
       restoreSplitDraft();
     }
-    initOutlineEditor({ initialPlainDraft: restoredPlain });
+    initOutlineEditor({ initialPlainDraft: restoredPlain !== null ? field.value : null });
   } else {
     disableOutlineForReadOnlyServerAnswer();
   }
@@ -474,6 +475,9 @@
     if (label) label.textContent = "Bản nháp chưa lưu xong";
     if (typeof window.clearTimeout === "function") window.clearTimeout(timer);
     const text = composeAnswerText();
+    if (!page.dataset.answerId) {
+      storage.set(draftKey, text);
+    }
     if (typeof window.setTimeout === "function") {
       timer = window.setTimeout(() => saveDraft(text).catch(() => {
         if (label) label.textContent = "Chưa lưu được bản nháp. Hãy thử Lưu và thoát hoặc sao chép nội dung.";

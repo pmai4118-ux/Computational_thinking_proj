@@ -17,7 +17,11 @@ from source.Model.evaluation import AnswerRevisionRef
 from source.Model.ids import AnswerId, SessionId
 from source.Model.interview import SessionState
 from source.service.providers.interfaces import ProviderErrorKind, ProviderFailureError
-from test.fixtures.session_flow import complete_session, wait_for_evaluation_queue
+from test.fixtures.session_flow import (
+    complete_session,
+    ensure_authenticated_client,
+    wait_for_evaluation_queue,
+)
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 SOURCE_DIR = ROOT_DIR / "source"
@@ -40,6 +44,7 @@ def test_q06_incomplete_session_blocks_manual_evaluation_and_review(tmp_path: Pa
     app = _build_app(tmp_path, "q06_expired_eval.sqlite3", interpreter=provider)
 
     with TestClient(app) as client:
+        ensure_authenticated_client(client)
         created = client.post("/api/sessions", json={}).json()
         session_id = created["session_id"]
         question = created["current_question"]
@@ -189,6 +194,7 @@ def test_q06_expired_session_status_is_localized_in_welcome_and_summary(
     """Q06-03: Expired sessions show Vietnamese label 'Đã hết hạn' instead of raw English or 'Đã lưu'."""
     app = _build_app(tmp_path, "q06_expired_label.sqlite3")
     with TestClient(app) as client:
+        ensure_authenticated_client(client)
         created = client.post("/api/sessions", json={}).json()
         session_id = created["session_id"]
         session_repo = app.state.container.session_repo

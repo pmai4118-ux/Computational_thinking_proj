@@ -282,3 +282,98 @@ test("imported UTF-8 source joins the existing draft and rejected files preserve
   assert.match(page.element("#source-file-status").textContent, /80 KB/);
   assert.equal(code.value, '# existing\n\nprint("Tiếng Việt")\n');
 });
+
+test("code-only server draft is preserved instead of overwritten by stale sessionStorage", () => {
+  const handlers = new Map();
+  const elements = new Map();
+  const storage = new Map([["draft:v2:session-1:question-1:v1", "Stale browser draft"]]);
+  function element(selector) {
+    if (!elements.has(selector)) {
+      elements.set(selector, {
+        value: "", textContent: "", hidden: false, disabled: false,
+        dataset: {}, readOnly: false,
+        addEventListener(name, callback) { handlers.set(`${selector}:${name}`, callback); },
+        focus() {},
+        insertAdjacentElement() {},
+      });
+    }
+    return elements.get(selector);
+  }
+  element("[data-workspace]").dataset = {
+    sessionId: "session-1", questionId: "question-1", questionVersion: "1",
+    currentIndex: "0", answerId: "",
+  };
+  element("#answer-text").value = "";
+  element("#answer-code").value = "def server_saved():\n    return 42";
+  const sessionStorage = {
+    getItem: (key) => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, value),
+    removeItem: (key) => storage.delete(key),
+  };
+  const window = {
+    InterviewApi: { saveDraft: async () => {} },
+    crypto: { randomUUID: () => "sub-code-only" },
+    sessionStorage,
+    addEventListener() {},
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    location: { origin: "http://localhost", assign() {} },
+  };
+  vm.runInNewContext(script, {
+    window,
+    document: { querySelector: element, createElement: () => ({ addEventListener() {} }) },
+    sessionStorage, URL, TextDecoder,
+    Date: { now: () => 1000 }, Math, JSON, Number, String, Boolean, Error,
+    encodeURIComponent,
+  });
+  assert.equal(element("#answer-code").value, "def server_saved():\n    return 42");
+  assert.equal(element("#answer-text").value, "");
+});
+
+test("workspace_hints.js includes #answer-code fence when requesting live AI hint", async () => {
+  const hintsScript = fs.readFileSync(
+    path.join(__dirname, "../../source/view/static/js/workspace_hints.js"), "utf8"
+  );
+  const generatedCalls = [];
+  let clickHandler = null;
+  const contentEl = { hidden: true, textContent: "" };
+  const buttonEl = {
+    dataset: { questionId: "prog.py.1", level: "2" },
+    disabled: false,
+    getAttribute: (attr) => (attr === "aria-controls" ? "ws-hint-2" : null),
+    setAttribute() {},
+    removeAttribute() {},
+    addEventListener(name, cb) { if (name === "click") clickHandler = cb; },
+  };
+  const byId = {
+    "answer-text": { value: "" },
+    "answer-code": { value: "def check_stock():\n    pass" },
+    "ws-hint-2": contentEl,
+  };
+  const window = {
+    InterviewApi: {
+      generateHint: async (qid, level, draft) => {
+        generatedCalls.push({ qid, level, draft });
+        return { content: "Kiểm tra điều kiện tồn kho trong transaction." };
+      },
+      getHints: async () => [{ content: "Static fallback" }],
+    },
+  };
+  vm.runInNewContext(hintsScript, {
+    window,
+    document: {
+      getElementById: (id) => byId[id] || null,
+      querySelector: (sel) => (sel === "[data-coding-panel]" ? { dataset: { codingLang: "python" } } : null),
+      querySelectorAll: (sel) => (sel === ".js-load-hint" ? [buttonEl] : []),
+    },
+    Number, String, Error,
+  });
+  assert.ok(clickHandler);
+  await clickHandler();
+  assert.equal(generatedCalls.length, 1);
+  assert.equal(
+    generatedCalls[0].draft,
+    "```python\ndef check_stock():\n    pass\n```"
+  );
+  assert.equal(contentEl.textContent, "Kiểm tra điều kiện tồn kho trong transaction.");
+});

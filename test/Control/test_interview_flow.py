@@ -34,7 +34,11 @@ from source.Control.schemas import (
 from source.main import create_app
 from source.service.providers.fixture_provider import FixtureProvider
 from source.service.providers.interfaces import ProviderErrorKind, ProviderFailureError
-from test.fixtures.session_flow import complete_session, wait_for_evaluation_queue
+from test.fixtures.session_flow import (
+    complete_session,
+    ensure_authenticated_client,
+    wait_for_evaluation_queue,
+)
 
 
 class BlockingInterpreter(FixtureProvider):
@@ -87,6 +91,7 @@ def test_q02_session_ownership_and_forbidden_stranger_access(tmp_path: Path) -> 
     app = _build_test_app(tmp_path, "ownership.sqlite3")
 
     with TestClient(app) as owner_client, TestClient(app) as stranger_client:
+        ensure_authenticated_client(owner_client)
         # 1. Owner creates a session
         created_resp = owner_client.post(
             "/api/sessions",
@@ -99,13 +104,14 @@ def test_q02_session_ownership_and_forbidden_stranger_access(tmp_path: Path) -> 
         # Owner can read session
         assert owner_client.get(f"/api/sessions/{session_id}").status_code == 200
 
-        # Stranger (no cookie) receives 403
+        # Stranger (no account cookie) receives 401 with login_url per docs/api_contract.md §1.1
         unauth_read = stranger_client.get(f"/api/sessions/{session_id}")
-        assert unauth_read.status_code == 403
-        err = ApiErrorResponse.model_validate(unauth_read.json())
-        assert err.error_code is ErrorCode.SESSION_FORBIDDEN
+        assert unauth_read.status_code == 401
+        assert "login_url" in unauth_read.json()
+        assert unauth_read.json()["login_url"].startswith("/auth/login?next=")
 
-        # Stranger creates their own session to get a different valid cookie
+        # Stranger authenticates as a different account and creates their own session
+        ensure_authenticated_client(stranger_client)
         stranger_own = stranger_client.post("/api/sessions", json={})
         assert stranger_own.status_code == 201
 
@@ -183,6 +189,7 @@ def test_q02_resource_not_found_handling(tmp_path: Path) -> None:
     app = _build_test_app(tmp_path, "not_found.sqlite3")
 
     with TestClient(app) as client:
+        ensure_authenticated_client(client)
         # Must establish owner cookie first
         client.post("/api/sessions", json={})
 
@@ -214,6 +221,7 @@ def test_q02_strict_question_sequence_and_idempotent_next(tmp_path: Path) -> Non
     app = _build_test_app(tmp_path, "sequence.sqlite3")
 
     with TestClient(app) as client:
+        ensure_authenticated_client(client)
         created = client.post("/api/sessions", json={}).json()
         session_id = created["session_id"]
         question = created["current_question"]
@@ -261,6 +269,7 @@ def test_q02_duplicate_submission_and_conflict_handling(tmp_path: Path) -> None:
     app = _build_test_app(tmp_path, "duplicate_submit.sqlite3")
 
     with TestClient(app) as client:
+        ensure_authenticated_client(client)
         session = client.post("/api/sessions", json={}).json()
         session_id = session["session_id"]
         question = session["current_question"]
@@ -321,7 +330,7 @@ def test_q02_concurrent_evaluation_and_timeout_retry(tmp_path: Path) -> None:
         )
         answer_id = answers[0]["answer_id"]
         owner_cookie = owner.cookies.get(OWNER_COOKIE_NAME)
-        same_owner.cookies.set(OWNER_COOKIE_NAME, owner_cookie)
+        same_owner.cookies.set(OWNER_COOKIE_NAME, owner_cookie, domain="testserver.local", path="/")
         assert blocking_provider.started.wait(timeout=10)
         eval_url = f"/api/sessions/{session_id}/answers/{answer_id}/evaluate"
         read_url = f"/api/sessions/{session_id}/answers/{answer_id}/evaluations/1"
@@ -378,6 +387,7 @@ def test_q02_full_four_question_interview_flow_to_exercise_practice(tmp_path: Pa
     app = _build_test_app(tmp_path, "golden_flow.sqlite3")
 
     with TestClient(app) as client:
+        ensure_authenticated_client(client)
         # Step 1: Create session with Vietnamese intern/fresher backend blueprint
         create_resp = client.post(
             "/api/sessions",
@@ -509,6 +519,7 @@ def test_q02_early_session_termination_preserves_records_and_disables_advancing(
     app = _build_test_app(tmp_path, "early_end.sqlite3")
 
     with TestClient(app) as client:
+        ensure_authenticated_client(client)
         session = client.post("/api/sessions", json={}).json()
         session_id = session["session_id"]
         question = session["current_question"]

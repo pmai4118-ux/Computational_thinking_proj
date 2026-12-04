@@ -92,6 +92,9 @@ def test_full_history_is_newest_first_and_does_not_leak_another_owners_sessions(
     assert 'href="/history" aria-current="page"' in page.text
     assert "data-history-all" not in page.text
     with TestClient(ui_client.app) as stranger:
+        from test.fixtures.session_flow import ensure_authenticated_client
+
+        ensure_authenticated_client(stranger)
         private = stranger.get(f"/history?session_id={ids[0]}")
         assert private.status_code == 200
         assert HistoryRows(private.text).ids == []

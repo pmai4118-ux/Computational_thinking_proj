@@ -57,16 +57,16 @@
       {% endfor %}
     </nav>
       <div class="site-header__right">
-        {% if has_account_session %}
-        <a class="notification-nav-link" href="/notifications"{% if current_nav == 'notifications' %} aria-current="page"{% endif %} data-notification-link aria-label="Thông báo" title="Thông báo">
-          <span class="material-symbols-outlined" aria-hidden="true">notifications_none</span>
-          <span class="notification-count-badge" data-notification-count hidden></span>
-        </a>
         {% if demo_mode_label %}
           <span class="badge badge--demo" role="status" title="{{ demo_mode_label }}" aria-label="Chế độ dữ liệu: {{ demo_mode_label }}">
             <span class="header-mode-full">{{ demo_mode_label }}</span><span class="header-mode-short" aria-hidden="true">Mẫu</span>
           </span>
         {% endif %}
+        {% if has_account_session %}
+        <a class="notification-nav-link" href="/notifications"{% if current_nav == 'notifications' %} aria-current="page"{% endif %} data-notification-link aria-label="Thông báo" title="Thông báo">
+          <span class="material-symbols-outlined" aria-hidden="true">notifications_none</span>
+          <span class="notification-count-badge" data-notification-count hidden></span>
+        </a>
         <details class="account-menu">
           <summary class="session-owner-pill{% if current_nav in ['auth', 'account'] %} is-active{% endif %}" data-session-owner-pill title="Tài khoản của bạn" aria-label="Tài khoản">
             <span class="session-owner-pill__avatar" data-session-owner-avatar aria-hidden="true">

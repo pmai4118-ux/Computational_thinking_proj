@@ -18,7 +18,7 @@ from source.Model.evaluation import (
     Evidence,
 )
 from source.Model.ids import CriterionId, EvaluationId, VersionedRef
-from source.Model.interview import Answer
+from source.Model.interview import Answer, SessionState
 from source.Model.question import Question, Rubric
 from source.Model.repositories.interfaces import (
     ContentRepository, EvaluationRepository, RecordNotFoundError, RepositoryError,
@@ -427,7 +427,10 @@ class EvaluationService:
             return
         try:
             session = self._session_repo.get_session(answer.session_id)
-            if session is not None:
+            if session is not None and session.state in {
+                SessionState.COMPLETED,
+                SessionState.ENDED_EARLY,
+            }:
                 self._notification_service.record_evaluation(session, answer, result)
         except Exception:
             # Assessment state is authoritative; a notification is a recoverable side effect.

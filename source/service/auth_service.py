@@ -25,6 +25,7 @@ from source.Model.candidate_profile import CandidateProfile
 from source.Model.identity import hash_owner_token
 from source.Model.repositories.account_repository import (
     AccountExistsError,
+    AccountRepository,
     SQLiteAccountRepository,
 )
 from source.service.notification_service import NotificationService
@@ -85,10 +86,10 @@ class AuthService:
 
     def __init__(
         self,
-        repository: SQLiteAccountRepository,
+        repository: AccountRepository,
         *,
         signing_key: str | None,
-        key_file: Path,
+        key_file: Path | None,
         notification_service: NotificationService | None = None,
     ) -> None:
         self._repository = repository
@@ -104,12 +105,14 @@ class AuthService:
         self._dummy_hash = self._hasher.hash(secrets.token_urlsafe(24))
 
     @staticmethod
-    def _load_signing_key(configured: str | None, key_file: Path) -> bytes:
+    def _load_signing_key(configured: str | None, key_file: Path | None) -> bytes:
         if configured:
             key = configured.encode("utf-8")
             if len(key) < 32:
                 raise ValueError("AUTH_SECRET_KEY must contain at least 32 bytes.")
             return key
+        if key_file is None:
+            return secrets.token_bytes(32)
         key_file.parent.mkdir(parents=True, exist_ok=True)
         try:
             descriptor = os.open(key_file, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
@@ -353,8 +356,9 @@ class AuthService:
         self._repository.create(account)
         owner_token = self.owner_token(account)
         account_owner_hash = hash_owner_token(owner_token)
-        if anonymous_owner_token:
-            previous_owner_hash = hash_owner_token(anonymous_owner_token)
+        cleaned_anon = (anonymous_owner_token or "").strip()
+        if cleaned_anon and not cleaned_anon.startswith("account_"):
+            previous_owner_hash = hash_owner_token(cleaned_anon)
             self._repository.claim_anonymous_history(
                 previous_owner_hash, account_owner_hash
             )

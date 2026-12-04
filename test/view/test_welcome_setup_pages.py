@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from source.config import ProviderMode, Settings
 from source.main import create_app
 from test.fixtures.repositories import InMemoryRepositoryStore
+from test.fixtures.session_flow import ensure_authenticated_client
 
 
 def _make_app(tmp_path: Path, *, auto_seed: bool = True):
@@ -34,6 +35,7 @@ def test_u02_welcome_and_setup_flow_creates_session_lists_history_and_collects_n
     app = _make_app(tmp_path, auto_seed=True)
 
     with TestClient(app) as client:
+        ensure_authenticated_client(client)
         # 0. Home page (/) introduces main workspaces without session history clutter
         home = client.get("/")
         assert home.status_code == 200
@@ -90,6 +92,7 @@ def test_u02_handles_empty_question_bank_invalid_setup_and_foreign_session_with_
     # Empty question bank -> 503 with alert and recovery links, no dead end
     empty_app = _make_app(tmp_path, auto_seed=False)
     with TestClient(empty_app) as client:
+        ensure_authenticated_client(client)
         err_resp = client.post(
             "/setup",
             content=urlencode(
@@ -109,6 +112,8 @@ def test_u02_handles_empty_question_bank_invalid_setup_and_foreign_session_with_
     # Invalid role -> 422 with recovery hint; foreign session -> 403 on welcome page with CTA
     seeded_app = _make_app(tmp_path, auto_seed=True)
     with TestClient(seeded_app) as owner_client, TestClient(seeded_app) as stranger_client:
+        ensure_authenticated_client(owner_client)
+        ensure_authenticated_client(stranger_client)
         invalid_resp = owner_client.post(
             "/setup",
             content=urlencode(
@@ -131,6 +136,7 @@ def test_u02_rejects_oversized_setup_form_body(tmp_path: Path) -> None:
     app = _make_app(tmp_path, auto_seed=True)
 
     with TestClient(app) as client:
+        ensure_authenticated_client(client)
         response = client.post(
             "/setup",
             content=b"x" * (8 * 1024 + 1),
@@ -146,6 +152,7 @@ def test_u02_rejects_setup_form_with_too_many_fields(tmp_path: Path) -> None:
     body = urlencode({f"extra_{index}": "x" for index in range(9)})
 
     with TestClient(app) as client:
+        ensure_authenticated_client(client)
         response = client.post(
             "/setup",
             content=body,

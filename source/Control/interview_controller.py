@@ -72,9 +72,11 @@ def ensure_owner_cookie_token(existing_cookie: str | None) -> tuple[str, bool]:
 
 def apply_owner_cookie(response: Response, token: str) -> None:
     """Attach the HttpOnly owner binding cookie to an HTTP response."""
+    max_age = 60 * 60 * 24 * 30 if token.startswith("account_") else None
     response.set_cookie(
         key=OWNER_COOKIE_NAME,
         value=token,
+        max_age=max_age,
         httponly=True,
         samesite="lax",
         path="/",
@@ -181,7 +183,7 @@ class InterviewController:
                     message="Cấu hình vai trò hoặc cấp độ chưa được hỗ trợ trong bản MVP.",
                     retryable=False,
                     field_errors={"role": str(error)},
-                    recovery_action="Chọn vai trò Backend Developer (Intern / Fresher, tiếng Việt) rồi thử lại.",
+                    recovery_action="Chọn vai trò Backend Developer (Intern / Fresher, tiếng Việt hoặc tiếng Anh) rồi thử lại.",
                 ),
             ) from error
         except InsufficientQuestionBankError as error:
@@ -206,6 +208,7 @@ class InterviewController:
         level: str,
         language: str,
         owner_token: str,
+        evaluation_timing: str = EvaluationTiming.AFTER_SESSION.value,
     ) -> SessionViewDTO:
         """Validate setup form values, then coordinate session creation."""
         try:
@@ -213,7 +216,7 @@ class InterviewController:
                 role=role,
                 level=level,
                 language=language,
-                evaluation_timing=EvaluationTiming.AFTER_SESSION,
+                evaluation_timing=evaluation_timing,
             )
         except ValidationError as error:
             field_errors = {

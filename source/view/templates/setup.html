@@ -26,7 +26,6 @@
     <section id="setup-activity" aria-label="Trạng thái chuẩn bị phiên" hidden></section>
 
     <form method="post" action="/setup" class="hub-form" novalidate id="setup-form">
-      <input type="hidden" name="evaluation_timing" id="evaluation-timing-input" value="after_session">
 
       <!-- Mode Selection Cards -->
       <section class="hub-section" aria-labelledby="step-mode-heading">
@@ -83,8 +82,13 @@
             </div>
           </button>
         </div>
+        <label id="native-timing-label" class="hub-field-label" for="evaluation-timing-input">Thời điểm nhận phản hồi</label>
+        <select id="evaluation-timing-input" name="evaluation_timing" class="hub-select">
+          <option value="after_session">Mô phỏng thực tế — cuối phiên</option>
+          <option value="per_question">Luyện có hướng dẫn — có gợi ý</option>
+        </select>
         <noscript>
-          <p class="form-hint">Khi tắt JavaScript, biểu mẫu mặc định tạo phiên với chế độ đánh giá cuối phiên (4 câu).</p>
+          <style>#mode-selector-group, #selected-mode-hint { display: none; }</style>
         </noscript>
       </section>
 
@@ -169,6 +173,9 @@
               <select id="language-select" name="language" class="hub-select">
                 <option value="vi" {% if selected_language == "vi" %}selected{% endif %}>
                   Tiếng Việt (kèm thuật ngữ chuẩn)
+                </option>
+                <option value="en" {% if selected_language == "en" %}selected{% endif %}>
+                  English (Big Tech Standard)
                 </option>
               </select>
             </div>

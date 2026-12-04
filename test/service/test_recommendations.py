@@ -27,6 +27,7 @@ from source.service.recommendation_service import RecommendationService
 from source.service.providers.antigravity_provider import AntigravityProvider
 from source.service.providers.interfaces import ProviderErrorKind, ProviderFailureError
 from test.fixtures.repositories import InMemoryRepositoryStore
+from test.fixtures.session_flow import ensure_authenticated_client
 
 
 class EmptyExerciseStore(InMemoryRepositoryStore):
@@ -115,6 +116,7 @@ def _evaluated_answer(
     target_status: CriterionStatus = CriterionStatus.UNMET,
     additional_unmet_types: tuple[str, ...] = (),
 ) -> tuple[str, AnswerRevisionRef, CriterionId]:
+    ensure_authenticated_client(client)
     response = client.post("/api/sessions", json={})
     assert response.status_code == 201
     session_id = response.json()["session_id"]
@@ -300,6 +302,7 @@ def test_i06_no_reviewed_match_is_explicit_and_foreign_session_is_forbidden(tmp_
     store = EmptyExerciseStore()
     app = _app(tmp_path, store)
     with TestClient(app) as owner, TestClient(app) as stranger:
+        ensure_authenticated_client(stranger)
         session_id, _, _ = _evaluated_answer(owner, store)
         response = owner.get(f"/api/sessions/{session_id}/exercises")
         assert response.status_code == 200
@@ -313,6 +316,7 @@ def test_retired_practice_still_checks_session_ownership(tmp_path: Path) -> None
     store = SingleVariantStore()
     app = _app(tmp_path, store)
     with TestClient(app) as owner, TestClient(app) as stranger:
+        ensure_authenticated_client(stranger)
         session_id, answer_ref, criterion_id = _evaluated_answer(owner, store)
         original = store.get_answer(answer_ref)
         assert original is not None
@@ -424,10 +428,17 @@ def test_shared_exercise_keeps_gap_guidance_but_cannot_create_practice(tmp_path:
             item for item in response.json()["recommendations"]
             if item["exercise_id"] == "exercise.backend.rollback_invariant_test"
         ]
-        assert {item["matched_gap"]["criterion_id"] for item in shared} == {
-            "c03.atomicity",
-            "c03.concurrent_tests",
+        saved_answer = store.get_answer(answer_ref)
+        assert saved_answer is not None
+        active_rubric = store.get_rubric(saved_answer.rubric_ref)
+        assert active_rubric is not None
+        expected_criteria = {
+            str(c.id)
+            for c in active_rubric.criteria
+            if c.criterion_type in {"invariant_preservation", "test_design"}
         }
+        assert len(expected_criteria) == 2
+        assert {item["matched_gap"]["criterion_id"] for item in shared} == expected_criteria
         for item in shared:
             practice = client.post(
                 f"/api/sessions/{session_id}/answers/{answer_ref.id}/practice",
@@ -453,6 +464,7 @@ def test_i06_detail_uses_requested_reviewed_version(tmp_path: Path) -> None:
     store.save_exercise(replace(exercise, version=2, title="Revised rollback exercise"))
     store.save_exercise(replace(exercise, version=3, review=ReviewMetadata()))
     with TestClient(app) as client:
+        ensure_authenticated_client(client)
         old = client.get(f"/api/exercises/{exercise.id}?version=1")
         current = client.get(f"/api/exercises/{exercise.id}")
         draft = client.get(f"/api/exercises/{exercise.id}?version=3")
@@ -506,6 +518,7 @@ def test_i06_antigravity_evaluation_flows_into_recommendations_without_another_c
         content_repo=store, session_repo=store, evaluation_repo=store,
     )
     with TestClient(app) as client:
+        ensure_authenticated_client(client)
         opened = client.post("/api/sessions", json={})
         assert opened.status_code == 201
         session_id = opened.json()["session_id"]
@@ -576,6 +589,7 @@ def test_i06_provider_failure_does_not_create_recommendations(tmp_path: Path) ->
         content_repo=store, session_repo=store, evaluation_repo=store,
     )
     with TestClient(app) as client:
+        ensure_authenticated_client(client)
         opened = client.post("/api/sessions", json={})
         assert opened.status_code == 201
         session_id = opened.json()["session_id"]
