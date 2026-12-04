@@ -219,14 +219,14 @@ def _build_jd_highlight_segments(detail: JobAnalysisDetailDTO) -> list[dict[str,
     if explicit_spans:
         for sp in explicit_spans:
             kind = str(getattr(sp, "highlight_kind", "in_scope") or "in_scope")
-            topic = str(getattr(sp, "topic_label", "") or getattr(sp, "label", "") or "Kỹ năng trích xuất")
+            topic = str(getattr(sp, "topic_label", "") or getattr(sp, "label", "") or tr("Kỹ năng trích xuất"))
             spans.append((sp.start_offset, sp.end_offset, topic, kind))
     else:
         for gap in detail.skill_gaps:
             for ev in gap.evidence:
                 spans.append((ev.start_offset, ev.end_offset, gap.skill_label, "in_scope"))
         for term in detail.unmatched_terms:
-            spans.append((term.start_offset, term.end_offset, f"{term.term_label} (ngoài phạm vi)", "out_of_scope"))
+            spans.append((term.start_offset, term.end_offset, f"{term.term_label} ({tr('ngoài phạm vi')})", "out_of_scope"))
     spans.sort(key=lambda item: (item[0], -(item[1] - item[0])))
 
     segments: list[dict[str, object]] = []

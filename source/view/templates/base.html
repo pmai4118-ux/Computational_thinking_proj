@@ -78,7 +78,7 @@
       <aside id="app-sidebar" class="v2-sidebar" aria-label="{{ 'Thanh bên ứng dụng' | tr }}" data-i18n-aria-label-phrase="{{ 'Thanh bên ứng dụng' }}">
         <div class="v2-sidebar__brand">
           <a class="v2-brand-link"
-             {% if show_auth_controls %}aria-label="{{ 'interviewUS — Hôm nay' | tr }}" href="/dashboard"{% else %}aria-label="{{ t('brand.home_aria') }}" href="/"{% endif %}>
+             {% if show_auth_controls %}aria-label="{{ 'interviewUS — Hôm nay' | tr }}" data-i18n-aria-label-phrase="{{ 'interviewUS — Hôm nay' }}" href="/dashboard"{% else %}aria-label="{{ t('brand.home_aria') }}" data-i18n-aria-label="brand.home_aria" href="/"{% endif %}>
             {{ brand_symbol('site-brand__mark', 32) }}
             <span class="v2-brand-copy">
               <span class="v2-brand-title">interview<span class="v2-brand-accent">US</span></span>

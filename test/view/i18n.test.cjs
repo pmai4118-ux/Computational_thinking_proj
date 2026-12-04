@@ -17,7 +17,7 @@ function node(attrs = {}, textContent = '') {
     classList: { toggle() {} }, addEventListener() {},
   };
 }
-function browser({ form = false, workspace = false, cookieBlocked = false, pending = false } = {}) {
+function browser({ form = false, workspace = false, forceReload = false, cookieBlocked = false, pending = false } = {}) {
   const label = node({ 'data-i18n': 'language.interface' }, 'Ngôn ngữ giao diện');
   const password = node({ 'data-i18n-placeholder': 'header.login' });
   const userContent = node({}, 'Ngôn ngữ giao diện');
@@ -36,6 +36,7 @@ function browser({ form = false, workspace = false, cookieBlocked = false, pendi
     },
     querySelector(selector) {
       if (selector === '[data-workspace]') return workspace ? {} : null;
+      if (selector === '[data-locale-reload]') return forceReload ? {} : null;
       if (selector.startsWith('form[aria-busy')) return pending ? {} : null;
       if (selector.startsWith('form:not(')) return form ? {} : null;
       return null;
@@ -95,6 +96,17 @@ test('read pages navigate with independent query parameters and server saves pre
   assert.equal(url.searchParams.get('question_language'), 'en');
   assert.equal(url.hash, '#anchor');
   assert.equal(page.cookie, '');
+});
+
+test('pages marked with data-locale-reload navigate with lang param even when non-editor forms exist', async () => {
+  const page = browser({ form: true, forceReload: true });
+  assert.equal(await page.api.requestLocaleChange('en'), true);
+  assert.equal(page.root.lang, 'vi');
+  const url = new URL(page.navigation);
+  assert.equal(url.searchParams.get('lang'), 'en');
+  assert.equal(url.searchParams.get('q'), 'hello');
+  assert.equal(url.hash, '#anchor');
+  assert.equal(page.events.length, 0);
 });
 
 test('guard completes before navigation; repeated clicks cannot bypass pending save', async () => {

@@ -2760,8 +2760,41 @@
       if (event && event.target === answerDialog) closeAnswerDialog();
     });
   }
+  function syncLocaleReloadMode() {
+    const shouldReload = !customInput || !customInput.value.trim();
+    if (typeof root.toggleAttribute === "function") {
+      root.toggleAttribute("data-locale-reload", shouldReload);
+    } else if (shouldReload && typeof root.setAttribute === "function") {
+      root.setAttribute("data-locale-reload", "");
+    } else if (!shouldReload && typeof root.removeAttribute === "function") {
+      root.removeAttribute("data-locale-reload");
+    }
+  }
+
+  window.__I18N__?.registerGuard?.(() => !customBusy);
+
+  if (customInput && typeof customInput.addEventListener === "function") {
+    customInput.addEventListener("input", syncLocaleReloadMode);
+  }
+
   if (typeof document.addEventListener === "function") {
     document.addEventListener("keydown", handleGlobalKeydown);
+    document.addEventListener("ui:locale-changed", () => {
+      if (!runState) return;
+      const savedDraft = customInput ? customInput.value : "";
+      const wasPanelOpen = customPanelOpen;
+      renderOverviewTree(runState, { highlightNodeId: focusedNodeId || lastOpenedNodeId });
+      updateStageControls(runState);
+      if (viewMode === "detail" && focusedNodeId) {
+        renderNodeDetailContent(runState, focusedNodeId);
+        if (wasPanelOpen && customPanel) {
+          customPanelOpen = true;
+          customPanel.hidden = false;
+        }
+        if (customInput) customInput.value = savedDraft;
+      }
+      syncLocaleReloadMode();
+    });
   }
 
   /* ------------------------------------------------------------------------
@@ -2800,6 +2833,7 @@
     if (answerHost && runState.linked_answer_text) {
       renderFormattedAnswer(runState);
     }
+    syncLocaleReloadMode();
   }
 
   async function bootstrap() {

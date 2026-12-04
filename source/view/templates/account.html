@@ -68,7 +68,7 @@
           <select id="profile-semester" name="semester" class="form-select">
             <option value="" data-i18n-phrase="{{ 'Chưa chọn' }}">{{ 'Chưa chọn' | tr }}</option>
             {% for semester_option in range(1, 13) %}
-              <option value="{{ semester_option }}"{% if values.get('semester', '') == semester_option|string %} selected{% endif %}>{{ 'Semester ' if current_lang() == 'en' else 'Học kỳ ' }}{{ semester_option }}</option>
+              <option value="{{ semester_option }}"{% if values.get('semester', '') == semester_option|string %} selected{% endif %} data-i18n="account.semester_option" data-i18n-params='{{ {"n": semester_option} | tojson }}'>{{ t('account.semester_option', n=semester_option) }}</option>
             {% endfor %}
           </select>
         </div>

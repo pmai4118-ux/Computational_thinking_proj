@@ -1498,5 +1498,13 @@
   "v2.phrase.69560e98fc33": "Loading saved evidence and evaluation…",
   "v2.phrase.a754279a3b25": "Areas to Practice Next",
   "v2.phrase.140ac41ecb4f": "Demo fixture data",
-  "v2.phrase.dbe280554c2d": "Stage 1"
+  "v2.phrase.dbe280554c2d": "Stage 1",
+  "jd.history_counts": "{matched} core skills · {unmatched} out of scope",
+  "account.semester_option": "Semester {n}",
+  "v2.phrase.de955053d774": "Reference code",
+  "v2.phrase.eee0f6acb3ed": "Case ID:",
+  "v2.phrase.bf2f06ecc139": "Original score:",
+  "v2.phrase.4d5b712dfa4d": "Original score: Not scored",
+  "v2.phrase.1a0943eaa988": "Extracted skill",
+  "v2.phrase.5398a8b331b7": "out of scope"
 }

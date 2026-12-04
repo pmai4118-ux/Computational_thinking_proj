@@ -113,8 +113,8 @@
                 {% if item.company %}
                   <span class="text-muted">{{ item.company }}</span>
                 {% endif %}
-                <span class="text-muted" style="font-size: 0.75rem;">
-                  {{ item.matched_skill_count }} {{ 'core skills' if current_lang() == 'en' else 'kỹ năng khớp' }} · {{ item.unmatched_term_count }} {{ 'out of scope' if current_lang() == 'en' else 'ngoài phạm vi' }}
+                <span class="text-muted" style="font-size: 0.75rem;" data-i18n="jd.history_counts" data-i18n-params='{{ {"matched": item.matched_skill_count, "unmatched": item.unmatched_term_count} | tojson }}'>
+                  {{ t('jd.history_counts', matched=item.matched_skill_count, unmatched=item.unmatched_term_count) }}
                 </span>
               </div>
               <a class="btn btn--secondary btn--sm" href="/jd/{{ item.analysis_id }}" data-i18n-phrase="{{ 'Xem kết quả' }}">{{ 'Xem kết quả' | tr }}</a>
@@ -133,7 +133,7 @@
 
 {% block global_alerts %}{% endblock %}
 {% block content %}
-<div class="mvp-page v2-jd-page">
+<div class="mvp-page v2-jd-page"{% if detail %} data-locale-reload{% endif %}>
   {% if error_message %}
     <div class="alert alert--error" role="alert" style="margin-bottom: 16px;">
       <strong>{{ error_message }}</strong>

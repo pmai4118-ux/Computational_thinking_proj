@@ -73,8 +73,8 @@
       }
       const target = new URL(location.href);
       target.searchParams.set('lang', nextLocale);
-      const workspace = document.querySelector('[data-workspace]');
-      const inPlace = !workspace && Boolean(document.querySelector('form:not([action="/auth/logout"]), [data-locale-in-place]'));
+      const forceReload = Boolean(document.querySelector('[data-workspace]') || document.querySelector('[data-locale-reload]'));
+      const inPlace = !forceReload && Boolean(document.querySelector('form:not([action="/auth/logout"]), [data-locale-in-place]'));
       if (inPlace) {
         root.lang = nextLocale;
         try {

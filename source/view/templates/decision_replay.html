@@ -13,6 +13,7 @@
 
 <section class="replay-workspace"
          data-replay-studio
+         data-locale-reload
          data-run-id="{{ active_run.run_id }}"
          data-view-mode="overview"
          aria-labelledby="replay-run-heading">
@@ -84,7 +85,7 @@
         {% if active_run.question_code %}
           <div class="replay-full-prompt__block">
             <p class="replay-full-prompt__label">
-              {{ 'Reference code' if current_lang() == 'en' else 'Đoạn mã tham chiếu' }}{% if active_run.question_code_language %} ({{ active_run.question_code_language }}){% endif %}
+              <span data-i18n-phrase="{{ 'Đoạn mã tham chiếu' }}">{{ 'Đoạn mã tham chiếu' | tr }}</span>{% if active_run.question_code_language %} ({{ active_run.question_code_language }}){% endif %}
             </p>
             <pre class="code-block replay-prompt-code"><code>{{ active_run.question_code }}</code></pre>
           </div>
@@ -102,9 +103,9 @@
         {% endif %}
 
         <div class="replay-full-prompt__meta">
-          <span>{{ 'Case ID: ' if current_lang() == 'en' else 'Mã kịch bản: ' }}<code>{{ active_run.question_id }}</code> (v{{ active_run.question_version }})</span>
+          <span><span data-i18n-phrase="{{ 'Mã kịch bản:' }}">{{ 'Mã kịch bản:' | tr }}</span> <code>{{ active_run.question_id }}</code> (v{{ active_run.question_version }})</span>
           {% if active_run.question_source_id %}
-            <span>{{ 'Source: ' if current_lang() == 'en' else 'Nguồn: ' }}<code>{{ active_run.question_source_id }}</code></span>
+            <span><span data-i18n-phrase="{{ 'Nguồn:' }}">{{ 'Nguồn:' | tr }}</span> <code>{{ active_run.question_source_id }}</code></span>
           {% endif %}
           {% if active_run.demo_mode_label %}
             <span>{{ active_run.demo_mode_label }}</span>
@@ -309,10 +310,10 @@
             <div class="replay-dialog__meta">
               {% if active_run.linked_total_score is not none and active_run.linked_maximum_score is not none %}
                 <span class="replay-dialog__score">
-                  {{ 'Original score: ' if current_lang() == 'en' else 'Điểm gốc: ' }}<strong>{{ active_run.linked_total_score }}/{{ active_run.linked_maximum_score }}</strong>
+                  <span data-i18n-phrase="{{ 'Điểm gốc:' }}">{{ 'Điểm gốc:' | tr }}</span> <strong>{{ active_run.linked_total_score }}/{{ active_run.linked_maximum_score }}</strong>
                 </span>
               {% elif active_run.linked_evaluation_status == "completed" %}
-                <span class="replay-dialog__score">{{ 'Original score: Not scored' if current_lang() == 'en' else 'Điểm gốc: Chưa tính tổng điểm' }}</span>
+                <span class="replay-dialog__score" data-i18n-phrase="{{ 'Điểm gốc: Chưa tính tổng điểm' }}">{{ 'Điểm gốc: Chưa tính tổng điểm' | tr }}</span>
               {% endif %}
               {% if active_run.linked_session_id and active_run.linked_answer_ref %}
                 <a class="replay-dialog__review-link"
@@ -344,7 +345,7 @@
   <script id="replay-initial-data" type="application/json">{{ initial_run_json | safe }}</script>
 </section>
 {% else %}
-<section class="mvp-page replay-hub" aria-labelledby="replays-hub-heading">
+<section class="mvp-page replay-hub" data-locale-reload aria-labelledby="replays-hub-heading">
   <header class="mvp-hero app-page-header">
     <div class="mvp-hero__copy app-page-header__copy">
       {{ page_meta('replays') }}
