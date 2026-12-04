@@ -254,12 +254,20 @@
           </dd>
         </div>
         <div class="v2-summary-dl__lang-row">
-          <dt><label for="language-select" data-i18n="setup.summary_lang">{{ t('setup.summary_lang') }}</label></dt>
-          <dd>
-            <select id="language-select" name="language" class="v2-summary-lang-select">
-              <option value="vi" {% if selected_language == "vi" %}selected{% endif %} data-i18n="setup.summary_lang_vi">{{ t('setup.summary_lang_vi') }}</option>
-              <option value="en" {% if selected_language == "en" %}selected{% endif %} data-i18n="setup.summary_lang_en">{{ t('setup.summary_lang_en') }}</option>
-            </select>
+          <dt data-i18n="setup.summary_lang">{{ t('setup.summary_lang') }}</dt>
+          <dd class="v2-summary-lang-cell">
+            <span id="summary-lang-value" data-i18n="{{ 'setup.summary_lang_en' if selected_language == 'en' else 'setup.summary_lang_vi' }}">{{ t('setup.summary_lang_en') if selected_language == 'en' else t('setup.summary_lang_vi') }}</span>
+            <span class="v2-summary-lang-pills" role="group" aria-label="{{ t('setup.summary_lang') }}" data-i18n-aria-label="setup.summary_lang">
+              <button type="button" class="v2-summary-lang-pill{% if selected_language != 'en' %} is-active{% endif %}" data-session-lang="vi" aria-pressed="{{ 'true' if selected_language != 'en' else 'false' }}">VI</button>
+              <button type="button" class="v2-summary-lang-pill{% if selected_language == 'en' %} is-active{% endif %}" data-session-lang="en" aria-pressed="{{ 'true' if selected_language == 'en' else 'false' }}">EN</button>
+            </span>
+            <div class="v2-native-fallback">
+              <label for="language-select" data-i18n="setup.summary_lang">{{ t('setup.summary_lang') }}</label>
+              <select id="language-select" name="language" class="hub-select">
+                <option value="vi" {% if selected_language == "vi" %}selected{% endif %} data-i18n="setup.summary_lang_vi">{{ t('setup.summary_lang_vi') }}</option>
+                <option value="en" {% if selected_language == "en" %}selected{% endif %} data-i18n="setup.summary_lang_en">{{ t('setup.summary_lang_en') }}</option>
+              </select>
+            </div>
             <span class="sr-only" id="summary-lang-text">{{ 'English' if selected_language == 'en' else 'Tiếng Việt' }}</span>
           </dd>
         </div>

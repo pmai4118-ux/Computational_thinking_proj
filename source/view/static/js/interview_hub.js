@@ -34,6 +34,7 @@
   const levelCards = document.querySelectorAll("[data-level-card]");
   const roleSelect = document.querySelector("#role-select");
   const languageSelect = document.querySelector("#language-select");
+  const sessionLangBtns = document.querySelectorAll("[data-session-lang]");
   const sessionKindInput = document.querySelector("#session-kind-input");
   const jdAnalysisInput = document.querySelector("#jd-analysis-id-input");
 
@@ -152,14 +153,29 @@
   function syncSummaryLang() {
     if (!languageSelect) return;
     const isEnChoice = languageSelect.value === "en";
+    const normalized = isEnChoice ? "en" : "vi";
+    for (const btn of sessionLangBtns) {
+      const active = btn.getAttribute("data-session-lang") === normalized;
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+      if (btn.classList) btn.classList.toggle("is-active", active);
+    }
     if (summaryLang) {
       summaryLang.textContent = isEnChoice ? "English" : "Tiếng Việt";
     }
     if (summaryLangEl) {
+      if (typeof summaryLangEl.setAttribute === "function") {
+        summaryLangEl.setAttribute("data-i18n", isEnChoice ? "setup.summary_lang_en" : "setup.summary_lang_vi");
+      }
       summaryLangEl.textContent = isEnChoice
         ? ui("setup.summary_lang_en", "Tiếng Anh (tự luận)")
         : ui("setup.summary_lang_vi", "Tiếng Việt (tự luận)");
     }
+  }
+
+  function setSelectedLanguage(lang) {
+    const normalized = lang === "en" ? "en" : "vi";
+    if (languageSelect) languageSelect.value = normalized;
+    syncSummaryLang();
   }
 
   function setSelectedMode(timing) {
@@ -192,6 +208,9 @@
   }
   for (const card of modeCards) {
     card.addEventListener("click", () => setSelectedMode(card.getAttribute("data-mode-card")));
+  }
+  for (const btn of sessionLangBtns) {
+    btn.addEventListener("click", () => setSelectedLanguage(btn.getAttribute("data-session-lang")));
   }
   if (languageSelect && summaryLang) {
     languageSelect.addEventListener("change", () => {
