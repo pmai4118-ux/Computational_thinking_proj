@@ -71,7 +71,7 @@ function browser({ api, index = 0, leaveControls = false }) {
         addEventListener(name, callback) { this[`on${name}`] = callback; },
       }),
     },
-    sessionStorage, URL,
+    sessionStorage, URL, TextDecoder,
     Date: { now: () => 1000 }, Math, JSON, Number, String, Boolean, Error,
     encodeURIComponent,
   });
@@ -261,4 +261,24 @@ test("coding box merges explanation and code into markdown fence and supports Ta
     submittedPayloads[0].text,
     "Giải thích ngắn gọn.\n\n```python\ndef f():\n    return 1\n```"
   );
+});
+
+test("imported UTF-8 source joins the existing draft and rejected files preserve it", async () => {
+  const drafts = [];
+  const page = browser({ api: { saveDraft: async (_id, draft) => drafts.push(draft.text) } });
+  const picker = page.element("#source-file");
+  const code = page.element("#answer-code");
+  const change = page.handlers.get("#source-file:change");
+  code.value = "# existing";
+  const data = new TextEncoder().encode('print("Tiếng Việt")\r\n');
+  picker.files = [{ name: "solution.py", size: data.length, arrayBuffer: async () => data.buffer }];
+  await change();
+  assert.equal(code.value, '# existing\n\nprint("Tiếng Việt")\n');
+  await page.fireTimer(600);
+  assert.match(drafts[0], /print\("Tiếng Việt"\)/);
+
+  picker.files = [{ name: "solution.py", size: 80001 }];
+  await change();
+  assert.match(page.element("#source-file-status").textContent, /80 KB/);
+  assert.equal(code.value, '# existing\n\nprint("Tiếng Việt")\n');
 });

@@ -2,7 +2,7 @@
 {% set nav_active = "learning_path" %}
 {% block title %}Lộ trình cá nhân hóa — interviewUS{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="/static/css/learning_path.css?v=20261202-topnav">
+<link rel="stylesheet" href="/static/css/learning_path.css?v=20261204-roadmap-review">
 <link rel="stylesheet" href="/static/css/learning_effects.css?v=20261202-topnav">
 {% endblock %}
 {% block content %}
@@ -30,17 +30,23 @@
     <span class="feature-icon baseline-banner__icon" aria-hidden="true">{{ icon('chart') }}</span>
     <div class="baseline-copy">
       <div class="baseline-eyebrow-row">
-        <span class="stitch-eyebrow">Kiểm tra đầu vào</span>
+        <span class="stitch-eyebrow">Kế hoạch học của bạn</span>
         <span class="accent-pill" id="baseline-status-pill">Chưa làm kiểm tra đầu vào</span>
       </div>
-      <h2 id="baseline-heading">Kiểm tra kiến thức nền tảng Backend</h2>
+      <h2 id="baseline-heading">Chọn bài học từ kết quả phỏng vấn</h2>
       <p id="baseline-summary-copy">
-        Thực hiện bài kiểm tra đầu vào 4 câu để đối chiếu rubric, xác định điểm mạnh và các kỹ năng cần củng cố để hệ thống tự động cá nhân hóa lộ trình học và sinh lịch hôm nay.
+        Dùng kết quả đánh giá để chọn kỹ năng cần củng cố, sau đó sắp xếp bài học theo quỹ thời gian của bạn.
       </p>
     </div>
+    <ol class="personalization-steps" aria-label="Các bước tạo lộ trình">
+      <li><strong>Làm bài đánh giá</strong><span>Trả lời câu hỏi để hình thành hồ sơ năng lực.</span></li>
+      <li><strong>Thiết lập mục tiêu</strong><span>Chọn mục tiêu, quỹ giờ mỗi tuần và bài đã học.</span></li>
+      <li><strong>Tạo kế hoạch</strong><span>Xem bài ưu tiên, bài tiên quyết và lịch học dự kiến.</span></li>
+    </ol>
     <div class="baseline-right">
       <div class="baseline-actions">
-        <a class="btn baseline-cta-btn" id="baseline-start-btn" href="/setup">
+        <button id="baseline-plan-btn" type="button" class="btn"><span id="baseline-plan-label">Thiết lập kế hoạch</span> {{ icon('arrow') }}</button>
+        <a class="btn baseline-cta-btn" id="baseline-start-btn" href="/setup?mode=diagnostic">
           <span id="baseline-start-label">Kiểm tra đầu vào</span>
           <span class="material-symbols-outlined" aria-hidden="true" style="font-size: 18px;">arrow_forward</span>
         </a>
@@ -239,9 +245,9 @@
           <div class="settings-profile-row">
             <label class="learning-check settings-check--tight">
               <input id="learning-profile" type="checkbox" checked>
-              <span>Dùng điểm thiếu từ hồ sơ trình duyệt</span>
+              <span>Dùng kết quả đánh giá trong hồ sơ năng lực</span>
             </label>
-            <span class="form-hint" id="settings-profile-hint">Tự liên kết nếu có bằng chứng.</span>
+            <span class="form-hint" id="settings-profile-hint">Ưu tiên bài học liên quan đến kỹ năng cần củng cố.</span>
           </div>
 
           <div class="settings-accordions">
@@ -416,5 +422,5 @@
 {% endblock %}
 {% block extra_scripts %}
 <script src="/static/js/learning_celebration.js?v=20261129-python1" defer></script>
-<script src="/static/js/learning_path.js?v=20261129-ui6" defer></script>
+<script src="/static/js/learning_path.js?v=20261204-gap-preview" defer></script>
 {% endblock %}

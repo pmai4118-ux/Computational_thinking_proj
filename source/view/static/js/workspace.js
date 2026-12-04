@@ -17,6 +17,8 @@
   const starterCodeBtn = document.querySelector("#insert-starter-code");
   const clearCodeBtn = document.querySelector("#clear-code");
   const codeLineCount = document.querySelector("#code-line-count");
+  const fileInput = document.querySelector("#source-file");
+  const fileStatus = document.querySelector("#source-file-status");
   const submit = document.querySelector("#submit-answer");
   const exit = document.querySelector("#save-exit");
   const back = document.querySelector("#workspace-back");
@@ -82,6 +84,7 @@
   let draftDirty = false;
   let submissionUncertain = false;
   let busy = false;
+  let readingSource = false;
   let leaving = false;
   let outlineBoxes = [];
   let outlineActive = false;
@@ -162,6 +165,7 @@
     if (next) next.disabled = value;
     if (addBoxButton) addBoxButton.disabled = value;
     const locked = value || submissionUncertain || Boolean(page.dataset.answerId);
+    if (fileInput) fileInput.disabled = locked;
     if (field) field.readOnly = locked;
     if (hasCodeEditor()) codeField.readOnly = locked;
   }
@@ -549,6 +553,47 @@
     codeField.addEventListener("input", scheduleDraftSave);
     codeField.addEventListener("keydown", handleCodeKeydown);
   }
+  if (fileInput && fileStatus && hasCodeEditor()) {
+    document.querySelector("#source-import").hidden = false;
+    let selection = 0;
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files[0];
+      fileInput.value = "";
+      if (!file || codeField.readOnly) return;
+      const current = ++selection;
+      readingSource = true;
+      fileStatus.hidden = false;
+      fileStatus.textContent = "Đang đọc tệp…";
+      try {
+        if (!/\.(py|java|js|ts|go|rs|c|cpp|cs|kt|rb|php|swift|sql|sh|txt)$/i.test(file.name)) {
+          throw new Error("Hãy chọn tệp mã nguồn hoặc .txt được hỗ trợ.");
+        }
+        if (file.size > 80_000) throw new Error("Tệp vượt giới hạn 80 KB.");
+        const imported = new TextDecoder("utf-8", { fatal: true })
+          .decode(await file.arrayBuffer()).replace(/\r\n?/g, "\n");
+        if (selection !== current || codeField.readOnly) return;
+        if (!imported.trim() || /[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(imported)) {
+          throw new Error("Tệp rỗng hoặc chứa dữ liệu không phải văn bản.");
+        }
+        const previous = codeField.value;
+        codeField.value = previous.trim() ? `${previous}\n\n${imported}` : imported;
+        if (composeAnswerText().length > 20_000) {
+          codeField.value = previous;
+          throw new Error("Tổng độ dài bài trả lời và mã vượt 20.000 ký tự.");
+        }
+        scheduleDraftSave();
+        fileStatus.textContent = `Đã thêm mã từ ${file.name}.`;
+        codeField.focus();
+      } catch (error) {
+        if (selection !== current || codeField.readOnly) return;
+        fileStatus.textContent = error instanceof TypeError
+          ? "Không đọc được tệp. Hãy lưu tệp dưới dạng UTF-8 và thử lại."
+          : (error.message || "Không đọc được tệp.");
+      } finally {
+        if (selection === current) readingSource = false;
+      }
+    });
+  }
   if (toggleCodeBtn && codingBody) {
     toggleCodeBtn.addEventListener("click", () => {
       const opening = Boolean(codingBody.hidden);
@@ -614,6 +659,10 @@
     exit.addEventListener("click", async (event) => {
       event.preventDefault();
       if (busy) return;
+      if (readingSource) {
+        showError("Hãy đợi đọc xong tệp trước khi lưu.");
+        return;
+      }
       setBusy(true);
       if (error) error.hidden = true;
       window.InterviewActivity?.buttonBusy(exit, true);
@@ -639,6 +688,10 @@
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (busy || !submit) return;
+    if (readingSource) {
+      showError("Hãy đợi đọc xong tệp trước khi nộp.");
+      return;
+    }
     if (outlineActive && editorMode === "outline" && field && !field.readOnly) {
       field.value = serializeOutlineBoxes(outlineBoxes);
     }

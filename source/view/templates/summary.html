@@ -43,6 +43,9 @@
         <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
         <span>Về lịch sử phiên</span>
       </a>
+      {% if session.state == "completed" %}
+      <a class="btn btn--primary" href="/learning-path">Thiết lập lộ trình cá nhân hóa</a>
+      {% endif %}
       {% if session.state == "in_progress" %}
       <a class="btn btn--primary" href="/sessions/{{ session.session_id }}">
         <span>Tiếp tục phiên</span>
