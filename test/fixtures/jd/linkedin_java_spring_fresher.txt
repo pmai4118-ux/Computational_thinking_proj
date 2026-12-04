@@ -1,0 +1,17 @@
+Java Backend Developer (Fresher)
+VietCore Systems · Hà Nội, Việt Nam
+Reposted · Hơn 100 ứng viên
+Easy Apply
+
+Responsibilities:
+- Phát triển dịch vụ RESTful APIs với Java và Spring Boot cho hệ thống quản lý đơn hàng.
+- Thiết kế schema PostgreSQL, viết truy vấn qua JPA/Hibernate và kiểm soát Transaction, khóa dòng chống tranh chấp dữ liệu.
+- Tích hợp Redis caching giảm tải đọc và xử lý đồng bộ sự kiện qua Kafka / RabbitMQ.
+
+Requirements:
+- Sinh viên mới ra trường (Fresher) nắm vững Java Core, OOP, Java Collections và cấu trúc dữ liệu thuật toán.
+- Hiểu Spring Boot, Spring Security (JWT) và viết kiểm thử tích hợp với JUnit.
+- Bonus: Biết sử dụng Docker, CI/CD (GitHub Actions) và GraphQL.
+
+Benefits:
+- Lương tháng 13, BHXH đầy đủ, team building hàng quý.
