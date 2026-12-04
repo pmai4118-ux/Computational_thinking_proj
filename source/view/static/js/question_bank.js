@@ -696,6 +696,12 @@
   document.addEventListener?.('ui:locale-changed', () => {
     isEn = document.documentElement.lang === 'en';
     MSG = isEn ? MSG_EN : MSG_VI;
+    cards.forEach(card => {
+      const tag = card.querySelector('.qb-tag');
+      if (tag && MSG.labels[card.dataset.category]) {
+        tag.textContent = MSG.labels[card.dataset.category];
+      }
+    });
     filter({ syncUrl: false });
     if (drawerOpen && selectedQuestion) loadQuestion(selectedQuestion);
   });

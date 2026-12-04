@@ -52,6 +52,10 @@
 
   const $ = (selector) => root.querySelector(selector);
   const $$ = (selector) => Array.from(root.querySelectorAll(selector));
+  const enUnit = (count, singular, plural = `${singular}s`) =>
+    Number(count) === 1 ? singular : plural;
+  const enPlural = (count, singular, plural = `${singular}s`) =>
+    `${count} ${enUnit(count, singular, plural)}`;
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -129,10 +133,10 @@
       return isEn ? `${prefix}: No practice activity.` : `${prefix}: Chưa có hoạt động luyện tập.`;
     }
     const details = [];
-    if (day.answers_count > 0) details.push(isEn ? `${day.answers_count} answers` : `${day.answers_count} câu trả lời`);
-    if (day.sessions_count > 0) details.push(isEn ? `${day.sessions_count} sessions` : `${day.sessions_count} phiên mở`);
+    if (day.answers_count > 0) details.push(isEn ? enPlural(day.answers_count, "answer") : `${day.answers_count} câu trả lời`);
+    if (day.sessions_count > 0) details.push(isEn ? enPlural(day.sessions_count, "session") : `${day.sessions_count} phiên mở`);
     return isEn
-      ? `${prefix}: ${day.count} activities (${details.join(" · ")})`
+      ? `${prefix}: ${enPlural(day.count, "activity", "activities")} (${details.join(" · ")})`
       : `${prefix}: ${day.count} hoạt động (${details.join(" · ")})`;
   }
 
@@ -233,10 +237,10 @@
     const qMeta = $("[data-dash-q-meta]");
 
     if (qSolved) qSolved.textContent = String(kpis.unique_questions_solved);
-    if (qUnit) qUnit.textContent = isEn ? "questions" : "câu";
+    if (qUnit) qUnit.textContent = isEn ? enUnit(kpis.unique_questions_solved, "question") : "câu";
     if (qMeta) {
       qMeta.textContent = isEn
-        ? `Last 7 days: +${kpis.answered_last_7_days} · ${historyTotal} sessions`
+        ? `Last 7 days: +${kpis.answered_last_7_days} · ${enPlural(historyTotal, "session")}`
         : `7 ngày qua · ${historyTotal} phiên (+${kpis.answered_last_7_days} câu)`;
     }
 
@@ -249,14 +253,14 @@
     if (rMeta) {
       if (kpis.pending_evaluations_count > 0) {
         rMeta.textContent = isEn
-          ? `Evaluating ${kpis.pending_evaluations_count} saved answers`
+          ? `Evaluating ${enPlural(kpis.pending_evaluations_count, "saved answer")}`
           : `Đang chấm ${kpis.pending_evaluations_count} câu đã lưu`;
       } else if (kpis.decidable_evaluations_count > 0) {
         const suffix = kpis.unresolved_evaluations_count > 0
           ? (isEn ? ` · Excludes ${kpis.unresolved_evaluations_count} unresolved` : ` · Không tính ${kpis.unresolved_evaluations_count} chưa rõ`)
           : "";
         rMeta.textContent = isEn
-          ? `${kpis.decidable_evaluations_count} scored answers${suffix}`
+          ? `${enPlural(kpis.decidable_evaluations_count, "scored answer")}${suffix}`
           : `Mẫu ${kpis.decidable_evaluations_count} câu đã chấm${suffix}`;
       } else if (kpis.unresolved_evaluations_count > 0) {
         rMeta.textContent = isEn
@@ -272,17 +276,17 @@
     const sMeta = $("[data-dash-streak-meta]");
 
     if (sCurr) sCurr.textContent = String(kpis.current_streak_days);
-    if (sUnit) sUnit.textContent = isEn ? "days" : "ngày";
+    if (sUnit) sUnit.textContent = isEn ? enUnit(kpis.current_streak_days, "day") : "ngày";
     if (sMeta) {
       sMeta.textContent = isEn
-        ? `Longest: ${kpis.longest_streak_days} days · Goal: ${kpis.streak_goal_days} days`
+        ? `Longest: ${enPlural(kpis.longest_streak_days, "day")} · Goal: ${enPlural(kpis.streak_goal_days, "day")}`
         : `Liên tiếp · Kỷ lục ${kpis.longest_streak_days} ngày (mục tiêu ${kpis.streak_goal_days} ngày)`;
     }
 
     const footerCurrent = $("[data-dash-footer-current]");
     const footerLongest = $("[data-dash-footer-longest]");
-    if (footerCurrent) footerCurrent.textContent = isEn ? `${kpis.current_streak_days} days` : `${kpis.current_streak_days} ngày liên tục`;
-    if (footerLongest) footerLongest.textContent = isEn ? `${kpis.longest_streak_days} days` : `${kpis.longest_streak_days} ngày`;
+    if (footerCurrent) footerCurrent.textContent = isEn ? enPlural(kpis.current_streak_days, "day") : `${kpis.current_streak_days} ngày liên tục`;
+    if (footerLongest) footerLongest.textContent = isEn ? enPlural(kpis.longest_streak_days, "day") : `${kpis.longest_streak_days} ngày`;
   }
 
   function renderWeeklyStreak(heatmap) {
@@ -313,7 +317,7 @@
       item.classList.toggle("is-future", Boolean(day.is_future));
 
       const status = isEn
-        ? (day.is_future ? "Upcoming" : active ? `${day.count} activities` : "Not practiced")
+        ? (day.is_future ? "Upcoming" : active ? enPlural(day.count, "activity", "activities") : "Not practiced")
         : (day.is_future ? "Chưa đến ngày" : active ? `${day.count} hoạt động` : "Chưa luyện tập");
       item.setAttribute("aria-label", `${formatDateVi(day.date, day.weekday_index)}: ${status}`);
       if (day.is_today) item.setAttribute("aria-current", "date");
@@ -324,14 +328,14 @@
       const track = el("span", "dash-week-day__track");
       track.setAttribute("aria-hidden", "true");
       const bar = el("span", "dash-week-day__bar");
-      const rawH = active ? Math.ceil((day.count / maxCount) * 100) : 2;
-      bar.style.height = `${active ? Math.max(22, rawH) : 2}px`;
-      track.append(bar);
+      const rawH = active ? Math.ceil((day.count / maxCount) * 84) : 2;
+      bar.style.height = `${active ? Math.max(20, rawH) : 2}px`;
+      track.append(val, bar);
 
       const label = el("span", "dash-week-day__label", labels[day.weekday_index] || "");
       label.setAttribute("aria-hidden", "true");
 
-      item.append(val, track, label);
+      item.append(track, label);
       fragment.append(item);
     }
     host.replaceChildren(fragment);
@@ -350,7 +354,7 @@
       if (activeCount > 0 && peakDay) {
         const peakName = getWeekdays()[peakDay.weekday_index] || peakDay.date;
         note.textContent = isEn
-          ? `Summary: Practiced ${activeCount}/7 days this week (${sumCount} activities), peaking on ${peakName} (${peakDay.count}).`
+          ? `Summary: Practiced ${activeCount}/7 days this week (${enPlural(sumCount, "activity", "activities")}), peaking on ${peakName} (${peakDay.count}).`
           : `Tóm tắt: Bạn đã luyện ${activeCount}/7 ngày tuần này (${sumCount} hoạt động), cao nhất ${peakName} với ${peakDay.count} hoạt động.`;
       } else {
         note.textContent = isEn
@@ -459,8 +463,8 @@
 
     if (totalPill) {
       totalPill.textContent = is90d
-        ? (isEn ? `${heatmap.total_activities_90d} activities · 90 days` : `${heatmap.total_activities_90d} hoạt động · 90 ngày`)
-        : (isEn ? `${heatmap.total_activities_52w} activities · 52 weeks` : `${heatmap.total_activities_52w} hoạt động · 52 tuần`);
+        ? (isEn ? `${enPlural(heatmap.total_activities_90d, "activity", "activities")} · 90 days` : `${heatmap.total_activities_90d} hoạt động · 90 ngày`)
+        : (isEn ? `${enPlural(heatmap.total_activities_52w, "activity", "activities")} · 52 weeks` : `${heatmap.total_activities_52w} hoạt động · 52 tuần`);
     }
 
     const monthFrag = document.createDocumentFragment();

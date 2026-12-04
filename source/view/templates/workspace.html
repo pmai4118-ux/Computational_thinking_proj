@@ -61,10 +61,11 @@
 
     {% if session.current_question %}
       <div class="v2-focus-topbar__center workspace-progress__row" aria-label="{{ 'Tiến độ phiên' | tr }}" data-i18n-aria-label-phrase="{{ 'Tiến độ phiên' }}">
-        <ol class="v2-stepper" aria-label="{{ 'Các câu trong phiên' | tr }}" data-i18n-aria-label-phrase="{{ 'Các câu trong phiên' }}">
+        <ol class="v2-stepper{% if total_q > 4 %} v2-stepper--compact{% endif %}" aria-label="{{ 'Các câu trong phiên' | tr }}" data-i18n-aria-label-phrase="{{ 'Các câu trong phiên' }}">
           {% for step_idx in range(total_q) %}
             {% set step_done = step_idx < session.progress.current_index or (step_idx == session.progress.current_index and session.current_answer) %}
             {% set step_current = step_idx == session.progress.current_index and not session.current_answer %}
+            {% set step_active = step_idx == session.progress.current_index %}
             {% set step_cat = slot_cats[step_idx] if step_idx < (slot_cats | length) else (session.current_question.category if step_idx == session.progress.current_index else '') %}
             {% if step_cat == 'programming_knowledge' %}
               {% set short_cat = 'Knowledge' if active_lang == 'en' else 'Kiến thức' %}
@@ -78,19 +79,21 @@
               {% set short_cat = ('Q' ~ (step_idx + 1)) if active_lang == 'en' else ('Câu ' ~ (step_idx + 1)) %}
             {% endif %}
             {% set step_status_text = ('Submitted · under review' if active_lang == 'en' else 'Đã nộp · đang đối chiếu') if step_done else (('Answering' if active_lang == 'en' else 'Đang trả lời') if step_current else ('Upcoming' if active_lang == 'en' else 'Chưa mở')) %}
-            <li class="v2-stepper__seg{% if step_done %} is-done{% elif step_current %} is-current{% endif %}"
-                {% if step_current %}aria-current="step"{% endif %}
+            <li class="v2-stepper__seg{% if step_done %} is-done{% elif step_current %} is-current{% endif %}{% if step_active %} is-active-step{% endif %}"
+                {% if step_active %}aria-current="step"{% endif %}
+                aria-label="{{ step_idx + 1 }}. {{ short_cat }} — {{ step_status_text }}"
                 title="{{ step_idx + 1 }}. {{ short_cat }} — {{ step_status_text }}">
-              <span class="v2-stepper__bar" aria-hidden="true"></span>
-              <span class="v2-stepper__label">
-                {% if step_cat in ('programming_knowledge', 'technical_case', 'algorithm_explanation', 'ai_code_review') %}
-                  {{ step_idx + 1 }}. {{ short_cat }}
-                {% else %}
-                  {{ short_cat }}
-                {% endif %}
-              </span>
-              {% if step_done and (total_q <= 4 or step_idx == session.progress.current_index - 1 or (step_idx == session.progress.current_index and session.current_answer)) %}
-                <span class="v2-stepper__sub" data-i18n-phrase="{{ 'Đã nộp · đang đối chiếu' }}">{{ 'Đã nộp · đang đối chiếu' | tr }}</span>
+              {% if step_done %}
+                <span class="v2-stepper__mark" aria-hidden="true">✓</span>
+              {% elif step_current %}
+                <span class="v2-stepper__dot" aria-hidden="true"></span>
+              {% endif %}
+              <span class="v2-stepper__num">{{ step_idx + 1 }}</span>
+              {% if step_cat in ('programming_knowledge', 'technical_case', 'algorithm_explanation', 'ai_code_review') %}
+                <span class="v2-stepper__cat">. {{ short_cat }}</span>
+              {% endif %}
+              {% if step_done and step_active %}
+                <span class="v2-stepper__sub" data-i18n-phrase="{{ 'Đã nộp · đang đối chiếu' }}">· {{ 'Đã nộp · đang đối chiếu' | tr }}</span>
               {% else %}
                 <span class="sr-only">{{ step_status_text }}</span>
               {% endif %}
@@ -116,11 +119,6 @@
       <div class="v2-lang-toggle v2-lang-toggle--compact" role="group" aria-label="{{ t('header.lang_aria') }}" data-i18n-aria-label="header.lang_aria">
         <button type="button" class="v2-lang-btn{% if active_lang == 'vi' %} is-active{% endif %}" data-lang-mode="vi" aria-pressed="{{ 'true' if active_lang == 'vi' else 'false' }}" title="{{ t('header.lang_switch_to_vi') }}" data-i18n-title="header.lang_switch_to_vi">VI</button>
         <button type="button" class="v2-lang-btn{% if active_lang == 'en' %} is-active{% endif %}" data-lang-mode="en" aria-pressed="{{ 'true' if active_lang == 'en' else 'false' }}" title="{{ t('header.lang_switch_to_en') }}" data-i18n-title="header.lang_switch_to_en">EN</button>
-      </div>
-
-      <div class="v2-theme-toggle v2-theme-toggle--compact v2-hide-mobile" role="group" aria-label="{{ t('settings.theme_group_aria') }}" data-i18n-aria-label="settings.theme_group_aria">
-        <button type="button" class="theme-switch__button v2-theme-btn" data-theme-mode="light" aria-pressed="true" title="{{ t('settings.theme_light') }}">{{ icon('sun', 14) }}<span class="sr-only">{{ t('settings.theme_light') }}</span></button>
-        <button type="button" class="theme-switch__button v2-theme-btn" data-theme-mode="dark" aria-pressed="false" title="{{ t('settings.theme_dark') }}">{{ icon('moon', 14) }}<span class="sr-only">{{ t('settings.theme_dark') }}</span></button>
       </div>
 
       {% if session.current_question %}

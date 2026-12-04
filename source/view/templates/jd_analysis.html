@@ -68,7 +68,7 @@
           id="jd-raw-text"
           name="raw_text"
           class="form-textarea jd-textarea"
-          rows="10"
+          rows="7"
           required
           maxlength="8000"
           aria-describedby="jd-char-counter jd-raw-hint"
@@ -166,7 +166,7 @@
       <div class="app-page-header__copy">
         <span class="v2-jd-kicker" data-i18n-phrase="{{ 'Phân tích tin tuyển dụng (JD)' }}">{{ 'Phân tích tin tuyển dụng (JD)' | tr }}</span>
         <h1 id="jd-result-heading">{{ (detail.title or "Phân tích tin tuyển dụng (JD)") | tr }}</h1>
-        <p class="reading-measure">{{ detail.summary_note }}</p>
+        <p class="reading-measure">{{ jd_summary_note | default(detail.summary_note, true) }}</p>
 
         {% if detail.company or detail.published_at or detail.source_url or demo_mode_label %}
           <div class="v2-chip-row">
@@ -206,9 +206,9 @@
       </div>
     {% endif %}
 
-    <!-- D11 2-Column Result View: Left Original JD + Recent | Right 3 Comparison Cards -->
+    <!-- D11 2-Column Result View: Left Original JD | Right 3 Comparison Cards + Recent JD Analyses -->
     <div class="v2-jd-result-grid">
-      <!-- Left Column: Original JD Card + Recent JD Analyses -->
+      <!-- Left Column: Original JD Card -->
       <div class="v2-jd-left-col">
         <section class="card v2-jd-raw-panel" aria-labelledby="jd-raw-heading">
           <div class="v2-section-head">
@@ -224,8 +224,6 @@
             {{ 'Gạch chân vàng: cụm đã trích xuất thành kỹ năng · Gạch chấm xám: ngoài phạm vi bộ câu hỏi hiện tại' | tr }}
           </p>
         </section>
-
-        {{ render_recent_jd_card(compact=true) }}
       </div>
 
       <!-- Right Column: 3 Comparison Cards (1 sole Primary CTA in Group 2) -->
@@ -451,6 +449,8 @@
             <p class="text-secondary" style="margin: 0; font-size: 0.875rem;" data-i18n-phrase="{{ 'Không có thuật ngữ ngoài phạm vi nào trong văn bản JD này.' }}">{{ 'Không có thuật ngữ ngoài phạm vi nào trong văn bản JD này.' | tr }}</p>
           {% endif %}
         </section>
+
+        {{ render_recent_jd_card(compact=true) }}
       </div>
     </div>
   {% else %}

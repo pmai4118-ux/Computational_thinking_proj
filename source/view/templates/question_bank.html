@@ -72,7 +72,7 @@
         </button>
         {% for category, label in category_labels.items() %}
           <button type="button" class="qb-chip" data-category="{{ category }}" aria-pressed="false">
-            <span>{{ label }}</span>
+            <span data-i18n="qb.cat.{{ category }}">{{ label }}</span>
             <span class="qb-chip__count">({{ questions_data.questions | selectattr('category', 'equalto', category) | list | length }})</span>
           </button>
         {% endfor %}
@@ -120,7 +120,7 @@
                    data-language="{{ q.display_language or q.language }}"
                    data-company="{{ q.company or '' }}">
             <div class="v2-qb-card__top">
-              <span class="v2-type-chip qb-tag" data-category="{{ q.category }}">{{ category_labels.get(q.category, q.category) }}</span>
+              <span class="v2-type-chip qb-tag" data-category="{{ q.category }}" data-i18n="qb.cat.{{ q.category }}">{{ category_labels.get(q.category, q.category) }}</span>
               <div class="v2-qb-card__badges">
                 {% if q.practiced is defined and q.practiced %}
                   <span class="v2-qb-practiced-chip">

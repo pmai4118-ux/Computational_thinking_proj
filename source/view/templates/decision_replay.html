@@ -36,11 +36,11 @@
 
         <nav class="replay-leave-nav" aria-label="{{ 'Điều hướng rời trang Replay' | tr }}">
           {% if active_run.linked_session_id %}
-            <a class="replay-leave-link" href="/sessions/{{ active_run.linked_session_id }}/summary">
+            <a class="btn btn--secondary btn--sm replay-leave-link" href="/sessions/{{ active_run.linked_session_id }}/summary">
               <span data-i18n-phrase="{{ 'Về tổng kết phiên' }}">{{ 'Về tổng kết phiên' | tr }}</span>
             </a>
           {% endif %}
-          <a class="replay-leave-link" href="/replays">
+          <a class="btn btn--secondary btn--sm replay-leave-link" href="/replays">
             <span data-i18n-phrase="{{ 'Trung tâm Replay' }}">{{ 'Trung tâm Replay' | tr }}</span>
           </a>
         </nav>
@@ -139,6 +139,12 @@
       <div id="replay-overview-layer" class="replay-overview-layer">
         <div class="replay-canvas-head">
           <p id="replay-overview-hint" class="replay-overview-hint" data-i18n-phrase="{{ 'Chọn một nhánh để xem kết quả' }}">{{ 'Chọn một nhánh để xem kết quả' | tr }}</p>
+          <div class="replay-zoom-controls" role="toolbar" aria-label="{{ 'Thu phóng sơ đồ cây' | tr }}">
+            <button id="replay-zoom-out" type="button" class="replay-zoom-btn" aria-label="Zoom out" title="Zoom out (−)">−</button>
+            <span id="replay-zoom-level" class="replay-zoom-level" aria-live="polite">100%</span>
+            <button id="replay-zoom-in" type="button" class="replay-zoom-btn" aria-label="Zoom in" title="Zoom in (+)">+</button>
+            <button id="replay-zoom-fit" type="button" class="replay-zoom-btn replay-zoom-btn--fit" aria-label="{{ 'Vừa khung' | tr }}" data-i18n-aria-label-phrase="{{ 'Vừa khung' }}" title="{{ 'Vừa khung' | tr }}" data-i18n-title-phrase="{{ 'Vừa khung' }}" data-i18n-phrase="{{ 'Vừa khung' }}">{{ 'Vừa khung' | tr }}</button>
+          </div>
         </div>
 
         <div id="replay-gen-status" class="replay-gen-status" role="status" aria-live="polite" hidden>
@@ -159,13 +165,6 @@
           </div>
 
           <span class="replay-canvas-hint" aria-hidden="true" data-i18n-phrase="{{ 'Kéo nền để di chuyển · Ctrl + cuộn để thu phóng' }}">{{ 'Kéo nền để di chuyển · Ctrl + cuộn để thu phóng' | tr }}</span>
-
-          <div class="replay-zoom-controls" role="toolbar" aria-label="{{ 'Thu phóng sơ đồ cây' | tr }}">
-            <button id="replay-zoom-out" type="button" class="replay-zoom-btn" aria-label="Zoom out" title="Zoom out (−)">−</button>
-            <span id="replay-zoom-level" class="replay-zoom-level" aria-live="polite">100%</span>
-            <button id="replay-zoom-in" type="button" class="replay-zoom-btn" aria-label="Zoom in" title="Zoom in (+)">+</button>
-            <button id="replay-zoom-fit" type="button" class="replay-zoom-btn replay-zoom-btn--fit" aria-label="{{ 'Vừa khung' | tr }}" data-i18n-aria-label-phrase="{{ 'Vừa khung' }}" title="{{ 'Vừa khung' | tr }}" data-i18n-title-phrase="{{ 'Vừa khung' }}" data-i18n-phrase="{{ 'Vừa khung' }}">{{ 'Vừa khung' | tr }}</button>
-          </div>
         </div>
       </div>
 

@@ -578,25 +578,31 @@ html[data-theme="dark"] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
 }
 
+.replay-answer-trigger,
 .replay-leave-link {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  gap: 6px;
   min-height: 36px;
-  padding: 6px 10px;
-  border-radius: 8px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong, #CFC8B8);
+  background-color: var(--bg-surface, #FFFFFF);
   font-family: var(--font-sans);
   font-size: 0.8125rem;
   font-weight: 500;
-  color: var(--text-secondary, #4A4D58);
+  color: var(--text-primary, #17181F);
   text-decoration: none;
 }
 
+.replay-answer-trigger:hover:not(:disabled),
 .replay-leave-link:hover {
   background-color: var(--bg-sunken, #EFECE4);
+  border-color: var(--border-strong, #CFC8B8);
   color: var(--text-primary, #17181F);
 }
 
@@ -820,7 +826,7 @@ html[data-theme="dark"] {
   }
 
   [data-replay-studio][data-view-mode="detail"] .replay-tree-viewport {
-    height: clamp(29rem, 64vh, 40rem);
+    height: clamp(25rem, 54vh, 34rem);
   }
 
   [data-replay-studio][data-view-mode="detail"] .replay-detail-layer {
@@ -828,7 +834,12 @@ html[data-theme="dark"] {
     top: 20px;
     max-height: calc(100dvh - 40px);
     overflow-y: auto;
-    animation: replay-drawer-in 200ms var(--replay-ease-out);
+    opacity: 1;
+    animation: none;
+  }
+
+  [data-replay-studio][data-view-mode="detail"] .replay-detail-card {
+    opacity: 1;
   }
 
   [data-replay-studio][data-view-mode="detail"] .outcome-groups-grid,
@@ -887,10 +898,15 @@ html[data-theme="dark"] {
 }
 
 .replay-canvas-head {
+  position: sticky;
+  top: 0;
+  z-index: 6;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  background-color: var(--bg-surface, #FFFFFF);
 }
 
 .replay-overview-hint {
@@ -938,7 +954,7 @@ html[data-theme="dark"] {
   position: relative;
   width: 100%;
   max-width: 100%;
-  height: clamp(25rem, 58vh, 38rem);
+  height: clamp(23rem, 52vh, 33rem);
   overflow: hidden;
   overflow: clip;
   border-radius: 10px;
@@ -987,10 +1003,7 @@ html[data-theme="dark"] {
 }
 
 .replay-zoom-controls {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
-  z-index: 5;
+  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -999,6 +1012,7 @@ html[data-theme="dark"] {
   border-radius: 8px;
   background-color: var(--replay-zoom-bg);
   box-shadow: 0 1px 2px var(--replay-shadow);
+  flex-shrink: 0;
 }
 
 .replay-zoom-btn {
@@ -1446,7 +1460,9 @@ html[data-theme="dark"] {
   min-width: 0;
   max-width: 100%;
   padding: 24px;
+  opacity: 1;
   background-color: var(--bg-surface, #FFFFFF);
+  color: var(--text-primary, #17181F);
   border: 1px solid var(--border-default, #E4DFD3);
   border-radius: 14px;
   box-shadow: 0 1px 2px var(--replay-shadow);
@@ -1585,16 +1601,14 @@ html[data-theme="dark"] {
   color: var(--text-primary, #17181F);
 }
 
-.replay-detail-content {
+.replay-detail-content,
+.replay-detail-content.is-revealing {
   display: flex;
   flex-direction: column;
   gap: 16px;
   opacity: 1;
-  transition: opacity var(--replay-dur-ui) var(--replay-ease-out);
-}
-
-.replay-detail-content.is-revealing {
-  opacity: 0;
+  color: var(--text-primary, #17181F);
+  transition: none;
 }
 
 .replay-detail-loading {
@@ -2329,11 +2343,19 @@ html[data-theme="dark"] {
   align-items: start;
 }
 
-.v2-jd-page .v2-jd-composer-card,
+.v2-jd-page .v2-jd-composer-card {
+  padding: 20px 22px;
+  border-radius: 14px;
+}
+
+.v2-jd-page #jd-form.stack {
+  gap: 12px;
+}
+
 .v2-jd-page .v2-jd-guide-card,
 .v2-jd-page .v2-jd-history-card,
 .v2-jd-page .v2-jd-raw-panel {
-  padding: 24px;
+  padding: 22px 24px;
   border-radius: 14px;
 }
 
@@ -2405,9 +2427,9 @@ html[data-theme="dark"] {
 }
 
 .v2-jd-page .jd-textarea {
-  min-height: 16rem;
-  font-size: 1rem;
-  line-height: 1.68;
+  min-height: 180px;
+  font-size: 0.96875rem;
+  line-height: 1.6;
 }
 
 .v2-jd-steps-list {
@@ -2443,7 +2465,8 @@ html[data-theme="dark"] {
 }
 
 .v2-jd-page .v2-jd-raw-panel {
-  position: static;
+  position: sticky;
+  top: 24px;
   gap: 14px;
 }
 

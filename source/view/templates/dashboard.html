@@ -109,10 +109,10 @@
       <h2 id="kpi-questions-title" class="dash-kpi-card__label" data-i18n-phrase="Tổng câu hỏi đã giải">{{ 'Tổng câu hỏi đã giải' | tr }}</h2>
       <p class="dash-kpi-card__big">
         <span data-dash-q-solved>{{ k.unique_questions_solved }}</span>
-        <span class="dash-kpi-card__unit" data-dash-q-unit>{{ 'questions' if active_lang == 'en' else 'câu' }}</span>
+        <span class="dash-kpi-card__unit" data-dash-q-unit>{{ ('question' if k.unique_questions_solved == 1 else 'questions') if active_lang == 'en' else 'câu' }}</span>
       </p>
       <p class="dash-kpi-card__footnote" data-dash-q-meta>
-        {{ ('Last 7 days: +' ~ k.answered_last_7_days ~ ' · ' ~ dashboard.history_total ~ ' sessions') if active_lang == 'en' else ('7 ngày qua · ' ~ dashboard.history_total ~ ' phiên (+' ~ k.answered_last_7_days ~ ' câu)') }}
+        {{ ('Last 7 days: +' ~ k.answered_last_7_days ~ ' · ' ~ dashboard.history_total ~ (' session' if dashboard.history_total == 1 else ' sessions')) if active_lang == 'en' else ('7 ngày qua · ' ~ dashboard.history_total ~ ' phiên (+' ~ k.answered_last_7_days ~ ' câu)') }}
       </p>
     </article>
 
@@ -140,10 +140,10 @@
       <h2 id="kpi-streak-title" class="dash-kpi-card__label" data-i18n-phrase="Chuỗi ngày liên tục">{{ 'Chuỗi ngày liên tục' | tr }}</h2>
       <p class="dash-kpi-card__big">
         <span data-dash-streak-current>{{ k.current_streak_days }}</span>
-        <span class="dash-kpi-card__unit" data-dash-streak-unit>{{ 'days' if active_lang == 'en' else 'ngày' }}</span>
+        <span class="dash-kpi-card__unit" data-dash-streak-unit>{{ ('day' if k.current_streak_days == 1 else 'days') if active_lang == 'en' else 'ngày' }}</span>
       </p>
       <p class="dash-kpi-card__footnote" data-dash-streak-meta>
-        {{ ('Longest: ' ~ k.longest_streak_days ~ ' days · Goal: ' ~ k.streak_goal_days ~ ' days') if active_lang == 'en' else ('Liên tiếp · Kỷ lục ' ~ k.longest_streak_days ~ ' ngày (mục tiêu ' ~ k.streak_goal_days ~ ' ngày)') }}
+        {{ ('Longest: ' ~ k.longest_streak_days ~ (' day' if k.longest_streak_days == 1 else ' days') ~ ' · Goal: ' ~ k.streak_goal_days ~ (' day' if k.streak_goal_days == 1 else ' days')) if active_lang == 'en' else ('Liên tiếp · Kỷ lục ' ~ k.longest_streak_days ~ ' ngày (mục tiêu ' ~ k.streak_goal_days ~ ' ngày)') }}
       </p>
     </article>
   </section>
@@ -169,13 +169,13 @@
       <ol class="dash-week-bars" aria-label="{{ 'Điểm danh luyện tập từ thứ hai đến chủ nhật' | tr }}" data-i18n-aria-label-phrase="Điểm danh luyện tập từ thứ hai đến chủ nhật" data-dash-week-days>
         {% for day in week_days %}
           {% set is_act = (day.count > 0 and not day.is_future) %}
-          {% set bar_h = ((day.count / ns.week_max) * 100)|round(0, 'ceil')|int if is_act else 2 %}
-          {% set bar_h_clamped = 22 if (is_act and bar_h < 22) else bar_h %}
+          {% set bar_h = ((day.count / ns.week_max) * 84)|round(0, 'ceil')|int if is_act else 2 %}
+          {% set bar_h_clamped = 20 if (is_act and bar_h < 20) else bar_h %}
           <li class="dash-week-day{% if is_act %} is-active{% endif %}{% if day.is_today %} is-today{% endif %}{% if day.is_future %} is-future{% endif %}"
               aria-label="{{ (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] if active_lang == 'en' else ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'])[day.weekday_index] }}, {{ day.date }}"
               {% if day.is_today %}aria-current="date"{% endif %}>
-            <span class="dash-week-day__val" aria-hidden="true">{{ day.count if is_act else '–' }}</span>
             <span class="dash-week-day__track" aria-hidden="true">
+              <span class="dash-week-day__val" aria-hidden="true">{{ day.count if is_act else '–' }}</span>
               <span class="dash-week-day__bar" style="height: {{ bar_h_clamped }}px;"></span>
             </span>
             <span class="dash-week-day__label" aria-hidden="true">{{ (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] if active_lang == 'en' else ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'])[day.weekday_index] }}</span>
@@ -333,11 +333,11 @@
       <div class="dash-heatmap-footer">
         <div class="dash-heatmap-stats">
           <span class="dash-heatmap-stat">
-            <span><span data-i18n="dash.current_label">{{ t('dash.current_label') }}</span> <strong data-dash-footer-current>{{ k.current_streak_days }} {{ 'days' if active_lang == 'en' else 'ngày liên tục' }}</strong></span>
+            <span><span data-i18n="dash.current_label">{{ t('dash.current_label') }}</span> <strong data-dash-footer-current>{{ k.current_streak_days }} {{ ('day' if k.current_streak_days == 1 else 'days') if active_lang == 'en' else 'ngày liên tục' }}</strong></span>
           </span>
           <span class="dash-heatmap-sep" aria-hidden="true">·</span>
           <span class="dash-heatmap-stat">
-            <span><span data-i18n="dash.longest_label">{{ t('dash.longest_label') }}</span> <strong data-dash-footer-longest>{{ k.longest_streak_days }} {{ 'days' if active_lang == 'en' else 'ngày' }}</strong></span>
+            <span><span data-i18n="dash.longest_label">{{ t('dash.longest_label') }}</span> <strong data-dash-footer-longest>{{ k.longest_streak_days }} {{ ('day' if k.longest_streak_days == 1 else 'days') if active_lang == 'en' else 'ngày' }}</strong></span>
           </span>
         </div>
 

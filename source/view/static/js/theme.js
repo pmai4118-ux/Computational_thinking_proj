@@ -16,11 +16,23 @@
 
   const apply = (mode, persist = false) => {
     if (!valid(mode)) return;
+    const changed = root.dataset?.theme !== mode;
+    if (changed && typeof root.setAttribute === 'function') {
+      root.setAttribute('data-theme-switching', '');
+    }
     theme = mode;
     root.dataset.theme = mode;
     document.querySelectorAll('[data-theme-mode]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.themeMode === mode));
     });
+    if (changed && typeof root.removeAttribute === 'function') {
+      void root.offsetHeight;
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => root.removeAttribute('data-theme-switching'));
+      } else {
+        root.removeAttribute('data-theme-switching');
+      }
+    }
     if (persist) {
       try { localStorage.setItem(THEME_KEY, mode); } catch { /* Optional preference. */ }
     }

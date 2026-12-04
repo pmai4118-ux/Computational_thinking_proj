@@ -6,6 +6,7 @@ import inspect
 from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
+import re
 from secrets import token_urlsafe
 from urllib.parse import parse_qs
 
@@ -212,22 +213,141 @@ async def _read_setup_body_with_limit(request: Request) -> bytes | None:
     return await _read_body_with_limit(request, max_bytes=MAX_SETUP_FORM_BODY_BYTES)
 
 
+_JD_TRIM_EDGE_CHARS = " \t\r\n,;:.\"'“”‘’"
+_JD_OPEN_BRACKETS = "([{"
+_JD_CLOSE_BRACKETS = ")]}"
+_JD_BRACKET_PAIRS = {"(": ")", "[": "]", "{": "}"}
+
+
+def _trim_jd_span(raw: str, start: int, end: int) -> tuple[int, int]:
+    """Trim leading/trailing whitespace, punctuation, and unmatched parentheses from a highlight span."""
+    s = max(0, start)
+    e = min(len(raw), end)
+    while s < e and raw[s] in _JD_TRIM_EDGE_CHARS:
+        s += 1
+    while e > s and raw[e - 1] in _JD_TRIM_EDGE_CHARS:
+        e -= 1
+
+    changed = True
+    while changed and s < e:
+        changed = False
+        # Strip wrapping bracket pairs like "( Big-O )" or "(Big-O)"
+        if raw[s] in _JD_BRACKET_PAIRS and raw[e - 1] == _JD_BRACKET_PAIRS[raw[s]]:
+            inner = raw[s + 1 : e - 1]
+            # Only unwrap if inner brackets remain balanced
+            depth = 0
+            balanced = True
+            open_ch, close_ch = raw[s], raw[e - 1]
+            for ch in inner:
+                if ch == open_ch:
+                    depth += 1
+                elif ch == close_ch:
+                    depth -= 1
+                    if depth < 0:
+                        balanced = False
+                        break
+            if balanced and depth == 0:
+                s += 1
+                e -= 1
+                changed = True
+        # Strip unmatched leading open bracket like "(PostgreSQL"
+        if s < e and raw[s] in _JD_OPEN_BRACKETS:
+            open_ch = raw[s]
+            close_ch = _JD_BRACKET_PAIRS[open_ch]
+            if raw[s:e].count(open_ch) > raw[s:e].count(close_ch):
+                s += 1
+                changed = True
+        # Strip unmatched trailing close bracket like "PostgreSQL)"
+        if s < e and raw[e - 1] in _JD_CLOSE_BRACKETS:
+            close_ch = raw[e - 1]
+            open_ch = next(k for k, v in _JD_BRACKET_PAIRS.items() if v == close_ch)
+            if raw[s:e].count(close_ch) > raw[s:e].count(open_ch):
+                e -= 1
+                changed = True
+        while s < e and raw[s] in _JD_TRIM_EDGE_CHARS:
+            s += 1
+            changed = True
+        while e > s and raw[e - 1] in _JD_TRIM_EDGE_CHARS:
+            e -= 1
+            changed = True
+    return s, e
+
+
+def _compute_jd_out_of_scope_summary(detail: JobAnalysisDetailDTO) -> tuple[int, str]:
+    """Synchronize header summary_note out-of-scope count with Section 3's rendered items."""
+    prep = getattr(detail, "preparation_pack", None)
+    out_items = list(getattr(prep, "out_of_scope_items", None) or ()) if prep else []
+    out_labels = {
+        str(getattr(term, "term_label", "") or getattr(term, "topic_label", "") or getattr(term, "label", ""))
+        for term in out_items
+    }
+    extra_unmatched = [
+        ut for ut in (getattr(detail, "unmatched_terms", None) or ())
+        if getattr(ut, "term_label", "") not in out_labels
+    ]
+    total_out_count = len(out_items) + len(extra_unmatched)
+    note = str(getattr(detail, "summary_note", "") or "")
+    if prep is not None and total_out_count != len(out_items):
+        note = re.sub(
+            r"và \d+ chủ đề ngoài phạm vi bộ câu hỏi hiện tại\.",
+            f"và {total_out_count} chủ đề ngoài phạm vi bộ câu hỏi hiện tại.",
+            note,
+        )
+    return total_out_count, note
+
+
 def _build_jd_highlight_segments(detail: JobAnalysisDetailDTO) -> list[dict[str, object]]:
     """Slice raw JD text into non-overlapping highlighted and plain segments for safe rendering."""
     raw = detail.raw_text
+    prep = getattr(detail, "preparation_pack", None)
+    out_ranges: list[tuple[int, int, str]] = []
+    if prep is not None:
+        for item in getattr(prep, "out_of_scope_items", None) or ():
+            lbl = str(getattr(item, "topic_label", "") or getattr(item, "label", "") or tr("Ngoài phạm vi"))
+            for ev in getattr(item, "evidence", None) or ():
+                s, e = _trim_jd_span(raw, ev.start_offset, ev.end_offset)
+                if s < e:
+                    out_ranges.append((s, e, f"{lbl} ({tr('ngoài phạm vi')})"))
+    for term in getattr(detail, "unmatched_terms", None) or ():
+        s, e = _trim_jd_span(raw, term.start_offset, term.end_offset)
+        if s < e:
+            out_ranges.append((s, e, f"{term.term_label} ({tr('ngoài phạm vi')})"))
+
+    def _overlaps_out_of_scope(s: int, e: int) -> str | None:
+        for os_start, os_end, os_label in out_ranges:
+            if s < os_end and e > os_start:
+                return os_label
+        return None
+
     spans: list[tuple[int, int, str, str]] = []
     explicit_spans = getattr(detail, "highlight_spans", None)
     if explicit_spans:
         for sp in explicit_spans:
+            s, e = _trim_jd_span(raw, sp.start_offset, sp.end_offset)
+            if s >= e:
+                continue
             kind = str(getattr(sp, "highlight_kind", "in_scope") or "in_scope")
             topic = str(getattr(sp, "topic_label", "") or getattr(sp, "label", "") or tr("Kỹ năng trích xuất"))
-            spans.append((sp.start_offset, sp.end_offset, topic, kind))
+            os_lbl = _overlaps_out_of_scope(s, e)
+            if os_lbl is not None:
+                kind = "out_of_scope"
+                topic = os_lbl
+            spans.append((s, e, topic, kind))
+        for os_start, os_end, os_label in out_ranges:
+            if not any(s < os_end and e > os_start for s, e, _, _ in spans):
+                spans.append((os_start, os_end, os_label, "out_of_scope"))
     else:
         for gap in detail.skill_gaps:
             for ev in gap.evidence:
-                spans.append((ev.start_offset, ev.end_offset, gap.skill_label, "in_scope"))
-        for term in detail.unmatched_terms:
-            spans.append((term.start_offset, term.end_offset, f"{term.term_label} ({tr('ngoài phạm vi')})", "out_of_scope"))
+                s, e = _trim_jd_span(raw, ev.start_offset, ev.end_offset)
+                if s < e:
+                    os_lbl = _overlaps_out_of_scope(s, e)
+                    spans.append(
+                        (s, e, os_lbl or gap.skill_label, "out_of_scope" if os_lbl else "in_scope")
+                    )
+        for os_start, os_end, os_label in out_ranges:
+            if not any(s < os_end and e > os_start for s, e, _, _ in spans):
+                spans.append((os_start, os_end, os_label, "out_of_scope"))
     spans.sort(key=lambda item: (item[0], -(item[1] - item[0])))
 
     segments: list[dict[str, object]] = []
@@ -926,10 +1046,13 @@ def build_pages_router(
                 recovery_action=error.payload.recovery_action,
             )
             return HTMLResponse(content=html, status_code=error.status_code)
+        total_out_count, synced_summary_note = _compute_jd_out_of_scope_summary(detail)
         html = jd_template.render(
             demo_mode_label=controller.demo_mode_label,
             history=history,
             detail=detail,
+            jd_summary_note=present(synced_summary_note, get_current_lang()),
+            jd_total_out_count=total_out_count,
             highlighted_segments=_build_jd_highlight_segments(detail),
             form_values={},
         )

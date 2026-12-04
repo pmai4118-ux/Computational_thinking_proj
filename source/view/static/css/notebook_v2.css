@@ -291,6 +291,7 @@ svg.v2-nav-icon {
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
+  transition: none;
 }
 
 .v2-theme-btn:hover:not(:disabled) {
@@ -599,6 +600,7 @@ svg.v2-nav-icon {
   text-decoration: none;
   cursor: pointer;
   box-shadow: none;
+  transition: transform var(--dur-press, 120ms) var(--ease-out);
 }
 
 .btn--sm {

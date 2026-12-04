@@ -6,6 +6,15 @@
   color-scheme: light;
 }
 
+/* Suppress slow color/background transitions during Sáng <-> Tối theme switch */
+:root[data-theme-switching],
+:root[data-theme-switching] *,
+:root[data-theme-switching] *::before,
+:root[data-theme-switching] *::after {
+  transition: none !important;
+  animation-duration: 0s !important;
+}
+
 :root[data-theme="dark"] {
   color-scheme: dark;
 

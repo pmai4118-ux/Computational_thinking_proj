@@ -2337,18 +2337,10 @@
       scheduleFitTree({ animate: true });
     }
 
+    if (detailCard) removeClass(detailCard, "is-morph-hidden");
     if (detailContent) {
-      if (!prefersReducedMotion() && typeof requestAnimationFrame === "function") {
-        addClass(detailContent, "is-revealing");
-        detailContent.hidden = false;
-        requestAnimationFrame(() => {
-          if (myToken !== transitionToken) return;
-          removeClass(detailContent, "is-revealing");
-        });
-      } else {
-        removeClass(detailContent, "is-revealing");
-        detailContent.hidden = false;
-      }
+      removeClass(detailContent, "is-revealing");
+      detailContent.hidden = false;
     }
 
     if (nodeTitle && typeof nodeTitle.focus === "function") {
@@ -2552,14 +2544,10 @@
       }
 
       renderNodeDetailContent(runState, newNodeId);
+      if (detailCard) removeClass(detailCard, "is-morph-hidden");
       if (detailContent) {
-        if (!prefersReducedMotion() && typeof requestAnimationFrame === "function") {
-          addClass(detailContent, "is-revealing");
-          detailContent.hidden = false;
-          requestAnimationFrame(() => removeClass(detailContent, "is-revealing"));
-        } else {
-          detailContent.hidden = false;
-        }
+        removeClass(detailContent, "is-revealing");
+        detailContent.hidden = false;
       }
       if (nodeTitle && typeof nodeTitle.focus === "function") {
         nodeTitle.focus({ preventScroll: true });
