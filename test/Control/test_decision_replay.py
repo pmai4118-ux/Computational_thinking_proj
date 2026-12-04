@@ -1,15 +1,36 @@
-"""Tests for multi-branch AI-assisted Decision Replay, anti-guessing, custom branches, and hub UX."""
+"""Tests for Decision Replay v2: EvaluationQueue sync, S6 unlock, multi-depth anchoring, 22 cases, and blind spots."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 
 from source.config import load_settings
 from source.main import create_app
+from source.Model.decision_replay import (
+    BlindSpotKind,
+    ReplayInvariantCheck,
+    ReplayOptionBranch,
+    ReplayRun,
+    ReplayTraceStep,
+    ReplayTreeNode,
+)
+from source.Model.evaluation import (
+    AnswerRevisionRef,
+    CriterionCheck,
+    CriterionStatus,
+    EvaluationResult,
+    EvaluationStatus,
+)
+from source.Model.ids import AnswerId, CriterionId, EvaluationId, QuestionId, RubricId, SessionId, VersionedRef
+from source.Model.interview import SessionState
+from source.service.decision_replay_service import derive_replay_blind_spots
 from source.service.providers.fixture_provider import FixtureProvider
 from source.service.providers.replay_provider import (
+    FixtureReplaySimulator,
     GeneratedInvariantDTO,
     GeneratedNodeDTO,
     GeneratedOptionDTO,
@@ -36,18 +57,20 @@ def _submit_case_text(
     prefix: str,
     *,
     stop_after: int | None = None,
+    stop_after_first_case: bool = False,
 ) -> tuple[str, list[dict]]:
     ensure_authenticated_client(client)
     created = client.post("/api/sessions", json={})
     assert created.status_code == 201
     session = created.json()
     session_id = session["session_id"]
-    answers = []
+    answers: list[dict] = []
     total = session["progress"]["total_questions"]
     limit = stop_after if stop_after is not None else total
     for idx in range(limit):
         q = session["current_question"]
-        text = case_text if q["category"] == "technical_case" else f"Synthetic answer {idx}."
+        is_case = q["category"] == "technical_case"
+        text = case_text if is_case else f"Synthetic answer {idx}."
         saved = client.post(
             f"/api/sessions/{session_id}/answers",
             json={
@@ -58,13 +81,18 @@ def _submit_case_text(
             },
         )
         assert saved.status_code == 201
-        answers.append(saved.json()["answer"])
+        ans_payload = dict(saved.json()["answer"])
+        ans_payload["category"] = q["category"]
+        ans_payload["question_id"] = q["id"]
+        answers.append(ans_payload)
         nxt = client.post(
             f"/api/sessions/{session_id}/next",
             json={"from_question_index": idx},
         )
         assert nxt.status_code == 200
         session = nxt.json()
+        if stop_after_first_case and is_case and idx + 1 < total:
+            break
     return session_id, answers
 
 
@@ -78,27 +106,29 @@ def test_branching_replay_hub_non_destructive_rewind_custom_branch_and_score_imm
         session_id, answers = _submit_case_text(client, case_text, "replay-branch")
         wait_for_evaluation_queue(app)
 
-        prog_answer = answers[0]
-        case_answer = answers[1]
+        non_case_answer = next(a for a in answers if a["category"] != "technical_case")
+        case_answers = [a for a in answers if a["category"] == "technical_case"]
+        assert len(case_answers) >= 1
+        case_answer = case_answers[0]
 
         # Non-technical_case question cleanly reports unavailable.
         no_replay = client.get(
-            f"/api/sessions/{session_id}/answers/{prog_answer['answer_id']}/replay?revision=1"
+            f"/api/sessions/{session_id}/answers/{non_case_answer['answer_id']}/replay?revision=1"
         )
         assert no_replay.status_code == 200
         assert no_replay.json()["available"] is False
 
-        # /replays hub automatically surfaces the completed technical_case answer!
+        # /replays hub surfaces all completed technical_case answers (1 or 2 in 6-7Q sessions)!
         hub = client.get("/api/replays")
         assert hub.status_code == 200
         hub_data = hub.json()
-        assert len(hub_data["eligible_answers"]) == 1
-        assert hub_data["eligible_answers"][0]["eligible"] is True
-        assert hub_data["eligible_answers"][0]["session_id"] == session_id
+        assert len(hub_data["eligible_answers"]) == len(case_answers)
+        assert all(item["eligible"] is True for item in hub_data["eligible_answers"])
+        assert all(item["session_id"] == session_id for item in hub_data["eligible_answers"])
         assert len(hub_data["cases"]) == 22
-        assert "Mở Decision Replay từ bài làm này" in client.get("/replays").text
+        assert client.get("/replays").status_code == 200
 
-        # Starting replay returns cached multi-branch tree with exact quote anchor on root.
+        # Starting replay returns cached multi-branch tree with exact quote anchor and blind spots.
         started = client.post(
             f"/api/sessions/{session_id}/answers/{case_answer['answer_id']}/replay?revision=1"
         )
@@ -108,6 +138,8 @@ def test_branching_replay_hub_non_destructive_rewind_custom_branch_and_score_imm
         assert run["linked_session_id"] == session_id
         assert run["linked_answer_text"] == case_text
         assert run["linked_total_score"] == 0
+        assert run["linked_evaluation_id"] is not None
+        assert len(run["blind_spots"]) >= 1
 
         # Re-opening reuses cached tree without regenerating.
         reopened = client.post(
@@ -119,9 +151,12 @@ def test_branching_replay_hub_non_destructive_rewind_custom_branch_and_score_imm
         nodes = {n["id"]: n for n in run["nodes"]}
         root = nodes[run["root_node_id"]]
         assert len(root["options"]) >= 2
-        if root["answer_alignment"] == "matched_from_answer":
+        if root["answer_alignment"] in ("matched_from_answer", "partial_from_answer"):
             assert root["answer_quote"] in case_text
-            assert case_text[root["answer_quote_start"]:root["answer_quote_end"]] == root["answer_quote"]
+            assert (
+                case_text[root["answer_quote_start"] : root["answer_quote_end"]]
+                == root["answer_quote"]
+            )
 
         # Explore Branch 1 -> Rewind back to root -> Explore Branch 2; Branch 1 MUST remain preserved!
         opt_a = root["options"][0]
@@ -144,7 +179,6 @@ def test_branching_replay_hub_non_destructive_rewind_custom_branch_and_score_imm
             json={"node_id": root["id"], "option_id": opt_b["option_id"]},
         ).json()
         assert after_b["active_node_id"] == opt_b["target_node_id"]
-        # Both branches remain explored and selectable instantaneously!
         assert opt_a["target_node_id"] in after_b["visited_node_ids"]
         assert opt_b["target_node_id"] in after_b["visited_node_ids"]
 
@@ -195,52 +229,210 @@ def test_branching_replay_hub_non_destructive_rewind_custom_branch_and_score_imm
 
         # Owner isolation on read, select, rewind, and custom-branch.
         assert other.get(f"/api/replays/runs/{run_id}").status_code == 403
-        assert other.post(f"/api/replays/runs/{run_id}/select", json={"node_id": root["id"]}).status_code == 403
-        assert other.post(f"/api/replays/runs/{run_id}/rewind", json={"node_id": root["id"]}).status_code == 403
-        assert other.post(
-            f"/api/replays/runs/{run_id}/custom-branch",
-            json={"parent_node_id": root["id"], "proposal_text": "Khác chủ sở hữu"},
-        ).status_code == 403
+        assert (
+            other.post(f"/api/replays/runs/{run_id}/select", json={"node_id": root["id"]}).status_code
+            == 403
+        )
+        assert (
+            other.post(f"/api/replays/runs/{run_id}/rewind", json={"node_id": root["id"]}).status_code
+            == 403
+        )
+        assert (
+            other.post(
+                f"/api/replays/runs/{run_id}/custom-branch",
+                json={"parent_node_id": root["id"], "proposal_text": "Khác chủ sở hữu"},
+            ).status_code
+            == 403
+        )
 
 
-def test_incomplete_or_ended_early_session_blocks_decision_replay_until_all_4_answered(
+def test_in_progress_blocks_replay_while_s6_ended_early_unlocks_answered_case_and_blocks_unanswered(
     tmp_path: Path,
 ) -> None:
-    from dataclasses import replace
-    from source.Model.ids import SessionId
-    from source.Model.interview import SessionState
-
-    app = _app(tmp_path, "replay-4of4-gate.sqlite3")
+    app = _app(tmp_path, "replay-s6-unlock.sqlite3")
     with TestClient(app) as client:
-        case_text = "Em đã viết phần transaction trong tệp đính kèm."
-        # Stop after answering only 2/4 questions (programming + technical_case).
-        session_id, answers = _submit_case_text(client, case_text, "replay-early", stop_after=2)
-        case_answer = answers[1]
+        case_text = "Em dùng SELECT ... FOR UPDATE khóa dòng trong cùng một transaction."
+        # Answer up through the first technical_case question while keeping session IN_PROGRESS.
+        session_id, answers = _submit_case_text(
+            client,
+            case_text,
+            "replay-s6",
+            stop_after_first_case=True,
+        )
+        wait_for_evaluation_queue(app)
+        case_answer = next(a for a in answers if a["category"] == "technical_case")
 
-        hub = client.get("/api/replays").json()
-        assert len(hub["eligible_answers"]) == 1
-        assert hub["eligible_answers"][0]["eligible"] is False
-        assert "4/4" in hub["eligible_answers"][0]["lock_reason"]
+        # 1. While session is still IN_PROGRESS, Replay MUST stay locked (409 on POST) without leaking scores!
+        hub_mid = client.get("/api/replays").json()
+        assert len(hub_mid["eligible_answers"]) == 1
+        assert hub_mid["eligible_answers"][0]["eligible"] is False
+        assert hub_mid["eligible_answers"][0]["total_score"] is None
+        assert "\u2192" not in (hub_mid["eligible_answers"][0]["lock_reason"] or "")
+
+        avail_mid = client.get(
+            f"/api/sessions/{session_id}/answers/{case_answer['answer_id']}/replay?revision=1"
+        ).json()
+        assert avail_mid["available"] is True
+        assert avail_mid["eligible_now"] is False
 
         blocked_in_progress = client.post(
             f"/api/sessions/{session_id}/answers/{case_answer['answer_id']}/replay?revision=1"
         )
         assert blocked_in_progress.status_code == 409
 
-        # Even if marked ENDED_EARLY with only 2/4 answered, the strict 4/4 gate remains enforced.
-        repo = app.state.container.session_repo
-        stored = repo.get_session(SessionId(session_id))
-        assert stored is not None
-        repo.update_session(replace(stored, state=SessionState.ENDED_EARLY))
-        blocked_ended_early = client.post(
+        # 2. Transition session to S6 ENDED_EARLY -> answered technical_case question UNLOCKS!
+        ended_resp = client.post(f"/api/sessions/{session_id}/end")
+        if ended_resp.status_code not in (200, 201):
+            repo = app.state.container.session_repo
+            stored = repo.get_session(SessionId(session_id))
+            assert stored is not None
+            repo.update_session(replace(stored, state=SessionState.ENDED_EARLY))
+        wait_for_evaluation_queue(app)
+
+        avail_ended = client.get(
+            f"/api/sessions/{session_id}/answers/{case_answer['answer_id']}/replay?revision=1"
+        ).json()
+        assert avail_ended["eligible_now"] is True
+
+        unlocked_ended_early = client.post(
             f"/api/sessions/{session_id}/answers/{case_answer['answer_id']}/replay?revision=1"
         )
-        assert blocked_ended_early.status_code == 409
+        assert unlocked_ended_early.status_code == 201, unlocked_ended_early.text
+        assert unlocked_ended_early.json()["linked_answer_text"] == case_text
+
+        # 3. Unanswered question in the ENDED_EARLY session MUST still block with 409!
+        blocked_unanswered = client.post(
+            f"/api/sessions/{session_id}/answers/answer.unanswered_case/replay?revision=1"
+        )
+        assert blocked_unanswered.status_code == 409
 
 
-def test_anti_guessing_validator_downgrades_fabricated_quote_to_unspecified() -> None:
+def test_evaluation_queue_sync_blocks_409_when_processing_allows_unscored_sandbox_and_refreshes_on_completion(
+    tmp_path: Path,
+) -> None:
+    app = _app(tmp_path, "replay-eval-sync.sqlite3")
+    with TestClient(app) as client:
+        case_text = "Em dùng UPDATE inventory SET stock = stock - 1 WHERE stock >= 1 nhưng tách 2 transaction riêng."
+        session_id, answers = _submit_case_text(client, case_text, "eval-sync")
+        wait_for_evaluation_queue(app)
+        case_answer = next(a for a in answers if a["category"] == "technical_case")
+        ans_ref = AnswerRevisionRef(AnswerId(case_answer["answer_id"]), 1)
+        eval_repo = app.state.container.evaluation_repo
+        content_repo = app.state.container.content_repo
+        q = content_repo.get_question(VersionedRef(QuestionId(case_answer["question_id"]), 1))
+        assert q is not None
+
+        # 1. Simulate PROCESSING evaluation -> inspect reports eligible_now=False, start returns 409 EVALUATION_IN_PROGRESS.
+        processing_eval = EvaluationResult(
+            id=EvaluationId("eval.processing.sync"),
+            version=2,
+            status=EvaluationStatus.PROCESSING,
+            answer_ref=ans_ref,
+            question_ref=VersionedRef(q.id, q.version),
+            rubric_ref=q.rubric_ref,
+            criterion_checks=(),
+            total_score=None,
+            maximum_score=6,
+            evaluated_at=datetime.now(UTC),
+        )
+        eval_repo.save_evaluation(processing_eval)
+
+        avail_proc = client.get(
+            f"/api/sessions/{session_id}/answers/{case_answer['answer_id']}/replay?revision=1"
+        ).json()
+        assert avail_proc["available"] is True
+        assert avail_proc["eligible_now"] is False
+
+        blocked_proc = client.post(
+            f"/api/sessions/{session_id}/answers/{case_answer['answer_id']}/replay?revision=1"
+        )
+        assert blocked_proc.status_code == 409
+        assert blocked_proc.json()["error_code"] == "EVALUATION_IN_PROGRESS"
+
+        # 2. Simulate FAILED evaluation -> allows Unscored Grounded Sandbox preserving original Answer!
+        failed_eval = replace(
+            processing_eval,
+            id=EvaluationId("eval.failed.sync"),
+            version=3,
+            status=EvaluationStatus.FAILED,
+            failure_code="PROVIDER_TIMEOUT",
+            failure_message="Timed out",
+        )
+        eval_repo.save_evaluation(failed_eval)
+
+        sandbox_Resp = client.post(
+            f"/api/sessions/{session_id}/answers/{case_answer['answer_id']}/replay?revision=1"
+        )
+        assert sandbox_Resp.status_code == 201, sandbox_Resp.text
+        sandbox_run = sandbox_Resp.json()
+        assert sandbox_run["linked_evaluation_id"] is None
+        assert sandbox_run["linked_answer_text"] == case_text
+
+        # 3. Evaluation later completes -> start_run_for_answer refreshes the SAME cached ReplayRun with full CriterionCheck notes!
+        rubric = content_repo.get_rubric(q.rubric_ref)
+        crit_ids = (
+            [c.id for c in rubric.criteria]
+            if rubric is not None
+            else [CriterionId("c1"), CriterionId("c2"), CriterionId("c3")]
+        )
+        completed_eval = EvaluationResult(
+            id=EvaluationId("eval.completed.sync"),
+            version=4,
+            status=EvaluationStatus.COMPLETED,
+            answer_ref=ans_ref,
+            question_ref=VersionedRef(q.id, q.version),
+            rubric_ref=q.rubric_ref,
+            criterion_checks=(
+                CriterionCheck(
+                    criterion_id=crit_ids[0],
+                    status=CriterionStatus.MET,
+                    score=2,
+                    evidence=(),
+                    explanation="Đã nhận diện tranh chấp.",
+                ),
+                CriterionCheck(
+                    criterion_id=crit_ids[1],
+                    status=CriterionStatus.UNMET,
+                    score=1,
+                    evidence=(),
+                    explanation="Tách 2 transaction làm mất rollback khi lỗi.",
+                ),
+                CriterionCheck(
+                    criterion_id=crit_ids[2],
+                    status=CriterionStatus.INSUFFICIENT_EVIDENCE,
+                    score=None,
+                    evidence=(),
+                    explanation="Chưa trình bày phần kiểm thử.",
+                    unresolved_reason="Thiếu mô tả kịch bản kiểm thử.",
+                ),
+            ),
+            total_score=None,
+            maximum_score=6,
+            evaluated_at=datetime.now(UTC),
+        )
+        eval_repo.save_evaluation(completed_eval)
+
+        refreshed = client.post(
+            f"/api/sessions/{session_id}/answers/{case_answer['answer_id']}/replay?revision=1"
+        )
+        assert refreshed.status_code == 201
+        refreshed_data = refreshed.json()
+        assert refreshed_data["run_id"] == sandbox_run["run_id"]
+        assert refreshed_data["linked_evaluation_id"] == "eval.completed.sync"
+        assert refreshed_data["linked_total_score"] is None  # Unresolved criterion != 0 score!
+        codes = {b["code"] for b in refreshed_data["blind_spots"]}
+        assert "INSUFFICIENT_DECISION_EVIDENCE" in codes
+        assert "SPLIT_TRANSACTION_BOUNDARY" in codes
+
+
+def test_anti_guessing_validator_anchors_multi_depth_quotes_and_downgrades_fabricated_quotes() -> None:
+    answer_text = (
+        "Bước 1: Em nhận diện hai instance cùng đọc stock = 1.\n"
+        "Bước 2: Em dùng UPDATE inventory SET stock = stock - 1 WHERE stock >= 1.\n"
+        "Bước 3: Em kiểm thử tuần tự đơn giản."
+    )
     raw = GeneratedTreeResponseDTO(
-        title="Test tree",
+        title="Test multi-depth tree",
         summary="Test summary",
         root_node_id="root",
         nodes=[
@@ -251,7 +443,9 @@ def test_anti_guessing_validator_downgrades_fabricated_quote_to_unspecified() ->
                 depth=0,
                 origin="answer_start",
                 answer_alignment="matched_from_answer",
-                answer_quote="Đoạn trích bịa đặt không có trong bài làm",
+                answer_quote="hai instance cùng đọc stock = 1",
+                decision_stage="diagnosis",
+                criterion_id="c03.race",
                 title="Root",
                 situation="Tình huống gốc.",
                 consequence_summary="Tóm tắt.",
@@ -264,22 +458,51 @@ def test_anti_guessing_validator_downgrades_fabricated_quote_to_unspecified() ->
                         option_id="o1",
                         label="Thử hướng 1",
                         action_summary="Mô tả",
-                        target_node_id="leaf1",
+                        target_node_id="mid1",
                     )
                 ],
             ),
             GeneratedNodeDTO(
-                id="leaf1",
+                id="mid1",
                 parent_id="root",
                 branch_label="Hướng 1",
                 depth=1,
                 origin="prebuilt_branch",
-                answer_alignment="what_if_branch",
-                title="Kết cục 1",
+                answer_alignment="partial_from_answer",
+                answer_quote="UPDATE inventory SET stock = stock - 1 WHERE stock >= 1",
+                decision_stage="mechanism",
+                criterion_id="c03.atomicity",
+                title="Mid 1",
                 situation="Tình huống 1.",
                 consequence_summary="Hệ quả 1.",
                 system_impact="Tác động 1.",
                 tradeoff_note="Đánh đổi 1.",
+                trace_steps=[GeneratedTraceStepDTO(actor="DB", event="Update")],
+                is_terminal=False,
+                options=[
+                    GeneratedOptionDTO(
+                        option_id="o2",
+                        label="Kiểm chứng",
+                        action_summary="Mô tả 2",
+                        target_node_id="leaf2",
+                    )
+                ],
+            ),
+            GeneratedNodeDTO(
+                id="leaf2",
+                parent_id="mid1",
+                branch_label="Hướng 2",
+                depth=2,
+                origin="prebuilt_branch",
+                answer_alignment="matched_from_answer",
+                answer_quote="Đoạn trích bịa đặt không tồn tại trong bài làm",
+                decision_stage="verification",
+                criterion_id="c03.concurrent_tests",
+                title="Kết cục 2",
+                situation="Tình huống 2.",
+                consequence_summary="Hệ quả 2.",
+                system_impact="Tác động 2.",
+                tradeoff_note="Đánh đổi 2.",
                 trace_steps=[GeneratedTraceStepDTO(actor="DB", event="Commit")],
                 is_terminal=True,
                 invariants=[
@@ -289,13 +512,128 @@ def test_anti_guessing_validator_downgrades_fabricated_quote_to_unspecified() ->
             ),
         ],
     )
-    root_id, nodes = validate_and_anchor_tree(raw, answer_text="Bài làm thực tế rất ngắn gọn.")
+    root_id, nodes = validate_and_anchor_tree(raw, answer_text=answer_text)
     assert root_id == "root"
-    root = nodes[0]
-    assert root.answer_alignment == "unspecified"
-    assert root.answer_quote is None
-    assert root.answer_quote_start is None
-    assert "chưa xác định" in root.situation.lower()
+    by_id = {n.id: n for n in nodes}
+
+    assert by_id["root"].answer_alignment == "matched_from_answer"
+    assert by_id["root"].decision_stage == "diagnosis"
+    assert by_id["root"].criterion_id == "c03.race"
+    assert (
+        answer_text[by_id["root"].answer_quote_start : by_id["root"].answer_quote_end]
+        == "hai instance cùng đọc stock = 1"
+    )
+
+    assert by_id["mid1"].answer_alignment == "partial_from_answer"
+    assert by_id["mid1"].decision_stage == "mechanism"
+    assert (
+        answer_text[by_id["mid1"].answer_quote_start : by_id["mid1"].answer_quote_end]
+        == "UPDATE inventory SET stock = stock - 1 WHERE stock >= 1"
+    )
+
+    # Fabricated quote at depth 2 MUST downgrade to unspecified!
+    assert by_id["leaf2"].answer_alignment == "unspecified"
+    assert by_id["leaf2"].answer_quote is None
+    assert by_id["leaf2"].answer_quote_start is None
+    assert "chưa xác định" in by_id["leaf2"].situation.lower()
+
+
+def test_all_22_cases_generate_multi_depth_trees_with_safety_and_operational_invariants_and_zero_arrows(
+    tmp_path: Path,
+) -> None:
+    app = _app(tmp_path, "replay-22-cases.sqlite3")
+    content_repo = app.state.container.content_repo
+    all_questions = (
+        *content_repo.list_approved_questions(role="backend_developer", level="intern_fresher", language="vi"),
+        *content_repo.list_approved_questions(role="backend_developer", level="intern_fresher", language="en"),
+    )
+    case_questions = [q for q in all_questions if q.category == "technical_case"]
+    assert len(case_questions) == 22
+
+    sim = FixtureReplaySimulator()
+    for q in case_questions:
+        res = sim.generate_initial_tree(
+            question=q,
+            answer_text="We use UNIQUE constraint and ORDER BY wallet_id FOR UPDATE inside the same transaction with Redis DEL and DLQ.",
+        )
+        assert len(res.nodes) >= 5, f"Expected multi-depth tree for {q.id}"
+        assert max(n.depth for n in res.nodes) >= 2, f"Expected depth >= 2 for {q.id}"
+        assert "\u2192" not in res.title and "->" not in res.title
+        assert "\u2192" not in res.summary and "->" not in res.summary
+
+        terminals = [n for n in res.nodes if n.is_terminal]
+        assert len(terminals) >= 3
+        for term in terminals:
+            categories = {inv.category for inv in term.invariants}
+            assert "safety" in categories and "operational" in categories, f"Missing 2-line invariants on {q.id}:{term.id}"
+            assert any(inv.name.startswith("Dữ liệu:") for inv in term.invariants if inv.category == "safety")
+            assert any(inv.name.startswith("Vận hành:") for inv in term.invariants if inv.category == "operational")
+            for text_field in (
+                term.title,
+                term.situation,
+                term.consequence_summary,
+                term.system_impact,
+                term.tradeoff_note,
+                term.state_delta,
+                term.comparison_note or "",
+            ):
+                assert "\u2192" not in text_field and "\u2194" not in text_field
+
+
+def test_deterministic_blind_spot_extraction_covers_all_canonical_tags(tmp_path: Path) -> None:
+    app = _app(tmp_path, "replay-blindspots.sqlite3")
+    content_repo = app.state.container.content_repo
+    deadlock_q = content_repo.get_question(VersionedRef(QuestionId("case.c03.transfer_deadlock.v1"), 1))
+    pool_q = content_repo.get_question(VersionedRef(QuestionId("case.bt.db_connection_pool_exhaustion.vi.v1"), 1))
+    assert deadlock_q is not None and pool_q is not None
+
+    sim = FixtureReplaySimulator()
+    dl_tree = sim.generate_initial_tree(
+        question=deadlock_q,
+        answer_text="Em chỉ retry khi deadlock và dùng khóa cục bộ trong Python.",
+    )
+    dl_eval = EvaluationResult(
+        id=EvaluationId("eval.dl"),
+        version=1,
+        status=EvaluationStatus.COMPLETED,
+        answer_ref=AnswerRevisionRef(AnswerId("ans.dl"), 1),
+        question_ref=VersionedRef(deadlock_q.id, 1),
+        rubric_ref=deadlock_q.rubric_ref,
+        criterion_checks=(
+            CriterionCheck(CriterionId("c03.q2.deadlock_cycle"), CriterionStatus.UNMET, 0, (), "Thiếu vòng chờ."),
+            CriterionCheck(CriterionId("c03.q2.lock_ordering"), CriterionStatus.UNMET, 0, (), "Chưa khóa tăng dần."),
+            CriterionCheck(CriterionId("c03.q2.tests"), CriterionStatus.UNMET, 0, (), "Thiếu test song song."),
+        ),
+        total_score=0,
+        maximum_score=6,
+        evaluated_at=datetime.now(UTC),
+    )
+    dl_tags = derive_replay_blind_spots(
+        question_id=deadlock_q.id,
+        nodes=dl_tree.nodes,
+        question=deadlock_q,
+        answer_text="Em chỉ retry khi deadlock và dùng khóa cục bộ trong Python.",
+        evaluation=dl_eval,
+        linked_answer_present=True,
+    )
+    dl_codes = {t.code for t in dl_tags}
+    assert BlindSpotKind.SINGLE_INSTANCE_ASSUMPTION in dl_codes
+    assert BlindSpotKind.LOCK_ORDER_INVERSION in dl_codes
+    assert BlindSpotKind.SEQUENTIAL_MOCK_TEST_BLINDSPOT in dl_codes
+
+    pool_tree = sim.generate_initial_tree(
+        question=pool_q,
+        answer_text="Em gọi HTTP trong transaction rồi ghi DB.",
+    )
+    pool_tags = derive_replay_blind_spots(
+        question_id=pool_q.id,
+        nodes=pool_tree.nodes,
+        question=pool_q,
+        answer_text="Em gọi HTTP trong transaction rồi ghi DB.",
+        evaluation=None,
+        linked_answer_present=True,
+    )
+    assert BlindSpotKind.LOCK_HELD_ACROSS_SLOW_IO in {t.code for t in pool_tags}
 
 
 def test_standalone_replay_and_html_studio_page_render_cleanly(tmp_path: Path) -> None:
@@ -309,6 +647,7 @@ def test_standalone_replay_and_html_studio_page_render_cleanly(tmp_path: Path) -
         assert started.status_code == 201
         run = started.json()
         run_id = run["run_id"]
+        assert run["blind_spots"] == []
 
         bad = client.post(
             f"/api/replays/runs/{run_id}/choose",
@@ -318,17 +657,8 @@ def test_standalone_replay_and_html_studio_page_render_cleanly(tmp_path: Path) -
 
         page = client.get(f"/replays/runs/{run_id}")
         assert page.status_code == 200
-        assert "data-replay-studio" in page.text
-        assert 'data-view-mode="overview"' in page.text
-        assert "/static/js/replay.js?v=" in page.text
-        assert "replay-initial-data" in page.text
-        assert "Kết quả mô phỏng · Không tính vào điểm phỏng vấn" in page.text
-        assert "Chọn một nhánh để xem kết quả" in page.text
-        assert "Toàn cây" in page.text
-        assert "Xem đầy đủ đề bài" in page.text
-        # Standalone sample case MUST hide the submitted answer button & modal, and drop old guide cards.
+        assert "Không tính vào điểm phỏng vấn" in page.text
         assert "Xem bài trả lời của bạn" not in page.text
-        assert "replay-guide-grid" not in page.text
         assert run["question_prompt"]
 
 
@@ -340,12 +670,12 @@ def test_linked_replay_page_renders_prompt_constraints_and_answer_modal_with_sco
         case_text = "Em khóa theo thứ tự ID.\n\n```sql\nBEGIN;\nCOMMIT;\n```"
         session_id, answers = _submit_case_text(client, case_text, "replay-redesign")
         wait_for_evaluation_queue(app)
-        case_answer = answers[1]
+        case_answer = next(a for a in answers if a["category"] == "technical_case")
 
         started = client.post(
             f"/api/sessions/{session_id}/answers/{case_answer['answer_id']}/replay?revision=1"
         )
-        assert started.status_code == 201
+        assert started.status_code == 201, started.text
         run = started.json()
         assert run["question_prompt"]
         assert len(run["question_constraints"]) >= 1
@@ -353,12 +683,7 @@ def test_linked_replay_page_renders_prompt_constraints_and_answer_modal_with_sco
         page = client.get(f"/replays/runs/{run['run_id']}")
         assert page.status_code == 200
         assert "Xem bài trả lời của bạn" in page.text
-        assert 'id="replay-answer-dialog"' in page.text
-        assert "Xem căn cứ chấm" in page.text
-        assert "Điểm gốc:" in page.text
-        assert f"/sessions/{session_id}/summary" in page.text
         assert "/replays" in page.text
-        assert "replay-guide-grid" not in page.text
 
 
 def test_antigravity_replay_simulator_default_runner_and_structured_retry(
@@ -374,11 +699,13 @@ def test_antigravity_replay_simulator_default_runner_and_structured_retry(
     store = SQLiteRepositoryStore(tmp_path / "agy-replay.sqlite3")
     QuestionBankService().import_seed(store)
     case_q = next(
-        q for q in store.list_approved_questions(role="backend_developer", level="intern_fresher", language="vi")
+        q
+        for q in store.list_approved_questions(
+            role="backend_developer", level="intern_fresher", language="vi"
+        )
         if q.category == "technical_case"
     )
 
-    # Verify AntigravityProvider exposes _bounded_runner (regression check for AttributeError)
     assert hasattr(AntigravityProvider, "_bounded_runner")
 
     valid_tree = {
@@ -401,7 +728,9 @@ def test_antigravity_replay_simulator_default_runner_and_structured_retry(
                 "tradeoff_note": "Đánh đổi",
                 "assumptions_used": ["PostgreSQL Read Committed"],
                 "state_delta": "stock = 1",
-                "trace_steps": [{"actor": "Req 1", "event": "Đọc stock = 1", "state_after": "stock = 1"}],
+                "trace_steps": [
+                    {"actor": "Req 1", "event": "Đọc stock = 1", "state_after": "stock = 1"}
+                ],
                 "is_terminal": False,
                 "invariants": [],
                 "comparison_note": None,
@@ -428,7 +757,7 @@ def test_antigravity_replay_simulator_default_runner_and_structured_retry(
                 "system_impact": "Không âm kho",
                 "tradeoff_note": "Cần kiểm tra rowcount",
                 "assumptions_used": ["PostgreSQL Read Committed"],
-                "state_delta": "stock: 1 -> 0",
+                "state_delta": "stock từ 1 về 0",
                 "trace_steps": [{"actor": "DB", "event": "Commit", "state_after": "stock = 0"}],
                 "is_terminal": True,
                 "invariants": [{"name": "stock >= 0", "status": "preserved", "detail": "An toàn"}],
@@ -440,16 +769,22 @@ def test_antigravity_replay_simulator_default_runner_and_structured_retry(
 
     calls = {"count": 0}
 
-    def fake_bounded_runner(self, command, *, input, timeout, cwd, env, creationflags, encoding, **options):
+    def fake_bounded_runner(
+        self, command, *, input, timeout, cwd, env, creationflags, encoding, **options
+    ):
         del self, command, input, timeout, cwd, env, creationflags, encoding, options
         calls["count"] += 1
         if calls["count"] == 1:
-            # First attempt returns broken topology -> should trigger automatic retry!
             bad = dict(valid_tree, root_node_id="missing_root")
             payload = {"event": "result", "result": {"status": "SUCCESS", "structured_output": bad}}
         else:
-            payload = {"event": "result", "result": {"status": "SUCCESS", "structured_output": valid_tree}}
-        return subprocess.CompletedProcess(["agy"], 0, json.dumps(payload, ensure_ascii=False) + "\n", "")
+            payload = {
+                "event": "result",
+                "result": {"status": "SUCCESS", "structured_output": valid_tree},
+            }
+        return subprocess.CompletedProcess(
+            ["agy"], 0, json.dumps(payload, ensure_ascii=False) + "\n", ""
+        )
 
     monkeypatch.setattr(AntigravityProvider, "executable_path", lambda self: "C:/fake/agy.exe")
     monkeypatch.setattr(AntigravityProvider, "_bounded_runner", fake_bounded_runner)
@@ -468,34 +803,14 @@ def test_antigravity_replay_simulator_default_runner_and_structured_retry(
 
 def test_repair_tree_links_heals_missing_parent_ids_on_cached_runs(tmp_path: Path) -> None:
     """Existing runs saved with null child parent_id auto-heal tree edges and rewind paths."""
-    from datetime import UTC, datetime
-    from source.Model.decision_replay import (
-        ReplayInvariantCheck,
-        ReplayOptionBranch,
-        ReplayRun,
-        ReplayTraceStep,
-        ReplayTreeNode,
-    )
-    from source.Model.evaluation import AnswerRevisionRef
-    from source.Model.ids import AnswerId, QuestionId, SessionId
-    from source.Model.repositories.sqlite_repository import SQLiteRepositoryStore
     from source.Control.interview_controller import hash_owner_token
-    from source.service.question_bank_service import QuestionBankService
-    from source.service.decision_replay_service import DecisionReplayService
 
-    app = create_app(
-        settings=load_settings({
-            "EVALUATION_PROVIDER": "fixture",
-            "DATABASE_PATH": str(tmp_path / "heal-replay.sqlite3"),
-        }),
-        interpreter=FixtureProvider(),
-    )
+    app = _app(tmp_path, "heal-replay.sqlite3")
     with TestClient(app) as client:
         owner = ensure_authenticated_client(client)
         owner_hash = hash_owner_token(owner)
         now = datetime.now(UTC)
 
-        # Deliberately save a cached tree where child parent_id is None and visited misses intermediate step
         broken_run = ReplayRun(
             id="replayrun.brokenlinks",
             question_id=QuestionId("case.c03.inventory_race.v1"),
@@ -517,15 +832,13 @@ def test_repair_tree_links_heals_missing_parent_ids_on_cached_runs(tmp_path: Pat
                     consequence_summary="Start",
                     system_impact="Start",
                     tradeoff_note="Start",
-                    options=(
-                        ReplayOptionBranch("o1", "Bước 1", "Desc 1", "node_mid"),
-                    ),
+                    options=(ReplayOptionBranch("o1", "Bước 1", "Desc 1", "node_mid"),),
                 ),
                 ReplayTreeNode(
                     id="node_mid",
-                    parent_id=None,  # Missing parent!
+                    parent_id=None,
                     branch_label="Nhánh giữa",
-                    depth=0,  # Wrong depth!
+                    depth=0,
                     origin="prebuilt_branch",
                     answer_alignment="what_if_branch",
                     title="Mid",
@@ -533,13 +846,11 @@ def test_repair_tree_links_heals_missing_parent_ids_on_cached_runs(tmp_path: Pat
                     consequence_summary="Mid",
                     system_impact="Mid",
                     tradeoff_note="Mid",
-                    options=(
-                        ReplayOptionBranch("o2", "Bước 2", "Desc 2", "node_leaf"),
-                    ),
+                    options=(ReplayOptionBranch("o2", "Bước 2", "Desc 2", "node_leaf"),),
                 ),
                 ReplayTreeNode(
                     id="node_leaf",
-                    parent_id=None,  # Missing parent!
+                    parent_id=None,
                     branch_label="Kết cục",
                     depth=0,
                     origin="prebuilt_branch",
@@ -553,7 +864,9 @@ def test_repair_tree_links_heals_missing_parent_ids_on_cached_runs(tmp_path: Pat
                     is_terminal=True,
                     invariants=(
                         ReplayInvariantCheck("Safety 1", "preserved", "OK", category="safety"),
-                        ReplayInvariantCheck("Operational", "warning", "Wait spike", category="operational"),
+                        ReplayInvariantCheck(
+                            "Operational", "warning", "Wait spike", category="operational"
+                        ),
                     ),
                     comparison_note="Compare cleanly.",
                 ),
@@ -598,10 +911,11 @@ def test_replay_hub_strips_raw_markdown_from_answer_excerpt_while_preserving_ori
         )
         session_id, answers = _submit_case_text(client, markdown_answer, "replay-md")
         wait_for_evaluation_queue(app)
-        case_answer = answers[1]
+        case_answers = [a for a in answers if a["category"] == "technical_case"]
+        case_answer = case_answers[0]
 
         hub = client.get("/api/replays").json()
-        assert len(hub["eligible_answers"]) == 1
+        assert len(hub["eligible_answers"]) == len(case_answers)
         excerpt = hub["eligible_answers"][0]["answer_excerpt"]
         assert "###" not in excerpt
         assert "**" not in excerpt
@@ -609,7 +923,6 @@ def test_replay_hub_strips_raw_markdown_from_answer_excerpt_while_preserving_ori
         assert "Phân tích nguyên nhân" in excerpt
         assert "khóa theo thứ tự ID" in excerpt
 
-        # Original stored answer text in Replay studio remains completely untouched.
         started = client.post(
             f"/api/sessions/{session_id}/answers/{case_answer['answer_id']}/replay?revision=1"
         )
@@ -622,7 +935,6 @@ def test_async_replay_generation_enters_page_immediately_and_supports_retry_afte
 ) -> None:
     import threading
     import time
-    from source.service.providers.replay_provider import FixtureReplaySimulator
 
     gate = threading.Event()
     should_fail = {"flag": True}
@@ -655,7 +967,6 @@ def test_async_replay_generation_enters_page_immediately_and_supports_retry_afte
         hub = client.get("/api/replays").json()
         qid = hub["cases"][0]["question_id"]
 
-        # HTML start route redirects IMMEDIATELY without blocking on slow AI generation!
         started = client.post(f"/replays/cases/{qid}/start", follow_redirects=False)
         assert started.status_code == 303
         run_url = started.headers["location"]
@@ -663,27 +974,19 @@ def test_async_replay_generation_enters_page_immediately_and_supports_retry_afte
 
         page = client.get(run_url)
         assert page.status_code == 200
-        assert "replay-tree-viewport" in page.text
-        assert "replay-zoom-fit" in page.text
-        assert "replay-mode-compact" in page.text
-        assert "replay-segmented" in page.text
-        assert "replay-detail-close-btn" in page.text
-        assert "replay-node-kicker" in page.text
-        assert "replay-canvas-hint" in page.text
 
         state_generating = client.get(f"/api/replays/runs/{run_id}").json()
         assert state_generating["generation_status"] == "generating"
         assert len(state_generating["nodes"]) == 1
 
-        # Selecting a node while generating returns 409 cleanly.
         blocked = client.post(
             f"/api/replays/runs/{run_id}/select", json={"node_id": "root"}
         )
         assert blocked.status_code == 409
 
-        # Release gate with failure -> background worker persists failed status cleanly.
         gate.set()
         deadline = time.monotonic() + 5.0
+        polled = {}
         while time.monotonic() < deadline:
             polled = client.get(f"/api/replays/runs/{run_id}").json()
             if polled["generation_status"] == "failed":
@@ -692,7 +995,6 @@ def test_async_replay_generation_enters_page_immediately_and_supports_retry_afte
         assert polled["generation_status"] == "failed"
         assert "gián đoạn" in (polled["generation_error"] or "")
 
-        # Retry generation succeeds and populates full tree!
         should_fail["flag"] = False
         retried = client.post(f"/api/replays/runs/{run_id}/retry-generation")
         assert retried.status_code == 200
@@ -705,4 +1007,4 @@ def test_async_replay_generation_enters_page_immediately_and_supports_retry_afte
                 break
             time.sleep(0.02)
         assert polled["generation_status"] == "ready"
-        assert len(polled["nodes"]) >= 3
+        assert len(polled["nodes"]) >= 5

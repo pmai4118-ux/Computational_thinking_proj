@@ -1,11 +1,22 @@
-"""Real prerequisite, budget and evidence boundaries for the Java roadmap."""
+"""Real prerequisite, 3-source priority, daily tasks, S9 deadline, and SQLite tests for Learning Path."""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from pydantic import ValidationError
 
 from source.Model.competency_profile import CompetencyState
-from source.Model.learning_path import LearningPlanRequest
+from source.Model.decision_replay import BlindSpotKind, ReplayBlindSpotTag
+from source.Model.ids import QuestionId, SkillId
+from source.Model.learning_path import LearningPlanRequest, SavedLearningPlanRecord
+from source.Model.repositories.learning_path_repository import (
+    InMemoryLearningPathRepository,
+    SQLiteLearningPathRepository,
+)
 from source.service.learning_path_export import catalog_markdown
 from source.service.learning_path_service import LearningPathService
 
@@ -24,10 +35,27 @@ def test_catalog_has_multiple_units_and_sourced_local_practices(service):
     assert sum(len(l.units) for l in service.catalog.lessons) == 78
     assert sum(len(l.practices) for l in service.catalog.lessons) == 48
     assert all(len(l.units) >= 3 and len(l.practices) >= 2 for l in service.catalog.lessons)
-    assert all(r.access == "free_reading" and r.url.startswith("https://") for r in service.catalog.resources)
+    assert all(
+        r.access == "free_reading" and r.url.startswith("https://")
+        for r in service.catalog.resources
+    )
     assert all(p.environment == "local" for l in service.catalog.lessons for p in l.practices)
     assert any(c.access == "paid_or_limited_preview" for c in service.catalog.courses)
     assert all(not c.java_specific for c in service.catalog.courses if c.id == "course-mit24")
+    assert service.catalog.topic_bridges["topic.caching.redis_rate_limiting"] == ("JB19",)
+    assert service.catalog.topic_bridges["topic.messaging.queues_webhooks_outbox"] == (
+        "JB18",
+        "JB20",
+    )
+    assert service.catalog.topic_bridges["topic.devops.docker_ci_deployment"] == ("JB21",)
+
+
+def test_ordered_topological_sort_supports_both_python_and_java_catalogs(service):
+    py_ordered = service._ordered({"PY04", "PY01", "PY03", "PY02"}, {"PY04": 80.0})
+    assert py_ordered == ["PY01", "PY02", "PY03", "PY04"]
+
+    jb_ordered = service._ordered({"JB03", "JB01", "JB02"}, {"JB03": 50.0})
+    assert jb_ordered == ["JB01", "JB02", "JB03"]
 
 
 def test_target_expands_prerequisites_and_orders_before_dependents(service):
@@ -36,7 +64,9 @@ def test_target_expands_prerequisites_and_orders_before_dependents(service):
     assert {"JB01", "JB10", "JB11", "JB12", "JB14", "JB15"} <= set(ids)
     assert "JB24" not in ids
     for lid in ids:
-        assert all(ids.index(dep) < ids.index(lid) for dep in service.lessons[lid].prerequisite_ids)
+        assert all(
+            ids.index(dep) < ids.index(lid) for dep in service.lessons[lid].prerequisite_ids
+        )
     assert plan["feasible"]
 
 
@@ -55,7 +85,9 @@ def test_split_across_weeks_keeps_prerequisite_completion_before_next_lesson(ser
     schedule = plan["schedule"]
     for lid in ("JB02", "JB03"):
         for dependency in service.lessons[lid].prerequisite_ids:
-            assert max(i for i, s in enumerate(schedule) if s["lesson_id"] == dependency) < min(i for i, s in enumerate(schedule) if s["lesson_id"] == lid)
+            assert max(i for i, s in enumerate(schedule) if s["lesson_id"] == dependency) < min(
+                i for i, s in enumerate(schedule) if s["lesson_id"] == lid
+            )
     for week in {s["week"] for s in schedule}:
         assert sum(s["minutes"] for s in schedule if s["week"] == week) <= 60
 
@@ -77,29 +109,261 @@ def test_self_report_does_not_claim_mastery_and_can_empty_plan(service):
     ids = tuple(service.catalog.tracks["backend"])
     plan = service.plan(request(completed_lesson_ids=ids))
     assert plan["ordered_lessons"] == [] and plan["schedule"] == []
+    assert plan["daily_tasks"] == []
     assert plan["completion_basis"] == "self_reported"
     assert plan["feasible"] and plan["total_estimated_minutes"] == 0
 
 
-def test_profile_only_bridges_confirmed_transferable_gaps(service):
-    def observation(skill, state):
-        return SimpleNamespace(skill_id=skill, state=state, selection_priority=0.75, criterion_type="invariant_preservation")
-    plan = service.plan(request(mode="confirmed_gaps"), [observation("skill.backend.data_consistency", CompetencyState.NEEDS_PRACTICE)])
+def test_profile_only_bridges_confirmed_transferable_gaps_and_never_dumps_full_track_on_strength_or_unresolved(
+    service,
+):
+    def observation(skill, state, ctype="invariant_preservation"):
+        return SimpleNamespace(
+            skill_id=skill,
+            state=state,
+            selection_priority=0.75,
+            criterion_type=ctype,
+        )
+
+    plan = service.plan(
+        request(mode="confirmed_gaps"),
+        [observation("skill.backend.data_consistency", CompetencyState.NEEDS_PRACTICE)],
+    )
     assert plan["target_lesson_ids"] == ["JB15"]
     assert "chuyển giao" in " ".join(plan["ordered_lessons"][-1]["reasons"])
-    for state in (CompetencyState.INSUFFICIENT_EVIDENCE, CompetencyState.OBSERVED_STRENGTH):
-        result = service.plan(request(mode="confirmed_gaps"), [observation("skill.backend.data_consistency", state)])
-        assert result["confirmed_gap_lesson_ids"] == []
-    result = service.plan(request(mode="confirmed_gaps"), [observation("skill.programming.code_semantics", CompetencyState.NEEDS_PRACTICE)])
-    assert result["confirmed_gap_lesson_ids"] == []  # Python evidence is not Java syntax evidence.
-    result = service.plan(request(mode="confirmed_gaps",track="foundation"), [observation("skill.backend.data_consistency", CompetencyState.NEEDS_PRACTICE)])
-    assert "JB15" not in result["target_lesson_ids"]  # A gap cannot silently expand the confirmed track.
+
+    # Strong student across skills -> concise Fast-Track review plan, NEVER full 23-lesson track!
+    strong_plan = service.plan(
+        request(mode="confirmed_gaps"),
+        [
+            observation("skill.backend.data_consistency", CompetencyState.OBSERVED_STRENGTH),
+            observation(
+                "skill.algorithms.correctness_and_complexity",
+                CompetencyState.OBSERVED_STRENGTH,
+                "complexity_analysis",
+            ),
+        ],
+    )
+    assert strong_plan["confirmed_gap_lesson_ids"] == []
+    assert strong_plan["plan_variant"] == "fast_track_review"
+    assert len(strong_plan["ordered_lessons"]) <= 2
+    assert strong_plan["total_estimated_minutes"] <= 120
+
+    # Insufficient evidence (score=None) -> unresolved != 0, NEVER dumps 23-lesson full track!
+    unresolved_plan = service.plan(
+        request(mode="confirmed_gaps"),
+        [observation("skill.backend.data_consistency", CompetencyState.INSUFFICIENT_EVIDENCE)],
+    )
+    assert unresolved_plan["confirmed_gap_lesson_ids"] == []
+    assert unresolved_plan["plan_variant"] == "clarify_insufficient_evidence"
+    assert len(unresolved_plan["ordered_lessons"]) <= 2
+    assert unresolved_plan["total_estimated_minutes"] <= 120
+
+    result = service.plan(
+        request(mode="confirmed_gaps"),
+        [observation("skill.programming.code_semantics", CompetencyState.NEEDS_PRACTICE)],
+    )
+    assert result["confirmed_gap_lesson_ids"] == []
+
+    result = service.plan(
+        request(mode="confirmed_gaps", track="foundation"),
+        [observation("skill.backend.data_consistency", CompetencyState.NEEDS_PRACTICE)],
+    )
+    assert "JB15" not in result["target_lesson_ids"]
+
+
+def test_three_source_priority_combines_profile_jd_seed_and_replay_blind_spots_without_arrows():
+    jd_calls: list[tuple[str, str]] = []
+
+    def fake_jd_resolver(analysis_id: str, owner_hash: str) -> dict:
+        jd_calls.append((analysis_id, owner_hash))
+        return {
+            "recommended_language": "python",
+            "topics": [
+                {
+                    "topic_id": "topic.caching.redis_rate_limiting",
+                    "requirement_tier": "must_have",
+                    "evidence_quote": "Kinh nghiệm thiết kế Redis caching và rate limiting cho API",
+                },
+                {
+                    "topic_id": "topic.devops.docker_ci_deployment",
+                    "requirement_tier": "nice_to_have",
+                    "evidence_quote": "Biết đóng gói Docker Compose là điểm cộng",
+                },
+            ],
+        }
+
+    svc = LearningPathService(jd_seed_resolver=fake_jd_resolver)
+    entries = [
+        SimpleNamespace(
+            skill_id="skill.backend.data_consistency",
+            state=CompetencyState.NEEDS_PRACTICE,
+            selection_priority=0.9,
+            criterion_type="invariant_preservation",
+        )
+    ]
+    blind_spots = (
+        ReplayBlindSpotTag(
+            code=BlindSpotKind.SPLIT_TRANSACTION_BOUNDARY,
+            label_vi="Tách rời ranh giới giao dịch khiến lỗi không rollback",
+            evidence_summary="Tách 2 transaction làm mất hàng.",
+            question_id=QuestionId("case.c03.inventory_race.v1"),
+            target_skill_ids=(SkillId("skill.backend.data_consistency"),),
+            suggested_topic_ids=("topic.db.transactions_concurrency_locks",),
+        ),
+    )
+
+    plan = svc.plan(
+        request(
+            mode="personalized",
+            track="advanced",
+            jd_analysis_id="jd.123",
+            hours_per_week=10,
+            weeks=8,
+        ),
+        entries,
+        owner_token_hash="owner.abc",
+        replay_blind_spots=blind_spots,
+    )
+    assert jd_calls == [("jd.123", "owner.abc")]
+    assert plan["language"] == "python"
+    assert len(plan["stages"]) == 5
+
+    by_id = {item["lesson_id"]: item for item in plan["ordered_lessons"]}
+    assert {"PY06", "PY09", "PY11"} <= set(by_id.keys())
+    # PY09 combines Rubric gap (data_consistency/invariant_preservation) + Must-Have JD Redis!
+    assert by_id["PY09"]["priority"] > by_id["PY11"]["priority"]
+    # PY06 combines Rubric gap + Replay blind spot!
+    assert any("Mô phỏng tình huống" in r for r in by_id["PY06"]["reasons"])
+
+    for lesson in plan["ordered_lessons"]:
+        assert lesson["why_this_lesson"]
+        assert "\u2192" not in lesson["why_this_lesson"]
+        assert "->" not in lesson["why_this_lesson"]
+        assert "\u2192" not in lesson["source_summary"]
+
+
+def test_daily_tasks_include_reading_reviewed_exercise_respecting_prerequisites_and_bank_question(
+    service,
+):
+    # Target PY06 (data_consistency) -> exercise chain is atomic_transaction_locking -> rollback_invariant_test
+    plan_initial = service.plan(
+        request(technology="python", target_lesson_ids=("PY06",), completed_lesson_ids=("PY01", "PY02", "PY03", "PY04", "PY05")),
+    )
+    tasks = plan_initial["daily_tasks"]
+    assert len(tasks) == 3
+    assert [t["kind"] for t in tasks] == ["reading", "exercise", "practice_question"]
+
+    total_daily_min = plan_initial["daily_tasks_summary"]["total_estimated_minutes"]
+    assert 45 <= total_daily_min <= 60
+
+    reading, exercise, practice_q = tasks
+    assert reading["action_url"].startswith("https://")
+    assert reading["source_provider"] and reading["rights_note"]
+    # Must surface prerequisite atomic_transaction_locking BEFORE rollback_invariant_test!
+    assert exercise["exercise_id"] == "exercise.backend.atomic_transaction_locking"
+    assert practice_q["question_id"]
+    assert practice_q["action_url"].startswith("/questions/")
+
+    # Once atomic_transaction_locking is completed, rollback_invariant_test unlocks next!
+    plan_unlocked = service.plan(
+        request(technology="python", target_lesson_ids=("PY06",), completed_lesson_ids=("PY01", "PY02", "PY03", "PY04", "PY05")),
+        completed_item_keys=("exercise:exercise.backend.atomic_transaction_locking",),
+    )
+    ex_next = next(t for t in plan_unlocked["daily_tasks"] if t["kind"] == "exercise")
+    assert ex_next["exercise_id"] == "exercise.backend.rollback_invariant_test"
+
+
+def test_s9_deadline_feasibility_report_computes_shortfall_and_vietnamese_message(service):
+    plan = service.plan(
+        request(
+            technology="python",
+            track="advanced",
+            hours_per_week=5,
+            target_deadline_date=date(2026, 12, 20),
+            reference_date=date(2026, 12, 6),  # Exactly 14 days = 2 weeks -> 10 hours = 600 min
+        )
+    )
+    feas = plan["feasibility"]
+    assert feas["available_minutes"] == 600
+    assert feas["remaining_estimated_minutes"] == plan["total_estimated_minutes"]
+    assert feas["shortfall_minutes"] == plan["total_estimated_minutes"] - 600
+    assert feas["status"] in ("tight_defer_optional", "infeasible")
+    assert "20/12" in feas["s9_message"]
+    assert "(ước tính)" in feas["s9_message"]
+    assert "\u2192" not in feas["s9_message"]
+    assert "Phỏng vấn 20/12 · 5 giờ/tuần (ước tính)" == feas["goal_chip_label"]
+
+
+def test_sqlite_and_in_memory_learning_path_repositories_persist_plans_and_progress(
+    tmp_path: Path,
+):
+    for repo in (
+        SQLiteLearningPathRepository(tmp_path / "standalone_lp.sqlite3"),
+        SQLiteLearningPathRepository(":memory:"),
+        InMemoryLearningPathRepository(),
+    ):
+        now = datetime.now(UTC)
+        rec1 = SavedLearningPlanRecord(
+            id="lplan.1",
+            owner_token_hash="owner.1",
+            language="python",
+            catalog_version="py-1.0",
+            jd_analysis_id="jd.1",
+            request_payload={"confirm_goal": True},
+            plan_payload={"catalog_version": "py-1.0", "ordered_lessons": []},
+            is_active=True,
+            created_at=now,
+            updated_at=now,
+        )
+        repo.save_active_plan(rec1)
+        assert repo.get_active_plan("owner.1", language="python") is not None
+        assert repo.get_active_plan("owner.other", language="python") is None
+
+        # Saving a newer active plan for the same (owner, language) deactivates the previous one.
+        rec2 = SavedLearningPlanRecord(
+            id="lplan.2",
+            owner_token_hash="owner.1",
+            language="python",
+            catalog_version="py-1.0",
+            jd_analysis_id=None,
+            request_payload={"confirm_goal": True},
+            plan_payload={"catalog_version": "py-1.0", "ordered_lessons": [{"lesson_id": "PY01"}]},
+            is_active=True,
+            created_at=now,
+            updated_at=now,
+        )
+        repo.save_active_plan(rec2)
+        active = repo.get_active_plan("owner.1", language="python")
+        assert active is not None and active.id == "lplan.2"
+
+        keys = repo.set_item_completed(
+            owner_token_hash="owner.1",
+            language="python",
+            catalog_version="py-1.0",
+            item_key="unit:PY01-u1",
+            completed=True,
+        )
+        assert keys == ("unit:PY01-u1",)
+        keys_after_uncheck = repo.set_item_completed(
+            owner_token_hash="owner.1",
+            language="python",
+            catalog_version="py-1.0",
+            item_key="unit:PY01-u1",
+            completed=False,
+        )
+        assert keys_after_uncheck == ()
 
 
 def test_clarification_validation_and_determinism(service):
     with pytest.raises(ValidationError):
         LearningPlanRequest()
-    for kwargs in ({"hours_per_week": True}, {"hours_per_week": 0}, {"weeks": 53}, {"completed_lesson_ids": ("JB01", "JB01")}):
+    for kwargs in (
+        {"hours_per_week": True},
+        {"hours_per_week": 0},
+        {"weeks": 53},
+        {"completed_lesson_ids": ("JB01", "JB01")},
+    ):
         with pytest.raises(ValidationError):
             request(**kwargs)
     assert service.plan(request()) == service.plan(request())
@@ -114,3 +378,4 @@ def test_markdown_and_machine_catalog_stay_aligned(service):
     for resource in service.catalog.resources:
         assert resource.url in md
     assert "TypeScript" in md and "Trả phí / preview" in md
+    assert "\u2192" not in md

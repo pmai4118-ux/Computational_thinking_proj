@@ -1,4 +1,4 @@
-"""Controller and REST endpoints for multi-branch AI-assisted Decision Replay (X02/X03)."""
+"""Controller and REST endpoints for multi-branch AI-assisted Decision Replay (Figma D09 v2)."""
 
 from __future__ import annotations
 
@@ -16,7 +16,11 @@ from source.Control.interview_controller import (
     hash_owner_token,
 )
 from source.Control.schemas import AnswerRevisionRefDTO, ApiErrorResponse, ErrorCode
-from source.Model.decision_replay import ReplayCaseCatalogItem, ReplayTreeNode
+from source.Model.decision_replay import (
+    ReplayBlindSpotTag,
+    ReplayCaseCatalogItem,
+    ReplayTreeNode,
+)
 from source.Model.evaluation import AnswerRevisionRef
 from source.Model.ids import AnswerId, SessionId
 from source.service.decision_replay_service import (
@@ -26,6 +30,7 @@ from source.service.decision_replay_service import (
     EligibleAnswerReplay,
     InvalidReplayChoiceError,
     MAX_CUSTOM_PROPOSAL_LENGTH,
+    ReplayEvaluationInProgressError,
     ReplayRunContext,
     ReplayRunForbiddenError,
     ReplayRunNotFoundError,
@@ -92,6 +97,18 @@ class ReplayOptionDTO(BaseModel):
     target_node_id: str
 
 
+class ReplayBlindSpotDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    code: str
+    label_vi: str
+    evidence_summary: str
+    question_id: str
+    criterion_id: str | None = None
+    target_skill_ids: tuple[str, ...] = ()
+    suggested_topic_ids: tuple[str, ...] = ()
+
+
 class ReplayNodeDTO(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -109,6 +126,8 @@ class ReplayNodeDTO(BaseModel):
     answer_quote: str | None = None
     answer_quote_start: int | None = None
     answer_quote_end: int | None = None
+    decision_stage: str | None = None
+    criterion_id: str | None = None
     assumptions_used: tuple[str, ...] = ()
     state_delta: str = ""
     trace_steps: tuple[ReplayTraceStepDTO, ...] = ()
@@ -140,13 +159,15 @@ class ReplayRunDetailDTO(BaseModel):
     nodes: tuple[ReplayNodeDTO, ...] = ()
     linked_session_id: str | None = None
     linked_answer_ref: AnswerRevisionRefDTO | None = None
+    linked_evaluation_id: str | None = None
     linked_answer_text: str | None = None
     linked_total_score: int | None = None
     linked_maximum_score: int | None = None
     linked_evaluation_status: str | None = None
+    blind_spots: tuple[ReplayBlindSpotDTO, ...] = ()
     custom_branches_used: int = 0
     custom_branch_limit: int = 2
-    prompt_version: str = "decision_replay/v1"
+    prompt_version: str = "decision_replay/v2"
     model_id: str | None = None
     demo_mode_label: str | None = None
     generation_status: str = "ready"
@@ -237,6 +258,18 @@ class DecisionReplayController:
         )
 
     @staticmethod
+    def _blind_spot_dto(tag: ReplayBlindSpotTag) -> ReplayBlindSpotDTO:
+        return ReplayBlindSpotDTO(
+            code=str(tag.code.value),
+            label_vi=tag.label_vi,
+            evidence_summary=tag.evidence_summary,
+            question_id=str(tag.question_id),
+            criterion_id=tag.criterion_id,
+            target_skill_ids=tuple(str(s) for s in tag.target_skill_ids),
+            suggested_topic_ids=tag.suggested_topic_ids,
+        )
+
+    @staticmethod
     def _eligible_dto(item: EligibleAnswerReplay) -> EligibleAnswerReplayDTO:
         return EligibleAnswerReplayDTO(
             session_id=str(item.session_id),
@@ -280,6 +313,8 @@ class DecisionReplayController:
             answer_quote=node.answer_quote,
             answer_quote_start=node.answer_quote_start,
             answer_quote_end=node.answer_quote_end,
+            decision_stage=node.decision_stage,
+            criterion_id=node.criterion_id,
             assumptions_used=node.assumptions_used,
             state_delta=node.state_delta,
             trace_steps=tuple(
@@ -324,13 +359,22 @@ class DecisionReplayController:
             question_version=run.question_version,
             title=run.title,
             summary=run.summary,
-            question_prompt=question.prompt if question is not None else None,
+            question_prompt=(
+                question.prompt.replace("\u2192", " sang ") if question is not None else None
+            ),
             question_code=question.code if question is not None else None,
             question_code_language=question.code_language if question is not None else None,
-            question_constraints=question.constraints if question is not None else (),
+            question_constraints=(
+                tuple(c.replace("\u2192", " sang ") for c in question.constraints)
+                if question is not None
+                else ()
+            ),
             question_source_id=str(question.source_id) if question is not None else None,
             question_assumptions=(
-                question.replay_grounding.environment_assumptions
+                tuple(
+                    a.replace("\u2192", " sang ")
+                    for a in question.replay_grounding.environment_assumptions
+                )
                 if question is not None and question.replay_grounding is not None
                 else ()
             ),
@@ -348,10 +392,12 @@ class DecisionReplayController:
                 if run.linked_answer_ref is not None
                 else None
             ),
+            linked_evaluation_id=run.linked_evaluation_id,
             linked_answer_text=ctx.linked_answer_text,
             linked_total_score=ctx.linked_total_score,
             linked_maximum_score=ctx.linked_maximum_score,
             linked_evaluation_status=ctx.linked_evaluation_status,
+            blind_spots=tuple(cls._blind_spot_dto(tag) for tag in run.blind_spots),
             custom_branches_used=run.custom_branches_used,
             custom_branch_limit=run.custom_branch_limit,
             prompt_version=run.prompt_version,
@@ -502,13 +548,23 @@ class DecisionReplayController:
             ) from error
         except ProviderFailureError as error:
             self._raise_provider_error(error)
+        except ReplayEvaluationInProgressError as error:
+            raise ApiControllerError(
+                status.HTTP_409_CONFLICT,
+                ApiErrorResponse(
+                    error_code=ErrorCode.EVALUATION_IN_PROGRESS,
+                    message=str(error),
+                    retryable=True,
+                    recovery_action="Vui lòng đợi tiến trình đối chiếu rubric hoàn tất rồi mở lại Decision Replay.",
+                ),
+            ) from error
         except DecisionReplayError as error:
             raise ApiControllerError(
                 status.HTTP_409_CONFLICT,
                 ApiErrorResponse(
                     error_code=ErrorCode.INVALID_STATE_TRANSITION,
                     message=str(error),
-                    recovery_action="Hoàn tất đủ toàn bộ câu hỏi của phiên rồi mở lại Decision Replay.",
+                    recovery_action="Hoàn tất phiên hoặc chọn Kết thúc sớm với câu tình huống đã nộp rồi mở lại Decision Replay.",
                 ),
             ) from error
         return self._context_to_dto(ctx)
@@ -844,6 +900,7 @@ __all__ = [
     "CustomReplayBranchRequest",
     "DecisionReplayController",
     "EligibleAnswerReplayDTO",
+    "ReplayBlindSpotDTO",
     "ReplayCaseCatalogItemDTO",
     "ReplayHubDTO",
     "ReplayInvariantDTO",

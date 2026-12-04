@@ -1349,7 +1349,7 @@
     {
       "id": "PY10",
       "title": "Kiểm thử Tự động Chuyên sâu với Pytest, Mocking & Fixtures",
-      "phase": "Kiểm thử & Triển khai",
+      "phase": "Kiểm thử và Chất lượng mã",
       "prerequisite_ids": [
         "PY04"
       ],
@@ -1418,7 +1418,7 @@
     {
       "id": "PY11",
       "title": "Docker hóa Ứng dụng Backend & Triển khai Production",
-      "phase": "Kiểm thử & Triển khai",
+      "phase": "Đóng gói, Bảo mật và Vận hành",
       "prerequisite_ids": [
         "PY10"
       ],
@@ -1484,7 +1484,7 @@
     {
       "id": "PY12",
       "title": "Bảo mật Backend, Logging Tập trung & Đánh giá Mã Nguồn",
-      "phase": "Kiểm thử & Triển khai",
+      "phase": "Đóng gói, Bảo mật và Vận hành",
       "prerequisite_ids": [
         "PY11"
       ],
@@ -1589,6 +1589,24 @@
         "PY03",
         "PY07"
       ],
+      "criterion_type_map": {
+        "behavior_explanation": [
+          "PY02",
+          "PY07"
+        ],
+        "contract_preservation": [
+          "PY02",
+          "PY03"
+        ],
+        "failure_analysis": [
+          "PY02",
+          "PY07"
+        ],
+        "test_design": [
+          "PY02",
+          "PY10"
+        ]
+      },
       "note": "Củng cố kiến thức ngữ nghĩa ngôn ngữ, mutability, closures, type hints và coroutines bất đồng bộ."
     },
     {
@@ -1598,6 +1616,20 @@
         "PY06",
         "PY09"
       ],
+      "criterion_type_map": {
+        "failure_analysis": [
+          "PY05",
+          "PY06"
+        ],
+        "invariant_preservation": [
+          "PY06",
+          "PY09"
+        ],
+        "test_design": [
+          "PY06",
+          "PY10"
+        ]
+      },
       "note": "Rèn luyện kỹ năng toàn vẹn dữ liệu, giao dịch ACID, row-locking và caching có tính nhất quán."
     },
     {
@@ -1608,7 +1640,22 @@
         "PY08",
         "PY09"
       ],
-      "note": "Nâng cao năng lực phân tích độ phức tạp thời gian/bộ nhớ, cơ chế GIL và cấu trúc dữ liệu tối ưu."
+      "criterion_type_map": {
+        "correctness_argument": [
+          "PY02",
+          "PY08"
+        ],
+        "complexity_analysis": [
+          "PY06",
+          "PY08",
+          "PY09"
+        ],
+        "test_design": [
+          "PY08",
+          "PY10"
+        ]
+      },
+      "note": "Nâng cao năng lực phân tích độ phức tạp thời gian và bộ nhớ, cơ chế GIL và cấu trúc dữ liệu tối ưu."
     },
     {
       "source_skill_id": "skill.engineering.code_review_and_verification",
@@ -1618,7 +1665,70 @@
         "PY11",
         "PY12"
       ],
+      "criterion_type_map": {
+        "test_design": [
+          "PY10"
+        ],
+        "contract_preservation": [
+          "PY04",
+          "PY12"
+        ],
+        "failure_analysis": [
+          "PY04",
+          "PY12"
+        ],
+        "invariant_preservation": [
+          "PY12"
+        ],
+        "complexity_analysis": [
+          "PY04",
+          "PY06"
+        ]
+      },
       "note": "Phát triển kỹ năng kiểm thử tự động với Pytest, Docker hóa và phản biện an toàn mã nguồn backend."
     }
-  ]
+  ],
+  "topic_bridges": {
+    "topic.python.core_oop_typing": [
+      "PY02",
+      "PY03"
+    ],
+    "topic.python.async_concurrency_gil": [
+      "PY07",
+      "PY08"
+    ],
+    "topic.python.memory_streaming": [
+      "PY02",
+      "PY08"
+    ],
+    "topic.api.rest_fastapi_pagination": [
+      "PY04"
+    ],
+    "topic.db.transactions_concurrency_locks": [
+      "PY06"
+    ],
+    "topic.db.orm_query_perf_pooling": [
+      "PY05",
+      "PY06"
+    ],
+    "topic.caching.redis_rate_limiting": [
+      "PY09"
+    ],
+    "topic.messaging.queues_webhooks_outbox": [
+      "PY07"
+    ],
+    "topic.security.auth_jwt_owasp": [
+      "PY12"
+    ],
+    "topic.testing.pytest_verification": [
+      "PY10"
+    ],
+    "topic.algorithms.ds_complexity": [
+      "PY02",
+      "PY08"
+    ],
+    "topic.devops.docker_ci_deployment": [
+      "PY11"
+    ]
+  }
 }
