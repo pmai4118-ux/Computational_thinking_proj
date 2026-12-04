@@ -1,38 +1,127 @@
-/* P06 Shared Design Tokens — interviewUS (Purple Glass UI/UX)
- * Vietnamese-ready typography, high-contrast surfaces for reading prompts/answers,
- * evidence quote highlighting, and accessible keyboard focus states.
+/* Shared Design Tokens — interviewUS (Soft Sage, Warm Cream & Forest Teal)
+ * Vietnamese-ready typography, WCAG 2.2 AA contrast surfaces for reading prompts/answers,
+ * evidence quote highlighting, Emil motion curves, and accessible keyboard focus states.
  */
 
 :root {
-  /* Core Palette (aligned with P02/P06 brief) */
-  --color-canvas: #F5F3FA;
+  /* Brand config: use these aliases instead of defining per-page greens. */
+  --brand-main-rgb: 11 78 74; /* #0B4E4A; RGB adapter also serves the homepage. */
+  --brand-main: rgb(var(--brand-main-rgb));
+  --brand-hover: #0A6E64;
+  --brand-active: #073F3C;
+  /* Question categories: separate content semantics from the app's brand. */
+  --question-knowledge-solid: var(--brand-main);
+  --question-knowledge-ink: var(--brand-main);
+  --question-knowledge-bg: #DEEBE2;
+  --question-knowledge-border: #A8C7B7;
+  --question-case-solid: #245D83;
+  --question-case-ink: #245D83;
+  --question-case-bg: #E2ECF4;
+  --question-case-border: #ADC6D9;
+  --question-algorithm-solid: #80531D;
+  --question-algorithm-ink: #80531D;
+  --question-algorithm-bg: #F3EBD9;
+  --question-algorithm-border: #D7C39C;
+  --question-reasoning-solid: #883D55;
+  --question-reasoning-ink: #883D55;
+  --question-reasoning-bg: #F1E3E8;
+  --question-reasoning-border: #D7B3C0;
+  --question-dialog-width: 70vw;
+  --question-reader-size: clamp(1.1875rem, 1vw + .375rem, 1.375rem);
+  --lesson-completed-solid: #80531D;
+  --lesson-completed-surface: #F3EBD9;
+  --lesson-completed-ink: #80531D;
+  --lesson-completed-border: #D7C39C;
+  /* Shared light surfaces, originally established on the learning roadmap. */
+  --color-canvas: #F4F6F5;
   --color-surface: #FFFFFF;
-  --color-surface-elevated: #FAF8FF;
-  --color-subtle: #EDE9FE;
-  --color-border: #D8D0E8;
-  --color-border-strong: #B8A9D9;
+  --color-surface-elevated: #FFFFFF;
+  --color-surface-low: #EFF2F1;
+  --color-surface-container: #E9EEEC;
+  --color-surface-high: #E2E8E5;
+  --color-surface-highest: #D7E0DC;
+  --color-subtle: #DEEBE2;
+  --color-border: #D6DFDD;
+  --color-border-strong: #B6C7C2;
 
-  /* Brand & Interactive */
-  --color-primary: #7C3AED;
-  --color-primary-hover: #6D28D9;
-  --color-primary-active: #5B21B6;
+  /* Stitch Palette Architecture (Forest Teal #0A6E64 / #0B4E4A / #2BB5A0) */
+  --stitch-primary: var(--brand-main);
+  --stitch-primary-container: #2BB5A0;
+  --stitch-secondary: #0B4E4A;
+  --stitch-secondary-container: #149A8A;
+  --stitch-primary-fixed: #DEEBE2;
+  --stitch-primary-fixed-dim: #CADFD1;
+  --stitch-on-primary-fixed: #0B4E4A;
+  --stitch-secondary-fixed: #E5F5F2;
+  --stitch-on-secondary-fixed: #0B4E4A;
+  --stitch-tertiary-fixed: #ECEEE9;
+  --stitch-outline: #536160;
+  --stitch-outline-variant: #D5DAD3;
+  --stitch-on-surface: #162626;
+  --stitch-on-surface-variant: #3F4E4D;
+
+  /* Workspace Brand Ramp (Forest Teal) */
+  --brand-50: #F0FAF8;
+  --brand-100: #DDF3F0;
+  --brand-200: #BCE6E0;
+  --brand-300: #7AD0C5;
+  --brand-400: #2BB5A0;
+  --brand-500: #149A8A;
+  --brand-600: #0F8B7D;
+  --brand-700: #0A6E64;
+  --brand-800: #0B4E4A;
+  --brand-900: #0F3D3E;
+
+  /* Brand & Interactive (WCAG 2.2 AA verified pairs) */
+  --color-primary: var(--brand-main);
+  --color-primary-hover: var(--brand-hover);
+  --color-primary-active: var(--brand-active);
   --color-on-primary: #FFFFFF;
-  --color-accent-teal: #0D9488;
-  --color-accent-teal-subtle: #CCFBF1;
+  --color-primary-solid: var(--brand-main);
+  --color-primary-solid-hover: var(--brand-hover);
+  --color-on-primary-solid: #FFFFFF;
+  --color-accent-bright: #2BB5A0;
+  --color-on-accent-bright: #072220;
+  --color-badge-bg: #E6F4F1;
+  --color-badge-text: #0A6E64;
+  --color-accent-subtle: #E6F4F1;
+  --color-accent-violet-subtle: var(--color-accent-subtle);
+  --color-hero-start: var(--color-canvas);
+  --color-hero-end: var(--color-canvas);
 
-  /* Text Hierarchy (WCAG AA contrast against #F5F3FA and #FFFFFF) */
-  --color-text: #211A32;
-  --color-text-secondary: #584F6B;
-  --color-text-muted: #6E6582;
+  /* Light-mode semantic theme variables */
+  --theme-surface-rgb: 255 255 255;
+  --theme-tint-rgb: 244 246 245;
+  --theme-border-rgb: 214 223 221;
+  --theme-tint: #EFF2F1;
+  --theme-border: #D6DFDD;
+  --theme-ink: #162626;
+  --theme-muted: #3F4E4D;
+  --theme-accent: var(--brand-main);
+  --theme-green-bg: #E5F5F2;
+  --theme-green-text: #0A6E64;
+  --theme-yellow-bg: #FFFBEB;
+  --theme-yellow-text: #92400E;
+  --theme-red-bg: #FEF2F2;
+  --theme-red-text: #B91C1C;
+  --theme-blue-bg: #E0F2FE;
+  --theme-blue-text: #0369A1;
+  --theme-pink-bg: #FCE7F3;
+  --theme-pink-text: #BE185D;
+
+  /* Text Hierarchy */
+  --color-text: #162626;
+  --color-text-secondary: #3F4E4D;
+  --color-text-muted: #536160;
 
   /* Criterion & Evaluation Status Semantics (always paired with text/icon labels) */
   --color-status-met-bg: #ECFDF5;
   --color-status-met-border: #059669;
-  --color-status-met-text: #065F46;
+  --color-status-met-text: #047857;
 
   --color-status-unmet-bg: #FEF2F2;
   --color-status-unmet-border: #DC2626;
-  --color-status-unmet-text: #991B1B;
+  --color-status-unmet-text: #B91C1C;
 
   --color-status-unresolved-bg: #FFFBEB;
   --color-status-unresolved-border: #D97706;
@@ -40,31 +129,41 @@
 
   --color-status-error-bg: #FFF1F2;
   --color-status-error-border: #E11D48;
-  --color-status-error-text: #881337;
+  --color-status-error-text: #9F1239;
 
   /* Exact Evidence Quote Highlight */
-  --color-evidence-highlight-bg: #F3E8FF;
-  --color-evidence-highlight-active-bg: #DDD6FE;
-  --color-evidence-highlight-border: #7C3AED;
+  --color-evidence-highlight-bg: #D1FAE5;
+  --color-evidence-highlight-active-bg: #A7F3D0;
+  --color-evidence-highlight-border: #059669;
 
-  /* Glass Chrome (reserved for header/toolbar only; prompts & textareas use solid surface) */
-  --surface-glass-bg: rgba(255, 255, 255, 0.84);
-  --surface-glass-border: rgba(124, 58, 237, 0.18);
-  --surface-glass-blur: 10px;
+  /* Surface Chrome & Elevation Tiers */
+  --surface-glass-bg: var(--color-surface);
+  --surface-glass-card: var(--color-surface);
+  --surface-glass-border: var(--color-border);
+  --surface-glass-blur: 0px;
+  --backdrop-scrim: rgba(15, 31, 30, 0.44);
+  --shadow-card: 0 1px 2px rgb(22 38 38 / .04);
+  --shadow-glass-tier1: 0 2px 8px rgb(22 38 38 / .05);
+  --shadow-glass-tier2: 0 8px 24px rgb(22 38 38 / .08);
+  --shadow-accent-glow: none;
+  --shadow-violet-glow: var(--shadow-accent-glow);
 
-  /* Typography — Full Vietnamese diacritic support */
-  --font-sans: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  /* Vietnamese-ready typography (Google Sans) shared by headings, labels and body text. */
+  --font-sans: "Google Sans", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-stitch: var(--font-sans);
+  --font-label: var(--font-sans);
   --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, "Courier New", monospace;
 
-  --font-size-xs: 0.8125rem;   /* 13px */
-  --font-size-sm: 0.875rem;    /* 14px */
-  --font-size-base: 1rem;      /* 16px — default for question prompt & answer textarea */
-  --font-size-lg: 1.125rem;    /* 18px */
-  --font-size-xl: 1.375rem;    /* 22px */
-  --font-size-2xl: 1.75rem;    /* 28px */
+  /* Metadata 16px, controls 18px, reading 20px on desktop. */
+  --font-size-xs: 1rem;
+  --font-size-sm: 1.125rem;
+  --font-size-base: 1.25rem;
+  --font-size-lg: 1.375rem;
+  --font-size-xl: 1.625rem;
+  --font-size-2xl: 2rem;
 
-  --line-height-tight: 1.35;
-  --line-height-relaxed: 1.65; /* comfortable line height for Vietnamese stacked diacritics */
+  --line-height-tight: 1.3;
+  --line-height-relaxed: 1.7;
   --measure-reading: 72ch;
 
   /* Spacing & Layout Scale */
@@ -74,29 +173,68 @@
   --space-4: 1rem;     /* 16px */
   --space-5: 1.5rem;   /* 24px */
   --space-6: 2rem;     /* 32px */
-  --space-8: 3rem;     /* 48px */
+  --space-8: 2.5rem;   /* 40px */
 
-  --layout-max-width: 76rem;   /* 1216px */
+  --layout-max-width: 90vw;   /* 5% breathing room on each side at every viewport. */
   --layout-narrow-breakpoint: 48rem; /* 768px */
+  --app-header-height: 8rem;
+  --app-header-offset: calc(var(--app-header-height) + 1rem);
+  --layout-phase-width: clamp(320px, 25vw, 390px);
+  --layout-phase-width-compact: 300px;
+  --layout-page-gap: 2rem;
+  --page-title-size: clamp(1.75rem, 2.5vw, 2.25rem);
+  --page-header-padding: clamp(20px, 2vw, 32px);
+  --control-height: 3rem;
+  --dialog-width: 60rem;
+  --dialog-gutter: 1rem;
+  --dialog-max-height: calc(100dvh - 2rem);
+  --scrollbar-thumb: color-mix(in srgb, var(--color-primary) 48%, var(--color-surface));
+  --scrollbar-track: var(--color-surface-low);
 
-  /* Radii & Shadows */
-  --radius-sm: 0.375rem; /* 6px */
-  --radius-md: 0.625rem; /* 10px */
-  --radius-lg: 0.875rem; /* 14px */
-  --shadow-card: 0 2px 8px rgba(33, 26, 50, 0.06);
+  /* Radii */
+  --radius-sm: 0.375rem; /* 6px controls */
+  --radius-md: 0.5rem;   /* 8px panels */
+  --radius-lg: 0.5rem;   /* 8px independent surfaces */
+  --radius-xl: 0.75rem;  /* 12px dialogs */
 
   /* Keyboard Focus Ring */
-  --focus-ring-color: #6D28D9;
+  --focus-ring-color: var(--color-primary);
   --focus-ring-offset: 2px;
   --focus-ring: 2px solid var(--focus-ring-color);
 
-  /* Motion */
-  --transition-fast: 140ms ease-out;
+  /* Motion (Emil design-eng curves & timings) */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-press: 120ms;
+  --dur-ui: 180ms;
+  --dur-modal: 240ms;
+  --transition-fast: 160ms var(--ease-out);
+}
+
+@media (max-width: 64rem) {
+  :root {
+    --font-size-sm: 1rem;
+    --font-size-base: 1.125rem;
+    --font-size-lg: 1.25rem;
+    --font-size-xl: 1.5rem;
+    --font-size-2xl: 1.875rem;
+  }
+}
+
+@media (max-width: 48rem) {
+  :root {
+    --dialog-gutter: .5rem;
+    --dialog-max-height: calc(100dvh - 1rem);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --transition-fast: 0ms;
+    --dur-press: 0ms;
+    --dur-ui: 140ms;
+    --dur-modal: 150ms;
+    --transition-fast: 140ms ease;
   }
 
   *,
@@ -104,7 +242,6 @@
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
 }

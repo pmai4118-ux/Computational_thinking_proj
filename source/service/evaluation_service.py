@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
+import logging
 from uuid import uuid4
 
 from source.Model.evaluation import (
@@ -17,10 +18,11 @@ from source.Model.evaluation import (
     Evidence,
 )
 from source.Model.ids import CriterionId, EvaluationId, VersionedRef
-from source.Model.interview import Answer
+from source.Model.interview import Answer, SessionState
 from source.Model.question import Question, Rubric
 from source.Model.repositories.interfaces import (
-    ContentRepository, EvaluationRepository, RecordNotFoundError, SessionRepository,
+    ContentRepository, EvaluationRepository, RecordNotFoundError, RepositoryError,
+    SessionRepository,
 )
 from source.service.providers.interfaces import (
     CriterionObservation,
@@ -30,6 +32,11 @@ from source.service.providers.interfaces import (
     ProviderFailureError,
 )
 from source.service.scoring_service import RubricScoringService, ScoringError
+from source.service.competency_profile_service import CompetencyProfileService
+from source.service.notification_service import NotificationService
+
+
+logger = logging.getLogger(__name__)
 
 
 class EvidenceValidationError(ProviderFailureError):
@@ -85,7 +92,7 @@ class EvidenceValidator:
         validated: list[ValidatedCriterionObservation] = []
         for cid in expected_ids:
             obs = by_id[cid]
-            evidence_item = self._validate_evidence_span(answer=answer, obs=obs)
+            evidence_items = self._validate_evidence_spans(answer=answer, obs=obs)
             if not obs.explanation or not obs.explanation.strip():
                 raise EvidenceValidationError(
                     f"Empty explanation returned for criterion '{cid}'."
@@ -99,7 +106,7 @@ class EvidenceValidator:
                 ValidatedCriterionObservation(
                     criterion_id=cid,
                     status=obs.status,
-                    evidence=(evidence_item,),
+                    evidence=evidence_items,
                     explanation=obs.explanation.strip(),
                     unresolved_reason=(
                         obs.unresolved_reason.strip() if obs.unresolved_reason else None
@@ -110,11 +117,46 @@ class EvidenceValidator:
         return tuple(validated)
 
     @staticmethod
-    def _validate_evidence_span(
+    def _validate_single_quote(
+        *,
+        answer: Answer,
+        criterion_id: CriterionId,
+        quote: str,
+        start_offset: int,
+        end_offset: int,
+    ) -> Evidence:
+        if (
+            isinstance(start_offset, bool)
+            or isinstance(end_offset, bool)
+            or start_offset < 0
+            or end_offset <= start_offset
+            or end_offset > len(answer.text)
+        ):
+            raise EvidenceValidationError(
+                f"Criterion '{criterion_id}' offsets [{start_offset}:{end_offset}] "
+                f"are out of bounds for answer length {len(answer.text)}."
+            )
+        actual_slice = answer.text[start_offset:end_offset]
+        if actual_slice != quote:
+            raise EvidenceValidationError(
+                f"Fabricated or misaligned quote for '{criterion_id}': "
+                f"answer[{start_offset}:{end_offset}] does not match quote."
+            )
+        return Evidence(
+            answer_ref=answer.ref,
+            quote=quote,
+            start_offset=start_offset,
+            end_offset=end_offset,
+            observation=None,
+        )
+
+    @classmethod
+    def _validate_evidence_spans(
+        cls,
         *,
         answer: Answer,
         obs: CriterionObservation,
-    ) -> Evidence:
+    ) -> tuple[Evidence, ...]:
         has_any_quote_field = any(
             item is not None for item in (obs.quote, obs.start_offset, obs.end_offset)
         )
@@ -123,15 +165,20 @@ class EvidenceValidator:
             and obs.start_offset is not None
             and obs.end_offset is not None
         )
+        has_extra_quotes = bool(obs.extra_quotes)
         has_observation = obs.observation is not None and bool(obs.observation.strip())
 
-        if has_any_quote_field and has_observation:
+        if (has_any_quote_field or has_extra_quotes) and has_observation:
             raise EvidenceValidationError(
                 f"Criterion '{obs.criterion_id}' mixes literal quote fields with an observation."
             )
         if has_any_quote_field and not has_all_quote_fields:
             raise EvidenceValidationError(
                 f"Criterion '{obs.criterion_id}' has incomplete quote/offset fields."
+            )
+        if has_extra_quotes and not has_all_quote_fields:
+            raise EvidenceValidationError(
+                f"Criterion '{obs.criterion_id}' provides extra quotes without a primary quote."
             )
         if not has_all_quote_fields and not has_observation:
             raise EvidenceValidationError(
@@ -142,38 +189,50 @@ class EvidenceValidator:
             assert obs.quote is not None
             assert obs.start_offset is not None
             assert obs.end_offset is not None
-            if (
-                isinstance(obs.start_offset, bool)
-                or isinstance(obs.end_offset, bool)
-                or obs.start_offset < 0
-                or obs.end_offset <= obs.start_offset
-                or obs.end_offset > len(answer.text)
-            ):
+            if len(obs.extra_quotes) > 2:
                 raise EvidenceValidationError(
-                    f"Criterion '{obs.criterion_id}' offsets [{obs.start_offset}:{obs.end_offset}] "
-                    f"are out of bounds for answer length {len(answer.text)}."
+                    f"Criterion '{obs.criterion_id}' exceeds the maximum of 3 verbatim quotes."
                 )
-            actual_slice = answer.text[obs.start_offset : obs.end_offset]
-            if actual_slice != obs.quote:
-                raise EvidenceValidationError(
-                    f"Fabricated or misaligned quote for '{obs.criterion_id}': "
-                    f"answer[{obs.start_offset}:{obs.end_offset}] does not match quote."
-                )
-            return Evidence(
-                answer_ref=answer.ref,
+            primary = cls._validate_single_quote(
+                answer=answer,
+                criterion_id=obs.criterion_id,
                 quote=obs.quote,
                 start_offset=obs.start_offset,
                 end_offset=obs.end_offset,
-                observation=None,
+            )
+            spans = [primary]
+            seen_bounds = {(primary.start_offset, primary.end_offset)}
+            for extra in obs.extra_quotes:
+                verified = cls._validate_single_quote(
+                    answer=answer,
+                    criterion_id=obs.criterion_id,
+                    quote=extra.quote,
+                    start_offset=extra.start_offset,
+                    end_offset=extra.end_offset,
+                )
+                bounds = (verified.start_offset, verified.end_offset)
+                if bounds in seen_bounds:
+                    raise EvidenceValidationError(
+                        f"Criterion '{obs.criterion_id}' repeats the same quote span {bounds}."
+                    )
+                seen_bounds.add(bounds)
+                spans.append(verified)
+            return tuple(spans)
+
+        if obs.status is CriterionStatus.MET:
+            raise EvidenceValidationError(
+                f"Criterion '{obs.criterion_id}' marked met requires at least one verbatim quote."
             )
 
         assert obs.observation is not None
-        return Evidence(
-            answer_ref=answer.ref,
-            quote=None,
-            start_offset=None,
-            end_offset=None,
-            observation=obs.observation.strip(),
+        return (
+            Evidence(
+                answer_ref=answer.ref,
+                quote=None,
+                start_offset=None,
+                end_offset=None,
+                observation=obs.observation.strip(),
+            ),
         )
 
 
@@ -222,21 +281,24 @@ class EvaluationService:
         interpreter: EvidenceInterpreter | None = None,
         validator: EvidenceValidator | None = None,
         scorer: RubricScoringService | None = None,
+        profile_service: CompetencyProfileService | None = None,
+        notification_service: NotificationService | None = None,
     ) -> None:
         self._evaluation_repo = evaluation_repo
         self._session_repo = session_repo
         self._content_repo = content_repo
         self._interpreter = interpreter
+        self._profile_service = profile_service
+        self._notification_service = notification_service
         self.validator = validator or EvidenceValidator()
         self.scorer = scorer or RubricScoringService()
 
-    def evaluate_saved_answer(
+    def get_saved_context(
         self, answer_ref: AnswerRevisionRef,
-    ) -> tuple[EvaluationResult, EvaluationFeedback]:
-        """Evaluate an immutable submission or replay its committed result."""
-        if (self._session_repo is None or self._content_repo is None
-                or self._evaluation_repo is None or self._interpreter is None):
-            raise RuntimeError("Saved evaluation requires repositories and an interpreter.")
+    ) -> tuple[Answer, Question, Rubric]:
+        """Load the immutable answer and the exact reviewed question/rubric versions."""
+        if self._session_repo is None or self._content_repo is None:
+            raise RuntimeError("Saved evaluation requires session and content repositories.")
         answer = self._session_repo.get_answer(answer_ref)
         if answer is None:
             raise RecordNotFoundError("Answer revision not found.")
@@ -244,17 +306,77 @@ class EvaluationService:
         rubric = self._content_repo.get_rubric(answer.rubric_ref)
         if question is None or rubric is None:
             raise RecordNotFoundError("Question or rubric snapshot not found.")
-        if question.rubric_ref != answer.rubric_ref:
+        expected_rubric_ref = VersionedRef(rubric.id, rubric.version)
+        if question.rubric_ref != expected_rubric_ref or answer.rubric_ref != expected_rubric_ref:
             raise ValueError("Question and answer reference different rubric versions.")
+        return answer, question, rubric
+
+    @property
+    def evaluation_repository(self) -> EvaluationRepository:
+        if self._evaluation_repo is None:
+            raise RuntimeError("Saved evaluation requires an evaluation repository.")
+        return self._evaluation_repo
+
+    def get_completed_saved_answer(
+        self, answer_ref: AnswerRevisionRef,
+    ) -> tuple[EvaluationResult, EvaluationFeedback] | None:
+        """Read a completed result without invoking a provider or changing saved data."""
+        if self._evaluation_repo is None:
+            raise RuntimeError("Saved evaluation requires an evaluation repository.")
+        _answer, _question, rubric = self.get_saved_context(answer_ref)
         cached = self._evaluation_repo.get_completed_evaluation_for_answer(answer_ref)
-        if cached is not None:
-            return cached, build_feedback(cached, rubric)
-        result = self._compute_result(answer, question, rubric, self._interpreter, None)
-        feedback = build_feedback(result, rubric)
-        committed = self._evaluation_repo.save_evaluation(result, reuse_completed=True)
-        if committed != result:
-            feedback = build_feedback(committed, rubric)
-        return committed, feedback
+        if cached is None:
+            return None
+        return cached, build_feedback(cached, rubric)
+
+    def get_latest_saved_answer(
+        self, answer_ref: AnswerRevisionRef,
+    ) -> tuple[EvaluationResult, EvaluationFeedback | None] | None:
+        """Return the latest attempt so clients can observe processing and failure."""
+        if self._evaluation_repo is None:
+            raise RuntimeError("Saved evaluation requires an evaluation repository.")
+        _answer, _question, rubric = self.get_saved_context(answer_ref)
+        latest = self._evaluation_repo.get_latest_evaluation_for_answer(answer_ref)
+        if latest is None:
+            return None
+        feedback = build_feedback(latest, rubric) if latest.status is EvaluationStatus.COMPLETED else None
+        return latest, feedback
+
+    def evaluate_saved_answer(
+        self, answer_ref: AnswerRevisionRef,
+    ) -> tuple[EvaluationResult, EvaluationFeedback]:
+        """Evaluate an immutable submission or replay its committed result."""
+        if self._evaluation_repo is None or self._interpreter is None:
+            raise RuntimeError("Saved evaluation requires a repository and an interpreter.")
+        answer, question, rubric = self.get_saved_context(answer_ref)
+        claim = self._evaluation_repo.claim_evaluation(answer_ref, question.ref, answer.rubric_ref)
+        if claim.status is EvaluationStatus.COMPLETED:
+            self._refresh_profile_after_completion(answer, claim)
+            return claim, build_feedback(claim, rubric)
+        try:
+            result = self._compute_result(answer, question, rubric, self._interpreter, None, claim)
+            feedback = build_feedback(result, rubric)
+            committed = self._evaluation_repo.complete_evaluation(claim, result)
+            self._refresh_profile_after_completion(answer, committed)
+            return committed, feedback
+        except ProviderFailureError as error:
+            try:
+                self._evaluation_repo.fail_evaluation(
+                    claim, str(error.code), "Dịch vụ AI chưa thể hoàn tất đánh giá cho câu trả lời này."
+                )
+            except RepositoryError:
+                pass  # Preserve the original provider failure if the claim expired.
+            self._record_latest_failure_notification(answer_ref, answer)
+            raise
+        except Exception:
+            try:
+                self._evaluation_repo.fail_evaluation(
+                    claim, "EVALUATION_FAILED", "Quá trình đánh giá không thể hoàn tất."
+                )
+            except RepositoryError:
+                pass
+            self._record_latest_failure_notification(answer_ref, answer)
+            raise
 
     def evaluate_answer(
         self,
@@ -276,20 +398,66 @@ class EvaluationService:
         if self._evaluation_repo is not None:
             cached = self._evaluation_repo.get_completed_evaluation_for_answer(answer.ref)
             if cached is not None:
+                self._refresh_profile_after_completion(answer, cached)
                 return cached
 
         result = self._compute_result(answer, question, rubric, interpreter, evaluation_id)
         if self._evaluation_repo is not None:
-            return self._evaluation_repo.save_evaluation(result)
+            saved = self._evaluation_repo.save_evaluation(result)
+            self._refresh_profile_after_completion(answer, saved)
+            return saved
         return result
+
+    def _refresh_profile_after_completion(
+        self, answer: Answer, result: EvaluationResult,
+    ) -> None:
+        self._record_notification(answer, result)
+        if self._profile_service is not None and result.status is EvaluationStatus.COMPLETED:
+            try:
+                self._profile_service.refresh_for_answer(answer)
+            except Exception:
+                # The committed result is authoritative; profile reads and future session
+                # creation rebuild this disposable projection if an update is interrupted.
+                logger.exception("Could not refresh profile for completed evaluation %s", result.id)
+
+    def _record_notification(self, answer: Answer, result: EvaluationResult) -> None:
+        if self._notification_service is None or self._session_repo is None:
+            return
+        if result.status not in {EvaluationStatus.COMPLETED, EvaluationStatus.FAILED}:
+            return
+        try:
+            session = self._session_repo.get_session(answer.session_id)
+            if session is not None and session.state in {
+                SessionState.COMPLETED,
+                SessionState.ENDED_EARLY,
+            }:
+                self._notification_service.record_evaluation(session, answer, result)
+        except Exception:
+            # Assessment state is authoritative; a notification is a recoverable side effect.
+            logger.exception("Could not record notification for evaluation %s", result.id)
+
+    def _record_latest_failure_notification(
+        self, answer_ref: AnswerRevisionRef, answer: Answer
+    ) -> None:
+        if self._notification_service is None or self._evaluation_repo is None:
+            return
+        try:
+            latest = self._evaluation_repo.get_latest_evaluation_for_answer(answer_ref)
+            if latest is not None:
+                self._record_notification(answer, latest)
+        except Exception:
+            logger.exception("Could not read a failed evaluation for notification.")
 
     def _compute_result(
         self, answer: Answer, question: Question, rubric: Rubric,
         interpreter: EvidenceInterpreter, evaluation_id: EvaluationId | None,
+        claim: EvaluationResult | None = None,
     ) -> EvaluationResult:
-        next_version = 1
-        resolved_eval_id = evaluation_id or EvaluationId(f"evaluation.{uuid4().hex[:12]}")
-        if self._evaluation_repo is not None:
+        next_version = claim.version if claim is not None else 1
+        resolved_eval_id = claim.id if claim is not None else (
+            evaluation_id or EvaluationId(f"evaluation.{uuid4().hex[:12]}")
+        )
+        if claim is None and self._evaluation_repo is not None:
             latest = self._evaluation_repo.get_latest_evaluation_for_answer(answer.ref)
             if latest is not None:
                 resolved_eval_id = latest.id

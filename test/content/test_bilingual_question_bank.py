@@ -1,0 +1,84 @@
+"""Verification tests for the expanded 88-question bilingual (VI + EN) Question Bank."""
+
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+from source.config import load_settings
+from source.Control.question_controller import QuestionController
+from source.main import create_app
+from source.Model.repositories.sqlite_repository import SQLiteRepositoryStore
+from source.service.hint_service import HintService
+from source.service.question_bank_service import QuestionBankService
+
+
+def test_bilingual_question_bank_api_and_page(tmp_path) -> None:
+    settings = load_settings(
+        {
+            "EVALUATION_PROVIDER": "fixture",
+            "DATABASE_PATH": str(tmp_path / "bilingual_qb.sqlite3"),
+        }
+    )
+    app = create_app(settings=settings)
+    with TestClient(app) as client:
+        res_all = client.get("/api/questions")
+        assert res_all.status_code == 200
+        data_all = res_all.json()
+        assert data_all["total"] == 88
+        assert len(data_all["questions"]) == 88
+
+        res_vi = client.get("/api/questions?language=vi")
+        assert res_vi.status_code == 200
+        data_vi = res_vi.json()
+        assert data_vi["total"] == 48
+        assert all(q["language"] == "vi" for q in data_vi["questions"])
+
+        res_en = client.get("/api/questions?language=en")
+        assert res_en.status_code == 200
+        data_en = res_en.json()
+        assert data_en["total"] == 40
+        assert all(q["language"] == "en" for q in data_en["questions"])
+
+        res_stripe = client.get("/api/questions?search=Stripe")
+        assert res_stripe.status_code == 200
+        data_stripe = res_stripe.json()
+        assert data_stripe["total"] >= 2
+        assert any(q["company"] == "Stripe" and q["language"] == "vi" for q in data_stripe["questions"])
+        assert any(q["company"] == "Stripe" and q["language"] == "en" for q in data_stripe["questions"])
+
+        # Every single one of the 88 questions has 3 ordered hints
+        assert all(q["hints_count"] == 3 for q in data_all["questions"])
+
+        page = client.get("/question-bank")
+        assert page.status_code == 200
+        assert "88 câu hỏi" in page.text
+        assert 'id="qb-language"' in page.text
+        assert "qb-lang-badge" in page.text
+        assert "qb-company-badge" in page.text
+        assert "Stripe" in page.text
+
+
+def test_bilingual_controller_detail_and_practice_session(tmp_path) -> None:
+    store = SQLiteRepositoryStore(tmp_path / "controller_qb.sqlite3")
+    report = QuestionBankService().import_seed(store)
+    assert not report.blocked
+    assert not report.issues
+
+    controller = QuestionController(
+        content_repo=store,
+        session_repo=store,
+        hint_service=HintService(),
+    )
+
+    detail_en = controller.get_question_detail("prog.bt.gil_multithreading.en.v1")
+    assert detail_en["language"] == "en"
+    assert detail_en["company"] == "Google / Meta"
+    assert len(detail_en["hints"]) == 3
+    assert len(detail_en["rubric"]["criteria"]) == 3
+
+    session = controller.create_practice_session(
+        "case.bt.idempotent_payment_webhook.en.v1",
+        owner_token="test-owner-token",
+    )
+    assert session.language == "en"
+    assert str(session.question_refs[0].id) == "case.bt.idempotent_payment_webhook.en.v1"

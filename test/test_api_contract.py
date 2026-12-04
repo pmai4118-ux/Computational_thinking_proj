@@ -136,7 +136,9 @@ def test_p04_schemas_reject_blank_answers_and_coerced_unresolved_scores() -> Non
 
 def test_p05_case_question_rubric_provenance_and_review_fixture_are_aligned() -> None:
     skills = {item["id"] for item in _load_json(SEED_DIR / "skills.json")}
-    [blueprint] = _load_json(SEED_DIR / "session_blueprints.json")
+    blueprint = next(
+        b for b in _load_json(SEED_DIR / "session_blueprints.json") if b["language"] == "vi"
+    )
     case_slot = next(
         slot for slot in blueprint["slots"] if slot["category"] == "technical_case"
     )
@@ -216,14 +218,15 @@ def test_p06_tokens_and_p08_workflow_documents_exist_and_cover_required_contract
         encoding="utf-8"
     )
     for required_token in (
-        "--color-canvas: #F5F3FA",
+        "--color-canvas: #F4F6F5",
         "--color-surface: #FFFFFF",
-        "--color-primary: #7C3AED",
+        "--brand-main-rgb: 11 78 74",
+        "--color-primary: var(--brand-main)",
         "--color-status-met-bg",
         "--color-status-unmet-bg",
         "--color-status-unresolved-bg",
         "--color-evidence-highlight-active-bg",
-        "--font-sans: \"Be Vietnam Pro\"",
+        "--font-sans: \"Google Sans\"",
         "prefers-reduced-motion: reduce",
     ):
         assert required_token in tokens_css

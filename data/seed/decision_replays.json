@@ -1,0 +1,250 @@
+[
+  {
+    "id": "replay.c03.inventory_race",
+    "version": 1,
+    "question_id": "case.c03.inventory_race.v1",
+    "title": "Decision Replay: Tranh chấp tồn kho khi chỉ còn 1 sản phẩm",
+    "summary": "Tua lại dòng chảy quyết định từ bài làm câu Technical Case (Read -> Lock/Transaction -> Test) để đối chiếu lựa chọn với hệ quả đã kiểm duyệt.",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "language": "vi",
+    "related_skill_ids": [
+      "skill.backend.data_consistency",
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.c03.concurrent_inventory",
+    "review_status": "approved",
+    "assumptions": [
+      "Mô phỏng biên soạn từ tài liệu PostgreSQL MVCC (không phải kết quả chạy hệ thống thật và không thay đổi điểm bài làm gốc).",
+      "Hệ thống chạy từ 2 instance ứng dụng trở lên dùng chung một PostgreSQL ở mức cô lập Read Committed.",
+      "Nếu bài làm gốc thiếu thông tin (insufficient_evidence), hệ thống không tự gán hệ quả chắc chắn mà yêu cầu chọn giả định để mô phỏng."
+    ],
+    "start_checkpoint_id": "cp1_race_diagnosis",
+    "checkpoints": [
+      {
+        "id": "cp1_race_diagnosis",
+        "criterion_id": "c03.race",
+        "title": "Điểm chốt 1: Mô hình hóa điểm tranh chấp (Đọc — Kiểm tra — Ghi)",
+        "situation": "Sản phẩm X còn stock = 1. Hai yêu cầu mua đến đồng thời qua hai instance ứng dụng khác nhau cùng kết nối một cơ sở dữ liệu PostgreSQL.",
+        "question": "Tại thời điểm đọc tồn kho, giả định nào mô tả đúng hành vi đồng thời của hệ thống?",
+        "insufficient_evidence_note": "Bài làm gốc chưa đủ căn cứ về cơ chế đọc dữ liệu giữa nhiều instance — chưa thể gán hệ quả chắc chắn. Hãy chọn một giả định bên dưới để xem diễn biến.",
+        "options": [
+          {
+            "id": "opt_assume_single_instance_safe",
+            "label": "Giả định chỉ cần khóa threading.Lock trong bộ nhớ Python hoặc mỗi request tự đọc stock riêng lẻ rồi trừ",
+            "action_summary": "Chặn đồng thời trong RAM của từng instance hoặc không xử lý interleaving giữa hai instance.",
+            "consequence_summary": "Hai instance khác nhau không dùng chung bộ nhớ RAM; ở mức Read Committed cả hai đều đọc thấy stock = 1 trước khi một bên kịp ghi xuống DB.",
+            "system_impact": "Cả hai request vượt qua bước kiểm tra tồn kho và cùng tiến tới trừ kho.",
+            "tradeoff_note": "Dễ cài đặt nhầm khi chỉ thử trên máy cá nhân 1 worker nhưng sụp đổ ngay khi chạy đa tiến trình hoặc đa container.",
+            "outcome_tag": "risky",
+            "next_checkpoint_id": "cp2_atomic_transaction"
+          },
+          {
+            "id": "opt_identify_interleaving",
+            "label": "Nhận diện cửa sổ tranh chấp đọc-kiểm-tra-ghi (check-then-act) giữa nhiều instance trên DB dùng chung",
+            "action_summary": "Xác định rằng việc đồng bộ phải đặt tại cơ sở dữ liệu chia sẻ chứ không thể dựa vào đọc-rồi-ghi rời rạc ở tầng ứng dụng.",
+            "consequence_summary": "Xác định đúng gốc rễ khiến bước tiếp theo tập trung vào cập nhật nguyên tử hoặc khóa hàng ngay trong tầng dữ liệu.",
+            "system_impact": "Tránh đặt niềm tin sai vào khóa cục bộ ở ứng dụng, mở đường bảo vệ bất biến stock >= 0.",
+            "tradeoff_note": "Đẩy trách nhiệm đồng bộ xuống DB nên ở điểm chốt kế tiếp bắt buộc phải kiểm soát phạm vi khóa và transaction ngắn gọn.",
+            "outcome_tag": "recommended",
+            "next_checkpoint_id": "cp2_atomic_transaction"
+          }
+        ]
+      },
+      {
+        "id": "cp2_atomic_transaction",
+        "criterion_id": "c03.atomicity",
+        "title": "Điểm chốt 2: Bảo vệ bất biến tồn kho & ranh giới Transaction Rollback",
+        "situation": "Đã đến bước cập nhật stock = stock - 1 và chèn bản ghi vào bảng orders (lỗi ràng buộc hoặc sập giữa chừng có thể xảy ra ở bước ghi đơn).",
+        "question": "Bạn chọn thiết kế khóa dữ liệu và ranh giới transaction nào trong PostgreSQL?",
+        "insufficient_evidence_note": "Bài làm gốc chưa nêu rõ ranh giới transaction hoặc câu lệnh khóa tại DB — không suy diễn hệ quả. Hãy chọn một phương án để thử.",
+        "options": [
+          {
+            "id": "opt_separate_commits",
+            "label": "Trừ tồn kho ở transaction 1 (COMMIT ngay), sau đó mới INSERT orders ở transaction 2",
+            "action_summary": "Tách cập nhật tồn kho và tạo đơn hàng thành hai transaction độc lập.",
+            "consequence_summary": "Nếu bước INSERT orders thất bại sau khi transaction 1 đã commit, tồn kho đã bị trừ xuống 0 vĩnh viễn mà không có đơn hàng nào được tạo.",
+            "system_impact": "Vi phạm yêu cầu rollback khi tạo đơn lỗi, gây mất hàng hóa khả dụng (lost inventory).",
+            "tradeoff_note": "Không giúp xử lý lỗi nhất quán nghiệp vụ dù mỗi transaction trông ngắn hơn.",
+            "outcome_tag": "risky",
+            "next_checkpoint_id": "cp3_invariant_tests"
+          },
+          {
+            "id": "opt_atomic_where_same_tx",
+            "label": "Dùng UPDATE ... SET stock = stock - 1 WHERE stock >= 1 (kiểm tra rowcount == 1) chung 1 transaction với INSERT orders",
+            "action_summary": "Khóa hàng ngắn ngay tại lệnh UPDATE nguyên tử, rollback toàn bộ transaction nếu rowcount == 0 hoặc INSERT orders gặp lỗi.",
+            "consequence_summary": "Giao dịch đến trước giữ khóa hàng và trừ stock về 0; giao dịch đến sau thấy stock = 0 nên rowcount = 0. Nếu INSERT lỗi, PostgreSQL tự rollback khôi phục stock = 1.",
+            "system_impact": "Bảo vệ đồng thời cả bất biến stock >= 0 lẫn tính nguyên tử tạo đơn — trừ kho với độ trễ khóa ngắn.",
+            "tradeoff_note": "Phải kiểm tra tường minh affected rows == 1 để trả về thông báo hết hàng chính xác thay vì lỗi chung chung.",
+            "outcome_tag": "recommended",
+            "next_checkpoint_id": "cp3_invariant_tests"
+          },
+          {
+            "id": "opt_select_for_update_same_tx",
+            "label": "Mở 1 transaction và dùng SELECT stock ... FOR UPDATE rồi kiểm tra stock >= 1 trước khi UPDATE và INSERT orders",
+            "action_summary": "Khóa bi quan cấp dòng từ bước đọc và giữ khóa trong suốt transaction nội bộ DB (không gọi mạng ngoài trong transaction).",
+            "consequence_summary": "Giao dịch thứ hai đợi khóa hàng xong mới đọc được stock = 0 sau khi giao dịch một commit; mọi lỗi ghi đơn đều được rollback nguyên vẹn.",
+            "system_impact": "An toàn tuyệt đối về dữ liệu; giữ khóa lâu hơn lệnh UPDATE đơn lẻ nếu logic tính toán trước UPDATE phức tạp.",
+            "tradeoff_note": "Tuyệt đối không gọi API thanh toán/mạng ngoài khi đang mở transaction giữ khóa.",
+            "outcome_tag": "partial",
+            "next_checkpoint_id": "cp3_invariant_tests"
+          }
+        ]
+      },
+      {
+        "id": "cp3_invariant_tests",
+        "criterion_id": "c03.concurrent_tests",
+        "title": "Điểm chốt 3: Kiểm chứng bất biến đồng thời & kịch bản Rollback",
+        "situation": "Mã nguồn đã viết xong. Bạn cần chọn cách kiểm thử để chứng minh trước khi đưa vào sử dụng.",
+        "question": "Kịch bản kiểm thử nào đủ khả năng phát hiện lỗi tranh chấp và kiểm tra rollback?",
+        "insufficient_evidence_note": "Bài làm gốc chưa nói rõ cách dựng bài test đồng thời và kiểm tra rollback. Chọn một cách kiểm thử bên dưới để xem rủi ro sót lỗi.",
+        "options": [
+          {
+            "id": "opt_sequential_mock_test",
+            "label": "Chỉ chạy 1 unit test gọi tuần tự hàm đặt hàng 2 lần với repository giả lập (mock)",
+            "action_summary": "Đặt hàng lần 1 thành công, lần 2 hết hàng mà không mở 2 luồng/kết nối song song tới DB.",
+            "consequence_summary": "Bài test vẫn xanh 100% dù hệ thống thật vẫn cho phép 2 request song song trừ âm kho hoặc làm rơi stock khi INSERT lỗi.",
+            "system_impact": "Tạo cảm giác an toàn giả, để lọt lỗi tranh chấp sang môi trường thật.",
+            "tradeoff_note": "Chạy rất nhanh nhưng không đo được khóa hàng, Read Committed hay rollback thực tế.",
+            "outcome_tag": "risky",
+            "next_checkpoint_id": null
+          },
+          {
+            "id": "opt_concurrent_barrier_and_rollback",
+            "label": "Bắn 2+ request song song qua barrier vào cùng DB (kiểm tra 1 đơn thành công, stock = 0) + 1 test ép lỗi INSERT để kiểm tra stock hoàn lại = 1",
+            "action_summary": "Kiểm chứng song song trên engine DB thật kết hợp ca kiểm thử chèn lỗi sau bước trừ kho.",
+            "consequence_summary": "Bắt ngay lỗi read-then-write nếu còn tồn tại và xác nhận chắc chắn stock quay lại 1 khi tạo đơn thất bại.",
+            "system_impact": "Cung cấp bằng chứng kiểm chứng đầy đủ cho cả hai bất biến cốt lõi của bài toán.",
+            "tradeoff_note": "Cần DB thử nghiệm riêng (như SQLite/PostgreSQL test) thay vì chỉ mock thuần.",
+            "outcome_tag": "recommended",
+            "next_checkpoint_id": null
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "replay.c03.transfer_deadlock",
+    "version": 1,
+    "question_id": "case.c03.transfer_deadlock.v1",
+    "title": "Decision Replay: Phòng tránh Deadlock khi chuyển ví hai chiều",
+    "summary": "Tua lại dòng quyết định từ bài làm câu Technical Case về hai giao dịch ngược chiều 11111 ↔ 22222 để đối chiếu thứ tự khóa và bảo toàn số dư.",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "language": "vi",
+    "related_skill_ids": [
+      "skill.backend.data_consistency",
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.postgres.mvcc.deadlocks",
+    "review_status": "approved",
+    "assumptions": [
+      "Mô phỏng biên soạn từ ví dụ PostgreSQL MVCC Deadlocks (không thay đổi kết quả hay điểm của câu trả lời gốc).",
+      "Request 1 chuyển từ ví 11111 sang 22222; Request 2 chạy song song chuyển từ 22222 sang 11111 trên hai instance.",
+      "Khi bài làm gốc thiếu thông tin tại một tiêu chí, điểm chốt đó giữ trạng thái chưa kết luận chắc chắn để bạn tự chọn phương án mô phỏng."
+    ],
+    "start_checkpoint_id": "cp1_deadlock_cycle",
+    "checkpoints": [
+      {
+        "id": "cp1_deadlock_cycle",
+        "criterion_id": "c03.q2.deadlock_cycle",
+        "title": "Điểm chốt 1: Xác định trình tự giữ và chờ khóa ngược chiều",
+        "situation": "Trong đoạn SQL hiện tại, mỗi giao dịch cập nhật ví nguồn trước rồi mới cập nhật ví đích.",
+        "question": "Nguyên nhân nào dẫn tới lỗi deadlock khi hai yêu cầu chạy song song?",
+        "insufficient_evidence_note": "Bài làm gốc chưa nêu rõ chuỗi giữ khóa giao nhau giữa hai giao dịch — không gán kết luận chắc chắn. Chọn một giả định bên dưới.",
+        "options": [
+          {
+            "id": "opt_misdiagnose_network",
+            "label": "Cho rằng lỗi chỉ do mạng chập chờn hoặc do cập nhật cùng 1 dòng ví duy nhất",
+            "action_summary": "Tăng timeout kết nối mà giữ nguyên thứ tự UPDATE ví nguồn rồi ví đích.",
+            "consequence_summary": "Không đụng vào vòng chờ khóa cấp dòng giữa 11111 và 22222; tăng timeout chỉ làm request treo lâu hơn trước khi DB hủy giao dịch.",
+            "system_impact": "Lỗi deadlock (40P01) tiếp tục xảy ra mỗi khi hai ví giao dịch ngược chiều cùng lúc.",
+            "tradeoff_note": "Không cần sửa SQL nhưng hoàn toàn không giải quyết nguyên nhân gốc.",
+            "outcome_tag": "risky",
+            "next_checkpoint_id": "cp2_lock_ordering"
+          },
+          {
+            "id": "opt_diagnose_circular_wait",
+            "label": "Xác định T1 giữ khóa ví 11111 và chờ khóa ví 22222, trong khi T2 giữ khóa ví 22222 và chờ khóa ví 11111",
+            "action_summary": "Nhận diện vòng chờ khóa ngược chiều (circular wait) trên hai dòng dữ liệu khác nhau.",
+            "consequence_summary": "Nhìn thấy chính xác điều kiện đủ gây deadlock nên hướng xử lý sẽ nhắm thẳng vào chuẩn hóa thứ tự khóa toàn cục.",
+            "system_impact": "Cô lập được đúng nguyên nhân trong đồ thị chờ khóa.",
+            "tradeoff_note": "Cần đối chiếu mọi truy vấn khác cùng khóa bảng `wallets` chứ không chỉ một endpoint.",
+            "outcome_tag": "recommended",
+            "next_checkpoint_id": "cp2_lock_ordering"
+          }
+        ]
+      },
+      {
+        "id": "cp2_lock_ordering",
+        "criterion_id": "c03.q2.lock_ordering",
+        "title": "Điểm chốt 2: Cố định thứ tự khóa & bảo toàn giao dịch",
+        "situation": "Cần cập nhật số dư của cả hai ví và bảo đảm tổng số dư hai ví không đổi, không ví nào bị âm.",
+        "question": "Bạn chọn cách sắp xếp khóa và tổ chức transaction nào?",
+        "insufficient_evidence_note": "Bài làm gốc chưa chỉ rõ cách sắp thứ tự khóa hoặc ranh giới transaction.",
+        "options": [
+          {
+            "id": "opt_split_transactions",
+            "label": "Tách bước trừ tiền ví nguồn và cộng tiền ví đích ra hai transaction riêng để khỏi khóa 2 dòng cùng lúc",
+            "action_summary": "COMMIT trừ ví nguồn trước, sau đó mở transaction mới cộng ví đích.",
+            "consequence_summary": "Tránh được khóa hai dòng cùng lúc nhưng nếu bước thứ hai sập hoặc lỗi, tiền bị trừ mất khỏi hệ thống làm sai tổng số dư.",
+            "system_impact": "Phá vỡ bất biến bảo toàn tổng số dư hai ví.",
+            "tradeoff_note": "Rủi ro mất tiền nghiêm trọng hơn nhiều so với deadlock.",
+            "outcome_tag": "risky",
+            "next_checkpoint_id": "cp3_cross_tests"
+          },
+          {
+            "id": "opt_canonical_lock_order",
+            "label": "Sắp xếp khóa theo thứ tự wallet_id tăng dần (min trước, max sau) bằng SELECT ... ORDER BY wallet_id FOR UPDATE trong cùng 1 transaction",
+            "action_summary": "Mọi giao dịch đều khóa ví nhỏ ID trước rồi mới khóa ví lớn ID, kiểm tra số dư >= 0 và cộng/trừ nguyên tử.",
+            "consequence_summary": "Triệt tiêu hoàn toàn vòng chờ giữa T1 và T2: một giao dịch khóa được ví 11111 trước, giao dịch kia chờ gọn rồi chạy nối tiếp mà vẫn giữ tổng số dư không đổi.",
+            "system_impact": "Ngăn deadlock ngay từ gốc và bảo toàn tính nguyên tử của giao dịch chuyển ví.",
+            "tradeoff_note": "Cần giữ quy ước sắp thứ tự tăng dần thống nhất ở mọi thao tác chuyển điểm.",
+            "outcome_tag": "recommended",
+            "next_checkpoint_id": "cp3_cross_tests"
+          },
+          {
+            "id": "opt_retry_without_order",
+            "label": "Giữ nguyên thứ tự khóa cũ và chỉ bắt lỗi 40P01 để tự động retry",
+            "action_summary": "Khi PostgreSQL hủy một giao dịch do deadlock thì thử chạy lại toàn bộ transaction.",
+            "consequence_summary": "Giảm lỗi lộ ra cho người dùng ở tải thấp, nhưng vẫn lãng phí công sức phát hiện deadlock và kẹt dây chuyền khi cặp ví chuyển qua lại liên tục.",
+            "system_impact": "Độ trễ tăng vọt theo `deadlock_timeout` dưới tải cao vì không triệt tiêu vòng chờ.",
+            "tradeoff_note": "Retry hữu hạn nên là lớp bảo vệ phụ đi kèm sau khi đã chuẩn hóa thứ tự khóa, không thay thế thứ tự khóa.",
+            "outcome_tag": "partial",
+            "next_checkpoint_id": "cp3_cross_tests"
+          }
+        ]
+      },
+      {
+        "id": "cp3_cross_tests",
+        "criterion_id": "c03.q2.tests",
+        "title": "Điểm chốt 3: Kiểm thử chuyển chéo đồng thời & bảo toàn số dư",
+        "situation": "Bản sửa thứ tự khóa đã được áp dụng. Cần viết kiểm thử tự động trước khi bàn giao.",
+        "question": "Bạn chọn kiểm chứng theo kịch bản nào?",
+        "insufficient_evidence_note": "Bài làm gốc chưa nêu kịch bản kiểm thử chuyển chéo và kiểm tra tổng số dư.",
+        "options": [
+          {
+            "id": "opt_one_way_test",
+            "label": "Chỉ test chuyển 1 chiều từ ví A sang ví B lặp 10 lần tuần tự",
+            "action_summary": "Chạy nối tiếp từng giao dịch A → B trên một luồng đơn.",
+            "consequence_summary": "Không tạo ra kịch bản hai khóa ngược chiều chạy song song nên không chứng minh được hết deadlock đã biến mất.",
+            "system_impact": "Bỏ sót hoàn toàn tình huống lỗi cốt lõi của đề bài.",
+            "tradeoff_note": "Chỉ kiểm tra đúng đường đi cơ bản 1 chiều.",
+            "outcome_tag": "risky",
+            "next_checkpoint_id": null
+          },
+          {
+            "id": "opt_parallel_cross_and_invariant",
+            "label": "Chạy song song nhiều cặp A→B và B→A qua 2 luồng/kết nối, xác nhận không kẹt deadlock, không ví âm và balance(A)+balance(B) không đổi",
+            "action_summary": "Kiểm thử chuyển chéo song song lặp nhiều vòng kết hợp đối chiếu bất biến tổng số dư.",
+            "consequence_summary": "Xác minh trực tiếp cả việc hết vòng chờ khóa lẫn tính bảo toàn tổng số dư sau hàng loạt tranh chấp.",
+            "system_impact": "Đủ bằng chứng thực chứng cho cả độ an toàn đồng thời lẫn bất biến kế toán.",
+            "tradeoff_note": "Cần engine DB hỗ trợ transaction/khóa hàng thật (PostgreSQL test hoặc khóa bảng tương ứng).",
+            "outcome_tag": "recommended",
+            "next_checkpoint_id": null
+          }
+        ]
+      }
+    ]
+  }
+]

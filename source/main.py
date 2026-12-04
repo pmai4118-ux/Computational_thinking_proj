@@ -3,33 +3,127 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import urlencode
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from source.config import ProviderMode, Settings, load_settings
+from source.config import Settings, load_settings
+from source.Control.auth_controller import AuthController
+from source.Control.notification_controller import NotificationController
+from source.Control.adaptive_probe_controller import (
+    AdaptiveProbeController,
+    build_adaptive_probe_router,
+)
+from source.Control.decision_replay_controller import (
+    DecisionReplayController,
+    build_decision_replay_router,
+)
+from source.Control.job_analysis_controller import (
+    JobAnalysisController,
+    build_job_analysis_router,
+)
+from source.Control.saved_evaluation_controller import (
+    SavedEvaluationController,
+    build_saved_evaluation_router,
+)
+from source.Control.competency_profile_controller import (
+    CompetencyProfileController, build_competency_profile_router,
+)
+from source.Control.dashboard_controller import (
+    DashboardController,
+    build_dashboard_router,
+)
+from source.Control.learning_path_controller import build_learning_path_router
+from source.Control.exercise_controller import ExerciseController, build_exercise_router
+from source.Control.question_controller import QuestionController, build_question_router
+from source.Control.session_summary_controller import (
+    SessionSummaryController,
+    build_session_summary_router,
+)
 from source.Control.interview_controller import (
+    OWNER_COOKIE_NAME,
     InterviewController,
     build_interview_router,
     register_api_exception_handlers,
 )
 from source.Model.repositories.interfaces import (
+    CompetencyProfileRepository,
     ContentRepository,
+    DecisionReplayRepository,
     EvaluationRepository,
+    FollowUpProbeRepository,
+    JobPostingRepository,
     SessionRepository,
 )
 from source.Model.repositories.sqlite_repository import SQLiteRepositoryStore
+from source.Model.repositories.account_repository import (
+    AccountRepository,
+    MemoryAccountRepository,
+    SQLiteAccountRepository,
+)
+from source.Model.repositories.notification_repository import (
+    MemoryNotificationRepository,
+    NotificationRepository,
+    NotificationStore,
+)
+from source.Model.repositories.memory_profile_repository import MemoryCompetencyProfileRepository
+from source.Model.repositories.memory_feature_repositories import (
+    MemoryDecisionReplayRepository,
+    MemoryFollowUpProbeRepository,
+    MemoryJobPostingRepository,
+)
+from source.service.adaptive_probe_service import AdaptiveProbeService
+from source.service.competency_profile_service import CompetencyProfileService
+from source.service.dashboard_service import DashboardService
+from source.service.decision_replay_service import DecisionReplayService
 from source.service.evaluation_service import EvaluationService
+from source.service.evaluation_queue import EvaluationQueue
 from source.service.interview_service import InterviewService
-from source.service.providers.antigravity_provider import AntigravityProvider
-from source.service.providers.fixture_provider import FixtureProvider
-from source.service.providers.gemini_provider import GeminiProvider
+from source.service.job_analysis_service import JobAnalysisService
+from source.service.recommendation_service import RecommendationService
+from source.service.session_report_service import SessionReportService
+from source.service.learning_path_service import LearningPathService
+from source.service.hint_service import HintService
+from source.service.auth_service import AuthService
+from source.service.notification_service import NotificationService
+from source.service.providers.factory import create_evidence_interpreter, create_replay_simulator
 from source.service.providers.interfaces import EvidenceInterpreter
-from source.service.seed_loader import load_seed_catalog_into_repository
+from source.service.providers.replay_provider import ReplaySimulator
+from source.service.seed_loader import (
+    load_seed_catalog_into_repository,
+    sync_seed_catalog_if_needed,
+)
 from source.view.pages import build_pages_router
+from source.view.learning_pages import build_learning_pages_router
+from source.view.auth_pages import build_auth_pages_router
+from source.view.notification_pages import build_notification_pages_router
+from source.Control.evaluation_controller import build_evaluation_router
 
 STATIC_DIR = Path(__file__).resolve().parent / "view" / "static"
+
+
+class _RevalidatingStaticFiles(StaticFiles):
+    """Serve static assets with Cache-Control: no-cache to force ETag revalidation."""
+
+    def file_response(
+        self,
+        full_path,
+        stat_result,
+        scope,
+        status_code: int = 200,
+    ) -> Response:
+        response = super().file_response(
+            full_path,
+            stat_result,
+            scope,
+            status_code=status_code,
+        )
+        response.headers.setdefault("Cache-Control", "no-cache")
+        return response
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,18 +134,34 @@ class AppContainer:
     content_repo: ContentRepository
     session_repo: SessionRepository
     evaluation_repo: EvaluationRepository
+    profile_repo: CompetencyProfileRepository
     interpreter: EvidenceInterpreter
     interview_service: InterviewService
     evaluation_service: EvaluationService
+    evaluation_queue: EvaluationQueue
+    profile_service: CompetencyProfileService
+    profile_controller: CompetencyProfileController
     interview_controller: InterviewController
-
-
-def _build_interpreter(settings: Settings) -> EvidenceInterpreter:
-    if settings.provider is ProviderMode.FIXTURE:
-        return FixtureProvider()
-    if settings.provider is ProviderMode.ANTIGRAVITY:
-        return AntigravityProvider.from_settings(settings)
-    return GeminiProvider.from_settings(settings)
+    saved_evaluation_controller: SavedEvaluationController
+    recommendation_service: RecommendationService
+    report_service: SessionReportService
+    exercise_controller: ExerciseController
+    session_summary_controller: SessionSummaryController
+    job_analysis_service: JobAnalysisService
+    job_analysis_controller: JobAnalysisController
+    adaptive_probe_service: AdaptiveProbeService
+    adaptive_probe_controller: AdaptiveProbeController
+    decision_replay_service: DecisionReplayService
+    decision_replay_controller: DecisionReplayController
+    learning_path_service: LearningPathService
+    hint_service: HintService
+    question_controller: QuestionController
+    dashboard_service: DashboardService
+    dashboard_controller: DashboardController
+    auth_controller: AuthController
+    notification_repo: NotificationStore
+    notification_service: NotificationService
+    notification_controller: NotificationController
 
 
 def create_app(
@@ -60,7 +170,9 @@ def create_app(
     content_repo: ContentRepository | None = None,
     session_repo: SessionRepository | None = None,
     evaluation_repo: EvaluationRepository | None = None,
+    profile_repo: CompetencyProfileRepository | None = None,
     interpreter: EvidenceInterpreter | None = None,
+    replay_simulator: ReplaySimulator | None = None,
     auto_seed: bool = True,
 ) -> FastAPI:
     """Configure and connect MVC-S layers at the composition boundary."""
@@ -77,46 +189,339 @@ def create_app(
     assert resolved_session_repo is not None
     assert resolved_eval_repo is not None
 
-    if auto_seed and not resolved_content_repo.list_skills():
-        load_seed_catalog_into_repository(resolved_content_repo)
+    resolved_profile_repo = profile_repo
+    if resolved_profile_repo is None:
+        resolved_profile_repo = (
+            resolved_session_repo if isinstance(resolved_session_repo, CompetencyProfileRepository)
+            else default_store if default_store is not None
+            else MemoryCompetencyProfileRepository()
+        )
+
+    if auto_seed:
+        sync_seed_catalog_if_needed(resolved_content_repo)
 
     resolved_interpreter = (
-        interpreter if interpreter is not None else _build_interpreter(resolved_settings)
+        interpreter if interpreter is not None else create_evidence_interpreter(resolved_settings)
     )
 
+    profile_service = CompetencyProfileService(
+        content_repo=resolved_content_repo, session_repo=resolved_session_repo,
+        evaluation_repo=resolved_eval_repo, profile_repo=resolved_profile_repo,
+    )
+    profile_controller = CompetencyProfileController(profile_service, resolved_content_repo)
+    notification_repo: NotificationStore = (
+        NotificationRepository(resolved_settings.database_path)
+        if default_store is not None
+        else MemoryNotificationRepository()
+    )
+    notification_service = NotificationService(notification_repo)
+    notification_controller = NotificationController(notification_service)
     interview_service = InterviewService(
         content_repo=resolved_content_repo,
         session_repo=resolved_session_repo,
         evaluation_repo=resolved_eval_repo,
+        profile_service=profile_service,
+        notification_service=notification_service,
     )
     evaluation_service = EvaluationService(
         evaluation_repo=resolved_eval_repo, session_repo=resolved_session_repo,
         content_repo=resolved_content_repo, interpreter=resolved_interpreter,
+        profile_service=profile_service,
+        notification_service=notification_service,
     )
+    evaluation_queue = EvaluationQueue(evaluation_service, resolved_session_repo)
     interview_controller = InterviewController(
         interview_service=interview_service,
         demo_mode_label=resolved_settings.demo_label,
+        evaluation_queue=evaluation_queue,
     )
+
+    saved_evaluation_controller = SavedEvaluationController(
+        interview_controller, evaluation_service, evaluation_queue
+    )
+    recommendation_service = RecommendationService(
+        content_repo=resolved_content_repo,
+        session_repo=resolved_session_repo,
+        evaluation_repo=resolved_eval_repo,
+        interview_service=interview_service,
+    )
+    report_service = SessionReportService(
+        interview_service=interview_service,
+        content_repo=resolved_content_repo,
+        session_repo=resolved_session_repo,
+        evaluation_repo=resolved_eval_repo,
+        recommendation_service=recommendation_service,
+    )
+    exercise_controller = ExerciseController(
+        service=recommendation_service,
+        interview_controller=interview_controller,
+        demo_mode_label=resolved_settings.demo_label,
+    )
+    session_summary_controller = SessionSummaryController(
+        interview_controller=interview_controller,
+        recommendation_service=recommendation_service,
+        report_service=report_service,
+    )
+    learning_path_service = LearningPathService()
+    hint_service = HintService(interpreter=resolved_interpreter)
+    question_controller = QuestionController(
+        content_repo=resolved_content_repo,
+        hint_service=hint_service,
+        interview_service=interview_service,
+    )
+    account_repository: AccountRepository = (
+        SQLiteAccountRepository(resolved_settings.database_path)
+        if default_store is not None
+        else MemoryAccountRepository()
+    )
+    auth_service = AuthService(
+        account_repository,
+        signing_key=(
+            resolved_settings.auth_secret_key.get_secret_value()
+            if resolved_settings.auth_secret_key else None
+        ),
+        key_file=(
+            resolved_settings.database_path.parent / ".auth_signing.key"
+            if default_store is not None
+            else None
+        ),
+        notification_service=notification_service,
+    )
+    if resolved_settings.demo_account_email and resolved_settings.demo_account_password:
+        auth_service.ensure_demo_account(
+            resolved_settings.demo_account_email,
+            resolved_settings.demo_account_password.get_secret_value(),
+        )
+    auth_controller = AuthController(auth_service)
+
+    resolved_job_repo: JobPostingRepository = (
+        resolved_session_repo if isinstance(resolved_session_repo, JobPostingRepository)
+        else default_store if default_store is not None
+        else MemoryJobPostingRepository()
+    )
+    resolved_probe_repo: FollowUpProbeRepository = (
+        resolved_session_repo if isinstance(resolved_session_repo, FollowUpProbeRepository)
+        else default_store if default_store is not None
+        else MemoryFollowUpProbeRepository()
+    )
+    resolved_replay_repo: DecisionReplayRepository = (
+        resolved_session_repo if isinstance(resolved_session_repo, DecisionReplayRepository)
+        else default_store if default_store is not None
+        else MemoryDecisionReplayRepository()
+    )
+    job_analysis_service = JobAnalysisService(
+        content_repo=resolved_content_repo,
+        job_repo=resolved_job_repo,
+        profile_service=profile_service,
+    )
+    job_analysis_controller = JobAnalysisController(job_analysis_service)
+    adaptive_probe_service = AdaptiveProbeService(
+        interview_service=interview_service,
+        content_repo=resolved_content_repo,
+        session_repo=resolved_session_repo,
+        evaluation_repo=resolved_eval_repo,
+        probe_repo=resolved_probe_repo,
+        evaluation_service=evaluation_service,
+        interpreter=resolved_interpreter,
+    )
+    adaptive_probe_controller = AdaptiveProbeController(
+        interview_controller=interview_controller,
+        probe_service=adaptive_probe_service,
+    )
+    resolved_replay_simulator = (
+        replay_simulator
+        if replay_simulator is not None
+        else create_replay_simulator(resolved_settings)
+    )
+    decision_replay_service = DecisionReplayService(
+        replay_repo=resolved_replay_repo,
+        content_repo=resolved_content_repo,
+        interview_service=interview_service,
+        session_repo=resolved_session_repo,
+        evaluation_repo=resolved_eval_repo,
+        simulator=resolved_replay_simulator,
+    )
+    decision_replay_controller = DecisionReplayController(
+        decision_replay_service,
+        interview_controller=interview_controller,
+    )
+    dashboard_service = DashboardService(
+        content_repo=resolved_content_repo,
+        session_repo=resolved_session_repo,
+        evaluation_repo=resolved_eval_repo,
+        demo_mode_label=resolved_settings.demo_label,
+    )
+    dashboard_controller = DashboardController(dashboard_service)
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        try:
+            yield
+        finally:
+            evaluation_queue.shutdown()
+            decision_replay_service.shutdown()
 
     app = FastAPI(
         title="interviewUS — Luyện phỏng vấn kỹ thuật Backend",
         version="0.1.0",
+        lifespan=lifespan,
     )
+
+    public_account_paths = {
+        "/health",
+        "/auth/login",
+        "/auth/register",
+        "/auth/me",
+        "/favicon.ico",
+    }
+    public_page_paths = {"/", "/question-bank"}
+
+    def is_public_question_read(request: Request, path: str) -> bool:
+        if request.method != "GET":
+            return False
+        if path == "/api/questions":
+            return True
+        question_preview = path.removeprefix("/api/questions/").split("/")
+        return (
+            path.startswith("/api/questions/")
+            and len(question_preview) == 2
+            and bool(question_preview[0])
+            and question_preview[1] == "preview"
+        )
+
+    def _should_clear_invalid_account_cookie(
+        owner_token: str | None, response: Response
+    ) -> bool:
+        if not owner_token or not owner_token.strip().startswith("account_"):
+            return False
+        cookie_prefix = f"{OWNER_COOKIE_NAME.lower()}="
+        has_replacement_cookie = any(
+            key.lower() == b"set-cookie"
+            and value.decode("latin-1").lstrip().lower().startswith(cookie_prefix)
+            for key, value in response.raw_headers
+        )
+        return not has_replacement_cookie
+
+    @app.middleware("http")
+    async def require_account(request: Request, call_next):
+        path = request.url.path
+        if path == "/static" or path.startswith("/static/"):
+            return await call_next(request)
+
+        owner_token = request.cookies.get(OWNER_COOKIE_NAME)
+        account = auth_controller.account_for_owner_token(owner_token)
+        if account is not None:
+            request.state.account_id = account.account_id
+            response = await call_next(request)
+            response.headers["Cache-Control"] = "private, no-store"
+            existing_vary = response.headers.get("Vary", "")
+            if "cookie" not in existing_vary.casefold():
+                response.headers["Vary"] = f"{existing_vary}, Cookie" if existing_vary else "Cookie"
+            return response
+
+        public_read = (
+            path in public_account_paths
+            or (request.method == "GET" and path in public_page_paths)
+            or is_public_question_read(request, path)
+        )
+        if public_read:
+            response = await call_next(request)
+            if _should_clear_invalid_account_cookie(owner_token, response):
+                response.delete_cookie(
+                    OWNER_COOKIE_NAME,
+                    path="/",
+                    httponly=True,
+                    samesite="lax",
+                    secure=request.url.scheme == "https",
+                )
+            return response
+
+        next_path = path
+        if request.url.query:
+            next_path += f"?{request.url.query}"
+        login_url = "/auth/login?" + urlencode({"next": next_path})
+        accept_header = request.headers.get("accept", "").casefold()
+        if path.startswith("/api/") or "application/json" in accept_header:
+            response = JSONResponse(
+                {"detail": "Đăng nhập để tiếp tục.", "login_url": login_url},
+                status_code=401,
+                headers={"Cache-Control": "no-store"},
+            )
+        else:
+            response = RedirectResponse(login_url, status_code=303)
+            response.headers["Cache-Control"] = "no-store"
+        if _should_clear_invalid_account_cookie(owner_token, response):
+            response.delete_cookie(
+                OWNER_COOKIE_NAME,
+                path="/",
+                httponly=True,
+                samesite="lax",
+                secure=request.url.scheme == "https",
+            )
+        return response
+
     app.state.container = AppContainer(
         settings=resolved_settings,
         content_repo=resolved_content_repo,
         session_repo=resolved_session_repo,
         evaluation_repo=resolved_eval_repo,
+        profile_repo=resolved_profile_repo,
         interpreter=resolved_interpreter,
         interview_service=interview_service,
         evaluation_service=evaluation_service,
+        evaluation_queue=evaluation_queue,
+        profile_service=profile_service,
+        profile_controller=profile_controller,
         interview_controller=interview_controller,
+        saved_evaluation_controller=saved_evaluation_controller,
+        recommendation_service=recommendation_service,
+        report_service=report_service,
+        exercise_controller=exercise_controller,
+        session_summary_controller=session_summary_controller,
+        job_analysis_service=job_analysis_service,
+        job_analysis_controller=job_analysis_controller,
+        adaptive_probe_service=adaptive_probe_service,
+        adaptive_probe_controller=adaptive_probe_controller,
+        decision_replay_service=decision_replay_service,
+        decision_replay_controller=decision_replay_controller,
+        learning_path_service=learning_path_service,
+        hint_service=hint_service,
+        question_controller=question_controller,
+        dashboard_service=dashboard_service,
+        dashboard_controller=dashboard_controller,
+        auth_controller=auth_controller,
+        notification_repo=notification_repo,
+        notification_service=notification_service,
+        notification_controller=notification_controller,
     )
 
     register_api_exception_handlers(app)
-    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+    app.mount("/static", _RevalidatingStaticFiles(directory=str(STATIC_DIR)), name="static")
     app.include_router(build_interview_router(interview_controller))
-    app.include_router(build_pages_router(interview_controller))
+    app.include_router(build_saved_evaluation_router(saved_evaluation_controller))
+    app.include_router(build_exercise_router(exercise_controller))
+    app.include_router(build_session_summary_router(session_summary_controller))
+    app.include_router(build_competency_profile_router(profile_controller))
+    app.include_router(build_dashboard_router(dashboard_controller))
+    app.include_router(build_job_analysis_router(job_analysis_controller))
+    app.include_router(build_adaptive_probe_router(adaptive_probe_controller))
+    app.include_router(build_decision_replay_router(decision_replay_controller))
+    app.include_router(build_learning_path_router(learning_path_service, profile_service))
+    app.include_router(build_learning_pages_router(demo_mode_label=resolved_settings.demo_label))
+    app.include_router(build_question_router(question_controller))
+    app.include_router(build_auth_pages_router(auth_controller))
+    app.include_router(build_notification_pages_router(notification_controller))
+    app.include_router(
+        build_pages_router(
+            interview_controller,
+            saved_evaluation_controller,
+            profile_controller=profile_controller,
+            job_analysis_controller=job_analysis_controller,
+            decision_replay_controller=decision_replay_controller,
+            question_controller=question_controller,
+            dashboard_controller=dashboard_controller,
+        )
+    )
 
     @app.get("/health", tags=["system"])
     def health_check() -> dict[str, str | None]:
@@ -126,7 +531,14 @@ def create_app(
             "demo_mode_label": resolved_settings.demo_label,
         }
 
+    app.include_router(build_evaluation_router(saved_evaluation_controller))
     return app
 
 
 __all__ = ["AppContainer", "STATIC_DIR", "create_app"]
+
+
+if __name__ == "__main__":
+    from source.view.evaluation_cli import run
+
+    raise SystemExit(run())

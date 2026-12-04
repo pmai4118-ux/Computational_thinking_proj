@@ -1,66 +1,205 @@
+{% from "partials/icons.html" import icon -%}
+{% from "partials/page_meta.html" import page_meta -%}
+{% from "partials/brand.html" import brand_symbol -%}
+{% set current_nav = nav_active | default("interview") -%}
+{% set is_public_auth_page = public_auth_page | default(false) -%}
+{% set has_account_session = account_authenticated | default(true) -%}
 <!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="/static/js/theme.js?v=20261202-nav-trim"></script>
   <title>{% block title %}Luyện phỏng vấn kỹ thuật Backend — interviewUS{% endblock %}</title>
-  <link rel="stylesheet" href="/static/css/tokens.css">
-  <link rel="stylesheet" href="/static/css/components.css">
+  <meta name="description" content="Luyện trả lời phỏng vấn kỹ thuật Backend bằng tiếng Việt. Xem phản hồi theo tiêu chí, bằng chứng từ bài làm và học liệu có nguồn.">
+  <meta name="theme-color" content="#0B4E4A">
+  <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg?v=20261130">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32.png?v=20261130">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-icon.png?v=20261130">
+  <link rel="manifest" href="/static/site.webmanifest?v=20261130">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400..700,0..1,-50..200" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/tokens.css?v=20261202-topnav">
+  <link rel="stylesheet" href="/static/css/components.css?v=20261202-one-row-final">
+  <link rel="stylesheet" href="/static/css/stitch.css?v=20261202-topnav">
+  <link rel="stylesheet" href="/static/css/activity.css?v=20261202-topnav">
+  <link rel="stylesheet" href="/static/css/session_history.css?v=20261202-topnav">
   {% block extra_head %}{% endblock %}
+  <link rel="stylesheet" href="/static/css/design_system.css?v=20261202-topnav">
+  <link rel="stylesheet" href="/static/css/theme.css?v=20261202-topnav">
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
   <a class="skip-link" href="#main-content">Chuyển tới nội dung chính</a>
 
+  {% if not is_public_auth_page %}
   <header class="site-header">
     <div class="site-header__inner">
-      <div class="site-brand">
-        <a class="site-brand__link" href="/">
-          <span class="site-brand__mark" aria-hidden="true">iU</span>
-          <span class="site-brand__text">interviewUS</span>
-        </a>
-        <span class="site-brand__subtitle">Luyện phỏng vấn Backend Intern / Fresher</span>
+      <div class="site-header__left">
+        <div class="site-brand">
+          <a class="site-brand__link" aria-label="interviewUS — Trang chủ" href="/"{% if current_nav == "home" %} aria-current="page"{% endif %}>
+            {{ brand_symbol('site-brand__mark') }}
+            <span class="site-brand__text-wrap">
+              <span class="site-brand__text">interview<span class="site-brand__text-accent">US</span></span>
+              <span class="site-brand__subtitle">Luyện phỏng vấn kỹ thuật</span>
+            </span>
+          </a>
+        </div>
       </div>
 
-      <nav class="site-nav" aria-label="Điều hướng chính">
-        <a class="site-nav__link" href="/">Bắt đầu</a>
-        <a class="site-nav__link" href="/setup">Thiết lập phiên</a>
+    <nav class="site-nav" aria-label="Điều hướng chính" id="app-navigation">
+      {% set navigation_items = [('dashboard', '/dashboard', 'Tổng quan'), ('interview', '/interview', 'Phỏng vấn'), ('question_bank', '/question-bank', 'Kho câu hỏi'), ('replays', '/replays', 'Mô phỏng'), ('learning_path', '/learning-path', 'Lộ trình học'), ('jd', '/jd', 'Phân tích JD'), ('profile', '/profile', 'Hồ sơ')] %}
+      {% for key, href, label in navigation_items %}
+        {% if has_account_session or key == 'question_bank' %}
+        <a class="site-nav__link{% if current_nav == key %} site-nav__link--active{% endif %}" href="{{ href }}"{% if current_nav == key %} aria-current="page"{% endif %}>{{ label }}</a>
+        {% endif %}
+      {% endfor %}
+    </nav>
+      <div class="site-header__right">
         {% if demo_mode_label %}
-          <span class="badge badge--demo" role="status" aria-label="Chế độ dữ liệu: {{ demo_mode_label }}">
-            {{ demo_mode_label }}
+          <span class="badge badge--demo" role="status" title="{{ demo_mode_label }}" aria-label="Chế độ dữ liệu: {{ demo_mode_label }}">
+            <span class="header-mode-full">{{ demo_mode_label }}</span><span class="header-mode-short" aria-hidden="true">Mẫu</span>
           </span>
         {% endif %}
-      </nav>
+        {% if has_account_session %}
+        <a class="notification-nav-link" href="/notifications"{% if current_nav == 'notifications' %} aria-current="page"{% endif %} data-notification-link aria-label="Thông báo" title="Thông báo">
+          <span class="material-symbols-outlined" aria-hidden="true">notifications_none</span>
+          <span class="notification-count-badge" data-notification-count hidden></span>
+        </a>
+        <details class="account-menu">
+          <summary class="session-owner-pill{% if current_nav in ['auth', 'account'] %} is-active{% endif %}" data-session-owner-pill title="Tài khoản của bạn" aria-label="Tài khoản">
+            <span class="session-owner-pill__avatar" data-session-owner-avatar aria-hidden="true">
+              <span class="material-symbols-outlined">account_circle</span>
+            </span>
+            <span class="session-owner-pill__meta">
+              <span class="session-owner-pill__title" data-session-owner-title>Tài khoản</span>
+            </span>
+          </summary>
+          <div class="account-menu__dropdown" role="group" aria-label="Tùy chọn tài khoản">
+            <a class="account-menu__item account-menu__notifications" href="/notifications">Thông báo</a>
+            <a class="account-menu__item" href="/auth/account"{% if current_nav in ['auth', 'account'] %} aria-current="page"{% endif %}>Tài khoản</a>
+            <a class="account-menu__item" href="/history"{% if current_nav == 'history' %} aria-current="page"{% endif %}>Lịch sử phiên</a>
+            <button type="button" class="account-menu__item" id="open-app-settings" aria-haspopup="dialog" aria-controls="app-settings-dialog">Cài đặt hiển thị</button>
+            <form method="post" action="/auth/logout">
+              <button class="account-menu__item" type="submit"><span class="material-symbols-outlined" aria-hidden="true">logout</span><span>Đăng xuất</span></button>
+            </form>
+          </div>
+        </details>
+        {% else %}
+        <a class="btn btn--secondary" href="/auth/login?next=%2Fsetup" aria-label="Đăng nhập"><span class="material-symbols-outlined" aria-hidden="true">login</span><span>Đăng nhập</span></a>
+        <a class="btn btn--primary" href="/auth/register?next=%2Fsetup"><span class="material-symbols-outlined" aria-hidden="true">person_add</span><span>Tạo tài khoản</span></a>
+        {% endif %}
+      </div>
     </div>
   </header>
+  {% endif %}
 
-  <main id="main-content" class="page-shell" tabindex="-1">
-    {% if error_message %}
-      <section class="alert alert--error" role="alert" aria-live="assertive">
-        <p class="alert__title">{{ error_message }}</p>
-        {% if recovery_action %}
-          <p class="alert__hint">{{ recovery_action }}</p>
+  <div class="app-shell" id="app-shell">
+    {% if has_account_session and not is_public_auth_page %}
+    <dialog class="stitch-modal app-settings-dialog" id="app-settings-dialog" aria-labelledby="app-settings-title">
+      <div class="modal-accent-bar" aria-hidden="true"></div>
+      <header class="modal-header">
+        <div>
+          <span class="stitch-eyebrow">Tùy chỉnh giao diện</span>
+          <h2 id="app-settings-title">Cài đặt hiển thị</h2>
+          <p>Điều chỉnh giao diện và truy cập nhanh hồ sơ, tiến độ được lưu cho tài khoản của bạn.</p>
+        </div>
+        <button type="button" class="icon-button" id="close-app-settings" aria-label="Đóng cài đặt hiển thị" title="Đóng cài đặt hiển thị">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      </header>
+      <div class="modal-content app-settings-body">
+        <div class="app-settings-row">
+          <div class="app-settings-row__copy">
+            <strong>Chế độ giao diện</strong>
+            <p class="muted">Chọn giao diện phù hợp với không gian học của bạn.</p>
+          </div>
+          <div class="theme-switch" role="group" aria-label="Chọn giao diện sáng tối">
+            <button type="button" class="theme-switch__button" data-theme-mode="light" aria-pressed="true">
+              <span class="material-symbols-outlined" aria-hidden="true">light_mode</span><span>Sáng</span>
+            </button>
+            <button type="button" class="theme-switch__button" data-theme-mode="dark" aria-pressed="false">
+              <span class="material-symbols-outlined" aria-hidden="true">dark_mode</span><span>Tối</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="app-settings-row">
+          <div class="app-settings-row__copy">
+            <strong>Hồ sơ và tiến độ tài khoản</strong>
+            <p class="muted">Phiên luyện, kết quả và thông báo được bảo vệ bằng tài khoản đang đăng nhập.</p>
+          </div>
+          <div class="app-settings-row__actions">
+            <a class="btn btn--secondary" href="/profile">Hồ sơ năng lực</a>
+            <a class="btn btn--secondary" href="/history">Lịch sử phiên</a>
+          </div>
+        </div>
+
+        <div class="app-settings-row">
+          <div class="app-settings-row__copy">
+            <strong>Đặt lại tùy chọn hiển thị</strong>
+            <p class="muted">Khôi phục giao diện sáng trên trình duyệt; các phiên luyện tập vẫn được giữ nguyên.</p>
+          </div>
+          <button type="button" class="btn btn--ghost" id="app-reset-preferences">Đặt lại tùy chọn hiển thị</button>
+        </div>
+
+        <p id="app-reset-status" class="app-settings-status" role="status" aria-live="polite" hidden></p>
+      </div>
+      <footer class="modal-footer">
+        <span class="muted">interviewUS · Không gian học cá nhân</span>
+        <button type="button" class="btn btn--primary" id="done-app-settings">Đóng</button>
+      </footer>
+    </dialog>
+    {% endif %}
+
+    <div class="app-workspace">
+      <main id="main-content" class="page-shell" tabindex="-1">
+        {% if error_message %}
+          <section class="alert alert--error" role="alert" aria-live="assertive">
+            <p class="alert__title">{{ error_message }}</p>
+            {% if recovery_action %}
+              <p class="alert__hint">{{ recovery_action }}</p>
+            {% endif %}
+          </section>
         {% endif %}
-      </section>
-    {% endif %}
 
-    {% if status_message %}
-      <section class="alert alert--status" role="status" aria-live="polite">
-        <p class="alert__title">{{ status_message }}</p>
-      </section>
-    {% endif %}
+        {% if status_message %}
+          <section class="alert alert--status" role="status" aria-live="polite">
+            <p class="alert__title">{{ status_message }}</p>
+          </section>
+        {% endif %}
 
-    {% block content %}{% endblock %}
-  </main>
+        {% block content %}{% endblock %}
+      </main>
 
-  <footer class="site-footer">
-    <div class="site-footer__inner">
-      <p>
-        Ngân hàng câu hỏi và bài tập được tuyển chọn từ nguồn mở có giấy phép đã xác minh.
-        Điểm số được tính bằng quy tắc Rubric minh bạch trên đoạn trích nguyên văn.
-      </p>
+      {% block site_footer %}
+      {% if not is_public_auth_page %}
+      <footer class="site-footer">
+        <div class="site-footer__inner">
+          <div class="site-footer__brand">
+            {{ brand_symbol('site-footer__brand-icon', 24) }}
+            <span>interviewUS</span>
+            <span aria-hidden="true">•</span>
+            <span>© 2026 Nền tảng tự luận kỹ thuật IT.</span>
+          </div>
+          <p class="site-footer__note">
+            Ngân hàng câu hỏi và bài tập từ nguồn mở có giấy phép đã xác minh. Điểm số tính bằng quy tắc Rubric trên trích dẫn nguyên văn.
+          </p>
+        </div>
+      </footer>
+      {% endif %}
+      {% endblock %}
     </div>
-  </footer>
+  </div>
 
+  {% if has_account_session and not is_public_auth_page %}
+  <script src="/static/js/api_client.js?v=20261129-ui7" defer></script>
+  <script src="/static/js/activity.js?v=20261129-ui1" defer></script>
+  <script src="/static/js/notifications.js?v=20261202-account-menu" defer></script>
+  {% endif %}
+  <script src="/static/js/answer_document.js?v=20261202-reader" defer></script>
   {% block extra_scripts %}{% endblock %}
+  <script src="/static/js/ux.js?v=20261130" defer></script>
 </body>
 </html>

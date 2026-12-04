@@ -11,6 +11,7 @@ from source.config import ProviderMode, Settings
 from source.main import create_app
 from source.service.providers.interfaces import InterpretationBatch
 from test.fixtures.repositories import InMemoryRepositoryStore
+from test.fixtures.session_flow import ensure_authenticated_client
 
 MAIN_PATH = Path(__file__).resolve().parents[1] / "source" / "main.py"
 
@@ -66,9 +67,15 @@ def test_f05_create_app_swaps_fake_repositories_and_provider_without_touching_sq
         assert home.status_code == 200
         assert "Dữ liệu minh họa" in home.text
 
+        unauth_created = client.post("/api/sessions", json={})
+        assert unauth_created.status_code == 401
+
+        ensure_authenticated_client(client)
         created = client.post("/api/sessions", json={})
         assert created.status_code == 201
         assert created.json()["progress"]["total_questions"] == 4
+
+    assert not non_existent_db.exists()
 
 
 def test_f05_main_module_contains_no_sql_queries_or_scoring_logic() -> None:
@@ -95,7 +102,7 @@ def test_f05_create_app_wires_antigravity_provider_when_configured(tmp_path: Pat
         provider=ProviderMode.ANTIGRAVITY,
         database_path=tmp_path / "unused_ag.sqlite3",
         gemini_timeout_seconds=30.0,
-        antigravity_model="gemini-3.8-flash-medium",
+        antigravity_model="gemini-4-hydrogen-medium",
         antigravity_timeout_seconds=120.0,
         antigravity_executable="agy",
     )
@@ -107,7 +114,7 @@ def test_f05_create_app_wires_antigravity_provider_when_configured(tmp_path: Pat
     )
     interpreter = app.state.container.interpreter
     assert isinstance(interpreter, AntigravityProvider)
-    assert interpreter.model_id == "gemini-3.8-flash-medium"
+    assert interpreter.model_id == "gemini-4-hydrogen-medium"
     with TestClient(app) as client:
         assert client.get("/health").json() == {
             "status": "ok",

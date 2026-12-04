@@ -1,0 +1,1624 @@
+{
+  "schema_version": "python-roadmap/1.0",
+  "version": "2026.11.29-v1",
+  "title": "Lộ trình Python Backend dựa trên nguồn mở và bài đọc chính thức",
+  "researched_at": "2026-11-29",
+  "date_policy": "Prioritize official Python 3.11/3.12 documentation, PEP specifications, and maintained open-source libraries inspected in 2026.",
+  "scope_note": "Link catalog for Python backend self-study. Contains links to official reading units and curated external exercises/labs on Exercism, LeetCode, and TestDriven.",
+  "review_note": "Curated by Khoa and Phuc; reviewed for academic integrity and official provenance.",
+  "compatibility_note": "Based on Python 3.11+, FastAPI 0.110+, SQLAlchemy 2.0+, and Pydantic v2.",
+  "resources": [
+    {
+      "id": "py-tutorial",
+      "title": "The Python Tutorial — Official Guide",
+      "url": "https://docs.python.org/3/tutorial/index.html",
+      "provider": "Python Software Foundation",
+      "kind": "tutorial_path",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "py-datastructures",
+      "title": "Data Structures in Python",
+      "url": "https://docs.python.org/3/tutorial/datastructures.html",
+      "provider": "Python Software Foundation",
+      "kind": "documentation",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "py-classes",
+      "title": "Classes & Object-Oriented Programming in Python",
+      "url": "https://docs.python.org/3/tutorial/classes.html",
+      "provider": "Python Software Foundation",
+      "kind": "documentation",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "py-scopes",
+      "title": "Python Scopes and Namespaces (LEGB)",
+      "url": "https://docs.python.org/3/tutorial/classes.html#python-scopes-and-namespaces",
+      "provider": "Python Software Foundation",
+      "kind": "documentation",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "py-exceptions",
+      "title": "Errors and Exceptions in Python",
+      "url": "https://docs.python.org/3/tutorial/errors.html",
+      "provider": "Python Software Foundation",
+      "kind": "documentation",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "py-typing",
+      "title": "typing — Support for Type Hints",
+      "url": "https://docs.python.org/3/library/typing.html",
+      "provider": "Python Software Foundation",
+      "kind": "documentation",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "py-dataclasses",
+      "title": "dataclasses — Data Classes",
+      "url": "https://docs.python.org/3/library/dataclasses.html",
+      "provider": "Python Software Foundation",
+      "kind": "documentation",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "py-asyncio",
+      "title": "asyncio — Asynchronous I/O",
+      "url": "https://docs.python.org/3/library/asyncio.html",
+      "provider": "Python Software Foundation",
+      "kind": "documentation",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "py-asyncio-taskgroup",
+      "title": "asyncio.TaskGroup and Exception Groups",
+      "url": "https://docs.python.org/3/library/asyncio-task.html#task-groups",
+      "provider": "Python Software Foundation",
+      "kind": "documentation",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "py-threading",
+      "title": "threading — Thread-based parallelism",
+      "url": "https://docs.python.org/3/library/threading.html",
+      "provider": "Python Software Foundation",
+      "kind": "documentation",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "py-multiprocessing",
+      "title": "multiprocessing — Process-based parallelism",
+      "url": "https://docs.python.org/3/library/multiprocessing.html",
+      "provider": "Python Software Foundation",
+      "kind": "documentation",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "py-gil",
+      "title": "Global Interpreter Lock (GIL) Architecture",
+      "url": "https://docs.python.org/3/glossary.html#term-global-interpreter-lock",
+      "provider": "Python Software Foundation",
+      "kind": "documentation",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "py-gc",
+      "title": "gc — Garbage Collector Interface",
+      "url": "https://docs.python.org/3/library/gc.html",
+      "provider": "Python Software Foundation",
+      "kind": "documentation",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "py-memory",
+      "title": "Memory Management in Python",
+      "url": "https://docs.python.org/3/c-api/memory.html",
+      "provider": "Python Software Foundation",
+      "kind": "documentation",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "pep-8",
+      "title": "PEP 8 — Style Guide for Python Code",
+      "url": "https://peps.python.org/pep-0008/",
+      "provider": "Python Enhancement Proposals",
+      "kind": "specification",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "pep-484",
+      "title": "PEP 484 — Type Hints Specification",
+      "url": "https://peps.python.org/pep-0484/",
+      "provider": "Python Enhancement Proposals",
+      "kind": "specification",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "pep-557",
+      "title": "PEP 557 — Data Classes",
+      "url": "https://peps.python.org/pep-0557/",
+      "provider": "Python Enhancement Proposals",
+      "kind": "specification",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "fastapi-intro",
+      "title": "FastAPI Tutorial — First Steps",
+      "url": "https://fastapi.tiangolo.com/tutorial/first-steps/",
+      "provider": "FastAPI Documentation",
+      "kind": "guided_tutorial",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "fastapi-body",
+      "title": "FastAPI — Request Body and Pydantic Models",
+      "url": "https://fastapi.tiangolo.com/tutorial/body/",
+      "provider": "FastAPI Documentation",
+      "kind": "guided_tutorial",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "fastapi-deps",
+      "title": "FastAPI — Dependencies and Dependency Injection",
+      "url": "https://fastapi.tiangolo.com/tutorial/dependencies/",
+      "provider": "FastAPI Documentation",
+      "kind": "guided_tutorial",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "fastapi-security",
+      "title": "FastAPI — Security and OAuth2 Scopes",
+      "url": "https://fastapi.tiangolo.com/tutorial/security/",
+      "provider": "FastAPI Documentation",
+      "kind": "guided_tutorial",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "fastapi-concurrency",
+      "title": "FastAPI — Concurrency and async / await",
+      "url": "https://fastapi.tiangolo.com/async/",
+      "provider": "FastAPI Documentation",
+      "kind": "documentation",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "pydantic-v2",
+      "title": "Pydantic v2 Core Concepts & Validation",
+      "url": "https://docs.pydantic.dev/latest/concepts/models/",
+      "provider": "Pydantic",
+      "kind": "documentation",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "sqlalchemy-tutorial",
+      "title": "SQLAlchemy 2.0 Unified Tutorial",
+      "url": "https://docs.sqlalchemy.org/en/20/tutorial/index.html",
+      "provider": "SQLAlchemy",
+      "kind": "tutorial_path",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "sqlalchemy-orm",
+      "title": "SQLAlchemy 2.0 ORM Quickstart",
+      "url": "https://docs.sqlalchemy.org/en/20/orm/quickstart.html",
+      "provider": "SQLAlchemy",
+      "kind": "guided_tutorial",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "sqlalchemy-relationships",
+      "title": "Relationship Loading Techniques (selectinload, joinedload)",
+      "url": "https://docs.sqlalchemy.org/en/20/orm/queryguide/relationships.html",
+      "provider": "SQLAlchemy",
+      "kind": "documentation",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "alembic-tutorial",
+      "title": "Alembic Database Migrations Tutorial",
+      "url": "https://alembic.sqlalchemy.org/en/latest/tutorial.html",
+      "provider": "Alembic",
+      "kind": "guided_tutorial",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "pg-mvcc",
+      "title": "PostgreSQL Concurrency Control & MVCC",
+      "url": "https://www.postgresql.org/docs/current/mvcc.html",
+      "provider": "PostgreSQL",
+      "kind": "documentation",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "pg-indexes",
+      "title": "PostgreSQL Indexes & Query Optimization",
+      "url": "https://www.postgresql.org/docs/current/indexes.html",
+      "provider": "PostgreSQL",
+      "kind": "documentation",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "exercism-python",
+      "title": "Exercism Python Track",
+      "url": "https://exercism.org/tracks/python",
+      "provider": "Exercism",
+      "kind": "guided_tutorial",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "leetcode-python",
+      "title": "LeetCode Python Problem Set",
+      "url": "https://leetcode.com/problemset/",
+      "provider": "LeetCode",
+      "kind": "guided_tutorial",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "testdriven-fastapi",
+      "title": "TestDriven.io FastAPI Guide",
+      "url": "https://testdriven.io/courses/",
+      "provider": "TestDriven.io",
+      "kind": "guided_tutorial",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "pytest-start",
+      "title": "pytest: Simple, Rapid Python Testing",
+      "url": "https://docs.pytest.org/en/stable/getting-started.html",
+      "provider": "pytest documentation",
+      "kind": "guided_tutorial",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "pytest-fixtures",
+      "title": "pytest Fixtures: Explicit, Modular, Scalable",
+      "url": "https://docs.pytest.org/en/stable/explanation/fixtures.html",
+      "provider": "pytest documentation",
+      "kind": "documentation",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "pytest-asyncio",
+      "title": "pytest-asyncio: Testing Async Code in Python",
+      "url": "https://pytest-asyncio.readthedocs.io/en/latest/",
+      "provider": "pytest-asyncio",
+      "kind": "documentation",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "redis-python",
+      "title": "redis-py: Caching and Redis Client for Python",
+      "url": "https://redis.readthedocs.io/en/stable/",
+      "provider": "Redis",
+      "kind": "documentation",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "docker-python",
+      "title": "Best Practices for Containerizing Python Applications",
+      "url": "https://docs.docker.com/language/python/",
+      "provider": "Docker Documentation",
+      "kind": "guided_tutorial",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "uvicorn-deployment",
+      "title": "Deploying FastAPI with Uvicorn and Gunicorn",
+      "url": "https://fastapi.tiangolo.com/deployment/docker/",
+      "provider": "FastAPI Documentation",
+      "kind": "documentation",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public documentation inspected; open-source or free reading.",
+      "rights_note": "Link and original catalog metadata only; publisher retains rights to source content."
+    },
+    {
+      "id": "exercism-python-basics",
+      "title": "Exercism Python: Guido's Gorgeous Lasagna (Functions & Basics)",
+      "url": "https://exercism.org/tracks/python/exercises/guidos-gorgeous-lasagna",
+      "provider": "Exercism",
+      "kind": "guided_tutorial",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Open-source MIT Python exercise track.",
+      "rights_note": "Link and metadata only; Exercism retains track license."
+    },
+    {
+      "id": "exercism-python-dicts",
+      "title": "Exercism Python: Inventory Management (Dicts & Mutability)",
+      "url": "https://exercism.org/tracks/python/exercises/inventory-management",
+      "provider": "Exercism",
+      "kind": "guided_tutorial",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Open-source MIT Python exercise track.",
+      "rights_note": "Link and metadata only; Exercism retains track license."
+    },
+    {
+      "id": "exercism-python-oop",
+      "title": "Exercism Python: Ellen's Alien Game (Classes & Methods)",
+      "url": "https://exercism.org/tracks/python/exercises/ellens-alien-game",
+      "provider": "Exercism",
+      "kind": "guided_tutorial",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Open-source MIT Python exercise track.",
+      "rights_note": "Link and metadata only; Exercism retains track license."
+    },
+    {
+      "id": "leetcode-valid-parentheses",
+      "title": "LeetCode 20: Valid Parentheses (Stack LIFO)",
+      "url": "https://leetcode.com/problems/valid-parentheses/",
+      "provider": "LeetCode",
+      "kind": "guided_tutorial",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public algorithm practice problem.",
+      "rights_note": "Link and metadata only."
+    },
+    {
+      "id": "leetcode-binary-search",
+      "title": "LeetCode 704 & 34: Binary Search / Find First and Last Position",
+      "url": "https://leetcode.com/problems/binary-search/",
+      "provider": "LeetCode",
+      "kind": "guided_tutorial",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public algorithm practice problem.",
+      "rights_note": "Link and metadata only."
+    },
+    {
+      "id": "leetcode-lru-cache",
+      "title": "LeetCode 146: LRU Cache (Hash Map + Doubly Linked List)",
+      "url": "https://leetcode.com/problems/lru-cache/",
+      "provider": "LeetCode",
+      "kind": "guided_tutorial",
+      "access": "free_reading",
+      "language": "en",
+      "edition": "rolling_checked_2026",
+      "publication_date": null,
+      "updated_date": null,
+      "verified_at": "2026-11-29",
+      "verification_note": "Public algorithm practice problem.",
+      "rights_note": "Link and metadata only."
+    }
+  ],
+  "courses": [
+    {
+      "id": "course-exercism-python",
+      "title": "Exercism Python Track",
+      "provider": "Exercism",
+      "url": "https://exercism.org/tracks/python",
+      "access": "free_public",
+      "edition": "Community maintained track; checked 2026",
+      "notes": "Free open-source hands-on exercises with automated CLI testing and mentor feedback.",
+      "java_specific": false,
+      "verified_at": "2026-11-29",
+      "rights_note": "Link only; Exercism retains rights to its platform and track exercises."
+    },
+    {
+      "id": "course-fastapi-official",
+      "title": "Official FastAPI Interactive Course",
+      "provider": "Tiangolo / FastAPI",
+      "url": "https://fastapi.tiangolo.com/tutorial/",
+      "access": "free_public",
+      "edition": "Rolling documentation inspected 2026",
+      "notes": "Official interactive tutorial covering modern Python REST backend development.",
+      "java_specific": false,
+      "verified_at": "2026-11-29",
+      "rights_note": "Public documentation and guided examples under MIT License."
+    },
+    {
+      "id": "course-leetcode-python",
+      "title": "LeetCode Problem Set — Python Backend & Algorithms",
+      "provider": "LeetCode",
+      "url": "https://leetcode.com/problemset/",
+      "access": "free_public",
+      "edition": "Maintained problem catalog; checked 2026",
+      "notes": "Curated algorithmic challenges commonly asked in backend technical interviews.",
+      "java_specific": false,
+      "verified_at": "2026-11-29",
+      "rights_note": "Link only; LeetCode retains rights to problem descriptions."
+    },
+    {
+      "id": "course-testdriven-python",
+      "title": "TestDriven.io — Modern Web Development with Python and Docker",
+      "provider": "TestDriven.io",
+      "url": "https://testdriven.io/courses/",
+      "access": "free_public",
+      "edition": "Checked 2026",
+      "notes": "Articles and guided labs for building test-driven REST APIs and microservices.",
+      "java_specific": false,
+      "verified_at": "2026-11-29",
+      "rights_note": "Link and public article references only."
+    },
+    {
+      "id": "course-python-org",
+      "title": "Python Documentation & Official Developer Guide",
+      "provider": "Python Software Foundation",
+      "url": "https://docs.python.org/3/",
+      "access": "free_public",
+      "edition": "Python 3.11/3.12 documentation",
+      "notes": "Authoritative reference for syntax, standard library, and runtime semantics.",
+      "java_specific": false,
+      "verified_at": "2026-11-29",
+      "rights_note": "PSF License 2.0."
+    }
+  ],
+  "lessons": [
+    {
+      "id": "PY01",
+      "title": "Môi trường Python, Virtualenv & Cấu trúc Dự án Backend",
+      "phase": "Python nền tảng",
+      "prerequisite_ids": [],
+      "skill_ids": [
+        "skill.programming.code_semantics"
+      ],
+      "optional": false,
+      "estimated_minutes": 180,
+      "duration_basis": "project_estimate_including_reading_and_practice",
+      "review_status": "curated_single_researcher",
+      "course_ids": [
+        "course-python-org",
+        "course-exercism-python"
+      ],
+      "units": [
+        {
+          "id": "PY01-u1",
+          "title": "Cài đặt Python 3.11+, quản lý venv và công cụ pip/uv",
+          "reading_ids": [
+            "py-tutorial"
+          ]
+        },
+        {
+          "id": "PY01-u2",
+          "title": "Quy chuẩn cấu trúc dự án và phong cách code chuẩn PEP 8",
+          "reading_ids": [
+            "pep-8"
+          ]
+        },
+        {
+          "id": "PY01-u3",
+          "title": "Hệ thống Module, Package và cơ chế import của Python",
+          "reading_ids": [
+            "py-tutorial"
+          ]
+        }
+      ],
+      "practices": [
+        {
+          "id": "PY01-p1",
+          "title": "Thiết lập virtualenv và quản lý dependencies với file requirements.txt / pyproject.toml",
+          "kind": "project_original",
+          "resource_ids": [
+            "py-tutorial"
+          ],
+          "instructions": "Khởi tạo môi trường ảo, cấu hình black/flake8 theo chuẩn PEP 8.",
+          "environment": "local",
+          "cost_note": "Thực hành local trên máy cá nhân; không phát sinh phí."
+        },
+        {
+          "id": "PY01-p2",
+          "title": "Bài tập Exercism: Hello World & Cấu trúc hàm trong Python",
+          "kind": "official_assignment",
+          "resource_ids": [
+            "exercism-python-basics"
+          ],
+          "instructions": "Giải bài tập cơ bản trên Exercism CLI và chạy test tự động.",
+          "environment": "local",
+          "cost_note": "Thực hành local trên máy cá nhân; không phát sinh phí."
+        }
+      ],
+      "completion_note": "Tự đọc và chạy test local; không nộp bài cho bên thứ ba."
+    },
+    {
+      "id": "PY02",
+      "title": "Kiểu Dữ liệu Nâng cao, Mutability & Cơ chế Scope (LEGB)",
+      "phase": "Python nền tảng",
+      "prerequisite_ids": [
+        "PY01"
+      ],
+      "skill_ids": [
+        "skill.programming.code_semantics",
+        "skill.algorithms.correctness_and_complexity"
+      ],
+      "optional": false,
+      "estimated_minutes": 240,
+      "duration_basis": "project_estimate_including_reading_and_practice",
+      "review_status": "curated_single_researcher",
+      "course_ids": [
+        "course-python-org",
+        "course-exercism-python"
+      ],
+      "units": [
+        {
+          "id": "PY02-u1",
+          "title": "Đối tượng Mutable vs Immutable và lỗi Mutable Default Arguments",
+          "reading_ids": [
+            "py-datastructures"
+          ]
+        },
+        {
+          "id": "PY02-u2",
+          "title": "Quy tắc phạm vi biến LEGB, Closures và từ khóa nonlocal / global",
+          "reading_ids": [
+            "py-scopes"
+          ]
+        },
+        {
+          "id": "PY02-u3",
+          "title": "Xử lý lỗi và ngoại lệ chuyên sâu trong Python",
+          "reading_ids": [
+            "py-exceptions"
+          ]
+        }
+      ],
+      "practices": [
+        {
+          "id": "PY02-p1",
+          "title": "Thực hành xử lý lỗi Mutable Default Argument và bảo toàn object identity",
+          "kind": "project_original",
+          "resource_ids": [
+            "py-datastructures"
+          ],
+          "instructions": "Viết hàm có tham số mặc định dạng list/dict, sửa lỗi bằng sentinel None và assert test.",
+          "environment": "local",
+          "cost_note": "Thực hành local trên máy cá nhân; không phát sinh phí."
+        },
+        {
+          "id": "PY02-p2",
+          "title": "Bài tập Exercism: Closures và Higher-Order Functions",
+          "kind": "official_assignment",
+          "resource_ids": [
+            "exercism-python-dicts"
+          ],
+          "instructions": "Xây dựng các hàm tạo closure có nhớ trạng thái nội bộ.",
+          "environment": "local",
+          "cost_note": "Thực hành local trên máy cá nhân; không phát sinh phí."
+        }
+      ],
+      "completion_note": "Tự đọc và chạy test local; không nộp bài cho bên thứ ba."
+    },
+    {
+      "id": "PY03",
+      "title": "OOP, Dunder Methods, Type Hints & Pydantic Validation",
+      "phase": "Python nền tảng",
+      "prerequisite_ids": [
+        "PY02"
+      ],
+      "skill_ids": [
+        "skill.programming.code_semantics"
+      ],
+      "optional": false,
+      "estimated_minutes": 240,
+      "duration_basis": "project_estimate_including_reading_and_practice",
+      "review_status": "curated_single_researcher",
+      "course_ids": [
+        "course-python-org",
+        "course-fastapi-official"
+      ],
+      "units": [
+        {
+          "id": "PY03-u1",
+          "title": "Lập trình hướng đối tượng, Dunder Methods (__repr__, __eq__, __hash__)",
+          "reading_ids": [
+            "py-classes"
+          ]
+        },
+        {
+          "id": "PY03-u2",
+          "title": "Type Annotations chuẩn PEP 484 và Data Classes PEP 557",
+          "reading_ids": [
+            "py-typing",
+            "pep-484",
+            "pep-557"
+          ]
+        },
+        {
+          "id": "PY03-u3",
+          "title": "Xác thực dữ liệu mạnh mẽ với Pydantic v2 Models",
+          "reading_ids": [
+            "pydantic-v2"
+          ]
+        }
+      ],
+      "practices": [
+        {
+          "id": "PY03-p1",
+          "title": "Tạo Domain Model sử dụng Dataclass và Pydantic Model có custom validator",
+          "kind": "project_original",
+          "resource_ids": [
+            "pydantic-v2"
+          ],
+          "instructions": "Định nghĩa model User và Order, validate trường email, price > 0 và xử lý validation error.",
+          "environment": "local",
+          "cost_note": "Thực hành local trên máy cá nhân; không phát sinh phí."
+        },
+        {
+          "id": "PY03-p2",
+          "title": "Xây dựng lớp quản lý tài nguyên hỗ trợ context manager (__enter__, __exit__)",
+          "kind": "official_assignment",
+          "resource_ids": [
+            "exercism-python-oop"
+          ],
+          "instructions": "Tự viết Context Manager đo thời gian thực thi của một khối mã nguồn.",
+          "environment": "local",
+          "cost_note": "Thực hành local trên máy cá nhân; không phát sinh phí."
+        }
+      ],
+      "completion_note": "Tự đọc và chạy test local; không nộp bài cho bên thứ ba."
+    },
+    {
+      "id": "PY04",
+      "title": "Giao thức HTTP, RESTful API & Xây dựng Service với FastAPI",
+      "phase": "Web & Dữ liệu Backend",
+      "prerequisite_ids": [
+        "PY03"
+      ],
+      "skill_ids": [
+        "skill.engineering.code_review_and_verification"
+      ],
+      "optional": false,
+      "estimated_minutes": 240,
+      "duration_basis": "project_estimate_including_reading_and_practice",
+      "review_status": "curated_single_researcher",
+      "course_ids": [
+        "course-fastapi-official",
+        "course-testdriven-python"
+      ],
+      "units": [
+        {
+          "id": "PY04-u1",
+          "title": "Kiến trúc RESTful API, HTTP Status Codes và Request Methods",
+          "reading_ids": [
+            "fastapi-intro"
+          ]
+        },
+        {
+          "id": "PY04-u2",
+          "title": "Xây dựng Endpoints CRUD với FastAPI và Pydantic Request/Response",
+          "reading_ids": [
+            "fastapi-body"
+          ]
+        },
+        {
+          "id": "PY04-u3",
+          "title": "Dependency Injection (DI) trong FastAPI để quản lý tài nguyên",
+          "reading_ids": [
+            "fastapi-deps"
+          ]
+        }
+      ],
+      "practices": [
+        {
+          "id": "PY04-p1",
+          "title": "Xây dựng mini-service quản lý công việc (Task Management API) với FastAPI",
+          "kind": "guided_source",
+          "resource_ids": [
+            "fastapi-intro",
+            "fastapi-body"
+          ],
+          "instructions": "Tạo các endpoint POST, GET, PUT, DELETE có phân trang và validate đầu vào.",
+          "environment": "local",
+          "cost_note": "Thực hành local trên máy cá nhân; không phát sinh phí."
+        },
+        {
+          "id": "PY04-p2",
+          "title": "Tạo Dependency xác thực Header (API Key Authentication)",
+          "kind": "project_original",
+          "resource_ids": [
+            "fastapi-deps"
+          ],
+          "instructions": "Viết middleware dependency kiểm tra `X-API-Key` trước khi cho phép gọi endpoint.",
+          "environment": "local",
+          "cost_note": "Thực hành local trên máy cá nhân; không phát sinh phí."
+        }
+      ],
+      "completion_note": "Tự đọc và chạy test local; không nộp bài cho bên thứ ba."
+    },
+    {
+      "id": "PY05",
+      "title": "Cơ sở Dữ liệu Quan hệ, SQLAlchemy 2.0 ORM & Migrations",
+      "phase": "Web & Dữ liệu Backend",
+      "prerequisite_ids": [
+        "PY04"
+      ],
+      "skill_ids": [
+        "skill.backend.data_consistency"
+      ],
+      "optional": false,
+      "estimated_minutes": 270,
+      "duration_basis": "project_estimate_including_reading_and_practice",
+      "review_status": "curated_single_researcher",
+      "course_ids": [
+        "course-fastapi-official",
+        "course-testdriven-python"
+      ],
+      "units": [
+        {
+          "id": "PY05-u1",
+          "title": "Khởi tạo SQLAlchemy 2.0 Engine, Session và Declarative Base",
+          "reading_ids": [
+            "sqlalchemy-tutorial"
+          ]
+        },
+        {
+          "id": "PY05-u2",
+          "title": "Thiết kế quan hệ One-to-Many, Many-to-Many và Cascades",
+          "reading_ids": [
+            "sqlalchemy-orm"
+          ]
+        },
+        {
+          "id": "PY05-u3",
+          "title": "Quản lý vòng đời lược đồ cơ sở dữ liệu với Alembic Migrations",
+          "reading_ids": [
+            "alembic-tutorial"
+          ]
+        }
+      ],
+      "practices": [
+        {
+          "id": "PY05-p1",
+          "title": "Tích hợp SQLAlchemy Session vào FastAPI thông qua Dependency",
+          "kind": "guided_source",
+          "resource_ids": [
+            "sqlalchemy-tutorial",
+            "fastapi-deps"
+          ],
+          "instructions": "Cấu hình session commit/rollback tự động trong context request.",
+          "environment": "local",
+          "cost_note": "Thực hành local trên máy cá nhân; không phát sinh phí."
+        },
+        {
+          "id": "PY05-p2",
+          "title": "Tạo script Alembic migration tự động phát hiện thay đổi schema",
+          "kind": "project_original",
+          "resource_ids": [
+            "alembic-tutorial"
+          ],
+          "instructions": "Chạy `alembic revision --autogenerate` và kiểm tra lệnh SQL được sinh ra.",
+          "environment": "local",
+          "cost_note": "Thực hành local trên máy cá nhân; không phát sinh phí."
+        }
+      ],
+      "completion_note": "Tự đọc và chạy test local; không nộp bài cho bên thứ ba."
+    },
+    {
+      "id": "PY06",
+      "title": "Tối ưu Truy vấn, Xử lý Vấn đề N+1 & Giao dịch Dữ liệu",
+      "phase": "Web & Dữ liệu Backend",
+      "prerequisite_ids": [
+        "PY05"
+      ],
+      "skill_ids": [
+        "skill.backend.data_consistency",
+        "skill.algorithms.correctness_and_complexity"
+      ],
+      "optional": false,
+      "estimated_minutes": 300,
+      "duration_basis": "project_estimate_including_reading_and_practice",
+      "review_status": "curated_single_researcher",
+      "course_ids": [
+        "course-fastapi-official",
+        "course-leetcode-python"
+      ],
+      "units": [
+        {
+          "id": "PY06-u1",
+          "title": "Bản chất của vấn đề N+1 query và giải pháp eager loading (selectinload, joinedload)",
+          "reading_ids": [
+            "sqlalchemy-relationships"
+          ]
+        },
+        {
+          "id": "PY06-u2",
+          "title": "Giao dịch ACID, cấp độ cô lập (Isolation Levels) và Row-Level Locking trong PostgreSQL",
+          "reading_ids": [
+            "pg-mvcc"
+          ]
+        },
+        {
+          "id": "PY06-u3",
+          "title": "Tối ưu hóa chỉ mục (B-Tree Indexes) và phân tích câu lệnh EXPLAIN ANALYZE",
+          "reading_ids": [
+            "pg-indexes"
+          ]
+        }
+      ],
+      "practices": [
+        {
+          "id": "PY06-p1",
+          "title": "Tái hiện và sửa triệt để lỗi N+1 Query trong API lấy danh sách bài viết kèm tác giả",
+          "kind": "guided_source",
+          "resource_ids": [
+            "sqlalchemy-relationships"
+          ],
+          "instructions": "Sử dụng SQLAlchemy query logging để đếm số query, dùng `selectinload` để đưa về 2 queries.",
+          "environment": "local",
+          "cost_note": "Thực hành local trên máy cá nhân; không phát sinh phí."
+        },
+        {
+          "id": "PY06-p2",
+          "title": "Xử lý bài toán Race Condition khi trừ tồn kho đồng thời (Inventory Overselling)",
+          "kind": "project_original",
+          "resource_ids": [
+            "pg-mvcc"
+          ],
+          "instructions": "Áp dụng `SELECT FOR UPDATE` để khóa dòng dữ liệu trong transaction.",
+          "environment": "local",
+          "cost_note": "Thực hành local trên máy cá nhân; không phát sinh phí."
+        }
+      ],
+      "completion_note": "Tự đọc và chạy test local; không nộp bài cho bên thứ ba."
+    },
+    {
+      "id": "PY07",
+      "title": "Lập trình Bất đồng bộ với Asyncio, Tasks & Event Loop",
+      "phase": "Bất đồng bộ & Hiệu năng",
+      "prerequisite_ids": [
+        "PY02",
+        "PY04"
+      ],
+      "skill_ids": [
+        "skill.programming.code_semantics"
+      ],
+      "optional": false,
+      "estimated_minutes": 270,
+      "duration_basis": "project_estimate_including_reading_and_practice",
+      "review_status": "curated_single_researcher",
+      "course_ids": [
+        "course-fastapi-official",
+        "course-python-org"
+      ],
+      "units": [
+        {
+          "id": "PY07-u1",
+          "title": "Cơ chế Coroutines, async/await và kiến trúc Event Loop đơn luồng",
+          "reading_ids": [
+            "py-asyncio"
+          ]
+        },
+        {
+          "id": "PY07-u2",
+          "title": "Quản lý đồng thời an toàn với asyncio.TaskGroup và ExceptionGroup (Python 3.11+)",
+          "reading_ids": [
+            "py-asyncio-taskgroup"
+          ]
+        },
+        {
+          "id": "PY07-u3",
+          "title": "FastAPI async path operation functions vs def threads pool",
+          "reading_ids": [
+            "fastapi-concurrency"
+          ]
+        }
+      ],
+      "practices": [
+        {
+          "id": "PY07-p1",
+          "title": "Xây dựng công cụ gọi song song nhiều external APIs với timeout và retry",
+          "kind": "guided_source",
+          "resource_ids": [
+            "py-asyncio-taskgroup"
+          ],
+          "instructions": "Dùng `asyncio.TaskGroup` để gọi đồng thời 5 URLs, bắt timeout bằng `asyncio.timeout`.",
+          "environment": "local",
+          "cost_note": "Thực hành local trên máy cá nhân; không phát sinh phí."
+        },
+        {
+          "id": "PY07-p2",
+          "title": "Tránh lỗi block Event Loop khi chạy hàm CPU-bound hoặc blocking I/O",
+          "kind": "project_original",
+          "resource_ids": [
+            "fastapi-concurrency"
+          ],
+          "instructions": "Sử dụng `asyncio.to_thread` để đẩy tác vụ nặng ra worker thread mà không làm treo server.",
+          "environment": "local",
+          "cost_note": "Thực hành local trên máy cá nhân; không phát sinh phí."
+        }
+      ],
+      "completion_note": "Tự đọc và chạy test local; không nộp bài cho bên thứ ba."
+    },
+    {
+      "id": "PY08",
+      "title": "Bản chất Python GIL, Concurrency & Quản lý Bộ nhớ",
+      "phase": "Bất đồng bộ & Hiệu năng",
+      "prerequisite_ids": [
+        "PY07"
+      ],
+      "skill_ids": [
+        "skill.algorithms.correctness_and_complexity"
+      ],
+      "optional": false,
+      "estimated_minutes": 240,
+      "duration_basis": "project_estimate_including_reading_and_practice",
+      "review_status": "curated_single_researcher",
+      "course_ids": [
+        "course-python-org",
+        "course-leetcode-python"
+      ],
+      "units": [
+        {
+          "id": "PY08-u1",
+          "title": "Bản chất Global Interpreter Lock (GIL) và tác động lên đa luồng CPU-bound",
+          "reading_ids": [
+            "py-gil"
+          ]
+        },
+        {
+          "id": "PY08-u2",
+          "title": "So sánh Threading, Multiprocessing và Asyncio: khi nào nên dùng?",
+          "reading_ids": [
+            "py-threading",
+            "py-multiprocessing"
+          ]
+        },
+        {
+          "id": "PY08-u3",
+          "title": "Cơ chế đếm tham chiếu (Reference Counting) và Cyclic Garbage Collection",
+          "reading_ids": [
+            "py-gc",
+            "py-memory"
+          ]
+        }
+      ],
+      "practices": [
+        {
+          "id": "PY08-p1",
+          "title": "Benchmark tính toán song song: So sánh thời gian thực thi giữa Threading và Multiprocessing",
+          "kind": "project_original",
+          "resource_ids": [
+            "py-threading",
+            "py-multiprocessing"
+          ],
+          "instructions": "Viết chương trình tính số nguyên tố đo benchmark hiệu năng rõ rệt.",
+          "environment": "local",
+          "cost_note": "Thực hành local trên máy cá nhân; không phát sinh phí."
+        },
+        {
+          "id": "PY08-p2",
+          "title": "Phát hiện và ngăn chặn Memory Leak do vòng tham chiếu kín (Circular References)",
+          "kind": "official_assignment",
+          "resource_ids": [
+            "leetcode-binary-search",
+            "leetcode-valid-parentheses"
+          ],
+          "instructions": "Dùng module `gc` và `weakref` để giải phóng đối tượng bị giữ tham chiếu chéo.",
+          "environment": "local",
+          "cost_note": "Thực hành local trên máy cá nhân; không phát sinh phí."
+        }
+      ],
+      "completion_note": "Tự đọc và chạy test local; không nộp bài cho bên thứ ba."
+    },
+    {
+      "id": "PY09",
+      "title": "Hệ thống Caching với Redis & Rate Limiting Backend",
+      "phase": "Bất đồng bộ & Hiệu năng",
+      "prerequisite_ids": [
+        "PY06",
+        "PY07"
+      ],
+      "skill_ids": [
+        "skill.backend.data_consistency"
+      ],
+      "optional": false,
+      "estimated_minutes": 240,
+      "duration_basis": "project_estimate_including_reading_and_practice",
+      "review_status": "curated_single_researcher",
+      "course_ids": [
+        "course-testdriven-python",
+        "course-leetcode-python"
+      ],
+      "units": [
+        {
+          "id": "PY09-u1",
+          "title": "Chiến lược Caching (Cache-Aside, Write-Through) và xử lý Cache Invalidation",
+          "reading_ids": [
+            "redis-python"
+          ]
+        },
+        {
+          "id": "PY09-u2",
+          "title": "Triển khai Redis client bất đồng bộ trong Python Backend",
+          "reading_ids": [
+            "redis-python"
+          ]
+        },
+        {
+          "id": "PY09-u3",
+          "title": "Thiết kế giải thuật Giới hạn tần suất gọi (Sliding Window Rate Limiter)",
+          "reading_ids": [
+            "redis-python"
+          ]
+        }
+      ],
+      "practices": [
+        {
+          "id": "PY09-p1",
+          "title": "Xây dựng Middleware Rate Limiting cho FastAPI bằng Redis Sorted Sets",
+          "kind": "project_original",
+          "resource_ids": [
+            "redis-python"
+          ],
+          "instructions": "Giới hạn tối đa 60 requests/phút cho mỗi IP client, trả về mã HTTP 429 khi vượt ngưỡng.",
+          "environment": "local",
+          "cost_note": "Thực hành local trên máy cá nhân; không phát sinh phí."
+        },
+        {
+          "id": "PY09-p2",
+          "title": "Triển khai Cache-Aside cho API truy vấn thông tin sản phẩm đắt đỏ",
+          "kind": "official_assignment",
+          "resource_ids": [
+            "leetcode-lru-cache",
+            "redis-python"
+          ],
+          "instructions": "Lưu kết quả JSON vào Redis với TTL 300s, tự động xóa cache khi có sự kiện update.",
+          "environment": "local",
+          "cost_note": "Thực hành local trên máy cá nhân; không phát sinh phí."
+        }
+      ],
+      "completion_note": "Tự đọc và chạy test local; không nộp bài cho bên thứ ba."
+    },
+    {
+      "id": "PY10",
+      "title": "Kiểm thử Tự động Chuyên sâu với Pytest, Mocking & Fixtures",
+      "phase": "Kiểm thử & Triển khai",
+      "prerequisite_ids": [
+        "PY04"
+      ],
+      "skill_ids": [
+        "skill.engineering.code_review_and_verification"
+      ],
+      "optional": false,
+      "estimated_minutes": 240,
+      "duration_basis": "project_estimate_including_reading_and_practice",
+      "review_status": "curated_single_researcher",
+      "course_ids": [
+        "course-testdriven-python",
+        "course-fastapi-official"
+      ],
+      "units": [
+        {
+          "id": "PY10-u1",
+          "title": "Cấu trúc kiểm thử Pytest, Fixtures với các phạm vi (function, session)",
+          "reading_ids": [
+            "pytest-start",
+            "pytest-fixtures"
+          ]
+        },
+        {
+          "id": "PY10-u2",
+          "title": "Kiểm thử End-to-End API bất đồng bộ với httpx và pytest-asyncio",
+          "reading_ids": [
+            "pytest-asyncio"
+          ]
+        },
+        {
+          "id": "PY10-u3",
+          "title": "Kỹ thuật Mocking external dependencies, database test container",
+          "reading_ids": [
+            "pytest-fixtures"
+          ]
+        }
+      ],
+      "practices": [
+        {
+          "id": "PY10-p1",
+          "title": "Xây dựng bộ Test Suite hoàn chỉnh cho FastAPI CRUD API",
+          "kind": "guided_source",
+          "resource_ids": [
+            "pytest-start",
+            "pytest-asyncio"
+          ],
+          "instructions": "Dùng SQLite in-memory test database, viết test case cho 200 OK, 422 Validation Error và 404 Not Found.",
+          "environment": "local",
+          "cost_note": "Thực hành local trên máy cá nhân; không phát sinh phí."
+        },
+        {
+          "id": "PY10-p2",
+          "title": "Mocking External Payment Gateway trong luồng thanh toán",
+          "kind": "project_original",
+          "resource_ids": [
+            "pytest-fixtures"
+          ],
+          "instructions": "Sử dụng `unittest.mock` để giả lập response thành công và thất bại từ cổng thanh toán.",
+          "environment": "local",
+          "cost_note": "Thực hành local trên máy cá nhân; không phát sinh phí."
+        }
+      ],
+      "completion_note": "Tự đọc và chạy test local; không nộp bài cho bên thứ ba."
+    },
+    {
+      "id": "PY11",
+      "title": "Docker hóa Ứng dụng Backend & Triển khai Production",
+      "phase": "Kiểm thử & Triển khai",
+      "prerequisite_ids": [
+        "PY10"
+      ],
+      "skill_ids": [
+        "skill.engineering.code_review_and_verification"
+      ],
+      "optional": false,
+      "estimated_minutes": 240,
+      "duration_basis": "project_estimate_including_reading_and_practice",
+      "review_status": "curated_single_researcher",
+      "course_ids": [
+        "course-testdriven-python"
+      ],
+      "units": [
+        {
+          "id": "PY11-u1",
+          "title": "Viết Dockerfile Multi-Stage tối ưu kích thước image cho Python",
+          "reading_ids": [
+            "docker-python"
+          ]
+        },
+        {
+          "id": "PY11-u2",
+          "title": "Quản lý môi trường nhiều services (App, Postgres, Redis) với Docker Compose",
+          "reading_ids": [
+            "docker-python"
+          ]
+        },
+        {
+          "id": "PY11-u3",
+          "title": "Cấu hình Uvicorn Worker đằng sau Gunicorn Process Manager",
+          "reading_ids": [
+            "uvicorn-deployment"
+          ]
+        }
+      ],
+      "practices": [
+        {
+          "id": "PY11-p1",
+          "title": "Đóng gói ứng dụng FastAPI thành Docker Image kích thước nhỏ (<150MB)",
+          "kind": "guided_source",
+          "resource_ids": [
+            "docker-python"
+          ],
+          "instructions": "Dùng python:3.11-slim, cấu hình non-root user và loại bỏ file tạm.",
+          "environment": "local",
+          "cost_note": "Thực hành local trên máy cá nhân; không phát sinh phí."
+        },
+        {
+          "id": "PY11-p2",
+          "title": "Khởi chạy cụm dịch vụ hoàn chỉnh bằng `docker-compose up`",
+          "kind": "project_original",
+          "resource_ids": [
+            "docker-python"
+          ],
+          "instructions": "Bao gồm FastAPI service, PostgreSQL database và Redis cache có healthcheck.",
+          "environment": "local",
+          "cost_note": "Thực hành local trên máy cá nhân; không phát sinh phí."
+        }
+      ],
+      "completion_note": "Tự đọc và chạy test local; không nộp bài cho bên thứ ba."
+    },
+    {
+      "id": "PY12",
+      "title": "Bảo mật Backend, Logging Tập trung & Đánh giá Mã Nguồn",
+      "phase": "Kiểm thử & Triển khai",
+      "prerequisite_ids": [
+        "PY11"
+      ],
+      "skill_ids": [
+        "skill.engineering.code_review_and_verification"
+      ],
+      "optional": false,
+      "estimated_minutes": 270,
+      "duration_basis": "project_estimate_including_reading_and_practice",
+      "review_status": "curated_single_researcher",
+      "course_ids": [
+        "course-fastapi-official",
+        "course-testdriven-python"
+      ],
+      "units": [
+        {
+          "id": "PY12-u1",
+          "title": "Bảo mật REST API: JWT Authentication, Password Hashing và CORS",
+          "reading_ids": [
+            "fastapi-security"
+          ]
+        },
+        {
+          "id": "PY12-u2",
+          "title": "Phòng chống lỗ hổng bảo mật phổ biến: SQL Injection, Mass Assignment, XSS",
+          "reading_ids": [
+            "fastapi-body"
+          ]
+        },
+        {
+          "id": "PY12-u3",
+          "title": "Quy trình Code Review chuẩn kỹ sư và phát hiện bug logic trong code sinh bởi AI",
+          "reading_ids": [
+            "fastapi-security"
+          ]
+        }
+      ],
+      "practices": [
+        {
+          "id": "PY12-p1",
+          "title": "Triển khai luồng Đăng nhập, Băm mật khẩu bằng Passlib/Bcrypt và cấp JWT Token",
+          "kind": "guided_source",
+          "resource_ids": [
+            "fastapi-security"
+          ],
+          "instructions": "Viết endpoint `/login` cấp access token và middleware bảo vệ các route private.",
+          "environment": "local",
+          "cost_note": "Thực hành local trên máy cá nhân; không phát sinh phí."
+        },
+        {
+          "id": "PY12-p2",
+          "title": "Thực hành phản biện và sửa lỗi bảo mật trong một module do AI tạo sẵn",
+          "kind": "project_original",
+          "resource_ids": [
+            "fastapi-body"
+          ],
+          "instructions": "Tìm ra lỗi bypass validation và SQL injection tiềm ẩn, viết unit test tái hiện và sửa lỗi.",
+          "environment": "local",
+          "cost_note": "Thực hành local trên máy cá nhân; không phát sinh phí."
+        }
+      ],
+      "completion_note": "Tự đọc và chạy test local; không nộp bài cho bên thứ ba."
+    }
+  ],
+  "tracks": {
+    "foundation": [
+      "PY01",
+      "PY02",
+      "PY03"
+    ],
+    "backend": [
+      "PY01",
+      "PY02",
+      "PY03",
+      "PY04",
+      "PY05",
+      "PY06",
+      "PY07",
+      "PY10"
+    ],
+    "advanced": [
+      "PY01",
+      "PY02",
+      "PY03",
+      "PY04",
+      "PY05",
+      "PY06",
+      "PY07",
+      "PY08",
+      "PY09",
+      "PY10",
+      "PY11",
+      "PY12"
+    ]
+  },
+  "profile_bridges": [
+    {
+      "source_skill_id": "skill.programming.code_semantics",
+      "target_lesson_ids": [
+        "PY01",
+        "PY02",
+        "PY03",
+        "PY07"
+      ],
+      "note": "Củng cố kiến thức ngữ nghĩa ngôn ngữ, mutability, closures, type hints và coroutines bất đồng bộ."
+    },
+    {
+      "source_skill_id": "skill.backend.data_consistency",
+      "target_lesson_ids": [
+        "PY05",
+        "PY06",
+        "PY09"
+      ],
+      "note": "Rèn luyện kỹ năng toàn vẹn dữ liệu, giao dịch ACID, row-locking và caching có tính nhất quán."
+    },
+    {
+      "source_skill_id": "skill.algorithms.correctness_and_complexity",
+      "target_lesson_ids": [
+        "PY02",
+        "PY06",
+        "PY08",
+        "PY09"
+      ],
+      "note": "Nâng cao năng lực phân tích độ phức tạp thời gian/bộ nhớ, cơ chế GIL và cấu trúc dữ liệu tối ưu."
+    },
+    {
+      "source_skill_id": "skill.engineering.code_review_and_verification",
+      "target_lesson_ids": [
+        "PY04",
+        "PY10",
+        "PY11",
+        "PY12"
+      ],
+      "note": "Phát triển kỹ năng kiểm thử tự động với Pytest, Docker hóa và phản biện an toàn mã nguồn backend."
+    }
+  ]
+}

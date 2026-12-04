@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
-import hashlib
+from datetime import datetime
+import logging
 import secrets
+from typing import TYPE_CHECKING
 
 from fastapi import APIRouter, FastAPI, Request, Response, status
 from fastapi.exceptions import RequestValidationError
@@ -13,10 +15,14 @@ from pydantic import ValidationError
 from source.Control.schemas import (
     AnswerRevisionRefDTO,
     ApiErrorResponse,
+    CodingConfigDTO,
     CreateSessionRequest,
     ErrorCode,
+    NextQuestionRequest,
     QuestionPromptDTO,
     SavedAnswerDTO,
+    SaveDraftRequest,
+    SaveDraftResponse,
     SessionProgressDTO,
     SessionState as SchemaSessionState,
     SessionViewDTO,
@@ -26,7 +32,8 @@ from source.Control.schemas import (
     VersionedRefDTO,
 )
 from source.Model.ids import QuestionId, SessionId, VersionedRef
-from source.Model.interview import Answer
+from source.Model.identity import hash_owner_token
+from source.Model.interview import Answer, EvaluationTiming
 from source.Model.question import Question, SourceMetadata
 from source.Model.repositories.interfaces import DuplicateSubmissionConflictError
 from source.service.interview_service import (
@@ -40,7 +47,11 @@ from source.service.interview_service import (
     UnsupportedBlueprintError,
 )
 
+if TYPE_CHECKING:
+    from source.service.evaluation_queue import EvaluationQueue
+
 OWNER_COOKIE_NAME = "interview_owner_id"
+logger = logging.getLogger(__name__)
 
 
 class ApiControllerError(Exception):
@@ -52,23 +63,20 @@ class ApiControllerError(Exception):
         self.payload = payload
 
 
-def hash_owner_token(raw_token: str) -> str:
-    """Hash raw anonymous browser cookie token before persisting or comparing."""
-    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
-
-
 def ensure_owner_cookie_token(existing_cookie: str | None) -> tuple[str, bool]:
-    """Return `(token, created_new)` for anonymous session binding."""
+    """Return the authenticated owner token, creating a binding only when absent."""
     if existing_cookie and existing_cookie.strip():
         return existing_cookie.strip(), False
     return secrets.token_urlsafe(32), True
 
 
 def apply_owner_cookie(response: Response, token: str) -> None:
-    """Attach the anonymous HttpOnly owner binding cookie to an HTTP response."""
+    """Attach the HttpOnly owner binding cookie to an HTTP response."""
+    max_age = 60 * 60 * 24 * 30 if token.startswith("account_") else None
     response.set_cookie(
         key=OWNER_COOKIE_NAME,
         value=token,
+        max_age=max_age,
         httponly=True,
         samesite="lax",
         path="/",
@@ -100,6 +108,16 @@ def _to_question_prompt_dto(
         code=question.code,
         code_language=question.code_language,
         constraints=question.constraints,
+        coding_config=(
+            CodingConfigDTO(
+                mode=question.coding_config.mode,
+                language=question.coding_config.language,
+                starter_code=question.coding_config.starter_code,
+                placeholder=question.coding_config.placeholder,
+            )
+            if question.coding_config is not None
+            else None
+        ),
         skill_ids=question.skill_ids,
         rubric_ref=VersionedRefDTO(
             id=question.rubric_ref.id,
@@ -132,9 +150,11 @@ class InterviewController:
         *,
         interview_service: InterviewService,
         demo_mode_label: str | None = None,
+        evaluation_queue: EvaluationQueue | None = None,
     ) -> None:
         self._service = interview_service
         self._demo_mode_label = demo_mode_label
+        self._evaluation_queue = evaluation_queue
 
     @property
     def demo_mode_label(self) -> str | None:
@@ -153,6 +173,7 @@ class InterviewController:
                 role=request_dto.role,
                 level=request_dto.level,
                 language=request_dto.language,
+                evaluation_timing=request_dto.evaluation_timing,
             )
         except UnsupportedBlueprintError as error:
             raise ApiControllerError(
@@ -162,7 +183,7 @@ class InterviewController:
                     message="Cấu hình vai trò hoặc cấp độ chưa được hỗ trợ trong bản MVP.",
                     retryable=False,
                     field_errors={"role": str(error)},
-                    recovery_action="Chọn vai trò Backend Developer (Intern / Fresher, tiếng Việt) rồi thử lại.",
+                    recovery_action="Chọn vai trò Backend Developer (Intern / Fresher, tiếng Việt hoặc tiếng Anh) rồi thử lại.",
                 ),
             ) from error
         except InsufficientQuestionBankError as error:
@@ -187,6 +208,7 @@ class InterviewController:
         level: str,
         language: str,
         owner_token: str,
+        evaluation_timing: str = EvaluationTiming.AFTER_SESSION.value,
     ) -> SessionViewDTO:
         """Validate setup form values, then coordinate session creation."""
         try:
@@ -194,6 +216,7 @@ class InterviewController:
                 role=role,
                 level=level,
                 language=language,
+                evaluation_timing=evaluation_timing,
             )
         except ValidationError as error:
             field_errors = {
@@ -270,7 +293,41 @@ class InterviewController:
                     session_id=session_id,
                 ),
             ) from error
+        if self._evaluation_queue is not None:
+            try:
+                self._evaluation_queue.resume_session(session_id)
+            except Exception:
+                logger.exception("Could not resume evaluation jobs; saved answers remain intact.")
         return self._snapshot_to_dto(snapshot)
+
+    def require_complete(self, session_id: SessionId, *, owner_token: str | None) -> SessionViewDTO:
+        """Authorize access to results only after every session question has an answer."""
+        session = self.get_session(session_id, owner_token=owner_token)
+        if session.progress.answered_count < session.progress.total_questions:
+            raise ApiControllerError(
+                status.HTTP_409_CONFLICT,
+                ApiErrorResponse(
+                    error_code=ErrorCode.INVALID_STATE_TRANSITION,
+                    message="Hãy trả lời tất cả câu hỏi trước khi xem kết quả.",
+                    retryable=False, session_id=session_id,
+                    recovery_action="Tiếp tục trả lời câu hỏi hiện tại.",
+                ),
+            )
+        return session
+
+    def save_draft(self, session_id: SessionId, payload: SaveDraftRequest, *, owner_token: str | None) -> SaveDraftResponse:
+        owner_hash = hash_owner_token(owner_token) if owner_token else ""
+        try:
+            self._service.save_draft(
+                session_id=session_id,
+                owner_token_hash=owner_hash,
+                question_ref=VersionedRef(QuestionId(payload.question_id), payload.question_version),
+                text=payload.text,
+            )
+        except (SessionNotFoundError, SessionForbiddenError, SessionExpiredError,
+                InvalidSessionStateError) as error:
+            raise self._session_action_error(error, session_id) from error
+        return SaveDraftResponse(text=payload.text)
 
     def list_sessions_for_owner(
         self,
@@ -289,6 +346,119 @@ class InterviewController:
             )
             views.append(self._snapshot_to_dto(snap))
         return tuple(views)
+
+    def list_session_created_at_for_owner(
+        self,
+        *,
+        owner_token: str | None,
+    ) -> dict[SessionId, datetime]:
+        """Return creation timestamps for an owner's sessions for page presentation."""
+        if not owner_token or not owner_token.strip():
+            return {}
+        owner_hash = hash_owner_token(owner_token.strip())
+        sessions = self._service.list_owner_sessions(owner_token_hash=owner_hash)
+        return {sess.id: sess.created_at for sess in sessions}
+
+    def get_session_created_at(
+        self,
+        session_id: SessionId,
+        *,
+        owner_token: str | None,
+    ) -> datetime | None:
+        """Return creation timestamp for an owned session without changing API DTOs."""
+        if not owner_token or not owner_token.strip():
+            return None
+        owner_hash = hash_owner_token(owner_token.strip())
+        try:
+            snapshot = self._service.get_owned_session(
+                session_id=session_id,
+                owner_token_hash=owner_hash,
+            )
+        except (SessionNotFoundError, SessionForbiddenError, SessionExpiredError):
+            return None
+        return snapshot.session.created_at
+
+    def next_question(
+        self,
+        session_id: SessionId,
+        request_dto: NextQuestionRequest,
+        *,
+        owner_token: str | None,
+    ) -> SessionViewDTO:
+        """Advance once the current answer has been saved."""
+        owner_hash = hash_owner_token(owner_token) if owner_token else ""
+        try:
+            snapshot = self._service.advance_question(
+                session_id=session_id,
+                owner_token_hash=owner_hash,
+                from_question_index=request_dto.from_question_index,
+            )
+        except (SessionNotFoundError, SessionForbiddenError, SessionExpiredError,
+                InvalidSessionStateError) as error:
+            raise self._session_action_error(error, session_id) from error
+        return self._snapshot_to_dto(snapshot)
+
+    def end_session(
+        self,
+        session_id: SessionId,
+        *,
+        owner_token: str | None,
+        reason: str,
+    ) -> None:
+        """End an owned session early while preserving all saved answers."""
+        if reason != "student_requested":
+            raise ApiControllerError(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                ApiErrorResponse(
+                    error_code=ErrorCode.INVALID_INPUT,
+                    message="Lý do kết thúc phiên chưa được hỗ trợ.",
+                    session_id=session_id,
+                    field_errors={"reason": "Chỉ hỗ trợ student_requested."},
+                    recovery_action="Gửi reason=student_requested để kết thúc sớm.",
+                ),
+            )
+        owner_hash = hash_owner_token(owner_token) if owner_token else ""
+        try:
+            self._service.end_session(
+                session_id=session_id,
+                owner_token_hash=owner_hash,
+            )
+        except (SessionNotFoundError, SessionForbiddenError, SessionExpiredError,
+                InvalidSessionStateError) as error:
+            raise self._session_action_error(error, session_id) from error
+
+    @staticmethod
+    def _session_action_error(error: Exception, session_id: SessionId) -> ApiControllerError:
+        if isinstance(error, SessionNotFoundError):
+            code = ErrorCode.SESSION_NOT_FOUND
+            http_status = status.HTTP_404_NOT_FOUND
+            message = "Không tìm thấy phiên luyện tập yêu cầu."
+            recovery = "Mở phiên mới từ màn hình bắt đầu."
+        elif isinstance(error, SessionForbiddenError):
+            code = ErrorCode.SESSION_FORBIDDEN
+            http_status = status.HTTP_403_FORBIDDEN
+            message = "Phiên luyện tập này không thuộc trình duyệt hiện tại."
+            recovery = "Mở phiên của bạn hoặc bắt đầu phiên mới."
+        elif isinstance(error, SessionExpiredError):
+            code = ErrorCode.SESSION_EXPIRED
+            http_status = status.HTTP_410_GONE
+            message = "Phiên luyện tập đã hết hạn khả dụng."
+            recovery = "Bắt đầu phiên luyện tập mới."
+        else:
+            code = ErrorCode.INVALID_STATE_TRANSITION
+            http_status = status.HTTP_409_CONFLICT
+            message = str(error)
+            recovery = "Tải lại trạng thái phiên và gửi câu trả lời hiện tại."
+        return ApiControllerError(
+            http_status,
+            ApiErrorResponse(
+                error_code=code,
+                message=message,
+                retryable=False,
+                session_id=session_id,
+                recovery_action=recovery,
+            ),
+        )
 
     def submit_answer(
         self,
@@ -388,6 +558,11 @@ class InterviewController:
                 ),
             ) from error
 
+        if self._evaluation_queue is not None:
+            try:
+                self._evaluation_queue.enqueue(outcome.answer.ref)
+            except Exception:
+                logger.exception("Could not queue evaluation; the submitted answer remains saved.")
         return SubmitAnswerResponse(
             answer=_to_saved_answer_dto(outcome.answer),
             idempotent_replay=outcome.idempotent_replay,
@@ -417,6 +592,7 @@ class InterviewController:
             role=session.role,
             level=session.level,
             language=session.language,
+            evaluation_timing=session.evaluation_timing,
             demo_mode_label=self._demo_mode_label,
             progress=SessionProgressDTO(
                 current_index=session.current_index,
@@ -426,6 +602,7 @@ class InterviewController:
             ),
             current_question=question_dto,
             current_answer=answer_dto,
+            current_draft=snapshot.current_draft,
             latest_evaluation_id=latest_eval_id,
         )
 
@@ -525,6 +702,23 @@ def build_interview_router(controller: InterviewController) -> APIRouter:
         if result.idempotent_replay:
             response.status_code = status.HTTP_200_OK
         return result
+
+    @router.put("/{session_id}/draft", response_model=SaveDraftResponse)
+    def save_draft_endpoint(session_id: str, payload: SaveDraftRequest, request: Request) -> SaveDraftResponse:
+        return controller.save_draft(
+            SessionId(session_id), payload, owner_token=request.cookies.get(OWNER_COOKIE_NAME)
+        )
+
+    @router.post("/{session_id}/next", response_model=SessionViewDTO)
+    def next_question_endpoint(
+        session_id: str,
+        payload: NextQuestionRequest,
+        request: Request,
+    ) -> SessionViewDTO:
+        return controller.next_question(
+            SessionId(session_id), payload,
+            owner_token=request.cookies.get(OWNER_COOKIE_NAME),
+        )
 
     return router
 

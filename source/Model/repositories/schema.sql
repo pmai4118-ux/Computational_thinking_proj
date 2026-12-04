@@ -51,6 +51,8 @@ CREATE TABLE IF NOT EXISTS questions (
     code TEXT,
     code_language TEXT,
     constraints_json TEXT NOT NULL,
+    coding_config_json TEXT,
+    replay_grounding_json TEXT,
     PRIMARY KEY (id, version),
     FOREIGN KEY (rubric_id, rubric_version) REFERENCES rubrics (id, version),
     FOREIGN KEY (source_id) REFERENCES sources (id)
@@ -85,7 +87,8 @@ CREATE TABLE IF NOT EXISTS sessions (
     current_index INTEGER NOT NULL CHECK (current_index >= 0),
     answer_refs_json TEXT NOT NULL,
     created_at TEXT,
-    updated_at TEXT
+    updated_at TEXT,
+    evaluation_timing TEXT NOT NULL DEFAULT 'per_question'
 );
 
 CREATE INDEX IF NOT EXISTS idx_sessions_owner ON sessions (owner_token_hash);
@@ -109,6 +112,17 @@ CREATE TABLE IF NOT EXISTS answers (
 );
 
 CREATE INDEX IF NOT EXISTS idx_answers_session ON answers (session_id);
+
+CREATE TABLE IF NOT EXISTS answer_drafts (
+    session_id TEXT NOT NULL,
+    question_id TEXT NOT NULL,
+    question_version INTEGER NOT NULL CHECK (question_version >= 1),
+    text TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (session_id, question_id, question_version),
+    FOREIGN KEY (session_id) REFERENCES sessions (id),
+    FOREIGN KEY (question_id, question_version) REFERENCES questions (id, version)
+);
 
 CREATE TABLE IF NOT EXISTS evaluations (
     id TEXT NOT NULL,
@@ -149,3 +163,90 @@ CREATE TABLE IF NOT EXISTS evaluation_criterion_checks (
     PRIMARY KEY (evaluation_id, evaluation_version, criterion_id),
     FOREIGN KEY (evaluation_id, evaluation_version) REFERENCES evaluations (id, version) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS competency_profiles (
+    owner_token_hash TEXT NOT NULL,
+    skill_id TEXT NOT NULL,
+    criterion_type TEXT NOT NULL,
+    observed_count INTEGER NOT NULL CHECK (observed_count >= 1),
+    met_count INTEGER NOT NULL CHECK (met_count >= 0),
+    unmet_count INTEGER NOT NULL CHECK (unmet_count >= 0),
+    unresolved_count INTEGER NOT NULL CHECK (unresolved_count >= 0),
+    latest_status TEXT NOT NULL,
+    latest_evaluated_at TEXT NOT NULL,
+    latest_session_id TEXT NOT NULL,
+    latest_answer_id TEXT NOT NULL,
+    latest_answer_revision INTEGER NOT NULL CHECK (latest_answer_revision >= 1),
+    latest_evaluation_id TEXT NOT NULL,
+    latest_evaluation_version INTEGER NOT NULL CHECK (latest_evaluation_version >= 1),
+    latest_criterion_id TEXT NOT NULL,
+    recent_scored_json TEXT NOT NULL,
+    PRIMARY KEY (owner_token_hash, skill_id, criterion_type),
+    FOREIGN KEY (skill_id) REFERENCES skills (id),
+    FOREIGN KEY (latest_session_id) REFERENCES sessions (id)
+);
+
+CREATE TABLE IF NOT EXISTS job_analyses (
+    id TEXT PRIMARY KEY,
+    owner_token_hash TEXT NOT NULL,
+    title TEXT,
+    company TEXT,
+    raw_text TEXT NOT NULL,
+    source_url TEXT,
+    published_at TEXT,
+    collected_at TEXT NOT NULL,
+    normalization_version TEXT NOT NULL,
+    matched_skills_json TEXT NOT NULL,
+    unmatched_terms_json TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_job_analyses_owner ON job_analyses (owner_token_hash);
+
+CREATE TABLE IF NOT EXISTS follow_up_probes (
+    id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL,
+    owner_token_hash TEXT NOT NULL,
+    answer_id TEXT NOT NULL,
+    answer_revision INTEGER NOT NULL CHECK (answer_revision >= 1),
+    question_id TEXT NOT NULL,
+    question_version INTEGER NOT NULL CHECK (question_version >= 1),
+    rubric_id TEXT NOT NULL,
+    rubric_version INTEGER NOT NULL CHECK (rubric_version >= 1),
+    criterion_id TEXT NOT NULL,
+    criterion_label TEXT NOT NULL,
+    trigger_kind TEXT NOT NULL,
+    probe_prompt TEXT NOT NULL,
+    choice_reason TEXT NOT NULL,
+    status TEXT NOT NULL,
+    response_text TEXT,
+    outcome_status TEXT,
+    outcome_score INTEGER,
+    outcome_max_score INTEGER,
+    outcome_explanation TEXT,
+    outcome_quote TEXT,
+    created_at TEXT NOT NULL,
+    answered_at TEXT,
+    FOREIGN KEY (session_id) REFERENCES sessions (id),
+    FOREIGN KEY (answer_id, answer_revision) REFERENCES answers (id, revision)
+);
+
+CREATE INDEX IF NOT EXISTS idx_follow_up_probes_session ON follow_up_probes (session_id);
+CREATE INDEX IF NOT EXISTS idx_follow_up_probes_answer ON follow_up_probes (answer_id, answer_revision);
+
+CREATE TABLE IF NOT EXISTS decision_replay_runs (
+    id TEXT PRIMARY KEY,
+    scenario_id TEXT NOT NULL,
+    scenario_version INTEGER NOT NULL CHECK (scenario_version >= 1),
+    owner_token_hash TEXT NOT NULL,
+    current_checkpoint_id TEXT,
+    completed INTEGER NOT NULL CHECK (completed IN (0, 1)),
+    steps_json TEXT NOT NULL,
+    tree_json TEXT,
+    linked_session_id TEXT,
+    linked_answer_id TEXT,
+    linked_answer_revision INTEGER,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_decision_replay_runs_owner ON decision_replay_runs (owner_token_hash);

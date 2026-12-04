@@ -1,5 +1,10 @@
 # P06 — Quy chuẩn UI, Wireframe và Design Tokens (trên nền P02)
 
+> Cập nhật 29/11/2026 theo yêu cầu người dùng: dùng sage/kem/teal, bỏ tím trang
+> trí và nền trắng chói. Cấu hình nhãn, khung trang, dialog và kết quả rà UX/UI
+> nằm tại [UI_UX_UNIFICATION.md](UI_UX_UNIFICATION.md). Các wireframe nghiệp vụ
+> dưới đây vẫn là tài liệu tham chiếu; token CSS hiện hành là nguồn chuẩn.
+
 | Thuộc tính | Nội dung |
 | --- | --- |
 | Mã công việc | P06 — Chốt wireframe và bộ quy chuẩn UI |
@@ -11,10 +16,12 @@
 
 ## 1. Định hướng thẩm mỹ và nguyên tắc hiển thị
 
-- **Nhận diện:** Giữ định hướng **interviewUS — Purple Glass UI/UX** ([Figma reference](https://www.figma.com/design/IAFdJtqvSdDrfFHbtxZHxs?node-id=5-403)), sử dụng nền sáng hơi tím (`#F5F3FA`) và bề mặt kính mờ (`backdrop-filter`) có chọn lọc cho thanh trạng thái/điều hướng.
+- **Hướng hiện hành (30/11/2026):** Nền trung tính `#F4F6F5`, thẻ `#FFFFFF`, xanh teal `#0B4E4A`. Dùng token chung và nhãn đầu trang từ `partials/page_meta.html` khi cần; tránh nhắc lại tiêu đề. Logo SVG hội thoại dùng chung ở header, auth, footer và favicon. Chi tiết audit và motion: [UNSLOP_UX.md](UNSLOP_UX.md).
+- **Bề mặt rõ ràng:** Điều hướng, đề bài, câu trả lời và tiêu chí dùng nền đặc, đường viền dịu; không phủ kính mờ, bóng màu hoặc gradient lên nội dung.
+- **Áp dụng theo luồng:** U03 nhấn vào đề bài và vùng nhập; U04 làm nổi bật điểm tổng cùng căn cứ theo từng tiêu chí; U05 trình bày độ phủ và kết quả như báo cáo đầu vào; U06 trình bày điểm thiếu đã xác nhận và bài luyện như lộ trình. Không thêm điểm tổng hợp hay đề xuất nếu API chưa trả dữ liệu đó.
 - **Ưu tiên độ đọc cho văn bản kỹ thuật tiếng Việt:**
-  - Khung đề bài, đoạn mã nguồn, ô nhập câu trả lời (`textarea`), đoạn trích dẫn bằng chứng (`evidence quote`) và bảng tiêu chí bắt buộc đặt trên nền đặc `#FFFFFF` để đảm bảo độ tương phản cao nhất.
-  - Phông chữ ưu tiên `"Be Vietnam Pro"` kèm chuỗi fallback hệ thống hỗ trợ đầy đủ dấu tiếng Việt chồng tầng (`--line-height-relaxed: 1.65`, chiều dài dòng tối đa `72ch`).
+  - Khung đề bài, ô trả lời, đoạn trích căn cứ và rubric dùng bề mặt đặc từ `--color-surface` / `--color-surface-elevated`; không ép trắng thuần. Kiểm tra tương phản trên nền thực tế.
+  - Dùng `"Google Sans"` hiện có kèm fallback hệ thống hỗ trợ tiếng Việt (`--line-height-relaxed: 1.6`, chiều dài đọc tối đa `72ch`).
 - **Minh bạch trạng thái:**
   - Không dùng màu sắc đơn lẻ để báo trạng thái tiêu chí; mọi trạng thái (`Đạt`, `Chưa đạt`, `Chưa đủ bằng chứng`, `Lỗi đánh giá`) phải đi kèm nhãn văn bản tiếng Việt tường minh.
   - Khi chạy với `EVALUATION_PROVIDER=fixture`, thanh trạng thái hiển thị huy hiệu **`Dữ liệu minh họa`** để không nhầm với kết quả chấm từ AI thật.
@@ -88,7 +95,7 @@
 ### 2.3. Tương tác chọn tiêu chí để xem đúng căn cứ (`Evidence Navigation`)
 - Mỗi thẻ tiêu chí trong `S04` là một nút/khối có thể focus bằng bàn phím (`Tab` / `Enter` / `Space`).
 - Khi người học chọn một tiêu chí:
-  1. Nếu tiêu chí có `quote` kèm `start_offset` và `end_offset`: vùng văn bản bài trả lời gốc làm nổi bật đúng đoạn `answer_text[start_offset:end_offset]` bằng lớp `--color-evidence-highlight-active-bg` (`#DDD6FE`) và viền trái `--color-evidence-highlight-border` (`#7C3AED`), đồng thời cuộn đoạn đó vào vùng nhìn thấy.
+  1. Nếu tiêu chí có `quote` kèm `start_offset` và `end_offset`: làm nổi bật đúng đoạn `answer_text[start_offset:end_offset]` bằng `--color-evidence-highlight-active-bg` (`#A7F3D0`) và `--color-evidence-highlight-border` (`#059669`), đồng thời cuộn đoạn đó vào vùng nhìn thấy.
   2. Nếu tiêu chí chỉ có `observation` (ví dụ: ghi nhận phần nội dung bị bỏ qua hoặc viện dẫn tệp đính kèm vắng mặt): hiển thị hộp thông báo `"Quan sát trên toàn bài trả lời"` ngay dưới tiêu chí và giải thích lý do (`unresolved_reason` nếu `insufficient_evidence`), không tô sáng giả một đoạn văn bản không liên quan.
 
 ---
@@ -97,18 +104,19 @@
 
 | Nhóm | Biến CSS | Giá trị | Mục đích sử dụng |
 | --- | --- | --- | --- |
-| **Bề mặt** | `--color-canvas` | `#F5F3FA` | Nền trang chính |
-| | `--color-surface` | `#FFFFFF` | Nền thẻ đề bài, ô trả lời, bảng tiêu chí |
-| | `--color-subtle` | `#EDE9FE` | Nền phụ, chip kỹ năng, vùng tóm tắt |
-| **Thương hiệu** | `--color-primary` / `--color-primary-hover` | `#7C3AED` / `#6D28D9` | Nút hành động chính và viền tiêu chí đang chọn |
-| | `--color-accent-teal` | `#0D9488` | Nhấn phụ cho thông tin tiến độ/nguồn mở |
-| **Văn bản** | `--color-text` | `#211A32` | Văn bản chính (tỷ lệ tương phản `> 13:1` trên nền trắng) |
-| | `--color-text-secondary` | `#584F6B` | Nhãn phụ, metadata nguồn (tỷ lệ tương phản `> 6.5:1`) |
-| **Trạng thái tiêu chí** | `--color-status-met-*` | `#ECFDF5` / `#059669` / `#065F46` | Tiêu chí `met` (`Đạt`) |
-| | `--color-status-unmet-*` | `#FEF2F2` / `#DC2626` / `#991B1B` | Tiêu chí `unmet` (`Chưa đạt`) |
+| **Bề mặt** | `--color-canvas` | `#F4F6F5` | Nền trung tính dùng chung |
+| | `--color-surface` | `#FFFFFF` | Nền thẻ đề bài, ô trả lời, rubric |
+| | `--color-subtle` | `#DEEBE2` | Nền chip và vùng nhấn phụ |
+| | `--color-border` / `--color-border-strong` | `#CAD6C6` / `#B3C3AE` | Viền nhẹ, giữ phân cấp |
+| **Thương hiệu** | `--brand-main-rgb` → `--color-primary` | `11 78 74` (`#0B4E4A`) | Một cấu hình xanh chính; dùng qua alias |
+| | `--color-primary-hover` | `#0A6E64` | Trạng thái hover |
+| **Văn bản** | `--color-text` | `#162626` | Văn bản chính |
+| | `--color-text-secondary` | `#3F4E4D` | Nhãn phụ và metadata |
+| **Trạng thái tiêu chí** | `--color-status-met-*` | `#ECFDF5` / `#047857` | Đạt, đi kèm nhãn chữ |
+| | `--color-status-unmet-*` | `#FEF2F2` / `#DC2626` / `#B91C1C` | Chưa đạt |
 | | `--color-status-unresolved-*` | `#FFFBEB` / `#D97706` / `#92400E` | Tiêu chí `insufficient_evidence` (`Chưa đủ bằng chứng`) |
-| | `--color-status-error-*` | `#FFF1F2` / `#E11D48` / `#881337` | Lỗi lưu bài hoặc lỗi AI provider (`failed`) |
-| **Đánh dấu căn cứ** | `--color-evidence-highlight-active-bg` | `#DDD6FE` | Đánh dấu đoạn trích nguyên văn đang được chọn |
+| | `--color-status-error-*` | `#FFF1F2` / `#E11D48` / `#9F1239` | Lỗi lưu bài hoặc provider |
+| **Đánh dấu căn cứ** | `--color-evidence-highlight-active-bg` | `#A7F3D0` | Đoạn trích nguyên văn đang chọn |
 
 ---
 
@@ -136,3 +144,9 @@ Mọi màn hình (`U01–U08`) dùng thống nhất một tên cho cùng một h
 2. **Focus rõ ràng:** Mọi phần tử tương tác hiển thị viền `--focus-ring: 2px solid #6D28D9` với `outline-offset: 2px` qua `:focus-visible`.
 3. **Thông báo trạng thái động:** Vùng thông báo lưu bài, đang đánh giá và báo lỗi gắn `role="status"` hoặc `role="alert"` (`aria-live="polite"` / `"assertive"`), chuyển focus về thông báo lỗi hoặc trường cần sửa sau khi request thất bại.
 4. **Tôn trọng giảm chuyển động:** Tự động tắt hiệu ứng chuyển cảnh và cuộn mượt khi hệ điều hành bật `prefers-reduced-motion: reduce`.
+
+## 6. Bổ sung hướng thiết kế cho U05–U06
+
+- **U05 — Tổng kết phiên:** thứ tự nội dung là trạng thái/độ phủ, kết quả từng câu, rồi điểm thiếu đã xác nhận và liên kết hành động tiếp theo. Dùng các thẻ một cột thay cho bảng rộng để câu hỏi dài vẫn đọc được ở màn hình hẹp. Không tạo điểm năng lực chung; `total_score: null` phải giữ nguyên ý nghĩa chưa đủ căn cứ.
+- **U06 — Bài tập:** đặt lý do khớp điểm thiếu lên trước, sau đó mới tới nội dung bài, tiên quyết, thời lượng ước tính và nguồn. Dùng cùng nền trắng, nhãn trạng thái có chữ và màu từ design token; trên màn hình hẹp xếp theo một cột.
+- **Phạm vi sprint:** bảng việc U06 yêu cầu có trang bài tập, dù luồng demo P02 trước đây hoãn CTA S06. Giao diện chỉ cho bắt đầu biến thể khi API xác nhận khả dụng và cung cấp thao tác bắt đầu gắn đúng kỹ năng. Hợp đồng P04 hiện mới có cờ `eligible_alternate_question_available`, chưa có endpoint bắt đầu lượt luyện; trong thời gian chờ I06, nút được giữ vô hiệu và nêu rõ lý do. Không dùng endpoint chuyển câu thường để giả làm biến thể theo kỹ năng.

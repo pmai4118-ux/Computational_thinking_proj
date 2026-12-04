@@ -287,3 +287,43 @@ representations, session ownership, retry/idempotency and transitions. F02 must
 implement the remaining Session/Answer/Exercise classes and invariant checks.
 P05 must supply a reviewed question, rubric and source set.
 E09: evaluate_saved_answer consumes an AnswerRevisionRef and returns its committed EvaluationResult plus feedback derived with the saved rubric version. save_evaluation(..., reuse_completed=True) returns the existing completed result for that revision or atomically stores the new result with its checks.
+
+## Additive contract — Java self-study catalog (27/11/2026)
+
+`data/learning/java_backend_v1.json` uses `schema_version=java-roadmap/1.0` and
+is separate from the approved interview seed. See `source/Model/learning_path.py`
+for the validated fields and `JAVA_BACKEND_IMPLEMENTATION.md` for the API.
+Each lesson has stable ID, prerequisite IDs, skill IDs, at least three reading
+units and two sourced local practices. Access/edition/publication date/check
+date are distinct. `curated_single_researcher` does not mean independently
+approved grading content. Completion is self-reported and never overwrites
+Answer, EvaluationResult or competency-profile evidence.
+
+
+## Compatibility change — 27/11/2026
+
+Alternate-question practice has been removed at the user's request. The legacy
+availability flags in recommendation/report DTOs remain for compatibility and
+are always false. The former creation endpoint returns 410 FEATURE_RETIRED
+after ownership validation. No data migration or deletion of historic sessions,
+answers, evaluations, or learning-catalog practices is performed.
+
+## Dashboard accuracy and weekly attendance — 29/11/2026
+
+`GET /api/dashboard` keeps `kpis.rubric_average_percent` for compatibility;
+the UI labels it “Độ chính xác trung bình” and displays a percentage. Compute
+`mean(total_score / maximum_score) * 100` across completed, decidable latest
+answer revisions, rounded once to one decimal place. Every answer contributes
+equally even when rubric maxima differ (for example, 6 and 8). A real zero is
+included; pending, failed and insufficient-evidence results are excluded. No
+decidable results means null, displayed as “— %”, never a synthetic zero.
+
+The weekly attendance strip uses the last seven `heatmap.days` (Monday through
+Sunday in Vietnam time). A non-future day is active when `count > 0`, meaning
+the owner opened a session or submitted an answer. Opening the website alone
+does not count. The 52-week/90-day display toggle does not change this week.
+
+The workspace hides hint controls and displays a lock for multi-question
+`after_session` mock interviews. `per_question` guided sessions and single-question
+practice keep hints available. This is a presentation rule for the session mode;
+the public question-bank hint endpoints remain available for self-study.

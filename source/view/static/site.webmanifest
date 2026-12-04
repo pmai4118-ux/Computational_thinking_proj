@@ -1,0 +1,13 @@
+{
+  "name": "interviewUS — Luyện phỏng vấn kỹ thuật",
+  "short_name": "interviewUS",
+  "lang": "vi",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F4F6F5",
+  "theme_color": "#0B4E4A",
+  "icons": [
+    {"src": "/static/img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/static/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+  ]
+}

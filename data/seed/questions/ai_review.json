@@ -20,6 +20,12 @@
       "Hợp đồng của tầng gọi đã cam kết `sorted_collection` được sắp không giảm một lần khi nạp dữ liệu; hàm này được gọi lặp lại trên đường nóng (hot path) cần `O(log n)` mỗi lượt.",
       "Đoạn mã trên được trích nguyên bản từ hàm `binary_search` của dự án nguồn mở TheAlgorithms/Python (không phải đoạn mã giả định tự gán là do AI sinh); bối cảnh review kiểm tra khả năng đối chiếu mã gợi ý với ràng buộc hệ thống."
     ],
+    "coding_config": {
+      "mode": "required",
+      "language": "python",
+      "starter_code": "def binary_search(sorted_collection: list[int], item: int) -> int:\n    # Sửa hàm giữ đúng O(log n) và trả về vị trí biên trái hoặc -1\n    pass\n",
+      "placeholder": "Viết đoạn mã Python đã sửa cho binary_search và ca kiểm thử..."
+    },
     "adaptation": {
       "kind": "adapted_open_source_code_for_review",
       "summary": "Sử dụng nguyên bản hàm `binary_search` có bước kiểm tra `pairwise` từ TheAlgorithms/Python (`searches/binary_search.py` @ 30507bbe41397065728167fb09aa820f9fce8dc7, giấy phép MIT) và đặt vào bài toán review theo hợp đồng hot-path `O(log n)` trên dữ liệu đã sắp sẵn; ghi rõ nguồn gốc mã thực tế thay vì tuyên bố do AI sinh.",
@@ -103,7 +109,11 @@
         }
       ],
       "scoring": {
-        "allowed_scores": [0, 1, 2],
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
         "maximum_score": 6,
         "total_policy": "sum_only_when_every_criterion_is_decidable",
         "insufficient_evidence": {
@@ -153,6 +163,12 @@
       "Bảng `user_data(user_name TEXT PRIMARY KEY, account_balance INTEGER NOT NULL)` đã tồn tại trong kết nối SQLite `conn`.",
       "Ghi chú minh bạch nguồn gốc: mẫu truy vấn chuẩn an toàn lấy từ OWASP Query Parameterization Cheat Sheet (CC-BY-SA-4.0); hai lỗi nối chuỗi f-string và truy cập `fetchone()[0]` không kiểm tra `None` trong đoạn mã đề bài là do nhóm biên soạn chủ động cài vào để phục vụ bài tập review, không phải lỗi của tài liệu OWASP và không tuyên bố là kết quả thật từ một mô hình AI."
     ],
+    "coding_config": {
+      "mode": "required",
+      "language": "python",
+      "starter_code": "import sqlite3\n\ndef get_account_balance(conn: sqlite3.Connection, username: str) -> int | None:\n    # Tham số hóa câu lệnh SQL và xử lý trường hợp không có dòng\n    pass\n",
+      "placeholder": "Viết bản sửa hàm get_account_balance an toàn và kiểm thử SQLite..."
+    },
     "adaptation": {
       "kind": "seeded_defect_review_from_open_source_guideline",
       "summary": "Dựa trên truy vấn mẫu `SELECT account_balance FROM user_data WHERE user_name = ?` của OWASP Query Parameterization Cheat Sheet (`cheatsheets/Query_Parameterization_Cheat_Sheet.md` @ 7af0ef1b745f1a38ce905c00c5a592d5b3a515a9, giấy phép CC-BY-SA-4.0); chuyển sang Python `sqlite3` và chủ động cài hai lỗi (nội suy f-string gây SQL Injection và `cursor.fetchone()[0]` gây `TypeError` khi không có bản ghi) để kiểm tra kỹ năng review độc lập.",
@@ -236,7 +252,11 @@
         }
       ],
       "scoring": {
-        "allowed_scores": [0, 1, 2],
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
         "maximum_score": 6,
         "total_policy": "sum_only_when_every_criterion_is_decidable",
         "insufficient_evidence": {
@@ -263,6 +283,2810 @@
         "review_cases_checked": true
       },
       "notes": "Nguồn OWASP Query Parameterization Cheat Sheet (CC-BY-SA-4.0) @ 7af0ef1b745f1a38ce905c00c5a592d5b3a515a9; đã ghi chú rõ hai lỗi trong đề là do nhóm chủ động cài để luyện review."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "review.bt.asyncio_gather_timeout_leak.vi.v1",
+    "version": 1,
+    "category": "ai_code_review",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.fastapi.readme",
+    "prompt": "Bạn đang review đoạn mã Python bất đồng bộ do AI gợi ý bên dưới. Hãy chỉ ra lỗi rò rỉ tài nguyên / coroutine khi xảy ra `TimeoutError` (vì sao `task` vẫn tiếp tục chạy ngầm và có thể gây lỗi `Task exception was never retrieved`), đề xuất bản sửa an toàn dùng `asyncio.timeout` hoặc hủy task có `finally` (Python 3.11), và nêu test độc lập.",
+    "code": "import asyncio\n\nasync def fetch_with_timeout(coro):\n    task = asyncio.create_task(coro)\n    try:\n        return await asyncio.wait_for(asyncio.shield(task), timeout=1.0)\n    except asyncio.TimeoutError:\n        return None",
+    "code_language": "python",
+    "constraints": [
+      "Chạy trên Python 3.11.",
+      "Khi timeout, tác vụ nền phải được hủy sạch sẽ, không chạy ngầm vô chủ."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "import asyncio\n\nasync def fetch_with_timeout(coro):\n    task = asyncio.create_task(coro)\n    try:\n        return await asyncio.wait_for(asyncio.shield(task), timeout=1.0)\n    except asyncio.TimeoutError:\n        return None\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Uber / FastAPI] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.fastapi.readme theo phong cách phỏng vấn Python Backend (asyncio_gather_timeout_leak).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.review.bt.asyncio_gather_timeout_leak.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "review.bt.asyncio_gather_timeout_leak.vi.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Phát hiện lỗi rò rỉ task ngầm do `asyncio.shield` không hủy task",
+          "expected_evidence": [
+            "`asyncio.shield(task)` bảo vệ `task` khỏi bị cancel khi `wait_for` timeout, nhưng khối `except TimeoutError` lại trả về `None` mà không `task.cancel()` hay `await` dọn dẹp -> rò rỉ coroutine/kết nối."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phát hiện lỗi rò rỉ task ngầm do `asyncio.shield` không hủy task' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phát hiện lỗi rò rỉ task ngầm do `asyncio.shield` không hủy task' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phát hiện lỗi rò rỉ task ngầm do `asyncio.shield` không hủy task', đáp ứng rõ: `asyncio.shield(task)` bảo vệ `task` khỏi bị cancel khi `wait_for` timeout, nhưng khối `except TimeoutError` lại trả về `None` mà không `task.cancel()` hay `await` dọn dẹp -> rò rỉ coroutine/kết nối."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "review.bt.asyncio_gather_timeout_leak.vi.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Sửa bằng `asyncio.timeout(1.0)` hoặc `cancel()` + `await`",
+          "expected_evidence": [
+            "Bỏ `shield` để `asyncio.timeout(1.0)` (hoặc `asyncio.wait_for(coro, timeout=1.0)`) tự động cancel coroutine khi quá hạn, hoặc gọi `task.cancel(); await asyncio.gather(task, return_exceptions=True)`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Sửa bằng `asyncio.timeout(1.0)` hoặc `cancel()` + `await`' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Sửa bằng `asyncio.timeout(1.0)` hoặc `cancel()` + `await`' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Sửa bằng `asyncio.timeout(1.0)` hoặc `cancel()` + `await`', đáp ứng rõ: Bỏ `shield` để `asyncio.timeout(1.0)` (hoặc `asyncio.wait_for(coro, timeout=1.0)`) tự động cancel coroutine khi quá hạn, hoặc gọi `task.cancel(); await asyncio.gather(task, return_exceptions=True)`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "review.bt.asyncio_gather_timeout_leak.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Thiết kế kiểm thử độc lập xác nhận task bị hủy",
+          "expected_evidence": [
+            "Tạo coroutine ghi nhận cờ `cancelled = False` trong `except asyncio.CancelledError: cancelled = True`; chạy `fetch_with_timeout` với thời gian > 1s và assert kết quả `None` kèm `cancelled is True`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Thiết kế kiểm thử độc lập xác nhận task bị hủy' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Thiết kế kiểm thử độc lập xác nhận task bị hủy' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Thiết kế kiểm thử độc lập xác nhận task bị hủy', đáp ứng rõ: Tạo coroutine ghi nhận cờ `cancelled = False` trong `except asyncio.CancelledError: cancelled = True`; chạy `fetch_with_timeout` với thời gian > 1s và assert kết quả `None` kèm `cancelled is True`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Uber / FastAPI; provenance source.fastapi.readme."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "review.bt.asyncio_gather_timeout_leak.en.v1",
+    "version": 1,
+    "category": "ai_code_review",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.fastapi.readme",
+    "prompt": "Review the AI-suggested Python `asyncio` snippet below. Identify the resource/coroutine leak on `TimeoutError` (why `task` keeps running detached and risks `Task exception was never retrieved`), propose a safe Python 3.11 fix (`asyncio.timeout` or explicit cancellation), and design an independent test.",
+    "code": "import asyncio\n\nasync def fetch_with_timeout(coro):\n    task = asyncio.create_task(coro)\n    try:\n        return await asyncio.wait_for(asyncio.shield(task), timeout=1.0)\n    except asyncio.TimeoutError:\n        return None",
+    "code_language": "python",
+    "constraints": [
+      "Assume Python 3.11.",
+      "Timed-out background tasks must be cleanly cancelled rather than leaked."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "import asyncio\n\nasync def fetch_with_timeout(coro):\n    task = asyncio.create_task(coro)\n    try:\n        return await asyncio.wait_for(asyncio.shield(task), timeout=1.0)\n    except asyncio.TimeoutError:\n        return None\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Uber / FastAPI] Bilingual English edition adapted from source.fastapi.readme in Big Tech Python Backend interview style (asyncio_gather_timeout_leak).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.review.bt.asyncio_gather_timeout_leak.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "review.bt.asyncio_gather_timeout_leak.en.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Identify leaked background task caused by uncancelled `shield`",
+          "expected_evidence": [
+            "`asyncio.shield(task)` prevents `wait_for` from cancelling `task` on timeout, and the `except` block returns `None` without cancelling or awaiting cleanup, leaking the task."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Identify leaked background task caused by uncancelled `shield`' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Identify leaked background task caused by uncancelled `shield`' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Identify leaked background task caused by uncancelled `shield`', covering: `asyncio.shield(task)` prevents `wait_for` from cancelling `task` on timeout, and the `except` block returns `None` without cancelling or awaiting cleanup, leaking the task."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "review.bt.asyncio_gather_timeout_leak.en.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Fix with `asyncio.timeout(1.0)` or explicit cancel-and-await",
+          "expected_evidence": [
+            "Remove `shield` and use `async with asyncio.timeout(1.0):` (or `wait_for(coro, 1.0)`), or explicitly call `task.cancel()` and `await` it in `finally`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Fix with `asyncio.timeout(1.0)` or explicit cancel-and-await' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Fix with `asyncio.timeout(1.0)` or explicit cancel-and-await' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Fix with `asyncio.timeout(1.0)` or explicit cancel-and-await', covering: Remove `shield` and use `async with asyncio.timeout(1.0):` (or `wait_for(coro, 1.0)`), or explicitly call `task.cancel()` and `await` it in `finally`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "review.bt.asyncio_gather_timeout_leak.en.c3",
+          "criterion_type": "test_design",
+          "label": "Test that timed-out coroutine receives `CancelledError`",
+          "expected_evidence": [
+            "Run a slow coroutine that records `cancelled = True` on `asyncio.CancelledError` and assert both `None` return and `cancelled is True`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Test that timed-out coroutine receives `CancelledError`' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Test that timed-out coroutine receives `CancelledError`' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Test that timed-out coroutine receives `CancelledError`', covering: Run a slow coroutine that records `cancelled = True` on `asyncio.CancelledError` and assert both `None` return and `cancelled is True`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Uber / FastAPI; provenance source.fastapi.readme."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "review.bt.mutable_class_attribute_bug.vi.v1",
+    "version": 1,
+    "category": "ai_code_review",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "foundational",
+    "skill_ids": [
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.cpython.faq.mutable_defaults",
+    "prompt": "Review đoạn mã class `UserSession` do AI sinh ra bên dưới. Chỉ ra lỗi bảo mật/dữ liệu nghiêm trọng khi hai người dùng `u1 = UserSession('alice')` và `u2 = UserSession('bob')` cùng gọi `grant(...)`, đề xuất sửa đúng (dùng `__init__` hoặc `dataclasses.field(default_factory=list)`), và nêu kiểm thử độc lập.",
+    "code": "class UserSession:\n    permissions: list[str] = []\n\n    def __init__(self, username: str):\n        self.username = username\n\n    def grant(self, perm: str):\n        self.permissions.append(perm)",
+    "code_language": "python",
+    "constraints": [
+      "Mỗi `UserSession` phải có danh sách quyền độc lập.",
+      "Chạy trên Python 3.11."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "class UserSession:\n    permissions: list[str] = []\n\n    def __init__(self, username: str):\n        self.username = username\n\n    def grant(self, perm: str):\n        self.permissions.append(perm)\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Meta / Grab] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.cpython.faq.mutable_defaults theo phong cách phỏng vấn Python Backend (mutable_class_attribute_bug).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.review.bt.mutable_class_attribute_bug.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "review.bt.mutable_class_attribute_bug.vi.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Phát hiện thuộc tính class mutable bị dùng chung giữa mọi instance",
+          "expected_evidence": [
+            "`permissions = []` là class attribute gắn trên lớp `UserSession`, không phải instance attribute; `self.permissions.append(perm)` sửa trực tiếp list dùng chung khiến mọi user chia sẻ quyền của nhau."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phát hiện thuộc tính class mutable bị dùng chung giữa mọi instance' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phát hiện thuộc tính class mutable bị dùng chung giữa mọi instance' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phát hiện thuộc tính class mutable bị dùng chung giữa mọi instance', đáp ứng rõ: `permissions = []` là class attribute gắn trên lớp `UserSession`, không phải instance attribute; `self.permissions.append(perm)` sửa trực tiếp list dùng chung khiến mọi user chia sẻ quyền của nhau."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "review.bt.mutable_class_attribute_bug.vi.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Chuyển vào `__init__` hoặc `field(default_factory=list)`",
+          "expected_evidence": [
+            "Khởi tạo `self.permissions: list[str] = []` bên trong `__init__` (hoặc dùng `@dataclass` với `field(default_factory=list)`)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Chuyển vào `__init__` hoặc `field(default_factory=list)`' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Chuyển vào `__init__` hoặc `field(default_factory=list)`' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Chuyển vào `__init__` hoặc `field(default_factory=list)`', đáp ứng rõ: Khởi tạo `self.permissions: list[str] = []` bên trong `__init__` (hoặc dùng `@dataclass` với `field(default_factory=list)`)."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "review.bt.mutable_class_attribute_bug.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử hai instance độc lập quyền",
+          "expected_evidence": [
+            "Tạo `u1` và `u2`, gọi `u1.grant('admin')`, assert `'admin' in u1.permissions`, `'admin' not in u2.permissions` và `u1.permissions is not u2.permissions`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử hai instance độc lập quyền' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử hai instance độc lập quyền' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử hai instance độc lập quyền', đáp ứng rõ: Tạo `u1` và `u2`, gọi `u1.grant('admin')`, assert `'admin' in u1.permissions`, `'admin' not in u2.permissions` và `u1.permissions is not u2.permissions`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Meta / Grab; provenance source.cpython.faq.mutable_defaults."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "review.bt.mutable_class_attribute_bug.en.v1",
+    "version": 1,
+    "category": "ai_code_review",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "foundational",
+    "skill_ids": [
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.cpython.faq.mutable_defaults",
+    "prompt": "Review the AI-generated `UserSession` class below. Identify the serious data/security leak when two users `u1 = UserSession('alice')` and `u2 = UserSession('bob')` call `grant(...)`, propose the proper fix (`__init__` or `field(default_factory=list)`), and write an independent test.",
+    "code": "class UserSession:\n    permissions: list[str] = []\n\n    def __init__(self, username: str):\n        self.username = username\n\n    def grant(self, perm: str):\n        self.permissions.append(perm)",
+    "code_language": "python",
+    "constraints": [
+      "Each `UserSession` instance must own an independent permissions list.",
+      "Assume Python 3.11."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "class UserSession:\n    permissions: list[str] = []\n\n    def __init__(self, username: str):\n        self.username = username\n\n    def grant(self, perm: str):\n        self.permissions.append(perm)\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Meta / Grab] Bilingual English edition adapted from source.cpython.faq.mutable_defaults in Big Tech Python Backend interview style (mutable_class_attribute_bug).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.review.bt.mutable_class_attribute_bug.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "review.bt.mutable_class_attribute_bug.en.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Identify shared mutable class attribute across instances",
+          "expected_evidence": [
+            "`permissions = []` is a class attribute shared by all instances; `self.permissions.append(perm)` mutates the shared list, leaking permissions between users."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Identify shared mutable class attribute across instances' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Identify shared mutable class attribute across instances' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Identify shared mutable class attribute across instances', covering: `permissions = []` is a class attribute shared by all instances; `self.permissions.append(perm)` mutates the shared list, leaking permissions between users."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "review.bt.mutable_class_attribute_bug.en.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Initialize per-instance list in `__init__` or `default_factory`",
+          "expected_evidence": [
+            "Assign `self.permissions: list[str] = []` inside `__init__`, or use `@dataclass` with `field(default_factory=list)`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Initialize per-instance list in `__init__` or `default_factory`' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Initialize per-instance list in `__init__` or `default_factory`' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Initialize per-instance list in `__init__` or `default_factory`', covering: Assign `self.permissions: list[str] = []` inside `__init__`, or use `@dataclass` with `field(default_factory=list)`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "review.bt.mutable_class_attribute_bug.en.c3",
+          "criterion_type": "test_design",
+          "label": "Verify isolation across separate instances",
+          "expected_evidence": [
+            "Create `u1` and `u2`, call `u1.grant('admin')`, assert `'admin' in u1.permissions` and `u2.permissions == []`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Verify isolation across separate instances' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Verify isolation across separate instances' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Verify isolation across separate instances', covering: Create `u1` and `u2`, call `u1.grant('admin')`, assert `'admin' in u1.permissions` and `u2.permissions == []`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Meta / Grab; provenance source.cpython.faq.mutable_defaults."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "review.bt.n_plus_one_loop_query.vi.v1",
+    "version": 1,
+    "category": "ai_code_review",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.fastapi.readme",
+    "prompt": "Bạn đang review endpoint FastAPI do AI gợi ý bên dưới. Hãy chỉ ra hai lỗi nghiêm trọng (lỗi hiệu năng N+1 queries trong vòng lặp và lỗi tiềm ẩn `AttributeError` khi user bị xóa / `None`), viết lại cách truy vấn tối ưu, và nêu kiểm thử độc lập.",
+    "code": "@app.get(\"/orders\")\ndef list_orders(db: Session = Depends(get_db)):\n    orders = db.query(Order).limit(50).all()\n    return [\n        {\"id\": o.id, \"email\": db.query(User).get(o.user_id).email}\n        for o in orders\n    ]",
+    "code_language": "python",
+    "constraints": [
+      "Endpoint cần trả danh sách tối đa 50 đơn hàng.",
+      "Nếu không tìm thấy user tương ứng, trả `email: None` thay vì crash 500."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "@app.get(\"/orders\")\ndef list_orders(db: Session = Depends(get_db)):\n    orders = db.query(Order).limit(50).all()\n    return [\n        {\"id\": o.id, \"email\": db.query(User).get(o.user_id).email}\n        for o in orders\n    ]\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Shopee / Stripe] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.fastapi.readme theo phong cách phỏng vấn Python Backend (n_plus_one_loop_query).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.review.bt.n_plus_one_loop_query.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "review.bt.n_plus_one_loop_query.vi.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Phát hiện lỗi N+1 query và lỗi `None.email`",
+          "expected_evidence": [
+            "Vòng lặp gọi `db.query(User).get(...)` cho từng order tạo ra 1 + 50 câu SQL.",
+            "Nếu `get(...)` trả về `None` sẽ văng `AttributeError: 'NoneType' object has no attribute 'email'`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phát hiện lỗi N+1 query và lỗi `None.email`' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phát hiện lỗi N+1 query và lỗi `None.email`' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phát hiện lỗi N+1 query và lỗi `None.email`', đáp ứng rõ: Vòng lặp gọi `db.query(User).get(...)` cho từng order tạo ra 1 + 50 câu SQL."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "review.bt.n_plus_one_loop_query.vi.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Sửa bằng `JOIN` hoặc `IN` / `selectinload` và xử lý `None`",
+          "expected_evidence": [
+            "Gom thành 1 câu `LEFT OUTER JOIN` (hoặc 1 query `WHERE User.id.in_(user_ids)` / `selectinload`) và xử lý an toàn `user.email if user else None`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Sửa bằng `JOIN` hoặc `IN` / `selectinload` và xử lý `None`' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Sửa bằng `JOIN` hoặc `IN` / `selectinload` và xử lý `None`' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Sửa bằng `JOIN` hoặc `IN` / `selectinload` và xử lý `None`', đáp ứng rõ: Gom thành 1 câu `LEFT OUTER JOIN` (hoặc 1 query `WHERE User.id.in_(user_ids)` / `selectinload`) và xử lý an toàn `user.email if user else None`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "review.bt.n_plus_one_loop_query.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử số query O(1) và trường hợp order mồ côi user",
+          "expected_evidence": [
+            "Test với nhiều order (đếm SQL queries `<= 2`) và test 1 order có `user_id` không tồn tại trả `email: None` HTTP 200."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử số query O(1) và trường hợp order mồ côi user' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử số query O(1) và trường hợp order mồ côi user' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử số query O(1) và trường hợp order mồ côi user', đáp ứng rõ: Test với nhiều order (đếm SQL queries `<= 2`) và test 1 order có `user_id` không tồn tại trả `email: None` HTTP 200."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Shopee / Stripe; provenance source.fastapi.readme."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "review.bt.n_plus_one_loop_query.en.v1",
+    "version": 1,
+    "category": "ai_code_review",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.fastapi.readme",
+    "prompt": "Review this AI-suggested FastAPI endpoint. Identify both the N+1 query performance defect inside the loop and the potential `AttributeError` when a user is missing (`None`), write the optimized safe query, and design independent tests.",
+    "code": "@app.get(\"/orders\")\ndef list_orders(db: Session = Depends(get_db)):\n    orders = db.query(Order).limit(50).all()\n    return [\n        {\"id\": o.id, \"email\": db.query(User).get(o.user_id).email}\n        for o in orders\n    ]",
+    "code_language": "python",
+    "constraints": [
+      "Endpoint returns up to 50 orders.",
+      "Missing user records must yield `email: None` instead of crashing with HTTP 500."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "@app.get(\"/orders\")\ndef list_orders(db: Session = Depends(get_db)):\n    orders = db.query(Order).limit(50).all()\n    return [\n        {\"id\": o.id, \"email\": db.query(User).get(o.user_id).email}\n        for o in orders\n    ]\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Shopee / Stripe] Bilingual English edition adapted from source.fastapi.readme in Big Tech Python Backend interview style (n_plus_one_loop_query).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.review.bt.n_plus_one_loop_query.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "review.bt.n_plus_one_loop_query.en.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Identify N+1 loop queries and null dereference",
+          "expected_evidence": [
+            "Querying `User` inside the list comprehension executes 1 + 50 SQL queries.",
+            "If `get(o.user_id)` returns `None`, `.email` raises `AttributeError`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Identify N+1 loop queries and null dereference' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Identify N+1 loop queries and null dereference' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Identify N+1 loop queries and null dereference', covering: Querying `User` inside the list comprehension executes 1 + 50 SQL queries."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "review.bt.n_plus_one_loop_query.en.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Fix with `LEFT JOIN` / batch `IN` query and null check",
+          "expected_evidence": [
+            "Use a single `LEFT OUTER JOIN` (or batch `WHERE User.id.in_(...)` / `selectinload`) and safely return `user.email if user else None`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Fix with `LEFT JOIN` / batch `IN` query and null check' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Fix with `LEFT JOIN` / batch `IN` query and null check' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Fix with `LEFT JOIN` / batch `IN` query and null check', covering: Use a single `LEFT OUTER JOIN` (or batch `WHERE User.id.in_(...)` / `selectinload`) and safely return `user.email if user else None`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "review.bt.n_plus_one_loop_query.en.c3",
+          "criterion_type": "test_design",
+          "label": "Test constant query count and orphan order case",
+          "expected_evidence": [
+            "Assert SQL query count is `<= 2` across 10+ orders and an order with missing user returns `email: None` with 200 OK."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Test constant query count and orphan order case' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Test constant query count and orphan order case' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Test constant query count and orphan order case', covering: Assert SQL query count is `<= 2` across 10+ orders and an order with missing user returns `email: None` with 200 OK."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Shopee / Stripe; provenance source.fastapi.readme."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "review.bt.jwt_none_algorithm_bypass.vi.v1",
+    "version": 1,
+    "category": "ai_code_review",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.owasp.query_parameterization",
+    "prompt": "Bạn đang review hàm xác thực JWT do AI gợi ý bên dưới (sử dụng `PyJWT`). Hãy chỉ ra lỗ hổng bảo mật nghiêm trọng khiến kẻ tấn công có thể giả mạo bất kỳ `user_id` / `role=admin` nào, viết bản sửa chuẩn an toàn theo khuyến nghị OWASP, và nêu kiểm thử độc lập.",
+    "code": "import jwt\n\ndef verify_token(token: str, secret: str) -> dict:\n    return jwt.decode(token, secret, options={\"verify_signature\": False})",
+    "code_language": "python",
+    "constraints": [
+      "Thuật toán ký hợp lệ duy nhất của hệ thống là `HS256`.",
+      "Token hết hạn hoặc sai chữ ký phải bị từ chối bằng exception."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "import jwt\n\ndef verify_token(token: str, secret: str) -> dict:\n    return jwt.decode(token, secret, options={\"verify_signature\": False})\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Stripe / OWASP] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.owasp.query_parameterization theo phong cách phỏng vấn Python Backend (jwt_none_algorithm_bypass).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.review.bt.jwt_none_algorithm_bypass.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "review.bt.jwt_none_algorithm_bypass.vi.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Phát hiện `verify_signature: False` và thiếu allowlist `algorithms`",
+          "expected_evidence": [
+            "`verify_signature: False` tắt hoàn toàn kiểm tra chữ ký số, cho phép hacker sửa payload thành `admin` hoặc dùng thuật toán `alg: none` để vượt qua xác thực."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phát hiện `verify_signature: False` và thiếu allowlist `algorithms`' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phát hiện `verify_signature: False` và thiếu allowlist `algorithms`' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phát hiện `verify_signature: False` và thiếu allowlist `algorithms`', đáp ứng rõ: `verify_signature: False` tắt hoàn toàn kiểm tra chữ ký số, cho phép hacker sửa payload thành `admin` hoặc dùng thuật toán `alg: none` để vượt qua xác thực."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "review.bt.jwt_none_algorithm_bypass.vi.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Bật xác thực chữ ký và khóa cứng `algorithms=['HS256']`",
+          "expected_evidence": [
+            "Gọi `jwt.decode(token, secret, algorithms=[\"HS256\"])` (bật `verify_signature` và `verify_exp` mặc định, truyền tường minh danh sách `algorithms` cho phép)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Bật xác thực chữ ký và khóa cứng `algorithms=['HS256']`' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Bật xác thực chữ ký và khóa cứng `algorithms=['HS256']`' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Bật xác thực chữ ký và khóa cứng `algorithms=['HS256']`', đáp ứng rõ: Gọi `jwt.decode(token, secret, algorithms=[\"HS256\"])` (bật `verify_signature` và `verify_exp` mặc định, truyền tường minh danh sách `algorithms` cho phép)."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "review.bt.jwt_none_algorithm_bypass.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử token hợp lệ, chữ ký giả, `alg: none` và hết hạn",
+          "expected_evidence": [
+            "Test token ký đúng `HS256` thành công; token sửa payload, token `alg: none` và token hết hạn `exp` đều bị ném `jwt.InvalidTokenError`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử token hợp lệ, chữ ký giả, `alg: none` và hết hạn' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử token hợp lệ, chữ ký giả, `alg: none` và hết hạn' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử token hợp lệ, chữ ký giả, `alg: none` và hết hạn', đáp ứng rõ: Test token ký đúng `HS256` thành công; token sửa payload, token `alg: none` và token hết hạn `exp` đều bị ném `jwt.InvalidTokenError`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Stripe / OWASP; provenance source.owasp.query_parameterization."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "review.bt.jwt_none_algorithm_bypass.en.v1",
+    "version": 1,
+    "category": "ai_code_review",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.owasp.query_parameterization",
+    "prompt": "Review this AI-suggested JWT verification helper using `PyJWT`. Identify the critical authentication bypass vulnerability allowing attackers to forge arbitrary `user_id` or `role=admin` claims, write an OWASP-compliant fix, and design independent security tests.",
+    "code": "import jwt\n\ndef verify_token(token: str, secret: str) -> dict:\n    return jwt.decode(token, secret, options={\"verify_signature\": False})",
+    "code_language": "python",
+    "constraints": [
+      "Only `HS256` signed tokens are accepted.",
+      "Expired or tampered tokens must raise an error."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "import jwt\n\ndef verify_token(token: str, secret: str) -> dict:\n    return jwt.decode(token, secret, options={\"verify_signature\": False})\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Stripe / OWASP] Bilingual English edition adapted from source.owasp.query_parameterization in Big Tech Python Backend interview style (jwt_none_algorithm_bypass).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.review.bt.jwt_none_algorithm_bypass.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "review.bt.jwt_none_algorithm_bypass.en.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Identify disabled signature check and missing `algorithms` allowlist",
+          "expected_evidence": [
+            "`verify_signature: False` disables cryptographic verification entirely, letting attackers forge payloads or submit `alg: none` tokens."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Identify disabled signature check and missing `algorithms` allowlist' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Identify disabled signature check and missing `algorithms` allowlist' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Identify disabled signature check and missing `algorithms` allowlist', covering: `verify_signature: False` disables cryptographic verification entirely, letting attackers forge payloads or submit `alg: none` tokens."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "review.bt.jwt_none_algorithm_bypass.en.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Enforce signature verification and explicit `algorithms=['HS256']`",
+          "expected_evidence": [
+            "Use `jwt.decode(token, secret, algorithms=[\"HS256\"])` with signature and expiration verification enabled."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Enforce signature verification and explicit `algorithms=['HS256']`' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Enforce signature verification and explicit `algorithms=['HS256']`' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Enforce signature verification and explicit `algorithms=['HS256']`', covering: Use `jwt.decode(token, secret, algorithms=[\"HS256\"])` with signature and expiration verification enabled."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "review.bt.jwt_none_algorithm_bypass.en.c3",
+          "criterion_type": "test_design",
+          "label": "Test valid, tampered, `alg: none`, and expired tokens",
+          "expected_evidence": [
+            "Assert valid `HS256` passes while tampered payload, `alg: none`, and expired `exp` tokens raise `jwt.InvalidTokenError`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Test valid, tampered, `alg: none`, and expired tokens' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Test valid, tampered, `alg: none`, and expired tokens' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Test valid, tampered, `alg: none`, and expired tokens', covering: Assert valid `HS256` passes while tampered payload, `alg: none`, and expired `exp` tokens raise `jwt.InvalidTokenError`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Stripe / OWASP; provenance source.owasp.query_parameterization."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "review.bt.float_money_precision_bug.vi.v1",
+    "version": 1,
+    "category": "ai_code_review",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "foundational",
+    "skill_ids": [
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.cpython.faq.mutable_defaults",
+    "prompt": "Review đoạn mã tính tiền tệ dùng kiểu `float` do AI gợi ý. Giải thích vì sao `0.1 + 0.2 == 0.3` trả về `False` trong Python (sai số nhị phân IEEE 754) và vì sao `round(..., 2)` không giải quyết triệt để lỗi làm tròn tích lũy trong kế toán, đề xuất bản sửa chuẩn (`Decimal` hoặc đơn vị nguyên nhỏ nhất như xu/đồng), và nêu kiểm thử.",
+    "code": "def split_payment(total: float, tax_rate: float) -> float:\n    return round(total * (1 + tax_rate), 2)\n\nprint(0.1 + 0.2 == 0.3)",
+    "code_language": "python",
+    "constraints": [
+      "Yêu cầu chính xác tuyệt đối với phép cộng/nhân tiền tệ và thuế.",
+      "Chạy trên Python 3.11."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "def split_payment(total: float, tax_rate: float) -> float:\n    return round(total * (1 + tax_rate), 2)\n\nprint(0.1 + 0.2 == 0.3)\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Stripe / Grab] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.cpython.faq.mutable_defaults theo phong cách phỏng vấn Python Backend (float_money_precision_bug).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.review.bt.float_money_precision_bug.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "review.bt.float_money_precision_bug.vi.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Giải thích sai số dấu phẩy động IEEE 754 và rủi ro làm tròn",
+          "expected_evidence": [
+            "Số thập phân như `0.1`, `0.2` không biểu diễn chính xác trong hệ nhị phân IEEE 754, gây sai lệch khi so sánh bằng `==` hoặc cộng dồn hàng nghìn giao dịch."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Giải thích sai số dấu phẩy động IEEE 754 và rủi ro làm tròn' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Giải thích sai số dấu phẩy động IEEE 754 và rủi ro làm tròn' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Giải thích sai số dấu phẩy động IEEE 754 và rủi ro làm tròn', đáp ứng rõ: Số thập phân như `0.1`, `0.2` không biểu diễn chính xác trong hệ nhị phân IEEE 754, gây sai lệch khi so sánh bằng `==` hoặc cộng dồn hàng nghìn giao dịch."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "review.bt.float_money_precision_bug.vi.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Sửa bằng `decimal.Decimal` (từ chuỗi) hoặc số nguyên `int` (cents/đồng)",
+          "expected_evidence": [
+            "Dùng `Decimal(str_value)` kết hợp `quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)` (hoặc lưu toàn bộ tiền bằng `int` theo đơn vị nhỏ nhất)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Sửa bằng `decimal.Decimal` (từ chuỗi) hoặc số nguyên `int` (cents/đồng)' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Sửa bằng `decimal.Decimal` (từ chuỗi) hoặc số nguyên `int` (cents/đồng)' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Sửa bằng `decimal.Decimal` (từ chuỗi) hoặc số nguyên `int` (cents/đồng)', đáp ứng rõ: Dùng `Decimal(str_value)` kết hợp `quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)` (hoặc lưu toàn bộ tiền bằng `int` theo đơn vị nhỏ nhất)."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "review.bt.float_money_precision_bug.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử độ chính xác với `0.1 + 0.2` và làm tròn ngân hàng",
+          "expected_evidence": [
+            "Assert `Decimal('0.1') + Decimal('0.2') == Decimal('0.3')` và kiểm thử phép tính thuế với làm tròn xác định."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử độ chính xác với `0.1 + 0.2` và làm tròn ngân hàng' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử độ chính xác với `0.1 + 0.2` và làm tròn ngân hàng' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử độ chính xác với `0.1 + 0.2` và làm tròn ngân hàng', đáp ứng rõ: Assert `Decimal('0.1') + Decimal('0.2') == Decimal('0.3')` và kiểm thử phép tính thuế với làm tròn xác định."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Stripe / Grab; provenance source.cpython.faq.mutable_defaults."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "review.bt.float_money_precision_bug.en.v1",
+    "version": 1,
+    "category": "ai_code_review",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "foundational",
+    "skill_ids": [
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.cpython.faq.mutable_defaults",
+    "prompt": "Review this AI-suggested money calculation using Python `float`. Explain why `0.1 + 0.2 == 0.3` is `False` (IEEE 754 binary floating-point representation) and why `round(..., 2)` fails under cumulative accounting operations, propose a proper fix (`Decimal` from strings or integer minor units), and write tests.",
+    "code": "def split_payment(total: float, tax_rate: float) -> float:\n    return round(total * (1 + tax_rate), 2)\n\nprint(0.1 + 0.2 == 0.3)",
+    "code_language": "python",
+    "constraints": [
+      "Financial totals and taxes require exact decimal precision.",
+      "Assume Python 3.11."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "def split_payment(total: float, tax_rate: float) -> float:\n    return round(total * (1 + tax_rate), 2)\n\nprint(0.1 + 0.2 == 0.3)\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Stripe / Grab] Bilingual English edition adapted from source.cpython.faq.mutable_defaults in Big Tech Python Backend interview style (float_money_precision_bug).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.review.bt.float_money_precision_bug.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "review.bt.float_money_precision_bug.en.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Explain IEEE 754 binary representation error",
+          "expected_evidence": [
+            "Base-10 fractions like `0.1` and `0.2` cannot be represented exactly in binary IEEE 754 floats, causing equality mismatches and rounding drift."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Explain IEEE 754 binary representation error' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Explain IEEE 754 binary representation error' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Explain IEEE 754 binary representation error', covering: Base-10 fractions like `0.1` and `0.2` cannot be represented exactly in binary IEEE 754 floats, causing equality mismatches and rounding drift."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "review.bt.float_money_precision_bug.en.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Use `decimal.Decimal` (from strings) or integer minor units",
+          "expected_evidence": [
+            "Construct `Decimal` from strings (`Decimal('0.1')`) with `.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)` or store integer cents."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Use `decimal.Decimal` (from strings) or integer minor units' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Use `decimal.Decimal` (from strings) or integer minor units' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Use `decimal.Decimal` (from strings) or integer minor units', covering: Construct `Decimal` from strings (`Decimal('0.1')`) with `.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)` or store integer cents."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "review.bt.float_money_precision_bug.en.c3",
+          "criterion_type": "test_design",
+          "label": "Verify exact decimal arithmetic and rounding",
+          "expected_evidence": [
+            "Assert `Decimal('0.1') + Decimal('0.2') == Decimal('0.3')` and test tax calculation rounding on boundary cents."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Verify exact decimal arithmetic and rounding' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Verify exact decimal arithmetic and rounding' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Verify exact decimal arithmetic and rounding', covering: Assert `Decimal('0.1') + Decimal('0.2') == Decimal('0.3')` and test tax calculation rounding on boundary cents."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Stripe / Grab; provenance source.cpython.faq.mutable_defaults."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "review.bt.bare_except_swallowing_errors.vi.v1",
+    "version": 1,
+    "category": "ai_code_review",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "foundational",
+    "skill_ids": [
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.cpython.faq.mutable_defaults",
+    "prompt": "Review đoạn mã `load_config` do AI gợi ý bên dưới. Chỉ ra 2 lỗi nghiêm trọng của câu lệnh `except:` trần (bắt cả `BaseException` như `KeyboardInterrupt`/`SystemExit`, đồng thời nuốt luôn lỗi cú pháp JSON hỏng hoặc `NameError: name 'json' is not defined` thành dict rỗng `{}`), viết bản sửa đúng chuẩn, và nêu kiểm thử.",
+    "code": "def load_config(path: str) -> dict:\n    try:\n        with open(path) as f:\n            return json.load(f)\n    except:\n        return {}",
+    "code_language": "python",
+    "constraints": [
+      "Chỉ fallback `{}` khi file không tồn tại (`FileNotFoundError`).",
+      "JSON hỏng (`json.JSONDecodeError`) hoặc lỗi hệ thống phải báo lỗi tường minh."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "def load_config(path: str) -> dict:\n    try:\n        with open(path) as f:\n            return json.load(f)\n    except:\n        return {}\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Google / Meta] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.cpython.faq.mutable_defaults theo phong cách phỏng vấn Python Backend (bare_except_swallowing_errors).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.review.bt.bare_except_swallowing_errors.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "review.bt.bare_except_swallowing_errors.vi.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Phát hiện lỗi bắt `BaseException` và nuốt lỗi ngầm",
+          "expected_evidence": [
+            "`except:` trần bắt cả `KeyboardInterrupt`, `SystemExit`, `asyncio.CancelledError` và che giấu lỗi `NameError` (thiếu `import json`) hay `JSONDecodeError` bằng `{}`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phát hiện lỗi bắt `BaseException` và nuốt lỗi ngầm' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phát hiện lỗi bắt `BaseException` và nuốt lỗi ngầm' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phát hiện lỗi bắt `BaseException` và nuốt lỗi ngầm', đáp ứng rõ: `except:` trần bắt cả `KeyboardInterrupt`, `SystemExit`, `asyncio.CancelledError` và che giấu lỗi `NameError` (thiếu `import json`) hay `JSONDecodeError` bằng `{}`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "review.bt.bare_except_swallowing_errors.vi.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Bắt ngoại lệ cụ thể (`FileNotFoundError`) và ghi log/raise lỗi khác",
+          "expected_evidence": [
+            "Thêm `import json`, chỉ bắt `except FileNotFoundError: return {}` (và log/raise rõ ràng nếu `JSONDecodeError` hoặc `PermissionError`)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Bắt ngoại lệ cụ thể (`FileNotFoundError`) và ghi log/raise lỗi khác' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Bắt ngoại lệ cụ thể (`FileNotFoundError`) và ghi log/raise lỗi khác' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Bắt ngoại lệ cụ thể (`FileNotFoundError`) và ghi log/raise lỗi khác', đáp ứng rõ: Thêm `import json`, chỉ bắt `except FileNotFoundError: return {}` (và log/raise rõ ràng nếu `JSONDecodeError` hoặc `PermissionError`)."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "review.bt.bare_except_swallowing_errors.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử file thiếu vs file JSON hỏng",
+          "expected_evidence": [
+            "Test file chưa tồn tại trả `{}`; test file chứa JSON sai cú pháp `{bad` phải ném `json.JSONDecodeError` chứ không nuốt lỗi."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử file thiếu vs file JSON hỏng' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử file thiếu vs file JSON hỏng' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử file thiếu vs file JSON hỏng', đáp ứng rõ: Test file chưa tồn tại trả `{}`; test file chứa JSON sai cú pháp `{bad` phải ném `json.JSONDecodeError` chứ không nuốt lỗi."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Google / Meta; provenance source.cpython.faq.mutable_defaults."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "review.bt.bare_except_swallowing_errors.en.v1",
+    "version": 1,
+    "category": "ai_code_review",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "foundational",
+    "skill_ids": [
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.cpython.faq.mutable_defaults",
+    "prompt": "Review this AI-suggested `load_config` snippet. Identify two critical flaws of the bare `except:` clause (catching `BaseException` like `KeyboardInterrupt`/`SystemExit` and silently swallowing malformed JSON or even `NameError` for missing `import json` as `{}`), write the proper fix, and design tests.",
+    "code": "def load_config(path: str) -> dict:\n    try:\n        with open(path) as f:\n            return json.load(f)\n    except:\n        return {}",
+    "code_language": "python",
+    "constraints": [
+      "Return `{}` only when the file does not exist (`FileNotFoundError`).",
+      "Corrupt JSON (`json.JSONDecodeError`) or unexpected bugs must raise explicitly."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "def load_config(path: str) -> dict:\n    try:\n        with open(path) as f:\n            return json.load(f)\n    except:\n        return {}\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Google / Meta] Bilingual English edition adapted from source.cpython.faq.mutable_defaults in Big Tech Python Backend interview style (bare_except_swallowing_errors).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.review.bt.bare_except_swallowing_errors.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "review.bt.bare_except_swallowing_errors.en.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Identify bare `except:` catching `BaseException` and hiding bugs",
+          "expected_evidence": [
+            "Bare `except:` catches `KeyboardInterrupt`, `SystemExit`, and `NameError` (missing `import json`) or `JSONDecodeError`, silently returning `{}`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Identify bare `except:` catching `BaseException` and hiding bugs' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Identify bare `except:` catching `BaseException` and hiding bugs' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Identify bare `except:` catching `BaseException` and hiding bugs', covering: Bare `except:` catches `KeyboardInterrupt`, `SystemExit`, and `NameError` (missing `import json`) or `JSONDecodeError`, silently returning `{}`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "review.bt.bare_except_swallowing_errors.en.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Catch specific `FileNotFoundError` only",
+          "expected_evidence": [
+            "Import `json`, catch only `except FileNotFoundError: return {}`, and allow `JSONDecodeError` / `OSError` to surface."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Catch specific `FileNotFoundError` only' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Catch specific `FileNotFoundError` only' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Catch specific `FileNotFoundError` only', covering: Import `json`, catch only `except FileNotFoundError: return {}`, and allow `JSONDecodeError` / `OSError` to surface."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "review.bt.bare_except_swallowing_errors.en.c3",
+          "criterion_type": "test_design",
+          "label": "Test missing file vs corrupt JSON",
+          "expected_evidence": [
+            "Assert missing path returns `{}`, while invalid JSON `{bad` raises `json.JSONDecodeError`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Test missing file vs corrupt JSON' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Test missing file vs corrupt JSON' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Test missing file vs corrupt JSON', covering: Assert missing path returns `{}`, while invalid JSON `{bad` raises `json.JSONDecodeError`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Google / Meta; provenance source.cpython.faq.mutable_defaults."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "review.bt.path_traversal_file_upload.vi.v1",
+    "version": 1,
+    "category": "ai_code_review",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.owasp.query_parameterization",
+    "prompt": "Review endpoint tải file FastAPI do AI gợi ý bên dưới. Chỉ ra lỗ hổng bảo mật Path Traversal nghiêm trọng (kể cả bẫy `os.path.join` khi `filename` bắt đầu bằng `/` như `/etc/passwd` hoặc chứa `../../`), viết bản sửa an toàn dùng `pathlib.Path.resolve()` + `is_relative_to`, và nêu test độc lập.",
+    "code": "import os\nfrom fastapi.responses import FileResponse\n\nBASE_DIR = \"/var/app/uploads\"\n\n@app.get(\"/download\")\ndef download_file(filename: str):\n    path = os.path.join(BASE_DIR, filename)\n    return FileResponse(path)",
+    "code_language": "python",
+    "constraints": [
+      "Chỉ cho phép đọc file nằm trực tiếp bên trong `BASE_DIR`.",
+      "Từ chối bằng HTTP 400/403 nếu đường dẫn thoát ra ngoài `BASE_DIR`."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "import os\nfrom fastapi.responses import FileResponse\n\nBASE_DIR = \"/var/app/uploads\"\n\n@app.get(\"/download\")\ndef download_file(filename: str):\n    path = os.path.join(BASE_DIR, filename)\n    return FileResponse(path)\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: OWASP / Amazon] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.owasp.query_parameterization theo phong cách phỏng vấn Python Backend (path_traversal_file_upload).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.review.bt.path_traversal_file_upload.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "review.bt.path_traversal_file_upload.vi.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Phát hiện lỗ hổng Path Traversal và bẫy `os.path.join`",
+          "expected_evidence": [
+            "`os.path.join(BASE_DIR, \"../../etc/passwd\")` hoặc `os.path.join(BASE_DIR, \"/etc/passwd\")` (tham số 2 là absolute path) bỏ qua hoàn toàn `BASE_DIR`, cho phép đọc tệp nhạy cảm của hệ thống."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phát hiện lỗ hổng Path Traversal và bẫy `os.path.join`' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phát hiện lỗ hổng Path Traversal và bẫy `os.path.join`' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phát hiện lỗ hổng Path Traversal và bẫy `os.path.join`', đáp ứng rõ: `os.path.join(BASE_DIR, \"../../etc/passwd\")` hoặc `os.path.join(BASE_DIR, \"/etc/passwd\")` (tham số 2 là absolute path) bỏ qua hoàn toàn `BASE_DIR`, cho phép đọc tệp nhạy cảm của hệ thống."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "review.bt.path_traversal_file_upload.vi.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Chuẩn hóa bằng `Path.resolve()` và kiểm tra `is_relative_to(base)`",
+          "expected_evidence": [
+            "Dùng `base = Path(BASE_DIR).resolve()`, `target = (base / filename).resolve()` và kiểm tra `if not target.is_relative_to(base): raise HTTPException(400/403)` (kèm `target.is_file()`)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Chuẩn hóa bằng `Path.resolve()` và kiểm tra `is_relative_to(base)`' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Chuẩn hóa bằng `Path.resolve()` và kiểm tra `is_relative_to(base)`' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Chuẩn hóa bằng `Path.resolve()` và kiểm tra `is_relative_to(base)`', đáp ứng rõ: Dùng `base = Path(BASE_DIR).resolve()`, `target = (base / filename).resolve()` và kiểm tra `if not target.is_relative_to(base): raise HTTPException(400/403)` (kèm `target.is_file()`)."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "review.bt.path_traversal_file_upload.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử file hợp lệ, `../` và đường dẫn tuyệt đối `/etc/passwd`",
+          "expected_evidence": [
+            "Test `filename='report.pdf'` thành công; test `'../secret.txt'` và `'/etc/passwd'` đều bị chặn với 400/403."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử file hợp lệ, `../` và đường dẫn tuyệt đối `/etc/passwd`' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử file hợp lệ, `../` và đường dẫn tuyệt đối `/etc/passwd`' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử file hợp lệ, `../` và đường dẫn tuyệt đối `/etc/passwd`', đáp ứng rõ: Test `filename='report.pdf'` thành công; test `'../secret.txt'` và `'/etc/passwd'` đều bị chặn với 400/403."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for OWASP / Amazon; provenance source.owasp.query_parameterization."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "review.bt.path_traversal_file_upload.en.v1",
+    "version": 1,
+    "category": "ai_code_review",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.owasp.query_parameterization",
+    "prompt": "Review this AI-suggested FastAPI file download endpoint. Identify the critical Path Traversal vulnerability (including `os.path.join` discarding `BASE_DIR` on leading `/` like `/etc/passwd` as well as `../../`), write a safe fix using `Path.resolve()` and `is_relative_to()`, and design independent tests.",
+    "code": "import os\nfrom fastapi.responses import FileResponse\n\nBASE_DIR = \"/var/app/uploads\"\n\n@app.get(\"/download\")\ndef download_file(filename: str):\n    path = os.path.join(BASE_DIR, filename)\n    return FileResponse(path)",
+    "code_language": "python",
+    "constraints": [
+      "Only files strictly inside `BASE_DIR` may be served.",
+      "Reject escaping paths with HTTP 400 or 403."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "import os\nfrom fastapi.responses import FileResponse\n\nBASE_DIR = \"/var/app/uploads\"\n\n@app.get(\"/download\")\ndef download_file(filename: str):\n    path = os.path.join(BASE_DIR, filename)\n    return FileResponse(path)\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: OWASP / Amazon] Bilingual English edition adapted from source.owasp.query_parameterization in Big Tech Python Backend interview style (path_traversal_file_upload).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.review.bt.path_traversal_file_upload.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "review.bt.path_traversal_file_upload.en.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Identify Path Traversal via `..` and `os.path.join` absolute path trap",
+          "expected_evidence": [
+            "`../../etc/passwd` escapes `BASE_DIR`, and `os.path.join(BASE_DIR, '/etc/passwd')` discards `BASE_DIR` completely, exposing arbitrary host files."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Identify Path Traversal via `..` and `os.path.join` absolute path trap' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Identify Path Traversal via `..` and `os.path.join` absolute path trap' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Identify Path Traversal via `..` and `os.path.join` absolute path trap', covering: `../../etc/passwd` escapes `BASE_DIR`, and `os.path.join(BASE_DIR, '/etc/passwd')` discards `BASE_DIR` completely, exposing arbitrary host files."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "review.bt.path_traversal_file_upload.en.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Canonicalize with `Path.resolve()` and verify `is_relative_to`",
+          "expected_evidence": [
+            "Compute `base = Path(BASE_DIR).resolve()`, `target = (base / filename).resolve()`, and reject unless `target.is_relative_to(base)` and `target.is_file()`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Canonicalize with `Path.resolve()` and verify `is_relative_to`' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Canonicalize with `Path.resolve()` and verify `is_relative_to`' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Canonicalize with `Path.resolve()` and verify `is_relative_to`', covering: Compute `base = Path(BASE_DIR).resolve()`, `target = (base / filename).resolve()`, and reject unless `target.is_relative_to(base)` and `target.is_file()`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "review.bt.path_traversal_file_upload.en.c3",
+          "criterion_type": "test_design",
+          "label": "Test valid filename, `../`, and absolute path `/etc/passwd`",
+          "expected_evidence": [
+            "Verify valid file inside `BASE_DIR` succeeds, while `'../secret.txt'` and `'/etc/passwd'` return 400/403."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Test valid filename, `../`, and absolute path `/etc/passwd`' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Test valid filename, `../`, and absolute path `/etc/passwd`' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Test valid filename, `../`, and absolute path `/etc/passwd`', covering: Verify valid file inside `BASE_DIR` succeeds, while `'../secret.txt'` and `'/etc/passwd'` return 400/403."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for OWASP / Amazon; provenance source.owasp.query_parameterization."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "review.bt.unbounded_in_memory_read.vi.v1",
+    "version": 1,
+    "category": "ai_code_review",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.fastapi.readme",
+    "prompt": "Review endpoint xuất CSV log do AI gợi ý bên dưới. Chỉ ra rủi ro OOM Crash (Out of Memory) và nghẽn RAM khi file log lớn tới hàng GB (hoặc nhiều user tải cùng lúc), đề xuất sửa bằng `StreamingResponse` + generator đọc theo từng khối/dòng (chunk), và nêu kiểm thử.",
+    "code": "@app.get(\"/export/audit-logs\")\ndef export_logs():\n    with open(\"/var/log/audit.csv\", \"r\") as f:\n        content = f.read()\n    return Response(content=content, media_type=\"text/csv\")",
+    "code_language": "python",
+    "constraints": [
+      "Endpoint chạy trong FastAPI trên server có RAM giới hạn 512 MB.",
+      "Giữ nguyên định dạng CSV và `media_type=\"text/csv\"`."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "@app.get(\"/export/audit-logs\")\ndef export_logs():\n    with open(\"/var/log/audit.csv\", \"r\") as f:\n        content = f.read()\n    return Response(content=content, media_type=\"text/csv\")\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Netflix / Uber] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.fastapi.readme theo phong cách phỏng vấn Python Backend (unbounded_in_memory_read).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.review.bt.unbounded_in_memory_read.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "review.bt.unbounded_in_memory_read.vi.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Phát hiện lỗi nạp toàn bộ file vào RAM (`f.read()`)",
+          "expected_evidence": [
+            "`f.read()` nạp trọn bộ file vào một chuỗi `str` trong RAM; chỉ cần file 1 GB hoặc vài request tải song song là process bị OOM kill."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phát hiện lỗi nạp toàn bộ file vào RAM (`f.read()`)' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phát hiện lỗi nạp toàn bộ file vào RAM (`f.read()`)' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phát hiện lỗi nạp toàn bộ file vào RAM (`f.read()`)', đáp ứng rõ: `f.read()` nạp trọn bộ file vào một chuỗi `str` trong RAM; chỉ cần file 1 GB hoặc vài request tải song song là process bị OOM kill."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "review.bt.unbounded_in_memory_read.vi.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Sửa bằng `StreamingResponse` + generator đọc theo chunk",
+          "expected_evidence": [
+            "Dùng hàm generator mở file và `yield` từng chunk nhỏ (ví dụ `64 KB` hoặc từng dòng) truyền vào `StreamingResponse(..., media_type=\"text/csv\")` để giữ bộ nhớ `O(1)`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Sửa bằng `StreamingResponse` + generator đọc theo chunk' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Sửa bằng `StreamingResponse` + generator đọc theo chunk' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Sửa bằng `StreamingResponse` + generator đọc theo chunk', đáp ứng rõ: Dùng hàm generator mở file và `yield` từng chunk nhỏ (ví dụ `64 KB` hoặc từng dòng) truyền vào `StreamingResponse(..., media_type=\"text/csv\")` để giữ bộ nhớ `O(1)`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "review.bt.unbounded_in_memory_read.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử nội dung streaming và bộ nhớ ổn định",
+          "expected_evidence": [
+            "Tạo file test lớn nhiều dòng/chunk, gọi endpoint và xác nhận toàn bộ nội dung khớp nguyên vẹn qua streaming chunks."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử nội dung streaming và bộ nhớ ổn định' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử nội dung streaming và bộ nhớ ổn định' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử nội dung streaming và bộ nhớ ổn định', đáp ứng rõ: Tạo file test lớn nhiều dòng/chunk, gọi endpoint và xác nhận toàn bộ nội dung khớp nguyên vẹn qua streaming chunks."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Netflix / Uber; provenance source.fastapi.readme."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "review.bt.unbounded_in_memory_read.en.v1",
+    "version": 1,
+    "category": "ai_code_review",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.fastapi.readme",
+    "prompt": "Review this AI-suggested FastAPI CSV export endpoint. Identify the OOM crash risk when logs grow to gigabytes or concurrent downloads occur, propose a fix using `StreamingResponse` with a chunked generator, and design an independent test.",
+    "code": "@app.get(\"/export/audit-logs\")\ndef export_logs():\n    with open(\"/var/log/audit.csv\", \"r\") as f:\n        content = f.read()\n    return Response(content=content, media_type=\"text/csv\")",
+    "code_language": "python",
+    "constraints": [
+      "FastAPI server runs in a 512 MB RAM container.",
+      "Preserve `text/csv` media type and exact file contents."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "@app.get(\"/export/audit-logs\")\ndef export_logs():\n    with open(\"/var/log/audit.csv\", \"r\") as f:\n        content = f.read()\n    return Response(content=content, media_type=\"text/csv\")\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Netflix / Uber] Bilingual English edition adapted from source.fastapi.readme in Big Tech Python Backend interview style (unbounded_in_memory_read).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.review.bt.unbounded_in_memory_read.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "review.bt.unbounded_in_memory_read.en.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Identify unbounded `f.read()` memory buffering",
+          "expected_evidence": [
+            "`f.read()` loads the entire file into RAM per request; large files or concurrent downloads quickly trigger an OOM kill."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Identify unbounded `f.read()` memory buffering' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Identify unbounded `f.read()` memory buffering' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Identify unbounded `f.read()` memory buffering', covering: `f.read()` loads the entire file into RAM per request; large files or concurrent downloads quickly trigger an OOM kill."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "review.bt.unbounded_in_memory_read.en.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Stream chunks in O(1) memory via `StreamingResponse`",
+          "expected_evidence": [
+            "Wrap file reading in a generator yielding fixed-size chunks (e.g., 64 KB) and pass it to `StreamingResponse(..., media_type=\"text/csv\")`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Stream chunks in O(1) memory via `StreamingResponse`' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Stream chunks in O(1) memory via `StreamingResponse`' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Stream chunks in O(1) memory via `StreamingResponse`', covering: Wrap file reading in a generator yielding fixed-size chunks (e.g., 64 KB) and pass it to `StreamingResponse(..., media_type=\"text/csv\")`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "review.bt.unbounded_in_memory_read.en.c3",
+          "criterion_type": "test_design",
+          "label": "Verify streamed payload integrity",
+          "expected_evidence": [
+            "Create a multi-chunk test CSV, request `/export/audit-logs`, and assert the streamed body equals the original file bytes."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Verify streamed payload integrity' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Verify streamed payload integrity' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Verify streamed payload integrity', covering: Create a multi-chunk test CSV, request `/export/audit-logs`, and assert the streamed body equals the original file bytes."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Netflix / Uber; provenance source.fastapi.readme."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "review.bt.blocking_requests_in_async_route.vi.v1",
+    "version": 1,
+    "category": "ai_code_review",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.fastapi.readme",
+    "prompt": "Review route FastAPI `async def` do AI gợi ý bên dưới. Chỉ ra 2 lỗi nghiêm trọng: (1) dùng thư viện đồng bộ `requests.get` bên trong `async def` làm đơ toàn bộ Event Loop, và (2) nội suy chuỗi `city` chưa encode URL dễ gây lỗi tham số/injection; viết bản sửa chuẩn (`httpx.AsyncClient` + `params={}`), và nêu kiểm thử.",
+    "code": "import requests\n\n@app.get(\"/proxy/weather\")\nasync def get_weather(city: str):\n    resp = requests.get(f\"https://api.weather.example/v1?q={city}\", timeout=5)\n    return resp.json()",
+    "code_language": "python",
+    "constraints": [
+      "Route bắt buộc giữ là `async def` để phục vụ hàng trăm kết nối đồng thời.",
+      "Xử lý an toàn ký tự đặc biệt như `&` hoặc khoảng trắng trong `city`."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "import requests\n\n@app.get(\"/proxy/weather\")\nasync def get_weather(city: str):\n    resp = requests.get(f\"https://api.weather.example/v1?q={city}\", timeout=5)\n    return resp.json()\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: FastAPI / Uber] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.fastapi.readme theo phong cách phỏng vấn Python Backend (blocking_requests_in_async_route).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.review.bt.blocking_requests_in_async_route.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "review.bt.blocking_requests_in_async_route.vi.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Phát hiện blocking I/O trên Event Loop và lỗ hổng ghép URL",
+          "expected_evidence": [
+            "`requests.get` là blocking I/O đồng bộ chạy ngay trên Event Loop của `async def`, khiến toàn bộ request khác bị đứng chờ cho tới khi `requests.get` xong.",
+            "Ghép f-string `?q={city}` không URL-encode có thể làm hỏng query hoặc chèn thêm tham số (`city='Hanoi&admin=true'`)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phát hiện blocking I/O trên Event Loop và lỗ hổng ghép URL' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phát hiện blocking I/O trên Event Loop và lỗ hổng ghép URL' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phát hiện blocking I/O trên Event Loop và lỗ hổng ghép URL', đáp ứng rõ: `requests.get` là blocking I/O đồng bộ chạy ngay trên Event Loop của `async def`, khiến toàn bộ request khác bị đứng chờ cho tới khi `requests.get` xong."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "review.bt.blocking_requests_in_async_route.vi.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Sửa bằng `httpx.AsyncClient` và truyền `params={\"q\": city}`",
+          "expected_evidence": [
+            "Dùng `async with httpx.AsyncClient(timeout=5.0) as client: resp = await client.get(url, params={\"q\": city})` (hoặc chuyển route sang `def` nếu bắt buộc dùng sync)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Sửa bằng `httpx.AsyncClient` và truyền `params={\"q\": city}`' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Sửa bằng `httpx.AsyncClient` và truyền `params={\"q\": city}`' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Sửa bằng `httpx.AsyncClient` và truyền `params={\"q\": city}`', đáp ứng rõ: Dùng `async with httpx.AsyncClient(timeout=5.0) as client: resp = await client.get(url, params={\"q\": city})` (hoặc chuyển route sang `def` nếu bắt buộc dùng sync)."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "review.bt.blocking_requests_in_async_route.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử không block concurrency và encode query params",
+          "expected_evidence": [
+            "Gửi song song 2 request (với mock/transport trễ 0.5s) xác nhận tổng thời gian ~0.5s; test `city='a&b=1'` được encode thành `q=a%26b%3D1`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử không block concurrency và encode query params' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử không block concurrency và encode query params' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử không block concurrency và encode query params', đáp ứng rõ: Gửi song song 2 request (với mock/transport trễ 0.5s) xác nhận tổng thời gian ~0.5s; test `city='a&b=1'` được encode thành `q=a%26b%3D1`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for FastAPI / Uber; provenance source.fastapi.readme."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "review.bt.blocking_requests_in_async_route.en.v1",
+    "version": 1,
+    "category": "ai_code_review",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.fastapi.readme",
+    "prompt": "Review this AI-suggested FastAPI `async def` route. Identify two major defects: (1) calling synchronous `requests.get` inside `async def` blocks the entire Event Loop, and (2) raw f-string URL interpolation of `city` risks query injection/encoding bugs; provide the proper fix (`httpx.AsyncClient` + `params={}`) and tests.",
+    "code": "import requests\n\n@app.get(\"/proxy/weather\")\nasync def get_weather(city: str):\n    resp = requests.get(f\"https://api.weather.example/v1?q={city}\", timeout=5)\n    return resp.json()",
+    "code_language": "python",
+    "constraints": [
+      "Route must remain `async def` for high concurrency.",
+      "Safely encode special characters like `&` or spaces in `city`."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "import requests\n\n@app.get(\"/proxy/weather\")\nasync def get_weather(city: str):\n    resp = requests.get(f\"https://api.weather.example/v1?q={city}\", timeout=5)\n    return resp.json()\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: FastAPI / Uber] Bilingual English edition adapted from source.fastapi.readme in Big Tech Python Backend interview style (blocking_requests_in_async_route).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.review.bt.blocking_requests_in_async_route.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "review.bt.blocking_requests_in_async_route.en.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Identify Event Loop blocking and raw URL interpolation",
+          "expected_evidence": [
+            "`requests.get` performs blocking I/O inside `async def`, stalling the single event loop for all concurrent clients.",
+            "Interpolating `f'?q={city}'` without encoding lets `city='x&admin=1'` inject extra query parameters."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Identify Event Loop blocking and raw URL interpolation' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Identify Event Loop blocking and raw URL interpolation' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Identify Event Loop blocking and raw URL interpolation', covering: `requests.get` performs blocking I/O inside `async def`, stalling the single event loop for all concurrent clients."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "review.bt.blocking_requests_in_async_route.en.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Fix with `httpx.AsyncClient` and `params={'q': city}`",
+          "expected_evidence": [
+            "Use `async with httpx.AsyncClient(timeout=5.0) as client: resp = await client.get(url, params={\"q\": city})`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Fix with `httpx.AsyncClient` and `params={'q': city}`' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Fix with `httpx.AsyncClient` and `params={'q': city}`' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Fix with `httpx.AsyncClient` and `params={'q': city}`', covering: Use `async with httpx.AsyncClient(timeout=5.0) as client: resp = await client.get(url, params={\"q\": city})`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "review.bt.blocking_requests_in_async_route.en.c3",
+          "criterion_type": "test_design",
+          "label": "Test non-blocking concurrency and URL encoding",
+          "expected_evidence": [
+            "Issue concurrent requests against a delayed mock transport (~0.5s total, not 1.0s) and verify `city='a&b=1'` encodes safely."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Test non-blocking concurrency and URL encoding' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Test non-blocking concurrency and URL encoding' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Test non-blocking concurrency and URL encoding', covering: Issue concurrent requests against a delayed mock transport (~0.5s total, not 1.0s) and verify `city='a&b=1'` encodes safely."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for FastAPI / Uber; provenance source.fastapi.readme."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "review.bt.missing_constant_time_hmac.vi.v1",
+    "version": 1,
+    "category": "ai_code_review",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.owasp.query_parameterization",
+    "prompt": "Review hàm kiểm tra chữ ký HMAC webhook do AI gợi ý bên dưới. Giải thích lỗ hổng bảo mật Timing Attack khi so sánh chữ ký bằng toán tử `==` thông thường (cũng như lỗi nếu `sig_header` không phải chuỗi hex hợp lệ/None), đề xuất bản sửa chuẩn OWASP bằng `hmac.compare_digest`, và nêu kiểm thử.",
+    "code": "import hmac, hashlib\n\ndef is_valid_signature(secret: bytes, body: bytes, sig_header: str) -> bool:\n    expected = hmac.new(secret, body, hashlib.sha256).hexdigest()\n    return expected == sig_header",
+    "code_language": "python",
+    "constraints": [
+      "Chữ ký hợp lệ dùng HMAC-SHA256 dạng hex lowercase.",
+      "Thời gian so sánh không được rò rỉ thông tin số byte khớp đầu tiên."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "import hmac, hashlib\n\ndef is_valid_signature(secret: bytes, body: bytes, sig_header: str) -> bool:\n    expected = hmac.new(secret, body, hashlib.sha256).hexdigest()\n    return expected == sig_header\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Stripe / OWASP] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.owasp.query_parameterization theo phong cách phỏng vấn Python Backend (missing_constant_time_hmac).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.review.bt.missing_constant_time_hmac.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "review.bt.missing_constant_time_hmac.vi.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Phát hiện Timing Attack do `==` dừng sớm theo từng byte",
+          "expected_evidence": [
+            "Toán tử `==` so sánh chuỗi từ trái sang phải và dừng ngay tại ký tự đầu tiên khác nhau; kẻ tấn công đo thời gian phản hồi thống kê có thể dò từng ký tự chữ ký hợp lệ."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phát hiện Timing Attack do `==` dừng sớm theo từng byte' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phát hiện Timing Attack do `==` dừng sớm theo từng byte' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phát hiện Timing Attack do `==` dừng sớm theo từng byte', đáp ứng rõ: Toán tử `==` so sánh chuỗi từ trái sang phải và dừng ngay tại ký tự đầu tiên khác nhau; kẻ tấn công đo thời gian phản hồi thống kê có thể dò từng ký tự chữ ký hợp lệ."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "review.bt.missing_constant_time_hmac.vi.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Sửa bằng `hmac.compare_digest` với kiểu nhất quán",
+          "expected_evidence": [
+            "Kiểm tra `isinstance(sig_header, str)` và so sánh thời gian hằng số bằng `hmac.compare_digest(expected, sig_header.lower())` (hoặc encode UTF-8 trước khi so sánh)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Sửa bằng `hmac.compare_digest` với kiểu nhất quán' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Sửa bằng `hmac.compare_digest` với kiểu nhất quán' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Sửa bằng `hmac.compare_digest` với kiểu nhất quán', đáp ứng rõ: Kiểm tra `isinstance(sig_header, str)` và so sánh thời gian hằng số bằng `hmac.compare_digest(expected, sig_header.lower())` (hoặc encode UTF-8 trước khi so sánh)."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "review.bt.missing_constant_time_hmac.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử chữ ký đúng, sai 1 ký tự, sai độ dài và `None`",
+          "expected_evidence": [
+            "Test chữ ký HMAC thật trả `True`, chữ ký lệch ký tự cuối trả `False`, độ dài khác hoặc `None`/rỗng trả `False` không crash."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử chữ ký đúng, sai 1 ký tự, sai độ dài và `None`' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử chữ ký đúng, sai 1 ký tự, sai độ dài và `None`' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử chữ ký đúng, sai 1 ký tự, sai độ dài và `None`', đáp ứng rõ: Test chữ ký HMAC thật trả `True`, chữ ký lệch ký tự cuối trả `False`, độ dài khác hoặc `None`/rỗng trả `False` không crash."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Stripe / OWASP; provenance source.owasp.query_parameterization."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "review.bt.missing_constant_time_hmac.en.v1",
+    "version": 1,
+    "category": "ai_code_review",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.owasp.query_parameterization",
+    "prompt": "Review this AI-suggested webhook HMAC signature validator. Explain the Timing Attack vulnerability caused by standard `==` string comparison (and edge cases like invalid/empty headers), provide the OWASP-recommended fix using `hmac.compare_digest`, and design tests.",
+    "code": "import hmac, hashlib\n\ndef is_valid_signature(secret: bytes, body: bytes, sig_header: str) -> bool:\n    expected = hmac.new(secret, body, hashlib.sha256).hexdigest()\n    return expected == sig_header",
+    "code_language": "python",
+    "constraints": [
+      "Valid signatures are lowercase HMAC-SHA256 hex digests.",
+      "Comparison time must not leak matching prefix length."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "import hmac, hashlib\n\ndef is_valid_signature(secret: bytes, body: bytes, sig_header: str) -> bool:\n    expected = hmac.new(secret, body, hashlib.sha256).hexdigest()\n    return expected == sig_header\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Stripe / OWASP] Bilingual English edition adapted from source.owasp.query_parameterization in Big Tech Python Backend interview style (missing_constant_time_hmac).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.review.bt.missing_constant_time_hmac.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "review.bt.missing_constant_time_hmac.en.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Identify timing side-channel from short-circuit `==`",
+          "expected_evidence": [
+            "`==` short-circuits on the first mismatched character, allowing statistical timing attacks to recover valid HMAC bytes iteratively."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Identify timing side-channel from short-circuit `==`' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Identify timing side-channel from short-circuit `==`' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Identify timing side-channel from short-circuit `==`', covering: `==` short-circuits on the first mismatched character, allowing statistical timing attacks to recover valid HMAC bytes iteratively."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "review.bt.missing_constant_time_hmac.en.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Use constant-time `hmac.compare_digest`",
+          "expected_evidence": [
+            "Validate `isinstance(sig_header, str)` and compare with `hmac.compare_digest(expected, sig_header)`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Use constant-time `hmac.compare_digest`' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Use constant-time `hmac.compare_digest`' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Use constant-time `hmac.compare_digest`', covering: Validate `isinstance(sig_header, str)` and compare with `hmac.compare_digest(expected, sig_header)`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "review.bt.missing_constant_time_hmac.en.c3",
+          "criterion_type": "test_design",
+          "label": "Test valid, single-char mismatch, wrong length, and empty/invalid header",
+          "expected_evidence": [
+            "Assert genuine HMAC returns `True`, tampered last/first char returns `False`, and empty/wrong-length strings return `False` cleanly."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Test valid, single-char mismatch, wrong length, and empty/invalid header' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Test valid, single-char mismatch, wrong length, and empty/invalid header' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Test valid, single-char mismatch, wrong length, and empty/invalid header', covering: Assert genuine HMAC returns `True`, tampered last/first char returns `False`, and empty/wrong-length strings return `False` cleanly."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Stripe / OWASP; provenance source.owasp.query_parameterization."
     }
   }
 ]

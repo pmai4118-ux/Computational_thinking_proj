@@ -1,0 +1,330 @@
+{% extends "base.html" %}
+{% set nav_active = "interview" %}
+{% set nav_in_session = true %}
+
+{% block title %}Không gian trả lời — interviewUS{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/workspace.css?v=20261203-code-import">{% endblock %}
+
+{% block content %}
+{% set is_practice = session.session_id.startswith('session.practice.') or session.progress.total_questions == 1 %}
+{% set hints_locked = session.evaluation_timing == 'after_session' and not is_practice %}
+<section class="card workspace-card" aria-labelledby="workspace-heading"
+         data-workspace
+         data-session-id="{{ session.session_id }}"
+         data-evaluation-timing="{{ session.evaluation_timing }}"
+         data-question-id="{{ session.current_question.id if session.current_question else '' }}"
+         data-question-version="{{ session.current_question.version if session.current_question else '' }}"
+         data-current-index="{{ session.progress.current_index }}"
+         data-answer-id="{{ session.current_answer.answer_id if session.current_answer else '' }}"
+         data-answer-revision="{{ session.current_answer.revision if session.current_answer else '' }}">
+
+  <header class="workspace-session-header">
+    <div>
+      <h1 id="workspace-heading">{{ "Luyện một câu" if is_practice else "Phiên phỏng vấn kỹ thuật" }}</h1>
+      <p>{{ "Lưu từng câu và xem đánh giá ở tổng kết phiên." if session.evaluation_timing == "after_session" else "Trình bày lời giải và xem kết quả đối chiếu theo rubric." }}</p>
+    </div>
+    {% if session.current_question %}
+      <a class="btn btn--secondary" href="#answer-heading">Tới phần trả lời</a>
+    {% endif %}
+  </header>
+
+  {% if session.current_question %}
+    <div class="workspace-layout">
+      <!-- 2. Left Sticky Pane: Question & Code Reference -->
+      <article class="workspace-question reading-measure" aria-labelledby="question-heading">
+        <button type="button" class="workspace-back-button" id="workspace-back" aria-haspopup="dialog" aria-controls="workspace-leave-dialog">
+          <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span><span>Quay lại</span>
+        </button>
+        <div class="workspace-question__session" aria-label="Thông tin phiên luyện tập">
+          <div class="workspace-question__session-copy">
+            <span class="workspace-mode-badge">{% if session.evaluation_timing == 'after_session' %}Phản hồi cuối phiên{% else %}Phản hồi từng câu{% endif %}</span>
+            <span class="workspace-progress__meta">Đã lưu {{ session.progress.answered_count }} / {{ session.progress.total_questions }} câu</span>
+          </div>
+          <div class="workspace-progress" aria-label="Tiến độ phiên">
+            <div class="workspace-progress__row">
+              <span id="question-progress-label">Câu {{ session.progress.current_index + 1 }} / {{ session.progress.total_questions }}</span>
+              <progress aria-label="Vị trí câu hỏi trong phiên" max="{{ session.progress.total_questions }}" value="{{ session.progress.current_index + 1 }}">{{ session.progress.current_index + 1 }} / {{ session.progress.total_questions }}</progress>
+            </div>
+          </div>
+        </div>
+        <div class="workspace-question__header">
+          <div class="workspace-tags">
+            <span class="badge">
+              {% if session.current_question.category == "programming_knowledge" %}Kiến thức lập trình
+              {% elif session.current_question.category == "technical_case" %}Tình huống kỹ thuật
+              {% elif session.current_question.category == "algorithm_explanation" %}Giải thích thuật toán
+              {% elif session.current_question.category == "ai_code_review" %}Đánh giá mã nguồn
+              {% else %}{{ session.current_question.category }}{% endif %}
+            </span>
+            {% if session.current_question.source.license_spdx %}
+              <span class="badge">Nguồn mở · {{ session.current_question.source.license_spdx }}</span>
+            {% endif %}
+          </div>
+          <span class="workspace-question__timing-note">Tự luận kỹ thuật · Không khóa đếm ngược</span>
+        </div>
+
+        <h2 id="question-heading">Đề bài chi tiết</h2>
+        <p class="workspace-question__prompt">{{ session.current_question.prompt }}</p>
+
+        {% if session.current_question.code %}
+          <div class="workspace-code-frame">
+            <div class="workspace-code-frame__bar">
+              <div class="workspace-code-dots" aria-hidden="true">
+                <span class="workspace-code-dot workspace-code-dot--red"></span>
+                <span class="workspace-code-dot workspace-code-dot--amber"></span>
+                <span class="workspace-code-dot workspace-code-dot--green"></span>
+                <span class="workspace-code-frame__title">Đoạn mã tham chiếu (chỉ đọc)</span>
+              </div>
+              <span class="workspace-code-lang">{{ session.current_question.code_language or "Code" }}</span>
+            </div>
+            <pre class="code-block"><code>{{ session.current_question.code }}</code></pre>
+          </div>
+        {% endif %}
+
+        {% if session.current_question.constraints %}
+          <div class="workspace-constraints-box">
+            <h3>
+              <span class="material-symbols-outlined" aria-hidden="true">info</span>
+              <span>Ràng buộc cần lưu ý</span>
+            </h3>
+            <ul class="constraint-list">
+              {% for item in session.current_question.constraints %}<li>{{ item }}</li>{% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+
+        {% if hints_locked %}
+        <section class="workspace-hints-card workspace-hints-card--locked" aria-labelledby="hints-locked-heading" data-hints-locked>
+          <div class="workspace-hints-card__heading">
+            <span class="material-symbols-outlined workspace-hints-lock" aria-hidden="true">lock</span>
+            <h3 id="hints-locked-heading">Gợi ý tư duy</h3>
+            <span class="workspace-hints-status">Đã khóa</span>
+          </div>
+          <p>Gợi ý được tắt trong chế độ mô phỏng thực tế. Bạn có thể dùng gợi ý khi luyện có hướng dẫn hoặc luyện từng câu.</p>
+        </section>
+        {% else %}
+        <details class="workspace-hints-card">
+          <summary><span class="material-symbols-outlined" aria-hidden="true">tips_and_updates</span> Gợi ý tư duy</summary>
+          <p class="form-hint">Gợi ý tham khảo đã biên soạn. Hãy tự trình bày giả định, phương án và cách kiểm tra.</p>
+          {% for hint_level in [1, 2, 3] %}
+            <button type="button" class="btn btn--secondary js-load-hint" data-level="{{ hint_level }}" data-question-id="{{ session.current_question.id }}" aria-expanded="false" aria-controls="hint-content-{{ hint_level }}">Gợi ý cấp {{ hint_level }}</button>
+            <p id="hint-content-{{ hint_level }}" class="workspace-hint-content" role="status" hidden></p>
+          {% endfor %}
+        </details>
+        {% endif %}
+
+        <div class="workspace-question__footer">
+          <div>
+            {% if session.current_question.source.url %}
+              <span>Nguồn tham chiếu: </span>
+              <a href="{{ session.current_question.source.url }}" rel="noopener noreferrer" target="_blank">
+                {{ session.current_question.source.source_id }}
+              </a>
+            {% else %}
+              <span>Nguồn: {{ session.current_question.source.source_id }}</span>
+            {% endif %}
+          </div>
+          <span class="workspace-question__id">ID: {{ session.current_question.id }} (v{{ session.current_question.version }})</span>
+        </div>
+      </article>
+
+      <!-- 3. Right Pane: Answer Composer & Coding Box -->
+      <form id="answer-form" class="workspace-answer-form" method="post" action="/sessions/{{ session.session_id }}/answers" novalidate>
+        <div class="answer-panel-heading">
+          <div class="answer-panel-heading__top">
+            <div>
+              <h2 id="answer-heading" tabindex="-1">
+                <span>Trình bày cách giải</span>
+                <span class="answer-panel-dot" aria-hidden="true"></span>
+              </h2>
+              <p class="form-hint answer-panel-heading__sub">Nêu cách suy nghĩ, giả định và cách kiểm tra kết quả.</p>
+            </div>
+            <span class="badge">Tự động lưu nháp</span>
+          </div>
+
+          {% if not session.current_answer %}
+            <div class="workspace-mode-switch" id="editor-view-switch" hidden>
+              <button type="button" class="workspace-mode-switch__btn workspace-mode-switch__btn--active" id="mode-outline-btn" aria-pressed="true">
+                Khung luận điểm
+              </button>
+              <button type="button" class="workspace-mode-switch__btn" id="mode-plain-btn" aria-pressed="false">
+                Toàn văn hợp nhất
+              </button>
+            </div>
+          {% endif %}
+        </div>
+
+        <input type="hidden" name="question_id" value="{{ session.current_question.id }}">
+        <input type="hidden" name="question_version" value="{{ session.current_question.version }}">
+        <input type="hidden" name="client_submission_id" value="{{ submission_id }}">
+
+        {% if session.current_answer %}
+          <div class="alert alert--status" role="status">
+            <p class="alert__title">Câu trả lời đã được lưu trên máy chủ.</p>
+            <p class="alert__hint">Câu trả lời đã khóa. Tiếp tục sang câu kế tiếp; điểm và nhận xét chi tiết sẽ mở sau khi hoàn tất cả phiên.</p>
+          </div>
+        {% endif %}
+
+        <!-- Plain-text snippet toolbar -->
+        {% if not session.current_answer %}
+          <div class="workspace-toolbar" id="editor-toolbar" hidden>
+            <div class="workspace-toolbar__group">
+              <button type="button" class="workspace-toolbar__btn" data-insert-snippet="- " title="Chèn gạch đầu dòng văn bản thuần">
+                <span class="material-symbols-outlined" aria-hidden="true">format_list_bulleted</span>
+                <span>Danh sách</span>
+              </button>
+              <button type="button" class="workspace-toolbar__btn" data-insert-snippet="```&#10;&#10;```" title="Chèn khung mã văn bản thuần">
+                <span class="material-symbols-outlined" aria-hidden="true">code</span>
+                <span>Khối mã</span>
+              </button>
+            </div>
+            <span class="workspace-toolbar__hint">Chèn nhanh định dạng văn bản thuần</span>
+          </div>
+        {% endif %}
+
+        <!-- Structured Argument Outline Boxes (managed by workspace.js when composing) -->
+        <div id="argument-outline-wrap" hidden>
+          <div class="argument-boxes-list" id="argument-boxes-container"></div>
+          <button type="button" class="argument-add-btn" id="add-argument-box">
+            <span class="material-symbols-outlined" aria-hidden="true">add</span>
+            <span>Thêm khung luận điểm</span>
+          </button>
+        </div>
+
+        <!-- Canonical Textarea (always authoritative source for submission & no-JS fallback) -->
+        <div class="form-field" id="canonical-answer-wrap">
+          <label class="form-label" for="answer-text">Câu trả lời của bạn</label>
+          <p class="form-hint" id="answer-guidance">Tối đa 20.000 ký tự (bao gồm cả phần mã). Bản nháp được lưu để tiếp tục sau.</p>
+          <textarea id="answer-text" name="text" class="form-textarea" maxlength="20000"
+                    aria-describedby="answer-guidance answer-counter draft-label"
+                    {% if session.current_answer %}readonly{% endif %}>{% if session.current_answer %}{{ session.current_answer.text }}{% elif answer_text %}{{ answer_text }}{% endif %}</textarea>
+        </div>
+
+        {% set coding_cfg = session.current_question.coding_config %}
+        {% set coding_mode = coding_cfg.mode if coding_cfg else ("optional" if session.current_question.code_language else "optional") %}
+        {% set coding_lang = (coding_cfg.language if coding_cfg and coding_cfg.language else (session.current_question.code_language or "python")) %}
+        {% if coding_mode != "hidden" %}
+          <div class="coding-box"
+               data-coding-panel
+               data-coding-mode="{{ coding_mode }}"
+               data-coding-lang="{{ coding_lang }}"
+               data-starter-code="{{ (coding_cfg.starter_code if coding_cfg and coding_cfg.starter_code else '') | e }}">
+            <input type="hidden" name="code_language" value="{{ coding_lang }}">
+            <div class="coding-box__header">
+              <div class="coding-box__title-group">
+                <span class="material-symbols-outlined coding-box__icon" aria-hidden="true">terminal</span>
+                <label class="form-label coding-box__label" for="answer-code">Khung viết mã / kiểm thử</label>
+                <span class="badge coding-box__lang">{{ coding_lang }}</span>
+                {% if coding_mode == "required" %}
+                  <span class="badge badge--met">Đề có yêu cầu viết mã</span>
+                {% else %}
+                  <span class="badge">Tùy chọn</span>
+                {% endif %}
+              </div>
+              <div class="coding-box__actions">
+                {% if coding_mode == "optional" %}
+                  <button class="btn btn--ghost coding-box__toggle" id="toggle-coding-box" type="button" aria-expanded="false">
+                    Mở khung viết mã
+                  </button>
+                {% endif %}
+              </div>
+            </div>
+
+            <div class="coding-box__body" id="coding-box-body" {% if coding_mode == "optional" %}hidden{% endif %}>
+              <div class="coding-box__toolbar">
+                <span class="coding-box__hint">Tab: thụt 4 dấu cách · Shift+Tab: bỏ thụt · Enter: giữ lề</span>
+                <div class="coding-box__toolbar-buttons">
+                  {% if coding_cfg and coding_cfg.starter_code and not session.current_answer %}
+                    <button class="btn btn--secondary coding-box__tool-btn" id="insert-starter-code" type="button">Chèn khung mẫu</button>
+                  {% endif %}
+                  {% if not session.current_answer %}
+                    <button class="btn btn--ghost coding-box__tool-btn" id="clear-code" type="button">Xóa mã</button>
+                  {% endif %}
+                </div>
+              </div>
+              {% if not session.current_answer %}
+                <div id="source-import" class="source-import" hidden>
+                  <label for="source-file" class="source-import__picker">
+                    <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
+                    Chọn tệp mã nguồn
+                  </label>
+                  <input type="file" class="sr-only" id="source-file" accept=".py,.java,.js,.ts,.go,.rs,.c,.cpp,.cs,.kt,.rb,.php,.swift,.sql,.sh,.txt" aria-describedby="source-file-help source-file-status">
+                  <p class="form-hint" id="source-file-help">UTF-8 · Tối đa 80 KB. Xem và sửa mã trước khi nộp.</p>
+                  <p class="form-hint" id="source-file-status" role="status" hidden></p>
+                </div>
+              {% endif %}
+              <textarea id="answer-code"
+                        name="code_text"
+                        class="coding-box__textarea"
+                        spellcheck="false"
+                        autocomplete="off"
+                        autocapitalize="off"
+                        placeholder="{{ coding_cfg.placeholder if coding_cfg and coding_cfg.placeholder else 'Viết đoạn mã, câu lệnh SQL hoặc ca kiểm thử assert tại đây...' }}"
+                        {% if session.current_answer %}readonly{% endif %}></textarea>
+              <div class="coding-box__footer">
+                <span class="form-hint" id="code-line-count">0 dòng mã</span>
+                <span class="form-hint">Khi gửi, mã được tự động ghép chuẩn khối <code>```{{ coding_lang }}</code> vào bài nộp.</span>
+              </div>
+            </div>
+          </div>
+        {% endif %}
+
+        <div class="workspace-meta-bar">
+          <p class="form-hint" id="draft-label" data-draft-label>
+            {% if session.current_answer %}Đã lưu câu trả lời{% elif session.current_draft %}Đã khôi phục bản nháp{% else %}Bản nháp chưa gửi{% endif %}
+          </p>
+          <p class="workspace-counter" id="answer-counter" aria-live="polite"></p>
+        </div>
+
+        <p class="alert alert--error" id="workspace-error" role="alert" tabindex="-1" hidden></p>
+        <p class="alert alert--status" id="workspace-status" role="status" aria-live="polite" hidden></p>
+        <section id="workspace-activity" aria-label="Trạng thái xử lý câu trả lời" hidden></section>
+
+        <div class="action-row" id="session-expired-recovery" hidden>
+          <a class="btn btn--primary" id="restart-session-link" href="/setup">Bắt đầu phiên luyện tập mới</a>
+          <a class="btn btn--secondary" href="/">Về trang danh sách phiên</a>
+        </div>
+
+        <div class="action-row workspace-primary-actions">
+          <button class="btn btn--primary" id="submit-answer" type="submit" {% if session.current_answer %}hidden{% endif %}>{{ "Lưu và tiếp tục" if session.evaluation_timing == "after_session" else "Gửi câu trả lời" }}</button>
+          {% if session.current_answer %}
+            <button class="btn btn--primary" id="continue-saved" type="submit" name="action" value="continue_saved">Tiếp tục</button>
+          {% endif %}
+        </div>
+
+        <div class="workspace-secondary-actions" aria-label="Tùy chọn phiên">
+          <button class="btn btn--ghost" id="save-exit" type="submit" name="action" value="save_exit">Lưu và thoát</button>
+        </div>
+      </form>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <h2>Không còn câu hỏi đang chờ</h2>
+      <p>Phiên đã lưu {{ session.progress.answered_count }} trên {{ session.progress.total_questions }} câu. Mở tổng kết để xem phần đã hoàn thành và câu còn thiếu.</p>
+      <a class="btn btn--primary" href="/sessions/{{ session.session_id }}/summary">Mở tổng kết phiên</a>
+    </div>
+  {% endif %}
+</section>
+{% if session.current_question %}
+<dialog class="workspace-leave-dialog" id="workspace-leave-dialog" aria-labelledby="workspace-leave-title" aria-describedby="workspace-leave-description">
+  <div class="workspace-leave-dialog__top">
+    <span class="workspace-leave-dialog__symbol" aria-hidden="true"><span class="material-symbols-outlined">logout</span></span>
+    <button type="button" class="icon-button" id="workspace-leave-close" aria-label="Đóng hộp thoại, tiếp tục làm bài"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+  </div>
+  <div class="workspace-leave-dialog__copy">
+    <h2 id="workspace-leave-title">Rời phiên luyện tập?</h2>
+    <p id="workspace-leave-description">Bạn đang quay về trang phỏng vấn. Nếu rời đi, hệ thống sẽ không lưu thêm thay đổi trong bài đang viết.</p>
+    <p class="workspace-leave-dialog__note"><span class="material-symbols-outlined" aria-hidden="true">cloud_done</span><span>Nội dung đã tự động lưu hoặc đã gửi trước đó vẫn được giữ.</span></p>
+  </div>
+  <div class="workspace-leave-dialog__actions">
+    <button type="button" class="btn btn--primary" id="workspace-leave-stay" autofocus>Tiếp tục làm bài</button>
+    <button type="button" class="btn btn--secondary workspace-leave-dialog__confirm" id="workspace-leave-confirm">Rời phiên, không lưu thêm</button>
+  </div>
+</dialog>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/js/workspace.js?v=20261204-source" defer></script>
+<script src="/static/js/workspace_hints.js?v=20261129-hint-lock1" defer></script>
+{% endblock %}

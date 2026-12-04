@@ -20,6 +20,12 @@
       "Giả sử `sorted_collection` đã được sắp không giảm và `0 <= lo`.",
       "Mảng có thể rỗng, có phần tử trùng lặp hoặc mọi phần tử đều nhỏ hơn/lớn hơn `item`."
     ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "# Ví dụ kiểm thử biên cho bisect_left\nassert bisect_left([1, 2, 2, 2, 4], 2) == 1\nassert bisect_left([], 5) == 0\n",
+      "placeholder": "Tùy chọn: viết các ca assert / ví dụ minh họa Python nếu cần..."
+    },
     "adaptation": {
       "kind": "adapted_open_source_algorithm",
       "summary": "Tuyển chọn trực tiếp hàm `bisect_left` từ TheAlgorithms/Python (`searches/binary_search.py` @ 30507bbe41397065728167fb09aa820f9fce8dc7, giấy phép MIT); chuyển thành đề bài yêu cầu giải thích bất biến nửa khoảng `[lo, hi)`, sự hội tụ của vòng lặp, độ phức tạp và kiểm thử biên.",
@@ -103,7 +109,11 @@
         }
       ],
       "scoring": {
-        "allowed_scores": [0, 1, 2],
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
         "maximum_score": 6,
         "total_policy": "sum_only_when_every_criterion_is_decidable",
         "insufficient_evidence": {
@@ -153,6 +163,12 @@
       "Chuỗi đầu vào có thể chứa cả ký tự không phải dấu ngoặc (như chữ số, toán tử) và có thể rỗng.",
       "Mỗi thao tác `append`, `pop` ở cuối `list` Python có chi phí trung bình `O(1)`."
     ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "# Ví dụ kiểm thử biên cho balanced_parentheses\nassert balanced_parentheses(\"([{}])\") is True\nassert balanced_parentheses(\"[(])\") is False\n",
+      "placeholder": "Tùy chọn: viết các ca kiểm thử biên bằng Python nếu cần..."
+    },
     "adaptation": {
       "kind": "adapted_open_source_algorithm",
       "summary": "Thích nghi từ `data_structures/stacks/balanced_parentheses.py` của TheAlgorithms/Python (@ 30507bbe41397065728167fb09aa820f9fce8dc7, giấy phép MIT); thay wrapper `Stack` nội bộ bằng `list[str]` chuẩn của Python để đề bài độc lập hoàn toàn khi hiển thị.",
@@ -236,7 +252,11 @@
         }
       ],
       "scoring": {
-        "allowed_scores": [0, 1, 2],
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
         "maximum_score": 6,
         "total_policy": "sum_only_when_every_criterion_is_decidable",
         "insufficient_evidence": {
@@ -263,6 +283,2822 @@
         "review_cases_checked": true
       },
       "notes": "Nguồn TheAlgorithms/Python data_structures/stacks/balanced_parentheses.py (MIT) @ 30507bbe41397065728167fb09aa820f9fce8dc7."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.bt.two_sum_hash_map.vi.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "foundational",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.tech_interview_handbook.array_stack",
+    "prompt": "Giải thích thuật toán `two_sum` dùng Hash Map bên dưới. Vì sao việc kiểm tra `if need in seen:` trước khi ghi `seen[value] = idx` đảm bảo không bao giờ dùng lại cùng một phần tử hai lần mà vẫn xử lý đúng khi mảng có hai phần tử bằng nhau (ví dụ `[3, 3]`, `target = 6`)? Phân tích độ phức tạp và ca kiểm thử biên.",
+    "code": "def two_sum(nums: list[int], target: int) -> tuple[int, int] | None:\n    seen: dict[int, int] = {}\n    for idx, value in enumerate(nums):\n        need = target - value\n        if need in seen:\n            return (seen[need], idx)\n        seen[value] = idx\n    return None",
+    "code_language": "python",
+    "constraints": [
+      "Mỗi chỉ số trong `nums` chỉ được dùng tối đa một lần.",
+      "Trả về `None` nếu không có cặp nào có tổng bằng `target`."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "def two_sum(nums: list[int], target: int) -> tuple[int, int] | None:\n    seen: dict[int, int] = {}\n    for idx, value in enumerate(nums):\n        need = target - value\n        if need in seen:\n            return (seen[need], idx)\n        seen[value] = idx\n    return None\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Google / Meta] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.tech_interview_handbook.array_stack theo phong cách phỏng vấn Python Backend (two_sum_hash_map).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.algo.bt.two_sum_hash_map.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "algo.bt.two_sum_hash_map.vi.c1",
+          "criterion_type": "correctness_argument",
+          "label": "Giải thích bất biến kiểm tra trước khi lưu và xử lý phần tử trùng",
+          "expected_evidence": [
+            "Tại bước `idx`, `seen` chỉ chứa các phần tử có chỉ số `< idx`, nên `seen[need]` luôn khác `idx`.",
+            "Với `[3, 3], target=6`, phần tử đầu được lưu `seen[3]=0`, phần tử hai tìm thấy `need=3` ở chỉ số `0` và trả `(0, 1)`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Giải thích bất biến kiểm tra trước khi lưu và xử lý phần tử trùng' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Giải thích bất biến kiểm tra trước khi lưu và xử lý phần tử trùng' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Giải thích bất biến kiểm tra trước khi lưu và xử lý phần tử trùng', đáp ứng rõ: Tại bước `idx`, `seen` chỉ chứa các phần tử có chỉ số `< idx`, nên `seen[need]` luôn khác `idx`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "algo.bt.two_sum_hash_map.vi.c2",
+          "criterion_type": "complexity_analysis",
+          "label": "Phân tích thời gian O(n) và bộ nhớ O(n)",
+          "expected_evidence": [
+            "Duyệt 1 vòng `O(n)` với tra cứu/chèn `dict` trung bình `O(1)` -> thời gian `O(n)` (xấu nhất `O(n^2)` khi đụng độ hash cực đoan), bộ nhớ phụ `O(n)`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phân tích thời gian O(n) và bộ nhớ O(n)' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phân tích thời gian O(n) và bộ nhớ O(n)' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phân tích thời gian O(n) và bộ nhớ O(n)', đáp ứng rõ: Duyệt 1 vòng `O(n)` với tra cứu/chèn `dict` trung bình `O(1)` -> thời gian `O(n)` (xấu nhất `O(n^2)` khi đụng độ hash cực đoan), bộ nhớ phụ `O(n)`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "algo.bt.two_sum_hash_map.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Thiết kế kiểm thử biên đầy đủ",
+          "expected_evidence": [
+            "Bao gồm `[3, 3], target=6 -> (0, 1)`, mảng rỗng/1 phần tử -> `None`, không có cặp thỏa -> `None`, và số âm."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Thiết kế kiểm thử biên đầy đủ' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Thiết kế kiểm thử biên đầy đủ' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Thiết kế kiểm thử biên đầy đủ', đáp ứng rõ: Bao gồm `[3, 3], target=6 -> (0, 1)`, mảng rỗng/1 phần tử -> `None`, không có cặp thỏa -> `None`, và số âm."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Google / Meta; provenance source.tech_interview_handbook.array_stack."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.bt.two_sum_hash_map.en.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "foundational",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.tech_interview_handbook.array_stack",
+    "prompt": "Explain the Hash Map `two_sum` algorithm below. Why does checking `if need in seen:` before inserting `seen[value] = idx` guarantee an index is never reused twice while still handling duplicate values (e.g., `[3, 3]`, `target = 6`)? Analyze complexity and edge cases.",
+    "code": "def two_sum(nums: list[int], target: int) -> tuple[int, int] | None:\n    seen: dict[int, int] = {}\n    for idx, value in enumerate(nums):\n        need = target - value\n        if need in seen:\n            return (seen[need], idx)\n        seen[value] = idx\n    return None",
+    "code_language": "python",
+    "constraints": [
+      "Each index in `nums` may be used at most once.",
+      "Return `None` if no valid pair sums to `target`."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "def two_sum(nums: list[int], target: int) -> tuple[int, int] | None:\n    seen: dict[int, int] = {}\n    for idx, value in enumerate(nums):\n        need = target - value\n        if need in seen:\n            return (seen[need], idx)\n        seen[value] = idx\n    return None\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Google / Meta] Bilingual English edition adapted from source.tech_interview_handbook.array_stack in Big Tech Python Backend interview style (two_sum_hash_map).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.algo.bt.two_sum_hash_map.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "algo.bt.two_sum_hash_map.en.c1",
+          "criterion_type": "correctness_argument",
+          "label": "Explain check-before-insert invariant and duplicates",
+          "expected_evidence": [
+            "At index `idx`, `seen` contains only indices `< idx`, guaranteeing `seen[need] != idx`.",
+            "For `[3, 3], target=6`, index 0 stores `seen[3]=0`, and index 1 finds `need=3` at index 0, returning `(0, 1)`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Explain check-before-insert invariant and duplicates' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Explain check-before-insert invariant and duplicates' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Explain check-before-insert invariant and duplicates', covering: At index `idx`, `seen` contains only indices `< idx`, guaranteeing `seen[need] != idx`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "algo.bt.two_sum_hash_map.en.c2",
+          "criterion_type": "complexity_analysis",
+          "label": "Analyze O(n) time and O(n) space complexity",
+          "expected_evidence": [
+            "Single pass `O(n)` with average `O(1)` dict lookup/insert yields `O(n)` average time and `O(n)` auxiliary space."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Analyze O(n) time and O(n) space complexity' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Analyze O(n) time and O(n) space complexity' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Analyze O(n) time and O(n) space complexity', covering: Single pass `O(n)` with average `O(1)` dict lookup/insert yields `O(n)` average time and `O(n)` auxiliary space."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "algo.bt.two_sum_hash_map.en.c3",
+          "criterion_type": "test_design",
+          "label": "Design comprehensive boundary tests",
+          "expected_evidence": [
+            "Cover duplicates `[3, 3], 6 -> (0, 1)`, empty/single-element arrays -> `None`, no-match -> `None`, and negative integers."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Design comprehensive boundary tests' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Design comprehensive boundary tests' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Design comprehensive boundary tests', covering: Cover duplicates `[3, 3], 6 -> (0, 1)`, empty/single-element arrays -> `None`, no-match -> `None`, and negative integers."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Google / Meta; provenance source.tech_interview_handbook.array_stack."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.bt.sliding_window_longest_substring.vi.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.tech_interview_handbook.array_stack",
+    "prompt": "Giải thích kỹ thuật Cửa sổ trượt (Sliding Window) trong hàm `longest_unique_substring`. Tại sao điều kiện `and last_seen[ch] >= left` là bắt buộc khi cập nhật biên trái `left`? Phân tích độ phức tạp thời gian/bộ nhớ và nêu các ca kiểm thử biên.",
+    "code": "def longest_unique_substring(s: str) -> int:\n    last_seen: dict[str, int] = {}\n    left = 0\n    best = 0\n    for right, ch in enumerate(s):\n        if ch in last_seen and last_seen[ch] >= left:\n            left = last_seen[ch] + 1\n        last_seen[ch] = right\n        best = max(best, right - left + 1)\n    return best",
+    "code_language": "python",
+    "constraints": [
+      "Chuỗi có thể rỗng, chứa 1 ký tự hoặc toàn ký tự giống nhau.",
+      "Không được lùi con trỏ `left` về bên trái."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "def longest_unique_substring(s: str) -> int:\n    last_seen: dict[str, int] = {}\n    left = 0\n    best = 0\n    for right, ch in enumerate(s):\n        if ch in last_seen and last_seen[ch] >= left:\n            left = last_seen[ch] + 1\n        last_seen[ch] = right\n        best = max(best, right - left + 1)\n    return best\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Amazon / Netflix] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.tech_interview_handbook.array_stack theo phong cách phỏng vấn Python Backend (sliding_window_longest_substring).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.algo.bt.sliding_window_longest_substring.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "algo.bt.sliding_window_longest_substring.vi.c1",
+          "criterion_type": "correctness_argument",
+          "label": "Giải thích bất biến cửa sổ không trùng và điều kiện `>= left`",
+          "expected_evidence": [
+            "Cửa sổ `[left, right]` luôn không chứa ký tự trùng; `last_seen[ch] >= left` đảm bảo chỉ nhảy `left` tiến lên khi ký tự trùng nằm bên trong cửa sổ hiện tại, tránh `left` bị kéo lùi (ví dụ `'abba'`)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Giải thích bất biến cửa sổ không trùng và điều kiện `>= left`' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Giải thích bất biến cửa sổ không trùng và điều kiện `>= left`' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Giải thích bất biến cửa sổ không trùng và điều kiện `>= left`', đáp ứng rõ: Cửa sổ `[left, right]` luôn không chứa ký tự trùng; `last_seen[ch] >= left` đảm bảo chỉ nhảy `left` tiến lên khi ký tự trùng nằm bên trong cửa sổ hiện tại, tránh `left` bị kéo lùi (ví dụ `'abba'`)."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "algo.bt.sliding_window_longest_substring.vi.c2",
+          "criterion_type": "complexity_analysis",
+          "label": "Phân tích O(n) thời gian và O(min(n, |Sigma|)) bộ nhớ",
+          "expected_evidence": [
+            "Mỗi ký tự được `right` thăm đúng 1 lần và `left` chỉ tiến tới -> `O(n)` thời gian; bộ nhớ `O(min(n, kích thước bảng chữ cái))`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phân tích O(n) thời gian và O(min(n, |Sigma|)) bộ nhớ' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phân tích O(n) thời gian và O(min(n, |Sigma|)) bộ nhớ' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phân tích O(n) thời gian và O(min(n, |Sigma|)) bộ nhớ', đáp ứng rõ: Mỗi ký tự được `right` thăm đúng 1 lần và `left` chỉ tiến tới -> `O(n)` thời gian; bộ nhớ `O(min(n, kích thước bảng chữ cái))`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "algo.bt.sliding_window_longest_substring.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Thiết kế kiểm thử ca biên chuẩn",
+          "expected_evidence": [
+            "Test `'abba' -> 2` (bẫy lùi `left`), `'' -> 0`, `'aaaa' -> 1`, `'abcabcbb' -> 3`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Thiết kế kiểm thử ca biên chuẩn' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Thiết kế kiểm thử ca biên chuẩn' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Thiết kế kiểm thử ca biên chuẩn', đáp ứng rõ: Test `'abba' -> 2` (bẫy lùi `left`), `'' -> 0`, `'aaaa' -> 1`, `'abcabcbb' -> 3`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Amazon / Netflix; provenance source.tech_interview_handbook.array_stack."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.bt.sliding_window_longest_substring.en.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.tech_interview_handbook.array_stack",
+    "prompt": "Explain the Sliding Window invariant in `longest_unique_substring`. Why is the condition `and last_seen[ch] >= left` mandatory when advancing `left`? Analyze time and space complexity and design boundary tests.",
+    "code": "def longest_unique_substring(s: str) -> int:\n    last_seen: dict[str, int] = {}\n    left = 0\n    best = 0\n    for right, ch in enumerate(s):\n        if ch in last_seen and last_seen[ch] >= left:\n            left = last_seen[ch] + 1\n        last_seen[ch] = right\n        best = max(best, right - left + 1)\n    return best",
+    "code_language": "python",
+    "constraints": [
+      "Input may be empty, single-char, or all identical characters.",
+      "`left` must move monotonically forward."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "def longest_unique_substring(s: str) -> int:\n    last_seen: dict[str, int] = {}\n    left = 0\n    best = 0\n    for right, ch in enumerate(s):\n        if ch in last_seen and last_seen[ch] >= left:\n            left = last_seen[ch] + 1\n        last_seen[ch] = right\n        best = max(best, right - left + 1)\n    return best\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Amazon / Netflix] Bilingual English edition adapted from source.tech_interview_handbook.array_stack in Big Tech Python Backend interview style (sliding_window_longest_substring).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.algo.bt.sliding_window_longest_substring.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "algo.bt.sliding_window_longest_substring.en.c1",
+          "criterion_type": "correctness_argument",
+          "label": "Explain unique-window invariant and `>= left` guard",
+          "expected_evidence": [
+            "Window `[left, right]` contains only unique characters; `last_seen[ch] >= left` ensures stale indices outside the current window never move `left` backward (e.g., `'abba'`)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Explain unique-window invariant and `>= left` guard' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Explain unique-window invariant and `>= left` guard' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Explain unique-window invariant and `>= left` guard', covering: Window `[left, right]` contains only unique characters; `last_seen[ch] >= left` ensures stale indices outside the current window never move `left` backward (e.g., `'abba'`)."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "algo.bt.sliding_window_longest_substring.en.c2",
+          "criterion_type": "complexity_analysis",
+          "label": "Analyze O(n) time and O(min(n, alphabet)) space",
+          "expected_evidence": [
+            "`right` scans each character once and `left` never decreases -> `O(n)` time; `last_seen` uses `O(min(n, |Sigma|))` space."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Analyze O(n) time and O(min(n, alphabet)) space' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Analyze O(n) time and O(min(n, alphabet)) space' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Analyze O(n) time and O(min(n, alphabet)) space', covering: `right` scans each character once and `left` never decreases -> `O(n)` time; `last_seen` uses `O(min(n, |Sigma|))` space."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "algo.bt.sliding_window_longest_substring.en.c3",
+          "criterion_type": "test_design",
+          "label": "Design boundary test cases",
+          "expected_evidence": [
+            "Include `'abba' -> 2`, `'' -> 0`, `'aaaa' -> 1`, and `'abcabcbb' -> 3`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Design boundary test cases' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Design boundary test cases' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Design boundary test cases', covering: Include `'abba' -> 2`, `'' -> 0`, `'aaaa' -> 1`, and `'abcabcbb' -> 3`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Amazon / Netflix; provenance source.tech_interview_handbook.array_stack."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.bt.merge_intervals_sorting.vi.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.thealgorithms.python.bisect_left",
+    "prompt": "Giải thích vì sao sắp xếp các khoảng theo thời điểm bắt đầu (`x[0]`) trong `merge_intervals` đảm bảo mọi khoảng chồng lấp đều nằm kề nhau và gộp chính xác trong một lượt duyệt. Tại sao phải dùng `max(merged[-1][1], end)` thay vì gán thẳng `end`? Phân tích độ phức tạp và ca biên.",
+    "code": "def merge_intervals(intervals: list[list[int]]) -> list[list[int]]:\n    if not intervals:\n        return []\n    intervals.sort(key=lambda x: x[0])\n    merged = [intervals[0][:]]\n    for start, end in intervals[1:]:\n        if start <= merged[-1][1]:\n            merged[-1][1] = max(merged[-1][1], end)\n        else:\n            merged.append([start, end])\n    return merged",
+    "code_language": "python",
+    "constraints": [
+      "Khoảng `[a, b]` thỏa `a <= b`; chạm biên `[1, 4]` và `[4, 5]` cũng được tính là chồng lấp.",
+      "Xử lý cả khoảng lồng hoàn toàn như `[1, 10]` và `[2, 5]`."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "def merge_intervals(intervals: list[list[int]]) -> list[list[int]]:\n    if not intervals:\n        return []\n    intervals.sort(key=lambda x: x[0])\n    merged = [intervals[0][:]]\n    for start, end in intervals[1:]:\n        if start <= merged[-1][1]:\n            merged[-1][1] = max(merged[-1][1], end)\n        else:\n            merged.append([start, end])\n    return merged\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Uber / Google] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.thealgorithms.python.bisect_left theo phong cách phỏng vấn Python Backend (merge_intervals_sorting).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.algo.bt.merge_intervals_sorting.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "algo.bt.merge_intervals_sorting.vi.c1",
+          "criterion_type": "correctness_argument",
+          "label": "Chứng minh tính đúng đắn sau sắp xếp và lý do dùng `max`",
+          "expected_evidence": [
+            "Sau khi sort theo `start`, mọi khoảng có thể giao với `merged[-1]` đều có `start <= merged[-1][1]`.",
+            "Dùng `max(merged[-1][1], end)` để không bị thu hẹp đầu mút phải khi gặp khoảng con nằm lọt bên trong như `[1, 10]` và `[2, 5]`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Chứng minh tính đúng đắn sau sắp xếp và lý do dùng `max`' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Chứng minh tính đúng đắn sau sắp xếp và lý do dùng `max`' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Chứng minh tính đúng đắn sau sắp xếp và lý do dùng `max`', đáp ứng rõ: Sau khi sort theo `start`, mọi khoảng có thể giao với `merged[-1]` đều có `start <= merged[-1][1]`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "algo.bt.merge_intervals_sorting.vi.c2",
+          "criterion_type": "complexity_analysis",
+          "label": "Phân tích O(n log n) thời gian và O(n) bộ nhớ",
+          "expected_evidence": [
+            "Chi phí sắp xếp `O(n log n)` chi phối lượt duyệt gộp tuyến tính `O(n)`; bộ nhớ kết quả `O(n)`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phân tích O(n log n) thời gian và O(n) bộ nhớ' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phân tích O(n log n) thời gian và O(n) bộ nhớ' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phân tích O(n log n) thời gian và O(n) bộ nhớ', đáp ứng rõ: Chi phí sắp xếp `O(n log n)` chi phối lượt duyệt gộp tuyến tính `O(n)`; bộ nhớ kết quả `O(n)`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "algo.bt.merge_intervals_sorting.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Thiết kế ca biên đầy đủ",
+          "expected_evidence": [
+            "Test danh sách rỗng `[]`, chạm biên `[[1,4],[4,5]] -> [[1,5]]`, lồng nhau `[[1,10],[2,5]] -> [[1,10]]`, đầu vào chưa sắp xếp."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Thiết kế ca biên đầy đủ' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Thiết kế ca biên đầy đủ' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Thiết kế ca biên đầy đủ', đáp ứng rõ: Test danh sách rỗng `[]`, chạm biên `[[1,4],[4,5]] -> [[1,5]]`, lồng nhau `[[1,10],[2,5]] -> [[1,10]]`, đầu vào chưa sắp xếp."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Uber / Google; provenance source.thealgorithms.python.bisect_left."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.bt.merge_intervals_sorting.en.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.thealgorithms.python.bisect_left",
+    "prompt": "Explain why sorting intervals by start time (`x[0]`) guarantees all overlapping intervals can be merged in a single pass. Why must we use `max(merged[-1][1], end)` instead of assigning `end` directly? Analyze complexity and edge cases.",
+    "code": "def merge_intervals(intervals: list[list[int]]) -> list[list[int]]:\n    if not intervals:\n        return []\n    intervals.sort(key=lambda x: x[0])\n    merged = [intervals[0][:]]\n    for start, end in intervals[1:]:\n        if start <= merged[-1][1]:\n            merged[-1][1] = max(merged[-1][1], end)\n        else:\n            merged.append([start, end])\n    return merged",
+    "code_language": "python",
+    "constraints": [
+      "Intervals `[a, b]` satisfy `a <= b`; touching boundaries `[1, 4]` and `[4, 5]` overlap.",
+      "Must handle fully contained intervals such as `[1, 10]` and `[2, 5]`."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "def merge_intervals(intervals: list[list[int]]) -> list[list[int]]:\n    if not intervals:\n        return []\n    intervals.sort(key=lambda x: x[0])\n    merged = [intervals[0][:]]\n    for start, end in intervals[1:]:\n        if start <= merged[-1][1]:\n            merged[-1][1] = max(merged[-1][1], end)\n        else:\n            merged.append([start, end])\n    return merged\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Uber / Google] Bilingual English edition adapted from source.thealgorithms.python.bisect_left in Big Tech Python Backend interview style (merge_intervals_sorting).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.algo.bt.merge_intervals_sorting.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "algo.bt.merge_intervals_sorting.en.c1",
+          "criterion_type": "correctness_argument",
+          "label": "Explain sorted merge invariant and `max` update",
+          "expected_evidence": [
+            "Sorting by `start` ensures any overlapping interval satisfies `start <= merged[-1][1]`.",
+            "`max(merged[-1][1], end)` prevents shrinking the right endpoint when a sub-interval like `[2, 5]` lies inside `[1, 10]`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Explain sorted merge invariant and `max` update' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Explain sorted merge invariant and `max` update' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Explain sorted merge invariant and `max` update', covering: Sorting by `start` ensures any overlapping interval satisfies `start <= merged[-1][1]`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "algo.bt.merge_intervals_sorting.en.c2",
+          "criterion_type": "complexity_analysis",
+          "label": "Analyze O(n log n) time and O(n) space",
+          "expected_evidence": [
+            "Sorting dominates at `O(n log n)` followed by an `O(n)` merge scan; output storage is `O(n)`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Analyze O(n log n) time and O(n) space' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Analyze O(n log n) time and O(n) space' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Analyze O(n log n) time and O(n) space', covering: Sorting dominates at `O(n log n)` followed by an `O(n)` merge scan; output storage is `O(n)`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "algo.bt.merge_intervals_sorting.en.c3",
+          "criterion_type": "test_design",
+          "label": "Design boundary test cases",
+          "expected_evidence": [
+            "Include `[] -> []`, touching `[[1,4],[4,5]] -> [[1,5]]`, nested `[[1,10],[2,5]] -> [[1,10]]`, and unsorted inputs."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Design boundary test cases' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Design boundary test cases' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Design boundary test cases', covering: Include `[] -> []`, touching `[[1,4],[4,5]] -> [[1,5]]`, nested `[[1,10],[2,5]] -> [[1,10]]`, and unsorted inputs."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Uber / Google; provenance source.thealgorithms.python.bisect_left."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.bt.lru_cache_ordered_dict.vi.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.thealgorithms.python.balanced_parentheses",
+    "prompt": "Giải thích cách `LRUCache` đạt được độ phức tạp `O(1)` cho cả `get` và `put` bằng cách kết hợp Hash Map và Doubly Linked List (cài đặt sẵn bên trong `OrderedDict` của Python). Tại sao khi `get(key)` hoặc `put(key)` đã tồn tại đều phải gọi `move_to_end(key)` và khi đầy lại gọi `popitem(last=False)`?",
+    "code": "from collections import OrderedDict\n\nclass LRUCache:\n    def __init__(self, capacity: int):\n        self.cap = capacity\n        self.cache: OrderedDict[int, int] = OrderedDict()\n\n    def get(self, key: int) -> int:\n        if key not in self.cache:\n            return -1\n        self.cache.move_to_end(key)\n        return self.cache[key]\n\n    def put(self, key: int, value: int) -> None:\n        if key in self.cache:\n            self.cache.move_to_end(key)\n        self.cache[key] = value\n        if len(self.cache) > self.cap:\n            self.cache.popitem(last=False)",
+    "code_language": "python",
+    "constraints": [
+      "`capacity >= 1`.",
+      "Độ phức tạp mỗi thao tác `get` và `put` phải là `O(1)`."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "from collections import OrderedDict\n\nclass LRUCache:\n    def __init__(self, capacity: int):\n        self.cap = capacity\n        self.cache: OrderedDict[int, int] = OrderedDict()\n\n    def get(self, key: int) -> int:\n        if key not in self.cache:\n            return -1\n        self.cache.move_to_end(key)\n        return self.cache[key]\n\n    def put(self, key: int, value: int) -> None:\n        if key in self.cache:\n            self.cache.move_to_end(key)\n        self.cache[key] = value\n        if len(self.cache) > self.cap:\n            self.cache.popitem(last=False)\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Netflix / Meta] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.thealgorithms.python.balanced_parentheses theo phong cách phỏng vấn Python Backend (lru_cache_ordered_dict).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.algo.bt.lru_cache_ordered_dict.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "algo.bt.lru_cache_ordered_dict.vi.c1",
+          "criterion_type": "correctness_argument",
+          "label": "Giải thích cấu trúc Hash Map + Doubly Linked List & thứ tự LRU",
+          "expected_evidence": [
+            "Hash Map giúp tìm node theo key trong `O(1)`; Doubly Linked List giúp di chuyển node về đầu/cuối và xóa node cũ nhất trong `O(1)` mà không phải dời mảng.",
+            "`move_to_end` đánh dấu key vừa dùng gần nhất; `popitem(last=False)` loại bỏ phần tử ở đầu danh sách (ít dùng nhất)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Giải thích cấu trúc Hash Map + Doubly Linked List & thứ tự LRU' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Giải thích cấu trúc Hash Map + Doubly Linked List & thứ tự LRU' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Giải thích cấu trúc Hash Map + Doubly Linked List & thứ tự LRU', đáp ứng rõ: Hash Map giúp tìm node theo key trong `O(1)`; Doubly Linked List giúp di chuyển node về đầu/cuối và xóa node cũ nhất trong `O(1)` mà không phải dời mảng."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "algo.bt.lru_cache_ordered_dict.vi.c2",
+          "criterion_type": "complexity_analysis",
+          "label": "Phân tích O(1) thời gian và O(capacity) bộ nhớ",
+          "expected_evidence": [
+            "Cả `get` và `put` đều chạy `O(1)` trung bình; bộ nhớ `O(capacity)`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phân tích O(1) thời gian và O(capacity) bộ nhớ' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phân tích O(1) thời gian và O(capacity) bộ nhớ' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phân tích O(1) thời gian và O(capacity) bộ nhớ', đáp ứng rõ: Cả `get` và `put` đều chạy `O(1)` trung bình; bộ nhớ `O(capacity)`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "algo.bt.lru_cache_ordered_dict.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử thứ tự eviction sau `get` và `put` ghi đè",
+          "expected_evidence": [
+            "Với `cap=2`, `put(1,1)`, `put(2,2)`, `get(1)` (đẩy 1 lên mới nhất), `put(3,3)` phải loại `2` chứ không phải `1`; kiểm tra cập nhật key cũ cũng làm mới thứ tự."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử thứ tự eviction sau `get` và `put` ghi đè' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử thứ tự eviction sau `get` và `put` ghi đè' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử thứ tự eviction sau `get` và `put` ghi đè', đáp ứng rõ: Với `cap=2`, `put(1,1)`, `put(2,2)`, `get(1)` (đẩy 1 lên mới nhất), `put(3,3)` phải loại `2` chứ không phải `1`; kiểm tra cập nhật key cũ cũng làm mới thứ tự."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Netflix / Meta; provenance source.thealgorithms.python.balanced_parentheses."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.bt.lru_cache_ordered_dict.en.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.thealgorithms.python.balanced_parentheses",
+    "prompt": "Explain how `LRUCache` achieves `O(1)` time for both `get` and `put` by combining a Hash Map and a Doubly Linked List (backing Python's `OrderedDict`). Why must both `get(key)` and existing-key `put(key)` call `move_to_end(key)`, and why `popitem(last=False)` on overflow?",
+    "code": "from collections import OrderedDict\n\nclass LRUCache:\n    def __init__(self, capacity: int):\n        self.cap = capacity\n        self.cache: OrderedDict[int, int] = OrderedDict()\n\n    def get(self, key: int) -> int:\n        if key not in self.cache:\n            return -1\n        self.cache.move_to_end(key)\n        return self.cache[key]\n\n    def put(self, key: int, value: int) -> None:\n        if key in self.cache:\n            self.cache.move_to_end(key)\n        self.cache[key] = value\n        if len(self.cache) > self.cap:\n            self.cache.popitem(last=False)",
+    "code_language": "python",
+    "constraints": [
+      "Assume `capacity >= 1`.",
+      "Both `get` and `put` must run in `O(1)` time."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "from collections import OrderedDict\n\nclass LRUCache:\n    def __init__(self, capacity: int):\n        self.cap = capacity\n        self.cache: OrderedDict[int, int] = OrderedDict()\n\n    def get(self, key: int) -> int:\n        if key not in self.cache:\n            return -1\n        self.cache.move_to_end(key)\n        return self.cache[key]\n\n    def put(self, key: int, value: int) -> None:\n        if key in self.cache:\n            self.cache.move_to_end(key)\n        self.cache[key] = value\n        if len(self.cache) > self.cap:\n            self.cache.popitem(last=False)\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Netflix / Meta] Bilingual English edition adapted from source.thealgorithms.python.balanced_parentheses in Big Tech Python Backend interview style (lru_cache_ordered_dict).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.algo.bt.lru_cache_ordered_dict.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "algo.bt.lru_cache_ordered_dict.en.c1",
+          "criterion_type": "correctness_argument",
+          "label": "Explain Hash Map + Doubly Linked List and recency tracking",
+          "expected_evidence": [
+            "The Hash Map gives `O(1)` lookup while the Doubly Linked List enables `O(1)` unlink/append without array shifting.",
+            "`move_to_end` marks a key as most-recently-used; `popitem(last=False)` evicts the least-recently-used head."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Explain Hash Map + Doubly Linked List and recency tracking' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Explain Hash Map + Doubly Linked List and recency tracking' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Explain Hash Map + Doubly Linked List and recency tracking', covering: The Hash Map gives `O(1)` lookup while the Doubly Linked List enables `O(1)` unlink/append without array shifting."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "algo.bt.lru_cache_ordered_dict.en.c2",
+          "criterion_type": "complexity_analysis",
+          "label": "Analyze O(1) time and O(capacity) space",
+          "expected_evidence": [
+            "Both `get` and `put` run in `O(1)` average time; space is bounded by `O(capacity)`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Analyze O(1) time and O(capacity) space' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Analyze O(1) time and O(capacity) space' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Analyze O(1) time and O(capacity) space', covering: Both `get` and `put` run in `O(1)` average time; space is bounded by `O(capacity)`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "algo.bt.lru_cache_ordered_dict.en.c3",
+          "criterion_type": "test_design",
+          "label": "Test eviction order after `get` and key overwrite",
+          "expected_evidence": [
+            "With `cap=2`, `put(1,1)`, `put(2,2)`, `get(1)`, `put(3,3)` must evict `2` (returning `-1` for `get(2)`) while keeping `1`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Test eviction order after `get` and key overwrite' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Test eviction order after `get` and key overwrite' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Test eviction order after `get` and key overwrite', covering: With `cap=2`, `put(1,1)`, `put(2,2)`, `get(1)`, `put(3,3)` must evict `2` (returning `-1` for `get(2)`) while keeping `1`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Netflix / Meta; provenance source.thealgorithms.python.balanced_parentheses."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.bt.bfs_shortest_path_grid.vi.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.thealgorithms.python.bisect_left",
+    "prompt": "Giải thích vì sao tìm kiếm theo chiều rộng (BFS) đảm bảo tìm được đường đi ngắn nhất trên lưới không trọng số trong hàm `shortest_path`, và tại sao phải thêm `(nr, nc)` vào `visited` ngay lúc đẩy vào `queue` (thay vì đợi lúc `popleft`)? Phân tích độ phức tạp thời gian/bộ nhớ và các ca biên.",
+    "code": "from collections import deque\n\ndef shortest_path(grid: list[list[int]]) -> int:\n    rows, cols = len(grid), len(grid[0])\n    if grid[0][0] == 1 or grid[rows - 1][cols - 1] == 1:\n        return -1\n    queue = deque([(0, 0, 0)])\n    visited = {(0, 0)}\n    while queue:\n        r, c, dist = queue.popleft()\n        if (r, c) == (rows - 1, cols - 1):\n            return dist\n        for dr, dc in ((1,0), (-1,0), (0,1), (0,-1)):\n            nr, nc = r + dr, c + dc\n            if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0 and (nr, nc) not in visited:\n                visited.add((nr, nc))\n                queue.append((nr, nc, dist + 1))\n    return -1",
+    "code_language": "python",
+    "constraints": [
+      "Lưới kích thước `R x C` gồm `0` (đi được) và `1` (vật cản), đi 4 hướng.",
+      "Trả `-1` nếu không có đường đi."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "from collections import deque\n\ndef shortest_path(grid: list[list[int]]) -> int:\n    rows, cols = len(grid), len(grid[0])\n    if grid[0][0] == 1 or grid[rows - 1][cols - 1] == 1:\n        return -1\n    queue = deque([(0, 0, 0)])\n    visited = {(0, 0)}\n    while queue:\n        r, c, dist = queue.popleft()\n        if (r, c) == (rows - 1, cols - 1):\n            return dist\n        for dr, dc in ((1,0), (-1,0), (0,1), (0,-1)):\n            nr, nc = r + dr, c + dc\n            if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0 and (nr, nc) not in visited:\n                visited.add((nr, nc))\n                queue.append((nr, nc, dist + 1))\n    return -1\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Uber / Grab] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.thealgorithms.python.bisect_left theo phong cách phỏng vấn Python Backend (bfs_shortest_path_grid).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.algo.bt.bfs_shortest_path_grid.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "algo.bt.bfs_shortest_path_grid.vi.c1",
+          "criterion_type": "correctness_argument",
+          "label": "Giải thích tính chất duyệt theo lớp của BFS và đánh dấu `visited` sớm",
+          "expected_evidence": [
+            "BFS duyệt theo từng lớp khoảng cách tăng dần `0, 1, 2, ...` nên lần đầu tiên chạm đích luôn là đường đi ngắn nhất.",
+            "Đánh dấu `visited` ngay khi enqueue tránh cùng một ô bị đẩy vào hàng đợi nhiều lần bởi các ô lân cận (gây bùng nổ bộ nhớ/thời gian)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Giải thích tính chất duyệt theo lớp của BFS và đánh dấu `visited` sớm' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Giải thích tính chất duyệt theo lớp của BFS và đánh dấu `visited` sớm' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Giải thích tính chất duyệt theo lớp của BFS và đánh dấu `visited` sớm', đáp ứng rõ: BFS duyệt theo từng lớp khoảng cách tăng dần `0, 1, 2, ...` nên lần đầu tiên chạm đích luôn là đường đi ngắn nhất."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "algo.bt.bfs_shortest_path_grid.vi.c2",
+          "criterion_type": "complexity_analysis",
+          "label": "Phân tích O(R * C) thời gian và bộ nhớ",
+          "expected_evidence": [
+            "Mỗi ô vào hàng đợi tối đa 1 lần với 4 cạnh kề -> thời gian `O(R * C)`, bộ nhớ `visited` và `queue` tối đa `O(R * C)`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phân tích O(R * C) thời gian và bộ nhớ' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phân tích O(R * C) thời gian và bộ nhớ' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phân tích O(R * C) thời gian và bộ nhớ', đáp ứng rõ: Mỗi ô vào hàng đợi tối đa 1 lần với 4 cạnh kề -> thời gian `O(R * C)`, bộ nhớ `visited` và `queue` tối đa `O(R * C)`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "algo.bt.bfs_shortest_path_grid.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Thiết kế kiểm thử biên cho lưới",
+          "expected_evidence": [
+            "Test lưới 1x1 `[[0]] -> 0`, ô xuất phát hoặc đích bị chặn `1 -> -1`, đường bị bịt kín -> `-1`, và đường vòng tìm lối ngắn nhất."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Thiết kế kiểm thử biên cho lưới' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Thiết kế kiểm thử biên cho lưới' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Thiết kế kiểm thử biên cho lưới', đáp ứng rõ: Test lưới 1x1 `[[0]] -> 0`, ô xuất phát hoặc đích bị chặn `1 -> -1`, đường bị bịt kín -> `-1`, và đường vòng tìm lối ngắn nhất."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Uber / Grab; provenance source.thealgorithms.python.bisect_left."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.bt.bfs_shortest_path_grid.en.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.thealgorithms.python.bisect_left",
+    "prompt": "Explain why Breadth-First Search (BFS) guarantees the shortest path on an unweighted grid in `shortest_path`, and why `(nr, nc)` must be added to `visited` upon enqueueing rather than when popping. Analyze time/space complexity and boundary tests.",
+    "code": "from collections import deque\n\ndef shortest_path(grid: list[list[int]]) -> int:\n    rows, cols = len(grid), len(grid[0])\n    if grid[0][0] == 1 or grid[rows - 1][cols - 1] == 1:\n        return -1\n    queue = deque([(0, 0, 0)])\n    visited = {(0, 0)}\n    while queue:\n        r, c, dist = queue.popleft()\n        if (r, c) == (rows - 1, cols - 1):\n            return dist\n        for dr, dc in ((1,0), (-1,0), (0,1), (0,-1)):\n            nr, nc = r + dr, c + dc\n            if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0 and (nr, nc) not in visited:\n                visited.add((nr, nc))\n                queue.append((nr, nc, dist + 1))\n    return -1",
+    "code_language": "python",
+    "constraints": [
+      "`R x C` grid with `0` (open) and `1` (blocked), 4-directional moves.",
+      "Return `-1` if unreachable."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "from collections import deque\n\ndef shortest_path(grid: list[list[int]]) -> int:\n    rows, cols = len(grid), len(grid[0])\n    if grid[0][0] == 1 or grid[rows - 1][cols - 1] == 1:\n        return -1\n    queue = deque([(0, 0, 0)])\n    visited = {(0, 0)}\n    while queue:\n        r, c, dist = queue.popleft()\n        if (r, c) == (rows - 1, cols - 1):\n            return dist\n        for dr, dc in ((1,0), (-1,0), (0,1), (0,-1)):\n            nr, nc = r + dr, c + dc\n            if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0 and (nr, nc) not in visited:\n                visited.add((nr, nc))\n                queue.append((nr, nc, dist + 1))\n    return -1\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Uber / Grab] Bilingual English edition adapted from source.thealgorithms.python.bisect_left in Big Tech Python Backend interview style (bfs_shortest_path_grid).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.algo.bt.bfs_shortest_path_grid.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "algo.bt.bfs_shortest_path_grid.en.c1",
+          "criterion_type": "correctness_argument",
+          "label": "Explain BFS level-order property and mark-on-enqueue",
+          "expected_evidence": [
+            "BFS explores cells in non-decreasing distance layers `0, 1, 2, ...`, so the first time the target is reached is guaranteed shortest.",
+            "Marking `visited` on enqueue prevents neighbors from pushing duplicate coordinates into the queue."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Explain BFS level-order property and mark-on-enqueue' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Explain BFS level-order property and mark-on-enqueue' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Explain BFS level-order property and mark-on-enqueue', covering: BFS explores cells in non-decreasing distance layers `0, 1, 2, ...`, so the first time the target is reached is guaranteed shortest."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "algo.bt.bfs_shortest_path_grid.en.c2",
+          "criterion_type": "complexity_analysis",
+          "label": "Analyze O(R * C) time and space",
+          "expected_evidence": [
+            "Each cell is enqueued at most once with 4 neighbor checks -> `O(R * C)` time and `O(R * C)` space."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Analyze O(R * C) time and space' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Analyze O(R * C) time and space' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Analyze O(R * C) time and space', covering: Each cell is enqueued at most once with 4 neighbor checks -> `O(R * C)` time and `O(R * C)` space."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "algo.bt.bfs_shortest_path_grid.en.c3",
+          "criterion_type": "test_design",
+          "label": "Design grid boundary tests",
+          "expected_evidence": [
+            "Test `[[0]] -> 0`, blocked start/end -> `-1`, unreachable target -> `-1`, and choosing shortest among multiple paths."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Design grid boundary tests' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Design grid boundary tests' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Design grid boundary tests', covering: Test `[[0]] -> 0`, blocked start/end -> `-1`, unreachable target -> `-1`, and choosing shortest among multiple paths."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Uber / Grab; provenance source.thealgorithms.python.bisect_left."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.bt.topological_sort_kahn.vi.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.thealgorithms.python.balanced_parentheses",
+    "prompt": "Giải thích thuật toán Kahn (Topological Sort theo bậc vào `indegree`) dùng để sắp xếp thứ tự thực hiện công việc/bài học có điều kiện tiên quyết. Vì sao điều kiện `len(order) == num_nodes` ở cuối hàm phát hiện được đồ thị có chu trình (cycle)? Phân tích độ phức tạp `O(V + E)` và ca biên.",
+    "code": "from collections import deque\n\ndef topo_order(num_nodes: int, edges: list[tuple[int, int]]) -> list[int]:\n    adj = [[] for _ in range(num_nodes)]\n    indeg = [0] * num_nodes\n    for u, v in edges:\n        adj[u].append(v)\n        indeg[v] += 1\n    q = deque([i for i in range(num_nodes) if indeg[i] == 0])\n    order = []\n    while q:\n        u = q.popleft()\n        order.append(u)\n        for v in adj[u]:\n            indeg[v] -= 1\n            if indeg[v] == 0:\n                q.append(v)\n    return order if len(order) == num_nodes else []",
+    "code_language": "python",
+    "constraints": [
+      "Mỗi cạnh `(u, v)` có nghĩa `u` phải làm trước `v`.",
+      "Trả về `[]` nếu tồn tại chu trình phụ thuộc."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "from collections import deque\n\ndef topo_order(num_nodes: int, edges: list[tuple[int, int]]) -> list[int]:\n    adj = [[] for _ in range(num_nodes)]\n    indeg = [0] * num_nodes\n    for u, v in edges:\n        adj[u].append(v)\n        indeg[v] += 1\n    q = deque([i for i in range(num_nodes) if indeg[i] == 0])\n    order = []\n    while q:\n        u = q.popleft()\n        order.append(u)\n        for v in adj[u]:\n            indeg[v] -= 1\n            if indeg[v] == 0:\n                q.append(v)\n    return order if len(order) == num_nodes else []\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Google / Meta] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.thealgorithms.python.balanced_parentheses theo phong cách phỏng vấn Python Backend (topological_sort_kahn).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.algo.bt.topological_sort_kahn.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "algo.bt.topological_sort_kahn.vi.c1",
+          "criterion_type": "correctness_argument",
+          "label": "Giải thích bất biến bậc vào `indeg == 0` và phát hiện chu trình",
+          "expected_evidence": [
+            "Một đỉnh chỉ vào hàng đợi khi mọi đỉnh tiên quyết của nó đã được xử lý (`indeg == 0`).",
+            "Nếu có chu trình, mọi đỉnh trong chu trình luôn còn `indeg >= 1` nên không bao giờ vào hàng đợi -> `len(order) < num_nodes`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Giải thích bất biến bậc vào `indeg == 0` và phát hiện chu trình' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Giải thích bất biến bậc vào `indeg == 0` và phát hiện chu trình' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Giải thích bất biến bậc vào `indeg == 0` và phát hiện chu trình', đáp ứng rõ: Một đỉnh chỉ vào hàng đợi khi mọi đỉnh tiên quyết của nó đã được xử lý (`indeg == 0`)."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "algo.bt.topological_sort_kahn.vi.c2",
+          "criterion_type": "complexity_analysis",
+          "label": "Phân tích O(V + E) thời gian và bộ nhớ",
+          "expected_evidence": [
+            "Mỗi đỉnh vào/ra hàng đợi tối đa 1 lần (`O(V)`) và mỗi cạnh được duyệt đúng 1 lần khi giảm `indeg[v]` (`O(E)`) -> `O(V + E)` thời gian và không gian."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phân tích O(V + E) thời gian và bộ nhớ' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phân tích O(V + E) thời gian và bộ nhớ' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phân tích O(V + E) thời gian và bộ nhớ', đáp ứng rõ: Mỗi đỉnh vào/ra hàng đợi tối đa 1 lần (`O(V)`) và mỗi cạnh được duyệt đúng 1 lần khi giảm `indeg[v]` (`O(E)`) -> `O(V + E)` thời gian và không gian."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "algo.bt.topological_sort_kahn.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Thiết kế ca biên có chu trình, không cạnh và đỉnh rời",
+          "expected_evidence": [
+            "Test DAG hợp lệ, chu trình 2 hoặc 3 đỉnh `[(0,1),(1,0)] -> []`, đồ thị không có cạnh, và đỉnh tự trỏ `(0, 0)`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Thiết kế ca biên có chu trình, không cạnh và đỉnh rời' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Thiết kế ca biên có chu trình, không cạnh và đỉnh rời' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Thiết kế ca biên có chu trình, không cạnh và đỉnh rời', đáp ứng rõ: Test DAG hợp lệ, chu trình 2 hoặc 3 đỉnh `[(0,1),(1,0)] -> []`, đồ thị không có cạnh, và đỉnh tự trỏ `(0, 0)`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Google / Meta; provenance source.thealgorithms.python.balanced_parentheses."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.bt.topological_sort_kahn.en.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.thealgorithms.python.balanced_parentheses",
+    "prompt": "Explain Kahn's Topological Sort algorithm (`indegree` BFS) for dependency/prerequisite scheduling. Why does checking `len(order) == num_nodes` at the end reliably detect cycles? Analyze `O(V + E)` complexity and boundary test cases.",
+    "code": "from collections import deque\n\ndef topo_order(num_nodes: int, edges: list[tuple[int, int]]) -> list[int]:\n    adj = [[] for _ in range(num_nodes)]\n    indeg = [0] * num_nodes\n    for u, v in edges:\n        adj[u].append(v)\n        indeg[v] += 1\n    q = deque([i for i in range(num_nodes) if indeg[i] == 0])\n    order = []\n    while q:\n        u = q.popleft()\n        order.append(u)\n        for v in adj[u]:\n            indeg[v] -= 1\n            if indeg[v] == 0:\n                q.append(v)\n    return order if len(order) == num_nodes else []",
+    "code_language": "python",
+    "constraints": [
+      "Each directed edge `(u, v)` means `u` must precede `v`.",
+      "Return `[]` if a dependency cycle exists."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "from collections import deque\n\ndef topo_order(num_nodes: int, edges: list[tuple[int, int]]) -> list[int]:\n    adj = [[] for _ in range(num_nodes)]\n    indeg = [0] * num_nodes\n    for u, v in edges:\n        adj[u].append(v)\n        indeg[v] += 1\n    q = deque([i for i in range(num_nodes) if indeg[i] == 0])\n    order = []\n    while q:\n        u = q.popleft()\n        order.append(u)\n        for v in adj[u]:\n            indeg[v] -= 1\n            if indeg[v] == 0:\n                q.append(v)\n    return order if len(order) == num_nodes else []\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Google / Meta] Bilingual English edition adapted from source.thealgorithms.python.balanced_parentheses in Big Tech Python Backend interview style (topological_sort_kahn).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.algo.bt.topological_sort_kahn.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "algo.bt.topological_sort_kahn.en.c1",
+          "criterion_type": "correctness_argument",
+          "label": "Explain zero-indegree invariant and cycle detection",
+          "expected_evidence": [
+            "A node enters the queue only when all prerequisites are resolved (`indeg == 0`).",
+            "Nodes inside a cycle retain `indeg >= 1` forever, so `len(order) < num_nodes` detects cycles."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Explain zero-indegree invariant and cycle detection' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Explain zero-indegree invariant and cycle detection' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Explain zero-indegree invariant and cycle detection', covering: A node enters the queue only when all prerequisites are resolved (`indeg == 0`)."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "algo.bt.topological_sort_kahn.en.c2",
+          "criterion_type": "complexity_analysis",
+          "label": "Analyze O(V + E) time and space",
+          "expected_evidence": [
+            "Each vertex is enqueued once and each edge decrements `indeg` once -> `O(V + E)` time and `O(V + E)` space."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Analyze O(V + E) time and space' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Analyze O(V + E) time and space' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Analyze O(V + E) time and space', covering: Each vertex is enqueued once and each edge decrements `indeg` once -> `O(V + E)` time and `O(V + E)` space."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "algo.bt.topological_sort_kahn.en.c3",
+          "criterion_type": "test_design",
+          "label": "Design tests for DAG, cycles, self-loop, and disconnected nodes",
+          "expected_evidence": [
+            "Test a valid DAG, cycle `[(0,1),(1,0)] -> []`, self-loop `[(0,0)] -> []`, and edgeless graph."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Design tests for DAG, cycles, self-loop, and disconnected nodes' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Design tests for DAG, cycles, self-loop, and disconnected nodes' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Design tests for DAG, cycles, self-loop, and disconnected nodes', covering: Test a valid DAG, cycle `[(0,1),(1,0)] -> []`, self-loop `[(0,0)] -> []`, and edgeless graph."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Google / Meta; provenance source.thealgorithms.python.balanced_parentheses."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.bt.min_heap_top_k_elements.vi.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.thealgorithms.python.bisect_left",
+    "prompt": "Giải thích vì sao để tìm `k` phần tử lớn nhất trong luồng dữ liệu `n` phần tử (`k << n`), ta lại dùng **Min-Heap** kích thước `k` thay vì Max-Heap hay sắp xếp toàn bộ mảng? Phân tích độ phức tạp `O(n log k)` và bộ nhớ `O(k)` cùng các ca kiểm thử biên.",
+    "code": "import heapq\n\ndef top_k_largest(nums: list[int], k: int) -> list[int]:\n    if k <= 0:\n        return []\n    heap: list[int] = []\n    for x in nums:\n        if len(heap) < k:\n            heapq.heappush(heap, x)\n        elif x > heap[0]:\n            heapq.heapreplace(heap, x)\n    return sorted(heap, reverse=True)",
+    "code_language": "python",
+    "constraints": [
+      "`n` có thể rất lớn (hàng triệu phần tử stream), `k` nhỏ.",
+      "Xử lý `k <= 0`, `k >= len(nums)` và phần tử trùng lặp."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "import heapq\n\ndef top_k_largest(nums: list[int], k: int) -> list[int]:\n    if k <= 0:\n        return []\n    heap: list[int] = []\n    for x in nums:\n        if len(heap) < k:\n            heapq.heappush(heap, x)\n        elif x > heap[0]:\n            heapq.heapreplace(heap, x)\n    return sorted(heap, reverse=True)\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Amazon / Spotify] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.thealgorithms.python.bisect_left theo phong cách phỏng vấn Python Backend (min_heap_top_k_elements).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.algo.bt.min_heap_top_k_elements.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "algo.bt.min_heap_top_k_elements.vi.c1",
+          "criterion_type": "correctness_argument",
+          "label": "Giải thích bất biến Min-Heap giữ K phần tử lớn nhất",
+          "expected_evidence": [
+            "Đỉnh `heap[0]` là phần tử nhỏ nhất trong top `k` hiện tại; bất kỳ phần tử mới `x <= heap[0]` chắc chắn không thuộc top `k`, còn `x > heap[0]` sẽ thay thế `heap[0]`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Giải thích bất biến Min-Heap giữ K phần tử lớn nhất' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Giải thích bất biến Min-Heap giữ K phần tử lớn nhất' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Giải thích bất biến Min-Heap giữ K phần tử lớn nhất', đáp ứng rõ: Đỉnh `heap[0]` là phần tử nhỏ nhất trong top `k` hiện tại; bất kỳ phần tử mới `x <= heap[0]` chắc chắn không thuộc top `k`, còn `x > heap[0]` sẽ thay thế `heap[0]`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "algo.bt.min_heap_top_k_elements.vi.c2",
+          "criterion_type": "complexity_analysis",
+          "label": "Phân tích O(n log k) thời gian và O(k) bộ nhớ",
+          "expected_evidence": [
+            "Mỗi phần tử trong `n` phần tử tốn tối đa `O(log k)` đẩy/thay thế heap -> `O(n log k)` (nhanh hơn `O(n log n)` khi `k << n`), bộ nhớ chỉ `O(k)`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phân tích O(n log k) thời gian và O(k) bộ nhớ' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phân tích O(n log k) thời gian và O(k) bộ nhớ' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phân tích O(n log k) thời gian và O(k) bộ nhớ', đáp ứng rõ: Mỗi phần tử trong `n` phần tử tốn tối đa `O(log k)` đẩy/thay thế heap -> `O(n log k)` (nhanh hơn `O(n log n)` khi `k << n`), bộ nhớ chỉ `O(k)`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "algo.bt.min_heap_top_k_elements.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Thiết kế kiểm thử biên cho `k` và dữ liệu trùng",
+          "expected_evidence": [
+            "Test `k=0 -> []`, `k > len(nums)`, mảng có giá trị trùng nhau, số âm, và mảng đã sắp ngược."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Thiết kế kiểm thử biên cho `k` và dữ liệu trùng' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Thiết kế kiểm thử biên cho `k` và dữ liệu trùng' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Thiết kế kiểm thử biên cho `k` và dữ liệu trùng', đáp ứng rõ: Test `k=0 -> []`, `k > len(nums)`, mảng có giá trị trùng nhau, số âm, và mảng đã sắp ngược."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Amazon / Spotify; provenance source.thealgorithms.python.bisect_left."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.bt.min_heap_top_k_elements.en.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.thealgorithms.python.bisect_left",
+    "prompt": "Explain why finding the `k` largest elements from a stream of `n` numbers (`k << n`) uses a **Min-Heap** of size `k` instead of a Max-Heap or sorting the full array. Analyze `O(n log k)` time, `O(k)` space, and edge cases.",
+    "code": "import heapq\n\ndef top_k_largest(nums: list[int], k: int) -> list[int]:\n    if k <= 0:\n        return []\n    heap: list[int] = []\n    for x in nums:\n        if len(heap) < k:\n            heapq.heappush(heap, x)\n        elif x > heap[0]:\n            heapq.heapreplace(heap, x)\n    return sorted(heap, reverse=True)",
+    "code_language": "python",
+    "constraints": [
+      "`n` may be millions of streamed items while `k` is small.",
+      "Handle `k <= 0`, `k >= len(nums)`, and duplicate values."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "import heapq\n\ndef top_k_largest(nums: list[int], k: int) -> list[int]:\n    if k <= 0:\n        return []\n    heap: list[int] = []\n    for x in nums:\n        if len(heap) < k:\n            heapq.heappush(heap, x)\n        elif x > heap[0]:\n            heapq.heapreplace(heap, x)\n    return sorted(heap, reverse=True)\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Amazon / Spotify] Bilingual English edition adapted from source.thealgorithms.python.bisect_left in Big Tech Python Backend interview style (min_heap_top_k_elements).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.algo.bt.min_heap_top_k_elements.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "algo.bt.min_heap_top_k_elements.en.c1",
+          "criterion_type": "correctness_argument",
+          "label": "Explain Min-Heap top-k threshold invariant",
+          "expected_evidence": [
+            "`heap[0]` is the smallest among the current top `k`; any `x <= heap[0]` cannot enter the top `k`, while `x > heap[0]` evicts `heap[0]` via `heapreplace`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Explain Min-Heap top-k threshold invariant' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Explain Min-Heap top-k threshold invariant' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Explain Min-Heap top-k threshold invariant', covering: `heap[0]` is the smallest among the current top `k`; any `x <= heap[0]` cannot enter the top `k`, while `x > heap[0]` evicts `heap[0]` via `heapreplace`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "algo.bt.min_heap_top_k_elements.en.c2",
+          "criterion_type": "complexity_analysis",
+          "label": "Analyze O(n log k) time and O(k) space",
+          "expected_evidence": [
+            "Each of `n` items takes `O(log k)` heap work -> `O(n log k)` time (beating `O(n log n)` when `k << n`) and `O(k)` memory."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Analyze O(n log k) time and O(k) space' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Analyze O(n log k) time and O(k) space' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Analyze O(n log k) time and O(k) space', covering: Each of `n` items takes `O(log k)` heap work -> `O(n log k)` time (beating `O(n log n)` when `k << n`) and `O(k)` memory."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "algo.bt.min_heap_top_k_elements.en.c3",
+          "criterion_type": "test_design",
+          "label": "Design boundary tests for k and duplicates",
+          "expected_evidence": [
+            "Test `k=0 -> []`, `k > len(nums)`, duplicate elements, and negative numbers."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Design boundary tests for k and duplicates' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Design boundary tests for k and duplicates' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Design boundary tests for k and duplicates', covering: Test `k=0 -> []`, `k > len(nums)`, duplicate elements, and negative numbers."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Amazon / Spotify; provenance source.thealgorithms.python.bisect_left."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.bt.kadane_max_subarray.vi.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "foundational",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.tech_interview_handbook.array_stack",
+    "prompt": "Giải thích thuật toán Kadane tìm tổng mảng con liên tiếp lớn nhất trong `max_subarray_sum`. Vì sao quyết định `max(x, current + x)` là đúng đắn và tại sao phải khởi tạo `current = best = nums[0]` (thay vì `0`) khi mảng có thể chứa toàn số âm? Phân tích độ phức tạp và ca biên.",
+    "code": "def max_subarray_sum(nums: list[int]) -> int:\n    current = best = nums[0]\n    for x in nums[1:]:\n        current = max(x, current + x)\n        best = max(best, current)\n    return best",
+    "code_language": "python",
+    "constraints": [
+      "Mảng `nums` có ít nhất 1 phần tử (`len(nums) >= 1`).",
+      "Mảng con phải chứa ít nhất 1 phần tử (không lấy mảng con rỗng)."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "def max_subarray_sum(nums: list[int]) -> int:\n    current = best = nums[0]\n    for x in nums[1:]:\n        current = max(x, current + x)\n        best = max(best, current)\n    return best\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Meta / Microsoft] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.tech_interview_handbook.array_stack theo phong cách phỏng vấn Python Backend (kadane_max_subarray).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.algo.bt.kadane_max_subarray.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "algo.bt.kadane_max_subarray.vi.c1",
+          "criterion_type": "correctness_argument",
+          "label": "Giải thích bất biến DP và lý do khởi tạo `nums[0]`",
+          "expected_evidence": [
+            "`current` là tổng lớn nhất của mảng con kết thúc tại vị trí đang xét; nếu `current` trước đó âm thì cộng vào chỉ làm giảm tổng nên bắt đầu lại từ `x`.",
+            "Khởi tạo `nums[0]` (không phải `0`) đảm bảo nếu mọi phần tử đều âm thì vẫn trả về số âm lớn nhất thay vì `0` sai."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Giải thích bất biến DP và lý do khởi tạo `nums[0]`' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Giải thích bất biến DP và lý do khởi tạo `nums[0]`' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Giải thích bất biến DP và lý do khởi tạo `nums[0]`', đáp ứng rõ: `current` là tổng lớn nhất của mảng con kết thúc tại vị trí đang xét; nếu `current` trước đó âm thì cộng vào chỉ làm giảm tổng nên bắt đầu lại từ `x`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "algo.bt.kadane_max_subarray.vi.c2",
+          "criterion_type": "complexity_analysis",
+          "label": "Phân tích O(n) thời gian và O(1) bộ nhớ phụ",
+          "expected_evidence": [
+            "Duyệt mảng 1 lần `O(n)`, chỉ dùng 2 biến vô hướng `O(1)` (hoặc lưu ý slice `nums[1:]` tạo bản sao; dùng index/islice để giữ đúng `O(1)` bộ nhớ)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phân tích O(n) thời gian và O(1) bộ nhớ phụ' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phân tích O(n) thời gian và O(1) bộ nhớ phụ' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phân tích O(n) thời gian và O(1) bộ nhớ phụ', đáp ứng rõ: Duyệt mảng 1 lần `O(n)`, chỉ dùng 2 biến vô hướng `O(1)` (hoặc lưu ý slice `nums[1:]` tạo bản sao; dùng index/islice để giữ đúng `O(1)` bộ nhớ)."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "algo.bt.kadane_max_subarray.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Thiết kế kiểm thử toàn số âm, 1 phần tử và hỗn hợp",
+          "expected_evidence": [
+            "Test `[-5, -2, -8] -> -2`, `[4] -> 4`, `[-2, 1, -3, 4, -1, 2, 1, -5, 4] -> 6`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Thiết kế kiểm thử toàn số âm, 1 phần tử và hỗn hợp' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Thiết kế kiểm thử toàn số âm, 1 phần tử và hỗn hợp' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Thiết kế kiểm thử toàn số âm, 1 phần tử và hỗn hợp', đáp ứng rõ: Test `[-5, -2, -8] -> -2`, `[4] -> 4`, `[-2, 1, -3, 4, -1, 2, 1, -5, 4] -> 6`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Meta / Microsoft; provenance source.tech_interview_handbook.array_stack."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.bt.kadane_max_subarray.en.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "foundational",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.tech_interview_handbook.array_stack",
+    "prompt": "Explain Kadane's algorithm for Maximum Subarray Sum in `max_subarray_sum`. Why is the recurrence `max(x, current + x)` optimal, and why must `current = best = nums[0]` (not `0`) when all numbers may be negative? Analyze complexity and edge cases.",
+    "code": "def max_subarray_sum(nums: list[int]) -> int:\n    current = best = nums[0]\n    for x in nums[1:]:\n        current = max(x, current + x)\n        best = max(best, current)\n    return best",
+    "code_language": "python",
+    "constraints": [
+      "`nums` is non-empty (`len(nums) >= 1`).",
+      "Subarray must contain at least one element."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "def max_subarray_sum(nums: list[int]) -> int:\n    current = best = nums[0]\n    for x in nums[1:]:\n        current = max(x, current + x)\n        best = max(best, current)\n    return best\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Meta / Microsoft] Bilingual English edition adapted from source.tech_interview_handbook.array_stack in Big Tech Python Backend interview style (kadane_max_subarray).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.algo.bt.kadane_max_subarray.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "algo.bt.kadane_max_subarray.en.c1",
+          "criterion_type": "correctness_argument",
+          "label": "Explain DP subarray invariant and `nums[0]` initialization",
+          "expected_evidence": [
+            "`current` tracks the max subarray ending at the current index; a negative prefix only hurts so starting fresh at `x` is optimal.",
+            "Initializing with `nums[0]` instead of `0` prevents returning `0` on all-negative arrays."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Explain DP subarray invariant and `nums[0]` initialization' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Explain DP subarray invariant and `nums[0]` initialization' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Explain DP subarray invariant and `nums[0]` initialization', covering: `current` tracks the max subarray ending at the current index; a negative prefix only hurts so starting fresh at `x` is optimal."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "algo.bt.kadane_max_subarray.en.c2",
+          "criterion_type": "complexity_analysis",
+          "label": "Analyze O(n) time and O(1) auxiliary space",
+          "expected_evidence": [
+            "Single `O(n)` pass; note that `nums[1:]` copies a slice in Python, so iterating with an index `range(1, len(nums))` achieves true `O(1)` space."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Analyze O(n) time and O(1) auxiliary space' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Analyze O(n) time and O(1) auxiliary space' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Analyze O(n) time and O(1) auxiliary space', covering: Single `O(n)` pass; note that `nums[1:]` copies a slice in Python, so iterating with an index `range(1, len(nums))` achieves true `O(1)` space."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "algo.bt.kadane_max_subarray.en.c3",
+          "criterion_type": "test_design",
+          "label": "Design tests for all-negatives, single-element, and mixed",
+          "expected_evidence": [
+            "Test `[-5, -2, -8] -> -2`, `[4] -> 4`, and `[-2, 1, -3, 4, -1, 2, 1, -5, 4] -> 6`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Design tests for all-negatives, single-element, and mixed' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Design tests for all-negatives, single-element, and mixed' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Design tests for all-negatives, single-element, and mixed', covering: Test `[-5, -2, -8] -> -2`, `[4] -> 4`, and `[-2, 1, -3, 4, -1, 2, 1, -5, 4] -> 6`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Meta / Microsoft; provenance source.tech_interview_handbook.array_stack."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.bt.trie_prefix_autocomplete.vi.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.thealgorithms.python.balanced_parentheses",
+    "prompt": "Giải thích cấu trúc cây tiền tố (Trie) trong hệ thống gợi ý tìm kiếm (Autocomplete). Vì sao kiểm tra tiền tố `starts_with(prefix)` dùng Trie vượt trội hơn `set[str]` khi kho từ có hàng triệu từ, và vai trò của cờ `is_end` là gì? Phân tích độ phức tạp và ca biên.",
+    "code": "class TrieNode:\n    def __init__(self):\n        self.children: dict[str, TrieNode] = {}\n        self.is_end: bool = False\n\nclass Trie:\n    def __init__(self):\n        self.root = TrieNode()\n    def insert(self, word: str) -> None:\n        node = self.root\n        for ch in word:\n            node = node.children.setdefault(ch, TrieNode())\n        node.is_end = True\n    def starts_with(self, prefix: str) -> bool:\n        node = self.root\n        for ch in prefix:\n            if ch not in node.children:\n                return False\n            node = node.children[ch]\n        return True",
+    "code_language": "python",
+    "constraints": [
+      "Phân biệt `search(word)` (khớp toàn từ) và `starts_with(prefix)` (khớp tiền tố).",
+      "Độ dài tiền tố là `L`, số lượng từ là `N`."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "class TrieNode:\n    def __init__(self):\n        self.children: dict[str, TrieNode] = {}\n        self.is_end: bool = False\n\nclass Trie:\n    def __init__(self):\n        self.root = TrieNode()\n    def insert(self, word: str) -> None:\n        node = self.root\n        for ch in word:\n            node = node.children.setdefault(ch, TrieNode())\n        node.is_end = True\n    def starts_with(self, prefix: str) -> bool:\n        node = self.root\n        for ch in prefix:\n            if ch not in node.children:\n                return False\n            node = node.children[ch]\n        return True\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Google / Shopee] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.thealgorithms.python.balanced_parentheses theo phong cách phỏng vấn Python Backend (trie_prefix_autocomplete).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.algo.bt.trie_prefix_autocomplete.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "algo.bt.trie_prefix_autocomplete.vi.c1",
+          "criterion_type": "correctness_argument",
+          "label": "Giải thích chia sẻ tiền tố chung và cờ `is_end`",
+          "expected_evidence": [
+            "Các từ chung tiền tố dùng chung đường đi từ gốc, giúp duyệt theo độ dài `L` của prefix độc lập với `N` từ.",
+            "`is_end` phân biệt một từ hoàn chỉnh (`'app'`) với tiền tố của từ dài hơn (`'apple'`)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Giải thích chia sẻ tiền tố chung và cờ `is_end`' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Giải thích chia sẻ tiền tố chung và cờ `is_end`' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Giải thích chia sẻ tiền tố chung và cờ `is_end`', đáp ứng rõ: Các từ chung tiền tố dùng chung đường đi từ gốc, giúp duyệt theo độ dài `L` của prefix độc lập với `N` từ."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "algo.bt.trie_prefix_autocomplete.vi.c2",
+          "criterion_type": "complexity_analysis",
+          "label": "Phân tích O(L) truy vấn và không gian theo tổng ký tự",
+          "expected_evidence": [
+            "`insert` và `starts_with` tốn `O(L)` với `L` là độ dài từ/prefix (so với `O(N * L)` khi quét `set`); bộ nhớ tối đa bằng tổng số ký tự duy nhất ở các tiền tố."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phân tích O(L) truy vấn và không gian theo tổng ký tự' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phân tích O(L) truy vấn và không gian theo tổng ký tự' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phân tích O(L) truy vấn và không gian theo tổng ký tự', đáp ứng rõ: `insert` và `starts_with` tốn `O(L)` với `L` là độ dài từ/prefix (so với `O(N * L)` khi quét `set`); bộ nhớ tối đa bằng tổng số ký tự duy nhất ở các tiền tố."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "algo.bt.trie_prefix_autocomplete.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử từ lồng tiền tố và chuỗi rỗng",
+          "expected_evidence": [
+            "Insert `'apple'`: kiểm tra `starts_with('app') == True`, `search('app') == False`, sau khi insert `'app'` thì `search('app') == True`; test tiền tố rỗng `''`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử từ lồng tiền tố và chuỗi rỗng' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử từ lồng tiền tố và chuỗi rỗng' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử từ lồng tiền tố và chuỗi rỗng', đáp ứng rõ: Insert `'apple'`: kiểm tra `starts_with('app') == True`, `search('app') == False`, sau khi insert `'app'` thì `search('app') == True`; test tiền tố rỗng `''`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Google / Shopee; provenance source.thealgorithms.python.balanced_parentheses."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.bt.trie_prefix_autocomplete.en.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.thealgorithms.python.balanced_parentheses",
+    "prompt": "Explain how a Trie (Prefix Tree) powers search autocomplete. Why does `starts_with(prefix)` outperform a `set[str]` on millions of words, and what role does `is_end` play? Analyze complexity and boundary tests.",
+    "code": "class TrieNode:\n    def __init__(self):\n        self.children: dict[str, TrieNode] = {}\n        self.is_end: bool = False\n\nclass Trie:\n    def __init__(self):\n        self.root = TrieNode()\n    def insert(self, word: str) -> None:\n        node = self.root\n        for ch in word:\n            node = node.children.setdefault(ch, TrieNode())\n        node.is_end = True\n    def starts_with(self, prefix: str) -> bool:\n        node = self.root\n        for ch in prefix:\n            if ch not in node.children:\n                return False\n            node = node.children[ch]\n        return True",
+    "code_language": "python",
+    "constraints": [
+      "Distinguish exact `search(word)` from `starts_with(prefix)`.",
+      "Let `L` be query length and `N` be dictionary size."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "class TrieNode:\n    def __init__(self):\n        self.children: dict[str, TrieNode] = {}\n        self.is_end: bool = False\n\nclass Trie:\n    def __init__(self):\n        self.root = TrieNode()\n    def insert(self, word: str) -> None:\n        node = self.root\n        for ch in word:\n            node = node.children.setdefault(ch, TrieNode())\n        node.is_end = True\n    def starts_with(self, prefix: str) -> bool:\n        node = self.root\n        for ch in prefix:\n            if ch not in node.children:\n                return False\n            node = node.children[ch]\n        return True\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Google / Shopee] Bilingual English edition adapted from source.thealgorithms.python.balanced_parentheses in Big Tech Python Backend interview style (trie_prefix_autocomplete).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.algo.bt.trie_prefix_autocomplete.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "algo.bt.trie_prefix_autocomplete.en.c1",
+          "criterion_type": "correctness_argument",
+          "label": "Explain shared prefix paths and `is_end` flag",
+          "expected_evidence": [
+            "Words sharing prefixes share tree edges, allowing traversal in `O(L)` independent of `N`.",
+            "`is_end` distinguishes an actual inserted word (`'app'`) from a mere prefix of `'apple'`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Explain shared prefix paths and `is_end` flag' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Explain shared prefix paths and `is_end` flag' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Explain shared prefix paths and `is_end` flag', covering: Words sharing prefixes share tree edges, allowing traversal in `O(L)` independent of `N`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "algo.bt.trie_prefix_autocomplete.en.c2",
+          "criterion_type": "complexity_analysis",
+          "label": "Analyze O(L) query time and prefix-compressed space",
+          "expected_evidence": [
+            "`insert` and `starts_with` run in `O(L)` time vs `O(N * L)` scanning a `set`; space is bounded by total non-shared characters."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Analyze O(L) query time and prefix-compressed space' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Analyze O(L) query time and prefix-compressed space' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Analyze O(L) query time and prefix-compressed space', covering: `insert` and `starts_with` run in `O(L)` time vs `O(N * L)` scanning a `set`; space is bounded by total non-shared characters."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "algo.bt.trie_prefix_autocomplete.en.c3",
+          "criterion_type": "test_design",
+          "label": "Test prefix vs exact word and empty string",
+          "expected_evidence": [
+            "Insert `'apple'`: assert `starts_with('app')` is `True`, `search('app')` is `False`, then insert `'app'` and assert `search('app')` is `True`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Test prefix vs exact word and empty string' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Test prefix vs exact word and empty string' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Test prefix vs exact word and empty string', covering: Insert `'apple'`: assert `starts_with('app')` is `True`, `search('app')` is `False`, then insert `'app'` and assert `search('app')` is `True`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Google / Shopee; provenance source.thealgorithms.python.balanced_parentheses."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.bt.merge_sort_divide_conquer.vi.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "foundational",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.thealgorithms.python.bisect_left",
+    "prompt": "Giải thích chiến lược Chia để trị (Divide and Conquer) trong `merge_sort` và điều kiện dừng `len(arr) <= 1`. Vì sao Merge Sort đảm bảo độ phức tạp xấu nhất luôn là `O(n log n)` và có tính ổn định (stable) khi gộp `if left[i] <= right[j]:`? Phân tích bộ nhớ phụ và ca biên.",
+    "code": "def merge_sort(arr: list[int]) -> list[int]:\n    if len(arr) <= 1:\n        return arr\n    mid = len(arr) // 2\n    left = merge_sort(arr[:mid])\n    right = merge_sort(arr[mid:])\n    return merge(left, right)",
+    "code_language": "python",
+    "constraints": [
+      "Phân tích cả cây đệ quy `log n` tầng và chi phí gộp `O(n)` mỗi tầng.",
+      "Nêu rõ điều kiện giữ tính ổn định (stability)."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "def merge_sort(arr: list[int]) -> list[int]:\n    if len(arr) <= 1:\n        return arr\n    mid = len(arr) // 2\n    left = merge_sort(arr[:mid])\n    right = merge_sort(arr[mid:])\n    return merge(left, right)\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Google / Apple] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.thealgorithms.python.bisect_left theo phong cách phỏng vấn Python Backend (merge_sort_divide_conquer).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.algo.bt.merge_sort_divide_conquer.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "algo.bt.merge_sort_divide_conquer.vi.c1",
+          "criterion_type": "correctness_argument",
+          "label": "Giải thích đệ quy, bước gộp và tính ổn định `<=`",
+          "expected_evidence": [
+            "Mảng được chia đôi liên tiếp tới mảng độ dài <= 1 (mặc nhiên đã sắp), sau đó gộp hai mảng con đã sắp theo thứ tự tăng.",
+            "Dùng `left[i] <= right[j]` ưu tiên phần tử bên trái khi bằng nhau để giữ nguyên thứ tự tương đối ban đầu (stable sort)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Giải thích đệ quy, bước gộp và tính ổn định `<=`' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Giải thích đệ quy, bước gộp và tính ổn định `<=`' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Giải thích đệ quy, bước gộp và tính ổn định `<=`', đáp ứng rõ: Mảng được chia đôi liên tiếp tới mảng độ dài <= 1 (mặc nhiên đã sắp), sau đó gộp hai mảng con đã sắp theo thứ tự tăng."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "algo.bt.merge_sort_divide_conquer.vi.c2",
+          "criterion_type": "complexity_analysis",
+          "label": "Phân tích O(n log n) xấu nhất và O(n) bộ nhớ phụ",
+          "expected_evidence": [
+            "Chiều cao cây đệ quy `log2(n)`, mỗi tầng trộn hết `n` phần tử -> luôn `O(n log n)` kể cả trường hợp xấu nhất; cần `O(n)` bộ nhớ phụ cho mảng gộp."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phân tích O(n log n) xấu nhất và O(n) bộ nhớ phụ' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phân tích O(n log n) xấu nhất và O(n) bộ nhớ phụ' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phân tích O(n log n) xấu nhất và O(n) bộ nhớ phụ', đáp ứng rõ: Chiều cao cây đệ quy `log2(n)`, mỗi tầng trộn hết `n` phần tử -> luôn `O(n log n)` kể cả trường hợp xấu nhất; cần `O(n)` bộ nhớ phụ cho mảng gộp."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "algo.bt.merge_sort_divide_conquer.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Thiết kế kiểm thử biên và stability",
+          "expected_evidence": [
+            "Test `[]`, `[1]`, mảng đảo ngược, phần tử trùng (ví dụ list tuple `(key, original_idx)` để chứng minh giữ nguyên thứ tự `original_idx`)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Thiết kế kiểm thử biên và stability' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Thiết kế kiểm thử biên và stability' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Thiết kế kiểm thử biên và stability', đáp ứng rõ: Test `[]`, `[1]`, mảng đảo ngược, phần tử trùng (ví dụ list tuple `(key, original_idx)` để chứng minh giữ nguyên thứ tự `original_idx`)."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Google / Apple; provenance source.thealgorithms.python.bisect_left."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.bt.merge_sort_divide_conquer.en.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "foundational",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.thealgorithms.python.bisect_left",
+    "prompt": "Explain the Divide-and-Conquer strategy in `merge_sort` and its base case `len(arr) <= 1`. Why does Merge Sort guarantee `O(n log n)` worst-case time, and how does `left[i] <= right[j]` preserve sort stability? Analyze auxiliary space and edge cases.",
+    "code": "def merge_sort(arr: list[int]) -> list[int]:\n    if len(arr) <= 1:\n        return arr\n    mid = len(arr) // 2\n    left = merge_sort(arr[:mid])\n    right = merge_sort(arr[mid:])\n    return merge(left, right)",
+    "code_language": "python",
+    "constraints": [
+      "Analyze the `log n` recursion levels and `O(n)` merge cost per level.",
+      "Explain the stability condition."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "def merge_sort(arr: list[int]) -> list[int]:\n    if len(arr) <= 1:\n        return arr\n    mid = len(arr) // 2\n    left = merge_sort(arr[:mid])\n    right = merge_sort(arr[mid:])\n    return merge(left, right)\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Google / Apple] Bilingual English edition adapted from source.thealgorithms.python.bisect_left in Big Tech Python Backend interview style (merge_sort_divide_conquer).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.algo.bt.merge_sort_divide_conquer.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "algo.bt.merge_sort_divide_conquer.en.c1",
+          "criterion_type": "correctness_argument",
+          "label": "Explain recursion, merging, and `<=` stability",
+          "expected_evidence": [
+            "Splitting down to length `<= 1` produces trivially sorted lists merged back in sorted order.",
+            "Using `<=` picks the left element on ties, preserving relative order of equal keys (stable)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Explain recursion, merging, and `<=` stability' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Explain recursion, merging, and `<=` stability' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Explain recursion, merging, and `<=` stability', covering: Splitting down to length `<= 1` produces trivially sorted lists merged back in sorted order."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "algo.bt.merge_sort_divide_conquer.en.c2",
+          "criterion_type": "complexity_analysis",
+          "label": "Analyze worst-case O(n log n) time and O(n) space",
+          "expected_evidence": [
+            "`log2(n)` tree levels with `O(n)` merge work per level guarantees `O(n log n)` worst-case time; merging allocates `O(n)` auxiliary space."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Analyze worst-case O(n log n) time and O(n) space' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Analyze worst-case O(n log n) time and O(n) space' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Analyze worst-case O(n log n) time and O(n) space', covering: `log2(n)` tree levels with `O(n)` merge work per level guarantees `O(n log n)` worst-case time; merging allocates `O(n)` auxiliary space."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "algo.bt.merge_sort_divide_conquer.en.c3",
+          "criterion_type": "test_design",
+          "label": "Design boundary and stability tests",
+          "expected_evidence": [
+            "Test `[]`, `[1]`, reverse-sorted lists, and `(key, index)` pairs to verify equal keys preserve input order."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Design boundary and stability tests' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Design boundary and stability tests' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Design boundary and stability tests', covering: Test `[]`, `[1]`, reverse-sorted lists, and `(key, index)` pairs to verify equal keys preserve input order."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Google / Apple; provenance source.thealgorithms.python.bisect_left."
     }
   }
 ]

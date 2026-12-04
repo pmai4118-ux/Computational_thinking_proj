@@ -20,6 +20,12 @@
       "Chạy trên Python 3.11; hai lệnh print thực thi sau khi cả hai lần gọi hàm đã hoàn tất.",
       "Bản sửa phải giữ nguyên danh tính (identity) của list khi người gọi truyền tường minh, kể cả list rỗng []."
     ],
+    "coding_config": {
+      "mode": "required",
+      "language": "python",
+      "starter_code": "def append_audit_event(action: str, events: list[str] | None = None) -> list[str]:\n    # Viết bản sửa và kiểm thử assert tại đây\n    pass\n",
+      "placeholder": "Viết đoạn mã Python sửa hàm append_audit_event và các kiểm thử assert..."
+    },
     "adaptation": {
       "kind": "adapted_open_source_documentation",
       "summary": "Chuyển ngữ và thích nghi từ mục 'Why are default values shared between objects?' trong tài liệu chính thức CPython (Doc/faq/programming.rst @ 94276402cf3b3a5e1fa96cedb33a4dc498a77ed2); đặt vào bối cảnh ghi nhận sự kiện backend và bổ sung ràng buộc bảo toàn tham chiếu khi truyền list rỗng.",
@@ -103,7 +109,11 @@
         }
       ],
       "scoring": {
-        "allowed_scores": [0, 1, 2],
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
         "maximum_score": 6,
         "total_policy": "sum_only_when_every_criterion_is_decidable",
         "insufficient_evidence": {
@@ -136,7 +146,7 @@
     "schema_version": "question-record/0.1-proposal",
     "example_only": false,
     "id": "prog.c02.closure_late_binding.v1",
-    "version": 1,
+    "version": 2,
     "category": "programming_knowledge",
     "language": "vi",
     "role": "backend_developer",
@@ -153,14 +163,20 @@
       "Chạy trên Python 3.11.",
       "Bản sửa vẫn phải tạo danh sách gồm 5 hàm không nhận đối số bắt buộc khi gọi `validators[i]()`."
     ],
+    "coding_config": {
+      "mode": "required",
+      "language": "python",
+      "starter_code": "def build_validators():\n    validators = []\n    for step in range(5):\n        # Bắt giữ giá trị step đúng từng vòng lặp\n        pass\n    return validators\n",
+      "placeholder": "Viết bản sửa hàm build_validators và các assert kiểm tra..."
+    },
     "adaptation": {
       "kind": "adapted_open_source_documentation",
-      "summary": "Chuyển ngữ từ mục 'Why do lambdas defined in a loop with different values all return the same result?' trong tài liệu chính thức CPython (Doc/faq/programming.rst @ 94276402cf3b3a5e1fa96cedb33a4dc498a77ed2); thêm ràng buộc giữ nguyên chữ ký gọi không đối số `validators[i]()`.",
+      "summary": "Chuyển ngữ từ mục 'Why do lambdas defined in a loop with different values all return the same result?' trong tài liệu chính thức CPython (Doc/faq/programming.rst @ 94276402cf3b3a5e1fa96cedb33a4dc498a77ed2); thêm ràng buộc giữ nguyên chữ ký gọi không đối số `validators[i]()` và căn chỉnh tiêu chí kiểm thử v2 theo hành vi quan sát được của `build_validators()`.",
       "translator_id": "nkphuc"
     },
     "rubric": {
       "id": "rubric.c02.closure_late_binding.v1",
-      "version": 1,
+      "version": 2,
       "criteria": [
         {
           "id": "c02.q2.late_binding",
@@ -213,30 +229,34 @@
         {
           "id": "c02.q2.tests",
           "criterion_type": "test_design",
-          "label": "Kiểm thử toàn bộ danh sách hàm và tính độc lập với biến ngoài",
+          "label": "Kiểm thử toàn bộ danh sách hàm và xác nhận kết quả độc lập",
           "expected_evidence": [
-            "Kiểm tra `[fn() for fn in validators] == [0, 1, 4, 9, 16]`.",
-            "Kiểm tra gán lại biến `step` sau vòng lặp (ví dụ `step = 99`) không làm đổi kết quả của các hàm đã tạo."
+            "Kiểm tra toàn bộ 5 hàm trong danh sách trả về đúng dãy `[fn() for fn in validators] == [0, 1, 4, 9, 16]` (hoặc kiểm tra từng chỉ số từ 0 đến 4) bằng lời gọi không đối số `validators[i]()`.",
+            "Xác nhận các phần tử đại diện khác nhau (ví dụ `validators[1]() == 1`, `validators[3]() == 9`) cho kết quả độc lập thay vì cùng trả về `16`, và kết quả ổn định khi gọi lại (hoặc kiểm tra `len(validators) == 5`)."
           ],
           "levels": [
             {
               "score": 0,
-              "description": "Không nêu kiểm thử hoặc kết quả kỳ vọng sai."
+              "description": "Không nêu kiểm thử hoặc kết quả kỳ vọng sai với bản sửa."
             },
             {
               "score": 1,
-              "description": "Kiểm tra kết quả `[0, 1, 4, 9, 16]` nhưng chưa kiểm tra việc thay đổi `step` ngoài vòng lặp không ảnh hưởng closure."
+              "description": "Chỉ kiểm tra rời rạc một phần tử đơn lẻ (ví dụ chỉ gọi `validators[1]()`) mà chưa kiểm chứng toàn bộ danh sách 5 hàm hoặc chưa xác nhận nhiều chỉ số khác nhau trả về các giá trị độc lập."
             },
             {
               "score": 2,
-              "description": "Kiểm tra cả dãy kết quả `[0, 1, 4, 9, 16]` lẫn tính bất biến khi thay đổi biến `step` ở scope ngoài."
+              "description": "Kiểm tra đầy đủ toàn bộ 5 hàm (`[0, 1, 4, 9, 16]`) bằng lời gọi không đối số `validators[i]()` và xác nhận các phần tử đại diện (như `validators[1]() == 1`, `validators[3]() == 9`) trả về kết quả độc lập, nhất quán."
             }
           ],
-          "equivalent_answers": "Chấp nhận kiểm tra trên các chỉ số đại diện kèm kiểm chứng gán lại `step` sau vòng lặp."
+          "equivalent_answers": "Chấp nhận kiểm thử bằng `assert`, `pytest`/`unittest` hoặc mô tả rõ đầu vào và kết quả mong đợi cho toàn bộ 5 phần tử; không yêu cầu gán lại biến cục bộ `step` bên ngoài `build_validators()` vì API không để lộ biến này ra ngoài."
         }
       ],
       "scoring": {
-        "allowed_scores": [0, 1, 2],
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
         "maximum_score": 6,
         "total_policy": "sum_only_when_every_criterion_is_decidable",
         "insufficient_evidence": {
@@ -253,7 +273,7 @@
       "status": "approved",
       "curator_id": "nkphuc",
       "reviewer_id": "Tin",
-      "reviewed_at": "2026-11-18T04:40:00Z",
+      "reviewed_at": "2026-11-27T14:30:00Z",
       "checks": {
         "source_and_license_verified": true,
         "original_and_adaptation_preserved": true,
@@ -262,7 +282,2821 @@
         "equivalent_answers_checked": true,
         "review_cases_checked": true
       },
-      "notes": "Nguồn gốc CPython Programming FAQ (PSF-2.0) đã xác minh tại commit 94276402cf3b3a5e1fa96cedb33a4dc498a77ed2."
+      "notes": "Nguồn gốc CPython Programming FAQ (PSF-2.0) đã xác minh tại commit 94276402cf3b3a5e1fa96cedb33a4dc498a77ed2. Bản v2 căn chỉnh tiêu chí c02.q2.tests để chỉ chấm hành vi kiểm chứng được qua API build_validators()."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.bt.gil_multithreading.vi.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.cpython.faq.mutable_defaults",
+    "prompt": "Trong CPython 3.11, Global Interpreter Lock (GIL) là gì và vì sao chạy 2 thread cho hàm `cpu_work` bên dưới lại không nhanh hơn chạy tuần tự (thậm chí chậm hơn và còn có thể sai giá trị `count`)? Khi nào multithreading trong Python vẫn hiệu quả và cần dùng gì thay thế cho tác vụ CPU-bound?",
+    "code": "import threading\n\ncount = 0\ndef cpu_work():\n    global count\n    for _ in range(10_000_000):\n        count += 1\n\nt1 = threading.Thread(target=cpu_work)\nt2 = threading.Thread(target=cpu_work)\nt1.start(); t2.start()\nt1.join(); t2.join()",
+    "code_language": "python",
+    "constraints": [
+      "Xét trình thông dịch chuẩn CPython 3.11.",
+      "Phân biệt rõ tác vụ CPU-bound và I/O-bound cùng cơ chế giải phóng GIL."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "import threading\n\ncount = 0\ndef cpu_work():\n    global count\n    for _ in range(10_000_000):\n        count += 1\n\nt1 = threading.Thread(target=cpu_work)\nt2 = threading.Thread(target=cpu_work)\nt1.start(); t2.start()\nt1.join(); t2.join()\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Google / Meta] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.cpython.faq.mutable_defaults theo phong cách phỏng vấn Python Backend (gil_multithreading).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.prog.bt.gil_multithreading.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "prog.bt.gil_multithreading.vi.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Giải thích cơ chế GIL và tác động lên CPU-bound",
+          "expected_evidence": [
+            "GIL là mutex đảm bảo chỉ một thread thực thi Python bytecode tại một thời điểm.",
+            "Hai thread CPU-bound không chạy song song trên nhiều core và tốn thêm chi phí chuyển ngữ cảnh (context switch), đồng thời `count += 1` không nguyên tử nên vẫn có thể race condition."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Giải thích cơ chế GIL và tác động lên CPU-bound' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Giải thích cơ chế GIL và tác động lên CPU-bound' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Giải thích cơ chế GIL và tác động lên CPU-bound', đáp ứng rõ: GIL là mutex đảm bảo chỉ một thread thực thi Python bytecode tại một thời điểm."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "prog.bt.gil_multithreading.vi.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Phân biệt I/O-bound và đề xuất giải pháp thay thế",
+          "expected_evidence": [
+            "Multithreading vẫn hiệu quả với I/O-bound vì CPython giải phóng GIL khi chờ mạng/đĩa.",
+            "Với CPU-bound cần dùng `multiprocessing` (hoặc `ProcessPoolExecutor` / C-extension giải phóng GIL)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phân biệt I/O-bound và đề xuất giải pháp thay thế' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phân biệt I/O-bound và đề xuất giải pháp thay thế' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phân biệt I/O-bound và đề xuất giải pháp thay thế', đáp ứng rõ: Multithreading vẫn hiệu quả với I/O-bound vì CPython giải phóng GIL khi chờ mạng/đĩa."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "prog.bt.gil_multithreading.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Đề xuất cách kiểm chứng thực nghiệm",
+          "expected_evidence": [
+            "Đo thời gian chạy CPU-bound giữa 1 thread, 2 threads và `ProcessPoolExecutor` để chứng minh sự khác biệt tốc độ."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Đề xuất cách kiểm chứng thực nghiệm' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Đề xuất cách kiểm chứng thực nghiệm' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Đề xuất cách kiểm chứng thực nghiệm', đáp ứng rõ: Đo thời gian chạy CPU-bound giữa 1 thread, 2 threads và `ProcessPoolExecutor` để chứng minh sự khác biệt tốc độ."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Google / Meta; provenance source.cpython.faq.mutable_defaults."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.bt.gil_multithreading.en.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.cpython.faq.mutable_defaults",
+    "prompt": "In CPython 3.11, what is the Global Interpreter Lock (GIL), and why does running `cpu_work` across two threads fail to speed up execution (and may even produce an incorrect `count`)? When is Python multithreading still effective, and what should replace it for CPU-bound workloads?",
+    "code": "import threading\n\ncount = 0\ndef cpu_work():\n    global count\n    for _ in range(10_000_000):\n        count += 1\n\nt1 = threading.Thread(target=cpu_work)\nt2 = threading.Thread(target=cpu_work)\nt1.start(); t2.start()\nt1.join(); t2.join()",
+    "code_language": "python",
+    "constraints": [
+      "Assume standard CPython 3.11.",
+      "Contrast CPU-bound vs I/O-bound behavior and GIL release."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "import threading\n\ncount = 0\ndef cpu_work():\n    global count\n    for _ in range(10_000_000):\n        count += 1\n\nt1 = threading.Thread(target=cpu_work)\nt2 = threading.Thread(target=cpu_work)\nt1.start(); t2.start()\nt1.join(); t2.join()\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Google / Meta] Bilingual English edition adapted from source.cpython.faq.mutable_defaults in Big Tech Python Backend interview style (gil_multithreading).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.prog.bt.gil_multithreading.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "prog.bt.gil_multithreading.en.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Explain GIL mechanics and CPU-bound impact",
+          "expected_evidence": [
+            "The GIL allows only one thread to execute Python bytecode at a time.",
+            "Two CPU-bound threads cannot run in parallel across cores, incur context-switch overhead, and `count += 1` is non-atomic so race conditions still occur."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Explain GIL mechanics and CPU-bound impact' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Explain GIL mechanics and CPU-bound impact' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Explain GIL mechanics and CPU-bound impact', covering: The GIL allows only one thread to execute Python bytecode at a time."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "prog.bt.gil_multithreading.en.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Distinguish I/O-bound tasks and recommend alternatives",
+          "expected_evidence": [
+            "Multithreading remains effective for I/O-bound tasks because CPython releases the GIL during blocking I/O.",
+            "Use `multiprocessing` / `ProcessPoolExecutor` (or GIL-releasing C extensions) for CPU-bound parallelism."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Distinguish I/O-bound tasks and recommend alternatives' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Distinguish I/O-bound tasks and recommend alternatives' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Distinguish I/O-bound tasks and recommend alternatives', covering: Multithreading remains effective for I/O-bound tasks because CPython releases the GIL during blocking I/O."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "prog.bt.gil_multithreading.en.c3",
+          "criterion_type": "test_design",
+          "label": "Propose empirical verification",
+          "expected_evidence": [
+            "Benchmark single-thread vs multi-thread vs `ProcessPoolExecutor` on CPU-bound work and verify exact expected `count`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Propose empirical verification' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Propose empirical verification' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Propose empirical verification', covering: Benchmark single-thread vs multi-thread vs `ProcessPoolExecutor` on CPU-bound work and verify exact expected `count`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Google / Meta; provenance source.cpython.faq.mutable_defaults."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.bt.is_vs_equals.vi.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "foundational",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.cpython.faq.mutable_defaults",
+    "prompt": "Giải thích sự khác biệt giữa toán tử `is` và `==` trong Python. Vì sao `a is b` có thể trả về `True` với số nhỏ `256` nhưng lại có thể trả về `False` với `1000` (khi tạo ở hai câu lệnh/scope khác nhau) hoặc với hai list `L1`, `L2` giống nhau? Khi nào bắt buộc phải dùng `is` thay vì `==`?",
+    "code": "a = 256\nb = 256\nprint(a is b, a == b)\n\nx = 1000\ny = 1000\nprint(x is y, x == y)\n\nL1 = [1, 2]\nL2 = [1, 2]\nprint(L1 is L2, L1 == L2)",
+    "code_language": "python",
+    "constraints": [
+      "Xét CPython 3.11 với cơ chế small integer caching (-5 đến 256).",
+      "Nêu quy tắc kiểm tra `None` chuẩn PEP 8."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "a = 256\nb = 256\nprint(a is b, a == b)\n\nx = 1000\ny = 1000\nprint(x is y, x == y)\n\nL1 = [1, 2]\nL2 = [1, 2]\nprint(L1 is L2, L1 == L2)\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Meta / Amazon] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.cpython.faq.mutable_defaults theo phong cách phỏng vấn Python Backend (is_vs_equals).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.prog.bt.is_vs_equals.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "prog.bt.is_vs_equals.vi.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Phân biệt `is` (định danh ô nhớ) và `==` (bằng giá trị)",
+          "expected_evidence": [
+            "`is` so sánh `id(obj)` (cùng một đối tượng trong bộ nhớ), còn `==` gọi `__eq__` để so sánh giá trị.",
+            "CPython cache sẵn số nguyên nhỏ [-5, 256] nên `256` dùng chung object, còn `L1` và `L2` là hai list riêng biệt."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Phân biệt `is` (định danh ô nhớ) và `==` (bằng giá trị)' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Phân biệt `is` (định danh ô nhớ) và `==` (bằng giá trị)' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Phân biệt `is` (định danh ô nhớ) và `==` (bằng giá trị)', đáp ứng rõ: `is` so sánh `id(obj)` (cùng một đối tượng trong bộ nhớ), còn `==` gọi `__eq__` để so sánh giá trị."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "prog.bt.is_vs_equals.vi.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Quy tắc sử dụng `is None` chuẩn Python",
+          "expected_evidence": [
+            "Bắt buộc dùng `x is None` / `x is not None` vì `None` là singleton và tránh bị class tùy biến `__eq__` đánh lừa.",
+            "Không dùng `is` để so sánh chuỗi hoặc số thông thường."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Quy tắc sử dụng `is None` chuẩn Python' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Quy tắc sử dụng `is None` chuẩn Python' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Quy tắc sử dụng `is None` chuẩn Python', đáp ứng rõ: Bắt buộc dùng `x is None` / `x is not None` vì `None` là singleton và tránh bị class tùy biến `__eq__` đánh lừa."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "prog.bt.is_vs_equals.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Thiết kế kiểm thử phân biệt identity và equality",
+          "expected_evidence": [
+            "Kiểm thử `L1 == L2` là `True`, `L1 is L2` là `False`, và test một class custom `__eq__` trả `True` với `None` để chứng minh `is None` an toàn."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Thiết kế kiểm thử phân biệt identity và equality' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Thiết kế kiểm thử phân biệt identity và equality' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Thiết kế kiểm thử phân biệt identity và equality', đáp ứng rõ: Kiểm thử `L1 == L2` là `True`, `L1 is L2` là `False`, và test một class custom `__eq__` trả `True` với `None` để chứng minh `is None` an toàn."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Meta / Amazon; provenance source.cpython.faq.mutable_defaults."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.bt.is_vs_equals.en.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "foundational",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.cpython.faq.mutable_defaults",
+    "prompt": "Explain the difference between `is` and `==` in Python. Why can `a is b` evaluate to `True` for `256` while `x is y` can be `False` for `1000` (across separate scopes/allocations) or for two identical lists `L1` and `L2`? When must you use `is` instead of `==`?",
+    "code": "a = 256\nb = 256\nprint(a is b, a == b)\n\nx = 1000\ny = 1000\nprint(x is y, x == y)\n\nL1 = [1, 2]\nL2 = [1, 2]\nprint(L1 is L2, L1 == L2)",
+    "code_language": "python",
+    "constraints": [
+      "Assume CPython 3.11 with small integer caching (-5 to 256).",
+      "State the PEP 8 rule for checking `None`."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "a = 256\nb = 256\nprint(a is b, a == b)\n\nx = 1000\ny = 1000\nprint(x is y, x == y)\n\nL1 = [1, 2]\nL2 = [1, 2]\nprint(L1 is L2, L1 == L2)\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Meta / Amazon] Bilingual English edition adapted from source.cpython.faq.mutable_defaults in Big Tech Python Backend interview style (is_vs_equals).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.prog.bt.is_vs_equals.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "prog.bt.is_vs_equals.en.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Distinguish `is` (object identity) from `==` (value equality)",
+          "expected_evidence": [
+            "`is` compares object identity (`id()`), whereas `==` invokes `__eq__` to compare values.",
+            "CPython interns small ints [-5, 256] as singletons, whereas `L1` and `L2` allocate distinct list objects."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Distinguish `is` (object identity) from `==` (value equality)' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Distinguish `is` (object identity) from `==` (value equality)' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Distinguish `is` (object identity) from `==` (value equality)', covering: `is` compares object identity (`id()`), whereas `==` invokes `__eq__` to compare values."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "prog.bt.is_vs_equals.en.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Apply `is None` safely",
+          "expected_evidence": [
+            "Always use `is None` / `is not None` because `None` is a singleton and custom `__eq__` cannot spoof `is`.",
+            "Never rely on `is` for general string or numeric equality."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Apply `is None` safely' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Apply `is None` safely' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Apply `is None` safely', covering: Always use `is None` / `is not None` because `None` is a singleton and custom `__eq__` cannot spoof `is`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "prog.bt.is_vs_equals.en.c3",
+          "criterion_type": "test_design",
+          "label": "Verify identity vs equality edge cases",
+          "expected_evidence": [
+            "Assert `L1 == L2` is `True` and `L1 is L2` is `False`, plus a custom `__eq__` object tested against `is None`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Verify identity vs equality edge cases' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Verify identity vs equality edge cases' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Verify identity vs equality edge cases', covering: Assert `L1 == L2` is `True` and `L1 is L2` is `False`, plus a custom `__eq__` object tested against `is None`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Meta / Amazon; provenance source.cpython.faq.mutable_defaults."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.bt.generators_yield.vi.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.cpython.faq.mutable_defaults",
+    "prompt": "So sánh hai hàm đọc file log dung lượng 10 GB bên dưới. Cơ chế `yield` (Generator) hoạt động khác `return` ở điểm nào về bộ nhớ và thời điểm thực thi (lazy evaluation)? Một đối tượng generator có duyệt lại lần thứ hai được không, và cần lưu ý gì khi dùng `with open(...)` bên trong generator?",
+    "code": "def read_large_logs_list(path: str) -> list[str]:\n    with open(path) as f:\n        return [line.strip() for line in f if \"ERROR\" in line]\n\ndef read_large_logs_gen(path: str):\n    with open(path) as f:\n        for line in f:\n            if \"ERROR\" in line:\n                yield line.strip()",
+    "code_language": "python",
+    "constraints": [
+      "Xét file log kích thước lớn hơn RAM khả dụng.",
+      "Nêu rõ vòng đời file handle và đặc tính single-pass của generator."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "def read_large_logs_list(path: str) -> list[str]:\n    with open(path) as f:\n        return [line.strip() for line in f if \"ERROR\" in line]\n\ndef read_large_logs_gen(path: str):\n    with open(path) as f:\n        for line in f:\n            if \"ERROR\" in line:\n                yield line.strip()\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Netflix / Spotify] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.cpython.faq.mutable_defaults theo phong cách phỏng vấn Python Backend (generators_yield).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.prog.bt.generators_yield.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "prog.bt.generators_yield.vi.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Giải thích Lazy Evaluation và bộ nhớ O(1)",
+          "expected_evidence": [
+            "`read_large_logs_list` nạp toàn bộ dòng lỗi vào RAM (`O(n)`), dễ gây OOM; generator dùng `yield` tạm dừng trạng thái frame và chỉ sinh từng dòng khi gọi `next()`, giữ bộ nhớ `O(1)`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Giải thích Lazy Evaluation và bộ nhớ O(1)' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Giải thích Lazy Evaluation và bộ nhớ O(1)' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Giải thích Lazy Evaluation và bộ nhớ O(1)', đáp ứng rõ: `read_large_logs_list` nạp toàn bộ dòng lỗi vào RAM (`O(n)`), dễ gây OOM; generator dùng `yield` tạm dừng trạng thái frame và chỉ sinh từng dòng khi gọi `next()`, giữ bộ nhớ `O(1)`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "prog.bt.generators_yield.vi.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Đặc tính dùng một lần và vòng đời tài nguyên",
+          "expected_evidence": [
+            "Generator chỉ duyệt được một lần (exhausted sau khi hết phần tử).",
+            "Khối `with open` chỉ đóng file khi generator chạy hết hoặc bị `close()`/GC."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Đặc tính dùng một lần và vòng đời tài nguyên' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Đặc tính dùng một lần và vòng đời tài nguyên' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Đặc tính dùng một lần và vòng đời tài nguyên', đáp ứng rõ: Generator chỉ duyệt được một lần (exhausted sau khi hết phần tử)."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "prog.bt.generators_yield.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử hành vi lazy, cạn kiệt và đóng tài nguyên",
+          "expected_evidence": [
+            "Kiểm thử lấy phần tử đầu tiên bằng `next()`, xác nhận lần lặp thứ hai rỗng `[]`, và kiểm tra file đóng sau `gen.close()`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử hành vi lazy, cạn kiệt và đóng tài nguyên' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử hành vi lazy, cạn kiệt và đóng tài nguyên' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử hành vi lazy, cạn kiệt và đóng tài nguyên', đáp ứng rõ: Kiểm thử lấy phần tử đầu tiên bằng `next()`, xác nhận lần lặp thứ hai rỗng `[]`, và kiểm tra file đóng sau `gen.close()`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Netflix / Spotify; provenance source.cpython.faq.mutable_defaults."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.bt.generators_yield.en.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.cpython.faq.mutable_defaults",
+    "prompt": "Compare the two functions processing a 10 GB log file below. How does `yield` (generator) differ from `return` regarding memory footprint and lazy evaluation? Can a generator be iterated a second time, and what happens to the `with open(...)` file handle if iteration stops early?",
+    "code": "def read_large_logs_list(path: str) -> list[str]:\n    with open(path) as f:\n        return [line.strip() for line in f if \"ERROR\" in line]\n\ndef read_large_logs_gen(path: str):\n    with open(path) as f:\n        for line in f:\n            if \"ERROR\" in line:\n                yield line.strip()",
+    "code_language": "python",
+    "constraints": [
+      "Assume the log file exceeds available RAM.",
+      "Address single-pass exhaustion and file handle lifetime."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "def read_large_logs_list(path: str) -> list[str]:\n    with open(path) as f:\n        return [line.strip() for line in f if \"ERROR\" in line]\n\ndef read_large_logs_gen(path: str):\n    with open(path) as f:\n        for line in f:\n            if \"ERROR\" in line:\n                yield line.strip()\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Netflix / Spotify] Bilingual English edition adapted from source.cpython.faq.mutable_defaults in Big Tech Python Backend interview style (generators_yield).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.prog.bt.generators_yield.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "prog.bt.generators_yield.en.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Explain lazy evaluation and O(1) streaming memory",
+          "expected_evidence": [
+            "Returning a list buffers all matching lines in RAM (`O(n)`), risking OOM; `yield` suspends frame state and produces one item per `next()` call in `O(1)` auxiliary memory."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Explain lazy evaluation and O(1) streaming memory' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Explain lazy evaluation and O(1) streaming memory' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Explain lazy evaluation and O(1) streaming memory', covering: Returning a list buffers all matching lines in RAM (`O(n)`), risking OOM; `yield` suspends frame state and produces one item per `next()` call in `O(1)` auxiliary memory."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "prog.bt.generators_yield.en.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Handle single-pass exhaustion and resource cleanup",
+          "expected_evidence": [
+            "A generator is exhausted after one pass and yields nothing on a second loop.",
+            "The `with` block only closes the file when the generator finishes or `.close()` is called."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Handle single-pass exhaustion and resource cleanup' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Handle single-pass exhaustion and resource cleanup' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Handle single-pass exhaustion and resource cleanup', covering: A generator is exhausted after one pass and yields nothing on a second loop."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "prog.bt.generators_yield.en.c3",
+          "criterion_type": "test_design",
+          "label": "Design tests for laziness, exhaustion, and closing",
+          "expected_evidence": [
+            "Test partial consumption via `next()`, verify second iteration is empty, and verify `file.closed` becomes `True` after `gen.close()`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Design tests for laziness, exhaustion, and closing' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Design tests for laziness, exhaustion, and closing' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Design tests for laziness, exhaustion, and closing', covering: Test partial consumption via `next()`, verify second iteration is empty, and verify `file.closed` becomes `True` after `gen.close()`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Netflix / Spotify; provenance source.cpython.faq.mutable_defaults."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.bt.shallow_vs_deep_copy.vi.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "foundational",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.cpython.faq.mutable_defaults",
+    "prompt": "Đoạn mã trên in ra gì cho `order[\"items\"]` và `deep[\"items\"]`? Giải thích sự khác biệt giữa sao chép nông (`dict.copy()`, `copy.copy()`, slice `[:]`) và sao chép sâu (`copy.deepcopy()`) khi cấu trúc dữ liệu có các đối tượng mutable lồng nhau.",
+    "code": "import copy\n\norder = {\"id\": 1, \"items\": [\"laptop\"]}\nshallow = order.copy()\ndeep = copy.deepcopy(order)\n\nshallow[\"items\"].append(\"mouse\")\nprint(order[\"items\"])\nprint(deep[\"items\"])",
+    "code_language": "python",
+    "constraints": [
+      "Chạy trên Python 3.11.",
+      "Phân tích tham chiếu ở tầng ngoài và tầng lồng nhau bên trong."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "import copy\n\norder = {\"id\": 1, \"items\": [\"laptop\"]}\nshallow = order.copy()\ndeep = copy.deepcopy(order)\n\nshallow[\"items\"].append(\"mouse\")\nprint(order[\"items\"])\nprint(deep[\"items\"])\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Amazon / Shopee] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.cpython.faq.mutable_defaults theo phong cách phỏng vấn Python Backend (shallow_vs_deep_copy).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.prog.bt.shallow_vs_deep_copy.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "prog.bt.shallow_vs_deep_copy.vi.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Dự đoán kết quả và giải thích chia sẻ tham chiếu",
+          "expected_evidence": [
+            "`order[\"items\"]` in ra `['laptop', 'mouse']` và `deep[\"items\"]` in ra `['laptop']`.",
+            "Shallow copy chỉ tạo dict mới ở tầng ngoài nhưng giữ nguyên tham chiếu tới cùng list `items` bên trong."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Dự đoán kết quả và giải thích chia sẻ tham chiếu' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Dự đoán kết quả và giải thích chia sẻ tham chiếu' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Dự đoán kết quả và giải thích chia sẻ tham chiếu', đáp ứng rõ: `order[\"items\"]` in ra `['laptop', 'mouse']` và `deep[\"items\"]` in ra `['laptop']`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "prog.bt.shallow_vs_deep_copy.vi.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Chọn đúng chiến lược copy theo cấu trúc dữ liệu",
+          "expected_evidence": [
+            "`copy.deepcopy()` đệ quy tạo bản sao độc lập cho mọi tầng lồng nhau và xử lý được vòng tham chiếu qua memo dict.",
+            "Khi dữ liệu phẳng hoặc immutable, shallow copy nhanh và ít tốn bộ nhớ hơn."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Chọn đúng chiến lược copy theo cấu trúc dữ liệu' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Chọn đúng chiến lược copy theo cấu trúc dữ liệu' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Chọn đúng chiến lược copy theo cấu trúc dữ liệu', đáp ứng rõ: `copy.deepcopy()` đệ quy tạo bản sao độc lập cho mọi tầng lồng nhau và xử lý được vòng tham chiếu qua memo dict."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "prog.bt.shallow_vs_deep_copy.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử tính độc lập của bản sao sâu và nông",
+          "expected_evidence": [
+            "Assert `shallow is not order`, `shallow[\"items\"] is order[\"items\"]`, và `deep[\"items\"] is not order[\"items\"]`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử tính độc lập của bản sao sâu và nông' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử tính độc lập của bản sao sâu và nông' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử tính độc lập của bản sao sâu và nông', đáp ứng rõ: Assert `shallow is not order`, `shallow[\"items\"] is order[\"items\"]`, và `deep[\"items\"] is not order[\"items\"]`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Amazon / Shopee; provenance source.cpython.faq.mutable_defaults."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.bt.shallow_vs_deep_copy.en.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "foundational",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.cpython.faq.mutable_defaults",
+    "prompt": "What does the snippet print for `order[\"items\"]` and `deep[\"items\"]`? Explain the difference between shallow copying (`dict.copy()`, `copy.copy()`, slicing `[:]`) and deep copying (`copy.deepcopy()`) when objects contain nested mutable collections.",
+    "code": "import copy\n\norder = {\"id\": 1, \"items\": [\"laptop\"]}\nshallow = order.copy()\ndeep = copy.deepcopy(order)\n\nshallow[\"items\"].append(\"mouse\")\nprint(order[\"items\"])\nprint(deep[\"items\"])",
+    "code_language": "python",
+    "constraints": [
+      "Assume Python 3.11.",
+      "Analyze top-level vs nested object references."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "import copy\n\norder = {\"id\": 1, \"items\": [\"laptop\"]}\nshallow = order.copy()\ndeep = copy.deepcopy(order)\n\nshallow[\"items\"].append(\"mouse\")\nprint(order[\"items\"])\nprint(deep[\"items\"])\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Amazon / Shopee] Bilingual English edition adapted from source.cpython.faq.mutable_defaults in Big Tech Python Backend interview style (shallow_vs_deep_copy).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.prog.bt.shallow_vs_deep_copy.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "prog.bt.shallow_vs_deep_copy.en.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Predict output and explain shared nested references",
+          "expected_evidence": [
+            "`order[\"items\"]` prints `['laptop', 'mouse']` and `deep[\"items\"]` prints `['laptop']`.",
+            "Shallow copy allocates a new outer dict but copies references to the same inner `items` list."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Predict output and explain shared nested references' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Predict output and explain shared nested references' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Predict output and explain shared nested references', covering: `order[\"items\"]` prints `['laptop', 'mouse']` and `deep[\"items\"]` prints `['laptop']`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "prog.bt.shallow_vs_deep_copy.en.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Select appropriate copy semantics",
+          "expected_evidence": [
+            "`copy.deepcopy()` recursively clones nested mutable objects while using a memo dict for cycles.",
+            "Prefer shallow copy only when inner values are immutable or shared intentionally."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Select appropriate copy semantics' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Select appropriate copy semantics' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Select appropriate copy semantics', covering: `copy.deepcopy()` recursively clones nested mutable objects while using a memo dict for cycles."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "prog.bt.shallow_vs_deep_copy.en.c3",
+          "criterion_type": "test_design",
+          "label": "Test top-level and nested object identity",
+          "expected_evidence": [
+            "Assert `shallow is not order`, `shallow[\"items\"] is order[\"items\"]`, and `deep[\"items\"] is not order[\"items\"]`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Test top-level and nested object identity' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Test top-level and nested object identity' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Test top-level and nested object identity', covering: Assert `shallow is not order`, `shallow[\"items\"] is order[\"items\"]`, and `deep[\"items\"] is not order[\"items\"]`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Amazon / Shopee; provenance source.cpython.faq.mutable_defaults."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.bt.legb_nonlocal_global.vi.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.cpython.faq.late_binding_closures",
+    "prompt": "Đoạn mã trên bị lỗi gì khi gọi `c()`? Giải thích theo quy tắc phạm vi LEGB của Python tại sao phép gán `total += 1` lại gây lỗi dù `total` đã có ở hàm ngoài, cách sửa bằng `nonlocal`, và phân biệt `nonlocal` với `global`.",
+    "code": "def make_counter():\n    total = 0\n    def inc():\n        total += 1\n        return total\n    return inc\n\nc = make_counter()\nprint(c())",
+    "code_language": "python",
+    "constraints": [
+      "Chạy trên Python 3.11.",
+      "Giải thích cơ chế biên dịch xác định biến cục bộ (local variable binding)."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "def make_counter():\n    total = 0\n    def inc():\n        total += 1\n        return total\n    return inc\n\nc = make_counter()\nprint(c())\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Google] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.cpython.faq.late_binding_closures theo phong cách phỏng vấn Python Backend (legb_nonlocal_global).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.prog.bt.legb_nonlocal_global.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "prog.bt.legb_nonlocal_global.vi.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Nhận diện UnboundLocalError và quy tắc LEGB",
+          "expected_evidence": [
+            "Gọi `c()` ném `UnboundLocalError` vì trình biên dịch thấy phép gán `total += 1` nên coi `total` là biến local của `inc`, chưa có giá trị khi đọc."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Nhận diện UnboundLocalError và quy tắc LEGB' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Nhận diện UnboundLocalError và quy tắc LEGB' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Nhận diện UnboundLocalError và quy tắc LEGB', đáp ứng rõ: Gọi `c()` ném `UnboundLocalError` vì trình biên dịch thấy phép gán `total += 1` nên coi `total` là biến local của `inc`, chưa có giá trị khi đọc."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "prog.bt.legb_nonlocal_global.vi.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Sửa bằng `nonlocal` và phân biệt với `global`",
+          "expected_evidence": [
+            "Thêm `nonlocal total` để liên kết `total` tới scope enclosing (`make_counter`), khác với `global` vốn trỏ tới module scope."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Sửa bằng `nonlocal` và phân biệt với `global`' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Sửa bằng `nonlocal` và phân biệt với `global`' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Sửa bằng `nonlocal` và phân biệt với `global`', đáp ứng rõ: Thêm `nonlocal total` để liên kết `total` tới scope enclosing (`make_counter`), khác với `global` vốn trỏ tới module scope."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "prog.bt.legb_nonlocal_global.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử hai counter độc lập",
+          "expected_evidence": [
+            "Tạo `c1 = make_counter()` và `c2 = make_counter()`, gọi `c1()` nhiều lần và kiểm tra `c2()` vẫn bắt đầu từ 1."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử hai counter độc lập' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử hai counter độc lập' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử hai counter độc lập', đáp ứng rõ: Tạo `c1 = make_counter()` và `c2 = make_counter()`, gọi `c1()` nhiều lần và kiểm tra `c2()` vẫn bắt đầu từ 1."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Google; provenance source.cpython.faq.late_binding_closures."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.bt.legb_nonlocal_global.en.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.cpython.faq.late_binding_closures",
+    "prompt": "What error does calling `c()` raise in the code below? Using Python's LEGB scope rules, explain why `total += 1` fails even though `total` exists in the outer function, how to fix it with `nonlocal`, and how `nonlocal` differs from `global`.",
+    "code": "def make_counter():\n    total = 0\n    def inc():\n        total += 1\n        return total\n    return inc\n\nc = make_counter()\nprint(c())",
+    "code_language": "python",
+    "constraints": [
+      "Assume Python 3.11.",
+      "Explain compile-time local variable binding."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "def make_counter():\n    total = 0\n    def inc():\n        total += 1\n        return total\n    return inc\n\nc = make_counter()\nprint(c())\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Google] Bilingual English edition adapted from source.cpython.faq.late_binding_closures in Big Tech Python Backend interview style (legb_nonlocal_global).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.prog.bt.legb_nonlocal_global.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "prog.bt.legb_nonlocal_global.en.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Identify UnboundLocalError via LEGB binding",
+          "expected_evidence": [
+            "`c()` raises `UnboundLocalError` because any assignment (`+=`) inside `inc` marks `total` as local at compile time before it is read."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Identify UnboundLocalError via LEGB binding' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Identify UnboundLocalError via LEGB binding' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Identify UnboundLocalError via LEGB binding', covering: `c()` raises `UnboundLocalError` because any assignment (`+=`) inside `inc` marks `total` as local at compile time before it is read."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "prog.bt.legb_nonlocal_global.en.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Fix with `nonlocal` and contrast with `global`",
+          "expected_evidence": [
+            "Adding `nonlocal total` binds it to the enclosing function scope (`make_counter`), whereas `global` binds to the module scope."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Fix with `nonlocal` and contrast with `global`' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Fix with `nonlocal` and contrast with `global`' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Fix with `nonlocal` and contrast with `global`', covering: Adding `nonlocal total` binds it to the enclosing function scope (`make_counter`), whereas `global` binds to the module scope."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "prog.bt.legb_nonlocal_global.en.c3",
+          "criterion_type": "test_design",
+          "label": "Verify independent counter closures",
+          "expected_evidence": [
+            "Instantiate `c1` and `c2`, increment `c1` twice (`1, 2`), and assert `c2()` starts at `1`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Verify independent counter closures' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Verify independent counter closures' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Verify independent counter closures', covering: Instantiate `c1` and `c2`, increment `c1` twice (`1, 2`), and assert `c2()` starts at `1`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Google; provenance source.cpython.faq.late_binding_closures."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.bt.context_manager_with.vi.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.cpython.faq.mutable_defaults",
+    "prompt": "Giải thích cơ chế hoạt động của câu lệnh `with` (Context Manager) thông qua hai phương thức `__enter__` và `__exit__`. Điều gì xảy ra nếu có exception phát sinh bên trong khối `with` khi `__exit__` trả về `False` (hoặc `None`) so với khi trả về `True`? Nêu cách viết tương đương bằng `@contextlib.contextmanager`.",
+    "code": "class DbConnection:\n    def __enter__(self):\n        print(\"open\")\n        return self\n    def __exit__(self, exc_type, exc_val, exc_tb):\n        print(\"close\")\n        return False",
+    "code_language": "python",
+    "constraints": [
+      "Chạy trên Python 3.11.",
+      "Nêu rõ trách nhiệm dọn dẹp tài nguyên và lan truyền ngoại lệ."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "class DbConnection:\n    def __enter__(self):\n        print(\"open\")\n        return self\n    def __exit__(self, exc_type, exc_val, exc_tb):\n        print(\"close\")\n        return False\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Stripe / Grab] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.cpython.faq.mutable_defaults theo phong cách phỏng vấn Python Backend (context_manager_with).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.prog.bt.context_manager_with.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "prog.bt.context_manager_with.vi.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Giải thích vòng đời `__enter__` / `__exit__` và ngoại lệ",
+          "expected_evidence": [
+            "`__enter__` chạy khi vào `with` và giá trị trả về gán cho biến `as`. `__exit__` luôn chạy kể cả khi có lỗi; trả `False`/`None` sẽ cho exception tiếp tục lan truyền, còn `True` sẽ nuốt lỗi."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Giải thích vòng đời `__enter__` / `__exit__` và ngoại lệ' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Giải thích vòng đời `__enter__` / `__exit__` và ngoại lệ' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Giải thích vòng đời `__enter__` / `__exit__` và ngoại lệ', đáp ứng rõ: `__enter__` chạy khi vào `with` và giá trị trả về gán cho biến `as`. `__exit__` luôn chạy kể cả khi có lỗi; trả `False`/`None` sẽ cho exception tiếp tục lan truyền, còn `True` sẽ nuốt lỗi."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "prog.bt.context_manager_with.vi.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Viết lại bằng `@contextmanager` và `try...finally`",
+          "expected_evidence": [
+            "Dùng `@contextlib.contextmanager` kết hợp `try: yield resource finally: cleanup()` để đảm bảo giải phóng tài nguyên dù có exception."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Viết lại bằng `@contextmanager` và `try...finally`' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Viết lại bằng `@contextmanager` và `try...finally`' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Viết lại bằng `@contextmanager` và `try...finally`', đáp ứng rõ: Dùng `@contextlib.contextmanager` kết hợp `try: yield resource finally: cleanup()` để đảm bảo giải phóng tài nguyên dù có exception."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "prog.bt.context_manager_with.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử giải phóng tài nguyên khi có và không có lỗi",
+          "expected_evidence": [
+            "Test khối `with` chạy bình thường và khối `with` ném `ValueError`: xác nhận hàm dọn dẹp (`close`) luôn chạy và lỗi vẫn văng ra."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử giải phóng tài nguyên khi có và không có lỗi' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử giải phóng tài nguyên khi có và không có lỗi' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử giải phóng tài nguyên khi có và không có lỗi', đáp ứng rõ: Test khối `with` chạy bình thường và khối `with` ném `ValueError`: xác nhận hàm dọn dẹp (`close`) luôn chạy và lỗi vẫn văng ra."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Stripe / Grab; provenance source.cpython.faq.mutable_defaults."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.bt.context_manager_with.en.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.cpython.faq.mutable_defaults",
+    "prompt": "Explain how Python's `with` statement (Context Manager) works via `__enter__` and `__exit__`. What happens when an exception occurs inside the `with` block if `__exit__` returns `False` (or `None`) versus `True`? Show the equivalent implementation using `@contextlib.contextmanager`.",
+    "code": "class DbConnection:\n    def __enter__(self):\n        print(\"open\")\n        return self\n    def __exit__(self, exc_type, exc_val, exc_tb):\n        print(\"close\")\n        return False",
+    "code_language": "python",
+    "constraints": [
+      "Assume Python 3.11.",
+      "Address guaranteed cleanup and exception propagation."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "class DbConnection:\n    def __enter__(self):\n        print(\"open\")\n        return self\n    def __exit__(self, exc_type, exc_val, exc_tb):\n        print(\"close\")\n        return False\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Stripe / Grab] Bilingual English edition adapted from source.cpython.faq.mutable_defaults in Big Tech Python Backend interview style (context_manager_with).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.prog.bt.context_manager_with.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "prog.bt.context_manager_with.en.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Explain `__enter__`/`__exit__` lifecycle and exception handling",
+          "expected_evidence": [
+            "`__enter__` runs on entry and binds the `as` variable; `__exit__` always runs on exit. Returning `False`/`None` propagates exceptions, whereas `True` suppresses them."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Explain `__enter__`/`__exit__` lifecycle and exception handling' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Explain `__enter__`/`__exit__` lifecycle and exception handling' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Explain `__enter__`/`__exit__` lifecycle and exception handling', covering: `__enter__` runs on entry and binds the `as` variable; `__exit__` always runs on exit. Returning `False`/`None` propagates exceptions, whereas `True` suppresses them."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "prog.bt.context_manager_with.en.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Implement equivalent `@contextmanager` safely",
+          "expected_evidence": [
+            "Wrap `yield` inside `try ... finally` in a `@contextlib.contextmanager` generator so cleanup executes even on error."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Implement equivalent `@contextmanager` safely' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Implement equivalent `@contextmanager` safely' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Implement equivalent `@contextmanager` safely', covering: Wrap `yield` inside `try ... finally` in a `@contextlib.contextmanager` generator so cleanup executes even on error."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "prog.bt.context_manager_with.en.c3",
+          "criterion_type": "test_design",
+          "label": "Verify cleanup on both normal exit and raised exception",
+          "expected_evidence": [
+            "Test normal exit and raising a `RuntimeError` inside `with`: assert cleanup ran and the exception still propagated."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Verify cleanup on both normal exit and raised exception' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Verify cleanup on both normal exit and raised exception' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Verify cleanup on both normal exit and raised exception', covering: Test normal exit and raising a `RuntimeError` inside `with`: assert cleanup ran and the exception still propagated."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Stripe / Grab; provenance source.cpython.faq.mutable_defaults."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.bt.decorators_functools_wraps.vi.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.cpython.faq.late_binding_closures",
+    "prompt": "Đoạn mã decorator bên dưới in ra gì cho `get_user.__name__` và `get_user.__doc__`? Tại sao điều này gây lỗi cho framework như FastAPI hoặc công cụ tạo tài liệu API, và cách sửa chuẩn bằng `@functools.wraps` hoạt động như thế nào?",
+    "code": "def log_calls(fn):\n    def wrapper(*args, **kwargs):\n        print(f\"Calling {fn.__name__}\")\n        return fn(*args, **kwargs)\n    return wrapper\n\n@log_calls\ndef get_user(uid: int):\n    \"\"\"Fetch user.\"\"\"\n    return {\"id\": uid}\n\nprint(get_user.__name__, get_user.__doc__)",
+    "code_language": "python",
+    "constraints": [
+      "Chạy trên Python 3.11.",
+      "Giữ nguyên hành vi nhận mọi `*args, **kwargs` và trả về kết quả gốc."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "def log_calls(fn):\n    def wrapper(*args, **kwargs):\n        print(f\"Calling {fn.__name__}\")\n        return fn(*args, **kwargs)\n    return wrapper\n\n@log_calls\ndef get_user(uid: int):\n    \"\"\"Fetch user.\"\"\"\n    return {\"id\": uid}\n\nprint(get_user.__name__, get_user.__doc__)\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Uber / Meta] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.cpython.faq.late_binding_closures theo phong cách phỏng vấn Python Backend (decorators_functools_wraps).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.prog.bt.decorators_functools_wraps.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "prog.bt.decorators_functools_wraps.vi.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Dự đoán metadata bị ghi đè bởi `wrapper`",
+          "expected_evidence": [
+            "In ra `wrapper` và `None` vì `@log_calls` thay thế `get_user` bằng hàm `wrapper`, làm mất `__name__`, `__doc__`, `__wrapped__`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Dự đoán metadata bị ghi đè bởi `wrapper`' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Dự đoán metadata bị ghi đè bởi `wrapper`' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Dự đoán metadata bị ghi đè bởi `wrapper`', đáp ứng rõ: In ra `wrapper` và `None` vì `@log_calls` thay thế `get_user` bằng hàm `wrapper`, làm mất `__name__`, `__doc__`, `__wrapped__`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "prog.bt.decorators_functools_wraps.vi.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Sửa bằng `@functools.wraps(fn)`",
+          "expected_evidence": [
+            "Gắn `@functools.wraps(fn)` lên `wrapper` để sao chép metadata (`__name__`, `__doc__`, `__annotations__`, `__wrapped__`) từ `fn` sang `wrapper`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Sửa bằng `@functools.wraps(fn)`' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Sửa bằng `@functools.wraps(fn)`' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Sửa bằng `@functools.wraps(fn)`', đáp ứng rõ: Gắn `@functools.wraps(fn)` lên `wrapper` để sao chép metadata (`__name__`, `__doc__`, `__annotations__`, `__wrapped__`) từ `fn` sang `wrapper`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "prog.bt.decorators_functools_wraps.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử cả metadata và kết quả thực thi",
+          "expected_evidence": [
+            "Assert `get_user.__name__ == 'get_user'`, `get_user.__doc__ == 'Fetch user.'` và `get_user(7) == {'id': 7}`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử cả metadata và kết quả thực thi' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử cả metadata và kết quả thực thi' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử cả metadata và kết quả thực thi', đáp ứng rõ: Assert `get_user.__name__ == 'get_user'`, `get_user.__doc__ == 'Fetch user.'` và `get_user(7) == {'id': 7}`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Uber / Meta; provenance source.cpython.faq.late_binding_closures."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.bt.decorators_functools_wraps.en.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.cpython.faq.late_binding_closures",
+    "prompt": "What does the snippet print for `get_user.__name__` and `get_user.__doc__`? Why does this break frameworks like FastAPI or doc generators, and how does `@functools.wraps` fix it?",
+    "code": "def log_calls(fn):\n    def wrapper(*args, **kwargs):\n        print(f\"Calling {fn.__name__}\")\n        return fn(*args, **kwargs)\n    return wrapper\n\n@log_calls\ndef get_user(uid: int):\n    \"\"\"Fetch user.\"\"\"\n    return {\"id\": uid}\n\nprint(get_user.__name__, get_user.__doc__)",
+    "code_language": "python",
+    "constraints": [
+      "Assume Python 3.11.",
+      "Preserve forwarding of `*args, **kwargs` and return value."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "def log_calls(fn):\n    def wrapper(*args, **kwargs):\n        print(f\"Calling {fn.__name__}\")\n        return fn(*args, **kwargs)\n    return wrapper\n\n@log_calls\ndef get_user(uid: int):\n    \"\"\"Fetch user.\"\"\"\n    return {\"id\": uid}\n\nprint(get_user.__name__, get_user.__doc__)\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Uber / Meta] Bilingual English edition adapted from source.cpython.faq.late_binding_closures in Big Tech Python Backend interview style (decorators_functools_wraps).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.prog.bt.decorators_functools_wraps.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "prog.bt.decorators_functools_wraps.en.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Identify lost metadata replaced by `wrapper`",
+          "expected_evidence": [
+            "It prints `wrapper` and `None` because decorating replaces `get_user` with `wrapper`, losing `__name__`, `__doc__`, and `__wrapped__`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Identify lost metadata replaced by `wrapper`' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Identify lost metadata replaced by `wrapper`' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Identify lost metadata replaced by `wrapper`', covering: It prints `wrapper` and `None` because decorating replaces `get_user` with `wrapper`, losing `__name__`, `__doc__`, and `__wrapped__`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "prog.bt.decorators_functools_wraps.en.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Preserve metadata with `@functools.wraps(fn)`",
+          "expected_evidence": [
+            "Apply `@functools.wraps(fn)` to `wrapper` so `__name__`, `__doc__`, `__annotations__`, and `__wrapped__` are copied from `fn`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Preserve metadata with `@functools.wraps(fn)`' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Preserve metadata with `@functools.wraps(fn)`' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Preserve metadata with `@functools.wraps(fn)`', covering: Apply `@functools.wraps(fn)` to `wrapper` so `__name__`, `__doc__`, `__annotations__`, and `__wrapped__` are copied from `fn`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "prog.bt.decorators_functools_wraps.en.c3",
+          "criterion_type": "test_design",
+          "label": "Test both wrapped execution and metadata",
+          "expected_evidence": [
+            "Assert `get_user.__name__ == 'get_user'`, `get_user.__doc__ == 'Fetch user.'`, and `get_user(7) == {'id': 7}`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Test both wrapped execution and metadata' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Test both wrapped execution and metadata' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Test both wrapped execution and metadata', covering: Assert `get_user.__name__ == 'get_user'`, `get_user.__doc__ == 'Fetch user.'`, and `get_user(7) == {'id': 7}`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Uber / Meta; provenance source.cpython.faq.late_binding_closures."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.bt.dict_hashability_contract.vi.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.cpython.faq.mutable_defaults",
+    "prompt": "Đoạn mã trên ném ra lỗi gì khi chạy `cache = {ApiKey(\"k1\"): \"active\"}`? Giải thích quy tắc hashability của Python khi một class định nghĩa `__eq__` mà không định nghĩa `__hash__`, và cách sửa đúng hợp đồng `dict`/`set` (kể cả gợi ý dùng `dataclass(frozen=True)`).",
+    "code": "class ApiKey:\n    def __init__(self, key_id: str):\n        self.key_id = key_id\n    def __eq__(self, other):\n        return isinstance(other, ApiKey) and self.key_id == other.key_id\n\ncache = {ApiKey(\"k1\"): \"active\"}",
+    "code_language": "python",
+    "constraints": [
+      "Chạy trên Python 3.11.",
+      "Nêu rõ bất biến giữa `__eq__` và `__hash__`."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "class ApiKey:\n    def __init__(self, key_id: str):\n        self.key_id = key_id\n    def __eq__(self, other):\n        return isinstance(other, ApiKey) and self.key_id == other.key_id\n\ncache = {ApiKey(\"k1\"): \"active\"}\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Google / Meta] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.cpython.faq.mutable_defaults theo phong cách phỏng vấn Python Backend (dict_hashability_contract).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.prog.bt.dict_hashability_contract.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "prog.bt.dict_hashability_contract.vi.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Giải thích TypeError: unhashable type",
+          "expected_evidence": [
+            "Khi định nghĩa `__eq__` mà không định nghĩa `__hash__`, Python tự đặt `__hash__ = None` nên đối tượng không thể băm (`TypeError: unhashable type: 'ApiKey'`) khi làm key của `dict`/`set`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Giải thích TypeError: unhashable type' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Giải thích TypeError: unhashable type' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Giải thích TypeError: unhashable type', đáp ứng rõ: Khi định nghĩa `__eq__` mà không định nghĩa `__hash__`, Python tự đặt `__hash__ = None` nên đối tượng không thể băm (`TypeError: unhashable type: 'ApiKey'`) khi làm key của `dict`/`set`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "prog.bt.dict_hashability_contract.vi.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Cài đặt `__hash__` nhất quán hoặc dùng `frozen=True`",
+          "expected_evidence": [
+            "Hai đối tượng bằng nhau (`a == b`) bắt buộc phải có `hash(a) == hash(b)`, và trường dùng tính hash phải bất biến (như `@dataclass(frozen=True)` hoặc trả `hash(self.key_id)` với thuộc tính read-only)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Cài đặt `__hash__` nhất quán hoặc dùng `frozen=True`' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Cài đặt `__hash__` nhất quán hoặc dùng `frozen=True`' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Cài đặt `__hash__` nhất quán hoặc dùng `frozen=True`', đáp ứng rõ: Hai đối tượng bằng nhau (`a == b`) bắt buộc phải có `hash(a) == hash(b)`, và trường dùng tính hash phải bất biến (như `@dataclass(frozen=True)` hoặc trả `hash(self.key_id)` với thuộc tính read-only)."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "prog.bt.dict_hashability_contract.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử tra cứu dict với hai instance khác nhau",
+          "expected_evidence": [
+            "Tạo `k1 = ApiKey('k1')`, `k2 = ApiKey('k1')`, assert `hash(k1) == hash(k2)`, `k1 == k2` và `cache[k2] == 'active'`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử tra cứu dict với hai instance khác nhau' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử tra cứu dict với hai instance khác nhau' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử tra cứu dict với hai instance khác nhau', đáp ứng rõ: Tạo `k1 = ApiKey('k1')`, `k2 = ApiKey('k1')`, assert `hash(k1) == hash(k2)`, `k1 == k2` và `cache[k2] == 'active'`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Google / Meta; provenance source.cpython.faq.mutable_defaults."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.bt.dict_hashability_contract.en.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.cpython.faq.mutable_defaults",
+    "prompt": "What exception does `cache = {ApiKey(\"k1\"): \"active\"}` raise? Explain Python's hashability rule when a class overrides `__eq__` without `__hash__`, and how to fix it properly (including `@dataclass(frozen=True)`).",
+    "code": "class ApiKey:\n    def __init__(self, key_id: str):\n        self.key_id = key_id\n    def __eq__(self, other):\n        return isinstance(other, ApiKey) and self.key_id == other.key_id\n\ncache = {ApiKey(\"k1\"): \"active\"}",
+    "code_language": "python",
+    "constraints": [
+      "Assume Python 3.11.",
+      "Explain the `__eq__` / `__hash__` invariant."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "class ApiKey:\n    def __init__(self, key_id: str):\n        self.key_id = key_id\n    def __eq__(self, other):\n        return isinstance(other, ApiKey) and self.key_id == other.key_id\n\ncache = {ApiKey(\"k1\"): \"active\"}\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Google / Meta] Bilingual English edition adapted from source.cpython.faq.mutable_defaults in Big Tech Python Backend interview style (dict_hashability_contract).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.prog.bt.dict_hashability_contract.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "prog.bt.dict_hashability_contract.en.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Identify unhashable type caused by implicit `__hash__ = None`",
+          "expected_evidence": [
+            "Overriding `__eq__` without `__hash__` causes Python to set `__hash__ = None`, raising `TypeError: unhashable type` when used as a dict/set key."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Identify unhashable type caused by implicit `__hash__ = None`' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Identify unhashable type caused by implicit `__hash__ = None`' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Identify unhashable type caused by implicit `__hash__ = None`', covering: Overriding `__eq__` without `__hash__` causes Python to set `__hash__ = None`, raising `TypeError: unhashable type` when used as a dict/set key."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "prog.bt.dict_hashability_contract.en.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Implement consistent `__hash__` and immutability",
+          "expected_evidence": [
+            "Equal objects (`a == b`) must have equal hashes (`hash(a) == hash(b)`), and hashed fields must stay immutable (e.g., `@dataclass(frozen=True)`)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Implement consistent `__hash__` and immutability' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Implement consistent `__hash__` and immutability' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Implement consistent `__hash__` and immutability', covering: Equal objects (`a == b`) must have equal hashes (`hash(a) == hash(b)`), and hashed fields must stay immutable (e.g., `@dataclass(frozen=True)`)."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "prog.bt.dict_hashability_contract.en.c3",
+          "criterion_type": "test_design",
+          "label": "Test dict lookup across distinct instances",
+          "expected_evidence": [
+            "Create `k1 = ApiKey('k1')` and `k2 = ApiKey('k1')`, assert `hash(k1) == hash(k2)` and `cache[k2] == 'active'`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Test dict lookup across distinct instances' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Test dict lookup across distinct instances' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Test dict lookup across distinct instances', covering: Create `k1 = ApiKey('k1')` and `k2 = ApiKey('k1')`, assert `hash(k1) == hash(k2)` and `cache[k2] == 'active'`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Google / Meta; provenance source.cpython.faq.mutable_defaults."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.bt.gc_reference_counting.vi.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.cpython.faq.mutable_defaults",
+    "prompt": "Trong CPython, hai cơ chế quản lý bộ nhớ chính là gì? Với đoạn mã tạo vòng tham chiếu `a.peer = b; b.peer = a` rồi `del a, b`, tại sao bộ đếm tham chiếu (Reference Counting) không giải phóng được ngay hai object này, và cơ chế nào của Python sẽ dọn chúng?",
+    "code": "class Node:\n    def __init__(self):\n        self.peer = None\n\na = Node()\nb = Node()\na.peer = b\nb.peer = a\ndel a, b",
+    "code_language": "python",
+    "constraints": [
+      "Xét CPython 3.11.",
+      "Phân biệt Reference Counting và Cyclic Garbage Collector (`gc`)."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "class Node:\n    def __init__(self):\n        self.peer = None\n\na = Node()\nb = Node()\na.peer = b\nb.peer = a\ndel a, b\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Netflix / Meta] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.cpython.faq.mutable_defaults theo phong cách phỏng vấn Python Backend (gc_reference_counting).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.prog.bt.gc_reference_counting.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "prog.bt.gc_reference_counting.vi.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Giải thích Reference Counting và hạn chế vòng tham chiếu",
+          "expected_evidence": [
+            "Reference counting giải phóng ngay khi `refcount == 0`, nhưng với vòng tham chiếu `a <-> b`, sau `del a, b` cả hai vẫn có `refcount == 1` nên không bị thu hồi ngay."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Giải thích Reference Counting và hạn chế vòng tham chiếu' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Giải thích Reference Counting và hạn chế vòng tham chiếu' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Giải thích Reference Counting và hạn chế vòng tham chiếu', đáp ứng rõ: Reference counting giải phóng ngay khi `refcount == 0`, nhưng với vòng tham chiếu `a <-> b`, sau `del a, b` cả hai vẫn có `refcount == 1` nên không bị thu hồi ngay."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "prog.bt.gc_reference_counting.vi.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Cơ chế Cyclic GC và cách phòng tránh",
+          "expected_evidence": [
+            "Cyclic Garbage Collector (`gc` theo thế hệ gen 0/1/2) phát hiện và thu hồi các chu trình cô lập; có thể tránh giữ chu trình bằng `weakref`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Cơ chế Cyclic GC và cách phòng tránh' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Cơ chế Cyclic GC và cách phòng tránh' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Cơ chế Cyclic GC và cách phòng tránh', đáp ứng rõ: Cyclic Garbage Collector (`gc` theo thế hệ gen 0/1/2) phát hiện và thu hồi các chu trình cô lập; có thể tránh giữ chu trình bằng `weakref`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "prog.bt.gc_reference_counting.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử thu hồi bằng `weakref` và `gc.collect()`",
+          "expected_evidence": [
+            "Giữ `weakref.ref(a)` trước khi `del a, b`, xác nhận ref vẫn sống sau `del`, và biến mất (`ref() is None`) sau `gc.collect()`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử thu hồi bằng `weakref` và `gc.collect()`' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử thu hồi bằng `weakref` và `gc.collect()`' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử thu hồi bằng `weakref` và `gc.collect()`', đáp ứng rõ: Giữ `weakref.ref(a)` trước khi `del a, b`, xác nhận ref vẫn sống sau `del`, và biến mất (`ref() is None`) sau `gc.collect()`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for Netflix / Meta; provenance source.cpython.faq.mutable_defaults."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.bt.gc_reference_counting.en.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.cpython.faq.mutable_defaults",
+    "prompt": "What are CPython's two primary memory management mechanisms? In the circular reference snippet `a.peer = b; b.peer = a; del a, b`, why does Reference Counting fail to reclaim the objects immediately, and which mechanism collects them?",
+    "code": "class Node:\n    def __init__(self):\n        self.peer = None\n\na = Node()\nb = Node()\na.peer = b\nb.peer = a\ndel a, b",
+    "code_language": "python",
+    "constraints": [
+      "Assume CPython 3.11.",
+      "Contrast Reference Counting with the Cyclic Garbage Collector (`gc`)."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "class Node:\n    def __init__(self):\n        self.peer = None\n\na = Node()\nb = Node()\na.peer = b\nb.peer = a\ndel a, b\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: Netflix / Meta] Bilingual English edition adapted from source.cpython.faq.mutable_defaults in Big Tech Python Backend interview style (gc_reference_counting).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.prog.bt.gc_reference_counting.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "prog.bt.gc_reference_counting.en.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Explain Reference Counting and reference cycle limitation",
+          "expected_evidence": [
+            "Reference counting frees objects immediately at `refcount == 0`, but after `del a, b`, the mutual cycle keeps each object's `refcount == 1`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Explain Reference Counting and reference cycle limitation' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Explain Reference Counting and reference cycle limitation' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Explain Reference Counting and reference cycle limitation', covering: Reference counting frees objects immediately at `refcount == 0`, but after `del a, b`, the mutual cycle keeps each object's `refcount == 1`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "prog.bt.gc_reference_counting.en.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Explain Cyclic GC and `weakref` prevention",
+          "expected_evidence": [
+            "Python's generational cyclic garbage collector (`gc`, generations 0/1/2) detects and reclaims unreachable cycles; `weakref` prevents cycles proactively."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Explain Cyclic GC and `weakref` prevention' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Explain Cyclic GC and `weakref` prevention' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Explain Cyclic GC and `weakref` prevention', covering: Python's generational cyclic garbage collector (`gc`, generations 0/1/2) detects and reclaims unreachable cycles; `weakref` prevents cycles proactively."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "prog.bt.gc_reference_counting.en.c3",
+          "criterion_type": "test_design",
+          "label": "Verify collection with `weakref` and `gc.collect()`",
+          "expected_evidence": [
+            "Hold `weakref.ref(a)`, `del a, b`, assert the weakref stays alive until `gc.collect()`, after which `ref() is None`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Verify collection with `weakref` and `gc.collect()`' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Verify collection with `weakref` and `gc.collect()`' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Verify collection with `weakref` and `gc.collect()`', covering: Hold `weakref.ref(a)`, `del a, b`, assert the weakref stays alive until `gc.collect()`, after which `ref() is None`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for Netflix / Meta; provenance source.cpython.faq.mutable_defaults."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.bt.asyncio_blocking_event_loop.vi.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.fastapi.readme",
+    "prompt": "Hàm `main()` chạy hai coroutine `fetch_data` qua `asyncio.gather` mất tổng cộng khoảng bao nhiêu giây (2s hay 4s)? Giải thích tại sao `time.sleep(2)` lại làm nghẽn toàn bộ Event Loop đơn luồng của `asyncio`, và cách sửa đúng trong hàm `async def`.",
+    "code": "import asyncio, time\n\nasync def fetch_data(name: str):\n    time.sleep(2)\n    return name\n\nasync def main():\n    return await asyncio.gather(fetch_data(\"A\"), fetch_data(\"B\"))",
+    "code_language": "python",
+    "constraints": [
+      "Chạy trên Python 3.11.",
+      "Áp dụng được cho cả trường hợp I/O đồng bộ bắt buộc (ví dụ `asyncio.to_thread`)."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "import asyncio, time\n\nasync def fetch_data(name: str):\n    time.sleep(2)\n    return name\n\nasync def main():\n    return await asyncio.gather(fetch_data(\"A\"), fetch_data(\"B\"))\n",
+      "placeholder": "Tùy chọn: viết đoạn mã sửa hoặc test kiểm chứng bằng Python..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: FastAPI / Uber] Biên soạn song ngữ và chuẩn hóa từ nguồn mở source.fastapi.readme theo phong cách phỏng vấn Python Backend (asyncio_blocking_event_loop).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.prog.bt.asyncio_blocking_event_loop.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "prog.bt.asyncio_blocking_event_loop.vi.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Dự đoán ~4 giây và giải thích Event Loop bị block",
+          "expected_evidence": [
+            "Mất ~4 giây vì `time.sleep(2)` là lời gọi đồng bộ chặn luồng (blocking call) trên Event Loop đơn luồng, không nhường quyền (`await`) cho coroutine `B` chạy xen kẽ."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Dự đoán ~4 giây và giải thích Event Loop bị block' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Dự đoán ~4 giây và giải thích Event Loop bị block' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Dự đoán ~4 giây và giải thích Event Loop bị block', đáp ứng rõ: Mất ~4 giây vì `time.sleep(2)` là lời gọi đồng bộ chặn luồng (blocking call) trên Event Loop đơn luồng, không nhường quyền (`await`) cho coroutine `B` chạy xen kẽ."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "prog.bt.asyncio_blocking_event_loop.vi.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Thay bằng `await asyncio.sleep(2)` hoặc `asyncio.to_thread`",
+          "expected_evidence": [
+            "Dùng `await asyncio.sleep(2)` (hoặc `httpx.AsyncClient` cho I/O bất đồng bộ), và nếu buộc phải gọi hàm đồng bộ cũ thì đẩy sang `await asyncio.to_thread(...)`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Thay bằng `await asyncio.sleep(2)` hoặc `asyncio.to_thread`' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Thay bằng `await asyncio.sleep(2)` hoặc `asyncio.to_thread`' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Thay bằng `await asyncio.sleep(2)` hoặc `asyncio.to_thread`', đáp ứng rõ: Dùng `await asyncio.sleep(2)` (hoặc `httpx.AsyncClient` cho I/O bất đồng bộ), và nếu buộc phải gọi hàm đồng bộ cũ thì đẩy sang `await asyncio.to_thread(...)`."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        },
+        {
+          "id": "prog.bt.asyncio_blocking_event_loop.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Kiểm thử thời gian tổng ~2 giây thay vì ~4 giây",
+          "expected_evidence": [
+            "Đo thời gian `asyncio.run(main())` sau khi sửa và xác nhận tổng thời gian `< 3.0s` cho 2 tác vụ 2s chạy đồng thời."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không trả lời đúng trọng tâm tiêu chí 'Kiểm thử thời gian tổng ~2 giây thay vì ~4 giây' hoặc đưa ra kết luận sai."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được một phần ý chính của 'Kiểm thử thời gian tổng ~2 giây thay vì ~4 giây' nhưng còn thiếu lập luận cụ thể hoặc bằng chứng thực chứng."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích đầy đủ, chính xác 'Kiểm thử thời gian tổng ~2 giây thay vì ~4 giây', đáp ứng rõ: Đo thời gian `asyncio.run(main())` sau khi sửa và xác nhận tổng thời gian `< 3.0s` cho 2 tác vụ 2s chạy đồng thời."
+            }
+          ],
+          "equivalent_answers": "Chấp nhận cách diễn đạt khác nếu giữ đúng bản chất kỹ thuật và bằng chứng cốt lõi."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Gán 0 nếu bỏ qua yêu cầu bắt buộc; gán null nếu thiếu bằng chứng.",
+        "provider_failure": "processing_error, không gán điểm",
+        "equivalent_answers": "Chấp nhận các giải pháp tương đương đạt cùng bất biến và độ phức tạp."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (VI) Big Tech interview normalization for FastAPI / Uber; provenance source.fastapi.readme."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.bt.asyncio_blocking_event_loop.en.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.fastapi.readme",
+    "prompt": "Approximately how long does `main()` take to finish (2s or 4s)? Explain why `time.sleep(2)` stalls the single-threaded `asyncio` Event Loop, and how to fix it properly inside an `async def` function (including when wrapping legacy blocking code).",
+    "code": "import asyncio, time\n\nasync def fetch_data(name: str):\n    time.sleep(2)\n    return name\n\nasync def main():\n    return await asyncio.gather(fetch_data(\"A\"), fetch_data(\"B\"))",
+    "code_language": "python",
+    "constraints": [
+      "Assume Python 3.11.",
+      "Cover both native async calls and offloading blocking calls (`asyncio.to_thread`)."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "import asyncio, time\n\nasync def fetch_data(name: str):\n    time.sleep(2)\n    return name\n\nasync def main():\n    return await asyncio.gather(fetch_data(\"A\"), fetch_data(\"B\"))\n",
+      "placeholder": "Optional: write your fixed Python snippet or verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "[Company: FastAPI / Uber] Bilingual English edition adapted from source.fastapi.readme in Big Tech Python Backend interview style (asyncio_blocking_event_loop).",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.prog.bt.asyncio_blocking_event_loop.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "prog.bt.asyncio_blocking_event_loop.en.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Predict ~4s and explain event loop blocking",
+          "expected_evidence": [
+            "It takes ~4 seconds because `time.sleep(2)` blocks the single event loop thread synchronously without yielding (`await`), preventing `B` from running concurrently."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Predict ~4s and explain event loop blocking' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Predict ~4s and explain event loop blocking' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Predict ~4s and explain event loop blocking', covering: It takes ~4 seconds because `time.sleep(2)` blocks the single event loop thread synchronously without yielding (`await`), preventing `B` from running concurrently."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "prog.bt.asyncio_blocking_event_loop.en.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Use `await asyncio.sleep(2)` or `asyncio.to_thread`",
+          "expected_evidence": [
+            "Replace with non-blocking `await asyncio.sleep(2)` (or async I/O clients), or offload unavoidable sync code via `await asyncio.to_thread(...)`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Use `await asyncio.sleep(2)` or `asyncio.to_thread`' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Use `await asyncio.sleep(2)` or `asyncio.to_thread`' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Use `await asyncio.sleep(2)` or `asyncio.to_thread`', covering: Replace with non-blocking `await asyncio.sleep(2)` (or async I/O clients), or offload unavoidable sync code via `await asyncio.to_thread(...)`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        },
+        {
+          "id": "prog.bt.asyncio_blocking_event_loop.en.c3",
+          "criterion_type": "test_design",
+          "label": "Verify concurrent runtime ~2s",
+          "expected_evidence": [
+            "Measure elapsed wall time of `asyncio.run(main())` after fixing and assert it completes in `< 3.0s`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Misses the core requirement for 'Verify concurrent runtime ~2s' or provides an incorrect explanation."
+            },
+            {
+              "score": 1,
+              "description": "Partially addresses 'Verify concurrent runtime ~2s' but lacks concrete technical depth or complete evidence."
+            },
+            {
+              "score": 2,
+              "description": "Clearly and accurately explains 'Verify concurrent runtime ~2s', covering: Measure elapsed wall time of `asyncio.run(main())` after fixing and assert it completes in `< 3.0s`."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent phrasing if it preserves the core technical mechanism and evidence."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign 0 if mandatory requirement is omitted; assign null when evidence is insufficient.",
+        "provider_failure": "processing_error, no score assigned",
+        "equivalent_answers": "Accept equivalent solutions preserving the same invariants and complexity."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-03T10:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) Big Tech interview normalization for FastAPI / Uber; provenance source.fastapi.readme."
     }
   }
 ]

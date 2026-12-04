@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
+from source.Model.adaptive_probe import FollowUpProbe
+from source.Model.competency_profile import CompetencyProfileEntry
+from source.Model.decision_replay import ReplayRun
+from source.Model.job_posting import JobAnalysisRecord
 from source.Model.evaluation import AnswerRevisionRef, EvaluationResult
 from source.Model.exercise import Exercise
 from source.Model.ids import (
@@ -32,12 +36,31 @@ class DuplicateRecordError(RepositoryError):
     """Raised when attempting to overwrite an immutable versioned record."""
 
 
+class EvaluationInProgressError(RepositoryError):
+    """Another worker already owns the active evaluation attempt."""
+
+
+class EvaluationRetryNotAllowedError(RepositoryError):
+    """The latest failed attempt has a permanent failure code."""
+
+
+RETRYABLE_EVALUATION_FAILURES = frozenset({
+    "PROVIDER_TIMEOUT", "PROVIDER_QUOTA_EXCEEDED", "PROVIDER_HTTP_ERROR",
+    "PROVIDER_NETWORK_ERROR", "PROVIDER_INCOMPLETE_RESPONSE",
+    "PROVIDER_OUTPUT_INVALID", "EVALUATION_INTERRUPTED", "EVALUATION_FAILED",
+})
+
+
 class DuplicateSubmissionConflictError(RepositoryError):
     """Raised when a client_submission_id is reused with different answer content."""
 
     def __init__(self, message: str, *, existing_answer: Answer) -> None:
         super().__init__(message)
         self.existing_answer = existing_answer
+
+
+class AnswerLockedError(RepositoryError):
+    """The active question already has a submission or has changed."""
 
 
 @runtime_checkable
@@ -87,6 +110,10 @@ class SessionRepository(Protocol):
 
     def update_session(self, session: Session) -> Session: ...
 
+    def advance_session(self, session_id: SessionId, from_question_index: int) -> Session: ...
+
+    def resume_ended_session(self, session_id: SessionId) -> Session: ...
+
     def save_answer(self, answer: Answer) -> tuple[Answer, bool]:
         """Persist `answer` and attach its reference to the owning session.
 
@@ -102,12 +129,24 @@ class SessionRepository(Protocol):
 
     def list_answers_for_session(self, session_id: SessionId) -> tuple[Answer, ...]: ...
 
+    def save_draft(self, session_id: SessionId, question_ref: VersionedRef[QuestionId], text: str) -> None: ...
+
+    def get_draft(self, session_id: SessionId, question_ref: VersionedRef[QuestionId]) -> str | None: ...
+
 
 @runtime_checkable
 class EvaluationRepository(Protocol):
     """Persistence contract for versioned answer evaluations."""
 
     def save_evaluation(self, result: EvaluationResult, *, reuse_completed: bool = False) -> EvaluationResult: ...
+
+    def claim_evaluation(self, answer_ref: AnswerRevisionRef, question_ref: VersionedRef[QuestionId], rubric_ref: VersionedRef[RubricId]) -> EvaluationResult: ...
+
+    def prepare_evaluation(self, answer_ref: AnswerRevisionRef, question_ref: VersionedRef[QuestionId], rubric_ref: VersionedRef[RubricId], *, retry_failed: bool = False, recover_interrupted: bool = False) -> EvaluationResult: ...
+
+    def complete_evaluation(self, claim: EvaluationResult, result: EvaluationResult) -> EvaluationResult: ...
+
+    def fail_evaluation(self, claim: EvaluationResult, code: str, message: str) -> EvaluationResult: ...
 
     def get_evaluation(
         self,
@@ -126,13 +165,68 @@ class EvaluationRepository(Protocol):
     ) -> EvaluationResult | None: ...
 
 
+@runtime_checkable
+class CompetencyProfileRepository(Protocol):
+    """Materialized profile rows; assessed answers remain the source of truth."""
+
+    def replace_competency_profile(
+        self, owner_token_hash: str, entries: tuple[CompetencyProfileEntry, ...]
+    ) -> None: ...
+
+    def list_competency_profile(
+        self, owner_token_hash: str
+    ) -> tuple[CompetencyProfileEntry, ...]: ...
+
+
+@runtime_checkable
+class JobPostingRepository(Protocol):
+    """Persistence contract for original JDs and their derived evidence-linked analyses."""
+
+    def save_job_analysis(self, record: JobAnalysisRecord) -> JobAnalysisRecord: ...
+
+    def get_job_analysis(self, analysis_id: str) -> JobAnalysisRecord | None: ...
+
+    def list_job_analyses_by_owner(self, owner_token_hash: str) -> tuple[JobAnalysisRecord, ...]: ...
+
+
+@runtime_checkable
+class FollowUpProbeRepository(Protocol):
+    """Persistence contract for bounded adaptive follow-up probes."""
+
+    def save_probe(self, probe: FollowUpProbe) -> FollowUpProbe: ...
+
+    def get_probe(self, probe_id: str) -> FollowUpProbe | None: ...
+
+    def list_probes_for_session(self, session_id: SessionId) -> tuple[FollowUpProbe, ...]: ...
+
+    def list_probes_for_answer(self, answer_ref: AnswerRevisionRef) -> tuple[FollowUpProbe, ...]: ...
+
+
+@runtime_checkable
+class DecisionReplayRepository(Protocol):
+    """Persistence contract for owner-scoped Decision Replay traversal runs."""
+
+    def save_replay_run(self, run: ReplayRun) -> ReplayRun: ...
+
+    def get_replay_run(self, run_id: str) -> ReplayRun | None: ...
+
+    def list_replay_runs_by_owner(self, owner_token_hash: str) -> tuple[ReplayRun, ...]: ...
+
+
 __all__ = [
+    "CompetencyProfileRepository",
     "ContentRepository",
+    "DecisionReplayRepository",
     "DuplicateRecordError",
+    "FollowUpProbeRepository",
+    "JobPostingRepository",
     "DuplicateSubmissionConflictError",
+    "EvaluationInProgressError",
     "EvaluationRepository",
+    "EvaluationRetryNotAllowedError",
     "RecordNotFoundError",
     "RepositoryError",
+    "RETRYABLE_EVALUATION_FAILURES",
     "SessionRepository",
 ]
 

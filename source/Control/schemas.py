@@ -5,9 +5,10 @@ from __future__ import annotations
 from datetime import datetime
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from source.Model.evaluation import CriterionStatus, EvaluationStatus
+from source.Model.competency_profile import CompetencyState, CompetencyTrend, EvidenceConfidence
 from source.Model.ids import (
     AnswerId,
     CriterionId,
@@ -19,6 +20,7 @@ from source.Model.ids import (
     SkillId,
     SourceId,
 )
+from source.Model.interview import EvaluationTiming
 
 
 class SessionState(StrEnum):
@@ -33,6 +35,7 @@ class SessionState(StrEnum):
 class ErrorCode(StrEnum):
     """Standard machine-readable error codes returned by controller endpoints."""
 
+    FEATURE_RETIRED = "FEATURE_RETIRED"
     INVALID_INPUT = "INVALID_INPUT"
     SESSION_NOT_FOUND = "SESSION_NOT_FOUND"
     SESSION_FORBIDDEN = "SESSION_FORBIDDEN"
@@ -41,10 +44,19 @@ class ErrorCode(StrEnum):
     INVALID_STATE_TRANSITION = "INVALID_STATE_TRANSITION"
     INSUFFICIENT_QUESTION_BANK = "INSUFFICIENT_QUESTION_BANK"
     EVALUATION_IN_PROGRESS = "EVALUATION_IN_PROGRESS"
+    EVALUATION_RETRY_NOT_ALLOWED = "EVALUATION_RETRY_NOT_ALLOWED"
+    EVALUATION_INTERRUPTED = "EVALUATION_INTERRUPTED"
+    EVALUATION_FAILED = "EVALUATION_FAILED"
     PROVIDER_TIMEOUT = "PROVIDER_TIMEOUT"
     PROVIDER_QUOTA_EXCEEDED = "PROVIDER_QUOTA_EXCEEDED"
     PROVIDER_REFUSAL = "PROVIDER_REFUSAL"
     PROVIDER_OUTPUT_INVALID = "PROVIDER_OUTPUT_INVALID"
+    PROVIDER_CONFIG_ERROR = "PROVIDER_CONFIG_ERROR"
+    PROVIDER_INPUT_LIMIT = "PROVIDER_INPUT_LIMIT"
+    PROVIDER_BILLING_REQUIRED = "PROVIDER_BILLING_REQUIRED"
+    PROVIDER_INCOMPLETE_RESPONSE = "PROVIDER_INCOMPLETE_RESPONSE"
+    PROVIDER_HTTP_ERROR = "PROVIDER_HTTP_ERROR"
+    PROVIDER_NETWORK_ERROR = "PROVIDER_NETWORK_ERROR"
     EXERCISE_NOT_FOUND = "EXERCISE_NOT_FOUND"
 
 
@@ -62,6 +74,44 @@ class AnswerRevisionRefDTO(BaseModel):
     revision: int = Field(ge=1)
 
 
+class RecentCriterionScoreDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    score: int = Field(ge=0)
+    maximum_score: int = Field(ge=1)
+    status: CriterionStatus
+
+
+class CompetencyProfileEntryDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    skill_id: SkillId
+    criterion_type: str
+    state: CompetencyState
+    trend: CompetencyTrend
+    evidence_confidence: EvidenceConfidence
+    observed_count: int = Field(ge=1)
+    met_count: int = Field(ge=0)
+    unmet_count: int = Field(ge=0)
+    unresolved_count: int = Field(ge=0)
+    selection_priority: float = Field(ge=0, le=1)
+    latest_status: CriterionStatus
+    latest_evaluated_at: datetime
+    latest_session_id: SessionId
+    latest_answer_ref: AnswerRevisionRefDTO
+    latest_evaluation_id: EvaluationId
+    latest_evaluation_version: int = Field(ge=1)
+    latest_criterion_id: CriterionId
+    recent_scored: tuple[RecentCriterionScoreDTO, ...] = ()
+
+
+class CompetencyProfileResponseDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    entries: tuple[CompetencyProfileEntryDTO, ...] = ()
+    message: str | None = None
+
+
 class SourceAttributionDTO(BaseModel):
     """Public source provenance shown alongside a question or exercise."""
 
@@ -72,6 +122,17 @@ class SourceAttributionDTO(BaseModel):
     url: str | None = None
     license_spdx: str | None = None
     required_notice: str | None = None
+
+
+class CodingConfigDTO(BaseModel):
+    """Workspace presentation hints for the optional/required coding box."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    mode: str = "optional"
+    language: str | None = None
+    starter_code: str | None = None
+    placeholder: str | None = None
 
 
 class QuestionPromptDTO(BaseModel):
@@ -90,6 +151,7 @@ class QuestionPromptDTO(BaseModel):
     code: str | None = None
     code_language: str | None = None
     constraints: tuple[str, ...] = ()
+    coding_config: CodingConfigDTO | None = None
     skill_ids: tuple[SkillId, ...] = Field(min_length=1)
     rubric_ref: VersionedRefDTO
     source: SourceAttributionDTO
@@ -110,6 +172,7 @@ class CreateSessionRequest(BaseModel):
     role: str = Field(default="backend_developer", min_length=1)
     level: str = Field(default="intern_fresher", min_length=1)
     language: str = Field(default="vi", min_length=1)
+    evaluation_timing: EvaluationTiming = EvaluationTiming.PER_QUESTION
 
 
 class SavedAnswerDTO(BaseModel):
@@ -132,11 +195,27 @@ class SessionViewDTO(BaseModel):
     role: str = Field(min_length=1)
     level: str = Field(min_length=1)
     language: str = Field(min_length=1)
+    evaluation_timing: EvaluationTiming = EvaluationTiming.PER_QUESTION
     demo_mode_label: str | None = None
     progress: SessionProgressDTO
     current_question: QuestionPromptDTO | None = None
     current_answer: SavedAnswerDTO | None = None
+    current_draft: str | None = None
     latest_evaluation_id: EvaluationId | None = None
+
+
+class SaveDraftRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    question_id: QuestionId = Field(min_length=1)
+    question_version: int = Field(ge=1)
+    text: str = Field(max_length=20000)
+
+
+class SaveDraftResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    text: str
 
 
 class SubmitAnswerRequest(BaseModel):
@@ -147,13 +226,19 @@ class SubmitAnswerRequest(BaseModel):
     client_submission_id: str = Field(min_length=1, max_length=128)
     text: str = Field(min_length=1, max_length=20000)
 
-    @model_validator(mode="after")
-    def _reject_blank_text(self) -> SubmitAnswerRequest:
-        if not self.text.strip():
+    @field_validator("text")
+    @classmethod
+    def _reject_blank_text(cls, v: str) -> str:
+        if not v.strip():
             raise ValueError("Answer text must not be blank.")
-        if not self.client_submission_id.strip():
+        return v
+
+    @field_validator("client_submission_id")
+    @classmethod
+    def _reject_blank_client_submission_id(cls, v: str) -> str:
+        if not v.strip():
             raise ValueError("client_submission_id must not be blank.")
-        return self
+        return v
 
 
 class SubmitAnswerResponse(BaseModel):
@@ -243,13 +328,19 @@ class EvaluationResultDTO(BaseModel):
     question_ref: VersionedRefDTO
     rubric_ref: VersionedRefDTO
     answer_text: str = Field(min_length=1)
+    question_prompt: str | None = None
+    question_code: str | None = None
     criterion_checks: tuple[CriterionCheckDTO, ...] = ()
     total_score: int | None = Field(default=None, ge=0)
     maximum_score: int | None = Field(default=None, ge=1)
     demo_mode_label: str | None = None
     prompt_version: str | None = None
     model_id: str | None = None
+    processing_started_at: datetime | None = None
     evaluated_at: datetime | None = None
+    failure_code: str | None = None
+    failure_message: str | None = None
+    retryable: bool = False
 
     @model_validator(mode="after")
     def _validate_total_policy(self) -> EvaluationResultDTO:
@@ -291,6 +382,21 @@ class EvaluationResultDTO(BaseModel):
         return self
 
 
+class CriterionFeedbackDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    criterion_id: CriterionId = Field(min_length=1)
+    message: str = Field(min_length=1)
+    suggestion: str | None = None
+
+
+class EvaluationResponseDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    result: EvaluationResultDTO
+    feedback_items: tuple[CriterionFeedbackDTO, ...]
+
+
 class NextQuestionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -311,6 +417,10 @@ class QuestionOutcomeSummaryDTO(BaseModel):
     skill_id: SkillId = Field(min_length=1)
     question_ref: VersionedRefDTO
     question_prompt: str = Field(min_length=1)
+    question_code: str | None = None
+    answer_text: str | None = None
+    failure_message: str | None = None
+    retryable: bool = False
     answer_ref: AnswerRevisionRefDTO | None = None
     evaluation_id: EvaluationId | None = None
     evaluation_status: EvaluationStatus | None = None
@@ -326,10 +436,97 @@ class ObservedGapDTO(BaseModel):
     skill_id: SkillId = Field(min_length=1)
     skill_label: str = Field(min_length=1)
     question_ref: VersionedRefDTO
+    answer_ref: AnswerRevisionRefDTO
     evaluation_id: EvaluationId = Field(min_length=1)
     criterion_id: CriterionId = Field(min_length=1)
     criterion_label: str = Field(min_length=1)
     reason: str = Field(min_length=1)
+
+
+class ReportFindingDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    question_ref: VersionedRefDTO
+    answer_ref: AnswerRevisionRefDTO
+    evaluation_id: EvaluationId
+    criterion_id: CriterionId
+    criterion_label: str
+    criterion_type: str | None
+    axis_id: str | None
+    status: CriterionStatus
+    score: int | None
+    maximum_score: int
+    explanation: str
+    unresolved_reason: str | None
+    target_description: str
+    evidence: tuple[EvidenceItemDTO, ...] = ()
+
+
+class CompetencyAxisDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    id: str
+    label: str
+    observed_count: int = Field(ge=0)
+    met_count: int = Field(ge=0)
+    gap_count: int = Field(ge=0)
+    unresolved_count: int = Field(ge=0)
+
+
+class ReportQuestionDetailDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    question_ref: VersionedRefDTO
+    prompt: str
+    category: str
+    skill_ids: tuple[SkillId, ...]
+    answer_ref: AnswerRevisionRefDTO | None
+    answer_text: str | None
+    evaluation_status: EvaluationStatus
+    total_score: int | None
+    maximum_score: int | None
+    failure_code: str | None = None
+    retryable: bool = False
+    findings: tuple[ReportFindingDTO, ...] = ()
+
+
+class ImprovementProposalDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    priority: int = Field(ge=1)
+    finding: ReportFindingDTO
+    priority_reason: str
+    goal: str
+    exercise_ids: tuple[ExerciseId, ...] = ()
+    exercise_titles: tuple[str, ...] = ()
+    estimated_minutes: int | None = None
+    alternate_question_available: bool = False
+    note: str
+
+
+class SessionOverviewDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    scope_note: str
+    answered_count: int = Field(ge=0)
+    evaluated_count: int = Field(ge=0)
+    total_questions: int = Field(ge=1)
+    axes: tuple[CompetencyAxisDTO, ...] = ()
+    strengths: tuple[ReportFindingDTO, ...] = ()
+    gaps: tuple[ReportFindingDTO, ...] = ()
+
+
+class SessionReportDTO(BaseModel):
+    """Three-part report: overview, per-question details, then recommendations."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    session_id: SessionId
+    status: str
+    overview: SessionOverviewDTO
+    details: tuple[ReportQuestionDetailDTO, ...] = ()
+    proposals: tuple[ImprovementProposalDTO, ...] = ()
+    message: str | None = None
 
 
 class SessionSummaryDTO(BaseModel):
@@ -344,6 +541,9 @@ class SessionSummaryDTO(BaseModel):
     unresolved_categories: tuple[str, ...] = ()
     outcomes: tuple[QuestionOutcomeSummaryDTO, ...] = ()
     observed_gaps: tuple[ObservedGapDTO, ...] = ()
+    scored_points_total: int | None = Field(default=None, ge=0)
+    scored_points_maximum: int | None = Field(default=None, ge=1)
+    report: SessionReportDTO | None = None
 
 
 class ExerciseRecommendationDTO(BaseModel):
@@ -357,6 +557,7 @@ class ExerciseRecommendationDTO(BaseModel):
     prerequisite_ids: tuple[ExerciseId, ...] = ()
     estimated_duration_minutes: int | None = Field(default=None, ge=1)
     matched_gap: ObservedGapDTO
+    recommendation_reason: str = Field(min_length=1)
     source: SourceAttributionDTO
     eligible_alternate_question_available: bool = False
 
@@ -369,6 +570,30 @@ class ExerciseRecommendationsResponse(BaseModel):
     recommendations: tuple[ExerciseRecommendationDTO, ...] = ()
     unmatched_skill_ids: tuple[SkillId, ...] = ()
     message: str | None = None
+
+
+class ExerciseDetailDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    exercise_id: ExerciseId = Field(min_length=1)
+    version: int = Field(ge=1)
+    title: str = Field(min_length=1)
+    summary: str = Field(min_length=1)
+    instructions: str = Field(min_length=1)
+    related_skill_ids: tuple[SkillId, ...] = Field(min_length=1)
+    prerequisite_ids: tuple[ExerciseId, ...] = ()
+    target_criterion_types: tuple[str, ...] = ()
+    estimated_duration_minutes: int | None = Field(default=None, ge=1)
+    observable_outcome: str | None = None
+    source: SourceAttributionDTO
+
+
+class StartPracticeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    answer_revision: int = Field(ge=1)
+    criterion_id: CriterionId = Field(min_length=1)
+    exercise_id: ExerciseId = Field(min_length=1)
 
 
 class ApiErrorResponse(BaseModel):
@@ -388,16 +613,22 @@ class ApiErrorResponse(BaseModel):
 
 __all__ = [
     "AnswerRevisionRefDTO",
+    "CompetencyProfileEntryDTO",
+    "CompetencyProfileResponseDTO",
+    "RecentCriterionScoreDTO",
     "ApiErrorResponse",
     "CreateSessionRequest",
     "CriterionCheckDTO",
+    "CriterionFeedbackDTO",
     "EndSessionRequest",
     "ErrorCode",
     "EvaluateAnswerRequest",
     "EvaluationResultDTO",
+    "EvaluationResponseDTO",
     "EvidenceItemDTO",
     "ExerciseRecommendationDTO",
     "ExerciseRecommendationsResponse",
+    "ExerciseDetailDTO",
     "NextQuestionRequest",
     "ObservedGapDTO",
     "QuestionOutcomeSummaryDTO",
@@ -405,7 +636,9 @@ __all__ = [
     "SavedAnswerDTO",
     "SessionProgressDTO",
     "SessionState",
+    "StartPracticeRequest",
     "SessionSummaryDTO",
+    "SessionReportDTO",
     "SessionViewDTO",
     "SourceAttributionDTO",
     "SubmitAnswerRequest",

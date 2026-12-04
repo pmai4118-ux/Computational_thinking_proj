@@ -1,0 +1,184 @@
+"""Controller and `/api/dashboard` router exposing live Dashboard metrics."""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from fastapi import APIRouter, Request, Response
+from pydantic import BaseModel, ConfigDict, Field
+
+from source.Control.interview_controller import OWNER_COOKIE_NAME, hash_owner_token
+from source.Control.schemas import SessionState as SchemaSessionState
+from source.service.dashboard_service import DashboardService, DashboardSummary
+
+
+class DashboardKpisDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    answered_questions_total: int = Field(ge=0)
+    unique_questions_solved: int = Field(ge=0)
+    question_bank_total: int = Field(ge=0)
+    essay_answered_count: int = Field(ge=0)
+    code_answered_count: int = Field(ge=0)
+    answered_last_7_days: int = Field(ge=0)
+    rubric_average_percent: float | None = Field(default=None, ge=0.0, le=100.0)
+    evaluated_answers_count: int = Field(ge=0)
+    decidable_evaluations_count: int = Field(ge=0)
+    unresolved_evaluations_count: int = Field(ge=0)
+    pending_evaluations_count: int = Field(ge=0)
+    rubric_band_label: str
+    current_streak_days: int = Field(ge=0)
+    longest_streak_days: int = Field(ge=0)
+    streak_goal_days: int = Field(ge=1)
+
+
+class HeatmapDayDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    date: str
+    weekday_index: int = Field(ge=0, le=6)
+    count: int = Field(ge=0)
+    answers_count: int = Field(ge=0)
+    sessions_count: int = Field(ge=0)
+    level: int = Field(ge=0, le=4)
+    is_today: bool
+    is_future: bool
+
+
+class DashboardHeatmapDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    year: int
+    total_activities_52w: int = Field(ge=0)
+    total_activities_90d: int = Field(ge=0)
+    days: tuple[HeatmapDayDTO, ...] = ()
+
+
+class DashboardSessionItemDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    session_id: str
+    title: str
+    kind_label: str
+    created_label: str
+    state: SchemaSessionState
+    current_index: int = Field(ge=0)
+    answered_count: int = Field(ge=0)
+    evaluated_count: int = Field(ge=0)
+    total_questions: int = Field(ge=1)
+    has_pending_evaluations: bool
+    action_url: str
+    action_label: str
+
+
+class DashboardResponseDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    generated_at: datetime
+    demo_mode_label: str | None = None
+    resume_session_id: str | None = None
+    has_pending_evaluations: bool
+    kpis: DashboardKpisDTO
+    heatmap: DashboardHeatmapDTO
+    recent_sessions: tuple[DashboardSessionItemDTO, ...] = ()
+    history_total: int = Field(ge=0)
+
+
+def _to_dto(summary: DashboardSummary) -> DashboardResponseDTO:
+    return DashboardResponseDTO(
+        generated_at=summary.generated_at,
+        demo_mode_label=summary.demo_mode_label,
+        resume_session_id=str(summary.resume_session_id) if summary.resume_session_id else None,
+        has_pending_evaluations=summary.has_pending_evaluations,
+        kpis=DashboardKpisDTO(
+            answered_questions_total=summary.kpis.answered_questions_total,
+            unique_questions_solved=summary.kpis.unique_questions_solved,
+            question_bank_total=summary.kpis.question_bank_total,
+            essay_answered_count=summary.kpis.essay_answered_count,
+            code_answered_count=summary.kpis.code_answered_count,
+            answered_last_7_days=summary.kpis.answered_last_7_days,
+            rubric_average_percent=summary.kpis.rubric_average_percent,
+            evaluated_answers_count=summary.kpis.evaluated_answers_count,
+            decidable_evaluations_count=summary.kpis.decidable_evaluations_count,
+            unresolved_evaluations_count=summary.kpis.unresolved_evaluations_count,
+            pending_evaluations_count=summary.kpis.pending_evaluations_count,
+            rubric_band_label=summary.kpis.rubric_band_label,
+            current_streak_days=summary.kpis.current_streak_days,
+            longest_streak_days=summary.kpis.longest_streak_days,
+            streak_goal_days=summary.kpis.streak_goal_days,
+        ),
+        heatmap=DashboardHeatmapDTO(
+            year=summary.heatmap.year,
+            total_activities_52w=summary.heatmap.total_activities_52w,
+            total_activities_90d=summary.heatmap.total_activities_90d,
+            days=tuple(
+                HeatmapDayDTO(
+                    date=day.date_iso,
+                    weekday_index=day.weekday_index,
+                    count=day.count,
+                    answers_count=day.answers_count,
+                    sessions_count=day.sessions_count,
+                    level=day.level,
+                    is_today=day.is_today,
+                    is_future=day.is_future,
+                )
+                for day in summary.heatmap.days
+            ),
+        ),
+        recent_sessions=tuple(
+            DashboardSessionItemDTO(
+                session_id=str(item.session_id),
+                title=item.title,
+                kind_label=item.kind_label,
+                created_label=item.created_label,
+                state=SchemaSessionState(item.state.value),
+                current_index=item.current_index,
+                answered_count=item.answered_count,
+                evaluated_count=item.evaluated_count,
+                total_questions=item.total_questions,
+                has_pending_evaluations=item.has_pending_evaluations,
+                action_url=item.action_url,
+                action_label=item.action_label,
+            )
+            for item in summary.recent_sessions
+        ),
+        history_total=summary.history_total,
+    )
+
+
+class DashboardController:
+    """Coordinates live Dashboard reads for server-rendered and JSON endpoints."""
+
+    def __init__(self, service: DashboardService) -> None:
+        self._service = service
+
+    def read(self, owner_token: str | None) -> DashboardResponseDTO:
+        owner_hash = (
+            hash_owner_token(owner_token.strip())
+            if owner_token and owner_token.strip()
+            else None
+        )
+        summary = self._service.build(owner_token_hash=owner_hash)
+        return _to_dto(summary)
+
+
+def build_dashboard_router(controller: DashboardController) -> APIRouter:
+    router = APIRouter(prefix="/api", tags=["dashboard"])
+
+    @router.get("/dashboard", response_model=DashboardResponseDTO)
+    def read_dashboard(request: Request, response: Response) -> DashboardResponseDTO:
+        response.headers["Cache-Control"] = "no-store"
+        return controller.read(request.cookies.get(OWNER_COOKIE_NAME))
+
+    return router
+
+
+__all__ = [
+    "DashboardController",
+    "DashboardHeatmapDTO",
+    "DashboardKpisDTO",
+    "DashboardResponseDTO",
+    "DashboardSessionItemDTO",
+    "HeatmapDayDTO",
+    "build_dashboard_router",
+]
