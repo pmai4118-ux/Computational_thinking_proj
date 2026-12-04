@@ -76,10 +76,16 @@ from source.Model.repositories.memory_feature_repositories import (
     MemoryFollowUpProbeRepository,
     MemoryJobPostingRepository,
 )
+from source.Model.repositories.learning_path_repository import (
+    InMemoryLearningPathRepository,
+    LearningPathRepository,
+    SQLiteLearningPathRepository,
+)
 from source.service.adaptive_probe_service import AdaptiveProbeService
 from source.service.competency_profile_service import CompetencyProfileService
 from source.service.dashboard_service import DashboardService
 from source.service.decision_replay_service import DecisionReplayService
+from source.service.diagnostic_selection_service import DiagnosticSelectionService
 from source.service.evaluation_service import EvaluationService
 from source.service.evaluation_queue import EvaluationQueue
 from source.service.interview_service import InterviewService
@@ -90,8 +96,13 @@ from source.service.learning_path_service import LearningPathService
 from source.service.hint_service import HintService
 from source.service.auth_service import AuthService
 from source.service.notification_service import NotificationService
-from source.service.providers.factory import create_evidence_interpreter, create_replay_simulator
+from source.service.providers.factory import (
+    create_evidence_interpreter,
+    create_jd_prep_advisor,
+    create_replay_simulator,
+)
 from source.service.providers.interfaces import EvidenceInterpreter
+from source.service.providers.jd_provider import JDPrepAdvisor
 from source.service.providers.replay_provider import ReplaySimulator
 from source.service.seed_loader import (
     load_seed_catalog_into_repository,
@@ -135,7 +146,10 @@ class AppContainer:
     session_repo: SessionRepository
     evaluation_repo: EvaluationRepository
     profile_repo: CompetencyProfileRepository
+    learning_path_repo: LearningPathRepository
     interpreter: EvidenceInterpreter
+    jd_advisor: JDPrepAdvisor
+    diagnostic_service: DiagnosticSelectionService
     interview_service: InterviewService
     evaluation_service: EvaluationService
     evaluation_queue: EvaluationQueue
@@ -171,7 +185,11 @@ def create_app(
     session_repo: SessionRepository | None = None,
     evaluation_repo: EvaluationRepository | None = None,
     profile_repo: CompetencyProfileRepository | None = None,
+    job_repo: JobPostingRepository | None = None,
+    replay_repo: DecisionReplayRepository | None = None,
+    learning_path_repo: LearningPathRepository | None = None,
     interpreter: EvidenceInterpreter | None = None,
+    jd_advisor: JDPrepAdvisor | None = None,
     replay_simulator: ReplaySimulator | None = None,
     auto_seed: bool = True,
 ) -> FastAPI:
@@ -196,6 +214,29 @@ def create_app(
             else default_store if default_store is not None
             else MemoryCompetencyProfileRepository()
         )
+    resolved_job_repo: JobPostingRepository = (
+        job_repo if job_repo is not None
+        else resolved_session_repo if isinstance(resolved_session_repo, JobPostingRepository)
+        else default_store if default_store is not None
+        else MemoryJobPostingRepository()
+    )
+    resolved_probe_repo: FollowUpProbeRepository = (
+        resolved_session_repo if isinstance(resolved_session_repo, FollowUpProbeRepository)
+        else default_store if default_store is not None
+        else MemoryFollowUpProbeRepository()
+    )
+    resolved_replay_repo: DecisionReplayRepository = (
+        replay_repo if replay_repo is not None
+        else resolved_session_repo if isinstance(resolved_session_repo, DecisionReplayRepository)
+        else default_store if default_store is not None
+        else MemoryDecisionReplayRepository()
+    )
+    resolved_learning_path_repo: LearningPathRepository = (
+        learning_path_repo if learning_path_repo is not None
+        else SQLiteLearningPathRepository(resolved_settings.database_path)
+        if default_store is not None
+        else InMemoryLearningPathRepository()
+    )
 
     if auto_seed:
         sync_seed_catalog_if_needed(resolved_content_repo)
@@ -203,7 +244,18 @@ def create_app(
     resolved_interpreter = (
         interpreter if interpreter is not None else create_evidence_interpreter(resolved_settings)
     )
+    resolved_jd_advisor = (
+        jd_advisor if jd_advisor is not None else create_jd_prep_advisor(resolved_settings)
+    )
+    resolved_replay_simulator = (
+        replay_simulator
+        if replay_simulator is not None
+        else create_replay_simulator(resolved_settings)
+    )
 
+    # Strict one-way service DAG:
+    # Repositories -> CompetencyProfileService -> JobAnalysisService
+    # -> DiagnosticSelectionService + InterviewService -> DecisionReplayService -> LearningPathService
     profile_service = CompetencyProfileService(
         content_repo=resolved_content_repo, session_repo=resolved_session_repo,
         evaluation_repo=resolved_eval_repo, profile_repo=resolved_profile_repo,
@@ -216,12 +268,25 @@ def create_app(
     )
     notification_service = NotificationService(notification_repo)
     notification_controller = NotificationController(notification_service)
+
+    job_analysis_service = JobAnalysisService(
+        content_repo=resolved_content_repo,
+        job_repo=resolved_job_repo,
+        profile_service=profile_service,
+        jd_advisor=resolved_jd_advisor,
+    )
+    job_analysis_controller = JobAnalysisController(job_analysis_service)
+
+    diagnostic_service = DiagnosticSelectionService(content_repo=resolved_content_repo)
     interview_service = InterviewService(
         content_repo=resolved_content_repo,
         session_repo=resolved_session_repo,
         evaluation_repo=resolved_eval_repo,
         profile_service=profile_service,
         notification_service=notification_service,
+        diagnostic_service=diagnostic_service,
+        job_repo=resolved_job_repo,
+        jd_seed_resolver=job_analysis_service.get_session_seed,
     )
     evaluation_service = EvaluationService(
         evaluation_repo=resolved_eval_repo, session_repo=resolved_session_repo,
@@ -262,7 +327,6 @@ def create_app(
         recommendation_service=recommendation_service,
         report_service=report_service,
     )
-    learning_path_service = LearningPathService()
     hint_service = HintService(interpreter=resolved_interpreter)
     question_controller = QuestionController(
         content_repo=resolved_content_repo,
@@ -277,6 +341,12 @@ def create_app(
     auth_service = AuthService(
         account_repository,
         signing_key=(
+            resolved_settings.auth_secret_key.get_secret_value()
+            if resolved_settings.auth_secret_value_present
+            else None
+        )
+        if hasattr(resolved_settings, "auth_secret_value_present")
+        else (
             resolved_settings.auth_secret_key.get_secret_value()
             if resolved_settings.auth_secret_key else None
         ),
@@ -294,27 +364,6 @@ def create_app(
         )
     auth_controller = AuthController(auth_service)
 
-    resolved_job_repo: JobPostingRepository = (
-        resolved_session_repo if isinstance(resolved_session_repo, JobPostingRepository)
-        else default_store if default_store is not None
-        else MemoryJobPostingRepository()
-    )
-    resolved_probe_repo: FollowUpProbeRepository = (
-        resolved_session_repo if isinstance(resolved_session_repo, FollowUpProbeRepository)
-        else default_store if default_store is not None
-        else MemoryFollowUpProbeRepository()
-    )
-    resolved_replay_repo: DecisionReplayRepository = (
-        resolved_session_repo if isinstance(resolved_session_repo, DecisionReplayRepository)
-        else default_store if default_store is not None
-        else MemoryDecisionReplayRepository()
-    )
-    job_analysis_service = JobAnalysisService(
-        content_repo=resolved_content_repo,
-        job_repo=resolved_job_repo,
-        profile_service=profile_service,
-    )
-    job_analysis_controller = JobAnalysisController(job_analysis_service)
     adaptive_probe_service = AdaptiveProbeService(
         interview_service=interview_service,
         content_repo=resolved_content_repo,
@@ -328,11 +377,6 @@ def create_app(
         interview_controller=interview_controller,
         probe_service=adaptive_probe_service,
     )
-    resolved_replay_simulator = (
-        replay_simulator
-        if replay_simulator is not None
-        else create_replay_simulator(resolved_settings)
-    )
     decision_replay_service = DecisionReplayService(
         replay_repo=resolved_replay_repo,
         content_repo=resolved_content_repo,
@@ -344,6 +388,17 @@ def create_app(
     decision_replay_controller = DecisionReplayController(
         decision_replay_service,
         interview_controller=interview_controller,
+    )
+
+    def _resolve_learning_seed(analysis_id: str, owner_token_hash: str) -> dict[str, object]:
+        return job_analysis_service.get_learning_seed(analysis_id, owner_token_hash).to_dict()
+
+    learning_path_service = LearningPathService(
+        content_repo=resolved_content_repo,
+        replay_repo=resolved_replay_repo,
+        evaluation_repo=resolved_eval_repo,
+        learning_path_repo=resolved_learning_path_repo,
+        jd_seed_resolver=_resolve_learning_seed,
     )
     dashboard_service = DashboardService(
         content_repo=resolved_content_repo,
@@ -466,7 +521,10 @@ def create_app(
         session_repo=resolved_session_repo,
         evaluation_repo=resolved_eval_repo,
         profile_repo=resolved_profile_repo,
+        learning_path_repo=resolved_learning_path_repo,
         interpreter=resolved_interpreter,
+        jd_advisor=resolved_jd_advisor,
+        diagnostic_service=diagnostic_service,
         interview_service=interview_service,
         evaluation_service=evaluation_service,
         evaluation_queue=evaluation_queue,

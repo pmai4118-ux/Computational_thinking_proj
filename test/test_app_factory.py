@@ -73,7 +73,7 @@ def test_f05_create_app_swaps_fake_repositories_and_provider_without_touching_sq
         ensure_authenticated_client(client)
         created = client.post("/api/sessions", json={})
         assert created.status_code == 201
-        assert created.json()["progress"]["total_questions"] == 4
+        assert created.json()["progress"]["total_questions"] == 6
 
     assert not non_existent_db.exists()
 

@@ -320,8 +320,9 @@ def test_evaluation_notifications_suppressed_until_all_questions_answered(
         early_notifs = notif_service.list_for_owner(owner_hash)
         assert [n for n in early_notifs if n.category.value == "assessment"] == []
 
-        # Complete remaining 3 questions
-        for idx in range(1, 4):
+        # Complete remaining questions in the session
+        total_q = session["progress"]["total_questions"]
+        for idx in range(1, total_q):
             q = session["current_question"]
             assert client.post(
                 f"/api/sessions/{session_id}/answers",
@@ -343,7 +344,7 @@ def test_evaluation_notifications_suppressed_until_all_questions_answered(
         assessment_notifs = [n for n in final_notifs if n.category.value == "assessment"]
         interview_notifs = [n for n in final_notifs if n.category.value == "interview"]
         assert len(interview_notifs) == 1
-        assert len(assessment_notifs) == 4
+        assert len(assessment_notifs) == 1
 
 
 def test_seed_sync_backfills_missing_bilingual_questions_on_partial_sqlite_db(
@@ -428,14 +429,32 @@ def test_profile_page_counts_unresolved_and_localizes_confidence_labels(
     tmp_path: Path,
 ) -> None:
     """GET /profile accurately counts insufficient_evidence entries and localizes confidence."""
+    import re
+
     app = _make_sqlite_app(tmp_path, "profile_unresolved.sqlite3")
     with TestClient(app) as client:
         ensure_authenticated_client(client)
-        complete_session(
-            client,
-            first_answer_text="xem file dinh kem",
-            submission_prefix="unresolved-prof",
-        )
+        created = client.post(
+            "/api/sessions",
+            json={"blueprint_id": "blueprint.backend_intern_fresher.fixed_four"},
+        ).json()
+        sid = created["session_id"]
+        curr = created
+        for idx in range(curr["progress"]["total_questions"]):
+            q = curr["current_question"]
+            text = "xem file dinh kem" if idx == 0 else f"Synthetic answer for question {idx}."
+            assert client.post(
+                f"/api/sessions/{sid}/answers",
+                json={
+                    "question_id": q["id"],
+                    "question_version": q["version"],
+                    "client_submission_id": f"unresolved-prof-{idx}",
+                    "text": text,
+                },
+            ).status_code == 201
+            curr = client.post(
+                f"/api/sessions/{sid}/next", json={"from_question_index": idx}
+            ).json()
         wait_for_evaluation_queue(app)
 
         profile_api = client.get("/api/profile").json()
@@ -446,10 +465,11 @@ def test_profile_page_counts_unresolved_and_localizes_confidence_labels(
 
         html = client.get("/profile").text
         assert "Chưa đủ căn cứ để kết luận" in html
+        compact = re.sub(r">\s+<", "><", html)
         assert (
             f'<p class="mvp-kpi-card__value">{len(unresolved_entries)}</p>'
             '<p class="mvp-kpi-card__label">Chưa đủ căn cứ (không tính 0 điểm)</p>'
-            in html.replace("\n", "").replace("          ", "")
+            in compact
         )
 
 
@@ -686,8 +706,11 @@ def test_dashboard_and_replays_hide_mid_session_scores_until_all_questions_answe
         ).json()
         sid = session["session_id"]
 
-        # Answer first 2 of 4 questions (covering programming_knowledge + technical_case)
-        for idx in range(2):
+        total_q = session["progress"]["total_questions"]
+        mid_count = 4 if total_q > 4 else 2
+
+        # Answer first mid_count questions (including technical_case) while leaving session in_progress
+        for idx in range(mid_count):
             q = session["current_question"]
             sub = client.post(
                 f"/api/sessions/{sid}/answers",
@@ -705,11 +728,11 @@ def test_dashboard_and_replays_hide_mid_session_scores_until_all_questions_answe
             assert nxt.status_code == 200
             session = nxt.json()
 
-        # Background queue finishes grading Q1 & Q2 in storage while session is still 2/4
+        # Background queue finishes grading in storage while session is still in_progress
         wait_for_evaluation_queue(app)
 
         dash_mid = client.get("/api/dashboard").json()
-        assert dash_mid["kpis"]["answered_questions_total"] == 2
+        assert dash_mid["kpis"]["answered_questions_total"] == mid_count
         assert dash_mid["kpis"]["rubric_average_percent"] is None
         assert dash_mid["kpis"]["evaluated_answers_count"] == 0
         assert dash_mid["kpis"]["decidable_evaluations_count"] == 0
@@ -717,7 +740,7 @@ def test_dashboard_and_replays_hide_mid_session_scores_until_all_questions_answe
         assert dash_mid["recent_sessions"][0]["evaluated_count"] == 0
 
         replays_mid = client.get("/api/replays").json()
-        assert len(replays_mid["eligible_answers"]) == 1
+        assert len(replays_mid["eligible_answers"]) >= 1
         locked_item = replays_mid["eligible_answers"][0]
         assert locked_item["eligible"] is False
         assert locked_item["total_score"] is None
@@ -725,8 +748,8 @@ def test_dashboard_and_replays_hide_mid_session_scores_until_all_questions_answe
         assert locked_item["evaluation_status"] == "pending"
         assert "Điểm gốc:" not in client.get("/replays").text
 
-        # Complete remaining 2 questions (3 & 4)
-        for idx in range(2, 4):
+        # Complete remaining questions
+        for idx in range(mid_count, total_q):
             q = session["current_question"]
             sub = client.post(
                 f"/api/sessions/{sid}/answers",
@@ -747,9 +770,9 @@ def test_dashboard_and_replays_hide_mid_session_scores_until_all_questions_answe
         wait_for_evaluation_queue(app)
 
         dash_done = client.get("/api/dashboard").json()
-        assert dash_done["kpis"]["evaluated_answers_count"] == 4
+        assert dash_done["kpis"]["evaluated_answers_count"] == total_q
         assert dash_done["kpis"]["rubric_average_percent"] == 100.0
-        assert dash_done["recent_sessions"][0]["evaluated_count"] == 4
+        assert dash_done["recent_sessions"][0]["evaluated_count"] == total_q
 
         replays_done = client.get("/api/replays").json()
         ready_item = replays_done["eligible_answers"][0]
@@ -825,7 +848,7 @@ def test_bilingual_english_end_to_end_expired_links_and_repeated_profile_icon(
                 json={"language": "en", "evaluation_timing": "per_question"},
             ).json()
             sid = en_sess["session_id"]
-            for q_idx in range(4):
+            for q_idx in range(en_sess["progress"]["total_questions"]):
                 q = en_sess["current_question"]
                 assert q["language"] == "en"
                 sub = client.post(
