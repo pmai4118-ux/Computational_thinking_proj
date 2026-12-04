@@ -7,8 +7,10 @@ from urllib.parse import quote
 from uuid import uuid4
 
 from source.Model.evaluation import EvaluationResult, EvaluationStatus
-from source.Model.interview import Answer, Session, SessionState
+from source.Model.ids import QuestionId, VersionedRef
+from source.Model.interview import Answer, Session, SessionKind, SessionState
 from source.Model.notification import Notification, NotificationCategory
+from source.Model.repositories.interfaces import EvaluationRepository, SessionRepository
 from source.Model.repositories.notification_repository import (
     NotificationRepository,
     NotificationStore,
@@ -16,8 +18,28 @@ from source.Model.repositories.notification_repository import (
 
 
 class NotificationService:
-    def __init__(self, repository: NotificationStore) -> None:
+    def __init__(
+        self,
+        repository: NotificationStore,
+        *,
+        session_repo: SessionRepository | None = None,
+        evaluation_repo: EvaluationRepository | None = None,
+    ) -> None:
         self._repository = repository
+        self._session_repo = session_repo
+        self._evaluation_repo = evaluation_repo
+
+    def bind_assessment_repos(
+        self,
+        *,
+        session_repo: SessionRepository,
+        evaluation_repo: EvaluationRepository | None = None,
+    ) -> None:
+        """Attach session/evaluation stores so multi-question grading notifies once per session."""
+        if self._session_repo is None:
+            self._session_repo = session_repo
+        if self._evaluation_repo is None and evaluation_repo is not None:
+            self._evaluation_repo = evaluation_repo
 
     def list_for_owner(
         self,
@@ -82,34 +104,95 @@ class NotificationService:
             owner_token_hash=session.owner_token_hash,
             event_key=f"session:{session.id}:{session.state.value}",
             category=NotificationCategory.INTERVIEW,
-            title="Phiên luyện phỏng vấn đã hoàn tất" if completed else "Phiên luyện phỏng vấn đã kết thúc",
+            title=(
+                "Phiên luyện phỏng vấn đã hoàn tất"
+                if completed
+                else "Phiên luyện phỏng vấn đã kết thúc sớm"
+            ),
             message=(
                 "Mở tổng kết để xem lại tiến độ và các câu trả lời trong phiên."
-                if completed else "Bạn có thể mở tổng kết để xem lại những câu đã trả lời."
+                if completed
+                else "Các câu chưa nộp được ghi nhận là chưa trả lời. Mở tổng kết để xem các câu đã nộp."
             ),
             target_url=f"/sessions/{quote(str(session.id), safe='')}/summary",
         )
 
     def record_evaluation(self, session: Session, answer: Answer, result: EvaluationResult) -> None:
-        if result.status is EvaluationStatus.COMPLETED:
-            title = "Kết quả đánh giá đã sẵn sàng"
-            message = "Mở phản hồi rubric để xem điểm và bằng chứng trong câu trả lời của bạn."
-        elif result.status is EvaluationStatus.FAILED:
-            title = "Đánh giá chưa hoàn tất"
-            message = "Câu trả lời vẫn được lưu. Mở trạng thái đánh giá để xem liệu có thể thử lại."
-        else:
+        """Emit session-level assessment notifications without per-question spam (P0-02)."""
+        if session.state not in {SessionState.COMPLETED, SessionState.ENDED_EARLY}:
             return
-        answer_id = quote(str(answer.id), safe="")
-        session_id = quote(str(session.id), safe="")
+        if result.status not in {EvaluationStatus.COMPLETED, EvaluationStatus.FAILED}:
+            return
+
+        session_id_enc = quote(str(session.id), safe="")
+        is_single_practice = (
+            len(session.question_refs) == 1
+            or session.session_kind is SessionKind.PRACTICE_SINGLE
+        )
+
+        if is_single_practice:
+            answer_id_enc = quote(str(answer.id), safe="")
+            if result.status is EvaluationStatus.COMPLETED:
+                title = "Kết quả đánh giá đã sẵn sàng"
+                message = "Mở phản hồi rubric để xem điểm và bằng chứng trong câu trả lời của bạn."
+            else:
+                title = "Đánh giá chưa hoàn tất"
+                message = "Câu trả lời vẫn được lưu. Mở trạng thái đánh giá để xem liệu có thể thử lại."
+            self._record(
+                owner_token_hash=session.owner_token_hash,
+                event_key=f"session:{session.id}:assessment:v{result.version}:{result.status.value}",
+                category=NotificationCategory.ASSESSMENT,
+                title=title,
+                message=message,
+                target_url=(
+                    f"/sessions/{session_id_enc}/review?answer_id={answer_id_enc}&revision={answer.revision}"
+                ),
+            )
+            return
+
+        # Multi-question session: wait until every submitted answer in the session has reached
+        # a terminal evaluation state, then emit a single session-level notification.
+        has_failed = result.status is EvaluationStatus.FAILED
+        version_sum = result.version
+        if self._session_repo is not None and self._evaluation_repo is not None:
+            latest_by_q: dict[VersionedRef[QuestionId], Answer] = {}
+            for item in self._session_repo.list_answers_for_session(session.id):
+                if item.question_ref not in session.question_refs:
+                    continue
+                prev = latest_by_q.get(item.question_ref)
+                if prev is None or item.revision > prev.revision:
+                    latest_by_q[item.question_ref] = item
+            if not latest_by_q:
+                return
+            has_failed = False
+            version_sum = 0
+            for saved_ans in latest_by_q.values():
+                ev = self._evaluation_repo.get_latest_evaluation_for_answer(saved_ans.ref)
+                if ev is None or ev.status not in {
+                    EvaluationStatus.COMPLETED,
+                    EvaluationStatus.FAILED,
+                }:
+                    return
+                if ev.status is EvaluationStatus.FAILED:
+                    has_failed = True
+                version_sum += ev.version
+
+        if has_failed:
+            title = "Đánh giá phiên chưa hoàn tất toàn bộ"
+            message = "Câu trả lời gốc vẫn được lưu nguyên vẹn. Mở tổng kết phiên để thử đánh giá lại."
+            outcome_key = f"partial_failure:v{version_sum}"
+        else:
+            title = "Kết quả đánh giá phiên đã sẵn sàng"
+            message = "Mở tổng kết phiên để xem nhận xét và bằng chứng cho các câu đã nộp."
+            outcome_key = "completed"
+
         self._record(
             owner_token_hash=session.owner_token_hash,
-            event_key=f"evaluation:{answer.id}:{answer.revision}:{result.status.value}",
+            event_key=f"session:{session.id}:assessment:{outcome_key}",
             category=NotificationCategory.ASSESSMENT,
             title=title,
             message=message,
-            target_url=(
-                f"/sessions/{session_id}/review?answer_id={answer_id}&revision={answer.revision}"
-            ),
+            target_url=f"/sessions/{session_id_enc}/summary",
         )
 
     def _record(
@@ -136,4 +219,4 @@ class NotificationService:
         )
 
 
-__all__ = ["NotificationService"]
+__all__ = ["NotificationRepository", "NotificationService"]

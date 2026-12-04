@@ -53,7 +53,7 @@ def test_normal_app_import_is_reviewed_and_idempotent(tmp_path: Path) -> None:
         ensure_authenticated_client(client)
         started = client.post("/api/sessions", json={})
         assert started.status_code == 201
-        assert started.json()["progress"]["total_questions"] == 4
+        assert started.json()["progress"]["total_questions"] == 6
 
 
 def test_bad_unreviewed_record_is_reported_and_not_imported(tmp_path: Path) -> None:

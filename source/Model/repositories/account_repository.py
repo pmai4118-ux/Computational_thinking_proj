@@ -206,12 +206,34 @@ class SQLiteAccountRepository:
                     )""",
                     (old_owner_hash, account_owner_hash),
                 )
+            if "learning_plans" in tables:
+                connection.execute(
+                    """UPDATE learning_plans
+                    SET is_active = 0
+                    WHERE owner_token_hash = ? AND is_active = 1 AND language IN (
+                        SELECT language FROM learning_plans
+                        WHERE owner_token_hash = ? AND is_active = 1
+                    )""",
+                    (old_owner_hash, account_owner_hash),
+                )
+            if "learning_progress" in tables:
+                connection.execute(
+                    """DELETE FROM learning_progress
+                    WHERE owner_token_hash = ? AND (language, catalog_version, item_key) IN (
+                        SELECT language, catalog_version, item_key
+                        FROM learning_progress
+                        WHERE owner_token_hash = ?
+                    )""",
+                    (old_owner_hash, account_owner_hash),
+                )
             for table in (
                 "sessions",
                 "competency_profiles",
                 "job_analyses",
                 "follow_up_probes",
                 "decision_replay_runs",
+                "learning_plans",
+                "learning_progress",
             ):
                 if table in tables:
                     connection.execute(

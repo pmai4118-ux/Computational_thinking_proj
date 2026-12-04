@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from threading import RLock
 from uuid import uuid4
 
+from source.Model.competency_profile import CompetencyProfileEntry
 from source.Model.evaluation import AnswerRevisionRef, EvaluationResult, EvaluationStatus
 from source.Model.exercise import Exercise
 from source.Model.ids import (
@@ -54,6 +55,7 @@ class InMemoryRepositoryStore:
         self._submissions: dict[tuple[SessionId, str], tuple[AnswerId, int]] = {}
         self._drafts: dict[tuple[SessionId, QuestionId, int], str] = {}
         self._evaluations: dict[tuple[EvaluationId, int], EvaluationResult] = {}
+        self._profiles: dict[str, tuple[CompetencyProfileEntry, ...]] = {}
         self._evaluation_lock = RLock()
 
     # ContentRepository
@@ -392,6 +394,17 @@ class InMemoryRepositoryStore:
         if not candidates:
             return None
         return max(candidates, key=lambda item: item.version)
+
+    # CompetencyProfileRepository
+    def replace_competency_profile(
+        self, owner_token_hash: str, entries: tuple[CompetencyProfileEntry, ...]
+    ) -> None:
+        self._profiles[owner_token_hash] = tuple(entries)
+
+    def list_competency_profile(
+        self, owner_token_hash: str
+    ) -> tuple[CompetencyProfileEntry, ...]:
+        return self._profiles.get(owner_token_hash, ())
 
 
 __all__ = ["InMemoryRepositoryStore"]

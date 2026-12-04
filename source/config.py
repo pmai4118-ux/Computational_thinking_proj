@@ -30,7 +30,7 @@ class GeminiLimits:
     input_bytes: int = 250_000
     response_bytes: int = 1_000_000
     output_tokens: int = 4096
-    request_budget: int = 50
+    request_budget: int = 120
     max_retries: int = 1
 
     def __post_init__(self) -> None:

@@ -55,7 +55,7 @@ def test_q07_env_example_has_placeholders_only_and_validates_with_load_settings(
     assert ag_settings.antigravity_model == "gemini-4-hydrogen-medium"
     assert ag_settings.antigravity_timeout_seconds == 120.0
     assert ag_settings.gemini_limits.max_retries == 1
-    assert ag_settings.gemini_limits.request_budget == 50
+    assert ag_settings.gemini_limits.request_budget == 120
 
     fixture_settings = load_settings({**values, "EVALUATION_PROVIDER": "fixture"})
     assert fixture_settings.provider is ProviderMode.FIXTURE

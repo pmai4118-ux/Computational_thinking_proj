@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 import json
 import logging
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
-from source.Model.evaluation import CriterionStatus, EvaluationResult, EvaluationStatus
 from source.Model.competency_profile import CompetencyState
+from source.Model.evaluation import CriterionStatus, EvaluationResult, EvaluationStatus
 from source.Model.ids import (
     AnswerId,
     QuestionId,
@@ -18,17 +20,27 @@ from source.Model.ids import (
     SkillId,
     VersionedRef,
 )
-from source.Model.interview import Answer, EvaluationTiming, Session, SessionState
+from source.Model.interview import Answer, EvaluationTiming, Session, SessionKind, SessionState
 from source.Model.question import LicenseStatus, Question, ReviewStatus, SourceMetadata
 from source.Model.repositories.interfaces import (
     AnswerLockedError,
     CompetencyProfileRepository,
     ContentRepository,
     EvaluationRepository,
+    JobPostingRepository,
     SessionRepository,
 )
-from source.service.coverage import missing_coverage
 from source.service.competency_profile_service import CompetencyProfileService
+from source.service.coverage import missing_coverage, missing_slot_coverage
+from source.service.diagnostic_selection_service import (
+    CATEGORY_TO_SKILL,
+    DiagnosticSelectionService,
+    JDSeedResolver,
+    SUPPORTED_SESSION_LEVELS,
+    SUPPORTED_TRACKS,
+    coerce_jd_session_seed,
+    resolve_target_question_count,
+)
 from source.service.notification_service import NotificationService
 
 DEFAULT_BLUEPRINTS_PATH = (
@@ -42,14 +54,20 @@ class InterviewServiceError(RuntimeError):
 
 
 class UnsupportedBlueprintError(InterviewServiceError):
-    """Raised when requested (role, level, language) has no configured session blueprint."""
+    """Raised when requested (role, level, language, track) has no configured session blueprint."""
 
 
 class InsufficientQuestionBankError(InterviewServiceError):
     """Raised when approved, verified questions cannot cover every blueprint slot."""
 
-    def __init__(self, missing_by_category: dict[str, SkillId]) -> None:
+    def __init__(
+        self,
+        missing_by_category: dict[str, SkillId],
+        *,
+        uncovered_slots: Sequence[Any] = (),
+    ) -> None:
         self.missing_by_category = dict(missing_by_category)
+        self.uncovered_slots = tuple(uncovered_slots)
         details = ", ".join(
             f"{category} ({skill_id})"
             for category, skill_id in self.missing_by_category.items()
@@ -110,6 +128,7 @@ class SessionSnapshot:
     answered_count: int
     evaluated_count: int
     current_draft: str | None = None
+    slot_categories: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -168,6 +187,9 @@ class InterviewService:
         evaluation_repo: EvaluationRepository | None = None,
         profile_service: CompetencyProfileService | None = None,
         notification_service: NotificationService | None = None,
+        diagnostic_service: DiagnosticSelectionService | None = None,
+        job_repo: JobPostingRepository | None = None,
+        jd_seed_resolver: JDSeedResolver | None = None,
         blueprints: tuple[SessionBlueprint, ...] | None = None,
     ) -> None:
         self._content_repo = content_repo
@@ -175,16 +197,37 @@ class InterviewService:
         self._evaluation_repo = evaluation_repo
         self._profile_service = profile_service
         self._notification_service = notification_service
+        if self._notification_service is not None:
+            self._notification_service.bind_assessment_repos(
+                session_repo=session_repo,
+                evaluation_repo=evaluation_repo,
+            )
         if self._profile_service is None and evaluation_repo is not None and isinstance(
             session_repo, CompetencyProfileRepository
         ):
             self._profile_service = CompetencyProfileService(
-                content_repo=content_repo, session_repo=session_repo,
-                evaluation_repo=evaluation_repo, profile_repo=session_repo,
+                content_repo=content_repo,
+                session_repo=session_repo,
+                evaluation_repo=evaluation_repo,
+                profile_repo=session_repo,
             )
+        self._diagnostic_service = diagnostic_service or DiagnosticSelectionService(
+            content_repo=content_repo
+        )
+        self._job_repo = (
+            job_repo
+            if job_repo is not None
+            else (session_repo if isinstance(session_repo, JobPostingRepository) else None)
+        )
+        self._jd_seed_resolver = jd_seed_resolver
+        self._custom_blueprints_injected = blueprints is not None
         self._blueprints = (
             blueprints if blueprints is not None else load_session_blueprints()
         )
+
+    @staticmethod
+    def _normalize_catalog_level(level: str) -> str:
+        return "intern_fresher" if level in SUPPORTED_SESSION_LEVELS else level
 
     def find_blueprint(
         self,
@@ -192,13 +235,49 @@ class InterviewService:
         role: str,
         level: str,
         language: str,
+        blueprint_id: str | None = None,
+        session_kind: SessionKind = SessionKind.STANDARD,
+        target_count: int | None = None,
     ) -> SessionBlueprint:
-        for bp in self._blueprints:
-            if bp.role == role and bp.level == level and bp.language == language:
+        catalog_level = self._normalize_catalog_level(level)
+        if blueprint_id is not None:
+            for bp in self._blueprints:
+                if (
+                    bp.id == blueprint_id
+                    and bp.role == role
+                    and bp.level == catalog_level
+                    and bp.language == language
+                ):
+                    return bp
+            raise UnsupportedBlueprintError(
+                f"No session blueprint '{blueprint_id}' for role='{role}', level='{level}', language='{language}'."
+            )
+
+        matching = [
+            bp
+            for bp in self._blueprints
+            if bp.role == role and bp.level == catalog_level and bp.language == language
+        ]
+        if not matching:
+            raise UnsupportedBlueprintError(
+                f"No session blueprint configured for role='{role}', level='{level}', language='{language}'."
+            )
+
+        if self._custom_blueprints_injected:
+            return matching[0]
+
+        preferred_prefix = "blueprint.backend_intern_fresher.standard_six"
+        if session_kind is SessionKind.DIAGNOSTIC:
+            preferred_prefix = "blueprint.backend_intern_fresher.diagnostic_v1"
+        elif target_count is not None and target_count >= 7:
+            preferred_prefix = "blueprint.backend_intern_fresher.deep_seven"
+        elif target_count == 4:
+            preferred_prefix = "blueprint.backend_intern_fresher.fixed_four"
+
+        for bp in matching:
+            if bp.id == preferred_prefix or bp.id == f"{preferred_prefix}.{language}":
                 return bp
-        raise UnsupportedBlueprintError(
-            f"No session blueprint configured for role='{role}', level='{level}', language='{language}'."
-        )
+        return matching[0]
 
     def _active_eligible_questions(self, blueprint: SessionBlueprint) -> list[Question]:
         approved = self._content_repo.list_approved_questions(
@@ -206,7 +285,6 @@ class InterviewService:
             level=blueprint.level,
             language=blueprint.language,
         )
-        # Keep only the highest version per logical QuestionId and verify source license
         latest_by_id: dict[QuestionId, Question] = {}
         for question in approved:
             if question.difficulty not in blueprint.allowed_difficulties:
@@ -222,22 +300,9 @@ class InterviewService:
                 latest_by_id[question.id] = question
         return [latest_by_id[qid] for qid in sorted(latest_by_id)]
 
-    def _select_questions_for_owner(
-        self,
-        *,
-        blueprint: SessionBlueprint,
-        owner_token_hash: str,
-    ) -> tuple[VersionedRef[QuestionId], ...]:
-        eligible = self._active_eligible_questions(blueprint)
-        required_skills = {
-            slot.category: slot.skill_id for slot in blueprint.slots
-        }
-        uncovered = missing_coverage(required_skills, eligible)
-        if uncovered:
-            raise InsufficientQuestionBankError(uncovered)
-
-        # Only finished, scored sessions can inform the next interview. An answer in
-        # the current interview has not been assessed and must not be treated as a gap.
+    def _owner_usage_and_gaps(
+        self, owner_token_hash: str
+    ) -> tuple[list[Session], dict[QuestionId, int], dict[SkillId, dict[str, float]]]:
         usage_counts: dict[QuestionId, int] = {}
         past_sessions = sorted(
             self._session_repo.list_sessions_by_owner(owner_token_hash),
@@ -247,6 +312,7 @@ class InterviewService:
         for past_session in past_sessions:
             for q_ref in past_session.question_refs:
                 usage_counts[q_ref.id] = usage_counts.get(q_ref.id, 0) + 1
+
         gap_priority: dict[SkillId, dict[str, float]] = {}
         if self._profile_service is not None:
             for entry in self._profile_service.refresh(owner_token_hash):
@@ -255,18 +321,19 @@ class InterviewService:
                         entry.selection_priority
                     )
         elif self._evaluation_repo is not None:
-            # Compatibility for injected repositories without profile persistence.
             latest_observations: dict[tuple[SkillId, str], bool] = {}
             for past_session in past_sessions:
                 if past_session.state not in (SessionState.COMPLETED, SessionState.ENDED_EARLY):
                     continue
-                latest_answers = {}
+                latest_answers: dict[VersionedRef[QuestionId], Answer] = {}
                 for answer in self._session_repo.list_answers_for_session(past_session.id):
                     previous = latest_answers.get(answer.question_ref)
                     if previous is None or answer.revision > previous.revision:
                         latest_answers[answer.question_ref] = answer
                 for answer in latest_answers.values():
-                    evaluation = self._evaluation_repo.get_completed_evaluation_for_answer(answer.ref)
+                    evaluation = self._evaluation_repo.get_completed_evaluation_for_answer(
+                        answer.ref
+                    )
                     question = self._content_repo.get_question(answer.question_ref)
                     rubric = self._content_repo.get_rubric(answer.rubric_ref)
                     if evaluation is None or question is None or rubric is None:
@@ -287,14 +354,26 @@ class InterviewService:
                 if still_gap:
                     gap_priority.setdefault(skill_id, {})[criterion_type] = 1.0
 
+        return past_sessions, usage_counts, gap_priority
+
+    def _select_exact_blueprint_slots(
+        self,
+        *,
+        blueprint: SessionBlueprint,
+        eligible: list[Question],
+        usage_counts: dict[QuestionId, int],
+        gap_priority: dict[SkillId, dict[str, float]],
+    ) -> tuple[VersionedRef[QuestionId], ...]:
+        uncovered_slots = missing_slot_coverage(blueprint.slots, eligible)
+        if uncovered_slots:
+            missing_map = {slot.category: slot.skill_id for slot in uncovered_slots}
+            raise InsufficientQuestionBankError(missing_map, uncovered_slots=uncovered_slots)
+
         chosen: list[VersionedRef[QuestionId]] = []
         chosen_ids: set[QuestionId] = set()
 
         for idx, slot in enumerate(blueprint.slots):
-            remaining_required = {
-                later_slot.category: later_slot.skill_id
-                for later_slot in blueprint.slots[idx + 1 :]
-            }
+            remaining_slots = blueprint.slots[idx + 1 :]
             slot_candidates = [
                 q
                 for q in eligible
@@ -306,14 +385,20 @@ class InterviewService:
                     for criterion in self._content_repo.get_rubric(q.rubric_ref).criteria
                 )
             ]
+
             def selection_key(question: Question) -> tuple[int, float, str]:
                 rubric = self._content_repo.get_rubric(question.rubric_ref)
-                matched_types = 0.0 if rubric is None else sum(
-                    gap_priority.get(slot.skill_id, {}).get(criterion_type, 0.0)
-                    for criterion_type in {criterion.criterion_type for criterion in rubric.criteria}
+                matched_types = (
+                    0.0
+                    if rubric is None
+                    else sum(
+                        gap_priority.get(slot.skill_id, {}).get(criterion_type, 0.0)
+                        for criterion_type in {
+                            criterion.criterion_type for criterion in rubric.criteria
+                        }
+                    )
                 )
-                # Exposure control wins over personalization in the small seed bank.
-                return (usage_counts.get(question.id, 0), -matched_types, question.id)
+                return (usage_counts.get(question.id, 0), -matched_types, str(question.id))
 
             slot_candidates.sort(key=selection_key)
 
@@ -322,17 +407,22 @@ class InterviewService:
                 remaining_pool = [
                     q for q in eligible if q.id not in chosen_ids and q.id != candidate.id
                 ]
-                if not missing_coverage(remaining_required, remaining_pool):
+                if not missing_slot_coverage(remaining_slots, remaining_pool):
                     picked = candidate
                     break
 
             if picked is None:
-                still_missing = missing_coverage(
-                    {s.category: s.skill_id for s in blueprint.slots[idx:]},
+                still_uncovered = missing_slot_coverage(
+                    blueprint.slots[idx:],
                     [q for q in eligible if q.id not in chosen_ids],
                 )
+                missing_map = (
+                    {s.category: s.skill_id for s in still_uncovered}
+                    if still_uncovered
+                    else {slot.category: slot.skill_id}
+                )
                 raise InsufficientQuestionBankError(
-                    still_missing or {slot.category: slot.skill_id}
+                    missing_map, uncovered_slots=still_uncovered
                 )
 
             chosen.append(picked.ref)
@@ -347,21 +437,149 @@ class InterviewService:
         role: str = "backend_developer",
         level: str = "intern_fresher",
         language: str = "vi",
+        track: str | None = None,
+        session_kind: SessionKind | str | None = None,
+        target_question_count: int | None = None,
+        jd_analysis_id: str | None = None,
+        jd_seed: Any = None,
+        blueprint_id: str | None = None,
         session_id: SessionId | None = None,
         evaluation_timing: EvaluationTiming = EvaluationTiming.PER_QUESTION,
     ) -> SessionSnapshot:
-        blueprint = self.find_blueprint(role=role, level=level, language=language)
-        selected_refs = self._select_questions_for_owner(
-            blueprint=blueprint,
-            owner_token_hash=owner_token_hash,
+        resolved_track = track or "python_backend"
+        if resolved_track not in SUPPORTED_TRACKS:
+            raise UnsupportedBlueprintError(
+                f"Track '{resolved_track}' is not supported; choose python_backend or java_backend."
+            )
+
+        past_sessions, usage_counts, gap_priority = self._owner_usage_and_gaps(owner_token_hash)
+
+        finished_multi_sessions = [
+            s
+            for s in past_sessions
+            if s.state in (SessionState.COMPLETED, SessionState.ENDED_EARLY)
+            and len(s.question_refs) > 1
+            and s.session_kind is not SessionKind.PRACTICE_SINGLE
+        ]
+
+        requested_kind: SessionKind | None = (
+            SessionKind(session_kind) if session_kind is not None else None
         )
+        if requested_kind is SessionKind.PRACTICE_SINGLE:
+            resolved_kind = SessionKind.PRACTICE_SINGLE
+        elif requested_kind is SessionKind.DIAGNOSTIC or not finished_multi_sessions:
+            resolved_kind = SessionKind.DIAGNOSTIC
+        else:
+            resolved_kind = SessionKind.STANDARD
+
+        resolved_jd_id = jd_analysis_id.strip() if jd_analysis_id and jd_analysis_id.strip() else None
+        resolved_jd_seed = None
+        if resolved_jd_id is not None or jd_seed is not None:
+            resolved_jd_seed = coerce_jd_session_seed(
+                jd_analysis_id=resolved_jd_id or "jd.inline",
+                owner_token_hash=owner_token_hash,
+                raw_seed=jd_seed,
+                jd_seed_resolver=self._jd_seed_resolver,
+                job_repo=self._job_repo,
+            )
+            if track is None and resolved_jd_seed is not None and resolved_jd_seed.recommended_track in SUPPORTED_TRACKS:
+                resolved_track = str(resolved_jd_seed.recommended_track)
+
+        target_count = resolve_target_question_count(
+            level=level,
+            jd_analysis_id=resolved_jd_id if resolved_jd_id is not None else (
+                resolved_jd_seed.analysis_id if resolved_jd_seed is not None else None
+            ),
+            target_question_count=target_question_count,
+        )
+
+        blueprint = self.find_blueprint(
+            role=role,
+            level=level,
+            language=language,
+            blueprint_id=blueprint_id,
+            session_kind=resolved_kind,
+            target_count=target_count,
+        )
+        eligible = self._active_eligible_questions(blueprint)
+
+        # Explicit blueprint_id (such as `fixed_four` regression tests) or custom injected
+        # blueprints run exact slot matching against that blueprint.
+        if blueprint_id is not None or self._custom_blueprints_injected:
+            selected_refs = self._select_exact_blueprint_slots(
+                blueprint=blueprint,
+                eligible=eligible,
+                usage_counts=usage_counts,
+                gap_priority=gap_priority,
+            )
+            chosen_blueprint_id = blueprint.id
+            selection_notice = None
+            if blueprint_id is not None and requested_kind is None:
+                resolved_kind = SessionKind.STANDARD
+        else:
+            core_uncovered = missing_coverage(CATEGORY_TO_SKILL, eligible)
+            if core_uncovered:
+                raise InsufficientQuestionBankError(core_uncovered)
+
+            if 4 <= len(eligible) < target_count and target_question_count is None:
+                fallback_bp = self.find_blueprint(
+                    role=role,
+                    level=level,
+                    language=language,
+                    target_count=4,
+                )
+                selected_refs = self._select_exact_blueprint_slots(
+                    blueprint=fallback_bp,
+                    eligible=eligible,
+                    usage_counts=usage_counts,
+                    gap_priority=gap_priority,
+                )
+                chosen_blueprint_id = fallback_bp.id
+                selection_notice = (
+                    f"Kho câu hỏi hiện có {len(selected_refs)} câu đã duyệt phủ đủ 4 nhóm cốt lõi."
+                    if language == "vi"
+                    else f"Question bank currently provides {len(selected_refs)} approved questions across all 4 core categories."
+                )
+            else:
+                target_slots = (
+                    self._diagnostic_service.build_diagnostic_slots(
+                        target_count=target_count, jd_seed=resolved_jd_seed
+                    )
+                    if resolved_kind is SessionKind.DIAGNOSTIC
+                    else self._diagnostic_service.build_standard_slots(
+                        target_count=target_count,
+                        level=level,
+                        jd_seed=resolved_jd_seed,
+                    )
+                )
+                uncovered_slots = missing_slot_coverage(target_slots, eligible)
+                if uncovered_slots:
+                    missing_map = {s.category: s.skill_id for s in uncovered_slots}
+                    raise InsufficientQuestionBankError(
+                        missing_map, uncovered_slots=uncovered_slots
+                    )
+                plan = self._diagnostic_service.select_questions(
+                    eligible_questions=eligible,
+                    session_kind=resolved_kind,
+                    language=blueprint.language,
+                    level=level,
+                    track=resolved_track,
+                    target_count=target_count,
+                    usage_counts=usage_counts,
+                    gap_priority=gap_priority,
+                    jd_seed=resolved_jd_seed,
+                )
+                selected_refs = plan.question_refs
+                chosen_blueprint_id = plan.blueprint_id
+                selection_notice = plan.selection_notice
+
         now = datetime.now(UTC)
         resolved_id = session_id or SessionId(f"session.{uuid4().hex[:12]}")
         session = Session(
             id=resolved_id,
             owner_token_hash=owner_token_hash,
             role=blueprint.role,
-            level=blueprint.level,
+            level=level,
             language=blueprint.language,
             state=SessionState.IN_PROGRESS,
             question_refs=selected_refs,
@@ -370,6 +588,11 @@ class InterviewService:
             created_at=now,
             updated_at=now,
             evaluation_timing=evaluation_timing,
+            session_kind=resolved_kind,
+            track=resolved_track,
+            blueprint_id=chosen_blueprint_id,
+            jd_analysis_id=resolved_jd_id,
+            selection_notice=selection_notice,
         )
         stored = self._session_repo.create_session(session)
         return self._build_snapshot(stored)
@@ -381,15 +604,17 @@ class InterviewService:
         owner_token_hash: str,
         role: str = "backend_developer",
         level: str = "intern_fresher",
+        track: str = "python_backend",
         evaluation_timing: EvaluationTiming = EvaluationTiming.AFTER_SESSION,
     ) -> Session:
         """Create a 1-question practice session for a verified, approved question."""
+        catalog_level = self._normalize_catalog_level(level)
         candidates = (
             *self._content_repo.list_approved_questions(
-                role=role, level=level, language="vi"
+                role=role, level=catalog_level, language="vi"
             ),
             *self._content_repo.list_approved_questions(
-                role=role, level=level, language="en"
+                role=role, level=catalog_level, language="en"
             ),
         )
         target: Question | None = None
@@ -413,7 +638,7 @@ class InterviewService:
             id=SessionId(f"session.practice.{uuid4().hex[:8]}"),
             owner_token_hash=owner_token_hash,
             role=target.role,
-            level=target.level,
+            level=level if level in SUPPORTED_SESSION_LEVELS else target.level,
             language=target.language,
             state=SessionState.IN_PROGRESS,
             question_refs=(VersionedRef(target.id, target.version),),
@@ -422,6 +647,8 @@ class InterviewService:
             created_at=now,
             updated_at=now,
             evaluation_timing=evaluation_timing,
+            session_kind=SessionKind.PRACTICE_SINGLE,
+            track=track if track in SUPPORTED_TRACKS else "python_backend",
         )
         return self._session_repo.create_session(session)
 
@@ -450,14 +677,16 @@ class InterviewService:
             session_id=session_id,
             owner_token_hash=owner_token_hash,
         )
-        if session.state is SessionState.ENDED_EARLY:
-            session = self._session_repo.resume_ended_session(session.id)
-        if (session.state is SessionState.IN_PROGRESS
-                and session.current_index == len(session.question_refs) - 1):
-            answered = {answer.question_ref for answer in self._session_repo.list_answers_for_session(session.id)}
+        # Figma V2 S6: ENDED_EARLY is a durable finished state and is NOT reverted on read.
+        if (
+            session.state is SessionState.IN_PROGRESS
+            and session.current_index == len(session.question_refs) - 1
+        ):
+            answered = {
+                answer.question_ref
+                for answer in self._session_repo.list_answers_for_session(session.id)
+            }
             if all(ref in answered for ref in session.question_refs):
-                # Recover a crash between the final answer save and the next action.
-                # The repository transition is atomic and repeated requests are idempotent.
                 session = self._session_repo.advance_session(session.id, session.current_index)
                 if session.state is SessionState.COMPLETED:
                     self._refresh_profile_after_finish(session)
@@ -466,6 +695,7 @@ class InterviewService:
     def list_owner_sessions(self, *, owner_token_hash: str) -> tuple[Session, ...]:
         """Present newest sessions first, consistently across repository adapters."""
         sessions = self._session_repo.list_sessions_by_owner(owner_token_hash)
+
         def history_order(session: Session) -> tuple[datetime, str]:
             created_at = session.created_at or datetime.min.replace(tzinfo=UTC)
             if created_at.tzinfo is None:
@@ -475,10 +705,16 @@ class InterviewService:
         return tuple(sorted(sessions, key=history_order, reverse=True))
 
     def save_draft(
-        self, *, session_id: SessionId, owner_token_hash: str,
-        question_ref: VersionedRef[QuestionId], text: str,
+        self,
+        *,
+        session_id: SessionId,
+        owner_token_hash: str,
+        question_ref: VersionedRef[QuestionId],
+        text: str,
     ) -> None:
-        session = self._require_owned_session(session_id=session_id, owner_token_hash=owner_token_hash)
+        session = self._require_owned_session(
+            session_id=session_id, owner_token_hash=owner_token_hash
+        )
         if session.state is not SessionState.IN_PROGRESS or session.current_question_ref != question_ref:
             raise InvalidSessionStateError("Bản nháp chỉ được lưu cho câu hỏi hiện tại.")
         if len(text) > 20_000:
@@ -505,12 +741,10 @@ class InterviewService:
         )
         if session.state is SessionState.EXPIRED:
             raise SessionExpiredError(f"Session '{session_id}' has expired.")
-        # Allow exact idempotent replay even if client retries an already saved submission
+
         existing_answers = self._session_repo.list_answers_for_session(session_id)
         for existing in existing_answers:
             if existing.client_submission_id == client_submission_id:
-                # Delegate to repository save_answer so identical replays return (existing, True)
-                # and mismatched text/question raises DuplicateSubmissionConflictError.
                 candidate = Answer(
                     id=existing.id,
                     revision=existing.revision,
@@ -558,9 +792,8 @@ class InterviewService:
         ]
         if prior_for_question:
             raise InvalidSessionStateError("The submitted answer is locked.")
-        else:
-            resolved_answer_id = answer_id or AnswerId(f"answer.{uuid4().hex[:12]}")
-            next_revision = 1
+        resolved_answer_id = answer_id or AnswerId(f"answer.{uuid4().hex[:12]}")
+        next_revision = 1
 
         new_answer = Answer(
             id=resolved_answer_id,
@@ -610,7 +843,6 @@ class InterviewService:
                 f"Session '{session_id}' is in state '{session.state.value}' and cannot advance."
             )
         if session.current_index > 0 and from_question_index == session.current_index - 1:
-            # Idempotent retry of 'next' after already advancing one step (W05)
             return self._build_snapshot(session)
         if from_question_index != session.current_index:
             raise InvalidSessionStateError(
@@ -650,19 +882,27 @@ class InterviewService:
         session_id: SessionId,
         owner_token_hash: str,
     ) -> Session:
+        """Transition an active session to ENDED_EARLY (or COMPLETED if all answered) for S6."""
         session = self._require_owned_session(
             session_id=session_id,
             owner_token_hash=owner_token_hash,
         )
         if session.state is SessionState.EXPIRED:
-            raise SessionExpiredError(f"Session '{session_id}' has expired.")
+            raise InvalidSessionStateError("Phiên luyện tập đã hết hạn, không thể kết thúc sớm.")
         if session.state in (SessionState.COMPLETED, SessionState.ENDED_EARLY):
             return session
-        if len({a.question_ref for a in self._session_repo.list_answers_for_session(session.id)} & set(session.question_refs)) < len(session.question_refs):
-            raise InvalidSessionStateError("Hãy lưu và thoát để tiếp tục phiên sau.")
+
+        answered_refs = {
+            a.question_ref for a in self._session_repo.list_answers_for_session(session.id)
+        } & set(session.question_refs)
+        all_answered = len(answered_refs) >= len(session.question_refs)
+        next_state = SessionState.COMPLETED if all_answered else SessionState.ENDED_EARLY
+        next_index = len(session.question_refs) if all_answered else session.current_index
+
         updated = replace(
             session,
-            state=SessionState.ENDED_EARLY,
+            current_index=next_index,
+            state=next_state,
             updated_at=datetime.now(UTC),
         )
         stored = self._session_repo.update_session(updated)
@@ -697,7 +937,6 @@ class InterviewService:
             try:
                 self._profile_service.refresh(session.owner_token_hash)
             except Exception:
-                # Completion remains durable; opening the next session rebuilds the profile.
                 logger.exception("Could not refresh profile for finished session %s", session.id)
 
     def _build_snapshot(self, session: Session) -> SessionSnapshot:
@@ -715,6 +954,11 @@ class InterviewService:
             for ans in latest_by_q.values():
                 if self._evaluation_repo.get_completed_evaluation_for_answer(ans.ref) is not None:
                     evaluated_count += 1
+
+        slot_categories: list[str] = []
+        for q_ref in session.question_refs:
+            q_obj = self._content_repo.get_question(q_ref)
+            slot_categories.append(q_obj.category if q_obj is not None else "unknown")
 
         current_q_ref = session.current_question_ref
         current_question: Question | None = None
@@ -742,8 +986,10 @@ class InterviewService:
             evaluated_count=evaluated_count,
             current_draft=(
                 self._session_repo.get_draft(session.id, current_q_ref)
-                if current_q_ref is not None and current_answer is None else None
+                if current_q_ref is not None and current_answer is None
+                else None
             ),
+            slot_categories=tuple(slot_categories),
         )
 
 

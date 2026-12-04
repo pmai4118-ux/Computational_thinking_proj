@@ -74,7 +74,7 @@ def test_parallel_evaluation_exposes_processing_and_commits_once(tmp_path: Path)
         assert completed.json()["result"]["status"] == "completed"
         assert same_owner.post(evaluate_url, json={}).json() == completed.json()
         assert owner.get(f"/api/sessions/{session_id}/answers/{answer_id}/evaluations/1").status_code == 200
-        assert provider.calls == 4
+        assert provider.calls == 6
     with sqlite3.connect(tmp_path / "evaluation.sqlite3") as db:
         assert db.execute("SELECT COUNT(*) FROM evaluations WHERE answer_id=?", (answer_id,)).fetchone()[0] == 1
 
@@ -105,7 +105,7 @@ def test_timeout_retry_uses_saved_answer_and_versions_attempt(tmp_path: Path) ->
         assert completed.json()["result"]["evaluation_id"] == failed["evaluation_id"]
         assert owner.post(url, json={}).json()["result"]["status"] == "completed"
         assert app.state.container.session_repo.get_answer(AnswerRevisionRef(AnswerId(answer_id), 1)) == saved_before
-        assert provider.calls == 5
+        assert provider.calls == 7
     with sqlite3.connect(tmp_path / "evaluation.sqlite3") as db:
         assert db.execute("SELECT COUNT(*) FROM answers WHERE id=?", (answer_id,)).fetchone()[0] == 1
         assert db.execute(
@@ -131,7 +131,7 @@ def test_permanent_provider_failure_rejects_retry(tmp_path: Path) -> None:
         rejected = owner.post(url, json={})
         assert rejected.status_code == 409
         assert rejected.json()["error_code"] == "EVALUATION_RETRY_NOT_ALLOWED"
-        assert provider.calls == 4
+        assert provider.calls == 6
 
 
 def test_permanent_failure_allows_new_answer_revision_to_unblock_session(tmp_path: Path) -> None:

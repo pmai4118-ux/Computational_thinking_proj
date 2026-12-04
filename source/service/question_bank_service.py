@@ -17,6 +17,7 @@ from source.Model.question import (
     ReviewChecks, ReviewMetadata, ReviewStatus, Rubric, Skill, SourceMetadata,
 )
 from source.Model.repositories.interfaces import ContentRepository, RepositoryError
+from source.service.coverage import missing_slot_coverage
 from source.service.interview_service import SessionBlueprint, load_session_blueprints
 
 DEFAULT_SEED_DIR = Path(__file__).resolve().parents[2] / "data" / "seed"
@@ -497,27 +498,52 @@ class QuestionBankService:
     def _check_coverage(catalog: SeedCatalog, blueprints: tuple[SessionBlueprint, ...],
                         issues: list[SeedIssue]) -> None:
         skills = {skill.id for skill in catalog.skills}
+        rubrics_by_ref = {(r.id, r.version): r for r in catalog.rubrics}
         for blueprint in blueprints:
-            categories = [slot.category for slot in blueprint.slots]
-            if len(set(categories)) != len(categories):
-                issues.append(SeedIssue("COVERAGE_MISSING", "session_blueprints.json", None,
-                                        blueprint.id, "blueprint has duplicate category slots"))
+            bp_eligible = [
+                q
+                for q in catalog.questions
+                if q.role == blueprint.role
+                and q.level == blueprint.level
+                and q.language == blueprint.language
+                and q.difficulty in blueprint.allowed_difficulties
+            ]
+            uncovered_slots = missing_slot_coverage(blueprint.slots, bp_eligible)
+            for uncovered in uncovered_slots:
+                issues.append(
+                    SeedIssue(
+                        "COVERAGE_MISSING",
+                        "session_blueprints.json",
+                        None,
+                        blueprint.id,
+                        f"{uncovered.category} ({uncovered.skill_id}): insufficient slot coverage",
+                    )
+                )
+
+            seen_slot_keys: set[tuple[str, SkillId, tuple[str, ...]]] = set()
             for slot in blueprint.slots:
+                slot_key = (slot.category, slot.skill_id, slot.eligible_criterion_types)
+                if slot_key in seen_slot_keys:
+                    continue
+                seen_slot_keys.add(slot_key)
                 if slot.skill_id not in skills:
                     issues.append(SeedIssue("COVERAGE_MISSING", "session_blueprints.json", None,
                                             blueprint.id, f"unknown required skill {slot.skill_id}"))
                     continue
-                eligible = [q for q in catalog.questions if q.category == slot.category
-                            and q.role == blueprint.role and q.level == blueprint.level
-                            and q.language == blueprint.language
-                            and q.difficulty in blueprint.allowed_difficulties
+                slots_in_cat = sum(
+                    1
+                    for s in blueprint.slots
+                    if s.category == slot.category and s.skill_id == slot.skill_id
+                )
+                eligible = [q for q in bp_eligible if q.category == slot.category
                             and slot.skill_id in q.skill_ids
+                            and (q.rubric_ref.id, q.rubric_ref.version) in rubrics_by_ref
                             and any(c.criterion_type in slot.eligible_criterion_types
-                                    for c in next(r for r in catalog.rubrics if r.id == q.rubric_ref.id
-                                                  and r.version == q.rubric_ref.version).criteria)]
-                if len({q.id for q in eligible}) < 2:
+                                    for c in rubrics_by_ref[(q.rubric_ref.id, q.rubric_ref.version)].criteria)]
+                min_needed = max(2, 2 * slots_in_cat)
+                if len({q.id for q in eligible}) < min_needed:
                     issues.append(SeedIssue("COVERAGE_MISSING", "session_blueprints.json", None,
-                                            blueprint.id, f"{slot.category}: need two reviewed question IDs"))
+                                            blueprint.id, f"{slot.category}: need {min_needed} reviewed question IDs"))
                 for criterion_type in slot.eligible_criterion_types:
                     if not any(slot.skill_id in ex.related_skill_ids
                                and criterion_type in ex.target_criterion_types

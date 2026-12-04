@@ -33,6 +33,14 @@ class EvaluationTiming(StrEnum):
     AFTER_SESSION = "after_session"
 
 
+class SessionKind(StrEnum):
+    """Purpose and selection strategy for an interview session."""
+
+    STANDARD = "standard"
+    DIAGNOSTIC = "diagnostic"
+    PRACTICE_SINGLE = "practice_single"
+
+
 @dataclass(frozen=True, slots=True)
 class Answer:
     """Immutable submitted answer snapshot tied to exact question and rubric versions.
@@ -84,6 +92,11 @@ class Session:
     created_at: datetime | None = None
     updated_at: datetime | None = None
     evaluation_timing: EvaluationTiming = EvaluationTiming.PER_QUESTION
+    session_kind: SessionKind = SessionKind.STANDARD
+    track: str = "python_backend"
+    blueprint_id: str | None = None
+    jd_analysis_id: str | None = None
+    selection_notice: str | None = None
 
     def __post_init__(self) -> None:
         require_non_empty_id(self.id, "Session.id")
@@ -91,10 +104,19 @@ class Session:
         require_non_empty_id(self.role, "Session.role")
         require_non_empty_id(self.level, "Session.level")
         require_non_empty_id(self.language, "Session.language")
+        require_non_empty_id(self.track, "Session.track")
         if not isinstance(self.state, SessionState):
             raise ValueError("Session.state must be a SessionState member.")
         if not isinstance(self.evaluation_timing, EvaluationTiming):
             raise ValueError("Session.evaluation_timing must be an EvaluationTiming member.")
+        if not isinstance(self.session_kind, SessionKind):
+            raise ValueError("Session.session_kind must be a SessionKind member.")
+        if self.blueprint_id is not None:
+            require_non_empty_id(self.blueprint_id, "Session.blueprint_id")
+        if self.jd_analysis_id is not None:
+            require_non_empty_id(self.jd_analysis_id, "Session.jd_analysis_id")
+        if self.selection_notice is not None and not isinstance(self.selection_notice, str):
+            raise ValueError("Session.selection_notice must be a string or None.")
         if not self.question_refs:
             raise ValueError("Session.question_refs must contain at least one question.")
         logical_ids = [q_ref.id for q_ref in self.question_refs]
@@ -116,6 +138,7 @@ class Session:
 __all__ = [
     "Answer",
     "Session",
+    "SessionKind",
     "SessionState",
     "EvaluationTiming",
 ]
