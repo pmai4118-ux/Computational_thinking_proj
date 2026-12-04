@@ -3,7 +3,7 @@
 {% set nav_in_session = true %}
 
 {% block title %}Không gian trả lời — interviewUS{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/workspace.css?v=20261202-topnav">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/workspace.css?v=20261203-code-import">{% endblock %}
 
 {% block content %}
 {% set is_practice = session.session_id.startswith('session.practice.') or session.progress.total_questions == 1 %}
@@ -18,7 +18,15 @@
          data-answer-id="{{ session.current_answer.answer_id if session.current_answer else '' }}"
          data-answer-revision="{{ session.current_answer.revision if session.current_answer else '' }}">
 
-  <h1 id="workspace-heading" class="sr-only">Phiên luyện tập</h1>
+  <header class="workspace-session-header">
+    <div>
+      <h1 id="workspace-heading">{{ "Luyện một câu" if is_practice else "Phiên phỏng vấn kỹ thuật" }}</h1>
+      <p>{{ "Lưu từng câu và xem đánh giá ở tổng kết phiên." if session.evaluation_timing == "after_session" else "Trình bày lời giải và xem kết quả đối chiếu theo rubric." }}</p>
+    </div>
+    {% if session.current_question %}
+      <a class="btn btn--secondary" href="#answer-heading">Tới phần trả lời</a>
+    {% endif %}
+  </header>
 
   {% if session.current_question %}
     <div class="workspace-layout">
@@ -125,7 +133,7 @@
         <div class="answer-panel-heading">
           <div class="answer-panel-heading__top">
             <div>
-              <h2>
+              <h2 id="answer-heading" tabindex="-1">
                 <span>Trình bày cách giải</span>
                 <span class="answer-panel-dot" aria-hidden="true"></span>
               </h2>
@@ -234,6 +242,17 @@
                   {% endif %}
                 </div>
               </div>
+              {% if not session.current_answer %}
+                <div id="source-import" class="source-import" hidden>
+                  <label for="source-file" class="source-import__picker">
+                    <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
+                    Chọn tệp mã nguồn
+                  </label>
+                  <input type="file" class="sr-only" id="source-file" accept=".py,.java,.js,.ts,.go,.rs,.c,.cpp,.cs,.kt,.rb,.php,.swift,.sql,.sh,.txt" aria-describedby="source-file-help source-file-status">
+                  <p class="form-hint" id="source-file-help">UTF-8 · Tối đa 80 KB. Xem và sửa mã trước khi nộp.</p>
+                  <p class="form-hint" id="source-file-status" role="status" hidden></p>
+                </div>
+              {% endif %}
               <textarea id="answer-code"
                         name="code_text"
                         class="coding-box__textarea"
@@ -267,7 +286,7 @@
         </div>
 
         <div class="action-row workspace-primary-actions">
-          <button class="btn btn--primary" id="submit-answer" type="submit" {% if session.current_answer %}hidden{% endif %}>Gửi câu trả lời</button>
+          <button class="btn btn--primary" id="submit-answer" type="submit" {% if session.current_answer %}hidden{% endif %}>{{ "Lưu và tiếp tục" if session.evaluation_timing == "after_session" else "Gửi câu trả lời" }}</button>
           {% if session.current_answer %}
             <button class="btn btn--primary" id="continue-saved" type="submit" name="action" value="continue_saved">Tiếp tục</button>
           {% endif %}
@@ -306,6 +325,6 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="/static/js/workspace.js?v=20261130-leave1" defer></script>
+<script src="/static/js/workspace.js?v=20261204-source" defer></script>
 <script src="/static/js/workspace_hints.js?v=20261129-hint-lock1" defer></script>
 {% endblock %}

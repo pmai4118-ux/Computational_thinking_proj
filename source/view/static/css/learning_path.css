@@ -3134,3 +3134,38 @@ html[data-theme="dark"] .today-tab.is-active {
     display: none;
   }
 }
+
+.baseline-banner { flex-wrap: wrap; }
+.personalization-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .75rem;
+  flex: 1 0 100%;
+  order: 1;
+  margin: 0;
+  padding: 0;
+  list-style-position: inside;
+}
+.personalization-steps li {
+  padding: .85rem 1rem;
+  border: 1px solid rgb(255 255 255 / .24);
+  background: rgb(255 255 255 / .08);
+  border-radius: .75rem;
+}
+.personalization-steps li::marker { font-weight: 700; }
+.personalization-steps span { display: block; margin-top: .25rem; }
+.baseline-actions { flex-wrap: wrap; }
+#baseline-plan-btn {
+  background: #fff;
+  color: #104e49;
+  border: 1px solid #fff;
+}
+#baseline-plan-btn:hover { background: #dff5ef; }
+#baseline-plan-btn:focus-visible,
+#baseline-start-btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+@media (max-width: 48rem) {
+  .personalization-steps { grid-template-columns: 1fr; }
+}

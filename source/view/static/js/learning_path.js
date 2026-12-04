@@ -96,6 +96,12 @@
 
     if (catalog && lessons && $('settings-preview')) {
       const selectedTargets = [...($('target-lessons')?.querySelectorAll('input:checked') || [])].map((x) => x.value);
+      if (!selectedTargets.length && mode === 'confirmed_gaps') {
+        $('settings-preview').textContent = $('learning-profile').checked
+          ? 'Số bài được tính sau khi đối chiếu hồ sơ và bài tiên quyết.'
+          : 'Bật dùng hồ sơ để chọn theo điểm cần củng cố. Hiện sẽ dùng toàn bộ mục tiêu.';
+        return;
+      }
       const ids = new Set();
       const collect = (id) => {
         if (ids.has(id) || !lessons.has(id)) return;
@@ -120,6 +126,7 @@
     const copy = $('baseline-summary-copy');
     const ctaLabel = $('baseline-start-label');
     const profileHint = $('settings-profile-hint');
+    const planLabel = $('baseline-plan-label');
     if (!pill || !copy || !ctaLabel) return;
 
     const entries = profile && Array.isArray(profile.entries) ? profile.entries : [];
@@ -127,7 +134,7 @@
       pill.textContent = 'Chưa làm kiểm tra đầu vào';
       copy.textContent = 'Thực hiện phiên phỏng vấn ảo 4 câu để đối chiếu rubric và ghi nhận điểm cần củng cố. Tiến độ tự học được theo dõi riêng với kết quả đánh giá.';
       ctaLabel.textContent = 'Kiểm tra đầu vào';
-      if (profileHint) profileHint.textContent = 'Chưa có phiên đánh giá hoàn tất trên trình duyệt này.';
+      if (profileHint) profileHint.textContent = 'Chưa có dữ liệu đánh giá trong tài khoản này.';
       return;
     }
 
@@ -135,11 +142,12 @@
     const needs = entries.filter((e) => e.state === 'needs_practice').length;
     const unresolved = entries.filter((e) => e.state === 'insufficient_evidence').length;
     pill.textContent = `Đã quan sát ${entries.length} kỹ năng · ${met} đạt`;
-    copy.textContent = `Kết quả từ hồ sơ trình duyệt: ${met} kỹ năng đạt, ${needs} cần củng cố, ${unresolved} chưa đủ căn cứ. Có thể làm kiểm tra lại để cập nhật hồ sơ.`;
-    ctaLabel.textContent = 'Kiểm tra lại';
+    copy.textContent = `Hồ sơ năng lực của bạn có ${met} kỹ năng đạt, ${needs} cần củng cố, ${unresolved} chưa đủ căn cứ. Có thể làm kiểm tra lại để cập nhật hồ sơ.`;
+    ctaLabel.textContent = 'Đánh giá lại';
+    if (planLabel) planLabel.textContent = 'Dùng kết quả để tạo kế hoạch';
     if (profileHint) {
       profileHint.textContent = needs > 0
-        ? `Đang có ${needs} kỹ năng cần củng cố phù hợp để ưu tiên vào lộ trình.`
+        ? `Đang có ${needs} kỹ năng cần củng cố trong hồ sơ. Bài phù hợp được xác định khi áp dụng.`
         : 'Chưa phát hiện điểm thiếu cần ưu tiên từ hồ sơ hiện tại.';
     }
   }
@@ -624,7 +632,9 @@
     const totalMinutes = todayItems.reduce((sum, x) => sum + (x.item?.allocated_minutes || x.lesson.estimated_minutes || 0), 0);
     const doneToday = todayItems.filter((x) => completed.has(x.lesson.id)).length;
 
-    summaryEl.textContent = pending.length
+    summaryEl.textContent = !lastPlan
+      ? "Hãy tạo kế hoạch để xem thứ tự học theo quỹ thời gian của bạn."
+      : pending.length
       ? `${todayItems.length} việc cần làm hôm nay · ~${totalMinutes} phút (${doneToday}/${todayItems.length} đã xong)`
       : 'Bạn đã hoàn thành hết các bài trong chặng này!';
 
@@ -705,6 +715,7 @@
   function cancelPlan(){planGeneration++;planActivity?.stop();window.InterviewActivity?.buttonBusy($('create-plan'),false);}
   function cancelSettings(){cancelPlan();restoreForm(snapshot);settings.close();}
   $('open-learning-settings').addEventListener('click',openSettings);
+  $('baseline-plan-btn')?.addEventListener('click', openSettings);
   $('close-learning-settings').addEventListener('click',cancelSettings);$('cancel-learning-settings').addEventListener('click',cancelSettings);
   settings.addEventListener('cancel',()=>{cancelPlan();restoreForm(snapshot);});
   function closeReader(){history.replaceState(null,'',location.pathname+location.search);reader.close();}
