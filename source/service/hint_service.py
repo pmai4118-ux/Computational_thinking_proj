@@ -97,7 +97,7 @@ BUILTIN_FALLBACK_HINTS: dict[str, list[HintDTO]] = {
             question_id="prog.c02.closure_late_binding.v1",
             level=3,
             title="Gợi ý Cấp 3: Cú pháp Default Argument và Kiểm thử",
-            content="Có thể viết `lambda step=step: step ** 2`. Khi kiểm thử, hãy duyệt toàn bộ `range(len(validators))` và kiểm chứng hàm vẫn trả đúng giá trị ngay cả khi biến vòng lặp bên ngoài thay đổi sau đó.",
+            content="Có thể viết `lambda step=step: step ** 2`. Khi kiểm thử, hãy duyệt toàn bộ `range(len(validators))` để xác nhận dãy kết quả `[0, 1, 4, 9, 16]` và kiểm chứng các chỉ số đại diện trả về giá trị độc lập, ổn định khi gọi lại.",
             kind="syntax_edge_case",
             source="curated",
         ),
@@ -377,6 +377,21 @@ class HintService:
         if curated is not None:
             return curated
 
+        is_en = bool(question is not None and question.language == "en")
+        if is_en:
+            en_names = {
+                1: "Core Concept",
+                2: "Solution Approach",
+                3: "Syntax & Edge Cases",
+            }
+            return HintDTO(
+                question_id=question_id,
+                level=level,
+                title=f"Hint Level {level}: {en_names.get(level, 'Guidance')}",
+                content="Review the problem statement and constraints carefully. State your assumptions, analyze core invariants, and propose a verifiable solution with edge-case tests.",
+                kind="concept" if level == 1 else "approach" if level == 2 else "syntax_edge_case",
+                source="fallback",
+            )
         level_names = {
             1: "Khái niệm cốt lõi",
             2: "Hướng tiếp cận giải quyết",

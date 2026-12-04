@@ -302,6 +302,11 @@ class DashboardService:
 
             session_evaluated_count = 0
             session_has_pending = False
+            results_unlocked = (
+                len(latest_answers) >= len(session.question_refs)
+                and len(session.question_refs) > 0
+                and session.state is not SessionState.IN_PROGRESS
+            )
 
             for q_ref, ans in latest_answers.items():
                 total_answered += 1
@@ -321,16 +326,20 @@ class DashboardService:
                 if seven_days_ago <= a_date <= today_vn:
                     answered_last_7_days += 1
 
+                if not results_unlocked:
+                    continue
+
                 latest_eval = self._evaluation_repo.get_latest_evaluation_for_answer(ans.ref)
                 if latest_eval is None:
-                    if session.state is not SessionState.IN_PROGRESS and session.state is not SessionState.EXPIRED:
+                    if session.state is not SessionState.EXPIRED:
                         pending_evaluations_count += 1
                         session_has_pending = True
                     continue
 
                 if latest_eval.status in (EvaluationStatus.PENDING, EvaluationStatus.PROCESSING):
-                    pending_evaluations_count += 1
-                    session_has_pending = True
+                    if session.state is not SessionState.EXPIRED:
+                        pending_evaluations_count += 1
+                        session_has_pending = True
                 elif latest_eval.status is EvaluationStatus.COMPLETED:
                     evaluated_answers_count += 1
                     session_evaluated_count += 1
@@ -349,6 +358,7 @@ class DashboardService:
                     ordinal=ordinal,
                 )
                 is_active = session.state is SessionState.IN_PROGRESS
+                has_summary = len(latest_answers) >= len(session.question_refs) and not is_active
                 recent_items.append(
                     DashboardSessionItem(
                         session_id=session.id,
@@ -362,11 +372,15 @@ class DashboardService:
                         total_questions=len(session.question_refs),
                         has_pending_evaluations=session_has_pending,
                         action_url=(
-                            f"/sessions/{session.id}"
-                            if is_active
-                            else f"/sessions/{session.id}/summary"
+                            f"/sessions/{session.id}/summary"
+                            if has_summary
+                            else f"/sessions/{session.id}"
                         ),
-                        action_label="Tiếp tục phiên" if is_active else "Xem tổng kết",
+                        action_label=(
+                            "Tiếp tục phiên"
+                            if is_active
+                            else ("Xem tổng kết" if has_summary else "Xem trạng thái")
+                        ),
                     )
                 )
 

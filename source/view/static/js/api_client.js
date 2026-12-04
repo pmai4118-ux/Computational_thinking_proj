@@ -138,7 +138,7 @@
         method: "POST",
         body: {
           level: Number(level) || 1,
-          current_answer: currentAnswer || null,
+          current_answer: currentAnswer ? String(currentAnswer).slice(0, 20000) : null,
         },
       });
     },

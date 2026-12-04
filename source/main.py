@@ -266,8 +266,8 @@ def create_app(
     hint_service = HintService(interpreter=resolved_interpreter)
     question_controller = QuestionController(
         content_repo=resolved_content_repo,
-        session_repo=resolved_session_repo,
         hint_service=hint_service,
+        interview_service=interview_service,
     )
     account_repository: AccountRepository = (
         SQLiteAccountRepository(resolved_settings.database_path)
@@ -389,6 +389,19 @@ def create_app(
             and question_preview[1] == "preview"
         )
 
+    def _should_clear_invalid_account_cookie(
+        owner_token: str | None, response: Response
+    ) -> bool:
+        if not owner_token or not owner_token.strip().startswith("account_"):
+            return False
+        cookie_prefix = f"{OWNER_COOKIE_NAME.lower()}="
+        has_replacement_cookie = any(
+            key.lower() == b"set-cookie"
+            and value.decode("latin-1").lstrip().lower().startswith(cookie_prefix)
+            for key, value in response.raw_headers
+        )
+        return not has_replacement_cookie
+
     @app.middleware("http")
     async def require_account(request: Request, call_next):
         path = request.url.path
@@ -413,7 +426,7 @@ def create_app(
         )
         if public_read:
             response = await call_next(request)
-            if owner_token:
+            if _should_clear_invalid_account_cookie(owner_token, response):
                 response.delete_cookie(
                     OWNER_COOKIE_NAME,
                     path="/",
@@ -437,7 +450,7 @@ def create_app(
         else:
             response = RedirectResponse(login_url, status_code=303)
             response.headers["Cache-Control"] = "no-store"
-        if owner_token:
+        if _should_clear_invalid_account_cookie(owner_token, response):
             response.delete_cookie(
                 OWNER_COOKIE_NAME,
                 path="/",

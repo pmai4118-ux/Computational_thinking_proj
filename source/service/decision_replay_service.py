@@ -377,7 +377,7 @@ class DecisionReplayService:
                     continue
                 evaluation = (
                     self._evaluation_repo.get_latest_evaluation_for_answer(answer.ref)
-                    if self._evaluation_repo is not None
+                    if session_completed and self._evaluation_repo is not None
                     else None
                 )
                 eval_status = evaluation.status.value if evaluation is not None else "pending"

@@ -377,3 +377,32 @@ test("workspace_hints.js includes #answer-code fence when requesting live AI hin
   );
   assert.equal(contentEl.textContent, "Kiểm tra điều kiện tồn kho trong transaction.");
 });
+
+test("api_client.generateHint caps current_answer at 20,000 characters", async () => {
+  const apiScript = fs.readFileSync(
+    path.resolve(__dirname, "../../source/view/static/js/api_client.js"),
+    "utf8"
+  );
+  let postedBody = null;
+  const sandbox = {
+    window: {},
+    fetch: async (_url, options) => {
+      postedBody = JSON.parse(options.body);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ content: "OK" }),
+      };
+    },
+    encodeURIComponent,
+    String,
+    Number,
+    Object,
+    Array,
+    Error,
+  };
+  vm.runInNewContext(apiScript, sandbox);
+  await sandbox.window.InterviewApi.generateHint("prog.py.1", 1, "a".repeat(25000));
+  assert.ok(postedBody);
+  assert.equal(postedBody.current_answer.length, 20000);
+});

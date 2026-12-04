@@ -43,6 +43,7 @@ class InterpretationPromptBuilder:
                 "id": question.id,
                 "version": question.version,
                 "category": question.category,
+                "language": question.language,
                 "prompt": question.prompt,
                 "code": question.code,
                 "code_language": question.code_language,
@@ -106,6 +107,7 @@ class HintPromptBuilder:
             "question": {
                 "id": str(question.id),
                 "category": question.category,
+                "language": question.language,
                 "prompt": question.prompt,
                 "code": question.code,
                 "code_language": question.code_language,

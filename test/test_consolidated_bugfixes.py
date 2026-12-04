@@ -574,3 +574,316 @@ def test_reverse_proxy_x_forwarded_headers_accepted_by_csrf_origin_checks(
             follow_redirects=False,
         )
         assert good_logout.status_code == 303
+
+
+def test_middleware_preserves_anonymous_cookie_and_never_deletes_fresh_auth_cookie(
+    tmp_path: Path,
+) -> None:
+    """RFC 6265 browsers process Set-Cookie sequentially: login/register must never append Max-Age=0."""
+    app = _make_sqlite_app(tmp_path, "cookie_rfc6265.sqlite3")
+    anon_token = "pre_auth_anon_browser_token_123"
+    anon_hash = hash_owner_token(anon_token)
+    now = datetime.now(UTC)
+    q0 = app.state.container.content_repo.list_approved_questions(
+        role="backend_developer", level="intern_fresher", language="vi"
+    )[0]
+    app.state.container.session_repo.create_session(
+        Session(
+            id=SessionId("session.anon.real.flow"),
+            owner_token_hash=anon_hash,
+            role="backend_developer",
+            level="intern_fresher",
+            language="vi",
+            state=SessionState.IN_PROGRESS,
+            question_refs=(q0.ref,),
+            current_index=0,
+            created_at=now,
+            updated_at=now,
+        )
+    )
+
+    with TestClient(app) as client:
+        # 1. Stale/invalid account_* cookie IS purged on public GET when not replaced.
+        stale_home = client.get(
+            "/", headers={"Cookie": f"{OWNER_COOKIE_NAME}=account_dead.bad_sig"}
+        )
+        assert stale_home.status_code == 200
+        stale_cookies = stale_home.headers.get_list("set-cookie")
+        assert any("Max-Age=0" in h for h in stale_cookies)
+
+        # 2. Pre-auth anonymous cookie MUST survive GET /, GET /question-bank, GET /auth/register!
+        for public_path in ("/", "/question-bank", "/auth/register"):
+            res = client.get(
+                public_path, headers={"Cookie": f"{OWNER_COOKIE_NAME}={anon_token}"}
+            )
+            assert res.status_code == 200
+            assert not any(
+                "Max-Age=0" in h for h in res.headers.get_list("set-cookie")
+            ), f"{public_path} wiped anonymous cookie before registration!"
+
+        # 3. POST /auth/register with anonymous cookie emits ONLY the new account cookie (never Max-Age=0)
+        reg = client.post(
+            "/auth/register",
+            headers={
+                "Origin": "http://testserver",
+                "Cookie": f"{OWNER_COOKIE_NAME}={anon_token}",
+            },
+            data={
+                "display_name": "Real Browser User",
+                "email": "real.browser@example.test",
+                "password": "Local-Fixture-Only-9753!",
+                "password_confirm": "Local-Fixture-Only-9753!",
+                "next": "/dashboard",
+            },
+            follow_redirects=False,
+        )
+        assert reg.status_code == 303
+        reg_set_cookies = reg.headers.get_list("set-cookie")
+        assert len(reg_set_cookies) == 1
+        assert "account_" in reg_set_cookies[0]
+        assert "Max-Age=0" not in reg_set_cookies[0]
+
+        # 4. POST /auth/login with a stale account_* cookie also emits ONLY the fresh account cookie!
+        login = client.post(
+            "/auth/login",
+            headers={
+                "Origin": "http://testserver",
+                "Cookie": f"{OWNER_COOKIE_NAME}=account_stale.invalid_sig",
+            },
+            data={
+                "email": "real.browser@example.test",
+                "password": "Local-Fixture-Only-9753!",
+                "next": "/dashboard",
+            },
+            follow_redirects=False,
+        )
+        assert login.status_code == 303
+        login_set_cookies = login.headers.get_list("set-cookie")
+        assert len(login_set_cookies) == 1
+        assert "account_" in login_set_cookies[0]
+        assert "Max-Age=0" not in login_set_cookies[0]
+
+        # And the anonymous session was claimed!
+        dash = client.get("/api/dashboard").json()
+        assert dash["history_total"] == 1
+        assert dash["recent_sessions"][0]["session_id"] == "session.anon.real.flow"
+
+
+def test_dashboard_and_replays_hide_mid_session_scores_until_all_questions_answered(
+    tmp_path: Path,
+) -> None:
+    """In-progress background evaluations must never leak scores via /dashboard or /replays."""
+    app = _make_sqlite_app(tmp_path, "no_score_leak.sqlite3")
+    long_answer = (
+        "Tôi xác định rõ giả định môi trường đa instance, bảo vệ bất biến dữ liệu bằng "
+        "giao dịch nguyên tử tại cơ sở dữ liệu và viết kiểm thử đồng thời xác nhận kết quả."
+    )
+
+    with TestClient(app) as client:
+        ensure_authenticated_client(client)
+        session = client.post(
+            "/api/sessions", json={"evaluation_timing": "after_session"}
+        ).json()
+        sid = session["session_id"]
+
+        # Answer first 2 of 4 questions (covering programming_knowledge + technical_case)
+        for idx in range(2):
+            q = session["current_question"]
+            sub = client.post(
+                f"/api/sessions/{sid}/answers",
+                json={
+                    "question_id": q["id"],
+                    "question_version": q["version"],
+                    "client_submission_id": f"leak-check-{idx}",
+                    "text": long_answer,
+                },
+            )
+            assert sub.status_code == 201
+            nxt = client.post(
+                f"/api/sessions/{sid}/next", json={"from_question_index": idx}
+            )
+            assert nxt.status_code == 200
+            session = nxt.json()
+
+        # Background queue finishes grading Q1 & Q2 in storage while session is still 2/4
+        wait_for_evaluation_queue(app)
+
+        dash_mid = client.get("/api/dashboard").json()
+        assert dash_mid["kpis"]["answered_questions_total"] == 2
+        assert dash_mid["kpis"]["rubric_average_percent"] is None
+        assert dash_mid["kpis"]["evaluated_answers_count"] == 0
+        assert dash_mid["kpis"]["decidable_evaluations_count"] == 0
+        assert dash_mid["kpis"]["pending_evaluations_count"] == 0
+        assert dash_mid["recent_sessions"][0]["evaluated_count"] == 0
+
+        replays_mid = client.get("/api/replays").json()
+        assert len(replays_mid["eligible_answers"]) == 1
+        locked_item = replays_mid["eligible_answers"][0]
+        assert locked_item["eligible"] is False
+        assert locked_item["total_score"] is None
+        assert locked_item["maximum_score"] is None
+        assert locked_item["evaluation_status"] == "pending"
+        assert "Điểm gốc:" not in client.get("/replays").text
+
+        # Complete remaining 2 questions (3 & 4)
+        for idx in range(2, 4):
+            q = session["current_question"]
+            sub = client.post(
+                f"/api/sessions/{sid}/answers",
+                json={
+                    "question_id": q["id"],
+                    "question_version": q["version"],
+                    "client_submission_id": f"leak-check-{idx}",
+                    "text": long_answer,
+                },
+            )
+            assert sub.status_code == 201
+            nxt = client.post(
+                f"/api/sessions/{sid}/next", json={"from_question_index": idx}
+            )
+            assert nxt.status_code == 200
+            session = nxt.json()
+
+        wait_for_evaluation_queue(app)
+
+        dash_done = client.get("/api/dashboard").json()
+        assert dash_done["kpis"]["evaluated_answers_count"] == 4
+        assert dash_done["kpis"]["rubric_average_percent"] == 100.0
+        assert dash_done["recent_sessions"][0]["evaluated_count"] == 4
+
+        replays_done = client.get("/api/replays").json()
+        ready_item = replays_done["eligible_answers"][0]
+        assert ready_item["eligible"] is True
+        assert ready_item["total_score"] is not None
+        assert "Điểm gốc:" in client.get("/replays").text
+
+        summary_done = client.get(f"/api/sessions/{sid}/summary").json()
+        assert summary_done["scored_points_total"] is not None
+        assert summary_done["scored_points_maximum"] is not None
+        assert summary_done["scored_points_total"] == summary_done["scored_points_maximum"]
+
+
+def test_bilingual_english_end_to_end_expired_links_and_repeated_profile_icon(
+    tmp_path: Path,
+) -> None:
+    """Verify full English session flow, expired incomplete links, prompt language, and profile icon."""
+    from dataclasses import replace
+
+    from source.service.hint_service import HintService
+    from source.service.prompts import HintPromptBuilder, InterpretationPromptBuilder
+
+    app = _make_sqlite_app(tmp_path, "english_e2e.sqlite3")
+    with TestClient(app) as client:
+        owner_token = ensure_authenticated_client(client)
+
+        # 1. Incomplete expired English session shows English in /history and links to /sessions/{id}
+        exp_setup = client.post(
+            "/setup",
+            content=urlencode(
+                {
+                    "role": "backend_developer",
+                    "level": "intern_fresher",
+                    "language": "en",
+                    "evaluation_timing": "after_session",
+                }
+            ),
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            follow_redirects=False,
+        )
+        assert exp_setup.status_code == 303
+        exp_sid = exp_setup.headers["location"].removeprefix("/sessions/")
+        exp_sess = client.get(f"/api/sessions/{exp_sid}").json()
+        q_exp = exp_sess["current_question"]
+        client.post(
+            f"/api/sessions/{exp_sid}/answers",
+            json={
+                "question_id": q_exp["id"],
+                "question_version": q_exp["version"],
+                "client_submission_id": "exp-en-0",
+                "text": "Initial answer before expiry.",
+            },
+        )
+        wait_for_evaluation_queue(app)
+        stored_exp = app.state.container.session_repo.get_session(SessionId(exp_sid))
+        assert stored_exp is not None
+        app.state.container.session_repo.update_session(
+            replace(stored_exp, state=SessionState.EXPIRED)
+        )
+
+        history_html = client.get("/history").text
+        assert "English" in history_html
+        assert f'href="/sessions/{exp_sid}">Xem trạng thái</a>' in history_html
+        dash_exp = client.get("/api/dashboard").json()
+        assert dash_exp["recent_sessions"][0]["action_url"] == f"/sessions/{exp_sid}"
+        assert dash_exp["recent_sessions"][0]["action_label"] == "Xem trạng thái"
+        assert dash_exp["kpis"]["evaluated_answers_count"] == 0
+
+        # 2. Complete TWO full English sessions so CompetencyProfile reaches EvidenceConfidence.REPEATED!
+        for round_idx in range(2):
+            en_sess = client.post(
+                "/api/sessions",
+                json={"language": "en", "evaluation_timing": "per_question"},
+            ).json()
+            sid = en_sess["session_id"]
+            for q_idx in range(4):
+                q = en_sess["current_question"]
+                assert q["language"] == "en"
+                sub = client.post(
+                    f"/api/sessions/{sid}/answers",
+                    json={
+                        "question_id": q["id"],
+                        "question_version": q["version"],
+                        "client_submission_id": f"en-r{round_idx}-q{q_idx}",
+                        "text": (
+                            "We enforce database-level transaction isolation, preserve caller contracts, "
+                            "and verify edge cases with deterministic concurrency tests. 🚀\n\n"
+                            "```python\ndef verify():\n    assert True\n```"
+                        ),
+                    },
+                )
+                assert sub.status_code == 201
+                en_sess = client.post(
+                    f"/api/sessions/{sid}/next", json={"from_question_index": q_idx}
+                ).json()
+            wait_for_evaluation_queue(app)
+
+        summary_page = client.get(f"/sessions/{sid}/summary")
+        assert summary_page.status_code == 200
+        exercises_page = client.get(f"/sessions/{sid}/exercises")
+        assert exercises_page.status_code == 200
+
+        # Start Decision Replay from the completed English technical_case answer
+        summary_json = client.get(f"/api/sessions/{sid}/summary").json()
+        en_case = next(
+            o for o in summary_json["outcomes"] if o["category"] == "technical_case"
+        )
+        replay_start = client.post(
+            f"/sessions/{sid}/answers/{en_case['answer_ref']['id']}/replay/start?revision={en_case['answer_ref']['revision']}",
+            follow_redirects=False,
+        )
+        assert replay_start.status_code == 303
+
+        # Profile page renders verified_user icon for repeated observations
+        profile_html = client.get("/profile").text
+        assert "Quan sát lặp lại ổn định" in profile_html
+        assert "verified_user" in profile_html
+
+        # Prompt builders & HintService fallback propagate English language metadata
+        en_q = app.state.container.content_repo.list_approved_questions(
+            role="backend_developer", level="intern_fresher", language="en"
+        )[0]
+        en_rubric = app.state.container.content_repo.get_rubric(en_q.rubric_ref)
+        assert en_rubric is not None
+        assert '"language": "en"' in InterpretationPromptBuilder().build_user_data_json(
+            question=en_q, rubric=en_rubric, answer_text="Sample answer"
+        )
+        assert '"language": "en"' in HintPromptBuilder().build_user_data_json(
+            question=en_q, rubric=en_rubric, requested_levels=(1,)
+        )
+        empty_hs = HintService(hints_path=tmp_path / "nonexistent_hints.json")
+        fb_hint = empty_hs.generate_ai_hint(
+            str(en_q.id), level=1, question=en_q, rubric=en_rubric
+        )
+        assert fb_hint.source == "fallback"
+        assert "Hint Level 1" in fb_hint.title
+        del owner_token

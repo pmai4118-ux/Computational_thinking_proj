@@ -109,6 +109,9 @@
     const result = await response.json().catch(() => ({}));
     if (response.status === 401 && result && typeof result.login_url === 'string') {
       location.assign(result.login_url);
+      const authErr = new Error(result.detail || 'Đăng nhập để tiếp tục.');
+      authErr.redirecting = true;
+      throw authErr;
     }
     if (!response.ok) throw new Error(result && typeof result.detail === 'string' ? result.detail : 'Chưa thực hiện được thao tác. Hãy thử lại.');
     return result;
@@ -125,6 +128,7 @@
       const data = await json(`/api/questions/${encodeURIComponent(id)}/practice`, { method: 'POST' });
       location.assign(data.redirect_url);
     } catch (error) {
+      if (error && error.redirecting) return;
       const message = `${error.message || 'Chưa mở được bài luyện.'} Bạn có thể thử lại.`;
       if (modal.open) {
         let box = content.querySelector('.qb-action-error');
@@ -294,7 +298,7 @@
     } else {
       const notice = element('p', 'qb-modal-note', 'Đăng nhập để xem Rubric, gợi ý và bắt đầu luyện câu hỏi này.');
       const login = element('a', 'btn btn--primary', 'Đăng nhập để tiếp tục');
-      login.href = '/auth/login?next=%2Fsetup';
+      login.href = '/auth/login?next=%2Fquestion-bank';
       notice.append(document.createTextNode(' '), login);
       tabs.main.append(notice);
     }
@@ -321,7 +325,7 @@
       selectedQuestion = q.id;
       practiceButton.disabled = false;
     } catch (error) {
-      if (error.name === 'AbortError' || version !== requestVersion || !modal.open) return;
+      if (error.name === 'AbortError' || error.redirecting || version !== requestVersion || !modal.open) return;
       const box = element('div', 'qb-detail-error');
       const message = element('p', '', 'Chưa tải được câu hỏi. Hãy thử lại; các bộ lọc vẫn được giữ.'); message.setAttribute('role', 'alert');
       const retry = element('button', 'btn btn--secondary', 'Thử tải lại'); retry.type = 'button'; retry.addEventListener('click', () => loadQuestion(id));

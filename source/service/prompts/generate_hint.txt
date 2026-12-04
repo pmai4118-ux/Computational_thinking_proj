@@ -11,5 +11,5 @@ Quy tắc 3 cấp độ gợi ý:
 
 Yêu cầu đầu ra:
 - Trả về đúng JSON hợp lệ theo schema được yêu cầu.
-- Viết bằng tiếng Việt rõ ràng, chính xác thuật ngữ kỹ thuật chuẩn.
+- Viết bằng tiếng Anh rõ ràng nếu `question.language == "en"`, ngược lại viết bằng tiếng Việt rõ ràng, chính xác thuật ngữ kỹ thuật chuẩn.
 

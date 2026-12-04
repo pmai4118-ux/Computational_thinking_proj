@@ -63,6 +63,10 @@ class SessionNotFoundError(InterviewServiceError):
     """Raised when a session ID does not exist."""
 
 
+class QuestionNotFoundError(InterviewServiceError):
+    """Raised when a requested standalone practice question is not available."""
+
+
 class SessionForbiddenError(InterviewServiceError):
     """Raised when the caller's anonymous owner hash does not match the session owner."""
 
@@ -369,6 +373,57 @@ class InterviewService:
         )
         stored = self._session_repo.create_session(session)
         return self._build_snapshot(stored)
+
+    def open_practice_session(
+        self,
+        *,
+        question_id: str,
+        owner_token_hash: str,
+        role: str = "backend_developer",
+        level: str = "intern_fresher",
+        evaluation_timing: EvaluationTiming = EvaluationTiming.AFTER_SESSION,
+    ) -> Session:
+        """Create a 1-question practice session for a verified, approved question."""
+        candidates = (
+            *self._content_repo.list_approved_questions(
+                role=role, level=level, language="vi"
+            ),
+            *self._content_repo.list_approved_questions(
+                role=role, level=level, language="en"
+            ),
+        )
+        target: Question | None = None
+        for question in candidates:
+            if str(question.id) != question_id:
+                continue
+            source = self._content_repo.get_source(question.source_id)
+            if source is None or source.license_status is not LicenseStatus.VERIFIED:
+                continue
+            rubric = self._content_repo.get_rubric(question.rubric_ref)
+            if rubric is None or rubric.review.status is not ReviewStatus.APPROVED:
+                continue
+            if target is None or question.version > target.version:
+                target = question
+
+        if target is None:
+            raise QuestionNotFoundError(f"Question '{question_id}' not found.")
+
+        now = datetime.now(UTC)
+        session = Session(
+            id=SessionId(f"session.practice.{uuid4().hex[:8]}"),
+            owner_token_hash=owner_token_hash,
+            role=target.role,
+            level=target.level,
+            language=target.language,
+            state=SessionState.IN_PROGRESS,
+            question_refs=(VersionedRef(target.id, target.version),),
+            current_index=0,
+            answer_refs=(),
+            created_at=now,
+            updated_at=now,
+            evaluation_timing=evaluation_timing,
+        )
+        return self._session_repo.create_session(session)
 
     def _require_owned_session(
         self,
@@ -699,6 +754,7 @@ __all__ = [
     "InterviewService",
     "InterviewServiceError",
     "InvalidSessionStateError",
+    "QuestionNotFoundError",
     "SessionBlueprint",
     "SessionExpiredError",
     "SessionForbiddenError",

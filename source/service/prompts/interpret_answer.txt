@@ -18,4 +18,4 @@ EVIDENCE EXTRACTION RULES
 1. When citing text from `student_answer.text`, copy the exact verbatim substring into `quote` (and optionally `additional_quotes` for distinct supporting spans, max 2 extra) with exact zero-based, end-exclusive Unicode character offsets (`start_offset`, `end_offset`) such that `student_answer.text[start_offset:end_offset] == quote`, keeping `observation = null`.
 2. Never paraphrase, trim internal characters, normalize punctuation, or invent a quote.
 3. When noting an omission or missing external attachment where no verbatim span applies (only allowed for `unmet` or `insufficient_evidence`), set `quote = null`, `start_offset = null`, `end_offset = null`, `additional_quotes = null`, and write a factual summary in `observation`.
-4. Write `explanation` (and `unresolved_reason` when `status = "insufficient_evidence"`) in clear, concise Vietnamese.
+4. Write `explanation` (and `unresolved_reason` when `status = "insufficient_evidence"`) in clear, concise English when `question.language == "en"`, or clear, concise Vietnamese otherwise.

@@ -6,7 +6,6 @@ from __future__ import annotations
 
 from typing import Any
 from urllib.parse import urlsplit
-from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, Field
@@ -17,10 +16,11 @@ from source.Control.interview_controller import (
     ensure_owner_cookie_token,
     hash_owner_token,
 )
-from source.Model.ids import QuestionId, SessionId, SourceId, VersionedRef
-from source.Model.interview import EvaluationTiming, Session, SessionState
+from source.Model.ids import SourceId
+from source.Model.interview import EvaluationTiming, Session
 from source.Model.repositories.interfaces import ContentRepository, SessionRepository
 from source.service.hint_service import HintService
+from source.service.interview_service import InterviewService, QuestionNotFoundError
 
 
 class QuestionFilterDTO(BaseModel):
@@ -41,12 +41,18 @@ class QuestionController:
     def __init__(
         self,
         content_repo: ContentRepository,
-        session_repo: SessionRepository,
-        hint_service: HintService,
+        session_repo: SessionRepository | None = None,
+        hint_service: HintService | None = None,
+        *,
+        interview_service: InterviewService | None = None,
     ) -> None:
         self._content_repo = content_repo
-        self._session_repo = session_repo
-        self._hint_service = hint_service
+        self._hint_service = hint_service or HintService()
+        self._interview_service = interview_service or (
+            InterviewService(content_repo=content_repo, session_repo=session_repo)
+            if session_repo is not None
+            else None
+        )
 
     def _source_metadata(self, source_id: SourceId) -> dict[str, Any] | None:
         source = self._content_repo.get_source(source_id)
@@ -293,35 +299,22 @@ class QuestionController:
         owner_token: str,
         evaluation_timing: EvaluationTiming = EvaluationTiming.AFTER_SESSION,
     ) -> Session:
-        all_questions = self._load_questions_for_languages(
-            role="backend_developer", level="intern_fresher", language="all"
-        )
-        target = next((q for q in all_questions if str(q.id) == question_id), None)
-        if target is None:
+        if self._interview_service is None:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Practice session service is not configured.",
+            )
+        try:
+            return self._interview_service.open_practice_session(
+                question_id=question_id,
+                owner_token_hash=hash_owner_token(owner_token),
+                evaluation_timing=evaluation_timing,
+            )
+        except QuestionNotFoundError as error:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Question '{question_id}' not found.",
-            )
-
-        from datetime import UTC, datetime
-
-        now = datetime.now(UTC)
-        session_id = SessionId(f"session.practice.{uuid4().hex[:8]}")
-        session = Session(
-            id=session_id,
-            owner_token_hash=hash_owner_token(owner_token),
-            role=target.role,
-            level=target.level,
-            language=target.language,
-            state=SessionState.IN_PROGRESS,
-            question_refs=(VersionedRef(target.id, target.version),),
-            current_index=0,
-            answer_refs=(),
-            created_at=now,
-            updated_at=now,
-            evaluation_timing=evaluation_timing,
-        )
-        return self._session_repo.create_session(session)
+                detail=str(error),
+            ) from error
 
 
 def build_question_router(controller: QuestionController) -> APIRouter:

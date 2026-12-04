@@ -116,7 +116,7 @@
                   </span>
                   <span class="profile-signal">
                     <span class="material-symbols-outlined" aria-hidden="true">
-                      {%- if entry.evidence_confidence.value == "consistent" -%}verified_user
+                      {%- if entry.evidence_confidence.value in ["repeated", "consistent"] -%}verified_user
                       {%- elif entry.evidence_confidence.value == "mixed" -%}rule
                       {%- else -%}hourglass_top{%- endif -%}
                     </span>

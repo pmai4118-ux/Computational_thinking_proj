@@ -268,7 +268,7 @@
           "question_id": "prog.c02.closure_late_binding.v1",
           "level": 3,
           "title": "Biên hợp đồng chữ ký hàm và ca kiểm thử tính độc lập",
-          "content": "Khi áp dụng kỹ thuật default argument, hãy lưu ý hành vi khi ai đó vô tình truyền tham số vào hàm và đảm bảo hợp đồng gọi không đối số bắt buộc luôn được bảo toàn. Đối với phần kiểm thử, cần bổ sung ca kiểm thử tính độc lập: xác minh việc biến ngoài bị thay đổi, gán đè hoặc xóa (del) sau khi tạo danh sách hoàn toàn không làm sai lệch kết quả trả về của các hàm.",
+          "content": "Khi áp dụng kỹ thuật default argument, hãy lưu ý hành vi khi ai đó vô tình truyền tham số vào hàm và đảm bảo hợp đồng gọi không đối số bắt buộc `validators[i]()` luôn được bảo toàn. Đối với phần kiểm thử, cần kiểm chứng toàn bộ 5 hàm trả về đúng dãy `[0, 1, 4, 9, 16]` và các chỉ số đại diện (`validators[1]() == 1`, `validators[3]() == 9`) trả về kết quả độc lập, ổn định khi gọi lại.",
           "kind": "syntax_edge_case",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-low"
