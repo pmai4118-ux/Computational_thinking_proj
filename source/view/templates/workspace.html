@@ -193,15 +193,6 @@
         <h2 id="question-heading" class="v2-question-kicker">{{ ('Question ' ~ current_num ~ ' prompt') if active_lang == 'en' else ('Đề bài câu ' ~ current_num) }}</h2>
         <p class="workspace-question__prompt" data-markdown>{{ session.current_question.prompt }}</p>
 
-        {% if session.current_question.constraints %}
-          <div class="workspace-constraints-box v2-constraints-callout">
-            <h3 data-i18n-phrase="{{ 'Ràng buộc cần lưu ý' }}">{{ 'Ràng buộc cần lưu ý' | tr }}</h3>
-            <ul class="constraint-list">
-              {% for item in session.current_question.constraints %}<li data-md-inline>{{ item }}</li>{% endfor %}
-            </ul>
-          </div>
-        {% endif %}
-
         {% if session.current_question.code %}
           <div class="workspace-code-frame">
             <div class="workspace-code-frame__bar">
@@ -209,6 +200,15 @@
               <span class="workspace-code-lang">{{ session.current_question.code_language or "Code" }} · <span data-i18n-phrase="{{ 'Cuộn ngang riêng' }}">{{ 'Cuộn ngang riêng' | tr }}</span></span>
             </div>
             <pre class="code-block" tabindex="0"><code>{{ session.current_question.code }}</code></pre>
+          </div>
+        {% endif %}
+
+        {% if session.current_question.constraints %}
+          <div class="workspace-constraints-box v2-constraints-callout">
+            <h3 data-i18n-phrase="{{ 'Ràng buộc cần lưu ý' }}">{{ 'Ràng buộc cần lưu ý' | tr }}</h3>
+            <ul class="constraint-list">
+              {% for item in session.current_question.constraints %}<li data-md-inline>{{ item }}</li>{% endfor %}
+            </ul>
           </div>
         {% endif %}
 

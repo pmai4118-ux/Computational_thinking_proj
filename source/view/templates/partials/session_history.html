@@ -1,6 +1,6 @@
 {% set history_is_full = history_is_full | default(false) %}
 {% if not history_is_full %}
-  <link rel="stylesheet" href="/static/css/session_history.css?v=20261204-v3">
+  <link rel="stylesheet" href="/static/css/session_history.css?v={{ asset_v | default('20261204-v3') }}">
 {% endif %}
 <section class="card session-history v2-history-card{% if history_is_full %} v2-history-card--full{% endif %}" aria-labelledby="history-heading" data-session-history data-history-scope="{{ 'all' if history_is_full else 'recent' }}">
   <div class="v2-history-card__inner">
@@ -76,16 +76,16 @@
             <div class="v2-history-col v2-history-col--title">
               <strong class="session-item__title">
                 {% if display %}
-                  {{ display.title }}
+                  {{ display.short_title if (history_is_full and display.short_title) else display.title }}
                 {% elif item.progress.total_questions == 1 %}
                   {{ 'Single-question practice (1 question)' if current_lang() == 'en' else 'Lượt luyện bổ trợ (1 câu)' }}
                 {% else %}
                   {{ 'Mock interview (' ~ item.progress.total_questions ~ ' questions)' if current_lang() == 'en' else 'Phiên luyện phỏng vấn (' ~ item.progress.total_questions ~ ' câu)' }}
                 {% endif %}
               </strong>
-              <span class="session-item__meta">
-                {{ 'ID:' if current_lang() == 'en' else 'Mã:' }} <code>{{ item.session_id }}</code>
-              </span>
+              {% if display and display.subtitle %}
+                <span class="session-item__meta">{{ display.subtitle }}</span>
+              {% endif %}
             </div>
 
             <div class="v2-history-col v2-history-col--mode">

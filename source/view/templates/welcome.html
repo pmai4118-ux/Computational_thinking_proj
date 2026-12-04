@@ -4,7 +4,7 @@
 {% set active_lang = lang | default(current_lang()) %}
 {% block title %}{{ 'Trang chủ — interviewUS' | tr }}{% endblock %}
 {% block body_class %}home-page{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/homepage.css?v=20261204-v3">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/homepage.css?v={{ asset_v | default('20261204-v3') }}">{% endblock %}
 
 {% block public_header %}
 <header class="v2-public-header">

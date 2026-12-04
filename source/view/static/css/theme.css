@@ -87,6 +87,16 @@
   --color-subtle: var(--bg-sunken);
   --color-subtle-hover: #242733;
 
+  --theme-surface-rgb: 26 28 35;
+  --theme-tint-rgb: 20 21 25;
+  --theme-border-rgb: 43 46 56;
+  --theme-border: var(--border-default);
+  --theme-accent: var(--primary-default);
+  --theme-red-text: var(--status-unmet-text);
+  --theme-red-bg: var(--status-unmet-bg);
+  --color-badge-bg: var(--bg-sunken);
+  --color-badge-text: var(--text-secondary);
+
   --color-border: var(--border-default);
   --color-border-strong: var(--border-strong);
   --color-text: var(--text-primary);

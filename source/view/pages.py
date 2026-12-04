@@ -102,9 +102,12 @@ def _format_session_display(
     level_label = LEVEL_LABELS.get(raw_level, "Intern / Fresher")
     if is_en:
         kind_label = "Targeted practice" if is_practice else "Mock interview session"
+        subtitle = "Single question · Question Bank" if is_practice else f"{track_label} · {level_label}"
     else:
         kind_label = "Lượt luyện bổ trợ" if is_practice else "Phiên luyện phỏng vấn"
+        subtitle = "Câu hỏi đơn · Kho câu hỏi" if is_practice else f"{track_label} · {level_label}"
     ordinal = f" #{index}" if index is not None else ""
+    short_title = f"{kind_label}{ordinal}"
     role_meta = "" if is_practice else f" · {track_label} ({level_label})"
     created_label = ""
     if created_at is not None:
@@ -120,6 +123,8 @@ def _format_session_display(
         title = f"{kind_label}{ordinal}{role_meta} ({session_dto.progress.total_questions} {unit})"
     return {
         "title": title,
+        "short_title": short_title,
+        "subtitle": subtitle,
         "kind_label": kind_label,
         "track_label": track_label,
         "level_label": level_label,

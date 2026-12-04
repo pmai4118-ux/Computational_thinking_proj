@@ -285,7 +285,7 @@ body.home-page .v2-home-specimen-quote p {
 
 body.home-page .v2-home-marker {
   background: var(--marker-active, #FFD43B);
-  color: #17181F;
+  color: var(--text-primary, #17181F);
   border-bottom: 2px solid var(--marker-underline, #B98900);
   padding: 1px 4px;
   border-radius: 3px;
