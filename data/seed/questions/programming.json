@@ -3098,5 +3098,291 @@
       },
       "notes": "Bilingual (EN) Big Tech interview normalization for FastAPI / Uber; provenance source.fastapi.readme."
     }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.c02.mutable_default_arg.en.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "foundational",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.cpython.faq.mutable_defaults",
+    "prompt": "What do the two Python print statements below output after calling `append_audit_event` twice without passing `events`? Explain the language rule, fix the function so omitted `events` creates a fresh list while an explicitly supplied list (including `[]`) is updated in place, and describe concrete tests.",
+    "code": "def append_audit_event(action: str, events: list[str] = []) -> list[str]:\n    events.append(action)\n    return events\n\nfirst_batch = append_audit_event(\"login\")\nsecond_batch = append_audit_event(\"export_report\")\nprint(first_batch)\nprint(second_batch)",
+    "code_language": "python",
+    "constraints": [
+      "Run on Python 3.11; both print statements execute after both function calls finish.",
+      "The fix must preserve the identity of any explicitly supplied list, including an empty list []."
+    ],
+    "coding_config": {
+      "mode": "required",
+      "language": "python",
+      "starter_code": "def append_audit_event(action: str, events: list[str] | None = None) -> list[str]:\n    # Write your fix and assert tests here\n    pass\n",
+      "placeholder": "Write your fixed Python append_audit_event implementation and assert tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "English edition adapted from 'Why are default values shared between objects?' in the official CPython documentation (Doc/faq/programming.rst @ 94276402cf3b3a5e1fa96cedb33a4dc498a77ed2), framed around backend audit event logging with an explicit identity-preservation constraint when passing an empty list.",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.c02.mutable_default_arg.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "c02.q1.semantics.en",
+          "criterion_type": "behavior_explanation",
+          "label": "Predict output and explain when defaults are initialized",
+          "expected_evidence": [
+            "Both print statements output ['login', 'export_report'].",
+            "The default is initialized once at function definition (def), so the same list is shared across calls."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Predicts independent lists or misidentifies default initialization time."
+            },
+            {
+              "score": 1,
+              "description": "Correct output or shared-list recognition, but omits definition time or that printing happens after both calls."
+            },
+            {
+              "score": 2,
+              "description": "Both outputs are ['login', 'export_report']; explains that one list created at definition time is mutated across calls."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent explanations of one list attached to the function object when loaded/defined."
+        },
+        {
+          "id": "c02.q1.contract_fix.en",
+          "criterion_type": "contract_preservation",
+          "label": "Fix the function while honoring explicit arguments",
+          "expected_evidence": [
+            "Use a sentinel such as None and allocate a new list inside the function when the argument is omitted.",
+            "Use `if events is None:` to preserve an explicitly supplied empty list `[]`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Still uses a list default or otherwise breaks function behavior."
+            },
+            {
+              "score": 1,
+              "description": "Uses `events = events or []`, losing the reference to an explicitly supplied `[]`."
+            },
+            {
+              "score": 2,
+              "description": "Uses `events: list[str] | None = None`, or another sentinel object, and an `is None` check to preserve identity including explicit `[]`."
+            }
+          ],
+          "equivalent_answers": "Accept `None` or an `object()` sentinel checked with `is`."
+        },
+        {
+          "id": "c02.q1.tests.en",
+          "criterion_type": "test_design",
+          "label": "Design tests for both contract branches",
+          "expected_evidence": [
+            "Two consecutive calls omitting `events` return independent lists.",
+            "With `custom = []`, the function updates that list and returns an object that `is custom`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "No tests or incorrect expected results."
+            },
+            {
+              "score": 1,
+              "description": "Only tests omission and misses an explicit empty list, or vice versa."
+            },
+            {
+              "score": 2,
+              "description": "Specifies both tests with concrete inputs and expected values/identities."
+            }
+          ],
+          "equivalent_answers": "Accept pytest/unittest `assert` code or explicit inputs and expected outcomes."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign unmet (score = 0) if a mandatory requirement is omitted; assign insufficient_evidence (score = null) if the answer cites external files not present in the task.",
+        "provider_failure": "processing_error, do not assign a score",
+        "equivalent_answers": "Accept any solution preserving the Python contract."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-04T15:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) edition of prog.c02.mutable_default_arg.v1; source CPython Programming FAQ (PSF-2.0) @ 94276402cf3b3a5e1fa96cedb33a4dc498a77ed2."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.c02.closure_late_binding.en.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.cpython.faq.late_binding_closures",
+    "prompt": "The code below creates square-computing functions in a loop. What do `validators[1]()` and `validators[3]()` return? Explain Python closure lookup, fix it so each `validators[i]()` returns `i ** 2`, and provide verification tests.",
+    "code": "def build_validators():\n    validators = []\n    for step in range(5):\n        validators.append(lambda: step ** 2)\n    return validators\n\nvalidators = build_validators()\n\nprint(validators[1]())\nprint(validators[3]())",
+    "code_language": "python",
+    "constraints": [
+      "Run on Python 3.11.",
+      "The fix must still create five functions callable as `validators[i]()` with no required arguments."
+    ],
+    "coding_config": {
+      "mode": "required",
+      "language": "python",
+      "starter_code": "def build_validators():\n    validators = []\n    for step in range(5):\n        # Capture step value for each iteration\n        pass\n    return validators\n",
+      "placeholder": "Write your fixed build_validators implementation and verification asserts..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_documentation",
+      "summary": "English edition adapted from 'Why do lambdas defined in a loop with different values all return the same result?' in the official CPython documentation (Doc/faq/programming.rst @ 94276402cf3b3a5e1fa96cedb33a4dc498a77ed2), adding the constraint to preserve zero-argument calls `validators[i]()`.",
+      "translator_id": "nkphuc"
+    },
+    "rubric": {
+      "id": "rubric.c02.closure_late_binding.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "c02.q2.late_binding.en",
+          "criterion_type": "behavior_explanation",
+          "label": "Predict output and explain late binding of free variables",
+          "expected_evidence": [
+            "Both `validators[1]()` and `validators[3]()` output `16`.",
+            "The outer `step` variable is looked up only when the lambda is called, after the loop ends at `step = 4`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Answers 1 and 9 or misexplains scope lookup."
+            },
+            {
+              "score": 1,
+              "description": "Correctly answers 16 for both, but does not distinguish lambda definition time from call time."
+            },
+            {
+              "score": 2,
+              "description": "Both calls return 16 because the outer `step` is read when the lambda executes after the loop ends at 4."
+            }
+          ],
+          "equivalent_answers": "'Late binding' or 'lexical closure' terminology is optional if the shared outer `step` and final value `4` are explained correctly."
+        },
+        {
+          "id": "c02.q2.fix.en",
+          "criterion_type": "contract_preservation",
+          "label": "Capture each iteration's value while retaining zero-argument calls",
+          "expected_evidence": [
+            "Capture current `step` per iteration, for example `lambda s=step: s ** 2`, `functools.partial`, or a factory creating a separate scope.",
+            "`validators[i]()` remains callable without required arguments."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "The fix still returns 16 for every function or does not run."
+            },
+            {
+              "score": 1,
+              "description": "Uses `lambda s: s ** 2`, requiring `validators[1](1)` and violating the calling constraint."
+            },
+            {
+              "score": 2,
+              "description": "Captures each iteration's value and preserves zero-argument `validators[i]()` calls."
+            }
+          ],
+          "equivalent_answers": "Accept `lambda s=step: s ** 2`, a wrapper `def make_fn(s): return lambda: s ** 2`, or `functools.partial`."
+        },
+        {
+          "id": "c02.q2.tests.en",
+          "criterion_type": "test_design",
+          "label": "Test the full function list and verify independent results",
+          "expected_evidence": [
+            "Check that all 5 functions in the list return [fn() for fn in validators] == [0, 1, 4, 9, 16] (or verify indices 0 through 4) using zero-argument calls \u000balidators[i]().",
+            "Confirm representative indices (for example \u000balidators[1]() == 1, \u000balidators[3]() == 9) return distinct results rather than all returning 16, and stay consistent across repeated calls (or check len(validators) == 5)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "No tests provided or expected results do not match the fixed implementation."
+            },
+            {
+              "score": 1,
+              "description": "Only checks a single isolated index (for example calling only \u000balidators[1]()) without verifying all 5 functions or distinct representative indices."
+            },
+            {
+              "score": 2,
+              "description": "Verifies all 5 functions ([0, 1, 4, 9, 16]) using zero-argument calls \u000balidators[i]() and confirms representative indices (\u000balidators[1]() == 1, \u000balidators[3]() == 9) return independent, consistent results."
+            }
+          ],
+          "equivalent_answers": "Accept \u0007ssert, pytest/unittest, or explicit input-output checks across all 5 elements; reassigning local step outside \build_validators() is not required because the API does not expose that local variable."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign unmet (score = 0) if a mandatory requirement is omitted; assign insufficient_evidence (score = null) if the answer cites external files not present in the task.",
+        "provider_failure": "processing_error, do not assign a score",
+        "equivalent_answers": "Accept default-argument capture, factory functions or functools.partial."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nkphuc",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-04T15:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) edition of prog.c02.closure_late_binding.v1; source CPython Programming FAQ (PSF-2.0) @ 94276402cf3b3a5e1fa96cedb33a4dc498a77ed2."
+    }
   }
 ]

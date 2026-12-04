@@ -149,13 +149,30 @@ _CASE_TITLES_VI: dict[str, str] = {
     "case.bt.async_job_queue_retry": "Hàng đợi tác vụ nền, giới hạn Retry và Dead-Letter Queue",
 }
 
+_CASE_TITLES_EN: dict[str, str] = {
+    "case.c03.inventory_race": "Inventory race condition with 1 item remaining",
+    "case.c03.transfer_deadlock": "Preventing deadlocks in two-way wallet transfers",
+    "case.bt.idempotent_payment_webhook": "Idempotent handling for duplicate payment webhooks",
+    "case.bt.cache_aside_invalidation": "Redis Cache-Aside invalidation and stampede protection",
+    "case.bt.rate_limiter_api_gateway": "Distributed API Gateway rate limiting",
+    "case.bt.url_shortener_collision": "Preventing short-code collisions in a URL shortener",
+    "case.bt.n_plus_one_orm_query": "Eliminating ORM N+1 queries on paginated list APIs",
+    "case.bt.optimistic_vs_pessimistic_lock": "Event seat booking: Optimistic vs Pessimistic locking",
+    "case.bt.outbox_pattern_consistency": "Transactional Outbox between database and message broker",
+    "case.bt.db_connection_pool_exhaustion": "Preventing DB connection pool exhaustion on slow APIs",
+    "case.bt.cursor_vs_offset_pagination": "Cursor (keyset) pagination under concurrent inserts",
+    "case.bt.async_job_queue_retry": "Background job queues, bounded retries, and Dead-Letter Queue",
+}
+
 
 def _short_question_title(question: Question) -> str:
     qid = str(question.id)
-    for prefix, label in _CASE_TITLES_VI.items():
+    is_en = question.language == "en"
+    title_map = _CASE_TITLES_EN if is_en else _CASE_TITLES_VI
+    for prefix, label in title_map.items():
         if qid.startswith(prefix):
             return label
-    prompt = question.prompt.strip().replace("\u2192", " sang ")
+    prompt = question.prompt.strip().replace("\u2192", " to " if is_en else " sang ")
     return prompt if len(prompt) <= 84 else f"{prompt[:81]}..."
 
 
@@ -489,12 +506,23 @@ class DecisionReplayService:
         linked_evaluation_id: str | None = None,
     ) -> ReplayRun:
         now = datetime.now(UTC)
+        is_en = question.language == "en"
+        arrow_rep = " to " if is_en else " sang "
         assumptions = (
-            question.replay_grounding.environment_assumptions
+            tuple(a.replace("\u2192", arrow_rep) for a in question.replay_grounding.environment_assumptions)
             if question.replay_grounding is not None
             else ()
         )
-        root_label = "Xuất phát từ bài làm" if linked_answer_ref is not None else "Điểm xuất phát"
+        if is_en:
+            root_label = "From your answer" if linked_answer_ref is not None else "Starting point"
+            pending_situation = (
+                "Analyzing the scenario and building initial decision branches…"
+            )
+        else:
+            root_label = "Xuất phát từ bài làm" if linked_answer_ref is not None else "Điểm xuất phát"
+            pending_situation = (
+                "Đang phân tích tình huống và khởi tạo các nhánh quyết định ban đầu…"
+            )
         placeholder_root = ReplayTreeNode(
             id="root",
             parent_id=None,
@@ -503,7 +531,7 @@ class DecisionReplayService:
             origin="answer_start",
             answer_alignment="unspecified",
             title=root_label,
-            situation="Đang phân tích tình huống và khởi tạo các nhánh quyết định ban đầu…",
+            situation=pending_situation,
             consequence_summary="",
             system_impact="",
             tradeoff_note="",
@@ -532,7 +560,7 @@ class DecisionReplayService:
             visited_node_ids=("root",),
             nodes=(placeholder_root,),
             title=f"Decision Replay: {_short_question_title(question)}",
-            summary=question.prompt.replace("\u2192", " sang "),
+            summary=question.prompt.replace("\u2192", arrow_rep),
             linked_session_id=linked_session_id,
             linked_answer_ref=linked_answer_ref,
             linked_evaluation_id=linked_evaluation_id,
@@ -649,36 +677,53 @@ class DecisionReplayService:
             with self._gen_lock:
                 self._scheduled_runs.discard(run_id)
 
-    def list_catalog_cases(self) -> tuple[ReplayCaseCatalogItem, ...]:
-        """List all approved technical_case questions from ContentRepository."""
+    def list_catalog_cases(
+        self, *, language: str | None = None
+    ) -> tuple[ReplayCaseCatalogItem, ...]:
+        """List approved technical_case questions (all 24 when language is None, or 12 for vi/en)."""
         if self._content_repo is None:
             return ()
-        questions = (
-            *self._content_repo.list_approved_questions(
+        if language is None:
+            questions = (
+                *self._content_repo.list_approved_questions(
+                    role="backend_developer",
+                    level="intern_fresher",
+                    language="vi",
+                ),
+                *self._content_repo.list_approved_questions(
+                    role="backend_developer",
+                    level="intern_fresher",
+                    language="en",
+                ),
+            )
+        else:
+            lang = "en" if language == "en" else "vi"
+            questions = self._content_repo.list_approved_questions(
                 role="backend_developer",
                 level="intern_fresher",
-                language="vi",
-            ),
-            *self._content_repo.list_approved_questions(
-                role="backend_developer",
-                level="intern_fresher",
-                language="en",
-            ),
-        )
+                language=lang,
+            )
+            if not questions and lang != "vi":
+                questions = self._content_repo.list_approved_questions(
+                    role="backend_developer",
+                    level="intern_fresher",
+                    language="vi",
+                )
         items: list[ReplayCaseCatalogItem] = []
         for q in questions:
             if q.category != "technical_case":
                 continue
             grounding = q.replay_grounding
+            rep = " to " if q.language == "en" else " sang "
             items.append(
                 ReplayCaseCatalogItem(
                     question_id=q.id,
                     question_version=q.version,
                     title=_short_question_title(q),
-                    summary=q.prompt.replace("\u2192", " sang "),
+                    summary=q.prompt.replace("\u2192", rep),
                     related_skill_ids=q.skill_ids,
-                    assumptions=tuple(a.replace("\u2192", " sang ") for a in grounding.environment_assumptions) if grounding else (),
-                    core_invariants=tuple(i.replace("\u2192", " sang ") for i in grounding.core_invariants) if grounding else (),
+                    assumptions=tuple(a.replace("\u2192", rep) for a in grounding.environment_assumptions) if grounding else (),
+                    core_invariants=tuple(i.replace("\u2192", rep) for i in grounding.core_invariants) if grounding else (),
                     source_id=q.source_id,
                 )
             )
@@ -691,31 +736,35 @@ class DecisionReplayService:
             found = self._content_repo.get_question(VersionedRef(QuestionId(question_id), version))
             if found is not None and found.category == "technical_case":
                 return found
-        approved = (
-            *self._content_repo.list_approved_questions(
+        for lang in ("vi", "en"):
+            approved = self._content_repo.list_approved_questions(
                 role="backend_developer",
                 level="intern_fresher",
-                language="vi",
-            ),
-            *self._content_repo.list_approved_questions(
-                role="backend_developer",
-                level="intern_fresher",
-                language="en",
-            ),
-        )
-        for q in approved:
-            if str(q.id) == question_id and q.category == "technical_case":
-                return q
+                language=lang,
+            )
+            for q in approved:
+                if str(q.id) == question_id and q.category == "technical_case":
+                    return q
         raise ScenarioNotFoundError(
             f"Không tìm thấy câu hỏi Tình huống kỹ thuật '{question_id}' hỗ trợ Decision Replay."
         )
 
     def list_eligible_answers_for_owner(
-        self, *, owner_token_hash: str
+        self, *, owner_token_hash: str, language: str = "vi"
     ) -> tuple[EligibleAnswerReplay, ...]:
         """Collect all submitted technical_case answers across 4..7Q sessions for /replays hub."""
         if not owner_token_hash or self._session_repo is None or self._content_repo is None:
             return ()
+        lang = "en" if language == "en" else "vi"
+        localized_titles_by_source: dict[str, str] = {}
+        if lang == "en":
+            for localized_q in self._content_repo.list_approved_questions(
+                role="backend_developer",
+                level="intern_fresher",
+                language="en",
+            ):
+                if localized_q.category == "technical_case":
+                    localized_titles_by_source[str(localized_q.source_id)] = _short_question_title(localized_q)
         sessions = self._session_repo.list_sessions_by_owner(owner_token_hash)
         existing_runs = self._replay_repo.list_replay_runs_by_owner(owner_token_hash)
         runs_by_key: dict[tuple[SessionId, AnswerRevisionRef], ReplayRun] = {}
@@ -747,10 +796,16 @@ class DecisionReplayService:
                     eval_status = "pending"
                     completed_eval = None
                     eligible = False
-                    lock_reason = (
-                        f"Phiên đang diễn ra ({answered_count}/{total_q} câu đã nộp). "
-                        "Hãy hoàn tất phiên hoặc chọn Kết thúc sớm để mở Decision Replay."
-                    )
+                    if lang == "en":
+                        lock_reason = (
+                            f"Session in progress ({answered_count}/{total_q} questions submitted). "
+                            "Complete the session or choose End early to unlock Decision Replay."
+                        )
+                    else:
+                        lock_reason = (
+                            f"Phiên đang diễn ra ({answered_count}/{total_q} câu đã nộp). "
+                            "Hãy hoàn tất phiên hoặc chọn Kết thúc sớm để mở Decision Replay."
+                        )
                 elif evaluation is not None and evaluation.status in (
                     EvaluationStatus.PENDING,
                     EvaluationStatus.PROCESSING,
@@ -758,9 +813,14 @@ class DecisionReplayService:
                     eval_status = evaluation.status.value
                     completed_eval = None
                     eligible = False
-                    lock_reason = (
-                        "Hệ thống đang đối chiếu câu trả lời với rubric; vui lòng đợi chấm xong để mở Decision Replay."
-                    )
+                    if lang == "en":
+                        lock_reason = (
+                            "Rubric evaluation is still running; please wait for grading to finish before opening Decision Replay."
+                        )
+                    else:
+                        lock_reason = (
+                            "Hệ thống đang đối chiếu câu trả lời với rubric; vui lòng đợi chấm xong để mở Decision Replay."
+                        )
                 else:
                     eval_status = (
                         evaluation.status.value if evaluation is not None else "unscored"
@@ -774,6 +834,11 @@ class DecisionReplayService:
                     lock_reason = None
 
                 existing_run = runs_by_key.get((session.id, answer.ref))
+                display_title = (
+                    localized_titles_by_source.get(str(question.source_id))
+                    if lang == "en" and question.language != "en"
+                    else None
+                ) or _short_question_title(question)
                 excerpt = _clean_markdown_preview(answer.text, limit=160)
                 entries.append(
                     EligibleAnswerReplay(
@@ -787,7 +852,7 @@ class DecisionReplayService:
                         answer_ref=answer.ref,
                         question_id=question.id,
                         question_version=question.version,
-                        question_title=_short_question_title(question),
+                        question_title=display_title,
                         answer_excerpt=excerpt,
                         evaluation_status=eval_status,
                         total_score=completed_eval.total_score if completed_eval else None,

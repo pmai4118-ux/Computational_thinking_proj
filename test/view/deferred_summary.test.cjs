@@ -27,6 +27,7 @@ class Node {
   addEventListener(name, callback) { this.listeners.set(name, callback); }
   setAttribute() {}
   querySelector() { return null; }
+  querySelectorAll() { return []; }
   focus() {}
   get childElementCount() { return this.children.length; }
 }

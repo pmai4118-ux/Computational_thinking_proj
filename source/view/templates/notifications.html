@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% set nav_active = "notifications" %}
-{% block title %}Thông báo — interviewUS{% endblock %}
+{% block title %}{{ t('notif.page_title') }}{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="/static/css/notifications.css?v=20261204-v2">{% endblock %}
 
 {% block content %}
@@ -9,13 +9,13 @@
     <div class="app-page-header__copy">
       {{ page_meta('notifications') }}
       <div class="action-row">
-        <h1 style="margin: 0;">Thông báo</h1>
-        <span class="badge badge--neutral"><strong>{{ category_counts.total }}</strong>&nbsp;tổng</span>
+        <h1 style="margin: 0;" data-i18n="notif.heading">{{ t('notif.heading') }}</h1>
+        <span class="badge badge--neutral">{{ t('notif.total_one') if category_counts.total == 1 else t('notif.total_many', count=category_counts.total) }}</span>
         {% if unread_count %}
-          <span class="badge badge--partial"><strong>{{ unread_count }}</strong>&nbsp;chưa đọc</span>
+          <span class="badge badge--partial" data-i18n="notif.unread_count" data-i18n-params='{{ {"count": unread_count} | tojson }}'>{{ t('notif.unread_count', count=unread_count) }}</span>
         {% endif %}
       </div>
-      <p class="text-secondary">Kết quả đối chiếu phiên phỏng vấn, cập nhật lộ trình và bảo mật tài khoản của bạn.</p>
+      <p class="text-secondary" data-i18n-phrase="{{ 'Kết quả đối chiếu phiên phỏng vấn, cập nhật lộ trình và bảo mật tài khoản của bạn.' }}">{{ 'Kết quả đối chiếu phiên phỏng vấn, cập nhật lộ trình và bảo mật tài khoản của bạn.' | tr }}</p>
     </div>
 
     {% if unread_count %}
@@ -25,38 +25,42 @@
         <input type="hidden" name="q" value="{{ query }}">
         <button class="btn btn--secondary btn--sm" type="submit">
           {{ icon('check', 15) }}
-          <span>Đánh dấu tất cả đã đọc ({{ unread_count }})</span>
+          <span data-i18n="notif.mark_all">{{ t('notif.mark_all') }}</span>
+          <span>({{ unread_count }})</span>
         </button>
       </form>
     {% endif %}
   </header>
 
-  <section class="card v2-qb-filter-bar" aria-label="Tìm và lọc thông báo">
+  <section class="card v2-qb-filter-bar" aria-label="{{ t('notif.toolbar_aria') }}" data-i18n-aria-label="notif.toolbar_aria">
     <form class="v2-notif-search-row" method="get" action="/notifications">
       <label class="v2-qb-search" for="notification-search" style="flex: 1 1 260px;">
-        <span class="sr-only">Tìm thông báo</span>
+        <span class="sr-only" data-i18n="notif.search_label">{{ t('notif.search_label') }}</span>
         {{ icon('search', 16) }}
-        <input id="notification-search" name="q" type="search" value="{{ query }}" maxlength="100" placeholder="Tìm trong tiêu đề và nội dung thông báo…">
+        <input id="notification-search" name="q" type="search" value="{{ query }}" maxlength="100" placeholder="{{ t('notif.search_placeholder') }}" data-i18n-placeholder="notif.search_placeholder">
+        {% if query %}
+          <a class="notifications-search__clear" href="/notifications{% if selected_category %}?category={{ selected_category }}{% if selected_state == 'unread' %}&amp;state=unread{% endif %}{% elif selected_state == 'unread' %}?state=unread{% endif %}" aria-label="{{ t('notif.search_clear') }}" data-i18n-aria-label="notif.search_clear" title="{{ t('notif.search_clear') }}" data-i18n-title="notif.search_clear">×</a>
+        {% endif %}
       </label>
       <input type="hidden" name="category" value="{{ selected_category }}">
       <input type="hidden" name="state" value="{{ selected_state }}">
-      <button class="btn btn--secondary btn--sm" type="submit">Tìm</button>
+      <button class="btn btn--secondary btn--sm" type="submit" data-i18n="notif.search_submit">{{ t('notif.search_submit') }}</button>
     </form>
 
-    <nav class="v2-qb-type-chips" aria-label="Bộ lọc thông báo">
-      <a class="qb-chip{% if not selected_category and selected_state == 'all' %} is-active{% endif %}" href="/notifications{% if query %}?q={{ query | urlencode }}{% endif %}"{% if not selected_category and selected_state == 'all' %} aria-current="page"{% endif %}>Tất cả <span class="qb-chip__count">{{ category_counts.total }}</span></a>
-      <a class="qb-chip{% if selected_state == 'unread' and not selected_category %} is-active{% endif %}" href="/notifications?state=unread{% if query %}&amp;q={{ query | urlencode }}{% endif %}"{% if selected_state == 'unread' and not selected_category %} aria-current="page"{% endif %}>Chưa đọc <span class="qb-chip__count">{{ category_counts.unread }}</span></a>
+    <nav class="v2-qb-type-chips" aria-label="{{ t('notif.filters_aria') }}" data-i18n-aria-label="notif.filters_aria">
+      <a class="qb-chip{% if not selected_category and selected_state == 'all' %} is-active{% endif %}" href="/notifications{% if query %}?q={{ query | urlencode }}{% endif %}"{% if not selected_category and selected_state == 'all' %} aria-current="page"{% endif %}><span data-i18n="notif.filter_all">{{ t('notif.filter_all') }}</span> <span class="qb-chip__count">{{ category_counts.total }}</span></a>
+      <a class="qb-chip{% if selected_state == 'unread' and not selected_category %} is-active{% endif %}" href="/notifications?state=unread{% if query %}&amp;q={{ query | urlencode }}{% endif %}"{% if selected_state == 'unread' and not selected_category %} aria-current="page"{% endif %}><span data-i18n="notif.filter_unread">{{ t('notif.filter_unread') }}</span> <span class="qb-chip__count">{{ category_counts.unread }}</span></a>
       {% for category_key, category_label in category_labels.items() %}
         <a class="qb-chip{% if selected_category == category_key %} is-active{% endif %}" href="/notifications?category={{ category_key }}{% if selected_state == 'unread' %}&amp;state=unread{% endif %}{% if query %}&amp;q={{ query | urlencode }}{% endif %}"{% if selected_category == category_key %} aria-current="page"{% endif %}>{{ category_label }} <span class="qb-chip__count">{{ category_counts.get(category_key, 0) }}</span></a>
       {% endfor %}
     </nav>
   </section>
 
-  <section class="card v2-notif-list-card" aria-label="Danh sách thông báo" aria-live="polite">
+  <section class="card v2-notif-list-card" aria-label="{{ t('notif.list_aria') }}" data-i18n-aria-label="notif.list_aria" aria-live="polite">
     {% if query or selected_category or selected_state == 'unread' %}
       <div class="v2-notif-filter-summary">
-        <span>Đang hiển thị {{ notifications | length }} thông báo{% if query %} khớp “{{ query }}”{% endif %}</span>
-        <a href="/notifications">Xóa bộ lọc</a>
+        <span><span data-i18n="notif.showing_filtered" data-i18n-params='{{ {"count": notifications | length} | tojson }}'>{{ t('notif.showing_filtered', count=notifications | length) }}</span>{% if query %} <span data-i18n="notif.showing_query" data-i18n-params='{{ {"query": query} | tojson }}'>{{ t('notif.showing_query', query=query) }}</span>{% endif %}</span>
+        <a href="/notifications" data-i18n="notif.clear_filters">{{ t('notif.clear_filters') }}</a>
       </div>
     {% endif %}
 
@@ -74,52 +78,52 @@
               <div class="v2-chip-row">
                 {% if notice.read_at is none %}
                   <span class="v2-unread-dot" aria-hidden="true"></span>
-                  <span class="badge badge--partial">Chưa đọc</span>
+                  <span class="badge badge--partial" data-i18n="notif.status_unread">{{ t('notif.status_unread') }}</span>
                 {% else %}
-                  <span class="badge badge--neutral">Đã đọc</span>
+                  <span class="badge badge--neutral" data-i18n="notif.status_read">{{ t('notif.status_read') }}</span>
                 {% endif %}
                 <span class="badge badge--neutral">{{ row.category_label }}</span>
                 <time class="text-muted" style="font-size: 0.75rem;" datetime="{{ row.local_created_at }}">{{ row.age_label }}</time>
               </div>
-              <h3 id="notification-title-{{ loop.index }}" style="margin: 6px 0 4px; font-size: 0.9375rem;">{{ notice.title }}</h3>
-              <p class="text-secondary" style="margin: 0; font-size: 0.875rem;">{{ notice.message }}</p>
+              <h3 id="notification-title-{{ loop.index }}" style="margin: 6px 0 4px; font-size: 0.9375rem;">{{ row.title | default(notice.title) }}</h3>
+              <p class="text-secondary" style="margin: 0; font-size: 0.875rem;">{{ row.message | default(notice.message) }}</p>
             </div>
 
             <div class="action-row">
               {% if notice.read_at is none %}
                 <form method="post" action="/notifications/{{ notice.notification_id }}/open">
-                  <button class="btn btn--secondary btn--sm" type="submit">Mở nội dung</button>
+                  <button class="btn btn--secondary btn--sm" type="submit" data-i18n="notif.open_unread">{{ t('notif.open_unread') }}</button>
                 </form>
                 <form method="post" action="/notifications/{{ notice.notification_id }}/read">
                   <input type="hidden" name="category" value="{{ selected_category }}">
                   <input type="hidden" name="state" value="{{ selected_state }}">
                   <input type="hidden" name="q" value="{{ query }}">
-                  <button class="btn btn--ghost btn--sm" type="submit">Đánh dấu đã đọc</button>
+                  <button class="btn btn--ghost btn--sm" type="submit" data-i18n="notif.mark_read">{{ t('notif.mark_read') }}</button>
                 </form>
               {% else %}
-                <a class="btn btn--secondary btn--sm" href="{{ notice.target_url }}">Mở nội dung</a>
+                <a class="btn btn--secondary btn--sm" href="{{ notice.target_url }}" data-i18n="notif.open_read">{{ t('notif.open_read') }}</a>
               {% endif %}
             </div>
           </article>
         {% endfor %}
       </div>
       {% if total_count > 100 %}
-        <p class="form-hint" style="margin-top: 12px;">Đang hiển thị 100 thông báo gần nhất trong tổng số {{ total_count }} thông báo.</p>
+        <p class="form-hint" style="margin-top: 12px;" data-i18n="notif.limit_note" data-i18n-params='{{ {"total": total_count} | tojson }}'>{{ t('notif.limit_note', total=total_count) }}</p>
       {% endif %}
     {% elif total_count == 0 %}
       <div class="v2-empty-state">
-        <h2>Chưa có thông báo nào</h2>
-        <p class="text-secondary">Khi phiên phỏng vấn đối chiếu xong hoặc tài khoản có cập nhật bảo mật, thông báo sẽ xuất hiện tại đây.</p>
+        <h2 data-i18n="notif.empty_title">{{ t('notif.empty_title') }}</h2>
+        <p class="text-secondary" data-i18n="notif.empty_desc">{{ t('notif.empty_desc') }}</p>
         <div class="action-row">
-          <a class="btn btn--primary" href="/setup">Bắt đầu phiên phỏng vấn</a>
+          <a class="btn btn--primary" href="/setup" data-i18n="notif.empty_cta">{{ t('notif.empty_cta') }}</a>
         </div>
       </div>
     {% else %}
       <div class="v2-empty-state">
-        <h2>Không tìm thấy thông báo khớp bộ lọc</h2>
-        <p class="text-secondary">Hãy thử xóa từ khóa tìm kiếm hoặc chuyển về chế độ Tất cả.</p>
+        <h2 data-i18n="notif.empty_filtered_title">{{ t('notif.empty_filtered_title') }}</h2>
+        <p class="text-secondary" data-i18n="notif.empty_filtered_desc">{{ t('notif.empty_filtered_desc') }}</p>
         <div class="action-row">
-          <a class="btn btn--secondary" href="/notifications">Xóa bộ lọc</a>
+          <a class="btn btn--secondary" href="/notifications" data-i18n="notif.clear_filters">{{ t('notif.clear_filters') }}</a>
         </div>
       </div>
     {% endif %}

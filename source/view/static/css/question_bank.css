@@ -169,15 +169,21 @@
   }
 }
 
-.v2-qb-card {
+.v2-qb-card,
+.v2-qb-grid > .qb-card {
   padding: 18px 20px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
   transition: border-color var(--dur-ui) var(--ease-out);
 }
 
-.v2-qb-card.is-selected {
+.v2-qb-card.is-selected,
+.v2-qb-grid > .qb-card.is-selected {
   border: 2px solid var(--primary-default);
   padding: 17px 19px;
   background: var(--primary-soft);

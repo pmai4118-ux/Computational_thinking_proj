@@ -1,5 +1,25 @@
 (() => {
   "use strict";
+  const ui = (key, fallback) => window.__I18N__?.t(key) ?? fallback;
+
+  const mockTrack = document.querySelector("#mock-slides-track");
+  const mockPrev = document.querySelector("#mock-slides-prev");
+  const mockNext = document.querySelector("#mock-slides-next");
+  if (mockTrack && (mockPrev || mockNext)) {
+    const reduced = typeof window.matchMedia === "function"
+      && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const stepSize = () => {
+      const firstCard = mockTrack.querySelector(".mock-slide-card");
+      return firstCard ? firstCard.getBoundingClientRect().width + 16 : 320;
+    };
+    const scrollTrack = (direction) => {
+      if (typeof mockTrack.scrollBy === "function") {
+        mockTrack.scrollBy({ left: direction * stepSize(), behavior: reduced ? "auto" : "smooth" });
+      }
+    };
+    mockPrev?.addEventListener("click", () => scrollTrack(-1));
+    mockNext?.addEventListener("click", () => scrollTrack(1));
+  }
 
   const form = document.querySelector("#setup-form");
   if (!form) return;
@@ -19,15 +39,16 @@
   const modeHint = document.querySelector("#selected-mode-hint");
   const submitBtn = document.querySelector("#start-session-btn");
   const apiErrorBox = document.querySelector("#setup-api-error");
-
   const summaryTrack = document.querySelector("#summary-track-text");
   const summaryLevel = document.querySelector("#summary-level-text");
   const summaryMode = document.querySelector("#summary-mode-text");
   const summaryLang = document.querySelector("#summary-lang-text");
+  const summaryModeEl = document.querySelector("#summary-mode-value");
+  const summaryLangEl = document.querySelector("#summary-lang-value");
 
   const modeDescriptions = {
-    after_session: "Đang chọn: Mô phỏng thực tế (chấm sau khi kết thúc phiên)",
-    per_question: "Đang chọn: Luyện có hướng dẫn (nhận phản hồi ngay sau từng câu)",
+    after_session: () => ui("phrase.c348f6d26591", "Đang chọn: Mô phỏng thực tế (chấm sau khi kết thúc phiên)"),
+    per_question: () => ui("phrase.5e66995cb108", "Đang chọn: Luyện có hướng dẫn (nhận phản hồi ngay sau từng câu)"),
   };
   const trackNames = {
     java_backend: "Java Backend",
@@ -37,6 +58,10 @@
     intern: "Intern",
     fresher: "Fresher",
     intern_fresher: "Fresher (Intern / Fresher)",
+  };
+  const modeSummaryLabels = {
+    after_session: () => window.__I18N__?.tr?.("Mô phỏng thực tế") ?? "Mô phỏng thực tế",
+    per_question: () => window.__I18N__?.tr?.("Luyện có hướng dẫn") ?? "Luyện có hướng dẫn",
   };
 
   function updateRadioVisual(card, isSelected) {
@@ -78,6 +103,19 @@
     if (summaryLevel) summaryLevel.textContent = levelNames[normalized] || "Intern / Fresher";
   }
 
+  function syncSummaryLang() {
+    if (!languageSelect) return;
+    const isEnChoice = languageSelect.value === "en";
+    if (summaryLang) {
+      summaryLang.textContent = isEnChoice ? "English" : "Tiếng Việt";
+    }
+    if (summaryLangEl) {
+      summaryLangEl.textContent = isEnChoice
+        ? ui("setup.summary_lang_en", "Tiếng Anh (tự luận)")
+        : ui("setup.summary_lang_vi", "Tiếng Việt (tự luận)");
+    }
+  }
+
   function setSelectedMode(timing) {
     const normalized = timing === "per_question" ? "per_question" : "after_session";
     if (timingInput) timingInput.value = normalized;
@@ -86,9 +124,14 @@
       card.setAttribute("aria-pressed", isSelected ? "true" : "false");
       updateRadioVisual(card, isSelected);
     }
-    if (modeHint) modeHint.textContent = modeDescriptions[normalized];
+    if (modeHint) {
+      modeHint.textContent = modeDescriptions[normalized]();
+    }
     if (summaryMode) {
-      summaryMode.textContent = normalized === "per_question" ? "Luyện có hướng dẫn" : "Mô phỏng thực tế";
+      summaryMode.textContent = modeSummaryLabels[normalized]();
+    }
+    if (summaryModeEl) {
+      summaryModeEl.textContent = modeSummaryLabels[normalized]();
     }
   }
 
@@ -109,6 +152,7 @@
       summaryLang.textContent = languageSelect.value === "en" ? "English" : "Tiếng Việt";
     });
   }
+  languageSelect?.addEventListener?.("change", syncSummaryLang);
 
   if (timingInput) timingInput.hidden = true;
   const timingLabel = document.querySelector("#native-timing-label");
@@ -124,6 +168,7 @@
     setSelectedLevel(levelSelect && levelSelect.value ? levelSelect.value : "intern_fresher");
   }
   setSelectedMode(timingInput ? timingInput.value : "after_session");
+  syncSummaryLang();
 
   function setSubmitLabel(text) {
     if (!submitBtn) return;
@@ -138,6 +183,11 @@
   }
 
   let submitting = false;
+  window.__I18N__?.registerGuard(() => !submitting);
+  document.addEventListener?.('ui:locale-changed', () => {
+    setSelectedMode(timingInput ? timingInput.value : 'after_session');
+    syncSummaryLang();
+  });
   form.addEventListener("submit", async (event) => {
     if (submitting) {
       event.preventDefault();
@@ -148,7 +198,7 @@
     if (!api || typeof api.createSession !== "function") {
       if (submitBtn) {
         submitBtn.disabled = true;
-        setSubmitLabel("Đang khởi tạo phiên…");
+        setSubmitLabel(ui("phrase.928aab59bea2", "Đang khởi tạo phiên…"));
       }
       return;
     }
@@ -157,8 +207,8 @@
     submitting = true;
     activity?.start({
       kind: "loading",
-      title: "Đang chuẩn bị phòng phỏng vấn",
-      description: "Mở phiên và chọn bộ câu hỏi phù hợp với cấu hình bạn đã xác nhận.",
+      title: ui("phrase.6fd6308e8d0a", "Đang chuẩn bị phòng phỏng vấn"),
+      description: ui("phrase.9762a6a46cc4", "Mở phiên và chọn bộ câu hỏi phù hợp với cấu hình bạn đã xác nhận."),
     });
     window.InterviewActivity?.buttonBusy(submitBtn, true);
     if (apiErrorBox) {
@@ -167,7 +217,7 @@
     }
     if (submitBtn) {
       submitBtn.disabled = true;
-      setSubmitLabel("Đang khởi tạo phiên…");
+      setSubmitLabel(ui("phrase.928aab59bea2", "Đang khởi tạo phiên…"));
     }
 
     const basePayload = {
@@ -208,12 +258,12 @@
       submitting = false;
       if (submitBtn) {
         submitBtn.disabled = false;
-        setSubmitLabel("Xác nhận bắt đầu");
+        setSubmitLabel(ui("setup.start_btn", "Xác nhận bắt đầu"));
       }
       if (apiErrorBox) {
         const msg = [
-          error && error.message ? error.message : "Chưa thể khởi tạo phiên luyện tập.",
-          error && error.recoveryAction ? error.recoveryAction : "Vui lòng kiểm tra lại lựa chọn và thử lại.",
+          error && error.message ? error.message : ui("phrase.3b16d1e2b4e0", "Chưa thể khởi tạo phiên luyện tập."),
+          error && error.recoveryAction ? error.recoveryAction : ui("phrase.55df36fc7505", "Vui lòng kiểm tra lại lựa chọn và thử lại."),
         ].filter(Boolean).join(" ");
         apiErrorBox.textContent = msg;
         apiErrorBox.hidden = false;

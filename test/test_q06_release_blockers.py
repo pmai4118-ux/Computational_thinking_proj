@@ -185,7 +185,10 @@ def test_q06_summary_and_review_provide_failed_evaluation_recovery(
     assert "api.submitAnswer" in workspace_js
     assert "retrySavedEvaluation" in evidence_js
     assert "#retry-review-evaluation" in evidence_js
-    assert 'node("button", "btn btn--secondary", "Thử đánh giá lại")' in summary_js
+    assert (
+        'node("button", "btn btn--secondary", "Thử đánh giá lại")' in summary_js
+        or 'node("button", "btn btn--secondary", ui("phrase.5fe4dbf4b4ce", "Thử đánh giá lại"))' in summary_js
+    )
 
 
 def test_q06_expired_session_status_is_localized_in_welcome_and_summary(

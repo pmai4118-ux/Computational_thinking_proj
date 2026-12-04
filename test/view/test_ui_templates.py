@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from jinja2 import Environment, FileSystemLoader, select_autoescape
+from source.view.pages import create_template_environment
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 TEMPLATES_DIR = ROOT_DIR / "source" / "view" / "templates"
@@ -25,7 +25,7 @@ STATIC_CSS_DIR = ROOT_DIR / "source" / "view" / "static" / "css"
     ("history", "/history"),
 ])
 def test_sidebar_navigation_keeps_destinations_and_marks_current_page(nav: str, href: str) -> None:
-    env = Environment(loader=FileSystemLoader(str(TEMPLATES_DIR)), autoescape=True)
+    env = create_template_environment()
     rendered = env.get_template("base.html").render(account_authenticated=True, nav_active=nav)
     assert 'id="app-sidebar"' in rendered
     navigation = rendered.split('id="app-navigation"', 1)[1].split("</nav>", 1)[0]
@@ -36,7 +36,7 @@ def test_sidebar_navigation_keeps_destinations_and_marks_current_page(nav: str, 
 
 
 def test_public_navigation_and_focus_mode_keep_their_shell_boundaries() -> None:
-    env = Environment(loader=FileSystemLoader(str(TEMPLATES_DIR)), autoescape=True)
+    env = create_template_environment()
     public = env.get_template("welcome.html").render(account_authenticated=False)
     assert 'id="app-sidebar"' not in public
     assert 'class="v2-mobile-tabbar"' not in public
@@ -51,20 +51,19 @@ def test_public_navigation_and_focus_mode_keep_their_shell_boundaries() -> None:
     assert 'class="v2-mobile-tabbar"' not in focus
 
 
-def test_sidebar_footer_exposes_notifications_theme_toggle_and_account_chip() -> None:
-    env = Environment(loader=FileSystemLoader(str(TEMPLATES_DIR)), autoescape=True)
+def test_sidebar_footer_exposes_notifications_language_theme_toggle_and_account_chip() -> None:
+    env = create_template_environment()
     rendered = env.get_template("base.html").render(account_authenticated=True, nav_active="dashboard")
     assert 'href="/notifications"' in rendered
+    assert 'data-lang-mode="vi"' in rendered
+    assert 'data-lang-mode="en"' in rendered
     assert 'data-theme-mode="light"' in rendered
     assert 'data-theme-mode="dark"' in rendered
     assert 'href="/auth/account"' in rendered
 
 
 def test_u01_base_template_renders_semantic_vietnamese_landmarks_skip_link_and_demo_badge() -> None:
-    env = Environment(
-        loader=FileSystemLoader(str(TEMPLATES_DIR)),
-        autoescape=select_autoescape(["html", "xml"]),
-    )
+    env = create_template_environment()
     child = env.from_string(
         '{% extends "base.html" %}'
         "{% block content %}"
@@ -80,7 +79,7 @@ def test_u01_base_template_renders_semantic_vietnamese_landmarks_skip_link_and_d
         recovery_action='Bài trả lời đã lưu. Bấm "Thử đánh giá lại".',
     )
 
-    assert '<html lang="vi"' in rendered
+    assert '<html lang="vi">' in rendered
     assert 'name="viewport" content="width=device-width, initial-scale=1.0"' in rendered
     assert 'href="#main-content"' in rendered
     assert '<main id="main-content"' in rendered

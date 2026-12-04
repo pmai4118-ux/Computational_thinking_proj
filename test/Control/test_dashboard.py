@@ -71,9 +71,12 @@ def test_dashboard_empty_state_top_navigation_and_three_card_layout(tmp_path: Pa
         assert "Tổng câu hỏi đã giải" in page.text
         assert "Điểm rubric trung bình" in page.text
         assert "Chuỗi ngày liên tục" in page.text
-        # Card 4 (Gamification XP) must be removed
         assert "Gamification" not in page.text
-        assert "420" not in page.text
+        # Public translation catalogs contain arbitrary key hashes; inspect the
+        # visible page rather than matching digits inside its JSON bootstrap.
+        import re
+        visible_html = re.sub(r"<script\b[^>]*>.*?</script>", "", page.text, flags=re.S)
+        assert "420" not in visible_html
         assert page.text.count("dash-kpi-card\"") == 3
 
         # Dashboard JSON API empty state
@@ -135,6 +138,7 @@ def test_dashboard_updates_in_real_time_across_session_lifecycle_and_isolates_ow
         assert live["recent_sessions"][0]["state"] == "in_progress"
         assert live["kpis"]["answered_questions_total"] == 1
         assert live["kpis"]["unique_questions_solved"] == 1
+        assert live["kpis"]["experience_points"] == 10
         assert live["kpis"]["code_answered_count"] == 1
         assert live["kpis"]["current_streak_days"] == 1
         assert live["kpis"]["longest_streak_days"] == 1

@@ -10,7 +10,7 @@ const script = fs.readFileSync(
   path.join(__dirname, "../../source/view/static/js/workspace.js"), "utf8"
 );
 
-function browser({ api, index = 0, leaveControls = false }) {
+function browser({ api, index = 0, leaveControls = false, i18n }) {
   const handlers = new Map();
   const timers = new Map();
   const elements = new Map();
@@ -50,6 +50,7 @@ function browser({ api, index = 0, leaveControls = false }) {
     removeItem: (key) => storage.delete(key),
   };
   const window = {
+    __I18N__: i18n,
     InterviewApi: api,
     crypto: { randomUUID: () => "submission-1" },
     sessionStorage,
@@ -103,6 +104,45 @@ test("draft autosaves to the session API after typing", async () => {
   assert.equal(saves[0][1].question_id, "question-1");
   assert.equal(saves[0][1].text, "Bản nháp đã nhập");
   assert.equal(page.element("#draft-label").textContent, "Đã lưu bản nháp");
+});
+
+test('locale guard waits for the latest draft, then permits exactly the approved navigation', async () => {
+  let guard, finish;
+  const saved = [];
+  const page = browser({
+    i18n: { t: key => key, status() {}, registerGuard(fn) { guard = fn; } },
+    api: { saveDraft: async (_id, body) => { saved.push(body.text); await new Promise(resolve => { finish = resolve; }); } },
+  });
+  input(page, 'Latest draft 🧪');
+  const pending = guard('en');
+  await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+  assert.equal(page.element('#answer-text').readOnly, true);
+  assert.equal(page.navigation, null);
+  assert.deepEqual(saved, ['Latest draft 🧪']);
+  finish();
+  const hooks = await pending;
+  hooks.commit();
+  let warned = false;
+  page.handlers.get('window:beforeunload')({ preventDefault() { warned = true; } });
+  assert.equal(warned, false);
+  assert.equal(page.element('#answer-text').value, 'Latest draft 🧪');
+});
+
+test('locale guard failed save keeps editor usable and retains unload protection', async () => {
+  let guard;
+  const page = browser({
+    i18n: { t: key => key, status() {}, registerGuard(fn) { guard = fn; } },
+    api: { saveDraft: async () => { throw new Error('offline'); } },
+  });
+  input(page, 'Do not lose this answer');
+  await assert.rejects(guard('en'), /language.failed/);
+  assert.equal(page.element('#answer-text').value, 'Do not lose this answer');
+  assert.equal(page.element('#answer-text').readOnly, false);
+  assert.equal(page.element('#submit-answer').disabled, false);
+  assert.equal(page.navigation, null);
+  let warned = false;
+  page.handlers.get('window:beforeunload')({ preventDefault() { warned = true; } });
+  assert.equal(warned, true);
 });
 
 test("back confirmation pauses autosave; staying preserves the draft and resumes saving", async () => {

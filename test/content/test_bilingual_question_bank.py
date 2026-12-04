@@ -1,4 +1,4 @@
-"""Verification tests for the expanded 88-question bilingual (VI + EN) Question Bank."""
+"""Verification tests for the expanded 96-question bilingual (VI + EN) Question Bank."""
 
 from __future__ import annotations
 
@@ -24,8 +24,8 @@ def test_bilingual_question_bank_api_and_page(tmp_path) -> None:
         res_all = client.get("/api/questions")
         assert res_all.status_code == 200
         data_all = res_all.json()
-        assert data_all["total"] == 88
-        assert len(data_all["questions"]) == 88
+        assert data_all["total"] == 96
+        assert len(data_all["questions"]) == 96
 
         res_vi = client.get("/api/questions?language=vi")
         assert res_vi.status_code == 200
@@ -36,7 +36,7 @@ def test_bilingual_question_bank_api_and_page(tmp_path) -> None:
         res_en = client.get("/api/questions?language=en")
         assert res_en.status_code == 200
         data_en = res_en.json()
-        assert data_en["total"] == 40
+        assert data_en["total"] == 48
         assert all(q["language"] == "en" for q in data_en["questions"])
 
         res_stripe = client.get("/api/questions?search=Stripe")
@@ -46,13 +46,13 @@ def test_bilingual_question_bank_api_and_page(tmp_path) -> None:
         assert any(q["company"] == "Stripe" and q["language"] == "vi" for q in data_stripe["questions"])
         assert any(q["company"] == "Stripe" and q["language"] == "en" for q in data_stripe["questions"])
 
-        # Every single one of the 88 questions has 3 ordered hints
+        # Every single one of the 96 questions has 3 ordered hints
         assert all(q["hints_count"] == 3 for q in data_all["questions"])
 
         page = client.get("/question-bank")
         assert page.status_code == 200
-        assert "88 câu hỏi" in page.text
-        assert 'id="qb-language"' in page.text
+        assert "48 câu hỏi" in page.text
+        assert 'id="qb-language"' not in page.text
         assert "qb-lang-badge" in page.text
         assert "qb-company-badge" in page.text
         assert "Stripe" in page.text
@@ -82,3 +82,19 @@ def test_bilingual_controller_detail_and_practice_session(tmp_path) -> None:
     )
     assert session.language == "en"
     assert str(session.question_refs[0].id) == "case.bt.idempotent_payment_webhook.en.v1"
+
+    legacy_en_ids = (
+        "prog.c02.mutable_default_arg.en.v1",
+        "prog.c02.closure_late_binding.en.v1",
+        "case.c03.inventory_race.en.v1",
+        "case.c03.transfer_deadlock.en.v1",
+        "algo.c04.bisect_left_bounds.en.v1",
+        "algo.c04.balanced_brackets_stack.en.v1",
+        "review.c05.binary_search_precheck.en.v1",
+        "review.c05.sql_query_parameterization.en.v1",
+    )
+    for qid in legacy_en_ids:
+        detail = controller.get_question_detail(qid)
+        assert detail["language"] == "en"
+        assert len(detail["hints"]) == 3
+        assert len(detail["rubric"]["criteria"]) == 3

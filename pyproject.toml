@@ -26,6 +26,9 @@ dev = [
 include = ["source", "source.*"]
 namespaces = false
 
+[tool.setuptools.package-data]
+"source.view" = ["locales/*.json", "templates/*.html", "templates/partials/*.html", "static/**/*"]
+
 [tool.pytest.ini_options]
 testpaths = ["test"]
 addopts = ["--import-mode=importlib"]

@@ -33,7 +33,6 @@
     document.querySelectorAll('[data-theme-mode]').forEach(button => {
       button.addEventListener('click', () => apply(button.dataset.themeMode, true));
     });
-
     const header = document.querySelector('.site-header');
     const nav = document.getElementById('app-navigation');
     const alignNavigation = () => {
@@ -73,6 +72,7 @@
 
     if (settingsBtn && settingsDialog) {
       settingsBtn.addEventListener('click', () => {
+        if (accountMenu) accountMenu.open = false;
         if (resetStatus) {
           resetStatus.hidden = true;
           resetStatus.textContent = '';
@@ -96,7 +96,9 @@
         } catch { /* Storage may be unavailable; still reset current view. */ }
         apply('light', false);
         if (resetStatus) {
-          resetStatus.textContent = 'Đã đặt lại giao diện sáng. Các phiên luyện tập vẫn được giữ nguyên.';
+          resetStatus.textContent = root.lang === 'en'
+            ? 'Light theme restored. Your practice sessions remain intact.'
+            : 'Đã đặt lại giao diện sáng. Các phiên luyện tập vẫn được giữ nguyên.';
           resetStatus.hidden = false;
         }
       });

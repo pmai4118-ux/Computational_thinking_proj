@@ -223,3 +223,41 @@ Xem [bàn giao UI và kiểm tra](docs/STITCH_UI_IMPLEMENTATION.md),
 
 Xem [bàn giao loading UX](docs/LOADING_UX_HANDOFF.md) để chạy lại kiểm tra
 AI đang đối chiếu, tiến độ thực, retry và endpoint luyện câu khác đã gỡ (410).
+
+
+## Việt/Anh cho giao diện và nội dung — 04/12/2026
+
+Chọn **VI / EN** ở header, tài khoản hoặc cài đặt. Ngôn ngữ hiển thị áp dụng cho
+trang chủ, kho câu hỏi, đề/ràng buộc trong phiên, học liệu Java/Python, lịch sử,
+tổng kết và xem lại kết quả. Khung trả lời mặc định dùng **Luận điểm 1, 2, 3…** /
+**Argument 1, 2, 3…**; tiêu đề tự đặt và nội dung người học giữ nguyên.
+
+Kho hiển thị **48 câu logic mỗi ngôn ngữ**, một thẻ cho mỗi family. Seed vẫn có
+**88 record: 48 VI, 40 EN**. Tám câu còn thiếu record EN dùng bản dịch trình bày;
+đây không phải tám record EN được thẩm định độc lập hoặc ngân hàng 96 record.
+`question_language` trong URL cũ không ép kho đi ngược locale nữa.
+
+Đổi ngôn ngữ không thay ID/version đề, rubric, ngôn ngữ phiên đã lưu, revision,
+bài nộp, quote/offset hoặc điểm. Workspace flush bản nháp trước khi chuyển; lưu lỗi
+thì giữ nguyên editor. Các form và lộ trình đổi tại chỗ, giữ lựa chọn và tiến độ.
+
+Catalog UI: `source/view/locales/{vi,en}.json`. Nội dung hiển thị:
+`data/localization/public.json`; phần đánh giá chỉ dùng phía server:
+`data/localization/assessment.json`. **Không bootstrap catalog assessment.**
+Dùng `t(key, params)` / `data-i18n` cho UI và Service presentation cho nội dung;
+không dịch toàn bộ DOM hoặc ghi bản dịch ngược vào repository.
+
+API nội bộ của UI gửi `X-Display-Locale: vi|en`. Consumer không gửi header vẫn nhận
+nội dung/record gốc. Catalog học liệu API giữ bản gốc để UI có thể render hai chiều.
+Nhận xét AI mới có thể trả cả VI/EN trong lần đánh giá hiện có; bản dịch được giữ
+trong sidecar riêng `.local/feedback-translations`. Nhận xét cũ chưa có bản dịch
+hiển thị trạng thái rõ ràng và nút xem nguyên bản, không gọi lại AI để đổi ngôn ngữ.
+
+Default SQLite import seed idempotent khi startup; không cần xóa database hoặc
+lịch sử. Bản dịch/catalog dùng cache trong process: khởi động lại backend sau khi
+cập nhật catalog; asset đã được tăng version để nhận script mới.
+
+Xem [kế hoạch và trạng thái FL01–FL12](docs/FULL_LANGUAGE_LOCALIZATION_PLAN.md),
+[bàn giao, giới hạn và lệnh kiểm thử](docs/BILINGUAL_LANGUAGE_HANDOFF.md),
+[kết quả máy đọc](docs/FULL_LANGUAGE_LOCALIZATION_CHECKS.json) và
+[kiểm thử trình duyệt](scripts/check_bilingual_language.cjs).

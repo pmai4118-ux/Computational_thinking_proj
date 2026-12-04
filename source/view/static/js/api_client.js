@@ -1,5 +1,6 @@
 (() => {
   "use strict";
+  const ui = (key, fallback) => window.__I18N__?.t(key) ?? fallback;
 
   const API_PREFIX = "/api";
   const encode = (value) => encodeURIComponent(String(value));
@@ -17,7 +18,7 @@
         const details = [];
         for (const item of payload.detail) {
           const key = Array.isArray(item.loc) ? item.loc.filter((p) => p !== "body").join(".") : "";
-          const msg = item.msg || "Giá trị không hợp lệ.";
+          const msg = item.msg || ui("phrase.ea8c8566f76e", "Giá trị không hợp lệ.");
           if (key) {
             fieldErrors[key] = msg;
             details.push(`${key}: ${msg}`);
@@ -27,17 +28,17 @@
         }
         message = details.length ? `Dữ liệu không hợp lệ: ${details.join("; ")}` : `Dữ liệu không hợp lệ (${response.status}).`;
       } else if (response.status === 410) {
-        message = "Phiên luyện tập đã hết hạn khả dụng.";
+        message = ui("phrase.101f743e1a18", "Phiên luyện tập đã hết hạn khả dụng.");
       } else if (response.status === 403) {
-        message = "Bạn không có quyền truy cập phiên này.";
+        message = ui("phrase.cdcbbd44eaac", "Bạn không có quyền truy cập phiên này.");
       } else if (response.status === 404) {
-        message = "Không tìm thấy tài nguyên yêu cầu.";
+        message = ui("phrase.d765c831b05e", "Không tìm thấy tài nguyên yêu cầu.");
       } else {
         message = `Yêu cầu thất bại (${response.status}).`;
       }
     }
 
-    let code = payload && payload.error_code ? payload.error_code : "HTTP_ERROR";
+    let code = typeof payload?.error_code === 'string' ? payload.error_code : "HTTP_ERROR";
     if (code === "HTTP_ERROR") {
       if (response.status === 410) code = "SESSION_EXPIRED";
       else if (response.status === 403) code = "SESSION_FORBIDDEN";
@@ -56,14 +57,31 @@
       : null;
     if (!recoveryAction) {
       if (code === "SESSION_EXPIRED") {
-        recoveryAction = "Bắt đầu phiên luyện tập mới.";
+        recoveryAction = ui("phrase.bd0e583c70c4", "Bắt đầu phiên luyện tập mới.");
       } else if (code === "SESSION_FORBIDDEN") {
-        recoveryAction = "Mở phiên của bạn hoặc bắt đầu phiên mới.";
+        recoveryAction = ui("phrase.ad0320f20491", "Mở phiên của bạn hoặc bắt đầu phiên mới.");
       } else if (code === "PROVIDER_TIMEOUT" || retryable) {
-        recoveryAction = "Bài trả lời đã lưu trên máy chủ; bạn có thể thử đánh giá lại.";
+        recoveryAction = ui("phrase.c6bf2817d322", "Bài trả lời đã lưu trên máy chủ; bạn có thể thử đánh giá lại.");
       }
     }
 
+    // Present known machine codes in the current UI language. Never translate
+    // provider text or alter retry/ownership/submission semantics.
+    if (window.__I18N__) {
+      const key = response.status === 401 ? 'errors.login'
+        : code === 'INVALID_INPUT' ? 'errors.invalid_input'
+        : code === 'SESSION_FORBIDDEN' || response.status === 403 ? 'errors.forbidden'
+        : code === 'SESSION_EXPIRED' ? 'errors.expired'
+        : response.status === 404 ? 'errors.not_found'
+        : code === 'EVALUATION_IN_PROGRESS' ? 'errors.in_progress'
+        : code === 'PROVIDER_TIMEOUT' ? 'errors.provider_timeout'
+        : code.startsWith('PROVIDER_') || code.startsWith('EVALUATION_') ? 'errors.provider_unavailable'
+        : response.status === 409 ? 'errors.conflict' : 'errors.generic';
+      message = window.__I18N__.t(key);
+      for (const field of Object.keys(fieldErrors)) fieldErrors[field] = window.__I18N__.t('errors.invalid_input');
+      const saved = payload?.answer_ref || payload?.answer_id;
+      recoveryAction = window.__I18N__.t(code === 'SESSION_EXPIRED' ? 'errors.start_new' : retryable && saved ? 'errors.saved_retry' : 'errors.retry');
+    }
     const error = new Error(message);
     error.status = response.status;
     error.code = code;
@@ -77,8 +95,10 @@
     return error;
   }
 
-  async function request(path, { method = "GET", body, signal } = {}) {
+  async function request(path, { method = "GET", body, signal, localeRetries = 0 } = {}) {
     const headers = { accept: "application/json" };
+    const displayLocale = window.__I18N__?.getLocale?.();
+    if (displayLocale === 'vi' || displayLocale === 'en') headers['X-Display-Locale'] = displayLocale;
     const options = {
       method,
       credentials: "same-origin",
@@ -95,22 +115,27 @@
       response = await fetch(`${API_PREFIX}${path}`, options);
     } catch (cause) {
       if (cause && cause.name === "AbortError") throw cause;
-      const error = new Error("Không thể kết nối tới máy chủ. Hãy kiểm tra mạng rồi thử lại.");
+      const error = new Error(ui('errors.network', "Không thể kết nối tới máy chủ. Hãy kiểm tra mạng rồi thử lại."));
       error.status = null;
       error.code = "NETWORK_ERROR";
       error.retryable = true;
-      error.recoveryAction = "Nội dung đã lưu trên máy chủ vẫn được giữ nguyên.";
+      error.recoveryAction = ui('errors.retry', "Nội dung đã lưu trên máy chủ vẫn được giữ nguyên.");
       throw error;
     }
 
     if (response.status === 204) return null;
     const payload = await response.json().catch(() => null);
+    // Read-only requests may finish after an in-place locale switch. Fetch the
+    // current presentation rather than painting the stale language over it.
+    if (method === 'GET' && displayLocale && displayLocale !== window.__I18N__?.getLocale?.() && localeRetries < 3) {
+      return request(path, { method, body, signal, localeRetries: localeRetries + 1 });
+    }
     if (response.status === 401 && payload && typeof payload.login_url === "string") {
       window.location.assign(payload.login_url);
     }
     if (!response.ok) throw createApiError(response, payload);
     if (payload === null) {
-      const error = new Error("Máy chủ trả về dữ liệu không đọc được.");
+      const error = new Error(ui('errors.invalid_response', "Máy chủ trả về dữ liệu không đọc được."));
       error.status = response.status;
       error.code = "INVALID_RESPONSE";
       error.retryable = false;

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% set nav_active = "account" %}
-{% block title %}Tài khoản &amp; Mục tiêu — interviewUS{% endblock %}
+{% set active_lang = lang | default(current_lang()) %}
+{% block title %}{{ 'Tài khoản & Mục tiêu — interviewUS' | tr }}{% endblock %}
 {% block body_class %}candidate-page-body{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="/static/css/auth.css?v=20261204-v2">{% endblock %}
 
@@ -9,98 +10,98 @@
   <header class="app-page-header v2-account-header">
     <div class="app-page-header__copy">
       {{ page_meta('account') }}
-      <h1>Tài khoản &amp; Mục tiêu cá nhân</h1>
-      <p class="text-secondary">Quản lý thông tin học tập, mục tiêu nghề nghiệp, mật khẩu và tùy chọn giao diện trên thiết bị này.</p>
+      <h1 data-i18n-phrase="{{ 'Tài khoản & Mục tiêu cá nhân' }}">{{ 'Tài khoản & Mục tiêu cá nhân' | tr }}</h1>
+      <p class="text-secondary" data-i18n-phrase="{{ 'Quản lý thông tin học tập, mục tiêu nghề nghiệp, mật khẩu và tùy chọn giao diện trên thiết bị này.' }}">{{ 'Quản lý thông tin học tập, mục tiêu nghề nghiệp, mật khẩu và tùy chọn giao diện trên thiết bị này.' | tr }}</p>
     </div>
     <span class="badge badge--neutral">{{ email }}</span>
   </header>
 
-  {% if profile_error %}<div class="alert alert--error" role="alert">{{ profile_error }}</div>{% endif %}
-  {% if profile_saved %}<div class="alert alert--status" role="status">Đã lưu thông tin hồ sơ và mục tiêu của bạn.</div>{% endif %}
-  {% if password_error %}<div class="alert alert--error" role="alert">{{ password_error }}</div>{% endif %}
-  {% if password_changed %}<div class="alert alert--status" role="status">Mật khẩu tài khoản đã được cập nhật thành công.</div>{% endif %}
+  {% if profile_error %}<div class="alert alert--error" role="alert"><span data-i18n-error-phrase="{{ profile_error }}">{{ ui_error(profile_error) }}</span></div>{% endif %}
+  {% if profile_saved %}<div class="alert alert--status" role="status" data-i18n-phrase="{{ 'Đã lưu hồ sơ của bạn.' }}">{{ 'Đã lưu hồ sơ của bạn.' | tr }}</div>{% endif %}
+  {% if password_error %}<div class="alert alert--error" role="alert"><span data-i18n-error-phrase="{{ password_error }}">{{ ui_error(password_error) }}</span></div>{% endif %}
+  {% if password_changed %}<div class="alert alert--status" role="status" data-i18n-phrase="{{ 'Mật khẩu đã được cập nhật.' }}">{{ 'Mật khẩu đã được cập nhật.' | tr }}</div>{% endif %}
 
   <div class="v2-account-stack">
     <!-- Card 1: Personal Info & Career Goal (Sole Primary CTA: Lưu thay đổi) -->
     <form class="card v2-account-card stack" id="candidate-profile" method="post" action="/auth/account/profile">
       <div class="v2-section-head">
         <div>
-          <h2 id="candidate-profile-heading">1. Thông tin cá nhân &amp; Mục tiêu nghề nghiệp</h2>
-          <p class="text-secondary" style="margin: 2px 0 0;">Thông tin tùy chọn giúp cá nhân hóa hướng luyện phỏng vấn của bạn.</p>
+          <h2 id="candidate-profile-heading" data-i18n-phrase="{{ '1. Thông tin cá nhân & Mục tiêu nghề nghiệp' }}">{{ '1. Thông tin cá nhân & Mục tiêu nghề nghiệp' | tr }}</h2>
+          <p class="text-secondary" style="margin: 2px 0 0;" data-i18n-phrase="{{ 'Thông tin tùy chọn giúp cá nhân hóa hướng luyện phỏng vấn của bạn.' }}">{{ 'Thông tin tùy chọn giúp cá nhân hóa hướng luyện phỏng vấn của bạn.' | tr }}</p>
         </div>
       </div>
 
       <div class="v2-account-form-grid">
         <div class="candidate-field form-field">
-          <label class="form-label" for="profile-display-name">Họ và tên</label>
+          <label class="form-label" for="profile-display-name" data-i18n-phrase="{{ 'Họ và tên' }}">{{ 'Họ và tên' | tr }}</label>
           <input id="profile-display-name" name="display_name" class="form-input" type="text" value="{{ values.get('display_name', display_name) }}" autocomplete="name" maxlength="100" required>
         </div>
 
         <div class="candidate-field form-field">
-          <label class="form-label" for="profile-email">Email đăng nhập</label>
+          <label class="form-label" for="profile-email" data-i18n-phrase="{{ 'Email tài khoản' }}">{{ 'Email tài khoản' | tr }}</label>
           <input id="profile-email" class="form-input" type="email" value="{{ email }}" autocomplete="email" readonly aria-describedby="profile-email-help">
-          <small class="form-hint" id="profile-email-help">Email định danh tài khoản và không đổi tại đây.</small>
+          <small class="form-hint" id="profile-email-help" data-i18n-phrase="{{ 'Email dùng để đăng nhập và chưa thể đổi tại đây.' }}">{{ 'Email dùng để đăng nhập và chưa thể đổi tại đây.' | tr }}</small>
         </div>
 
         <div class="candidate-field form-field">
-          <label class="form-label" for="profile-target-position">Vị trí mục tiêu</label>
-          <input id="profile-target-position" name="target_position" class="form-input" type="text" value="{{ values.get('target_position', profile.target_position) }}" maxlength="120" placeholder="Ví dụ: Java / Python Backend Intern">
+          <label class="form-label" for="profile-target-position" data-i18n-phrase="{{ 'Vị trí mục tiêu' }}">{{ 'Vị trí mục tiêu' | tr }}</label>
+          <input id="profile-target-position" name="target_position" class="form-input" type="text" value="{{ values.get('target_position', profile.target_position) }}" maxlength="120" placeholder="{{ 'Ví dụ: Java / Python Backend Intern' | tr }}" data-i18n-placeholder-phrase="{{ 'Ví dụ: Java / Python Backend Intern' }}">
         </div>
 
         <div class="candidate-field form-field">
-          <label class="form-label" for="profile-university">Trường đại học / Học viện</label>
-          <input id="profile-university" name="university" class="form-input" type="text" value="{{ values.get('university', profile.university) }}" autocomplete="organization" maxlength="200" placeholder="Tên trường của bạn">
+          <label class="form-label" for="profile-university" data-i18n-phrase="{{ 'Trường đại học / học viện' }}">{{ 'Trường đại học / học viện' | tr }}</label>
+          <input id="profile-university" name="university" class="form-input" type="text" value="{{ values.get('university', profile.university) }}" autocomplete="organization" maxlength="200" placeholder="{{ 'Tên trường của bạn' | tr }}" data-i18n-placeholder-phrase="{{ 'Tên trường của bạn' }}">
         </div>
 
         <div class="candidate-field form-field">
-          <label class="form-label" for="profile-major">Chuyên ngành</label>
-          <input id="profile-major" name="major" class="form-input" type="text" value="{{ values.get('major', profile.major) }}" maxlength="120" placeholder="Ví dụ: Kỹ thuật phần mềm">
+          <label class="form-label" for="profile-major" data-i18n-phrase="{{ 'Chuyên ngành' }}">{{ 'Chuyên ngành' | tr }}</label>
+          <input id="profile-major" name="major" class="form-input" type="text" value="{{ values.get('major', profile.major) }}" maxlength="120" placeholder="{{ 'Ví dụ: Khoa học máy tính' | tr }}" data-i18n-placeholder-phrase="{{ 'Ví dụ: Khoa học máy tính' }}">
         </div>
 
         <div class="candidate-field form-field">
-          <label class="form-label" for="profile-graduation-year">Năm tốt nghiệp dự kiến</label>
+          <label class="form-label" for="profile-graduation-year" data-i18n-phrase="{{ 'Năm tốt nghiệp dự kiến' }}">{{ 'Năm tốt nghiệp dự kiến' | tr }}</label>
           <input id="profile-graduation-year" name="graduation_year" class="form-input" type="number" min="1950" max="{{ current_year + 10 }}" value="{{ values.get('graduation_year', '') }}" inputmode="numeric" placeholder="{{ current_year + 1 }}">
         </div>
 
         <div class="candidate-field form-field">
-          <label class="form-label" for="profile-semester">Kỳ học hiện tại</label>
+          <label class="form-label" for="profile-semester" data-i18n-phrase="{{ 'Kỳ học hiện tại' }}">{{ 'Kỳ học hiện tại' | tr }}</label>
           <select id="profile-semester" name="semester" class="form-select">
-            <option value="">Chưa chọn</option>
+            <option value="" data-i18n-phrase="{{ 'Chưa chọn' }}">{{ 'Chưa chọn' | tr }}</option>
             {% for semester_option in range(1, 13) %}
-              <option value="{{ semester_option }}"{% if values.get('semester', '') == semester_option|string %} selected{% endif %}>Học kỳ {{ semester_option }}</option>
+              <option value="{{ semester_option }}"{% if values.get('semester', '') == semester_option|string %} selected{% endif %}>{{ 'Semester ' if current_lang() == 'en' else 'Học kỳ ' }}{{ semester_option }}</option>
             {% endfor %}
           </select>
         </div>
 
         <div class="candidate-field form-field">
-          <label class="form-label" for="profile-github">GitHub (tùy chọn)</label>
+          <label class="form-label" for="profile-github" data-i18n-phrase="{{ 'Hồ sơ GitHub' }}">{{ 'Hồ sơ GitHub' | tr }}</label>
           <input id="profile-github" name="github_url" class="form-input" type="text" inputmode="url" value="{{ values.get('github_url', profile.github_url) }}" autocomplete="url" maxlength="300" placeholder="github.com/ten-cua-ban">
         </div>
 
         <div class="candidate-field form-field">
-          <label class="form-label" for="profile-linkedin">LinkedIn (tùy chọn)</label>
+          <label class="form-label" for="profile-linkedin" data-i18n-phrase="{{ 'Hồ sơ LinkedIn' }}">{{ 'Hồ sơ LinkedIn' | tr }}</label>
           <input id="profile-linkedin" name="linkedin_url" class="form-input" type="text" inputmode="url" value="{{ values.get('linkedin_url', profile.linkedin_url) }}" autocomplete="url" maxlength="300" placeholder="linkedin.com/in/ten-cua-ban">
         </div>
 
         <div class="candidate-field form-field">
-          <label class="form-label" for="profile-phone">Số điện thoại (tùy chọn)</label>
-          <input id="profile-phone" name="phone" class="form-input" type="tel" value="{{ values.get('phone', profile.phone) }}" autocomplete="tel" inputmode="tel" maxlength="30" placeholder="0912 345 678">
+          <label class="form-label" for="profile-phone" data-i18n-phrase="{{ 'Số điện thoại' }}">{{ 'Số điện thoại' | tr }}</label>
+          <input id="profile-phone" name="phone" class="form-input" type="tel" value="{{ values.get('phone', profile.phone) }}" autocomplete="tel" inputmode="tel" maxlength="30" placeholder="{{ 'Ví dụ: 0912 345 678' | tr }}" data-i18n-placeholder-phrase="{{ 'Ví dụ: 0912 345 678' }}">
         </div>
       </div>
 
-      <fieldset class="v2-stage-fieldset">
-        <legend class="form-label">Giai đoạn nghề nghiệp hiện tại</legend>
+      <fieldset class="v2-stage-fieldset" id="candidate-goal">
+        <legend class="form-label" data-i18n-phrase="{{ 'Kinh nghiệm hiện tại' }}">{{ 'Kinh nghiệm hiện tại' | tr }}</legend>
         <div class="v2-account-stage-grid">
           {% for stage, title, detail in [
-            ('intern', 'Sinh viên thực tập (Intern)', 'Đang chuẩn bị thực tập doanh nghiệp'),
-            ('fresher', 'Mới tốt nghiệp (Fresher)', 'Dưới 6 tháng kinh nghiệm thực tế'),
+            ('intern', 'Sinh viên thực tập', 'Đang tìm cơ hội thực tập'),
+            ('fresher', 'Mới tốt nghiệp', 'Dưới 6 tháng kinh nghiệm'),
             ('junior', 'Kỹ sư Junior', 'Khoảng 6–18 tháng kinh nghiệm')
           ] %}
             <label class="v2-stage-radio{% if values.get('career_stage', profile.career_stage) == stage %} is-selected{% endif %}">
               <input type="radio" name="career_stage" value="{{ stage }}"{% if values.get('career_stage', profile.career_stage) == stage %} checked{% endif %}>
               <span>
-                <strong>{{ title }}</strong>
-                <small>{{ detail }}</small>
+                <strong data-i18n-phrase="{{ title }}">{{ title | tr }}</strong>
+                <small data-i18n-phrase="{{ detail }}">{{ detail | tr }}</small>
               </span>
             </label>
           {% endfor %}
@@ -108,65 +109,70 @@
       </fieldset>
 
       <div class="action-row" style="justify-content: flex-end;">
-        <button class="btn btn--primary" type="submit">Lưu thay đổi</button>
+        <button class="btn btn--primary" type="submit" data-i18n-phrase="{{ 'Lưu hồ sơ và mục tiêu' }}">{{ 'Lưu hồ sơ và mục tiêu' | tr }}</button>
       </div>
     </form>
 
     <!-- Card 2: Password & Security (Secondary CTA: Cập nhật mật khẩu) -->
     <form class="card v2-account-card stack" id="account-security" method="post" action="/auth/account/password">
       <div>
-        <h2 style="margin: 0 0 4px;">2. Bảo mật &amp; Đổi mật khẩu</h2>
-        <p class="text-secondary" style="margin: 0;">Dùng mật khẩu tối thiểu 8 ký tự, khác với tên email của bạn.</p>
+        <h2 style="margin: 0 0 4px;" data-i18n-phrase="{{ '2. Bảo mật & Đổi mật khẩu' }}">{{ '2. Bảo mật & Đổi mật khẩu' | tr }}</h2>
+        <p class="text-secondary" style="margin: 0;" data-i18n-phrase="{{ 'Tối thiểu 8 ký tự. Mật khẩu dễ đoán sẽ bị từ chối.' }}">{{ 'Tối thiểu 8 ký tự. Mật khẩu dễ đoán sẽ bị từ chối.' | tr }}</p>
       </div>
 
       <div class="v2-account-form-grid">
         <div class="candidate-field form-field">
-          <label class="form-label" for="current-password">Mật khẩu hiện tại</label>
+          <label class="form-label" for="current-password" data-i18n-phrase="{{ 'Mật khẩu hiện tại' }}">{{ 'Mật khẩu hiện tại' | tr }}</label>
           <div class="v2-password-wrap">
             <input id="current-password" name="current_password" class="form-input" type="password" autocomplete="current-password" maxlength="256" required>
-            <button class="v2-password-toggle" type="button" data-password-toggle="current-password" aria-label="Hiện mật khẩu hiện tại" aria-pressed="false"><span data-eye-label>Hiện</span></button>
+            <button class="v2-password-toggle" type="button" data-password-toggle="current-password" data-password-label="{{ 'Mật khẩu hiện tại' | tr }}" data-i18n-data-password-label-phrase="{{ 'Mật khẩu hiện tại' }}" aria-label="{{ 'Hiện mật khẩu hiện tại' | tr }}" data-i18n-aria-label-phrase="{{ 'Hiện mật khẩu hiện tại' }}" aria-pressed="false"><span data-eye-label data-i18n="auth.eye_show">{{ t('auth.eye_show') }}</span></button>
           </div>
         </div>
 
         <div class="candidate-field form-field">
-          <label class="form-label" for="new-password">Mật khẩu mới</label>
+          <label class="form-label" for="new-password" data-i18n-phrase="{{ 'Mật khẩu mới' }}">{{ 'Mật khẩu mới' | tr }}</label>
           <div class="v2-password-wrap">
             <input id="new-password" name="new_password" class="form-input" type="password" autocomplete="new-password" minlength="8" maxlength="256" required>
-            <button class="v2-password-toggle" type="button" data-password-toggle="new-password" aria-label="Hiện mật khẩu mới" aria-pressed="false"><span data-eye-label>Hiện</span></button>
+            <button class="v2-password-toggle" type="button" data-password-toggle="new-password" data-password-label="{{ 'Mật khẩu mới' | tr }}" data-i18n-data-password-label-phrase="{{ 'Mật khẩu mới' }}" aria-label="{{ 'Hiện mật khẩu mới' | tr }}" data-i18n-aria-label-phrase="{{ 'Hiện mật khẩu mới' }}" aria-pressed="false"><span data-eye-label data-i18n="auth.eye_show">{{ t('auth.eye_show') }}</span></button>
           </div>
         </div>
 
         <div class="candidate-field form-field">
-          <label class="form-label" for="confirm-password">Xác nhận mật khẩu mới</label>
+          <label class="form-label" for="confirm-password" data-i18n-phrase="{{ 'Xác nhận mật khẩu mới' }}">{{ 'Xác nhận mật khẩu mới' | tr }}</label>
           <div class="v2-password-wrap">
             <input id="confirm-password" name="password_confirm" class="form-input" type="password" autocomplete="new-password" minlength="8" maxlength="256" required>
-            <button class="v2-password-toggle" type="button" data-password-toggle="confirm-password" aria-label="Hiện mật khẩu xác nhận" aria-pressed="false"><span data-eye-label>Hiện</span></button>
+            <button class="v2-password-toggle" type="button" data-password-toggle="confirm-password" data-password-label="{{ 'Xác nhận mật khẩu mới' | tr }}" data-i18n-data-password-label-phrase="{{ 'Xác nhận mật khẩu mới' }}" aria-label="{{ 'Hiện mật khẩu xác nhận' | tr }}" data-i18n-aria-label-phrase="{{ 'Hiện mật khẩu xác nhận' }}" aria-pressed="false"><span data-eye-label data-i18n="auth.eye_show">{{ t('auth.eye_show') }}</span></button>
           </div>
         </div>
       </div>
 
       <div class="action-row" style="justify-content: flex-end;">
-        <button class="btn btn--secondary" type="submit">Cập nhật mật khẩu</button>
+        <button class="btn btn--secondary" type="submit" data-i18n-phrase="{{ 'Cập nhật mật khẩu' }}">{{ 'Cập nhật mật khẩu' | tr }}</button>
       </div>
     </form>
 
-    <!-- Card 3: Theme Preference & Sign Out -->
+    <!-- Card 3: Language, Theme Preference & Sign Out -->
     <section class="card v2-account-card v2-account-card--row" aria-labelledby="account-device-heading">
       <div>
-        <h2 id="account-device-heading" style="margin: 0 0 4px;">3. Giao diện &amp; Phiên thiết bị</h2>
-        <p class="text-secondary" style="margin: 0;">Chuyển đổi chế độ Sáng / Tối hoặc đăng xuất khỏi trình duyệt hiện tại.</p>
+        <h2 id="account-device-heading" style="margin: 0 0 4px;" data-i18n-phrase="{{ '3. Giao diện, Ngôn ngữ & Phiên thiết bị' }}">{{ '3. Giao diện, Ngôn ngữ & Phiên thiết bị' | tr }}</h2>
+        <p class="text-secondary" style="margin: 0;" data-i18n-phrase="{{ 'Chuyển đổi ngôn ngữ hiển thị (VI / EN), chế độ Sáng / Tối hoặc đăng xuất khỏi trình duyệt hiện tại.' }}">{{ 'Chuyển đổi ngôn ngữ hiển thị (VI / EN), chế độ Sáng / Tối hoặc đăng xuất khỏi trình duyệt hiện tại.' | tr }}</p>
       </div>
 
       <div class="action-row">
-        <div class="v2-theme-toggle" role="group" aria-label="Chế độ giao diện trên thiết bị này">
-          <button type="button" class="theme-switch__button v2-theme-btn" data-theme-mode="light" aria-pressed="true">{{ icon('sun', 15) }} <span>Sáng</span></button>
-          <button type="button" class="theme-switch__button v2-theme-btn" data-theme-mode="dark" aria-pressed="false">{{ icon('moon', 15) }} <span>Tối</span></button>
+        <div class="v2-lang-toggle" role="group" aria-label="{{ t('settings.lang_group_aria') }}" data-i18n-aria-label="settings.lang_group_aria">
+          <button type="button" class="v2-lang-btn{% if active_lang == 'vi' %} is-active{% endif %}" data-lang-mode="vi" aria-pressed="{{ 'true' if active_lang == 'vi' else 'false' }}">Tiếng Việt</button>
+          <button type="button" class="v2-lang-btn{% if active_lang == 'en' %} is-active{% endif %}" data-lang-mode="en" aria-pressed="{{ 'true' if active_lang == 'en' else 'false' }}">English</button>
+        </div>
+
+        <div class="v2-theme-toggle" role="group" aria-label="{{ t('settings.theme_group_aria') }}" data-i18n-aria-label="settings.theme_group_aria">
+          <button type="button" class="theme-switch__button v2-theme-btn" data-theme-mode="light" aria-pressed="true">{{ icon('sun', 15) }} <span data-i18n="settings.theme_light">{{ t('settings.theme_light') }}</span></button>
+          <button type="button" class="theme-switch__button v2-theme-btn" data-theme-mode="dark" aria-pressed="false">{{ icon('moon', 15) }} <span data-i18n="settings.theme_dark">{{ t('settings.theme_dark') }}</span></button>
         </div>
 
         <form method="post" action="/auth/logout">
           <button class="btn--danger-outline auth-signout" type="submit">
             {{ icon('logout', 16) }}
-            <span>Đăng xuất khỏi thiết bị này</span>
+            <span data-i18n-phrase="{{ 'Đăng xuất khỏi trình duyệt này' }}">{{ 'Đăng xuất khỏi trình duyệt này' | tr }}</span>
           </button>
         </form>
       </div>
@@ -175,21 +181,4 @@
 </div>
 {% endblock %}
 
-{% block extra_scripts %}
-<script>
-  (() => {
-    document.querySelectorAll('[data-password-toggle]').forEach(button => {
-      button.addEventListener('click', () => {
-        const input = document.getElementById(button.dataset.passwordToggle);
-        if (!input) return;
-        const showing = input.type === 'text';
-        input.type = showing ? 'password' : 'text';
-        button.setAttribute('aria-pressed', String(!showing));
-        button.setAttribute('aria-label', showing ? 'Hiện mật khẩu' : 'Ẩn mật khẩu');
-        const label = button.querySelector('[data-eye-label]');
-        if (label) label.textContent = showing ? 'Hiện' : 'Ẩn';
-      });
-    });
-  })();
-</script>
-{% endblock %}
+{% block extra_scripts %}<script src="/static/js/auth.js?v=20261204-v2" defer></script>{% endblock %}

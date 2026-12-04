@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% set nav_active = "interview" %}
 
-{% block title %}Phỏng vấn thử — interviewUS{% endblock %}
+{% block title %}{{ 'Phỏng vấn ảo — interviewUS' | tr }}{% endblock %}
 {% block extra_head %}
   <link rel="stylesheet" href="/static/css/interview_hub.css?v=20261204-v2">
 {% endblock %}
@@ -19,41 +19,57 @@
   <div class="v2-intro-grid">
     <div class="stack app-page-header__copy">
       {{ page_meta('interview') }}
-      <h1 id="welcome-heading">Luyện phỏng vấn kỹ thuật Backend với căn cứ từ bài làm</h1>
-      <p class="reading-measure">
-        Thực hành trả lời tự luận cho vị trí <strong>Backend Intern / Fresher</strong> (Java &amp; Python).
-        Mỗi câu trả lời được đối chiếu trực tiếp với tiêu chí rubric và trích dẫn nguyên văn,
-        tách biệt rõ phần đạt, cần bổ sung, chưa đạt và chưa đủ bằng chứng.
-      </p>
+      <h1 id="welcome-heading" data-i18n="interview.hero_title">{{ t('interview.hero_title') }}</h1>
+      <p class="reading-measure" data-i18n="interview.hero_lead">{{ t('interview.hero_lead') }}</p>
+
+      <div class="v2-chip-row">
+        {% set counts = adaptive_counts | default({'strength': 0, 'practice': 0}) %}
+        {% if counts.practice > 0 or counts.strength > 0 %}
+          <span class="badge badge--partial" data-i18n="interview.signal_gap" data-i18n-params='{{ {"count": counts.practice} | tojson }}'>
+            {{ t('interview.signal_gap', count=counts.practice) }}
+          </span>
+          <span class="badge badge--met" data-i18n="interview.signal_strength" data-i18n-params='{{ {"count": counts.strength} | tojson }}'>
+            {{ t('interview.signal_strength', count=counts.strength) }}
+          </span>
+        {% else %}
+          <span class="badge badge--neutral" data-i18n="interview.signal_baseline">
+            {{ t('interview.signal_baseline') }}
+          </span>
+        {% endif %}
+      </div>
 
       <div class="action-row">
         <a class="btn btn--primary" href="/setup" id="open-interview-setup">
-          <span>Bắt đầu luyện tập</span>
+          <span data-i18n="interview.cta_adaptive">{{ t('interview.cta_adaptive') }}</span>
           {{ icon('arrow-right', 18) }}
         </a>
         <a class="btn btn--secondary" href="/question-bank">
           {{ icon('book', 18) }}
-          <span>Mở Kho câu hỏi</span>
+          <span data-i18n="nav.question_bank">{{ t('nav.question_bank') }}</span>
         </a>
       </div>
     </div>
 
     <div class="v2-intro-specs">
-      <h2>4 dạng câu hỏi trong phiên</h2>
-      <div class="v2-chip-row" aria-label="Bốn nhóm câu hỏi trong phiên">
-        <span class="v2-type-chip v2-type-chip--knowledge">Kiến thức lập trình</span>
-        <span class="v2-type-chip v2-type-chip--case">Tình huống kỹ thuật</span>
-        <span class="v2-type-chip v2-type-chip--algorithm">Giải thích thuật toán</span>
-        <span class="v2-type-chip v2-type-chip--critique">Phản biện code AI</span>
+      <h2 data-i18n-phrase="{{ '4 dạng câu hỏi trong phiên' }}">{{ '4 dạng câu hỏi trong phiên' | tr }}</h2>
+      <div class="v2-chip-row" aria-label="{{ 'Bốn nhóm câu hỏi trong phiên' | tr }}" data-i18n-aria-label-phrase="{{ 'Bốn nhóm câu hỏi trong phiên' }}">
+        <span class="v2-type-chip v2-type-chip--knowledge" data-i18n-phrase="{{ 'Kiến thức lập trình' }}">{{ 'Kiến thức lập trình' | tr }}</span>
+        <span class="v2-type-chip v2-type-chip--case" data-i18n-phrase="{{ 'Tình huống kỹ thuật' }}">{{ 'Tình huống kỹ thuật' | tr }}</span>
+        <span class="v2-type-chip v2-type-chip--algorithm" data-i18n-phrase="{{ 'Giải thích thuật toán' }}">{{ 'Giải thích thuật toán' | tr }}</span>
+        <span class="v2-type-chip v2-type-chip--critique" data-i18n-phrase="{{ 'Phản biện code AI' }}">{{ 'Phản biện code AI' | tr }}</span>
       </div>
       <ul class="v2-plain-checks">
-        <li><strong>Thời lượng ước tính:</strong> khoảng 25–35 phút, không giới hạn đồng hồ đếm ngược cứng.</li>
-        <li><strong>Minh bạch theo bằng chứng:</strong> Tiêu chí chưa đủ bằng chứng không bị tính thành điểm 0.</li>
-        <li><strong>Lưu nháp hai lớp:</strong> Tự động lưu trên trình duyệt và máy chủ khi đang làm bài.</li>
+        <li><strong data-i18n="interview.spec_duration_label">{{ t('interview.spec_duration_label') }}</strong>: <span data-i18n-phrase="{{ 'khoảng 25–35 phút (ước tính), không giới hạn đồng hồ đếm ngược cứng.' }}">{{ 'khoảng 25–35 phút (ước tính), không giới hạn đồng hồ đếm ngược cứng.' | tr }}</span></li>
+        <li><strong data-i18n="interview.spec_rubric_label">{{ t('interview.spec_rubric_label') }}</strong>: <span data-i18n="interview.spec_rubric_value">{{ t('interview.spec_rubric_value') }}</span></li>
+        <li><strong data-i18n="interview.spec_privacy_label">{{ t('interview.spec_privacy_label') }}</strong>: <span data-i18n="interview.spec_privacy_value">{{ t('interview.spec_privacy_value') }}</span></li>
       </ul>
     </div>
   </div>
 </section>
 
 {% include "partials/session_history.html" %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/js/interview_hub.js?v=20261204-v2" defer></script>
 {% endblock %}

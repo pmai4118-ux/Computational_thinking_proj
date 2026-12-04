@@ -1,5 +1,7 @@
 (() => {
   "use strict";
+  const ui = (key, fallback) => window.__I18N__?.t(key) ?? fallback;
+  const localeText = (text) => window.__I18N__?.tr?.(text) ?? text;
 
   const page = document.querySelector("[data-exercise-page]");
   if (!page) return;
@@ -94,11 +96,15 @@
         throw new Error("Nội dung bài tập không khớp phiên bản đã đề xuất.");
       }
       detail.replaceChildren();
-      detail.append(node("h3", "v2-mini-heading", "Hướng dẫn thực hiện"));
-      detail.append(node("p", "", data.instructions));
+      detail.append(node("h3", "v2-mini-heading", localeText("Hướng dẫn thực hiện")));
+      const instrPara = node("p", "", data.instructions);
+      if (window.InterviewMarkdown) window.InterviewMarkdown.formatRichText(instrPara, data.instructions);
+      detail.append(instrPara);
       if (data.observable_outcome) {
-        detail.append(node("h3", "v2-mini-heading", "Kết quả cần tự kiểm chứng"));
-        detail.append(node("p", "", data.observable_outcome));
+        detail.append(node("h3", "v2-mini-heading", localeText("Kết quả cần tự kiểm chứng")));
+        const outPara = node("p", "", data.observable_outcome);
+        if (window.InterviewMarkdown) window.InterviewMarkdown.formatRichText(outPara, data.observable_outcome);
+        detail.append(outPara);
       }
       detail.hidden = false;
       button.hidden = true;
@@ -252,7 +258,7 @@
   async function loadRecommendations() {
     activity?.start({ kind: "loading", title: "Đang chuẩn bị hướng dẫn ôn tập", description: "Tìm học liệu có nguồn gắn với điểm thiếu đã được xác nhận trong phiên." });
     statusBox.hidden = false;
-    statusBox.textContent = "Đang tải đề xuất từ phiên…";
+    statusBox.textContent = ui("phrase.134374f6e6a4", "Đang tải đề xuất từ phiên…");
     errorBox.hidden = true;
     content.hidden = true;
     try {

@@ -360,19 +360,24 @@ class DecisionReplayController:
             title=run.title,
             summary=run.summary,
             question_prompt=(
-                question.prompt.replace("\u2192", " sang ") if question is not None else None
+                question.prompt.replace("\u2192", " to " if question.language == "en" else " sang ")
+                if question is not None
+                else None
             ),
             question_code=question.code if question is not None else None,
             question_code_language=question.code_language if question is not None else None,
             question_constraints=(
-                tuple(c.replace("\u2192", " sang ") for c in question.constraints)
+                tuple(
+                    c.replace("\u2192", " to " if question.language == "en" else " sang ")
+                    for c in question.constraints
+                )
                 if question is not None
                 else ()
             ),
             question_source_id=str(question.source_id) if question is not None else None,
             question_assumptions=(
                 tuple(
-                    a.replace("\u2192", " sang ")
+                    a.replace("\u2192", " to " if question.language == "en" else " sang ")
                     for a in question.replay_grounding.environment_assumptions
                 )
                 if question is not None and question.replay_grounding is not None
@@ -438,13 +443,15 @@ class DecisionReplayController:
             ),
         ) from error
 
-    def get_hub(self, *, owner_token: str | None) -> ReplayHubDTO:
+    def get_hub(self, *, owner_token: str | None, language: str | None = None) -> ReplayHubDTO:
         token_hash = hash_owner_token(owner_token) if owner_token else ""
+        eligible_lang = "en" if language == "en" else "vi"
         eligible = (
             tuple(
                 self._eligible_dto(item)
                 for item in self._service.list_eligible_answers_for_owner(
-                    owner_token_hash=token_hash
+                    owner_token_hash=token_hash,
+                    language=eligible_lang,
                 )
             )
             if token_hash
@@ -458,7 +465,10 @@ class DecisionReplayController:
             if token_hash
             else ()
         )
-        cases = tuple(self._case_dto(item) for item in self._service.list_catalog_cases())
+        cases = tuple(
+            self._case_dto(item)
+            for item in self._service.list_catalog_cases(language=language)
+        )
         return ReplayHubDTO(
             eligible_answers=eligible,
             recent_runs=recent,
@@ -784,7 +794,16 @@ def build_decision_replay_router(controller: DecisionReplayController) -> APIRou
 
     @router.get("/api/replays", response_model=ReplayHubDTO)
     def get_replay_hub(request: Request) -> ReplayHubDTO:
-        return controller.get_hub(owner_token=request.cookies.get(OWNER_COOKIE_NAME))
+        raw_lang = (
+            request.headers.get("x-display-locale")
+            or request.query_params.get("lang")
+            or request.cookies.get("interviewus.lang")
+            or ""
+        ).strip().casefold()
+        return controller.get_hub(
+            owner_token=request.cookies.get(OWNER_COOKIE_NAME),
+            language=raw_lang if raw_lang in ("vi", "en") else None,
+        )
 
     @router.post(
         "/api/replays/cases/{question_id}/runs",

@@ -1,5 +1,8 @@
 (() => {
   "use strict";
+  const fmt = (key, params, fallback) => window.__I18N__?.t(key, params) ?? fallback;
+  const localeText = text => window.__I18N__?.tr?.(text) ?? text;
+  const ui = (key, fallback) => window.__I18N__?.t(key) ?? fallback;
   const page = document.querySelector("[data-workspace]");
   const form = document.querySelector("#answer-form");
   if (!page || !form) return;
@@ -46,8 +49,7 @@
   const structuredDraftKey = `draft:v2:${sessionId}:${questionId}:v${questionVersion}`;
   const codingLang = (codingPanel && codingPanel.dataset && codingPanel.dataset.codingLang) || "python";
   const starterCode = (codingPanel && codingPanel.dataset && codingPanel.dataset.starterCode) || "";
-
-  const OUTLINE_TEMPLATE = [
+  const OUTLINE_TEMPLATE_VI = [
     "1. Phân tích vấn đề & giả định:",
     "- ",
     "",
@@ -55,6 +57,17 @@
     "- ",
     "",
     "3. Cách xác minh / kiểm thử:",
+    "- ",
+  ].join("\n");
+
+  const OUTLINE_TEMPLATE_EN = [
+    "1. Problem analysis & assumptions:",
+    "- ",
+    "",
+    "2. Proposed approach & trade-offs:",
+    "- ",
+    "",
+    "3. Verification / test plan:",
     "- ",
   ].join("\n");
 
@@ -95,6 +108,32 @@
   let readingSource = false;
   let leaving = false;
 
+  window.__I18N__?.registerGuard(async () => {
+    if (busy || submissionUncertain || leaving) return false;
+    setBusy(true);
+    const editors = Array.from(new Set([field, codeField, ...(page.querySelectorAll?.('textarea') || [])].filter(Boolean)));
+    const previous = editors.map(editor => editor.readOnly);
+    editors.forEach(editor => { editor.readOnly = true; });
+    const unlock = () => {
+      editors.forEach((editor, index) => { editor.readOnly = previous[index]; });
+      setBusy(false);
+    };
+    window.__I18N__.status(window.__I18N__.t('language.saving'));
+    let timeout;
+    try {
+      await Promise.race([
+        flushDraft(),
+        new Promise((_, reject) => { timeout = window.setTimeout(() => reject(new Error(window.__I18N__.t('language.failed'))), 15000); }),
+      ]);
+      return { commit: () => { leaving = true; }, cancel: () => { leaving = false; unlock(); } };
+    } catch (_) {
+      unlock();
+      throw new Error(window.__I18N__.t('language.failed'));
+    } finally {
+      window.clearTimeout(timeout);
+    }
+  });
+
   function hasCodeEditor() {
     return Boolean(codeField && typeof codeField.value === "string");
   }
@@ -115,7 +154,7 @@
       if (typeof toggleCodeBtn.setAttribute === "function") {
         toggleCodeBtn.setAttribute("aria-expanded", open ? "true" : "false");
       }
-      toggleCodeBtn.textContent = open ? "Ẩn khung viết mã" : "Mở khung viết mã";
+      toggleCodeBtn.textContent = open ? localeText("Ẩn khung viết mã") : ui("phrase.f69e43caf096", "Mở khung viết mã");
     }
   }
 
@@ -141,7 +180,7 @@
     if (!codeLineCount || !hasCodeEditor()) return;
     const raw = codeField.value;
     const lines = raw ? raw.split(/\r?\n/).length : 0;
-    codeLineCount.textContent = `${lines} dòng mã`;
+    codeLineCount.textContent = fmt("display.code_lines", {n:lines}, `${lines} dòng mã`);
   }
 
   function hideCtrlEnterConfirm() {
@@ -160,7 +199,13 @@
     if (!counter) return;
     const combined = composeAnswerText();
     const words = countWords(combined);
-    counter.textContent = `${words.toLocaleString("vi-VN")} từ · thường 80–180 từ (${combined.length.toLocaleString("vi-VN")} / 20.000 ký tự)`;
+    const isEnLocale = (window.__I18N__?.getLocale?.() ?? document.documentElement?.lang) === "en";
+    if (isEnLocale) {
+      const charText = window.__I18N__?.t?.('workspace.characters', { count: combined.length.toLocaleString('en-US') }) || `${combined.length.toLocaleString("en-US")} / 20,000 characters`;
+      counter.textContent = `${words.toLocaleString("en-US")} words · target 80–180 words (${charText})`;
+    } else {
+      counter.textContent = `${words.toLocaleString("vi-VN")} từ · thường 80–180 từ (${combined.length.toLocaleString("vi-VN")} / 20.000 ký tự)`;
+    }
     if (counter.classList) {
       counter.classList.toggle("workspace-counter--over", combined.length > 20000);
     }
@@ -212,14 +257,14 @@
     saveChain = saveChain.catch(() => {}).then(async () => {
       if (leaving || leaveDialog?.open) return;
       if (!api || typeof api.saveDraft !== "function") {
-        if (label) label.textContent = "Script trình duyệt chưa đồng bộ. Hãy tải lại trang (Ctrl+F5).";
-        throw new Error("Phiên bản script trình duyệt đã cũ; hãy nhấn Ctrl+F5 để tải lại trang.");
+        if (label) label.textContent = localeText("Script trình duyệt chưa đồng bộ. Hãy tải lại trang (Ctrl+F5).");
+        throw new Error(localeText("Phiên bản script trình duyệt đã cũ; hãy nhấn Ctrl+F5 để tải lại trang."));
       }
-      if (label) label.textContent = "Đang lưu bản nháp…";
+      if (label) label.textContent = localeText("Đang lưu bản nháp…");
       await api.saveDraft(sessionId, { question_id: questionId, question_version: questionVersion, text });
       savedText = text;
       if (composeAnswerText() === text) draftDirty = false;
-      if (label) label.textContent = composeAnswerText() === text ? "Đã lưu bản nháp" : "Đang lưu bản nháp…";
+      if (label) label.textContent = composeAnswerText() === text ? ui("phrase.511c02e0d083", "Đã lưu bản nháp") : localeText("Đang lưu bản nháp…");
     });
     return saveChain;
   }
@@ -243,7 +288,7 @@
     if (error) error.hidden = true;
     if (errorActions) errorActions.hidden = true;
     draftDirty = true;
-    if (label) label.textContent = "Bản nháp chưa lưu xong";
+    if (label) label.textContent = ui("phrase.ee3f691ef4a7", "Bản nháp chưa lưu xong");
     if (typeof window.clearTimeout === "function") window.clearTimeout(timer);
     const text = composeAnswerText();
     if (!page.dataset.answerId) {
@@ -251,7 +296,7 @@
     }
     if (typeof window.setTimeout === "function") {
       timer = window.setTimeout(() => saveDraft(text).catch(() => {
-        if (label) label.textContent = "Chưa lưu được trên máy chủ · Đã giữ tạm trên trình duyệt";
+        if (label) label.textContent = ui("phrase.97498ac061c1", "Chưa lưu được trên máy chủ · Đã giữ tạm trên trình duyệt");
       }), 600);
     }
   }
@@ -379,7 +424,8 @@
       const start = typeof field.selectionStart === "number" ? field.selectionStart : current.length;
       const end = typeof field.selectionEnd === "number" ? field.selectionEnd : current.length;
       const prefix = start > 0 && !current.slice(0, start).endsWith("\n") ? "\n\n" : "";
-      const insertion = `${prefix}${OUTLINE_TEMPLATE}`;
+      const isEnLocale = (window.__I18N__?.getLocale?.() ?? document.documentElement?.lang) === "en";
+      const insertion = `${prefix}${isEnLocale ? OUTLINE_TEMPLATE_EN : OUTLINE_TEMPLATE_VI}`;
       field.value = `${current.slice(0, start)}${insertion}${current.slice(end)}`;
       if (typeof field.focus === "function") field.focus();
       scheduleDraftSave();
@@ -569,9 +615,9 @@
       setBusy(true);
       if (error) error.hidden = true;
       window.InterviewActivity?.buttonBusy(exit, true);
-      activity?.start({ kind: "saving", title: "Đang lưu bản nháp", description: "Lưu nội dung hiện tại lên máy chủ để bạn có thể tiếp tục sau." });
+      activity?.start({ kind: "saving", title: localeText("Đang lưu bản nháp"), description: localeText("Lưu nội dung hiện tại lên máy chủ để bạn có thể tiếp tục sau.") });
       try { await flushDraft(); leaving = true; window.location.assign("/"); }
-      catch (err) { showError(`${err.message || "Chưa lưu được bản nháp."} Nội dung vẫn ở ô trả lời; hãy thử lại.`, { allowCopy: true }); }
+      catch (err) { showError(`${err.message || ui("phrase.35cb9048f41f", "Chưa lưu được bản nháp.")} ${localeText("Nội dung vẫn ở ô trả lời; hãy thử lại.")}`, { allowCopy: true }); }
       finally { setBusy(false); }
     });
   }
@@ -583,9 +629,9 @@
       setBusy(true);
       if (error) error.hidden = true;
       window.InterviewActivity?.buttonBusy(next, true);
-      activity?.start({ kind: "loading", title: "Đang chuyển câu hỏi", description: "Chuẩn bị câu hỏi tiếp theo trong phiên." });
+      activity?.start({ kind: "loading", title: ui("phrase.b42ba406b575", "Đang chuyển câu hỏi"), description: ui("phrase.5ca988899b9d", "Chuẩn bị câu hỏi tiếp theo trong phiên.") });
       try { await advance(); }
-      catch (err) { showError(`${err.message || "Chưa thể chuyển câu."} Bài đã gửi vẫn được giữ.`); }
+      catch (err) { showError(`${err.message || ui("phrase.9426f16a08c9", "Chưa thể chuyển câu.")} Bài đã gửi vẫn được giữ.`); }
       finally { setBusy(false); }
     });
   }
@@ -599,12 +645,12 @@
     hideCtrlEnterConfirm();
     const text = composeAnswerText();
     if (!text.trim()) {
-      showError("Vui lòng nhập câu trả lời hoặc mã nguồn trước khi gửi.");
+      showError(localeText("Vui lòng nhập câu trả lời hoặc mã nguồn trước khi gửi."));
       if (field) field.focus();
       return;
     }
     if (text.length > 20000) {
-      showError("Tổng độ dài giải thích và mã nguồn vượt quá 20.000 ký tự.");
+      showError(localeText("Tổng độ dài giải thích và mã nguồn vượt quá 20.000 ký tự."));
       if (field) field.focus();
       return;
     }
@@ -614,9 +660,9 @@
     window.InterviewActivity?.buttonBusy(submit, true);
     if (status) {
       status.hidden = false;
-      status.textContent = "Đang lưu câu trả lời…";
+      status.textContent = ui("phrase.5c41061c84b2", "Đang lưu câu trả lời…");
     }
-    activity?.start({ kind: "saving", title: "Đang lưu câu trả lời của bạn", description: "Bản nháp đã lưu. Chờ máy chủ xác nhận trước khi chuyển sang bước tiếp theo." });
+    activity?.start({ kind: "saving", title: ui("phrase.e8c90b7cf39c", "Đang lưu câu trả lời của bạn"), description: ui("phrase.40377550ee47", "Bản nháp đã lưu. Chờ máy chủ xác nhận trước khi chuyển sang bước tiếp theo.") });
     let submissionSent = false;
     try {
       await flushDraft();
@@ -631,21 +677,21 @@
       submit.hidden = true;
       await advance();
     } catch (err) {
-      showError(`${err.message || "Chưa thể lưu hoặc chuyển câu."} Nội dung vẫn được giữ; hãy thử lại hoặc sao chép bản nháp.`, { allowCopy: true });
+      showError(`${err.message || ui("phrase.6e7de9e0b2bc", "Chưa thể lưu hoặc chuyển câu.")} ${localeText("Nội dung vẫn được giữ; hãy thử lại hoặc sao chép bản nháp.")}`, { allowCopy: true });
       if (submissionSent) {
         submissionUncertain = true;
         submit.hidden = true;
         if (status) {
-          status.textContent = "Tải lại trang để kiểm tra bài đã gửi và tiếp tục. Bản nháp đã được lưu trước khi gửi.";
+          status.textContent = ui("phrase.bc4653e72114", "Tải lại trang để kiểm tra bài đã gửi và tiếp tục. Bản nháp đã được lưu trước khi gửi.");
           const reload = document.createElement("button");
           reload.type = "button";
           reload.className = "btn btn--secondary";
-          reload.textContent = "Tải lại phiên";
+          reload.textContent = ui("phrase.0fb0f1f1bb1e", "Tải lại phiên");
           reload.addEventListener("click", () => { leaving = true; window.location.reload(); });
           status.insertAdjacentElement("afterend", reload);
         }
       } else if (status) {
-        status.textContent = "Chưa gửi được câu trả lời. Hãy thử lại.";
+        status.textContent = ui("phrase.d16b8cdd9a98", "Chưa gửi được câu trả lời. Hãy thử lại.");
       }
     } finally { setBusy(false); }
   }

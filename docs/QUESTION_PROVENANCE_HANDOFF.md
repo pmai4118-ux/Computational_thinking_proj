@@ -174,3 +174,14 @@ Registered Question IDs:
 - `review.bt.blocking_requests_in_async_route.en.v1`
 - `review.bt.missing_constant_time_hmac.vi.v1`
 - `review.bt.missing_constant_time_hmac.en.v1`
+
+### English editions of C02 – C05 legacy questions (8 EN records)
+
+- `prog.c02.mutable_default_arg.en.v1`
+- `prog.c02.closure_late_binding.en.v1`
+- `case.c03.inventory_race.en.v1`
+- `case.c03.transfer_deadlock.en.v1`
+- `algo.c04.bisect_left_bounds.en.v1`
+- `algo.c04.balanced_brackets_stack.en.v1`
+- `review.c05.binary_search_precheck.en.v1`
+- `review.c05.sql_query_parameterization.en.v1`

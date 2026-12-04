@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% set nav_active = "jd" %}
 
-{% block title %}Phân tích JD &amp; Khoảng cách kỹ năng — interviewUS{% endblock %}
+{% block title %}{{ 'Phân tích JD & Khoảng cách kỹ năng — interviewUS' | tr }}{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="/static/css/features.css?v=20261204-v2">
 {% endblock %}
@@ -11,17 +11,17 @@
   <!-- Left Column: JD Input Form (D11b / S10: 8.000 chars max) -->
   <section class="card v2-jd-composer-card stack" aria-labelledby="jd-composer-heading">
     <div>
-      <h2 id="jd-composer-heading" style="margin: 0 0 4px;">{{ form_heading_text }}</h2>
-      <p class="text-secondary" style="margin: 0;">
-        Văn bản JD được xử lý thuần túy như dữ liệu đầu vào để trích xuất kỹ năng kèm trích dẫn nguyên văn — không thực thi bất kỳ chỉ thị nào nhúng trong tin tuyển dụng.
+      <h2 id="jd-composer-heading" style="margin: 0 0 4px;" data-i18n-phrase="{{ form_heading_text }}">{{ form_heading_text | tr }}</h2>
+      <p class="text-secondary" style="margin: 0;" data-i18n-phrase="{{ 'Văn bản JD được xử lý như dữ liệu thô để trích xuất kỹ năng kèm dẫn chứng nguyên văn.' }}">
+        {{ 'Văn bản JD được xử lý như dữ liệu thô để trích xuất kỹ năng kèm dẫn chứng nguyên văn.' | tr }}
       </p>
     </div>
 
     <form method="post" action="/jd" class="stack" id="jd-form">
       <div class="form-field">
         <div class="v2-jd-label-row">
-          <label class="form-label" for="jd-raw-text">Nội dung mô tả công việc (JD)</label>
-          <span class="form-hint" id="jd-char-counter" aria-live="polite">0 / 8.000 ký tự</span>
+          <label class="form-label" for="jd-raw-text" data-i18n-phrase="{{ 'Nội dung mô tả công việc (JD)' }}">{{ 'Nội dung mô tả công việc (JD)' | tr }}</label>
+          <span class="form-hint" id="jd-char-counter" aria-live="polite">{{ '0 / 8,000 chars' if current_lang() == 'en' else '0 / 8.000 ký tự' }}</span>
         </div>
         <textarea
           id="jd-raw-text"
@@ -31,52 +31,53 @@
           required
           maxlength="8000"
           aria-describedby="jd-char-counter jd-raw-hint"
-          placeholder="Dán yêu cầu kỹ thuật từ tin tuyển dụng Backend Intern / Fresher (tiếng Việt hoặc tiếng Anh)..."
+          placeholder="{{ 'Dán yêu cầu kỹ thuật từ tin tuyển dụng Backend Intern / Fresher (tiếng Việt hoặc tiếng Anh)...' | tr }}"
+          data-i18n-placeholder-phrase="{{ 'Dán yêu cầu kỹ thuật từ tin tuyển dụng Backend Intern / Fresher (tiếng Việt hoặc tiếng Anh)...' }}"
         >{{ form_values.raw_text if form_values else '' }}</textarea>
-        <p class="form-hint" id="jd-raw-hint" style="margin: 4px 0 0;">
-          Giới hạn tối đa 8.000 ký tự để tập trung vào phần yêu cầu công việc và kỹ năng kỹ thuật cốt lõi.
+        <p class="form-hint" id="jd-raw-hint" style="margin: 4px 0 0;" data-i18n-phrase="{{ 'Giới hạn tối đa 8.000 ký tự để tập trung vào phần yêu cầu công việc và kỹ năng kỹ thuật cốt lõi.' }}">
+          {{ 'Giới hạn tối đa 8.000 ký tự để tập trung vào phần yêu cầu công việc và kỹ năng kỹ thuật cốt lõi.' | tr }}
         </p>
       </div>
 
       <details class="ui-disclosure">
         <summary>
-          <span>Thông tin nguồn JD (tùy chọn — lưu tách biệt với kết quả phân tích)</span>
+          <span data-i18n-phrase="{{ 'Thông tin nguồn JD (tùy chọn — lưu tách biệt với kết quả phân tích)' }}">{{ 'Thông tin nguồn JD (tùy chọn — lưu tách biệt với kết quả phân tích)' | tr }}</span>
         </summary>
         <div class="ui-disclosure__body v2-jd-meta-grid">
           <div class="form-field">
-            <label class="form-label" for="jd-title">Nhãn / Vị trí tuyển dụng</label>
+            <label class="form-label" for="jd-title" data-i18n-phrase="{{ 'Vị trí tuyển dụng' }}">{{ 'Vị trí tuyển dụng' | tr }}</label>
             <input id="jd-title" name="title" class="form-input" type="text" maxlength="200"
                    value="{{ form_values.title if form_values else '' }}"
-                   placeholder="Ví dụ: Backend Developer Intern (Java / PostgreSQL)">
+                   placeholder="Backend Developer Intern (Java / PostgreSQL)">
           </div>
           <div class="form-field">
-            <label class="form-label" for="jd-company">Công ty / Nhóm tuyển dụng</label>
+            <label class="form-label" for="jd-company" data-i18n-phrase="{{ 'Công ty / Nhóm tuyển dụng' }}">{{ 'Công ty / Nhóm tuyển dụng' | tr }}</label>
             <input id="jd-company" name="company" class="form-input" type="text" maxlength="200"
                    value="{{ form_values.company if form_values else '' }}"
-                   placeholder="Tùy chọn">
+                   placeholder="{{ 'Tùy chọn' | tr }}" data-i18n-placeholder-phrase="{{ 'Tùy chọn' }}">
           </div>
           <div class="form-field">
-            <label class="form-label" for="jd-url">Liên kết nguồn (http:// hoặc https://)</label>
+            <label class="form-label" for="jd-url" data-i18n-phrase="{{ 'Liên kết nguồn (http:// hoặc https://)' }}">{{ 'Liên kết nguồn (http:// hoặc https://)' | tr }}</label>
             <input id="jd-url" name="source_url" class="form-input" type="url" maxlength="1000"
                    value="{{ form_values.source_url if form_values else '' }}"
                    placeholder="https://...">
           </div>
           <div class="form-field">
-            <label class="form-label" for="jd-published">Ngày đăng tin (tùy chọn)</label>
+            <label class="form-label" for="jd-published" data-i18n-phrase="{{ 'Ngày đăng tin (tùy chọn)' }}">{{ 'Ngày đăng tin (tùy chọn)' | tr }}</label>
             <input id="jd-published" name="published_at" class="form-input" type="text" maxlength="64"
                    value="{{ form_values.published_at if form_values else '' }}"
-                   placeholder="Ví dụ: 2026-12-01">
+                   placeholder="2026-12-01">
           </div>
         </div>
       </details>
 
       <div class="action-row">
         <button type="submit" class="btn btn--primary">
-          <span>Phân tích JD</span>
+          <span data-i18n-phrase="{{ 'Phân tích JD và đối chiếu hồ sơ' }}">{{ 'Phân tích JD và đối chiếu hồ sơ' | tr }}</span>
           {{ icon('arrow-right', 16) }}
         </button>
         <button type="button" class="btn btn--secondary" id="fill-sample-jd">
-          <span>Điền JD mẫu Backend Intern</span>
+          <span data-i18n-phrase="{{ 'Điền JD mẫu Backend Intern' }}">{{ 'Điền JD mẫu Backend Intern' | tr }}</span>
         </button>
       </div>
     </form>
@@ -85,17 +86,17 @@
   <!-- Right Column: How JD Comparison Works + Recent JD Analyses -->
   <aside class="stack">
     <section class="card v2-jd-guide-card stack" aria-labelledby="jd-guide-heading">
-      <h2 id="jd-guide-heading" style="margin: 0; font-size: 1rem;">Cách đối chiếu JD minh bạch</h2>
+      <h2 id="jd-guide-heading" style="margin: 0; font-size: 1rem;" data-i18n-phrase="{{ 'Cách đối chiếu JD minh bạch' }}">{{ 'Cách đối chiếu JD minh bạch' | tr }}</h2>
       <ul class="v2-plain-checks">
-        <li><strong>Đã có căn cứ:</strong> Kỹ năng trong JD đã được chứng minh qua các câu trả lời đạt chuẩn của bạn.</li>
-        <li><strong>Cần luyện thêm:</strong> Kỹ năng JD yêu cầu nhưng bạn chưa kiểm tra hoặc còn thiếu ý trong phiên gần nhất.</li>
-        <li><strong>Ngoài phạm vi:</strong> Công nghệ xuất hiện trong JD nhưng chưa nằm trong bộ chấm hiện hành — được hiển thị riêng, không ép gán sai.</li>
+        <li><strong data-i18n-phrase="{{ 'Đã có căn cứ:' }}">{{ 'Đã có căn cứ:' | tr }}</strong> <span data-i18n-phrase="{{ 'Kỹ năng trong JD đã được chứng minh qua các câu trả lời đạt chuẩn của bạn.' }}">{{ 'Kỹ năng trong JD đã được chứng minh qua các câu trả lời đạt chuẩn của bạn.' | tr }}</span></li>
+        <li><strong data-i18n-phrase="{{ 'Cần luyện thêm:' }}">{{ 'Cần luyện thêm:' | tr }}</strong> <span data-i18n-phrase="{{ 'Kỹ năng JD yêu cầu nhưng bạn chưa kiểm tra hoặc còn thiếu ý trong phiên gần nhất.' }}">{{ 'Kỹ năng JD yêu cầu nhưng bạn chưa kiểm tra hoặc còn thiếu ý trong phiên gần nhất.' | tr }}</span></li>
+        <li><strong data-i18n-phrase="{{ 'Ngoài phạm vi:' }}">{{ 'Ngoài phạm vi:' | tr }}</strong> <span data-i18n-phrase="{{ 'Công nghệ xuất hiện trong JD nhưng chưa nằm trong bộ chấm hiện hành — được hiển thị riêng, không ép gán sai.' }}">{{ 'Công nghệ xuất hiện trong JD nhưng chưa nằm trong bộ chấm hiện hành — được hiển thị riêng, không ép gán sai.' | tr }}</span></li>
       </ul>
     </section>
 
     <section class="card v2-jd-history-card stack" aria-labelledby="jd-history-heading">
       <div class="v2-section-head">
-        <h2 id="jd-history-heading" style="margin: 0; font-size: 1rem;">Bản phân tích JD gần đây</h2>
+        <h2 id="jd-history-heading" style="margin: 0; font-size: 1rem;" data-i18n-phrase="{{ 'Bản phân tích JD gần đây' }}">{{ 'Bản phân tích JD gần đây' | tr }}</h2>
         {% if history %}
           <span class="badge badge--neutral">{{ history|length }}</span>
         {% endif %}
@@ -107,22 +108,22 @@
             <li class="v2-jd-history-row{% if detail and item.analysis_id == detail.analysis_id %} is-current{% endif %}">
               <div class="v2-jd-history-row__copy">
                 <a class="v2-jd-history-link" href="/jd/{{ item.analysis_id }}">
-                  <strong>{{ item.title or "Bản phân tích JD chưa đặt tiêu đề" }}</strong>
+                  <strong data-i18n-phrase="{{ (item.title or 'Bản phân tích JD chưa đặt tiêu đề') }}">{{ (item.title or "Bản phân tích JD chưa đặt tiêu đề") | tr }}</strong>
                 </a>
                 {% if item.company %}
                   <span class="text-muted">{{ item.company }}</span>
                 {% endif %}
                 <span class="text-muted" style="font-size: 0.75rem;">
-                  {{ item.matched_skill_count }} kỹ năng khớp · {{ item.unmatched_term_count }} ngoài phạm vi
+                  {{ item.matched_skill_count }} {{ 'core skills' if current_lang() == 'en' else 'kỹ năng khớp' }} · {{ item.unmatched_term_count }} {{ 'out of scope' if current_lang() == 'en' else 'ngoài phạm vi' }}
                 </span>
               </div>
-              <a class="btn btn--secondary btn--sm" href="/jd/{{ item.analysis_id }}">Xem</a>
+              <a class="btn btn--secondary btn--sm" href="/jd/{{ item.analysis_id }}" data-i18n-phrase="{{ 'Xem kết quả' }}">{{ 'Xem kết quả' | tr }}</a>
             </li>
           {% endfor %}
         </ul>
       {% else %}
-        <p class="text-secondary" style="margin: 0; font-size: 0.875rem;">
-          Chưa có bản phân tích JD nào trong tài khoản này. Dán nội dung JD ở cột trái để bắt đầu.
+        <p class="text-secondary" style="margin: 0; font-size: 0.875rem;" data-i18n-phrase="{{ 'Chưa có bản phân tích nào trên trình duyệt này. Hãy dán một JD ở khung bên cạnh hoặc dùng nút JD mẫu để kiểm tra.' }}">
+          {{ 'Chưa có bản phân tích nào trên trình duyệt này. Hãy dán một JD ở khung bên cạnh hoặc dùng nút JD mẫu để kiểm tra.' | tr }}
         </p>
       {% endif %}
     </section>
@@ -149,36 +150,36 @@
       <div class="app-page-header__copy">
         <div class="action-row">
           {{ page_meta('jd', tag='Kết quả phân tích JD') }}
-          <a class="btn btn--ghost btn--sm" href="/jd">+ Phân tích JD mới</a>
+          <a class="btn btn--ghost btn--sm" href="/jd">+ <span data-i18n-phrase="{{ 'Phân tích JD mới' }}">{{ 'Phân tích JD mới' | tr }}</span></a>
         </div>
-        <h1 id="jd-result-heading">{{ detail.title or "Kết quả phân tích JD" }}</h1>
+        <h1 id="jd-result-heading">{{ (detail.title or "Kết quả phân tích JD") | tr }}</h1>
         <p class="reading-measure">{{ detail.summary_note }}</p>
 
         <div class="v2-chip-row">
           {% if detail.company %}
-            <span class="badge badge--neutral">Công ty: {{ detail.company }}</span>
+            <span class="badge badge--neutral">{{ 'Company: ' if current_lang() == 'en' else 'Công ty: ' }}{{ detail.company }}</span>
           {% endif %}
           {% if detail.published_at %}
-            <span class="badge badge--neutral">Đăng ngày: {{ detail.published_at }}</span>
+            <span class="badge badge--neutral">{{ 'Posted: ' if current_lang() == 'en' else 'Đăng ngày: ' }}{{ detail.published_at }}</span>
           {% endif %}
           {% if detail.source_url %}
             <a class="badge badge--neutral" href="{{ detail.source_url }}" rel="noopener noreferrer" target="_blank">
-              {{ icon('external', 13) }} <span>Nguồn tin gốc</span>
+              {{ icon('external', 13) }} <span data-i18n-phrase="{{ 'Nguồn gốc' }}">{{ 'Nguồn gốc' | tr }}</span>
             </a>
           {% endif %}
           {% if demo_mode_label %}
-            <span class="v2-demo-chip v2-demo-chip--compact">{{ demo_mode_label }}</span>
+            <span class="v2-demo-chip v2-demo-chip--compact" data-i18n-phrase="{{ demo_mode_label }}">{{ demo_mode_label | tr }}</span>
           {% endif %}
         </div>
       </div>
 
       <div class="action-row">
         <a class="btn btn--primary" href="/setup?jd_analysis_id={{ detail.analysis_id | urlencode }}">
-          <span>Luyện các kỹ năng cần luyện</span>
+          <span data-i18n-phrase="{{ 'Luyện phỏng vấn theo kỹ năng thiếu' }}">{{ 'Luyện phỏng vấn theo kỹ năng thiếu' | tr }}</span>
           {{ icon('arrow-right', 16) }}
         </a>
         <a class="btn btn--secondary" href="/learning-path?jd_analysis_id={{ detail.analysis_id | urlencode }}">
-          <span>Xem Lộ trình học</span>
+          <span data-i18n="nav.learning_path">{{ t('nav.learning_path') }}</span>
         </a>
       </div>
     </header>
@@ -186,10 +187,10 @@
     {% if detail.ai_prep_status is defined and detail.ai_prep_status == "failed" %}
       <div class="alert alert--warning v2-s9-banner" id="jd-ai-retry-banner" role="status">
         <div>
-          <strong>Phần mở rộng gợi ý ôn tập bằng AI chưa hoàn tất</strong>
-          <p style="margin: 2px 0 0;">Kết quả trích xuất kỹ năng theo quy tắc chuẩn vẫn đầy đủ bên dưới. Bạn có thể thử tạo lại gợi ý chi tiết.</p>
+          <strong data-i18n-phrase="{{ 'Phần mở rộng gợi ý ôn tập bằng AI chưa hoàn tất' }}">{{ 'Phần mở rộng gợi ý ôn tập bằng AI chưa hoàn tất' | tr }}</strong>
+          <p style="margin: 2px 0 0;" data-i18n-phrase="{{ 'Kết quả trích xuất kỹ năng theo quy tắc chuẩn vẫn đầy đủ bên dưới. Bạn có thể thử tạo lại gợi ý chi tiết.' }}">{{ 'Kết quả trích xuất kỹ năng theo quy tắc chuẩn vẫn đầy đủ bên dưới. Bạn có thể thử tạo lại gợi ý chi tiết.' | tr }}</p>
         </div>
-        <button type="button" class="btn btn--secondary btn--sm" id="jd-retry-ai-btn" data-analysis-id="{{ detail.analysis_id }}">Thử tạo lại gợi ý</button>
+        <button type="button" class="btn btn--secondary btn--sm" id="jd-retry-ai-btn" data-analysis-id="{{ detail.analysis_id }}" data-i18n-phrase="{{ 'Thử tạo lại gợi ý' }}">{{ 'Thử tạo lại gợi ý' | tr }}</button>
       </div>
     {% endif %}
 
@@ -199,12 +200,12 @@
       <section class="card v2-jd-raw-panel" aria-labelledby="jd-raw-heading">
         <div class="v2-jd-raw-panel__head">
           <div>
-            <h2 id="jd-raw-heading">Văn bản JD gốc</h2>
-            <p class="text-muted" style="margin: 2px 0 0; font-size: 0.8125rem;">Di chuột vào vùng gạch chân để xem nhóm kỹ năng trích xuất.</p>
+            <h2 id="jd-raw-heading" data-i18n-phrase="{{ 'Văn bản JD gốc' }}">{{ 'Văn bản JD gốc' | tr }}</h2>
+            <p class="text-muted" style="margin: 2px 0 0; font-size: 0.8125rem;" data-i18n-phrase="{{ 'Di chuột vào vùng tô màu để xem tên nhóm kỹ năng tương ứng.' }}">{{ 'Di chuột vào vùng tô màu để xem tên nhóm kỹ năng tương ứng.' | tr }}</p>
           </div>
-          <div class="v2-jd-legend" aria-label="Chú giải đánh dấu">
-            <span class="v2-jd-legend__item"><span class="v2-swatch v2-swatch--in"></span> Trong phạm vi</span>
-            <span class="v2-jd-legend__item"><span class="v2-swatch v2-swatch--out"></span> Ngoài phạm vi</span>
+          <div class="v2-jd-legend" aria-label="{{ 'Chú giải đánh dấu' | tr }}">
+            <span class="v2-jd-legend__item"><span class="v2-swatch v2-swatch--in"></span> <span data-i18n-phrase="{{ 'Trong phạm vi' }}">{{ 'Trong phạm vi' | tr }}</span></span>
+            <span class="v2-jd-legend__item"><span class="v2-swatch v2-swatch--out"></span> <span data-i18n-phrase="{{ 'Ngoài phạm vi' }}">{{ 'Ngoài phạm vi' | tr }}</span></span>
           </div>
         </div>
 
@@ -216,8 +217,8 @@
         <!-- Group 1: Đã có căn cứ trong hồ sơ -->
         <section class="card v2-jd-group-card" aria-labelledby="jd-group-strengths">
           <div class="v2-section-head">
-            <h2 id="jd-group-strengths">1. Đã có căn cứ trong hồ sơ</h2>
-            <span class="badge badge--met">{{ icon('check-circle', 14) }} {{ (prep.grounded_strengths | length) if prep and prep.grounded_strengths is defined else (strengths_gaps | length) }} kỹ năng</span>
+            <h2 id="jd-group-strengths" data-i18n-phrase="{{ '1. Đã có căn cứ trong hồ sơ' }}">{{ '1. Đã có căn cứ trong hồ sơ' | tr }}</h2>
+            <span class="badge badge--met">{{ icon('check-circle', 14) }} {{ (prep.grounded_strengths | length) if prep and prep.grounded_strengths is defined else (strengths_gaps | length) }} {{ 'skills' if current_lang() == 'en' else 'kỹ năng' }}</span>
           </div>
 
           {% if prep and prep.grounded_strengths %}
@@ -226,7 +227,7 @@
                 <li class="v2-jd-skill-row">
                   <div class="v2-section-head">
                     <strong>{{ item.skill_label or item.topic_label or item.label }}</strong>
-                    <span class="badge badge--met">{{ icon('check-circle', 13) }} Đã vững</span>
+                    <span class="badge badge--met">{{ icon('check-circle', 13) }} <span data-i18n-phrase="{{ 'Đã vững trong hồ sơ' }}">{{ 'Đã vững trong hồ sơ' | tr }}</span></span>
                   </div>
                   {% if item.explanation %}<p class="text-secondary">{{ item.explanation }}</p>{% endif %}
                   {% if item.quotes is defined and item.quotes %}
@@ -247,7 +248,7 @@
                 <li class="v2-jd-skill-row">
                   <div class="v2-section-head">
                     <strong>{{ gap.skill_label }}</strong>
-                    <span class="badge badge--met">✓ Đã vững trong hồ sơ</span>
+                    <span class="badge badge--met">{{ icon('check-circle', 13) }} <span data-i18n-phrase="{{ 'Đã vững trong hồ sơ' }}">{{ 'Đã vững trong hồ sơ' | tr }}</span></span>
                   </div>
                   <p class="text-secondary">{{ gap.explanation }}</p>
                   <div class="v2-chip-row">
@@ -257,8 +258,8 @@
               {% endfor %}
             </ul>
           {% else %}
-            <p class="text-secondary" style="margin: 0; font-size: 0.875rem;">
-              Chưa có kỹ năng nào trong JD này được xác nhận vững trong Hồ sơ năng lực hiện tại.
+            <p class="text-secondary" style="margin: 0; font-size: 0.875rem;" data-i18n-phrase="{{ 'Chưa có kỹ năng nào trong JD này được xác nhận vững trong Hồ sơ năng lực hiện tại.' }}">
+              {{ 'Chưa có kỹ năng nào trong JD này được xác nhận vững trong Hồ sơ năng lực hiện tại.' | tr }}
             </p>
           {% endif %}
         </section>
@@ -266,8 +267,8 @@
         <!-- Group 2: Cần luyện thêm (Expanded Role Usage & Subtopics to Review) -->
         <section class="v2-priority-card v2-jd-group-card" aria-labelledby="jd-group-train">
           <div class="v2-section-head">
-            <h2 id="jd-group-train">2. Cần luyện thêm</h2>
-            <span class="badge badge--partial">{{ icon('partial-circle', 14) }} {{ (prep.needs_training_items | length) if prep and prep.needs_training_items is defined else (train_gaps | length) }} kỹ năng</span>
+            <h2 id="jd-group-train" data-i18n-phrase="{{ '2. Cần luyện thêm' }}">{{ '2. Cần luyện thêm' | tr }}</h2>
+            <span class="badge badge--partial">{{ icon('partial-circle', 14) }} {{ (prep.needs_training_items | length) if prep and prep.needs_training_items is defined else (train_gaps | length) }} {{ 'skills' if current_lang() == 'en' else 'kỹ năng' }}</span>
           </div>
 
           {% if prep and prep.needs_training_items %}
@@ -276,21 +277,21 @@
                 <li class="v2-jd-skill-row stack">
                   <div class="v2-section-head">
                     <strong>{{ item.skill_label or item.topic_label or item.label }}</strong>
-                    <span class="badge badge--unmet">
-                      {{ 'Yêu cầu chính' if item.requirement_tier in ('core', 'must_have') else 'Cần củng cố' }}
+                    <span class="badge badge--unmet" data-i18n-phrase="{{ ('Yêu cầu chính' if item.requirement_tier in ('core', 'must_have') else 'Cần củng cố') }}">
+                      {{ ('Yêu cầu chính' if item.requirement_tier in ('core', 'must_have') else 'Cần củng cố') | tr }}
                     </span>
                   </div>
                   {% if item.jd_role_usage is defined and item.jd_role_usage %}
-                    <p class="text-secondary" style="margin: 0;"><strong>Vai trò trong JD:</strong> {{ item.jd_role_usage }}</p>
+                    <p class="text-secondary" style="margin: 0;"><strong data-i18n-phrase="{{ 'Vai trò trong JD:' }}">{{ 'Vai trò trong JD:' | tr }}</strong> {{ item.jd_role_usage }}</p>
                   {% elif item.role_usage is defined and item.role_usage %}
-                    <p class="text-secondary" style="margin: 0;"><strong>Vai trò trong JD:</strong> {{ item.role_usage }}</p>
+                    <p class="text-secondary" style="margin: 0;"><strong data-i18n-phrase="{{ 'Vai trò trong JD:' }}">{{ 'Vai trò trong JD:' | tr }}</strong> {{ item.role_usage }}</p>
                   {% elif item.explanation is defined and item.explanation %}
                     <p class="text-secondary" style="margin: 0;">{{ item.explanation }}</p>
                   {% endif %}
                   {% set subtopics = item.subtopics_to_review if (item.subtopics_to_review is defined and item.subtopics_to_review) else (item.subtopics if (item.subtopics is defined and item.subtopics) else none) %}
                   {% if subtopics %}
                     <div>
-                      <span class="v2-mini-heading">Chủ đề con cần ôn</span>
+                      <span class="v2-mini-heading" data-i18n-phrase="{{ 'Chủ đề con cần ôn' }}">{{ 'Chủ đề con cần ôn' | tr }}</span>
                       <ul class="v2-plain-checks">
                         {% for sub in subtopics %}<li>{{ sub }}</li>{% endfor %}
                       </ul>
@@ -315,11 +316,11 @@
                   <div class="v2-section-head">
                     <strong>{{ gap.skill_label }}</strong>
                     {% if gap.profile_state == "needs_practice" %}
-                      <span class="badge badge--unmet">{{ icon('x-circle', 13) }} Cần luyện thêm</span>
+                      <span class="badge badge--unmet">{{ icon('x-circle', 13) }} <span data-i18n-phrase="{{ 'Cần luyện thêm' }}">{{ 'Cần luyện thêm' | tr }}</span></span>
                     {% elif gap.profile_state == "unresolved" %}
-                      <span class="badge badge--unresolved">{{ icon('help-circle', 13) }} Chưa đủ bằng chứng</span>
+                      <span class="badge badge--unresolved">{{ icon('help-circle', 13) }} <span data-i18n-phrase="{{ 'Chưa đủ căn cứ' }}">{{ 'Chưa đủ căn cứ' | tr }}</span></span>
                     {% else %}
-                      <span class="badge badge--partial">{{ icon('partial-circle', 13) }} Chưa kiểm tra qua phiên</span>
+                      <span class="badge badge--partial">{{ icon('partial-circle', 13) }} <span data-i18n-phrase="{{ 'Chưa kiểm tra qua phiên' }}">{{ 'Chưa kiểm tra qua phiên' | tr }}</span></span>
                     {% endif %}
                   </div>
                   <p class="text-secondary" style="margin: 0;">{{ gap.explanation }}</p>
@@ -328,10 +329,10 @@
                   </div>
                   {% if gap.recommended_exercises %}
                     <div class="v2-jd-subbox">
-                      <span class="v2-mini-heading">Chủ đề &amp; bài ôn đã duyệt liên quan</span>
+                      <span class="v2-mini-heading" data-i18n-phrase="{{ 'Bài tập đã kiểm duyệt liên quan' }}">{{ 'Bài tập đã kiểm duyệt liên quan' | tr }}</span>
                       <ul class="v2-plain-checks">
                         {% for ex in gap.recommended_exercises %}
-                          <li>{{ ex.title }}{% if ex.estimated_duration_minutes %} <span class="text-muted">(~{{ ex.estimated_duration_minutes }} phút ước tính)</span>{% endif %}</li>
+                          <li>{{ ex.title }}{% if ex.estimated_duration_minutes %} <span class="text-muted">({{ ('~' ~ ex.estimated_duration_minutes ~ ' min est.') if current_lang() == 'en' else ('~' ~ ex.estimated_duration_minutes ~ ' phút ước tính') }})</span>{% endif %}</li>
                         {% endfor %}
                       </ul>
                     </div>
@@ -340,14 +341,14 @@
               {% endfor %}
             </ul>
           {% else %}
-            <p class="text-secondary" style="margin: 0; font-size: 0.875rem;">
-              Không phát hiện khoảng trống kỹ năng nào trong phạm vi bộ câu hỏi hiện tại.
+            <p class="text-secondary" style="margin: 0; font-size: 0.875rem;" data-i18n-phrase="{{ 'Không có kỹ năng nào trong JD khớp bộ kỹ năng trọng tâm hiện tại.' }}">
+              {{ 'Không có kỹ năng nào trong JD khớp bộ kỹ năng trọng tâm hiện tại.' | tr }}
             </p>
           {% endif %}
 
           <div class="action-row" style="padding-top: 8px;">
             <a class="btn btn--primary" href="/setup?jd_analysis_id={{ detail.analysis_id | urlencode }}">
-              <span>Luyện các kỹ năng cần luyện</span>
+              <span data-i18n-phrase="{{ 'Luyện phỏng vấn theo kỹ năng thiếu' }}">{{ 'Luyện phỏng vấn theo kỹ năng thiếu' | tr }}</span>
               {{ icon('arrow-right', 16) }}
             </a>
           </div>
@@ -357,11 +358,11 @@
         {% set out_items = prep.out_of_scope_items if (prep and prep.out_of_scope_items is defined and prep.out_of_scope_items) else none %}
         <section class="card v2-jd-group-card v2-jd-group-card--dashed" aria-labelledby="jd-group-out">
           <div class="v2-section-head">
-            <h2 id="jd-group-out">3. Ngoài phạm vi bộ câu hỏi hiện tại</h2>
-            <span class="badge badge--unresolved">{{ (out_items | length) if out_items else (detail.unmatched_terms | length) }} yêu cầu</span>
+            <h2 id="jd-group-out" data-i18n-phrase="{{ '3. Ngoài phạm vi bộ câu hỏi hiện tại' }}">{{ '3. Ngoài phạm vi bộ câu hỏi hiện tại' | tr }}</h2>
+            <span class="badge badge--unresolved">{{ (out_items | length) if out_items else (detail.unmatched_terms | length) }} {{ 'terms' if current_lang() == 'en' else 'yêu cầu' }}</span>
           </div>
-          <p class="text-muted" style="margin: 0; font-size: 0.8125rem;">
-            Các công nghệ phát hiện trong JD nhưng chưa nằm trong bộ tiêu chí chấm hiện hành — hiển thị riêng để bạn tự chủ động ôn bổ sung.
+          <p class="text-muted" style="margin: 0; font-size: 0.8125rem;" data-i18n-phrase="{{ 'Các công nghệ phát hiện trong JD nhưng chưa nằm trong bộ chấm điểm hiện hành, không bị ép gán sai nhóm.' }}">
+            {{ 'Các công nghệ phát hiện trong JD nhưng chưa nằm trong bộ chấm điểm hiện hành, không bị ép gán sai nhóm.' | tr }}
           </p>
 
           {% if out_items %}
@@ -397,14 +398,14 @@
               {% endfor %}
             </ul>
           {% else %}
-            <p class="text-secondary" style="margin: 0; font-size: 0.875rem;">Không có thuật ngữ ngoài phạm vi nào trong văn bản JD này.</p>
+            <p class="text-secondary" style="margin: 0; font-size: 0.875rem;" data-i18n-phrase="{{ 'Không có thuật ngữ ngoài phạm vi nào trong văn bản JD này.' }}">{{ 'Không có thuật ngữ ngoài phạm vi nào trong văn bản JD này.' | tr }}</p>
           {% endif %}
         </section>
       </div>
     </div>
 
     <details class="ui-disclosure" style="margin-top: 18px;">
-      <summary><span>Phân tích JD khác hoặc mở lịch sử gần đây ({{ history | length }} bản đã lưu)</span></summary>
+      <summary><span data-i18n-phrase="{{ 'Phân tích JD khác / Lịch sử gần đây' }}">{{ 'Phân tích JD khác / Lịch sử gần đây' | tr }}</span> ({{ history | length }})</summary>
       <div class="ui-disclosure__body">
         {{ render_jd_composer_and_history("Phân tích tin tuyển dụng khác") }}
       </div>
@@ -413,9 +414,9 @@
     <header class="app-page-header">
       <div class="app-page-header__copy">
         {{ page_meta('jd') }}
-        <h1 id="jd-form-heading">Phân tích tin tuyển dụng (JD)</h1>
-        <p class="reading-measure">
-          Dán mô tả công việc để trích xuất kỹ năng kèm trích dẫn nguyên văn và đối chiếu trực tiếp với Hồ sơ năng lực của bạn.
+        <h1 id="jd-form-heading" data-i18n-phrase="{{ 'Phân tích tin tuyển dụng (JD)' }}">{{ 'Phân tích tin tuyển dụng (JD)' | tr }}</h1>
+        <p class="reading-measure" data-i18n-phrase="{{ 'Dán mô tả công việc để trích xuất kỹ năng kèm trích dẫn nguyên văn từ JD gốc và đối chiếu trực tiếp với hồ sơ năng lực trên trình duyệt này. Nội dung JD được xử lý như dữ liệu thô, không thực thi lệnh bên trong.' }}">
+          {{ 'Dán mô tả công việc để trích xuất kỹ năng kèm trích dẫn nguyên văn từ JD gốc và đối chiếu trực tiếp với hồ sơ năng lực trên trình duyệt này. Nội dung JD được xử lý như dữ liệu thô, không thực thi lệnh bên trong.' | tr }}
         </p>
       </div>
     </header>
@@ -433,30 +434,45 @@
     const sampleBtn = document.querySelector("#fill-sample-jd");
     const titleField = document.querySelector("#jd-title");
     const retryAiBtn = document.querySelector("#jd-retry-ai-btn");
+    const isEn = () => (window.__I18N__?.getLocale?.() || document.documentElement.lang) === "en";
 
     const updateCount = () => {
       if (!field || !counter) return;
       const len = field.value.length;
-      counter.textContent = `${len.toLocaleString("vi-VN")} / 8.000 ký tự`;
+      counter.textContent = isEn()
+        ? `${len.toLocaleString("en-US")} / 8,000 chars`
+        : `${len.toLocaleString("vi-VN")} / 8.000 ký tự`;
     };
 
     if (field) {
       field.addEventListener("input", updateCount);
+      document.addEventListener("ui:locale-changed", updateCount);
       updateCount();
     }
 
     if (sampleBtn && field) {
       sampleBtn.addEventListener("click", () => {
-        field.value = [
-          "Vị trí: Backend Developer Intern (Python / PostgreSQL)",
-          "- Nắm vững ngôn ngữ lập trình Python, OOP, REST API và xử lý ngoại lệ rõ ràng.",
-          "- Hiểu cơ sở dữ liệu quan hệ PostgreSQL, ACID transaction, xử lý race condition và deadlock khi có nhiều yêu cầu đồng thời.",
-          "- Biết phân tích độ phức tạp thuật toán (Big-O), cấu trúc dữ liệu cơ bản (hash map, binary search).",
-          "- Viết unit test bằng pytest, thực hiện code review và kiểm thử các trường hợp biên.",
-          "- Điểm cộng: đã từng làm việc với Docker, Redis hoặc CI/CD."
-        ].join("\n");
+        field.value = isEn()
+          ? [
+              "Role: Backend Developer Intern (Python / PostgreSQL)",
+              "- Solid Python fundamentals, OOP, REST API design, and explicit error handling.",
+              "- Understand PostgreSQL relational databases, ACID transactions, race conditions, and deadlock prevention under concurrent load.",
+              "- Analyze algorithm complexity (Big-O) and core data structures (hash map, binary search).",
+              "- Write unit tests with pytest, review code carefully, and verify boundary cases.",
+              "- Bonus: familiarity with Docker, Redis, or CI/CD."
+            ].join("\n")
+          : [
+              "Vị trí: Backend Developer Intern (Python / PostgreSQL)",
+              "- Nắm vững ngôn ngữ lập trình Python, OOP, REST API và xử lý ngoại lệ rõ ràng.",
+              "- Hiểu cơ sở dữ liệu quan hệ PostgreSQL, ACID transaction, xử lý race condition và deadlock khi có nhiều yêu cầu đồng thời.",
+              "- Biết phân tích độ phức tạp thuật toán (Big-O), cấu trúc dữ liệu cơ bản (hash map, binary search).",
+              "- Viết unit test bằng pytest, thực hiện code review và kiểm thử các trường hợp biên.",
+              "- Điểm cộng: đã từng làm việc với Docker, Redis hoặc CI/CD."
+            ].join("\n");
         if (titleField && !titleField.value) {
-          titleField.value = "Backend Developer Intern (Mẫu tổng hợp)";
+          titleField.value = isEn()
+            ? "Backend Developer Intern (Sample JD)"
+            : "Backend Developer Intern (Mẫu tổng hợp)";
         }
         updateCount();
         field.focus();
@@ -468,13 +484,13 @@
         const analysisId = retryAiBtn.dataset.analysisId;
         if (!analysisId) return;
         retryAiBtn.disabled = true;
-        retryAiBtn.textContent = "Đang thử lại…";
+        retryAiBtn.textContent = isEn() ? "Retrying…" : "Đang thử lại…";
         try {
           await window.InterviewApi.retryJdAiPrep(analysisId);
           window.location.reload();
         } catch (_err) {
           retryAiBtn.disabled = false;
-          retryAiBtn.textContent = "Thử tạo lại gợi ý";
+          retryAiBtn.textContent = isEn() ? "Retry AI notes" : "Thử tạo lại gợi ý";
         }
       });
     }

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% set nav_active = "setup" %}
 
-{% block title %}Bài ôn tập theo điểm thiếu — interviewUS{% endblock %}
+{% block title %}{{ 'Hướng dẫn ôn tập — interviewUS' | tr }}{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="/static/css/results.css?v=20261204-v2">
 <link rel="stylesheet" href="/static/css/exercise.css?v=20261204-v2">
@@ -16,44 +16,44 @@
 
   <header class="app-page-header v2-exercise-header">
     <div class="app-page-header__copy">
-      <nav class="v2-breadcrumb" aria-label="Đường dẫn">
-        <a href="/sessions/{{ session.session_id }}/summary">{{ icon('arrow-left', 15) }} <span>Tổng kết phiên</span></a>
+      <nav class="v2-breadcrumb" aria-label="{{ 'Đường dẫn' | tr }}">
+        <a href="/sessions/{{ session.session_id }}/summary">{{ icon('arrow-left', 15) }} <span data-i18n-phrase="{{ 'Tổng kết phiên' }}">{{ 'Tổng kết phiên' | tr }}</span></a>
         <span aria-hidden="true">/</span>
-        <span>Bài ôn tập</span>
+        <span data-i18n-phrase="{{ 'Bài ôn tập theo điểm thiếu' }}">{{ 'Bài ôn tập theo điểm thiếu' | tr }}</span>
       </nav>
-      <h1 id="exercise-heading">Hướng dẫn ôn tập theo điểm thiếu</h1>
-      <p class="results-subtitle reading-measure">
-        Chỉ hiển thị bài tập đã kiểm duyệt gắn trực tiếp với tiêu chí còn thiếu trong phiên. Thời lượng hiển thị là <strong>ước tính</strong> tham khảo.
+      <h1 id="exercise-heading" data-i18n-phrase="{{ 'Hướng dẫn ôn tập theo điểm thiếu' }}">{{ 'Hướng dẫn ôn tập theo điểm thiếu' | tr }}</h1>
+      <p class="results-subtitle reading-measure" data-i18n-phrase="{{ 'Bài tập chỉ xuất hiện khi dữ liệu đề xuất khớp với kỹ năng còn thiếu trong phiên. Thời lượng hiển thị là ước tính tham khảo.' }}">
+        {{ 'Bài tập chỉ xuất hiện khi dữ liệu đề xuất khớp với kỹ năng còn thiếu trong phiên. Thời lượng hiển thị là ước tính tham khảo.' | tr }}
       </p>
     </div>
 
     <div class="action-row">
       <a class="btn btn--secondary" href="/sessions/{{ session.session_id }}/summary">
         {{ icon('arrow-left', 16) }}
-        <span>Về tổng kết</span>
+        <span data-i18n-phrase="{{ 'Về tổng kết' }}">{{ 'Về tổng kết' | tr }}</span>
       </a>
     </div>
   </header>
 
   <div id="exercise-error" class="alert alert--error" role="alert" tabindex="-1" hidden></div>
-  <p id="exercise-status" class="alert alert--status" role="status" aria-live="polite">Đang tải đề xuất từ phiên…</p>
-  <section id="exercise-activity" aria-label="Trạng thái tải học liệu" hidden></section>
+  <p id="exercise-status" class="alert alert--status" role="status" aria-live="polite" data-i18n-phrase="{{ 'Đang tải đề xuất từ phiên…' }}">{{ 'Đang tải đề xuất từ phiên…' | tr }}</p>
+  <section id="exercise-activity" aria-label="{{ 'Trạng thái tải học liệu' | tr }}" data-i18n-aria-label-phrase="{{ 'Trạng thái tải học liệu' }}" hidden></section>
 
   <div id="exercise-content" class="stack" hidden>
     <p id="exercise-message" class="text-secondary reading-measure"></p>
     <div id="exercise-list" class="exercise-list stack"></div>
 
     <div id="exercise-empty" class="card v2-empty-state exercise-empty-card" hidden>
-      <h2>Chưa có bài tập phù hợp</h2>
-      <p id="exercise-empty-reason" class="exercise-empty-card__reason text-secondary">
-        Không có đề xuất khớp với điểm thiếu đã xác nhận trong phiên này.
+      <h2 data-i18n-phrase="{{ 'Chưa có bài tập phù hợp' }}">{{ 'Chưa có bài tập phù hợp' | tr }}</h2>
+      <p id="exercise-empty-reason" class="exercise-empty-card__reason text-secondary" data-i18n-phrase="{{ 'Không có đề xuất khớp với điểm thiếu đã xác nhận trong phiên này.' }}">
+        {{ 'Không có đề xuất khớp với điểm thiếu đã xác nhận trong phiên này.' | tr }}
       </p>
       <div class="action-row exercise-empty-card__actions">
         <a class="btn btn--primary" href="/learning-path">
-          <span>Mở Lộ trình học</span>
+          <span data-i18n-phrase="{{ 'Xem lộ trình học' }}">{{ 'Xem lộ trình học' | tr }}</span>
           {{ icon('arrow-right', 16) }}
         </a>
-        <a class="btn btn--secondary" href="/question-bank">Xem Kho câu hỏi</a>
+        <a class="btn btn--secondary" href="/question-bank" data-i18n-phrase="{{ 'Xem kho câu hỏi' }}">{{ 'Xem kho câu hỏi' | tr }}</a>
       </div>
     </div>
   </div>

@@ -125,7 +125,7 @@ def test_branching_replay_hub_non_destructive_rewind_custom_branch_and_score_imm
         assert len(hub_data["eligible_answers"]) == len(case_answers)
         assert all(item["eligible"] is True for item in hub_data["eligible_answers"])
         assert all(item["session_id"] == session_id for item in hub_data["eligible_answers"])
-        assert len(hub_data["cases"]) == 22
+        assert len(hub_data["cases"]) == 24
         assert client.get("/replays").status_code == 200
 
         # Starting replay returns cached multi-branch tree with exact quote anchor and blind spots.
@@ -548,7 +548,7 @@ def test_all_22_cases_generate_multi_depth_trees_with_safety_and_operational_inv
         *content_repo.list_approved_questions(role="backend_developer", level="intern_fresher", language="en"),
     )
     case_questions = [q for q in all_questions if q.category == "technical_case"]
-    assert len(case_questions) == 22
+    assert len(case_questions) == 24
 
     sim = FixtureReplaySimulator()
     for q in case_questions:
@@ -566,8 +566,8 @@ def test_all_22_cases_generate_multi_depth_trees_with_safety_and_operational_inv
         for term in terminals:
             categories = {inv.category for inv in term.invariants}
             assert "safety" in categories and "operational" in categories, f"Missing 2-line invariants on {q.id}:{term.id}"
-            assert any(inv.name.startswith("Dữ liệu:") for inv in term.invariants if inv.category == "safety")
-            assert any(inv.name.startswith("Vận hành:") for inv in term.invariants if inv.category == "operational")
+            assert any(inv.name.startswith(("Dữ liệu:", "Data:")) for inv in term.invariants if inv.category == "safety")
+            assert any(inv.name.startswith(("Vận hành:", "Operations:")) for inv in term.invariants if inv.category == "operational")
             for text_field in (
                 term.title,
                 term.situation,

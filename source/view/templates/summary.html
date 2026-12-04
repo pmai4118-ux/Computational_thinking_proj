@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% set nav_active = "setup" %}
 
-{% block title %}Tổng kết phiên — interviewUS{% endblock %}
+{% block title %}{{ 'Tổng kết phiên — interviewUS' | tr }}{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="/static/css/results.css?v=20261204-v2">
 <link rel="stylesheet" href="/static/css/summary.css?v=20261204-v2">
@@ -20,21 +20,21 @@
           {% if session_display is defined and session_display %}
             {{ session_display.title }}
           {% elif session.progress.total_questions == 1 %}
-            Lượt luyện bổ trợ (1 câu)
+            {{ 'Single-question practice (1 question)' if current_lang() == 'en' else 'Lượt luyện bổ trợ (1 câu)' }}
           {% else %}
-            Phiên luyện phỏng vấn ({{ session.progress.total_questions }} câu)
+            {{ ('Mock interview (' ~ session.progress.total_questions ~ ' questions)') if current_lang() == 'en' else ('Phiên luyện phỏng vấn (' ~ session.progress.total_questions ~ ' câu)') }}
           {% endif %}
         </span>
         {% if demo_mode_label %}
-          <span class="v2-demo-chip v2-demo-chip--compact">{{ demo_mode_label }}</span>
+          <span class="v2-demo-chip v2-demo-chip--compact" data-i18n-phrase="{{ demo_mode_label }}">{{ demo_mode_label | tr }}</span>
         {% endif %}
       </div>
-      <h1 id="summary-heading">Tổng kết phiên luyện tập</h1>
-      <p class="reading-measure">
-        Tổng hợp kết quả đối chiếu rubric theo từng câu trả lời đã quan sát. Hệ thống <strong>không quy đổi thành điểm năng lực tổng</strong>; câu chưa trả lời và tiêu chí chưa đủ bằng chứng không bị tính thành 0 điểm.
+      <h1 id="summary-heading" data-i18n-phrase="{{ 'Tổng kết phiên luyện tập' }}">{{ 'Tổng kết phiên luyện tập' | tr }}</h1>
+      <p class="reading-measure" data-i18n-phrase="{{ 'Tổng hợp kết quả đối chiếu rubric theo từng câu trả lời đã quan sát. Hệ thống không quy đổi thành điểm năng lực tổng; câu chưa trả lời và tiêu chí chưa đủ bằng chứng không bị tính thành 0 điểm.' }}">
+        {{ 'Tổng hợp kết quả đối chiếu rubric theo từng câu trả lời đã quan sát. Hệ thống không quy đổi thành điểm năng lực tổng; câu chưa trả lời và tiêu chí chưa đủ bằng chứng không bị tính thành 0 điểm.' | tr }}
       </p>
       <details class="tech-meta">
-        <summary>Mã tham chiếu phiên</summary>
+        <summary data-i18n-phrase="{{ 'Mã tham chiếu phiên' }}">{{ 'Mã tham chiếu phiên' | tr }}</summary>
         <p class="form-hint" style="margin: 4px 0 0;"><code>{{ session.session_id }}</code></p>
       </details>
     </div>
@@ -42,11 +42,11 @@
     <div class="action-row">
       <a class="btn btn--secondary" href="/history">
         {{ icon('arrow-left', 16) }}
-        <span>Lịch sử phiên</span>
+        <span data-i18n-phrase="{{ 'Về lịch sử phiên' }}">{{ 'Về lịch sử phiên' | tr }}</span>
       </a>
       {% if session.state == "in_progress" %}
         <a class="btn btn--secondary" href="/sessions/{{ session.session_id }}">
-          <span>Tiếp tục phiên</span>
+          <span data-i18n-phrase="{{ 'Tiếp tục phiên' }}">{{ 'Tiếp tục phiên' | tr }}</span>
           {{ icon('arrow-right', 16) }}
         </a>
       {% endif %}
@@ -54,8 +54,8 @@
   </header>
 
   <div id="summary-error" class="alert alert--error" role="alert" tabindex="-1" hidden></div>
-  <p id="summary-status" class="alert alert--status" role="status" aria-live="polite">Đang tải kết quả và độ phủ phiên…</p>
-  <section id="summary-activity" aria-label="Trạng thái đánh giá phiên" hidden></section>
+  <p id="summary-status" class="alert alert--status" role="status" aria-live="polite" data-i18n-phrase="{{ 'Đang tải kết quả và độ phủ phiên…' }}">{{ 'Đang tải kết quả và độ phủ phiên…' | tr }}</p>
+  <section id="summary-activity" aria-label="{{ 'Trạng thái đánh giá phiên' | tr }}" hidden></section>
 
   <div id="summary-content" class="v2-summary-stack" hidden>
     <!-- 1. Coverage Overview Strip (No Overall Score!) -->
@@ -64,7 +64,7 @@
         <div>
           <div class="action-row" style="margin-bottom: 6px;">
             <span id="summary-state" class="badge"></span>
-            <h2 id="coverage-heading" class="v2-mini-heading" style="margin: 0;">Tiến độ và độ phủ</h2>
+            <h2 id="coverage-heading" class="v2-mini-heading" style="margin: 0;" data-i18n-phrase="{{ 'Tiến độ và độ phủ' }}">{{ 'Tiến độ và độ phủ' | tr }}</h2>
           </div>
           <div class="v2-coverage-main">
             <strong id="coverage-count" class="v2-coverage-count"></strong>
@@ -74,13 +74,13 @@
 
         <div class="v2-coverage-stats">
           <div class="v2-coverage-stat">
-            <span class="text-muted">Câu chưa trả lời (≠ 0 điểm)</span>
-            <strong id="unanswered-count">0 câu</strong>
+            <span class="text-muted" data-i18n-phrase="{{ 'Câu chưa trả lời (≠ 0 điểm)' }}">{{ 'Câu chưa trả lời (≠ 0 điểm)' | tr }}</span>
+            <strong id="unanswered-count">0</strong>
             <ul id="unanswered-categories" class="v2-inline-tags"></ul>
           </div>
           <div class="v2-coverage-stat">
-            <span class="text-muted">Câu còn thiếu bằng chứng</span>
-            <strong id="unresolved-count">0 câu</strong>
+            <span class="text-muted" data-i18n-phrase="{{ 'Câu chưa đủ căn cứ' }}">{{ 'Câu chưa đủ căn cứ' | tr }}</span>
+            <strong id="unresolved-count">0</strong>
             <ul id="unresolved-categories" class="v2-inline-tags"></ul>
           </div>
         </div>
@@ -91,29 +91,29 @@
     <section class="card v2-summary-section" aria-labelledby="outcomes-heading">
       <div class="v2-section-head">
         <div class="action-row">
-          <h2 id="outcomes-heading">Kết quả từng câu</h2>
+          <h2 id="outcomes-heading" data-i18n-phrase="{{ 'Kết quả từng câu' }}">{{ 'Kết quả từng câu' | tr }}</h2>
           <span id="outcomes-count-meta" class="text-muted"></span>
         </div>
         <button id="toggle-outcomes-btn" class="btn btn--ghost btn--sm" type="button" hidden>
-          <span>Mở rộng tất cả</span>
+          <span data-i18n-phrase="{{ 'Mở rộng tất cả' }}">{{ 'Mở rộng tất cả' | tr }}</span>
         </button>
       </div>
       <ol id="outcomes-list" class="outcome-list v2-hairline-list"></ol>
-      <p id="outcomes-empty" class="text-secondary" hidden>Phiên chưa có câu trả lời đã nộp nào.</p>
+      <p id="outcomes-empty" class="text-secondary" hidden data-i18n-phrase="{{ 'Phiên chưa có kết quả câu hỏi nào.' }}">{{ 'Phiên chưa có kết quả câu hỏi nào.' | tr }}</p>
     </section>
 
     <!-- 3. 2-Column Grounded Strengths & Areas to Improve -->
-    <section id="summary-findings" class="v2-findings-grid" aria-label="Điểm mạnh và điểm cần cải thiện của phiên" hidden>
+    <section id="summary-findings" class="v2-findings-grid" aria-label="{{ 'Điểm mạnh và điểm cần cải thiện của phiên' | tr }}" hidden>
       <div class="card v2-summary-section finding-group finding-group--strength">
-        <h2>Điểm mạnh có căn cứ</h2>
+        <h2 data-i18n-phrase="{{ 'Điểm mạnh có căn cứ' }}">{{ 'Điểm mạnh có căn cứ' | tr }}</h2>
         <div id="summary-strengths"></div>
       </div>
       <div class="card v2-summary-section finding-group finding-group--improvement">
-        <h2>Điểm cần cải thiện</h2>
+        <h2 data-i18n-phrase="{{ 'Điểm cần cải thiện' }}">{{ 'Điểm cần cải thiện' | tr }}</h2>
         <div id="summary-improvements"></div>
       </div>
       <div id="summary-unresolved-section" class="card v2-summary-section v2-findings-grid__full finding-group finding-group--unresolved" hidden>
-        <h2>Chưa đủ bằng chứng để kết luận</h2>
+        <h2 data-i18n-phrase="{{ 'Chưa đủ căn cứ để kết luận' }}">{{ 'Chưa đủ căn cứ để kết luận' | tr }}</h2>
         <div id="summary-unresolved"></div>
       </div>
     </section>
@@ -121,26 +121,26 @@
     <!-- 4. Priority Gaps Detail -->
     <section class="card v2-summary-section" aria-labelledby="gaps-heading">
       <div class="v2-section-head">
-        <h2 id="gaps-heading">Điểm cần luyện tiếp</h2>
+        <h2 id="gaps-heading" data-i18n-phrase="{{ 'Điểm cần luyện tiếp' }}">{{ 'Điểm cần luyện tiếp' | tr }}</h2>
       </div>
       <ul id="gaps-list" class="gap-list v2-hairline-list"></ul>
-      <p id="gaps-empty" class="text-secondary" hidden>Chưa có lỗ hổng xác nhận nào cần bài tập bổ trợ trong dữ liệu hiện có.</p>
+      <p id="gaps-empty" class="text-secondary" hidden data-i18n-phrase="{{ 'Chưa có hướng dẫn ôn tập phù hợp trong dữ liệu phiên hiện có.' }}">{{ 'Chưa có hướng dẫn ôn tập phù hợp trong dữ liệu phiên hiện có.' | tr }}</p>
     </section>
 
     <!-- 5. Three Next-Step Action Cards (D06: 1 Sole Primary CTA!) -->
-    <section class="v2-next-steps-grid" aria-label="Bước luyện tập tiếp theo">
+    <section class="v2-next-steps-grid" aria-label="{{ 'Luyện tập tiếp theo sau phiên' | tr }}">
       <!-- Card 1: Exercises (Sole Primary CTA) -->
       <article class="v2-priority-card v2-next-card">
-        <span class="badge badge--unmet">{{ icon('book', 14) }} Ưu tiên số 1</span>
-        <h3>Bài ôn tập theo điểm thiếu</h3>
-        <p class="text-secondary">Ôn đúng các tiêu chí chưa đạt hoặc cần bổ sung trong phiên này bằng học liệu có nguồn đã duyệt.</p>
+        <span class="badge badge--unmet">{{ icon('book', 14) }} <span data-i18n-phrase="{{ 'Ưu tiên số 1' }}">{{ 'Ưu tiên số 1' | tr }}</span></span>
+        <h3 data-i18n-phrase="{{ 'Bài ôn tập theo điểm thiếu' }}">{{ 'Bài ôn tập theo điểm thiếu' | tr }}</h3>
+        <p class="text-secondary" data-i18n-phrase="{{ 'Ôn đúng các tiêu chí chưa đạt hoặc cần bổ sung trong phiên này bằng học liệu có nguồn đã duyệt.' }}">{{ 'Ôn đúng các tiêu chí chưa đạt hoặc cần bổ sung trong phiên này bằng học liệu có nguồn đã duyệt.' | tr }}</p>
         <details class="v2-why-disclosure">
-          <summary>Vì sao gợi ý?</summary>
-          <p class="form-hint">Chỉ gợi ý bài tập gắn trực tiếp với tiêu chí có bằng chứng chưa đạt trong phiên; không tự sinh bài tập ngoài danh mục kiểm duyệt.</p>
+          <summary data-i18n-phrase="{{ 'Vì sao gợi ý?' }}">{{ 'Vì sao gợi ý?' | tr }}</summary>
+          <p class="form-hint" data-i18n-phrase="{{ 'Chỉ gợi ý bài tập gắn trực tiếp với tiêu chí có bằng chứng chưa đạt trong phiên; không tự sinh bài tập ngoài danh mục kiểm duyệt.' }}">{{ 'Chỉ gợi ý bài tập gắn trực tiếp với tiêu chí có bằng chứng chưa đạt trong phiên; không tự sinh bài tập ngoài danh mục kiểm duyệt.' | tr }}</p>
         </details>
         <div class="v2-next-card__foot">
           <a class="btn btn--primary" href="/sessions/{{ session.session_id }}/exercises">
-            <span>Mở bài ôn tập</span>
+            <span data-i18n-phrase="{{ 'Xem bài tập' }}">{{ 'Xem bài tập' | tr }}</span>
             {{ icon('arrow-right', 16) }}
           </a>
         </div>
@@ -148,28 +148,28 @@
 
       <!-- Card 2: Decision Replay for ALL technical_case questions -->
       <article id="summary-replay-banner" class="card v2-next-card" aria-labelledby="summary-replay-heading" hidden>
-        <span class="v2-type-chip v2-type-chip--case">{{ icon('replays', 14) }} Mô phỏng tình huống</span>
-        <h3 id="summary-replay-heading">Thử rẽ nhánh từ bài Tình huống</h3>
+        <span class="v2-type-chip v2-type-chip--case">{{ icon('replays', 14) }} <span data-i18n-phrase="{{ 'Mô phỏng tình huống' }}">{{ 'Mô phỏng tình huống' | tr }}</span></span>
+        <h3 id="summary-replay-heading" data-i18n-phrase="{{ 'Phòng thí nghiệm rẽ nhánh từ bài Tình huống của bạn' }}">{{ 'Phòng thí nghiệm rẽ nhánh từ bài Tình huống của bạn' | tr }}</h3>
         <p id="summary-replay-text" class="text-secondary"></p>
         <details class="v2-why-disclosure">
-          <summary>Vì sao gợi ý?</summary>
-          <p class="form-hint">Giúp bạn kiểm chứng giả thuyết về khóa giao dịch, điều kiện tranh chấp và vận hành mà không thay đổi điểm gốc của phiên.</p>
+          <summary data-i18n-phrase="{{ 'Vì sao gợi ý?' }}">{{ 'Vì sao gợi ý?' | tr }}</summary>
+          <p class="form-hint" data-i18n-phrase="{{ 'Giúp bạn kiểm chứng giả thuyết về khóa giao dịch, điều kiện tranh chấp và vận hành mà không thay đổi điểm gốc của phiên.' }}">{{ 'Giúp bạn kiểm chứng giả thuyết về khóa giao dịch, điều kiện tranh chấp và vận hành mà không thay đổi điểm gốc của phiên.' | tr }}</p>
         </details>
         <div id="summary-replay-actions" class="v2-next-card__foot stack"></div>
       </article>
 
       <!-- Card 3: Learning Path -->
       <article class="card v2-next-card">
-        <span class="badge badge--neutral">{{ icon('route', 14) }} Kế hoạch dài hạn</span>
-        <h3>Cập nhật Lộ trình học</h3>
-        <p class="text-secondary">Xếp các bài học nền tảng và tiên quyết vào quỹ giờ hàng tuần cho Java hoặc Python Backend.</p>
+        <span class="badge badge--neutral">{{ icon('route', 14) }} <span data-i18n="nav.learning_path">{{ t('nav.learning_path') }}</span></span>
+        <h3 data-i18n-phrase="{{ 'Cập nhật Lộ trình học' }}">{{ 'Cập nhật Lộ trình học' | tr }}</h3>
+        <p class="text-secondary" data-i18n-phrase="{{ 'Xếp các bài học nền tảng và tiên quyết vào quỹ giờ hàng tuần cho Java hoặc Python Backend.' }}">{{ 'Xếp các bài học nền tảng và tiên quyết vào quỹ giờ hàng tuần cho Java hoặc Python Backend.' | tr }}</p>
         <details class="v2-why-disclosure">
-          <summary>Vì sao gợi ý?</summary>
-          <p class="form-hint">Kết quả đã quan sát của phiên đã được đồng bộ vào Hồ sơ năng lực để ưu tiên chặng học phù hợp.</p>
+          <summary data-i18n-phrase="{{ 'Vì sao gợi ý?' }}">{{ 'Vì sao gợi ý?' | tr }}</summary>
+          <p class="form-hint" data-i18n-phrase="{{ 'Kết quả đã quan sát của phiên đã được đồng bộ vào Hồ sơ năng lực để ưu tiên chặng học phù hợp.' }}">{{ 'Kết quả đã quan sát của phiên đã được đồng bộ vào Hồ sơ năng lực để ưu tiên chặng học phù hợp.' | tr }}</p>
         </details>
         <div class="v2-next-card__foot action-row">
-          <a class="btn btn--secondary" href="/learning-path">Thêm vào Lộ trình học</a>
-          <a class="btn btn--ghost btn--sm" href="/profile">Xem năng lực</a>
+          <a class="btn btn--secondary" href="/learning-path" data-i18n="nav.learning_path">{{ t('nav.learning_path') }}</a>
+          <a class="btn btn--ghost btn--sm" href="/profile" data-i18n-phrase="{{ 'Xem hồ sơ năng lực' }}">{{ 'Xem hồ sơ năng lực' | tr }}</a>
         </div>
       </article>
     </section>

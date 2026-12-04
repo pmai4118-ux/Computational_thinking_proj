@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% set nav_active = "history" %}
-{% block title %}Lịch sử phiên phỏng vấn — interviewUS{% endblock %}
+{% block title %}{{ 'Lịch sử phiên phỏng vấn — interviewUS' | tr }}{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="/static/css/interview_hub.css?v=20261204-v2">
 {% endblock %}
@@ -9,11 +9,11 @@
 <header class="app-page-header v2-history-page-header">
   <div class="app-page-header__copy">
     {{ page_meta('history') }}
-    <h1>Lịch sử phiên phỏng vấn</h1>
-    <p class="text-secondary">Toàn bộ các phiên trong tài khoản của bạn. Chọn một phiên để tiếp tục làm bài hoặc xem tổng kết bằng chứng.</p>
+    <h1 data-i18n-phrase="{{ 'Lịch sử phiên phỏng vấn' }}">{{ 'Lịch sử phiên phỏng vấn' | tr }}</h1>
+    <p class="text-secondary" data-i18n-phrase="{{ 'Toàn bộ các phiên trong tài khoản của bạn. Chọn một phiên để tiếp tục làm bài hoặc xem tổng kết bằng chứng.' }}">{{ 'Toàn bộ các phiên trong tài khoản của bạn. Chọn một phiên để tiếp tục làm bài hoặc xem tổng kết bằng chứng.' | tr }}</p>
   </div>
   <a class="btn btn--primary" href="/setup">
-    <span>Bắt đầu phiên mới</span>
+    <span data-i18n-phrase="{{ 'Bắt đầu phiên mới' }}">{{ 'Bắt đầu phiên mới' | tr }}</span>
     {{ icon('arrow-right', 16) }}
   </a>
 </header>
@@ -34,7 +34,18 @@
   const countBadge = section.querySelector('[data-history-count]');
   if (!buttons.length || !rows.length) return;
 
+  let currentFilter = 'all';
+  const renderCount = (visible) => {
+    if (!countBadge) return;
+    const isEn = (window.__I18N__?.getLocale?.() || document.documentElement.lang) === 'en';
+    const unit = isEn ? 'sessions' : 'phiên';
+    countBadge.textContent = currentFilter === 'all'
+      ? `${rows.length} ${unit}`
+      : `${visible} / ${rows.length} ${unit}`;
+  };
+
   const applyFilter = (target) => {
+    currentFilter = target;
     let visible = 0;
     for (const row of rows) {
       const state = row.dataset.historyState || '';
@@ -48,17 +59,14 @@
       btn.classList.toggle('is-active', active);
     }
     if (emptyBox) emptyBox.hidden = visible > 0;
-    if (countBadge) {
-      countBadge.textContent = target === 'all'
-        ? `${rows.length} phiên`
-        : `${visible} / ${rows.length} phiên`;
-    }
+    renderCount(visible);
   };
 
   for (const btn of buttons) {
     btn.addEventListener('click', () => applyFilter(btn.dataset.historyFilter || 'all'));
   }
   resetBtn?.addEventListener('click', () => applyFilter('all'));
+  document.addEventListener('ui:locale-changed', () => applyFilter(currentFilter));
 })();
 </script>
 {% endblock %}

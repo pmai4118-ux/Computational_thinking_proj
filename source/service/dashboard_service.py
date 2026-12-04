@@ -41,6 +41,11 @@ class DashboardKpis:
     streak_goal_days: int
 
 
+    @property
+    def experience_points(self) -> int:
+        return self.unique_questions_solved * 10
+
+
 @dataclass(frozen=True, slots=True)
 class HeatmapDay:
     """Single day cell in the Monday-aligned 52-week activity heatmap."""

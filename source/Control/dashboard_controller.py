@@ -16,6 +16,7 @@ class DashboardKpisDTO(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     answered_questions_total: int = Field(ge=0)
+    experience_points: int = Field(ge=0)
     unique_questions_solved: int = Field(ge=0)
     question_bank_total: int = Field(ge=0)
     essay_answered_count: int = Field(ge=0)
@@ -92,6 +93,7 @@ def _to_dto(summary: DashboardSummary) -> DashboardResponseDTO:
         has_pending_evaluations=summary.has_pending_evaluations,
         kpis=DashboardKpisDTO(
             answered_questions_total=summary.kpis.answered_questions_total,
+            experience_points=summary.kpis.experience_points,
             unique_questions_solved=summary.kpis.unique_questions_solved,
             question_bank_total=summary.kpis.question_bank_total,
             essay_answered_count=summary.kpis.essay_answered_count,
