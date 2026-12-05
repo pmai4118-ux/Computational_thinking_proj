@@ -411,7 +411,7 @@
             {% endif %}
             <button class="btn btn--primary v2-submit-btn" id="submit-answer" type="submit" {% if session.current_answer %}hidden{% endif %}>
               {{ icon('arrow-right', 16) }}
-              <span data-i18n-phrase="{{ 'Gửi câu trả lời' }}">{{ 'Gửi câu trả lời' | tr }}</span>
+              <span data-i18n="workspace.submit_advance">{{ t('workspace.submit_advance') }}</span>
             </button>
             {% if session.current_answer %}
               <button class="btn btn--primary v2-submit-btn" id="continue-saved" type="submit" name="action" value="continue_saved">

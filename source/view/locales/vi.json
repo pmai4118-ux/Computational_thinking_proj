@@ -1,4 +1,7 @@
 {
+  "summary.roadmap_title": "Lộ trình học",
+  "summary.roadmap_open": "Xem lộ trình học",
+  "workspace.submit_advance": "Lưu và tiếp tục",
   "meta.description": "Luyện trả lời phỏng vấn kỹ thuật Backend bằng tiếng Việt. Xem phản hồi theo tiêu chí, bằng chứng từ bài làm và học liệu có nguồn.",
   "brand.subtitle": "Luyện phỏng vấn kỹ thuật",
   "brand.home_aria": "interviewUS — Trang chủ",
@@ -1218,8 +1221,8 @@
   "setup.level_soon_title": "Junior / Middle (Sắp mở rộng)",
   "setup.level_soon_desc": "Lộ trình nâng cao đang được bổ sung ngân hàng câu hỏi đã duyệt.",
   "setup.step3": "3. Chọn chế độ phỏng vấn",
-  "setup.mode_realistic_desc": "Không hiện gợi ý tư duy khi làm bài. Phù hợp tự kiểm tra áp lực gần buổi phỏng vấn thật.",
-  "setup.mode_guided_desc": "Có mục ‘Gợi ý tư duy’ đóng mặc định ở mỗi câu để mở khi bế tắc; vẫn chấm cùng bộ rubric.",
+  "setup.mode_realistic_desc": "Gợi ý tư duy được tắt. Bài được chấm nền và bạn xem phản hồi ở Tổng kết phiên.",
+  "setup.mode_guided_desc": "Mở gợi ý tư duy khi cần. Bài được chấm nền và bạn xem phản hồi ở Tổng kết phiên.",
   "setup.structure_title": "Cấu trúc cố định: 4 câu · mỗi dạng 1 câu",
   "setup.structure_desc": "Trả lời lần lượt theo thứ tự máy chủ chuẩn bị; sau khi gửi đủ 4/4 câu sẽ mở trang Tổng kết và Đối chiếu căn cứ.",
   "setup.cat1": "1. Kiến thức lập trình",

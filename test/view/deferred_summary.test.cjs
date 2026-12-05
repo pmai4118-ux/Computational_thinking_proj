@@ -21,6 +21,8 @@ class Node {
     this.open = false;
     this.textContent = "";
     this.listeners = new Map();
+    this.style = { setProperty() {} };
+    this.classList = { add() {}, toggle() {} };
   }
   append(...items) { this.children.push(...items); }
   replaceChildren(...items) { this.children = items; }

@@ -411,8 +411,8 @@
       profileHint.textContent =
         needs > 0
           ? isEn
-            ? `Prioritizing ${needs} skill gap(s) from your Competency Profile.`
-            : `Đang ưu tiên ${needs} nhóm tiêu chí cần củng cố từ Hồ sơ năng lực.`
+            ? `Your profile has ${needs} criteria to strengthen. Apply the plan to see which lessons match.`
+            : `Hồ sơ có ${needs} tiêu chí cần củng cố. Áp dụng để xem bài nào phù hợp.`
           : isEn
             ? "No priority skill gaps detected in your current profile."
             : "Chưa phát hiện lỗ hổng ưu tiên trong hồ sơ hiện tại.";
@@ -1410,6 +1410,9 @@
         facts.append(box);
       }
       host.append(facts);
+      for (const warning of plan.warnings || []) {
+        host.append(node("p", warning, "form-hint"));
+      }
 
       const detail = node("details", null, "ui-disclosure v2-plan-order-disclosure");
       const summary = node("summary");
@@ -1445,6 +1448,9 @@
             "text-muted"
           )
         );
+        if (item.why_this_lesson) {
+          li.append(node("p", item.why_this_lesson, "form-hint"));
+        }
         ordered.append(li);
       }
       body.append(ordered);
