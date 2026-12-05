@@ -1,8 +1,29 @@
-/* Shared color scheme (Light Warm Off-White & Deep Pitch Black).
- * All dark-mode token pairs are verified against WCAG 2.2 AA (>= 4.5:1 text).
+/* Shared color scheme (Light Soft Off-White & Deep Pitch Black).
+ * All light & dark token pairs are verified against WCAG 2.2 AA (>= 4.5:1 text).
  */
 :root {
   color-scheme: light;
+
+  /* Core Soft Neutral Off-White Surfaces (less glare than pure #FFFFFF) */
+  --color-canvas: #F0F2F1;
+  --color-surface: #F7F8F7;
+  --color-surface-elevated: #FAFAFA;
+  --color-surface-low: #EAECEB;
+  --color-surface-container: #E3E6E5;
+  --color-surface-high: #DCE0DE;
+  --color-surface-highest: #D2D7D5;
+  --color-border: #D3D9D7;
+  --color-border-strong: #B5C0BC;
+  --color-hero-start: var(--color-canvas);
+  --color-hero-end: var(--color-canvas);
+
+  --theme-surface-rgb: 247 248 247;
+  --theme-tint-rgb: 240 242 241;
+  --theme-border-rgb: 211 217 215;
+  --theme-tint: #EAECEB;
+  --theme-border: #D3D9D7;
+  --scrollbar-thumb: color-mix(in srgb, var(--color-primary) 48%, var(--color-surface));
+  --scrollbar-track: var(--color-surface-low);
 }
 
 :root[data-theme="dark"] {
