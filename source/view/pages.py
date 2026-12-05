@@ -16,6 +16,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from jinja2 import Environment, FileSystemLoader, select_autoescape, pass_context
 from pydantic import ValidationError
 
+from source.Control.auth_controller import AuthController
 from source.Control.competency_profile_controller import CompetencyProfileController
 from source.Control.question_controller import QuestionController
 from source.Control.dashboard_controller import DashboardController
@@ -370,6 +371,80 @@ def _build_jd_highlight_segments(detail: JobAnalysisDetailDTO) -> list[dict[str,
     return segments
 
 
+def _get_jd_detail_localized(
+    ja_controller: JobAnalysisController,
+    analysis_id: str,
+    *,
+    owner_token: str | None,
+    preferred_language: str | None = None,
+) -> JobAnalysisDetailDTO:
+    lang = preferred_language or ("en" if get_current_lang() == "en" else "vi")
+    get_kwargs: dict[str, object] = {"owner_token": owner_token}
+    try:
+        sig_params = inspect.signature(ja_controller.get).parameters
+        accepts_var_kw = any(
+            p.kind == inspect.Parameter.VAR_KEYWORD for p in sig_params.values()
+        )
+    except (TypeError, ValueError):
+        sig_params = {}
+        accepts_var_kw = False
+    if "preferred_language" in sig_params or accepts_var_kw:
+        get_kwargs["preferred_language"] = lang
+    return ja_controller.get(analysis_id, **get_kwargs)
+
+
+def _extract_jd_setup_context(detail: JobAnalysisDetailDTO) -> dict[str, object]:
+    is_en = get_current_lang() == "en"
+    meta = detail.detected_metadata
+    pack = detail.preparation_pack
+    display_title = (
+        detail.title
+        or (meta.inferred_title if meta is not None else None)
+        or ("Job Description" if is_en else "Bản mô tả công việc (JD)")
+    ).strip()
+    display_company = (
+        detail.company
+        or (meta.inferred_company if meta is not None else None)
+        or ""
+    ).strip()
+    if pack is not None and pack.recommended_track in ("java_backend", "python_backend"):
+        rec_track = pack.recommended_track
+    elif meta is not None and meta.primary_stack == "java":
+        rec_track = "java_backend"
+    else:
+        rec_track = "python_backend"
+
+    raw_seniority = (
+        pack.session_seed.detected_seniority
+        if pack is not None and pack.session_seed is not None
+        else (meta.detected_seniority if meta is not None else "unspecified")
+    ) or "unspecified"
+
+    priority_skills: list[str] = []
+    if pack is not None and pack.needs_training_items:
+        priority_skills = [
+            str(item.topic_label)
+            for item in pack.needs_training_items[:5]
+            if getattr(item, "topic_label", "")
+        ]
+    if not priority_skills and detail.skill_gaps:
+        non_strength = [
+            str(gap.skill_label)
+            for gap in detail.skill_gaps
+            if gap.profile_state != "observed_strength" and gap.skill_label
+        ]
+        priority_skills = (non_strength or [str(gap.skill_label) for gap in detail.skill_gaps if gap.skill_label])[:5]
+
+    return {
+        "analysis_id": detail.analysis_id,
+        "display_title": display_title,
+        "display_company": display_company,
+        "recommended_track": rec_track,
+        "detected_seniority": raw_seniority,
+        "priority_skills": tuple(priority_skills),
+    }
+
+
 def build_pages_router(
     controller: InterviewController,
     evaluation_controller: SavedEvaluationController | None = None,
@@ -378,6 +453,7 @@ def build_pages_router(
     decision_replay_controller: DecisionReplayController | None = None,
     question_controller: QuestionController | None = None,
     dashboard_controller: DashboardController | None = None,
+    auth_controller: AuthController | None = None,
 ) -> APIRouter:
     """Mount practice pages and retained server-rendered evaluation routes."""
     router = APIRouter(tags=["pages"])
@@ -550,15 +626,81 @@ def build_pages_router(
         )
         return HTMLResponse(content=html)
 
+    def _resolve_candidate_profile(request: Request, owner_token: str | None):
+        resolved_auth = auth_controller or getattr(
+            getattr(request.app.state, "container", None), "auth_controller", None
+        )
+        if resolved_auth is None or not owner_token:
+            return None
+        account = resolved_auth.account_for_owner_token(owner_token)
+        if account is None:
+            return None
+        return resolved_auth.candidate_profile(account.account_id)
+
+    def _load_owned_jd_setup_context(
+        raw_jd_id: str | None, owner_token: str | None
+    ) -> tuple[str, dict[str, object] | None]:
+        clean_id = (raw_jd_id or "").strip()
+        if not clean_id or job_analysis_controller is None:
+            return "", None
+        try:
+            detail = _get_jd_detail_localized(
+                job_analysis_controller,
+                clean_id,
+                owner_token=owner_token,
+                preferred_language=get_current_lang(),
+            )
+        except ApiControllerError:
+            return "", None
+        return detail.analysis_id, _extract_jd_setup_context(detail)
+
     @router.get("/setup", response_class=HTMLResponse)
     def setup_page(
+        request: Request,
         mode: str | None = Query(None),
         track: str | None = Query(None),
         level: str | None = Query(None),
         jd_analysis_id: str | None = Query(None),
     ) -> HTMLResponse:
-        chosen_track = track if track in ("java_backend", "python_backend") else "python_backend"
-        chosen_level = level if level in ("intern", "fresher", "intern_fresher") else "intern_fresher"
+        owner_token = request.cookies.get(OWNER_COOKIE_NAME)
+        cand_profile = _resolve_candidate_profile(request, owner_token)
+        resolved_jd_id, jd_context = _load_owned_jd_setup_context(jd_analysis_id, owner_token)
+
+        if track in ("java_backend", "python_backend"):
+            chosen_track = track
+        elif jd_context is not None:
+            chosen_track = str(jd_context["recommended_track"])
+        elif cand_profile is not None:
+            target_text = (
+                f"{getattr(cand_profile, 'target_position', '')} "
+                f"{getattr(cand_profile, 'target_role', '')}"
+            ).casefold()
+            if re.search(r"\bjava\b", target_text) and "python" not in target_text:
+                chosen_track = "java_backend"
+            else:
+                chosen_track = "python_backend"
+        else:
+            chosen_track = "python_backend"
+
+        if level in ("intern", "fresher", "intern_fresher"):
+            chosen_level = level
+        elif jd_context is not None:
+            sen = str(jd_context["detected_seniority"]).casefold()
+            if "intern" in sen and "fresher" not in sen and "junior" not in sen:
+                chosen_level = "intern"
+            elif any(tok in sen for tok in ("fresher", "junior", "entry")):
+                chosen_level = "fresher"
+            elif cand_profile is not None and cand_profile.career_stage == "intern":
+                chosen_level = "intern"
+            else:
+                chosen_level = "fresher"
+        elif cand_profile is not None and cand_profile.career_stage == "intern":
+            chosen_level = "intern"
+        elif cand_profile is not None and cand_profile.career_stage in ("fresher", "junior"):
+            chosen_level = "fresher"
+        else:
+            chosen_level = "intern_fresher"
+
         html = setup_template.render(
             demo_mode_label=controller.demo_mode_label,
             selected_role="backend_developer",
@@ -566,7 +708,8 @@ def build_pages_router(
             selected_level=chosen_level,
             selected_language=get_current_lang(),
             selected_timing="after_session",
-            jd_analysis_id=(jd_analysis_id or "").strip(),
+            jd_analysis_id=resolved_jd_id,
+            jd_context=jd_context,
             field_errors={},
             is_diagnostic=(mode == "diagnostic"),
         )
@@ -628,6 +771,7 @@ def build_pages_router(
                 **form_kwargs,
             )
         except ApiControllerError as error:
+            _, err_jd_context = _load_owned_jd_setup_context(jd_analysis_id, token)
             html = setup_template.render(
                 demo_mode_label=controller.demo_mode_label,
                 selected_role=role,
@@ -636,6 +780,7 @@ def build_pages_router(
                 selected_language=language,
                 selected_timing=evaluation_timing,
                 jd_analysis_id=jd_analysis_id,
+                jd_context=err_jd_context,
                 is_diagnostic=(session_kind == "diagnostic"),
                 field_errors=error.payload.field_errors,
                 error_message=error.payload.message,
@@ -1040,7 +1185,12 @@ def build_pages_router(
         owner_token = request.cookies.get(OWNER_COOKIE_NAME)
         history = job_analysis_controller.list_for_owner(owner_token=owner_token).analyses
         try:
-            detail = job_analysis_controller.get(analysis_id, owner_token=owner_token)
+            detail = _get_jd_detail_localized(
+                job_analysis_controller,
+                analysis_id,
+                owner_token=owner_token,
+                preferred_language=get_current_lang(),
+            )
         except ApiControllerError as error:
             html = jd_template.render(
                 demo_mode_label=controller.demo_mode_label,

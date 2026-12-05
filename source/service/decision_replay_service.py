@@ -173,6 +173,7 @@ def _short_question_title(question: Question) -> str:
         if qid.startswith(prefix):
             return label
     prompt = " ".join(question.prompt.strip().replace("\u2192", " to " if is_en else " sang ").split())
+    prompt = re.sub(r"\bcase\.[a-zA-Z0-9._-]+\b", "", prompt).strip()
     if len(prompt) <= 84:
         return prompt
     cut = prompt[:81]
@@ -1517,9 +1518,17 @@ class DecisionReplayService:
                 evaluation=completed_eval,
                 linked_answer_present=True,
             )
-        if linked_eval_id != repaired_run.linked_evaluation_id or blind_spots != repaired_run.blind_spots:
+        clean_title = repaired_run.title
+        if resolved_question is not None and re.search(r"\bcase\.[a-zA-Z0-9._-]+\b", clean_title):
+            clean_title = f"Decision Replay: {_short_question_title(resolved_question)}"
+        if (
+            linked_eval_id != repaired_run.linked_evaluation_id
+            or blind_spots != repaired_run.blind_spots
+            or clean_title != repaired_run.title
+        ):
             repaired_run = replace(
                 repaired_run,
+                title=clean_title,
                 linked_evaluation_id=linked_eval_id,
                 blind_spots=blind_spots,
             )

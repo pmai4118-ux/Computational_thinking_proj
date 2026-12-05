@@ -256,7 +256,13 @@ def build_feedback(result: EvaluationResult, rubric: Rubric) -> EvaluationFeedba
             level = next((level for level in criterion.levels if level.score == check.score), None)
             if level is None:
                 raise ValueError(f"Unknown score level for {criterion.id}: {check.score}")
-            message = f"{check.score}/{criterion.max_score} điểm. {level.description} {check.explanation}"
+            if result.demo_mode_label and check.status is CriterionStatus.UNMET and check.score == 0:
+                level_summary = (
+                    "Bài trả lời hiện tại chưa nêu đủ cơ chế hoặc bằng chứng kỹ thuật cần thiết cho tiêu chí này."
+                )
+            else:
+                level_summary = level.description
+            message = f"{check.score}/{criterion.max_score} điểm. {level_summary} {check.explanation}"
             if check.status is CriterionStatus.UNMET and check.evidence:
                 target = max(criterion.levels, key=lambda item: item.score)
                 suggestion = (

@@ -69,6 +69,18 @@
     return item;
   }
 
+  function inlineMdNode(tag, className, text) {
+    const item = document.createElement(tag);
+    if (className) item.className = className;
+    const str = String(text ?? "");
+    if (window.InterviewMarkdown?.formatInline) {
+      window.InterviewMarkdown.formatInline(item, str);
+    } else {
+      item.textContent = str;
+    }
+    return item;
+  }
+
   function appendValues(list, values) {
     if (!list) return;
     list.replaceChildren();
@@ -208,7 +220,7 @@
 
     const titleWrap = node("div", "v2-outcome-title-wrap");
     const questionTitle = outcome.question_title || categoryName(outcome.category) || localeText("Câu trả lời kỹ thuật");
-    titleWrap.append(node("h3", "v2-outcome-title", questionTitle));
+    titleWrap.append(inlineMdNode("h3", "v2-outcome-title", questionTitle));
 
     if (outcome.unresolved_criteria_count > 0) {
       titleWrap.append(node("p", "outcome-note-line", fmt("display.unresolved_count", {n:outcome.unresolved_criteria_count}, `${outcome.unresolved_criteria_count} tiêu chí chưa đủ bằng chứng (không tính 0 điểm).`)));
@@ -217,7 +229,7 @@
       const gapNames = outcome.confirmed_gap_criterion_ids
         .map((criterionId) => criterionLabels.get(criterionId) || humanizeId(criterionId))
         .filter(Boolean);
-      titleWrap.append(node("p", "outcome-note-line", fmt("display.gaps", {names:gapNames.join(", ")}, `Điểm cần củng cố: ${gapNames.join(", ")}`)));
+      titleWrap.append(inlineMdNode("p", "outcome-note-line", fmt("display.gaps", {names:gapNames.join(", ")}, `Điểm cần củng cố: ${gapNames.join(", ")}`)));
     }
     if (outcome.evaluation_status === "failed") {
       titleWrap.append(node("p", "outcome-note-line", outcome.failure_message || localeText("Chưa thể hoàn tất đánh giá. Câu trả lời vẫn được lưu.")));
@@ -335,7 +347,7 @@
         li.dataset.status = finding.status || "unresolved";
         const statusText = finding.status === "met" ? localeText("Đạt") : finding.status === "unmet" ? localeText("Cần cải thiện") : ui("phrase.c0dfaa1034f3", "Chưa đủ căn cứ");
         const bodyWrap = node("div", "");
-        bodyWrap.append(node("strong", "", `${finding.criterion_label} (${statusText}): `));
+        bodyWrap.append(inlineMdNode("strong", "", `${finding.criterion_label} (${statusText}): `));
         if (window.InterviewMarkdown) {
           const expSpan = node("span", "");
           window.InterviewMarkdown.formatInline(expSpan, finding.explanation || "");
@@ -397,15 +409,128 @@
   function renderGap(gap) {
     const item = node("li", "gap-card v2-gap-row");
     const title = gap.criterion_label || gap.skill_label || humanizeId(gap.skill_id) || localeText("Điểm cần luyện");
-    item.append(node("h3", "", title));
+    item.append(inlineMdNode("h3", "", title));
     if (gap.skill_label || gap.skill_id) {
       item.append(node("p", "text-muted", fmt("display.skill", {text: gap.skill_label || humanizeId(gap.skill_id)}, `Nhóm kỹ năng: ${gap.skill_label || humanizeId(gap.skill_id)}`)));
     }
-    item.append(node("p", "", gap.reason || localeText("Chưa có mô tả chi tiết cho điểm thiếu này.")));
+    item.append(inlineMdNode("p", "", gap.reason || localeText("Chưa có mô tả chi tiết cho điểm thiếu này.")));
     const link = node("a", "btn btn--secondary btn--sm", localeText("Tìm bài tập cho kỹ năng này"));
     link.href = `/sessions/${encodeURIComponent(sessionId)}/exercises?skill_id=${encodeURIComponent(gap.skill_id || "")}`;
     item.append(link);
     return item;
+  }
+
+  function hasZeroConfirmedGaps(data) {
+    const report = data && data.report;
+    const isPending =
+      Boolean(report && report.status === "assessing") ||
+      (data.outcomes || []).some((o) => ["pending", "processing"].includes(o.evaluation_status));
+    if (isPending || Number(data.completed_question_count || 0) <= 0) return false;
+    const hasObservedGap = Array.isArray(data.observed_gaps) && data.observed_gaps.length > 0;
+    const hasProposals = Boolean(report && Array.isArray(report.proposals) && report.proposals.length > 0);
+    const hasReportGaps = Boolean(
+      report && report.overview && Array.isArray(report.overview.gaps) && report.overview.gaps.length > 0
+    );
+    const hasOutcomeGaps = (data.outcomes || []).some(
+      (o) => Array.isArray(o.confirmed_gap_criterion_ids) && o.confirmed_gap_criterion_ids.length > 0
+    );
+    return !hasObservedGap && !hasProposals && !hasReportGaps && !hasOutcomeGaps;
+  }
+
+  function syncNextStepCards(data, readyReplayCount) {
+    const isEn = (window.__I18N__?.getLocale?.() ?? document.documentElement?.lang) === "en";
+    const zeroGaps = hasZeroConfirmedGaps(data);
+    const exCard = document.querySelector("#summary-exercises-card");
+    const exHeading = document.querySelector("#summary-exercises-heading");
+    const exText = document.querySelector("#summary-exercises-text");
+    const exWhyText = document.querySelector("#summary-exercises-why-text");
+    const exCta = document.querySelector("#summary-exercises-cta");
+    const exCtaLabel = document.querySelector("#summary-exercises-cta-label");
+    const replayBanner = document.querySelector("#summary-replay-banner");
+    const replayActions = document.querySelector("#summary-replay-actions");
+    const lpCard = document.querySelector("#summary-lp-card");
+    const lpCta = document.querySelector("#summary-lp-cta");
+
+    const toggleClass = (elNode, cls, on) => {
+      if (!elNode) return;
+      if (elNode.classList) elNode.classList.toggle(cls, on);
+      else {
+        const parts = (elNode.className || "").split(/\s+/).filter(Boolean).filter((c) => c !== cls);
+        if (on) parts.push(cls);
+        elNode.className = parts.join(" ");
+      }
+    };
+
+    if (zeroGaps) {
+      toggleClass(exCard, "v2-next-card--featured", false);
+      if (exHeading) {
+        exHeading.removeAttribute?.("data-i18n-phrase");
+        exHeading.textContent = isEn
+          ? "No skill gaps detected in this session"
+          : "Không phát hiện điểm thiếu trong phiên này";
+      }
+      if (exText) {
+        exText.removeAttribute?.("data-i18n-phrase");
+        exText.textContent = isEn
+          ? "All evaluated criteria in this session met expectations with zero confirmed gaps. Challenge yourself with harder questions from the bank."
+          : "Các câu đã chấm trong phiên này không ghi nhận điểm thiếu hay tiêu chí chưa đạt. Bạn có thể thử sức với các câu hỏi nâng cao hơn.";
+      }
+      if (exWhyText) {
+        exWhyText.removeAttribute?.("data-i18n-phrase");
+        exWhyText.textContent = isEn
+          ? "Targeted remediation exercises are recommended only when rubric evidence identifies unmet or partial criteria."
+          : "Hệ thống chỉ đề xuất bài ôn tập bổ trợ khi có bằng chứng tiêu chí chưa đạt hoặc cần bổ sung trong phiên.";
+      }
+      if (exCta) {
+        exCta.className = "btn btn--secondary";
+        exCta.href = "/question-bank";
+      }
+      if (exCtaLabel) {
+        exCtaLabel.removeAttribute?.("data-i18n-phrase");
+        exCtaLabel.textContent = isEn ? "Try more advanced questions" : "Thử câu hỏi nâng cao hơn";
+      }
+
+      const promoteReplay = readyReplayCount > 0 && Boolean(replayBanner);
+      toggleClass(replayBanner, "v2-next-card--featured", promoteReplay);
+      if (replayActions && typeof replayActions.querySelectorAll === "function") {
+        const btns = replayActions.querySelectorAll(".btn");
+        btns.forEach((b, idx) => {
+          b.className = promoteReplay && idx === 0 ? "btn btn--primary" : "btn btn--secondary";
+        });
+      }
+      toggleClass(lpCard, "v2-next-card--featured", !promoteReplay);
+      if (lpCta) lpCta.className = !promoteReplay ? "btn btn--primary" : "btn btn--secondary";
+    } else {
+      toggleClass(exCard, "v2-next-card--featured", true);
+      if (exHeading) {
+        exHeading.textContent = localeText("Bài ôn tập theo điểm thiếu");
+      }
+      if (exText) {
+        exText.textContent = localeText(
+          "Ôn đúng các tiêu chí chưa đạt hoặc cần bổ sung trong phiên này bằng học liệu có nguồn đã duyệt."
+        );
+      }
+      if (exWhyText) {
+        exWhyText.textContent = localeText(
+          "Chỉ gợi ý bài tập gắn trực tiếp với tiêu chí có bằng chứng chưa đạt trong phiên; không tự sinh bài tập ngoài danh mục kiểm duyệt."
+        );
+      }
+      if (exCta) {
+        exCta.className = "btn btn--primary";
+        exCta.href = `/sessions/${encodeURIComponent(sessionId)}/exercises`;
+      }
+      if (exCtaLabel) {
+        exCtaLabel.textContent = localeText("Mở bài ôn tập");
+      }
+      toggleClass(replayBanner, "v2-next-card--featured", false);
+      if (replayActions && typeof replayActions.querySelectorAll === "function") {
+        for (const b of replayActions.querySelectorAll(".btn")) {
+          b.className = "btn btn--secondary";
+        }
+      }
+      toggleClass(lpCard, "v2-next-card--featured", false);
+      if (lpCta) lpCta.className = "btn btn--secondary";
+    }
   }
 
   function renderReplayBanner(data) {
@@ -424,6 +549,7 @@
       const fallbackLink = node("a", "btn btn--secondary", localeText("Mở Mô phỏng"));
       fallbackLink.href = "/replays";
       actionsEl.append(fallbackLink);
+      syncNextStepCards(data, 0);
       return;
     }
 
@@ -436,7 +562,9 @@
 
     if (readyCases.length) {
       textEl.textContent = isEn
-        ? `${readyCases.length} technical case answer(s) evaluated and ready for branching simulation:`
+        ? (readyCases.length === 1
+            ? "1 technical case answer evaluated and ready for branching simulation:"
+            : `${readyCases.length} technical case answers evaluated and ready for branching simulation:`)
         : `Có ${readyCases.length} bài Tình huống kỹ thuật đã đối chiếu xong để bạn mở cây quyết định rẽ nhánh:`;
       readyCases.forEach((caseItem, idx) => {
         const form = node("form", "");
@@ -450,6 +578,7 @@
         form.append(btn);
         actionsEl.append(form);
       });
+      syncNextStepCards(data, readyCases.length);
       return;
     }
 
@@ -458,6 +587,7 @@
       const replayHubLink = node("a", "btn btn--secondary", localeText("Mở Mô phỏng"));
       replayHubLink.href = "/replays";
       actionsEl.append(replayHubLink);
+      syncNextStepCards(data, 0);
       return;
     }
 
@@ -465,6 +595,7 @@
     const replayHubLink = node("a", "btn btn--secondary", localeText("Mở Mô phỏng"));
     replayHubLink.href = "/replays";
     actionsEl.append(replayHubLink);
+    syncNextStepCards(data, 0);
   }
 
   function renderSessionFindings(data) {
@@ -484,7 +615,11 @@
       if (!host) continue;
       const count = document.querySelector(`${selector}-count`);
       const isEn = (window.__I18N__?.getLocale?.() ?? document.documentElement?.lang) === "en";
-      if (count) count.textContent = isEn ? `${items.length} notes` : `${items.length} nhận xét`;
+      if (count) {
+        count.textContent = isEn
+          ? (items.length === 1 ? "1 note" : `${items.length} notes`)
+          : `${items.length} nhận xét`;
+      }
       const openFindings = new Set(Array.from(host.querySelectorAll("details[data-finding-key][open]"), item => item.dataset.findingKey));
       host.replaceChildren();
       if (!items.length && emptyText) host.append(node("p", "finding-empty text-secondary", emptyText));
@@ -498,7 +633,11 @@
         const evidenceCount = Array.isArray(finding.evidence) ? finding.evidence.length : 0;
         const metaParts = [];
         if (evidenceCount > 0) {
-          metaParts.push(isEn ? `${evidenceCount} citation(s)` : `${evidenceCount} căn cứ trích dẫn`);
+          metaParts.push(
+            isEn
+              ? (evidenceCount === 1 ? "1 citation" : `${evidenceCount} citations`)
+              : `${evidenceCount} căn cứ trích dẫn`
+          );
         } else if (finding.status === "insufficient_evidence") {
           metaParts.push(isEn ? "Insufficient evidence" : "Chưa đủ bằng chứng");
         }
@@ -521,7 +660,7 @@
           title.append(node("p", "session-finding-meta", metaParts.join(" · ")));
         }
         const body = node("div", "session-finding-body");
-        body.append(node("p", "", finding.unresolved_reason || finding.explanation));
+        body.append(inlineMdNode("p", "", finding.unresolved_reason || finding.explanation));
         if (finding.answer_ref?.id) {
           const link = node("a", "finding-source", questionIndex >= 0 ? fmt("display.view_question", {n:questionIndex+1}, `Xem căn cứ ở câu ${questionIndex + 1}`) : localeText("Xem căn cứ trong bài đã nộp"));
           const url = new URL(`/sessions/${encodeURIComponent(sessionId)}/review`, window.location.origin);
@@ -654,10 +793,10 @@
     if (report && report.proposals && report.proposals.length) {
       for (const proposal of report.proposals) {
         const item = node("li", "gap-card v2-gap-row");
-        item.append(node("h3", "", fmt("display.priority", {n:proposal.priority,text:proposal.finding.criterion_label}, `Ưu tiên ${proposal.priority}: ${proposal.finding.criterion_label}`)));
-        item.append(node("p", "", fmt("display.evidence", {text:proposal.finding.explanation}, `Căn cứ: ${proposal.finding.explanation}`)));
+        item.append(inlineMdNode("h3", "", fmt("display.priority", {n:proposal.priority,text:proposal.finding.criterion_label}, `Ưu tiên ${proposal.priority}: ${proposal.finding.criterion_label}`)));
+        item.append(inlineMdNode("p", "", fmt("display.evidence", {text:proposal.finding.explanation}, `Căn cứ: ${proposal.finding.explanation}`)));
         item.append(node("p", "text-secondary", proposal.priority_reason));
-        item.append(node("p", "", fmt("display.goal", {text:proposal.goal}, `Mục tiêu: ${proposal.goal}`)));
+        item.append(inlineMdNode("p", "", fmt("display.goal", {text:proposal.goal}, `Mục tiêu: ${proposal.goal}`)));
         item.append(node("p", "text-secondary", proposal.exercise_titles.length
           ? fmt("display.exercise_order", {titles:proposal.exercise_titles.join(" · "), duration:proposal.estimated_minutes ? fmt("display.estimated_duration", {minutes:proposal.estimated_minutes}, ` (~${proposal.estimated_minutes} phút ước tính)`) : ""}, `Bài luyện theo thứ tự: ${proposal.exercise_titles.join(" · ")}${proposal.estimated_minutes ? ` (~${proposal.estimated_minutes} phút ước tính)` : ""}.`)
           : proposal.note));

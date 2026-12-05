@@ -122,6 +122,16 @@
   let readingSource = false;
   let leaving = false;
   let codeTabReleased = false;
+  let lastEditorFocus = field || ( codeField && typeof codeField.value === "string" ? codeField : null );
+
+  function setDraftLabelText(text) {
+    if (!label) return;
+    label.textContent = text;
+    const chip = typeof label.closest === "function" ? label.closest(".v2-save-chip") : null;
+    if (chip && typeof chip.setAttribute === "function") {
+      chip.setAttribute("title", text);
+    }
+  }
 
   function preserveDraftBeforeAuthRedirect() {
     if (!page.dataset.answerId) {
@@ -134,7 +144,7 @@
     leaving = true;
     if (typeof window.clearTimeout === "function") window.clearTimeout(timer);
     if (label) {
-      label.textContent = localeText("Đã giữ bản nháp trên trình duyệt · Đang chuyển tới trang đăng nhập…");
+      setDraftLabelText(localeText("Đã giữ bản nháp trên trình duyệt · Đang chuyển tới trang đăng nhập…"));
     }
   }
 
@@ -223,6 +233,20 @@
     if (ctrlConfirmBox) ctrlConfirmBox.hidden = true;
   }
 
+  function restoreEditorFocus() {
+    const target = (lastEditorFocus && !lastEditorFocus.readOnly && typeof lastEditorFocus.focus === "function")
+      ? lastEditorFocus
+      : (field && typeof field.focus === "function" ? field : null);
+    if (target) target.focus();
+  }
+
+  function cancelCtrlEnterConfirm() {
+    hideCtrlEnterConfirm();
+    restoreEditorFocus();
+  }
+
+  hideCtrlEnterConfirm();
+
   function showError(message, { allowCopy = false } = {}) {
     if (!error) return;
     error.textContent = message;
@@ -303,10 +327,10 @@
     saveChain = saveChain.catch(() => {}).then(async () => {
       if (leaving || leaveDialog?.open) return;
       if (!api || typeof api.saveDraft !== "function") {
-        if (label) label.textContent = localeText("Script trình duyệt chưa đồng bộ. Hãy tải lại trang (Ctrl+F5).");
+        setDraftLabelText(localeText("Script trình duyệt chưa đồng bộ. Hãy tải lại trang (Ctrl+F5)."));
         throw new Error(localeText("Phiên bản script trình duyệt đã cũ; hãy nhấn Ctrl+F5 để tải lại trang."));
       }
-      if (label) label.textContent = localeText("Đang lưu bản nháp…");
+      setDraftLabelText(localeText("Đang lưu bản nháp…"));
       try {
         await api.saveDraft(sessionId, { question_id: questionId, question_version: questionVersion, text });
       } catch (err) {
@@ -318,7 +342,7 @@
         draftDirty = false;
         showServerSaveToast();
       }
-      if (label) label.textContent = composeAnswerText() === text ? ui("phrase.511c02e0d083", "Đã lưu bản nháp") : localeText("Đang lưu bản nháp…");
+      setDraftLabelText(composeAnswerText() === text ? ui("phrase.511c02e0d083", "Đã lưu bản nháp") : localeText("Đang lưu bản nháp…"));
     });
     return saveChain;
   }
@@ -342,7 +366,7 @@
     if (error) error.hidden = true;
     if (errorActions) errorActions.hidden = true;
     draftDirty = true;
-    if (label) label.textContent = ui("phrase.ee3f691ef4a7", "Bản nháp chưa lưu xong");
+    setDraftLabelText(ui("phrase.ee3f691ef4a7", "Bản nháp chưa lưu xong"));
     if (typeof window.clearTimeout === "function") window.clearTimeout(timer);
     const text = composeAnswerText();
     if (!page.dataset.answerId) {
@@ -351,23 +375,28 @@
     if (typeof window.setTimeout === "function") {
       timer = window.setTimeout(() => saveDraft(text).catch((err) => {
         if (err && err.status === 401) return;
-        if (label) label.textContent = ui("phrase.97498ac061c1", "Chưa lưu được trên máy chủ · Đã giữ tạm trên trình duyệt");
+        setDraftLabelText(ui("phrase.97498ac061c1", "Chưa lưu được trên máy chủ · Đã giữ tạm trên trình duyệt"));
       }), 600);
     }
   }
 
   function handleCodeKeydown(event) {
-    if (!hasCodeEditor() || codeField.readOnly) return;
+    if (!event || !hasCodeEditor() || codeField.readOnly) return;
+    lastEditorFocus = codeField;
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
       if (event.isComposing || event.keyCode === 229) return;
+      event._wsShortcutHandled = true;
       codeTabReleased = false;
-      event.preventDefault();
-      triggerCtrlEnterConfirm();
+      if (typeof event.preventDefault === "function") event.preventDefault();
+      triggerCtrlEnterConfirm(codeField);
       return;
     }
     if (event.key === "Escape") {
       if (ctrlConfirmBox && !ctrlConfirmBox.hidden) {
-        hideCtrlEnterConfirm();
+        event._wsShortcutHandled = true;
+        if (typeof event.preventDefault === "function") event.preventDefault();
+        cancelCtrlEnterConfirm();
+        return;
       }
       codeTabReleased = true;
       if (typeof event.preventDefault === "function") event.preventDefault();
@@ -441,11 +470,12 @@
     }
   }
 
-  function triggerCtrlEnterConfirm() {
+  function triggerCtrlEnterConfirm(sourceEditor) {
+    if (sourceEditor) lastEditorFocus = sourceEditor;
     if (busy || !submit || submit.hidden || !ctrlConfirmBox) return;
     if (!composeAnswerText().trim()) {
-      showError("Vui lòng nhập câu trả lời hoặc mã nguồn trước khi gửi.");
-      if (field) field.focus();
+      showError(localeText("Vui lòng nhập câu trả lời hoặc mã nguồn trước khi gửi."));
+      restoreEditorFocus();
       return;
     }
     if (!ctrlConfirmBox.hidden) {
@@ -459,8 +489,28 @@
     }
   }
 
+  function handleConfirmBoxKeydown(event) {
+    if (!event || event._wsShortcutHandled) return;
+    if (!ctrlConfirmBox || ctrlConfirmBox.hidden) return;
+    if (event.isComposing || event.keyCode === 229) return;
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+      event._wsShortcutHandled = true;
+      if (typeof event.preventDefault === "function") event.preventDefault();
+      hideCtrlEnterConfirm();
+      void submitCurrentAnswer();
+    } else if (event.key === "Escape") {
+      event._wsShortcutHandled = true;
+      if (typeof event.preventDefault === "function") event.preventDefault();
+      cancelCtrlEnterConfirm();
+    }
+  }
+
   if (field) {
+    if (typeof field.addEventListener === "function") {
+      field.addEventListener("focus", () => { lastEditorFocus = field; });
+    }
     field.addEventListener("input", () => {
+      lastEditorFocus = field;
       if (!field.readOnly) {
         storage.set(draftKey, field.value);
       }
@@ -469,22 +519,33 @@
     if (typeof field.addEventListener === "function") {
       field.addEventListener("keydown", (event) => {
         if (!event) return;
+        lastEditorFocus = field;
         if (event.isComposing || event.keyCode === 229) return;
         if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
-          event.preventDefault();
-          triggerCtrlEnterConfirm();
+          event._wsShortcutHandled = true;
+          if (typeof event.preventDefault === "function") event.preventDefault();
+          triggerCtrlEnterConfirm(field);
         } else if (event.key === "Escape" && ctrlConfirmBox && !ctrlConfirmBox.hidden) {
-          event.preventDefault();
-          hideCtrlEnterConfirm();
+          event._wsShortcutHandled = true;
+          if (typeof event.preventDefault === "function") event.preventDefault();
+          cancelCtrlEnterConfirm();
         }
       });
     }
   }
 
+  for (const confirmNode of [ctrlConfirmBox, ctrlConfirmSubmit, ctrlConfirmCancel]) {
+    if (confirmNode && typeof confirmNode.addEventListener === "function") {
+      confirmNode.addEventListener("keydown", handleConfirmBoxKeydown);
+    }
+  }
+  if (typeof document !== "undefined" && document && typeof document.addEventListener === "function") {
+    document.addEventListener("keydown", handleConfirmBoxKeydown);
+  }
+
   if (ctrlConfirmCancel && typeof ctrlConfirmCancel.addEventListener === "function") {
     ctrlConfirmCancel.addEventListener("click", () => {
-      hideCtrlEnterConfirm();
-      if (field && typeof field.focus === "function") field.focus();
+      cancelCtrlEnterConfirm();
     });
   }
   if (ctrlConfirmSubmit && typeof ctrlConfirmSubmit.addEventListener === "function") {
@@ -539,9 +600,15 @@
   }
 
   if (hasCodeEditor()) {
-    codeField.addEventListener("input", scheduleDraftSave);
+    codeField.addEventListener("input", () => {
+      lastEditorFocus = codeField;
+      scheduleDraftSave();
+    });
     codeField.addEventListener("keydown", handleCodeKeydown);
-    codeField.addEventListener("focus", () => { codeTabReleased = false; });
+    codeField.addEventListener("focus", () => {
+      lastEditorFocus = codeField;
+      codeTabReleased = false;
+    });
     codeField.addEventListener("blur", () => { codeTabReleased = false; });
   }
   if (fileInput && fileStatus && hasCodeEditor()) {

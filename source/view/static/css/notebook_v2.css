@@ -500,9 +500,11 @@ input[type="search"]::-webkit-search-decoration {
 }
 
 /* Mobile Layout (< 900px — M01..M06, 390px zero horizontal overflow) */
-@media (max-width: 899px) {
+@media (max-width: 899.98px) {
   .v2-shell-grid {
     display: block;
+    min-width: 0;
+    max-width: 100%;
     padding-bottom: calc(var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px));
   }
 
@@ -510,8 +512,9 @@ input[type="search"]::-webkit-search-decoration {
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
+  #app-sidebar,
   .v2-sidebar {
-    display: none;
+    display: none !important;
   }
 
   .v2-mobile-topbar {
@@ -2132,6 +2135,131 @@ body.candidate-page-body .v2-account-page {
   .v2-home,
   .v2-public-footer__inner {
     padding-inline: 16px;
+  }
+}
+
+/* Mobile Stacked Editorial Competency Cards (< 768px — 390x844 & 320x844, 0px clipping) */
+@media (max-width: 767.98px) {
+  .v2-profile-page .v2-profile-meta-chip {
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .v2-profile-page .v2-profile-header .action-row {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .v2-profile-page .v2-profile-header .action-row .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .v2-profile-page .v2-profile-table-card {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+  }
+
+  .v2-profile-page .v2-table-scroll {
+    overflow-x: visible;
+  }
+
+  .v2-profile-page .v2-competency-table {
+    display: block;
+    width: 100%;
+    border-collapse: separate;
+  }
+
+  .v2-profile-page .v2-competency-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .v2-profile-page .v2-competency-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+  }
+
+  .v2-profile-page .v2-competency-table tbody tr {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+    padding: 16px;
+    border-radius: 14px;
+    background: var(--bg-surface, #FFFFFF);
+    border: 1px solid var(--border-default, #E4DFD3);
+    box-shadow: var(--shadow-e1, 0 1px 2px rgba(23, 24, 31, 0.06));
+  }
+
+  .v2-profile-page .v2-competency-table tbody td {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+    border-bottom: 0;
+    vertical-align: baseline;
+  }
+
+  .v2-profile-page .v2-competency-table tbody td[data-label]::before {
+    content: attr(data-label);
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: 0.01em;
+    color: var(--text-muted, #6B6E78);
+  }
+
+  .v2-profile-page .v2-competency-table tbody td.v2-competency-cell--skill {
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border-hairline, #ECE8DE);
+  }
+
+  .v2-profile-page .v2-competency-table tbody td.v2-competency-cell--count {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+  }
+
+  .v2-profile-page .v2-competency-table tbody td.v2-competency-cell--evidence {
+    padding-top: 10px;
+    border-top: 1px solid var(--border-hairline, #ECE8DE);
+  }
+
+  .v2-profile-page .v2-competency-table .v2-profile-evidence-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--bg-sunken, #EFECE4);
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
+  :root[data-theme="dark"] .v2-profile-page .v2-competency-table .v2-profile-evidence-link {
+    background: var(--bg-elevated, #22252F);
   }
 }
 

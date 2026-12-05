@@ -31,8 +31,40 @@ from source.service.job_analysis_service import (
     MAX_JD_TEXT_LENGTH,
     SkillGapItem,
 )
-from source.service.jd_taxonomy import TOPIC_SPECS_BY_ID
+from source.service.jd_taxonomy import JD_TOPIC_SPECS, TOPIC_SPECS_BY_ID
 from source.service.providers.interfaces import ProviderErrorKind, ProviderFailureError
+
+_LANG_COOKIE_NAME = "interviewus.lang"
+_UNMATCHED_NOTE_EN_BY_LABEL: dict[str, str] = {
+    spec.legacy_unmatched_label: (spec.out_of_scope_note_en or spec.out_of_scope_note)
+    for spec in JD_TOPIC_SPECS
+    if spec.legacy_unmatched_label
+}
+
+
+def _normalize_preferred_language(raw: str | None) -> Literal["vi", "en"]:
+    if raw and raw.strip().casefold() == "en":
+        return "en"
+    return "vi"
+
+
+def _resolve_request_language(
+    request: Request, *, explicit: str | None = None
+) -> Literal["vi", "en"]:
+    for candidate in (
+        explicit,
+        request.query_params.get("lang"),
+        request.headers.get("x-display-locale"),
+        request.cookies.get(_LANG_COOKIE_NAME),
+    ):
+        if candidate is None:
+            continue
+        norm = candidate.strip().casefold()
+        if norm == "en":
+            return "en"
+        if norm == "vi":
+            return "vi"
+    return "vi"
 
 
 class CreateJobAnalysisRequest(BaseModel):
@@ -147,6 +179,7 @@ class JDRecommendedQuestionDTO(BaseModel):
     prompt_excerpt: str
     rubric_criteria_labels: tuple[str, ...] = ()
     has_decision_replay: bool = False
+    title: str = ""
 
 
 class JDRecommendedLessonDTO(BaseModel):
@@ -448,6 +481,7 @@ class JobAnalysisController:
                     prompt_excerpt=q.prompt_excerpt,
                     rubric_criteria_labels=q.rubric_criteria_labels,
                     has_decision_replay=q.has_decision_replay,
+                    title=q.title,
                 )
                 for q in item.recommended_questions
             ),
@@ -545,7 +579,13 @@ class JobAnalysisController:
         )
 
     @classmethod
-    def _report_to_dto(cls, report: JobGapReport) -> JobAnalysisDetailDTO:
+    def _report_to_dto(
+        cls,
+        report: JobGapReport,
+        *,
+        preferred_language: Literal["vi", "en"] = "vi",
+    ) -> JobAnalysisDetailDTO:
+        is_en = preferred_language == "en"
         rec = report.record
         posting = rec.posting
         ai_enrichment = rec.ai_enrichment
@@ -577,7 +617,14 @@ class JobAnalysisController:
                     quote=term.quote,
                     start_offset=term.start_offset,
                     end_offset=term.end_offset,
-                    reason=term.reason,
+                    reason=(
+                        _UNMATCHED_NOTE_EN_BY_LABEL.get(
+                            term.term_label,
+                            "This term lies outside the current rubric-scored question bank; no readiness score is inferred.",
+                        )
+                        if is_en
+                        else term.reason
+                    ),
                 )
                 for term in rec.unmatched_terms
             ),
@@ -607,8 +654,13 @@ class JobAnalysisController:
         )
 
     def create(
-        self, payload: CreateJobAnalysisRequest, *, owner_token: str
+        self,
+        payload: CreateJobAnalysisRequest,
+        *,
+        owner_token: str,
+        preferred_language: str | None = None,
     ) -> JobAnalysisDetailDTO:
+        lang = _normalize_preferred_language(preferred_language or payload.preferred_language)
         try:
             report = self._service.analyze_jd(
                 owner_token_hash=hash_owner_token(owner_token),
@@ -618,7 +670,7 @@ class JobAnalysisController:
                 source_url=payload.source_url,
                 published_at=payload.published_at,
                 ai_mode=payload.ai_mode,
-                preferred_language=payload.preferred_language,
+                preferred_language=lang,
             )
         except JobAnalysisError as error:
             raise ApiControllerError(
@@ -630,13 +682,22 @@ class JobAnalysisController:
                     recovery_action="Kiểm tra nội dung JD (tối đa 30.000 ký tự) và liên kết nguồn rồi gửi lại.",
                 ),
             ) from error
-        return self._report_to_dto(report)
+        return self._report_to_dto(report, preferred_language=lang)
 
-    def get(self, analysis_id: str, *, owner_token: str | None) -> JobAnalysisDetailDTO:
+    def get(
+        self,
+        analysis_id: str,
+        *,
+        owner_token: str | None,
+        preferred_language: str | None = None,
+    ) -> JobAnalysisDetailDTO:
+        lang = _normalize_preferred_language(preferred_language)
         owner_hash = hash_owner_token(owner_token) if owner_token else ""
         try:
             report = self._service.get_owned_report(
-                analysis_id=analysis_id, owner_token_hash=owner_hash
+                analysis_id=analysis_id,
+                owner_token_hash=owner_hash,
+                preferred_language=lang,
             )
         except JobAnalysisNotFoundError as error:
             raise ApiControllerError(
@@ -658,16 +719,22 @@ class JobAnalysisController:
                     recovery_action="Chỉ tài khoản đã tạo phân tích JD này mới có quyền đọc.",
                 ),
             ) from error
-        return self._report_to_dto(report)
+        return self._report_to_dto(report, preferred_language=lang)
 
     def retry_ai_prep(
-        self, analysis_id: str, *, owner_token: str | None
+        self,
+        analysis_id: str,
+        *,
+        owner_token: str | None,
+        preferred_language: str | None = None,
     ) -> JobAnalysisDetailDTO:
+        lang = _normalize_preferred_language(preferred_language)
         owner_hash = hash_owner_token(owner_token) if owner_token else ""
         try:
             report = self._service.retry_ai_enrichment(
                 analysis_id=analysis_id,
                 owner_token_hash=owner_hash,
+                preferred_language=lang,
             )
         except JobAnalysisNotFoundError as error:
             raise ApiControllerError(
@@ -701,7 +768,7 @@ class JobAnalysisController:
             ) from error
         except ProviderFailureError as error:
             raise _map_provider_error_to_http(error) from error
-        return self._report_to_dto(report)
+        return self._report_to_dto(report, preferred_language=lang)
 
     def list_for_owner(self, *, owner_token: str | None) -> JobAnalysisListDTO:
         if not owner_token:
@@ -757,7 +824,13 @@ def build_job_analysis_router(controller: JobAnalysisController) -> APIRouter:
         token, created = ensure_owner_cookie_token(request.cookies.get(OWNER_COOKIE_NAME))
         if created:
             apply_owner_cookie(response, token)
-        return controller.create(payload, owner_token=token)
+        explicit_lang = (
+            payload.preferred_language
+            if "preferred_language" in payload.model_fields_set
+            else None
+        )
+        lang = _resolve_request_language(request, explicit=explicit_lang)
+        return controller.create(payload, owner_token=token, preferred_language=lang)
 
     @router.get("", response_model=JobAnalysisListDTO)
     def list_analyses(request: Request) -> JobAnalysisListDTO:
@@ -765,12 +838,20 @@ def build_job_analysis_router(controller: JobAnalysisController) -> APIRouter:
 
     @router.get("/{analysis_id}", response_model=JobAnalysisDetailDTO)
     def get_analysis(analysis_id: str, request: Request) -> JobAnalysisDetailDTO:
-        return controller.get(analysis_id, owner_token=request.cookies.get(OWNER_COOKIE_NAME))
+        lang = _resolve_request_language(request)
+        return controller.get(
+            analysis_id,
+            owner_token=request.cookies.get(OWNER_COOKIE_NAME),
+            preferred_language=lang,
+        )
 
     @router.post("/{analysis_id}/retry-ai-prep", response_model=JobAnalysisDetailDTO)
     def retry_analysis_ai_prep(analysis_id: str, request: Request) -> JobAnalysisDetailDTO:
+        lang = _resolve_request_language(request)
         return controller.retry_ai_prep(
-            analysis_id, owner_token=request.cookies.get(OWNER_COOKIE_NAME)
+            analysis_id,
+            owner_token=request.cookies.get(OWNER_COOKIE_NAME),
+            preferred_language=lang,
         )
 
     return router

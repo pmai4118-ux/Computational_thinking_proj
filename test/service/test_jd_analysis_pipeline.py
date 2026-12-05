@@ -15,16 +15,26 @@ from source.Model.competency_profile import (
     CompetencyProfileEntry,
     RecentCriterionScore,
 )
-from source.Model.evaluation import AnswerRevisionRef, CriterionStatus
+from source.Model.evaluation import (
+    AnswerRevisionRef,
+    CriterionCheck,
+    CriterionStatus,
+    EvaluationResult,
+    EvaluationStatus,
+    Evidence,
+)
 from source.Model.ids import (
     AnswerId,
     CriterionId,
     EvaluationId,
     ExerciseId,
     QuestionId,
+    RubricId,
     SessionId,
     SkillId,
+    VersionedRef,
 )
+from source.Model.interview import Answer, Session, SessionState
 from source.Model.job_posting import (
     AIEnrichmentStatus,
     JDSectionKind,
@@ -723,3 +733,232 @@ def test_owned_jd_modules_strictly_obey_mvcs_import_boundaries() -> None:
             assert not mod.startswith("source.view"), (
                 f"Controller boundary violation in {path.name}: imports {mod}"
             )
+
+
+def test_b_tree_explain_analyze_and_tree_lookbehinds_map_to_sql_indexing_without_dsa_false_positives() -> None:
+    jd_text = (
+        "Vị trí: Backend Developer Intern (Python / PostgreSQL)\n"
+        "- Nắm vững ngôn ngữ lập trình Python, thiết kế B-Tree, B+Tree, EXPLAIN ANALYZE trên PostgreSQL.\n"
+        "- Có hiểu biết về LSM-Tree, R-Tree, DOM tree và decision tree.\n"
+        "3. Điểm cộng & Công cụ hạ tầng (Nice to have):\n"
+        "- Biết sử dụng Docker, Redis và CI/CD.\n"
+        "IV. Quyền lợi & Phúc lợi:\n"
+        "- Lương tháng 13, BHXH đầy đủ.\n"
+    )
+    preprocessed = preprocess_linkedin_jd(jd_text)
+    tax = extract_jd_taxonomy(preprocessed)
+    by_topic = {ext.topic_id: ext for ext in tax.topic_extractions}
+
+    # B-Tree, B+Tree, and EXPLAIN ANALYZE map to SQL schema & indexing — NOT DSA trees or ORM N+1!
+    assert "topic.db.sql_schema_indexing" in by_topic
+    sql_quotes = {sp.quote.lower() for sp in by_topic["topic.db.sql_schema_indexing"].evidence_spans}
+    assert any("b-tree" in q or "b+tree" in q or "explain analyze" in q for q in sql_quotes)
+    assert "topic.algorithms.graphs_trees_heaps" not in by_topic
+    assert "topic.db.orm_query_perf_pooling" not in by_topic
+
+    # Generic Vietnamese "ngôn ngữ lập trình" never triggers C#/Go/Node polyglot runtime!
+    assert "topic.backend.polyglot_runtime" not in by_topic
+
+    # Composite Nice-to-have heading ("3. Điểm cộng & Công cụ hạ tầng (Nice to have):") sets nice_to_have tier!
+    assert by_topic["topic.devops.docker_ci_deployment"].requirement_tier is RequirementTier.NICE_TO_HAVE
+    assert by_topic["topic.caching.redis_rate_limiting"].requirement_tier is RequirementTier.NICE_TO_HAVE
+
+    # Docker is in-scope and must NOT simultaneously appear in unmatched_terms (out-of-scope)!
+    unmatched_labels = {ut.term_label for ut in tax.unmatched_terms}
+    assert "Docker / Container" not in unmatched_labels
+
+    # Confirm real DSA trees ("Binary tree", "BFS") still match topic.algorithms.graphs_trees_heaps!
+    dsa_jd = "Requirements:\n- Implement Binary Tree traversal and BFS shortest path.\n"
+    dsa_tax = extract_jd_taxonomy(preprocess_linkedin_jd(dsa_jd))
+    dsa_topics = {ext.topic_id for ext in dsa_tax.topic_extractions}
+    assert "topic.algorithms.graphs_trees_heaps" in dsa_topics
+
+
+def test_strict_track_aware_grounding_prevents_python_asyncio_bfs_from_grounding_java_rest_or_redis() -> None:
+    store = _seeded_content_repo()
+    job_repo = MemoryJobPostingRepository()
+    owner_hash = "owner_strict_grounding"
+
+    from source.service.competency_profile_service import CompetencyProfileService
+
+    profile_service = CompetencyProfileService(
+        content_repo=store,
+        session_repo=store,
+        evaluation_repo=store,
+        profile_repo=store,
+    )
+
+    q_asyncio = store.get_question(VersionedRef(QuestionId("prog.bt.asyncio_blocking_event_loop.vi.v1"), 1))
+    q_bfs = store.get_question(VersionedRef(QuestionId("algo.bt.bfs_shortest_path_grid.vi.v1"), 1))
+    assert q_asyncio is not None and q_bfs is not None
+
+    session = Session(
+        id=SessionId("session.py2q"),
+        owner_token_hash=owner_hash,
+        role="backend_developer",
+        level="intern_fresher",
+        language="vi",
+        state=SessionState.IN_PROGRESS,
+        question_refs=(q_asyncio.ref, q_bfs.ref),
+        track="python_backend",
+        created_at=datetime(2026, 12, 5, 8, 0, tzinfo=UTC),
+    )
+    store.create_session(session)
+
+    for idx, q_obj in enumerate((q_asyncio, q_bfs), start=1):
+        if idx > 1:
+            store.advance_session(session.id, from_question_index=idx - 2)
+        ans_text = "Giải thích đầy đủ nguyên lý event loop và độ phức tạp BFS không nghẽn."
+        ans = Answer(
+            id=AnswerId(f"ans.py.{idx}"),
+            revision=1,
+            session_id=session.id,
+            question_ref=q_obj.ref,
+            rubric_ref=q_obj.rubric_ref,
+            text=ans_text,
+            submitted_at=datetime(2026, 12, 5, 8, idx, tzinfo=UTC),
+        )
+        store.save_answer(ans)
+        rubric = store.get_rubric(q_obj.rubric_ref)
+        assert rubric is not None
+        checks = tuple(
+            CriterionCheck(
+                criterion_id=crit.id,
+                status=CriterionStatus.MET,
+                score=crit.max_score,
+                evidence=(
+                    Evidence(
+                        answer_ref=ans.ref,
+                        quote=ans_text[:20],
+                        start_offset=0,
+                        end_offset=20,
+                    ),
+                ),
+                explanation="Đạt đầy đủ tiêu chí.",
+            )
+            for crit in rubric.criteria
+        )
+        total = sum(crit.max_score for crit in rubric.criteria)
+        store.save_evaluation(
+            EvaluationResult(
+                id=EvaluationId(f"eval.py.{idx}"),
+                version=1,
+                status=EvaluationStatus.COMPLETED,
+                answer_ref=ans.ref,
+                question_ref=q_obj.ref,
+                rubric_ref=q_obj.rubric_ref,
+                criterion_checks=checks,
+                total_score=total,
+                maximum_score=total,
+                evaluated_at=datetime(2026, 12, 5, 8, idx + 5, tzinfo=UTC),
+            )
+        )
+
+    store.update_session(
+        Session(
+            id=session.id,
+            owner_token_hash=owner_hash,
+            role=session.role,
+            level=session.level,
+            language=session.language,
+            state=SessionState.COMPLETED,
+            question_refs=session.question_refs,
+            current_index=2,
+            answer_refs=(AnswerRevisionRef(AnswerId("ans.py.1"), 1), AnswerRevisionRef(AnswerId("ans.py.2"), 1)),
+            track="python_backend",
+            created_at=session.created_at,
+        )
+    )
+
+    service = JobAnalysisService(
+        content_repo=store,
+        job_repo=job_repo,
+        profile_service=profile_service,
+        jd_advisor=FixtureJDPrepAdvisor(),
+        session_repo=store,
+        evaluation_repo=store,
+    )
+
+    mixed_jd = (
+        "Backend Engineer (Java / Python)\n"
+        "Requirements:\n"
+        "- Strong Java Core, JVM Collections, Spring Boot, and RESTful APIs.\n"
+        "- Experience with Python asyncio, BFS graph algorithms, PostgreSQL, and Redis caching.\n"
+        "- Familiarity with Golang is a plus.\n"
+    )
+    report = service.analyze_jd(owner_token_hash=owner_hash, raw_text=mixed_jd)
+    assert report.preparation_pack is not None
+    grounded_ids = {item.topic_id for item in report.preparation_pack.grounded_strengths}
+    train_by_id = {item.topic_id: item for item in report.preparation_pack.needs_training_items}
+
+    # ONLY the 2 topics directly covered by the answered Python asyncio + BFS questions are grounded!
+    assert grounded_ids == {
+        "topic.python.async_concurrency_gil",
+        "topic.algorithms.graphs_trees_heaps",
+    }
+    # Java Core, Spring Boot, RESTful API, Redis, SQL, and Go/polyglot MUST remain untested (unobserved)!
+    for must_not_ground in (
+        "topic.java.jvm_oop_collections",
+        "topic.java.spring_boot_jpa",
+        "topic.api.rest_fastapi_pagination",
+        "topic.caching.redis_rate_limiting",
+        "topic.db.sql_schema_indexing",
+        "topic.backend.polyglot_runtime",
+    ):
+        assert must_not_ground not in grounded_ids
+        assert train_by_id[must_not_ground].profile_state == "unobserved"
+
+
+def test_english_localization_regenerates_fixture_guidance_and_returns_english_labels_and_questions() -> None:
+    store = _seeded_content_repo()
+    job_repo = MemoryJobPostingRepository()
+    service = JobAnalysisService(
+        content_repo=store,
+        job_repo=job_repo,
+        profile_service=_StubCompetencyProfileService(),  # type: ignore[arg-type]
+        jd_advisor=FixtureJDPrepAdvisor(),
+    )
+    vi_jd = (
+        "Vị trí: Python Backend Intern\n"
+        "Yêu cầu:\n"
+        "- Thành thạo Python, FastAPI, PostgreSQL, B-Tree index và EXPLAIN ANALYZE.\n"
+        "3. Điểm cộng & Công cụ hạ tầng (Nice to have):\n"
+        "- Biết Docker, Redis và Kubernetes.\n"
+    )
+    # Analyze originally in Vietnamese (caches Vietnamese FixtureJDPrepAdvisor enrichment on record)
+    created_vi = service.analyze_jd(
+        owner_token_hash="owner_bilingual",
+        raw_text=vi_jd,
+        preferred_language="vi",
+    )
+    aid = created_vi.record.posting.id
+
+    # Now fetch in English -> must regenerate English FixtureJDPrepAdvisor strings, labels, subtopics & questions!
+    en_report = service.get_owned_report(
+        analysis_id=aid,
+        owner_token_hash="owner_bilingual",
+        preferred_language="en",
+    )
+    assert en_report.preparation_pack is not None
+    pack = en_report.preparation_pack
+    assert "role focusing on" in pack.role_summary
+
+    en_topics = {item.topic_id: item for item in pack.needs_training_items}
+    sql_item = en_topics["topic.db.sql_schema_indexing"]
+    assert sql_item.topic_label == "Relational Databases (PostgreSQL/MySQL), Schema & Indexing"
+    assert sql_item.status_label == "Untested"
+    assert sql_item.requirement_label == "Core requirement"
+    assert "JD cites" in sql_item.jd_role_usage
+    assert any("Leftmost-prefix" in sub for sub in sql_item.subtopics_to_review)
+    assert sql_item.recommended_questions
+    for q_rec in sql_item.recommended_questions:
+        assert q_rec.language == "en"
+        assert q_rec.title
+
+    redis_item = en_topics["topic.caching.redis_rate_limiting"]
+    assert redis_item.requirement_tier == "nice_to_have"
+    assert redis_item.requirement_label == "Nice-to-have"
+
+    oos_item = pack.out_of_scope_items[0]
+    assert oos_item.topic_label == "Kubernetes / Container Orchestration"
+    assert "Kubernetes" in oos_item.orientation_note and "question bank" in oos_item.orientation_note

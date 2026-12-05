@@ -8,6 +8,7 @@ from datetime import date, datetime, timedelta, timezone
 import json
 import math
 from pathlib import Path
+import re
 from typing import Any, Callable, Iterable, Literal, Mapping
 
 from source.Model.competency_profile import CompetencyProfileEntry, CompetencyState
@@ -65,6 +66,19 @@ _PYTHON_ONLY_QUESTION_CUES = (
     "__init__",
     "pydantic",
 )
+
+
+_CATALOG_TITLE_VI_OVERRIDES: dict[str, str] = {
+    "OOP, Dunder Methods, Type Hints & Pydantic Validation": "OOP, phương thức Dunder, Type Hints và xác thực Pydantic",
+    "OOP, dunder methods, type hints and Pydantic validation": "OOP, phương thức Dunder, Type Hints và xác thực Pydantic",
+    "Blog 2026: Optimizations in Spring MVC": "Bài viết 2026: Các tối ưu trong Spring MVC",
+    "2026 blog: Optimizations in Spring MVC": "Bài viết 2026: Các tối ưu trong Spring MVC",
+    "Java OpenTelemetry example": "Ví dụ Java OpenTelemetry",
+}
+
+
+def _normalize_catalog_title_vi(text: str) -> str:
+    return _CATALOG_TITLE_VI_OVERRIDES.get(text, text)
 
 
 def _sanitize_vi(text: str) -> str:
@@ -451,10 +465,11 @@ class LearningPathService:
         primary_res = resources_map[selected_unit.reading_ids[0]]
         unit_key = f"unit:{selected_unit.id}"
         unit_done = unit_key in completed_item_keys or selected_unit.id in completed_item_keys
+        unit_title_vi = _normalize_catalog_title_vi(selected_unit.title)
         reading_task = DailyTaskItem(
             item_key=unit_key,
             kind="reading",
-            title=_sanitize_vi(f"Đọc tài liệu gốc: {selected_unit.title}"),
+            title=_sanitize_vi(f"Đọc tài liệu gốc: {unit_title_vi}"),
             lesson_id=active_lesson.id,
             stage_number=stage_num,
             badge_label=f"Chặng {stage_num} · Đã xong" if unit_done else f"Chặng {stage_num} · Bài đọc gốc",
@@ -714,7 +729,11 @@ class LearningPathService:
         if res is None:
             return "Nguồn: Tài liệu công khai đã xác minh"
         rights = res.rights_note.split(";")[0].strip()
-        if len(rights) > 42:
+        if "link and original catalog metadata only" in rights.lower():
+            rights = "Chỉ lưu liên kết và metadata gốc"
+        elif "course title, link and original access notes only" in rights.lower():
+            rights = "Chỉ lưu tên tài liệu và liên kết gốc"
+        elif len(rights) > 42 or not re.search(r"[àáạảãăắằặẳẵâấầậẩẫèéẹẻẽêếềệểễìíịỉĩòóọỏõôốồộổỗơớờợởỡùúụủũưứừựửữỳýỵỷỹđ]", rights, re.I):
             rights = "Tài liệu đọc miễn phí"
         return _sanitize_vi(f"Nguồn: {res.provider} · {rights}")
 
@@ -1038,7 +1057,7 @@ class LearningPathService:
             if lid in completed:
                 return
             if parent:
-                message = f"Nền tảng tiên quyết trước khi học bài {parent} ({lessons[parent].title})."
+                message = f"Nền tảng tiên quyết trước khi học bài {parent} ({_normalize_catalog_title_vi(lessons[parent].title)})."
                 if message not in reasons[lid]:
                     reasons[lid].append(message)
                 priorities[lid] = max(priorities.get(lid, 0.0), priorities.get(parent, 0.0))
@@ -1105,7 +1124,7 @@ class LearningPathService:
             planned.append(
                 {
                     "lesson_id": lid,
-                    "title": _sanitize_vi(lesson.title),
+                    "title": _sanitize_vi(_normalize_catalog_title_vi(lesson.title)),
                     "phase": lesson.phase,
                     "stage_number": stage_no,
                     "estimated_minutes": eff_minutes,

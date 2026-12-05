@@ -138,25 +138,30 @@
         {% set rubric_aria_text = t('dash.stats_not_scored') %}
       {% endif %}
 
+      {% set use_families = (k.question_family_total is defined and k.question_family_total > 0) %}
+      {% set fam_solved = k.unique_families_solved if use_families else k.unique_questions_solved %}
+      {% set fam_total = k.question_family_total if use_families else k.question_bank_total %}
+      {% set fam_attempting = k.unique_families_attempting if use_families else k.attempting_questions_count %}
+
       <div class="dash-stats-layout">
         <button type="button"
                 class="dash-ring-trigger"
                 data-dash-ring-trigger
                 aria-pressed="false"
-                aria-label="{{ t('dash.ring_aria_summary', solved=k.unique_questions_solved, total=k.question_bank_total, attempting=k.attempting_questions_count, rubric=rubric_aria_text) }}"
+                aria-label="{{ t('dash.ring_aria_summary', solved=fam_solved, total=fam_total, attempting=fam_attempting, rubric=rubric_aria_text) }}"
                 title="{{ t('dash.stats_toggle_hint') }}"
                 data-i18n-title="dash.stats_toggle_hint">
           <svg class="dash-ring-svg" viewBox="0 0 200 200" width="188" height="188" aria-hidden="true" data-dash-ring-svg></svg>
 
           <span class="dash-ring-center" data-dash-ring-solved-view>
             <span class="dash-ring-primary">
-              <strong class="dash-ring-big" data-dash-q-solved>{{ k.unique_questions_solved }}</strong><span class="dash-ring-denom">/<span data-dash-q-total>{{ k.question_bank_total }}</span></span>
+              <strong class="dash-ring-big" data-dash-q-solved>{{ fam_solved }}</strong><span class="dash-ring-denom">/<span data-dash-q-total>{{ fam_total }}</span></span>
             </span>
             <span class="dash-ring-sub dash-ring-sub--solved">
               {{ icon('check', 14, 'ui-icon dash-ring-check') }}
               <span data-i18n="dash.stats_solved">{{ t('dash.stats_solved') }}</span>
             </span>
-            <span class="dash-ring-bottom" data-dash-attempting-label>{{ t('dash.stats_attempting', n=k.attempting_questions_count) }}</span>
+            <span class="dash-ring-bottom" data-dash-attempting-label>{{ t('dash.stats_attempting', n=fam_attempting) }}</span>
           </span>
 
           <span class="dash-ring-center dash-ring-center--rubric" data-dash-ring-rubric-view aria-hidden="true">
@@ -195,19 +200,25 @@
 
         <div class="dash-diff-list" role="list" aria-label="{{ t('dash.diff_list_aria') }}" data-i18n-aria-label="dash.diff_list_aria" data-dash-diff-list>
           {% set diff_items = k.difficulty_breakdown if k.difficulty_breakdown else [
-            {'difficulty': 'foundational', 'solved': 0, 'total': 0},
-            {'difficulty': 'applied', 'solved': 0, 'total': 0},
-            {'difficulty': 'intermediate', 'solved': 0, 'total': 0},
-            {'difficulty': 'advanced', 'solved': 0, 'total': 0}
+            {'difficulty': 'foundational', 'solved': 0, 'total': 0, 'family_solved': 0, 'family_total': 0},
+            {'difficulty': 'applied', 'solved': 0, 'total': 0, 'family_solved': 0, 'family_total': 0},
+            {'difficulty': 'intermediate', 'solved': 0, 'total': 0, 'family_solved': 0, 'family_total': 0},
+            {'difficulty': 'advanced', 'solved': 0, 'total': 0, 'family_solved': 0, 'family_total': 0}
           ] %}
           {% for tier in diff_items %}
-            <div class="dash-diff-tile dash-diff-tile--{{ tier.difficulty }}{% if tier.total == 0 %} is-empty{% endif %}"
+            {% set tier_total = tier.family_total if (use_families and tier.family_total is defined) else tier.total %}
+            {% set tier_solved = tier.family_solved if (use_families and tier.family_solved is defined) else tier.solved %}
+            <div class="dash-diff-tile dash-diff-tile--{{ tier.difficulty }}{% if tier_total == 0 %} is-empty{% endif %}"
                  role="listitem"
                  data-diff-tier="{{ tier.difficulty }}">
               <span class="dash-diff-tile__label" data-i18n="dash.diff.{{ tier.difficulty }}">{{ t('dash.diff.' ~ tier.difficulty) }}</span>
-              <span class="dash-diff-tile__count">
-                <strong data-diff-solved>{{ tier.solved }}</strong><span class="dash-diff-tile__total">/<span data-diff-total>{{ tier.total }}</span></span>
-              </span>
+              {% if tier_total == 0 %}
+                <span class="dash-diff-tile__upcoming" data-diff-upcoming data-i18n="dash.diff_upcoming">{{ t('dash.diff_upcoming') }}</span>
+              {% else %}
+                <span class="dash-diff-tile__count">
+                  <strong data-diff-solved>{{ tier_solved }}</strong><span class="dash-diff-tile__total">/<span data-diff-total>{{ tier_total }}</span></span>
+                </span>
+              {% endif %}
             </div>
           {% endfor %}
         </div>
@@ -236,7 +247,7 @@
             {% endif %}
           </div>
         </div>
-        <p class="dash-stats-scope-note" data-dash-scope-note>{{ t('dash.stats_scope_note', total=k.question_bank_total) }}</p>
+        <p class="dash-stats-scope-note" data-dash-scope-note>{{ t('dash.stats_scope_note', total=fam_total) }}</p>
       </div>
     </section>
 

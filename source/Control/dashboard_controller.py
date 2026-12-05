@@ -22,6 +22,8 @@ class DifficultyProgressDTO(BaseModel):
     attempting: int = Field(default=0, ge=0)
     decidable_evaluations_count: int = Field(default=0, ge=0)
     rubric_average_percent: float | None = Field(default=None, ge=0.0, le=100.0)
+    family_solved: int = Field(default=0, ge=0)
+    family_total: int = Field(default=0, ge=0)
 
 
 class DashboardKpisDTO(BaseModel):
@@ -44,6 +46,9 @@ class DashboardKpisDTO(BaseModel):
     longest_streak_days: int = Field(ge=0)
     streak_goal_days: int = Field(ge=1)
     attempting_questions_count: int = Field(default=0, ge=0)
+    question_family_total: int = Field(default=0, ge=0)
+    unique_families_solved: int = Field(default=0, ge=0)
+    unique_families_attempting: int = Field(default=0, ge=0)
     difficulty_breakdown: tuple[DifficultyProgressDTO, ...] = ()
 
 
@@ -125,6 +130,9 @@ def _to_dto(summary: DashboardSummary) -> DashboardResponseDTO:
             longest_streak_days=summary.kpis.longest_streak_days,
             streak_goal_days=summary.kpis.streak_goal_days,
             attempting_questions_count=summary.kpis.attempting_questions_count,
+            question_family_total=summary.kpis.question_family_total,
+            unique_families_solved=summary.kpis.unique_families_solved,
+            unique_families_attempting=summary.kpis.unique_families_attempting,
             difficulty_breakdown=tuple(
                 DifficultyProgressDTO(
                     difficulty=item.difficulty,
@@ -133,6 +141,8 @@ def _to_dto(summary: DashboardSummary) -> DashboardResponseDTO:
                     attempting=item.attempting,
                     decidable_evaluations_count=item.decidable_evaluations_count,
                     rubric_average_percent=item.rubric_average_percent,
+                    family_solved=item.family_solved,
+                    family_total=item.family_total,
                 )
                 for item in summary.kpis.difficulty_breakdown
             ),

@@ -43,6 +43,100 @@ MAX_PREBUILT_DEPTH = 3
 MAX_PREBUILT_NODES = 16
 
 
+_CASE_TITLES_VI: dict[str, str] = {
+    "case.c03.inventory_race": "Tranh chấp tồn kho khi chỉ còn 1 sản phẩm",
+    "case.c03.transfer_deadlock": "Phòng tránh Deadlock khi chuyển ví hai chiều",
+    "case.bt.idempotent_payment_webhook": "Xử lý Idempotent cho Webhook thanh toán trùng lặp",
+    "case.bt.cache_aside_invalidation": "Redis Cache-Aside, xóa cache và chống Cache Stampede",
+    "case.bt.rate_limiter_api_gateway": "Giới hạn tần suất (Rate Limiter) phân tán tại API Gateway",
+    "case.bt.url_shortener_collision": "Chống đụng độ mã rút gọn (Short Code Collision)",
+    "case.bt.n_plus_one_orm_query": "Tối ưu truy vấn ORM N+1 trên API danh sách phân trang",
+    "case.bt.optimistic_vs_pessimistic_lock": "Đặt chỗ ngồi sự kiện: Optimistic vs Pessimistic Lock",
+    "case.bt.outbox_pattern_consistency": "Transactional Outbox đồng bộ DB và Message Broker",
+    "case.bt.db_connection_pool_exhaustion": "Chống cạn kiệt DB Connection Pool khi gọi API chậm",
+    "case.bt.cursor_vs_offset_pagination": "Phân trang Cursor (Keyset) khi dữ liệu chèn đồng thời",
+    "case.bt.async_job_queue_retry": "Hàng đợi tác vụ nền, giới hạn Retry và Dead-Letter Queue",
+}
+
+_CASE_TITLES_EN: dict[str, str] = {
+    "case.c03.inventory_race": "Inventory race condition with 1 item remaining",
+    "case.c03.transfer_deadlock": "Preventing deadlocks in two-way wallet transfers",
+    "case.bt.idempotent_payment_webhook": "Idempotent handling for duplicate payment webhooks",
+    "case.bt.cache_aside_invalidation": "Redis Cache-Aside invalidation and stampede protection",
+    "case.bt.rate_limiter_api_gateway": "Distributed API Gateway rate limiting",
+    "case.bt.url_shortener_collision": "Preventing short-code collisions in a URL shortener",
+    "case.bt.n_plus_one_orm_query": "Eliminating ORM N+1 queries on paginated list APIs",
+    "case.bt.optimistic_vs_pessimistic_lock": "Event seat booking: Optimistic vs Pessimistic locking",
+    "case.bt.outbox_pattern_consistency": "Transactional Outbox between database and message broker",
+    "case.bt.db_connection_pool_exhaustion": "Preventing DB connection pool exhaustion on slow APIs",
+    "case.bt.cursor_vs_offset_pagination": "Cursor (keyset) pagination under concurrent inserts",
+    "case.bt.async_job_queue_retry": "Background job queues, bounded retries, and Dead-Letter Queue",
+}
+
+_GROUNDING_TEXT_VI: dict[str, str] = {
+    "Read-heavy 100:1 workload.": "Tải đọc cao tỷ lệ 100:1 so với ghi.",
+    "Shared Redis and PostgreSQL.": "Nhiều instance dùng chung cụm Redis và PostgreSQL.",
+    "TTL bounds maximum staleness.": "TTL giới hạn thời gian tồn tại tối đa của dữ liệu cũ.",
+    "Write path updates DB before invalidating cache.": "Luồng ghi cập nhật DB xong mới xóa cache.",
+    "Invalidate (DEL) rather than blindly overwriting cache under concurrency.": "Xóa cache (DEL) thay vì ghi đè mù dưới tải đồng thời.",
+    "Multi-worker FastAPI behind Load Balancer.": "Nhiều worker FastAPI chạy phía sau Load Balancer.",
+    "Shared Redis instance.": "Dùng chung một cụm Redis tập trung.",
+    "Total accepted requests per key per window <= limit.": "Tổng số request được chấp nhận mỗi khóa trong cửa sổ thời gian không vượt hạn mức.",
+    "Centralized atomic Redis operations (Lua / ZSET / INCR).": "Thao tác Redis tập trung nguyên tử (Lua / ZSET / INCR).",
+    "100:1 read/write ratio.": "Tỷ lệ đọc/ghi là 100:1.",
+    "PostgreSQL + Redis cache.": "Kết hợp PostgreSQL và Redis cache.",
+    "Each short_code maps to at most one target URL.": "Mỗi short_code chỉ ánh xạ tới tối đa một URL đích.",
+    "Base62 encoding or DB UNIQUE constraint + collision retry.": "Mã hóa Base62 hoặc ràng buộc UNIQUE tại DB kèm thử lại khi va chạm.",
+    "SQLAlchemy ORM with relational DB.": "Sử dụng SQLAlchemy ORM trên cơ sở dữ liệu quan hệ.",
+    "List endpoint returning parent + child fields.": "Endpoint danh sách trả về bản ghi cha kèm dữ liệu quan hệ con.",
+    "Query count stays O(1) independent of page size N.": "Số câu truy vấn giữ hằng số O(1) không phụ thuộc kích thước trang N.",
+    "selectinload / joinedload eager loading.": "Nạp trước dữ liệu quan hệ bằng Eager Loading (selectinload / joinedload).",
+    "PostgreSQL shared across workers.": "Các worker dùng chung một cơ sở dữ liệu PostgreSQL.",
+    "At most one booking succeeds per seat.": "Mỗi ghế chỉ có tối đa một lượt đặt chỗ thành công.",
+    "Trade-off between FOR UPDATE contention and optimistic version retry.": "Đánh đổi giữa tranh chấp khóa FOR UPDATE và chi phí retry cột version.",
+    "PostgreSQL + Kafka/RabbitMQ.": "Hệ thống gồm PostgreSQL và Kafka/RabbitMQ.",
+    "No distributed 2PC.": "Không dùng giao dịch phân tán hai pha (2PC).",
+    "Committed orders always produce an outbox event; rolled-back orders never do.": "Đơn đã commit luôn có sự kiện outbox; đơn rollback không bao giờ phát sự kiện.",
+    "Transactional Outbox table + asynchronous relay.": "Bảng Transactional Outbox kết hợp tiến trình relay bất đồng bộ.",
+    "SQLAlchemy connection pool.": "Sử dụng SQLAlchemy connection pool giới hạn kích thước.",
+    "External HTTP dependency.": "Phụ thuộc lời gọi HTTP sang dịch vụ đối tác bên ngoài.",
+    "DB connections are held only for DB work, never across external network I/O.": "Chỉ giữ kết nối DB cho thao tác SQL ngắn, không giữ qua I/O mạng bên ngoài.",
+    "Shorten transaction scope.": "Thu hẹp phạm vi giữ kết nối và transaction DB.",
+    "Millions of rows in PostgreSQL.": "Bảng PostgreSQL chứa hàng triệu dòng dữ liệu.",
+    "Live inserts during scrolling.": "Có bản ghi mới liên tục chèn vào trong lúc người dùng cuộn trang.",
+    "No duplicate items across consecutive cursor pages during concurrent inserts.": "Không xuất hiện bản ghi trùng lặp giữa hai trang liên tiếp khi chèn đồng thời.",
+    "Composite keyset tuple comparison + index.": "So sánh con trỏ bộ đôi (composite keyset) kết hợp chỉ mục ghép.",
+    "30s LB timeout.": "Load Balancer có giới hạn timeout HTTP 30 giây.",
+    "45s heavy export job.": "Tác vụ xuất dữ liệu nặng tốn khoảng 45 giây xử lý.",
+    "HTTP handler responds within ms; failed jobs bounded by max retries -> DLQ.": "HTTP phản hồi trong vài mili-giây; job lỗi bị giới hạn số lần retry trước khi sang DLQ.",
+    "202 Accepted + status endpoint.": "Phản hồi HTTP 202 Accepted kèm endpoint tra cứu trạng thái.",
+}
+
+
+def _grounding_vi(text: str) -> str:
+    mapped = _GROUNDING_TEXT_VI.get(text.strip())
+    if mapped is not None:
+        return mapped
+    return _strip_arrows(text, is_en=False)
+
+
+def _resolve_case_title(question: Question, *, is_en: bool = False) -> str:
+    qid = str(question.id)
+    title_map = _CASE_TITLES_EN if is_en else _CASE_TITLES_VI
+    for prefix, label in title_map.items():
+        if qid.startswith(prefix):
+            return label
+    clean_prompt = _strip_arrows(question.prompt, is_en=is_en)
+    clean_prompt = re.sub(r"\bcase\.[a-zA-Z0-9._-]+\b", "", clean_prompt).strip()
+    if len(clean_prompt) <= 72:
+        return clean_prompt
+    cut = clean_prompt[:69]
+    ws = cut.rfind(" ")
+    if ws >= 28:
+        cut = cut[:ws]
+    return f"{cut.rstrip(' ,;:-')}..."
+
+
 def _strip_arrows(text: str, *, is_en: bool = False) -> str:
     """Replace arrow glyphs unsupported by Be Vietnam Pro with natural connectors."""
     if not text:
@@ -566,7 +660,7 @@ class FixtureReplaySimulator:
                 new_option_id=new_option_id,
             )
         assumptions = tuple(
-            _strip_arrows(a)
+            _grounding_vi(a)
             for a in (
                 question.replay_grounding.environment_assumptions
                 if question.replay_grounding
@@ -574,7 +668,7 @@ class FixtureReplaySimulator:
             )
         )
         invariants_src = tuple(
-            _strip_arrows(inv)
+            _grounding_vi(inv)
             for inv in (
                 question.replay_grounding.core_invariants
                 if question.replay_grounding
@@ -1470,7 +1564,7 @@ class FixtureReplaySimulator:
         diag_cid, mech_cid, ver_cid = _criterion_ids_for_question(question)
         grounding = question.replay_grounding
         assumptions = [
-            _strip_arrows(a)
+            _grounding_vi(a)
             for a in (
                 grounding.environment_assumptions
                 if grounding and grounding.environment_assumptions
@@ -1478,7 +1572,7 @@ class FixtureReplaySimulator:
             )
         ]
         core_invariants = [
-            _strip_arrows(inv)
+            _grounding_vi(inv)
             for inv in (
                 grounding.core_invariants
                 if grounding and grounding.core_invariants
@@ -1806,7 +1900,7 @@ class FixtureReplaySimulator:
     @staticmethod
     def _cache_aside_blueprint() -> _CaseScenarioBlueprint:
         return _CaseScenarioBlueprint(
-            title="Decision Replay: Redis Cache-Aside, Xóa Cache khi Ghi và Chống Cache Stampede",
+            title="Decision Replay: Redis Cache-Aside, xóa cache và chống Cache Stampede",
             summary="Mô phỏng luồng đọc 100:1 kết hợp cập nhật DB trên nhiều instance FastAPI dùng chung Redis và PostgreSQL.",
             root_matched_title="Điểm xuất phát từ bài làm: Tổ chức đồng bộ giữa Redis Cache và PostgreSQL",
             root_matched_situation="Bài làm của bạn đã nêu luồng Cache-Aside; hãy chọn các nhánh bên dưới để kiểm tra nguy cơ kẹt dữ liệu cũ và sập DB khi hot key hết hạn đồng loạt.",
@@ -1970,7 +2064,7 @@ class FixtureReplaySimulator:
     @staticmethod
     def _url_shortener_blueprint() -> _CaseScenarioBlueprint:
         return _CaseScenarioBlueprint(
-            title="Decision Replay: Chống đụng độ mã rút gọn (Short Code Collision) dưới tải đồng thời",
+            title="Decision Replay: Chống đụng độ mã rút gọn (Short Code Collision)",
             summary="Mô phỏng hai request tạo link rút gọn trùng mã băm ngắn cùng lúc trên nhiều instance ứng dụng.",
             root_matched_title="Điểm xuất phát từ bài làm: Bảo đảm ánh xạ duy nhất cho mỗi short_code",
             root_matched_situation="Bài làm của bạn đã nêu cách sinh và lưu short_code; hãy kiểm tra điều gì xảy ra khi hai URL khác nhau tình cờ sinh trùng mã ngắn cùng lúc.",
@@ -2051,7 +2145,7 @@ class FixtureReplaySimulator:
     @staticmethod
     def _n_plus_one_blueprint() -> _CaseScenarioBlueprint:
         return _CaseScenarioBlueprint(
-            title="Decision Replay: Xử lý lỗi N+1 Query ORM trên API danh sách phân trang",
+            title="Decision Replay: Tối ưu truy vấn ORM N+1 trên API danh sách phân trang",
             summary="Mô phỏng truy vấn danh sách N bản ghi cha kèm quan hệ con trên SQLAlchemy / JPA dưới tải đồng thời.",
             root_matched_title="Điểm xuất phát từ bài làm: Loại bỏ truy vấn lặp N+1 trong vòng lặp serialize",
             root_matched_situation="Bài làm của bạn đã chỉ ra nguyên nhân lazy loading; hãy đối chiếu các chiến lược nạp trước dữ liệu và giới hạn kích thước trang.",
@@ -2132,7 +2226,7 @@ class FixtureReplaySimulator:
     @staticmethod
     def _seat_locking_blueprint() -> _CaseScenarioBlueprint:
         return _CaseScenarioBlueprint(
-            title="Decision Replay: Đặt chỗ ngồi sự kiện — Optimistic vs Pessimistic Locking",
+            title="Decision Replay: Đặt chỗ ngồi sự kiện: Optimistic vs Pessimistic Lock",
             summary="Mô phỏng nhiều người dùng cùng bấm giữ một ghế trống cuối cùng trên PostgreSQL.",
             root_matched_title="Điểm xuất phát từ bài làm: Ngăn đặt trùng cùng một ghế dưới tải đồng thời",
             root_matched_situation="Bài làm của bạn đã nêu hướng khóa bản ghi ghế; hãy so sánh hành vi giữa kiểm tra ở ứng dụng, Optimistic Lock và Pessimistic Lock.",
@@ -2213,7 +2307,7 @@ class FixtureReplaySimulator:
     @staticmethod
     def _outbox_blueprint() -> _CaseScenarioBlueprint:
         return _CaseScenarioBlueprint(
-            title="Decision Replay: Transactional Outbox bảo đảm nhất quán giữa DB và Message Broker",
+            title="Decision Replay: Transactional Outbox đồng bộ DB và Message Broker",
             summary="Mô phỏng nghiệp vụ tạo đơn hàng trong PostgreSQL đồng thời phải phát sự kiện sang Kafka/RabbitMQ.",
             root_matched_title="Điểm xuất phát từ bài làm: Đồng bộ trạng thái đơn hàng DB với sự kiện phát đi",
             root_matched_situation="Bài làm của bạn đã xem xét bài toán ghi kép (dual-write); hãy kiểm tra từng nhánh khi broker sập hoặc khi transaction DB rollback.",
@@ -2294,7 +2388,7 @@ class FixtureReplaySimulator:
     @staticmethod
     def _pool_exhaustion_blueprint() -> _CaseScenarioBlueprint:
         return _CaseScenarioBlueprint(
-            title="Decision Replay: Chống cạn kiệt DB Connection Pool khi gọi API bên ngoài chậm",
+            title="Decision Replay: Chống cạn kiệt DB Connection Pool khi gọi API chậm",
             summary="Mô phỏng endpoint vừa đọc/ghi PostgreSQL (pool_size giới hạn) vừa phải gọi dịch vụ HTTP đối tác độ trễ cao.",
             root_matched_title="Điểm xuất phát từ bài làm: Tách lời gọi mạng ngoài khỏi thời gian giữ kết nối DB",
             root_matched_situation="Bài làm của bạn đã nhận diện nút thắt giữ kết nối DB; hãy kiểm tra tác động lên pool kết nối và cách giữ toàn vẹn trạng thái khi tách bước.",
@@ -2376,7 +2470,7 @@ class FixtureReplaySimulator:
     @staticmethod
     def _cursor_pagination_blueprint() -> _CaseScenarioBlueprint:
         return _CaseScenarioBlueprint(
-            title="Decision Replay: Phân trang Cursor (Keyset) vs OFFSET khi có bản ghi chèn mới liên tục",
+            title="Decision Replay: Phân trang Cursor (Keyset) khi dữ liệu chèn đồng thời",
             summary="Mô phỏng người dùng cuộn trang bảng tin/lịch sử giao dịch trên PostgreSQL trong lúc có dữ liệu mới liên tục INSERT vào đầu danh sách.",
             root_matched_title="Điểm xuất phát từ bài làm: Chống trượt dòng và lặp bản ghi khi cuộn trang",
             root_matched_situation="Bài làm của bạn đã nêu hướng phân trang theo con trỏ (cursor); hãy kiểm tra điều gì xảy ra nếu nhiều bản ghi có cùng mốc created_at.",
@@ -2458,7 +2552,7 @@ class FixtureReplaySimulator:
     @staticmethod
     def _async_queue_blueprint() -> _CaseScenarioBlueprint:
         return _CaseScenarioBlueprint(
-            title="Decision Replay: Hàng đợi Tác vụ Bất đồng bộ (Async Job Queue), Retry có Trần và DLQ",
+            title="Decision Replay: Hàng đợi tác vụ nền, giới hạn Retry và Dead-Letter Queue",
             summary="Mô phỏng xử lý tác vụ nặng/gửi email/xuất báo cáo qua hàng đợi nền thay vì giữ trong HTTP request.",
             root_matched_title="Điểm xuất phát từ bài làm: Tách tác vụ nặng sang hàng đợi nền kèm kiểm soát retry",
             root_matched_situation="Bài làm của bạn đã đưa tác vụ sang worker bất đồng bộ; hãy kiểm tra điều gì xảy ra khi có poison message lỗi liên tục hoặc retry trùng.",
@@ -2546,12 +2640,12 @@ class FixtureReplaySimulator:
             else ("Hệ thống backend nhiều instance dùng chung cơ sở dữ liệu.",)
         )
         focus = (
-            _strip_arrows(grounding.decision_focus[0])
+            _grounding_vi(grounding.decision_focus[0])
             if grounding and grounding.decision_focus
             else "Lựa chọn cơ chế bảo vệ nguyên tử và ranh giới transaction."
         )
         bp = _CaseScenarioBlueprint(
-            title=f"Decision Replay: {_strip_arrows(question.prompt[:72])}",
+            title=f"Decision Replay: {_resolve_case_title(question, is_en=False)}",
             summary="Mô phỏng đa nhánh bám sát các giả định môi trường và bất biến đã kiểm duyệt của câu hỏi.",
             root_matched_title="Điểm xuất phát từ bài làm: Hướng xử lý kiến trúc đã nêu",
             root_matched_situation="Bài làm của bạn đã đề cập hướng xử lý cốt lõi; chọn từng nhánh bên dưới để kiểm tra hệ quả Dữ liệu và Vận hành.",
@@ -2667,8 +2761,7 @@ class FixtureReplaySimulator:
         )
         alignment: ReplayAnswerAlignment = "matched_from_answer" if matched else "unspecified"
         mech_align, mech_q = _align_branch(matched)
-        clean_prompt = _strip_arrows(question.prompt, is_en=True)
-        short_title = clean_prompt[:72] if len(clean_prompt) <= 72 else f"{clean_prompt[:69]}..."
+        short_title = _resolve_case_title(question, is_en=True)
         return GeneratedTreeResponseDTO(
             title=f"Decision Replay: {short_title}",
             summary="Step-by-step simulated scenario grounded in the approved environment assumptions and core invariants.",

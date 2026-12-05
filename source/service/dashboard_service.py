@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta, timezone
+from functools import lru_cache
+import json
+from pathlib import Path
 
 from source.Model.evaluation import EvaluationStatus
 from source.Model.ids import QuestionId, SessionId, VersionedRef
@@ -31,6 +34,8 @@ class DifficultyProgress:
     attempting: int
     decidable_evaluations_count: int = 0
     rubric_average_percent: float | None = None
+    family_solved: int = 0
+    family_total: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,6 +58,9 @@ class DashboardKpis:
     longest_streak_days: int
     streak_goal_days: int
     attempting_questions_count: int = 0
+    question_family_total: int = 0
+    unique_families_solved: int = 0
+    unique_families_attempting: int = 0
     difficulty_breakdown: tuple[DifficultyProgress, ...] = ()
 
 
@@ -122,6 +130,37 @@ class DashboardSummary:
 def _to_vn_datetime(dt: datetime) -> datetime:
     aware = dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
     return aware.astimezone(VIETNAM_TZ)
+
+
+@lru_cache(maxsize=1)
+def _question_family_map() -> dict[str, str]:
+    families_path = (
+        Path(__file__).resolve().parents[2]
+        / "data"
+        / "localization"
+        / "question_families.json"
+    )
+    try:
+        payload = json.loads(families_path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError, OSError):
+        return {}
+    mapping: dict[str, str] = {}
+    for family in payload.get("families", ()):
+        fid = str(family.get("family_id") or "").strip()
+        if not fid:
+            continue
+        mapping[fid] = fid
+        variants = family.get("variants") or {}
+        if isinstance(variants, dict):
+            for ref in variants.values():
+                if isinstance(ref, dict) and ref.get("id"):
+                    mapping[str(ref["id"])] = fid
+    return mapping
+
+
+def _family_id_for_question(qid: QuestionId | str) -> str:
+    raw = str(qid)
+    return _question_family_map().get(raw, raw)
 
 
 def _activity_level(count: int) -> int:
@@ -502,21 +541,46 @@ class DashboardService:
 
         attempting_question_ids = attempting_candidate_ids - unique_question_ids
         total_by_diff: dict[str, int] = {d: 0 for d in DIFFICULTY_ORDER}
-        for q_obj in unique_approved_by_id.values():
+        family_difficulty_by_fid: dict[str, str] = {}
+        for qid, q_obj in unique_approved_by_id.items():
             tier = q_obj.difficulty if q_obj.difficulty in total_by_diff else "applied"
             total_by_diff[tier] += 1
+            fid = _family_id_for_question(qid)
+            family_difficulty_by_fid.setdefault(fid, tier)
+
+        question_family_total = len(family_difficulty_by_fid)
 
         solved_by_diff: dict[str, int] = {d: 0 for d in DIFFICULTY_ORDER}
+        solved_family_tier: dict[str, str] = {}
         for qid in unique_question_ids:
             tier = difficulty_by_id.get(qid, "applied")
             if tier in solved_by_diff:
                 solved_by_diff[tier] += 1
+            fid = _family_id_for_question(qid)
+            fam_tier = family_difficulty_by_fid.get(fid, tier)
+            solved_family_tier.setdefault(fid, fam_tier)
 
         attempting_by_diff: dict[str, int] = {d: 0 for d in DIFFICULTY_ORDER}
         for qid in attempting_question_ids:
             tier = difficulty_by_id.get(qid, "applied")
             if tier in attempting_by_diff:
                 attempting_by_diff[tier] += 1
+
+        attempting_family_ids: set[str] = set()
+        for qid in attempting_candidate_ids:
+            fid = _family_id_for_question(qid)
+            if fid not in solved_family_tier:
+                attempting_family_ids.add(fid)
+
+        family_total_by_diff: dict[str, int] = {d: 0 for d in DIFFICULTY_ORDER}
+        for fam_tier in family_difficulty_by_fid.values():
+            if fam_tier in family_total_by_diff:
+                family_total_by_diff[fam_tier] += 1
+
+        family_solved_by_diff: dict[str, int] = {d: 0 for d in DIFFICULTY_ORDER}
+        for fam_tier in solved_family_tier.values():
+            if fam_tier in family_solved_by_diff:
+                family_solved_by_diff[fam_tier] += 1
 
         difficulty_breakdown = tuple(
             DifficultyProgress(
@@ -530,6 +594,8 @@ class DashboardService:
                     if diff_decidable_count[tier] > 0
                     else None
                 ),
+                family_solved=family_solved_by_diff[tier],
+                family_total=family_total_by_diff[tier],
             )
             for tier in DIFFICULTY_ORDER
         )
@@ -555,6 +621,9 @@ class DashboardService:
             longest_streak_days=longest_streak,
             streak_goal_days=_streak_goal(current_streak),
             attempting_questions_count=len(attempting_question_ids),
+            question_family_total=question_family_total,
+            unique_families_solved=len(solved_family_tier),
+            unique_families_attempting=len(attempting_family_ids),
             difficulty_breakdown=difficulty_breakdown,
         )
 

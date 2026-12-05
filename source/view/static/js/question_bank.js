@@ -17,7 +17,7 @@
   const languageSelect = $('qb-language');
   const clearSearchBtn = $('qb-search-clear');
   const difficulty = $('qb-difficulty');
-  const drawer = $('qb-modal');
+  const drawer = $('qb-modal') || $('qb-drawer');
   const drawerMeta = $('qb-drawer-meta');
   const drawerTabsSlot = $('qb-drawer-tabs-slot');
   const backdrop = $('qb-drawer-backdrop');
@@ -218,10 +218,19 @@
 
   function syncDifficultyPills() {
     const val = difficulty ? difficulty.value : 'all';
+    const countsByDiff = new Map();
+    cards.forEach(card => {
+      const d = card.dataset.difficulty || '';
+      countsByDiff.set(d, (countsByDiff.get(d) || 0) + 1);
+    });
     diffPills.forEach(pill => {
-      const active = pill.dataset.difficultyPill === val;
+      const pillDiff = pill.dataset.difficultyPill || 'all';
+      const active = pillDiff === val;
       pill.classList.toggle('is-active', active);
       pill.setAttribute('aria-pressed', String(active));
+      if (pillDiff !== 'all') {
+        pill.hidden = (countsByDiff.get(pillDiff) || 0) === 0 && !active;
+      }
     });
   }
 
@@ -295,7 +304,25 @@
     });
   });
 
-  input.addEventListener('input', () => filter());
+  let slashShortcutAt = 0;
+  let slashPreValue = '';
+
+  input.addEventListener('beforeinput', event => {
+    if (slashShortcutAt > 0 && (Date.now() - slashShortcutAt) <= 60 && event.data === '/') {
+      event.preventDefault();
+      slashShortcutAt = 0;
+    }
+  });
+
+  input.addEventListener('input', event => {
+    if (slashShortcutAt > 0 && (Date.now() - slashShortcutAt) <= 60) {
+      if (event?.data === '/' || input.value === `${slashPreValue}/`) {
+        input.value = slashPreValue;
+      }
+      slashShortcutAt = 0;
+    }
+    filter();
+  });
   if (clearSearchBtn) {
     clearSearchBtn.addEventListener('click', () => {
       input.value = '';
@@ -316,39 +343,49 @@
   window.addEventListener('popstate', restoreFilters);
 
   document.addEventListener('keydown', event => {
-    const tag = document.activeElement?.tagName;
-    const inEditable = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable;
-    if (event.key === '/' && !inEditable && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    if (event.key === 'Escape' && (drawerOpen || (drawer && !drawer.hidden))) {
       event.preventDefault();
-      input.focus();
+      event.stopPropagation();
+      closeDrawer();
       return;
     }
-    if (event.key === 'Escape' && drawerOpen) {
+    const active = document.activeElement;
+    const tag = active?.tagName;
+    const inEditable = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || active?.isContentEditable;
+    if (event.key === '/' && !inEditable && !event.ctrlKey && !event.metaKey && !event.altKey) {
       event.preventDefault();
-      closeDrawer();
+      slashPreValue = input.value;
+      slashShortcutAt = Date.now();
+      input.focus({ preventScroll: true });
     }
-  });
+  }, true);
 
   function openDrawerShell() {
     drawerOpen = true;
-    drawer.hidden = false;
+    if (drawer) drawer.hidden = false;
     if (backdrop) backdrop.hidden = false;
     workspace?.classList.add('is-drawer-open');
     page?.classList.add('is-drawer-open');
   }
 
   function closeDrawer() {
-    if (!drawerOpen) return;
+    if (!drawerOpen && (!drawer || drawer.hidden)) return;
     drawerOpen = false;
-    drawer.hidden = true;
+    if (drawer) drawer.hidden = true;
     if (backdrop) backdrop.hidden = true;
     workspace?.classList.remove('is-drawer-open');
     page?.classList.remove('is-drawer-open');
     requestController?.abort();
     requestVersion++;
+    const prevSelected = selectedQuestion;
     selectedQuestion = null;
     syncSelectedCardHighlight();
-    if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
+    const opener = (returnFocus && returnFocus.isConnected)
+      ? returnFocus
+      : (prevSelected ? cardById.get(prevSelected)?.querySelector('.js-qb-detail') : null);
+    if (opener && typeof opener.focus === 'function') {
+      opener.focus({ preventScroll: true });
+    }
   }
 
   async function practice(id, button) {

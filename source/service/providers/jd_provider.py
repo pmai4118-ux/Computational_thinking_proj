@@ -110,14 +110,16 @@ class JDPrepAdvisor(Protocol):
         posting: JobPosting,
         preprocessed: PreprocessedJD,
         topic_extractions: tuple[JDTopicExtraction, ...],
+        preferred_language: str = "vi",
     ) -> JDAdvisorResult: ...
 
 
-def sanitize_vietnamese_prose(text: str | None) -> str:
+def sanitize_vietnamese_prose(text: str | None, *, language: str = "vi") -> str:
     """Remove forbidden arrow glyphs (U+2192, `->`) and normalize whitespace."""
     if not text:
         return ""
-    cleaned = _ARROW_REPLACE_RE.sub(" dẫn tới ", text)
+    replacement = " leading to " if language == "en" else " dẫn tới "
+    cleaned = _ARROW_REPLACE_RE.sub(replacement, text)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
     return cleaned
 
@@ -178,8 +180,10 @@ def verify_and_anchor_jd_advice(
     model_id: str,
     prompt_version: str,
     demo_mode_label: str | None = None,
+    language: str = "vi",
 ) -> JDAdvisorResult:
     """Post-verify LLM output: drop invalid quotes, boilerplate quotes, and unknown `topic_id`s."""
+    is_en = language == "en"
     raw_text = posting.raw_text
     extractions_by_id: dict[str, JDTopicExtraction] = {
         ext.topic_id: ext for ext in topic_extractions if ext.topic_id in ALLOWED_TOPIC_IDS
@@ -262,7 +266,7 @@ def verify_and_anchor_jd_advice(
             continue
         if preprocessed.section_for_offset(s_off) is JDSectionKind.BOILERPLATE_OR_BENEFITS:
             continue
-        title_clean = sanitize_vietnamese_prose(wf.task_title)
+        title_clean = sanitize_vietnamese_prose(wf.task_title, language=language)
         if not title_clean:
             continue
         seen_wf_spans.add((s_off, e_off))
@@ -281,7 +285,7 @@ def verify_and_anchor_jd_advice(
                 start_offset=s_off,
                 end_offset=e_off,
                 related_topic_ids=rel_ids,
-                interview_angle=sanitize_vietnamese_prose(wf.interview_angle),
+                interview_angle=sanitize_vietnamese_prose(wf.interview_angle, language=language),
             )
         )
 
@@ -309,20 +313,20 @@ def verify_and_anchor_jd_advice(
             if preprocessed.section_for_offset(s_val) is JDSectionKind.BOILERPLATE_OR_BENEFITS:
                 continue
 
-        role_usage = sanitize_vietnamese_prose(tg.role_usage_in_jd)
+        role_usage = sanitize_vietnamese_prose(tg.role_usage_in_jd, language=language)
         if not role_usage:
             continue
         subtopics = tuple(
             cleaned
             for item in tg.subtopics_to_review[:4]
-            if (cleaned := sanitize_vietnamese_prose(item))
+            if (cleaned := sanitize_vietnamese_prose(item, language=language))
         )
         angles = tuple(
             cleaned
             for item in tg.likely_interview_angles[:3]
-            if (cleaned := sanitize_vietnamese_prose(item))
+            if (cleaned := sanitize_vietnamese_prose(item, language=language))
         )
-        mini_task = sanitize_vietnamese_prose(tg.practical_mini_task) or None
+        mini_task = sanitize_vietnamese_prose(tg.practical_mini_task, language=language) or None
         seen_guidance_topics.add(tid)
         verified_guidance.append(
             JDAITopicGuidance(
@@ -337,10 +341,14 @@ def verify_and_anchor_jd_advice(
             )
         )
 
-    role_summary = sanitize_vietnamese_prose(raw_dto.role_summary)
+    role_summary = sanitize_vietnamese_prose(raw_dto.role_summary, language=language)
     if not role_summary:
-        role_summary = "Vị trí phát triển hệ thống Backend theo các yêu cầu kỹ thuật được trích xuất từ mô tả công việc."
-    seniority_note = sanitize_vietnamese_prose(raw_dto.seniority_note) or None
+        role_summary = (
+            "Backend engineering role aligned with the technical requirements extracted from this job description."
+            if is_en
+            else "Vị trí phát triển hệ thống Backend theo các yêu cầu kỹ thuật được trích xuất từ mô tả công việc."
+        )
+    seniority_note = sanitize_vietnamese_prose(raw_dto.seniority_note, language=language) or None
 
     enrichment = JDAIEnrichment(
         role_summary=role_summary,
@@ -645,6 +653,7 @@ class AntigravityJDPrepAdvisor:
         posting: JobPosting,
         preprocessed: PreprocessedJD,
         topic_extractions: tuple[JDTopicExtraction, ...],
+        preferred_language: str = "vi",
     ) -> JDAdvisorResult:
         """Execute 1 isolated `agy` CLI call per JD and post-verify every quote and topic_id."""
         executable = self.executable_path()
@@ -729,6 +738,7 @@ class AntigravityJDPrepAdvisor:
                 model_id=self.model_id,
                 prompt_version=self.prompt_version,
                 demo_mode_label=None,
+                language="en" if preferred_language == "en" else "vi",
             )
         except AntigravityProviderError as error:
             outcome = error.code
@@ -756,7 +766,9 @@ class FixtureJDPrepAdvisor:
         posting: JobPosting,
         preprocessed: PreprocessedJD,
         topic_extractions: tuple[JDTopicExtraction, ...],
+        preferred_language: str = "vi",
     ) -> JDAdvisorResult:
+        is_en = preferred_language == "en"
         meta = preprocessed.metadata
         role_title = posting.title or meta.inferred_title or "Backend Developer"
         stack_label = "Java Backend" if meta.primary_stack == "java" else "Python Backend"
@@ -767,24 +779,48 @@ class FixtureJDPrepAdvisor:
             if ext.topic_id in TOPIC_SPECS_BY_ID
             and TOPIC_SPECS_BY_ID[ext.topic_id].highlight_kind == "in_scope"
         ]
-        top_labels = [TOPIC_SPECS_BY_ID[ext.topic_id].label_vi for ext in in_scope_extractions[:3]]
-        if top_labels:
-            role_summary = (
-                f"Vị trí {role_title} ({stack_label}) tập trung vào {', '.join(top_labels)} "
-                f"để xây dựng dịch vụ ổn định và đảm bảo tính đúng đắn dữ liệu."
+        top_labels = [
+            (
+                TOPIC_SPECS_BY_ID[ext.topic_id].label_en
+                if is_en
+                else TOPIC_SPECS_BY_ID[ext.topic_id].label_vi
             )
+            for ext in in_scope_extractions[:3]
+        ]
+        if is_en:
+            if top_labels:
+                role_summary = (
+                    f"{role_title} ({stack_label}) role focusing on {', '.join(top_labels)} "
+                    f"to build reliable services and preserve data integrity."
+                )
+            else:
+                role_summary = (
+                    f"{role_title} ({stack_label}) role requiring solid server-side programming and data handling fundamentals."
+                )
+            seniority_map = {
+                "intern": "Intern level: focuses on core language semantics, accurate SQL queries, and boundary-case testing.",
+                "fresher": "Fresher level: expects end-to-end API implementation, database transaction control, and clear trade-off reasoning.",
+                "intern_fresher": "Intern / Fresher level: evaluates foundational problem solving, data invariant protection, and independent code review.",
+                "junior": "Junior level: expects solid concurrency handling, N+1 query optimization, and proactive automated testing.",
+                "mid_senior": "This JD targets experience above entry level; prepare thoroughly for high-concurrency locking, query plans, and incident recovery.",
+            }
         else:
-            role_summary = (
-                f"Vị trí {role_title} ({stack_label}) yêu cầu nền tảng lập trình và xử lý dữ liệu phía máy chủ."
-            )
-
-        seniority_map = {
-            "intern": "Cấp độ Thực tập sinh (Intern): ưu tiên nắm chắc cơ chế ngôn ngữ, truy vấn SQL đúng đắn và kiểm thử ca biên.",
-            "fresher": "Cấp độ Fresher: kỳ vọng tự triển khai được API hoàn chỉnh, kiểm soát giao dịch CSDL và giải thích rõ đánh đổi kỹ thuật.",
-            "intern_fresher": "Cấp độ Intern / Fresher: đánh giá trọng tâm vào tư duy nền tảng, bảo vệ bất biến dữ liệu và kiểm chứng mã độc lập.",
-            "junior": "Cấp độ Junior: kỳ vọng xử lý tốt tranh chấp đồng thời, tối ưu truy vấn N+1 và chủ động viết kiểm thử tự động.",
-            "mid_senior": "JD yêu cầu kinh nghiệm thực chiến cao hơn mức đầu vào; nên chuẩn bị kỹ các tình huống chịu tải, khóa dòng và xử lý sự cố.",
-        }
+            if top_labels:
+                role_summary = (
+                    f"Vị trí {role_title} ({stack_label}) tập trung vào {', '.join(top_labels)} "
+                    f"để xây dựng dịch vụ ổn định và đảm bảo tính đúng đắn dữ liệu."
+                )
+            else:
+                role_summary = (
+                    f"Vị trí {role_title} ({stack_label}) yêu cầu nền tảng lập trình và xử lý dữ liệu phía máy chủ."
+                )
+            seniority_map = {
+                "intern": "Cấp độ Thực tập sinh (Intern): ưu tiên nắm chắc cơ chế ngôn ngữ, truy vấn SQL đúng đắn và kiểm thử ca biên.",
+                "fresher": "Cấp độ Fresher: kỳ vọng tự triển khai được API hoàn chỉnh, kiểm soát giao dịch CSDL và giải thích rõ đánh đổi kỹ thuật.",
+                "intern_fresher": "Cấp độ Intern / Fresher: đánh giá trọng tâm vào tư duy nền tảng, bảo vệ bất biến dữ liệu và kiểm chứng mã độc lập.",
+                "junior": "Cấp độ Junior: kỳ vọng xử lý tốt tranh chấp đồng thời, tối ưu truy vấn N+1 và chủ động viết kiểm thử tự động.",
+                "mid_senior": "JD yêu cầu kinh nghiệm thực chiến cao hơn mức đầu vào; nên chuẩn bị kỹ các tình huống chịu tải, khóa dòng và xử lý sự cố.",
+            }
         seniority_note = seniority_map.get(meta.detected_seniority)
 
         # Build workflows grounded in actual verbatim lines from responsibilities / must_have sections.
@@ -811,14 +847,24 @@ class FixtureJDPrepAdvisor:
             if not related_ids:
                 continue
             primary_spec = TOPIC_SPECS_BY_ID[related_ids[0]]
-            angle = (
-                primary_spec.default_interview_angles[0]
-                if primary_spec.default_interview_angles
-                else "Giải thích cách xử lý trường hợp biên và kiểm chứng tính đúng đắn cho yêu cầu này."
-            )
+            if is_en:
+                angle_pool = primary_spec.default_interview_angles_en or primary_spec.default_interview_angles
+                angle = (
+                    angle_pool[0]
+                    if angle_pool
+                    else "Explain how you handle boundary conditions and verify correctness for this requirement."
+                )
+                wf_title = f"Deliver {primary_spec.label_en} requirements"
+            else:
+                angle = (
+                    primary_spec.default_interview_angles[0]
+                    if primary_spec.default_interview_angles
+                    else "Giải thích cách xử lý trường hợp biên và kiểm chứng tính đúng đắn cho yêu cầu này."
+                )
+                wf_title = f"Thực hiện yêu cầu {primary_spec.label_vi}"
             workflows.append(
                 JDWorkflowItemResponseDTO(
-                    task_title=f"Thực hiện yêu cầu {primary_spec.label_vi}",
+                    task_title=wf_title,
                     evidence_quote=line_quote,
                     start_offset=exact_pos,
                     end_offset=exact_pos + len(line_quote),
@@ -833,19 +879,33 @@ class FixtureJDPrepAdvisor:
         for ext in in_scope_extractions:
             spec = TOPIC_SPECS_BY_ID[ext.topic_id]
             lead_span = ext.evidence_spans[0]
-            tier_text = "yêu cầu bắt buộc" if ext.requirement_tier is RequirementTier.MUST_HAVE else "điểm cộng ưu tiên"
+            if is_en:
+                tier_text = (
+                    "a core requirement"
+                    if ext.requirement_tier is RequirementTier.MUST_HAVE
+                    else "a nice-to-have bonus"
+                )
+                role_desc = spec.default_role_usage_en or spec.default_role_usage
+                role_usage_str = f"JD cites '{lead_span.quote}' as {tier_text}: {role_desc}"
+                subtopics_list = list(spec.default_subtopics_to_review_en or spec.default_subtopics_to_review)
+                angles_list = list(spec.default_interview_angles_en or spec.default_interview_angles)
+                mini_task_val = spec.default_mini_task_en or spec.default_mini_task
+            else:
+                tier_text = "yêu cầu bắt buộc" if ext.requirement_tier is RequirementTier.MUST_HAVE else "điểm cộng ưu tiên"
+                role_usage_str = f"JD nêu '{lead_span.quote}' như {tier_text}: {spec.default_role_usage}"
+                subtopics_list = list(spec.default_subtopics_to_review)
+                angles_list = list(spec.default_interview_angles)
+                mini_task_val = spec.default_mini_task
             guidance_dtos.append(
                 JDAITopicGuidanceResponseDTO(
                     topic_id=ext.topic_id,
-                    role_usage_in_jd=(
-                        f"JD nêu '{lead_span.quote}' như {tier_text}: {spec.default_role_usage}"
-                    ),
+                    role_usage_in_jd=role_usage_str,
                     evidence_quote=lead_span.quote,
                     start_offset=lead_span.start_offset,
                     end_offset=lead_span.end_offset,
-                    subtopics_to_review=list(spec.default_subtopics_to_review),
-                    likely_interview_angles=list(spec.default_interview_angles),
-                    practical_mini_task=spec.default_mini_task,
+                    subtopics_to_review=subtopics_list,
+                    likely_interview_angles=angles_list,
+                    practical_mini_task=mini_task_val,
                 )
             )
 
@@ -864,6 +924,7 @@ class FixtureJDPrepAdvisor:
             model_id=self.model_id,
             prompt_version=self.prompt_version,
             demo_mode_label=self.demo_mode_label,
+            language="en" if is_en else "vi",
         )
 
 

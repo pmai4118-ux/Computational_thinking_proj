@@ -92,11 +92,11 @@
           </h2>
         </div>
         <p class="v2-baseline-card__copy" id="baseline-summary-copy"
-           data-bilingual-vi="4 câu phỏng vấn ngắn để biết kỹ năng nào cần củng cố — lộ trình sẽ sắp lại theo kết quả."
-           data-bilingual-en="Short diagnostic interview to spot priority skill gaps — your path reorders from the evidence.">
-          {{ 'Short diagnostic interview to spot priority skill gaps — your path reorders from the evidence.' if is_en else '4 câu phỏng vấn ngắn để biết kỹ năng nào cần củng cố — lộ trình sẽ sắp lại theo kết quả.' }}
+           data-bilingual-vi="6–7 câu phỏng vấn ngắn để biết kỹ năng nào cần củng cố — lộ trình sẽ sắp lại theo kết quả."
+           data-bilingual-en="6–7 interview questions to spot priority skill gaps — your path reorders from the evidence.">
+          {{ '6–7 interview questions to spot priority skill gaps — your path reorders from the evidence.' if is_en else '6–7 câu phỏng vấn ngắn để biết kỹ năng nào cần củng cố — lộ trình sẽ sắp lại theo kết quả.' }}
         </p>
-        <a class="v2-baseline-card__cta" id="baseline-start-btn" href="/setup?mode=diagnostic&amp;track=python_backend">
+        <a class="v2-baseline-card__cta" id="baseline-start-btn" href="/setup?mode=diagnostic&amp;track=python_backend&amp;level=intern">
           <span id="baseline-start-label"
                 data-bilingual-vi="Làm kiểm tra đầu vào"
                 data-bilingual-en="Take diagnostic check">{{ 'Take diagnostic check' if is_en else 'Làm kiểm tra đầu vào' }}</span>
@@ -292,7 +292,7 @@
           <span class="badge badge--neutral" id="roadmap-role-label">Backend Developer</span>
           <img id="roadmap-language-logo" src="/static/img/python-mark.svg" alt="" width="20" height="20" hidden>
         </div>
-        <a class="btn btn--ghost btn--sm" id="dialog-baseline-start-btn" href="/setup?mode=diagnostic">
+        <a class="btn btn--ghost btn--sm" id="dialog-baseline-start-btn" href="/setup?mode=diagnostic&amp;track=python_backend&amp;level=intern">
           <span data-i18n-phrase="{{ 'Kiểm tra đầu vào' }}">{{ 'Kiểm tra đầu vào' | tr }}</span>
         </a>
         <button id="baseline-plan-btn" type="button" hidden><span id="baseline-plan-label"></span></button>

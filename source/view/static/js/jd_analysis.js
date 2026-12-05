@@ -10,23 +10,35 @@
   "use strict";
 
   const PREFILL_KEY = "interviewus.jd_edit_prefill";
+  const DRAFT_KEY = "interviewus.jd_form_draft";
   const isEn = () =>
     (window.__I18N__?.getLocale?.() || document.documentElement.lang) === "en";
   const prefersReducedMotion = () =>
     Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
 
-  /* 1. Sync inline bilingual spans on dynamic locale switch */
-  function syncBilingualSpans() {
+  /* 1. Sync inline bilingual spans & reload localized detail on dynamic locale switch */
+  function syncBilingualSpans(event) {
     const en = isEn();
     for (const node of document.querySelectorAll("[data-jd-bi-vi][data-jd-bi-en]")) {
       node.textContent = en
         ? node.getAttribute("data-jd-bi-en") || ""
         : node.getAttribute("data-jd-bi-vi") || "";
     }
+    const detailRoot = document.querySelector(".v2-jd-page[data-jd-detail-id]");
+    if (detailRoot && event?.type === "ui:locale-changed") {
+      const nextLocale = event.detail?.locale || (en ? "en" : "vi");
+      const renderedLocale = detailRoot.getAttribute("data-rendered-locale") || "vi";
+      if (renderedLocale !== nextLocale) {
+        const target = new URL(window.location.href);
+        target.searchParams.set("lang", nextLocale);
+        window.location.assign(target.toString());
+      }
+    }
   }
 
-  /* 2. D11b / S10 Composer: 30,000-char counter, prefill, & sample JD */
+  /* 2. D11b / S10 Composer: 30,000-char counter, auth-safe draft persistence, prefill, & sample JD */
   function initComposer() {
+    const form = document.querySelector("#jd-form");
     const field = document.querySelector("#jd-raw-text");
     const counter = document.querySelector("#jd-char-counter");
     const sampleBtn = document.querySelector("#fill-sample-jd");
@@ -35,6 +47,44 @@
     const urlField = document.querySelector("#jd-url");
     const publishedField = document.querySelector("#jd-published");
     const sourceDisclosure = document.querySelector(".v2-jd-source-disclosure");
+
+    /* Clear saved submit draft once the user lands on a completed /jd/{id} detail page */
+    if (document.querySelector(".v2-jd-page[data-jd-detail-id]")) {
+      try {
+        sessionStorage.removeItem(DRAFT_KEY);
+      } catch (_err) {
+        /* Ignore storage errors */
+      }
+    }
+
+    const applySavedFields = (parsed) => {
+      if (!parsed || typeof parsed !== "object") return;
+      const savedText =
+        typeof parsed.raw_text === "string"
+          ? parsed.raw_text
+          : typeof parsed.jd_text === "string"
+            ? parsed.jd_text
+            : "";
+      if (field && savedText && !field.value) field.value = savedText;
+      if (titleField && parsed.title && !titleField.value) {
+        titleField.value = parsed.title;
+      }
+      if (companyField && parsed.company && !companyField.value) {
+        companyField.value = parsed.company;
+      }
+      if (urlField && parsed.source_url && !urlField.value) {
+        urlField.value = parsed.source_url;
+      }
+      if (publishedField && parsed.published_at && !publishedField.value) {
+        publishedField.value = parsed.published_at;
+      }
+      if (
+        sourceDisclosure &&
+        (parsed.company || parsed.source_url || parsed.published_at)
+      ) {
+        sourceDisclosure.open = true;
+      }
+    };
 
     const updateCount = () => {
       if (!field || !counter) return;
@@ -45,29 +95,20 @@
     };
 
     if (field) {
-      /* Restore "Sửa & phân tích lại" payload when arriving with ?edit=1 */
+      /* Restore "Sửa & phân tích lại" (?edit=1) OR auth-redirected submit draft */
       try {
         const params = new URLSearchParams(window.location.search);
         if (params.get("edit") === "1" && !field.value) {
           const rawSaved = sessionStorage.getItem(PREFILL_KEY);
           if (rawSaved) {
             sessionStorage.removeItem(PREFILL_KEY);
-            const parsed = JSON.parse(rawSaved);
-            if (parsed && typeof parsed.raw_text === "string") {
-              field.value = parsed.raw_text;
-            }
-            if (titleField && parsed?.title) titleField.value = parsed.title;
-            if (companyField && parsed?.company) companyField.value = parsed.company;
-            if (urlField && parsed?.source_url) urlField.value = parsed.source_url;
-            if (publishedField && parsed?.published_at) {
-              publishedField.value = parsed.published_at;
-            }
-            if (
-              sourceDisclosure &&
-              (parsed?.company || parsed?.source_url || parsed?.published_at)
-            ) {
-              sourceDisclosure.open = true;
-            }
+            applySavedFields(JSON.parse(rawSaved));
+          }
+        } else if (!field.value) {
+          const rawDraft = sessionStorage.getItem(DRAFT_KEY);
+          if (rawDraft) {
+            sessionStorage.removeItem(DRAFT_KEY);
+            applySavedFields(JSON.parse(rawDraft));
           }
         }
       } catch (_err) {
@@ -77,6 +118,27 @@
       field.addEventListener("input", updateCount);
       document.addEventListener("ui:locale-changed", updateCount);
       updateCount();
+    }
+
+    if (form && field) {
+      form.addEventListener("submit", () => {
+        try {
+          const rawVal = field.value || "";
+          sessionStorage.setItem(
+            DRAFT_KEY,
+            JSON.stringify({
+              raw_text: rawVal,
+              jd_text: rawVal,
+              title: titleField?.value || "",
+              company: companyField?.value || "",
+              source_url: urlField?.value || "",
+              published_at: publishedField?.value || "",
+            })
+          );
+        } catch (_err) {
+          /* Form submission proceeds even if sessionStorage is unavailable. */
+        }
+      });
     }
 
     if (sampleBtn && field) {
@@ -452,12 +514,13 @@
           (c) => (c.dataset.skillLabel || "").trim() === lbl
         );
         if (!matchCard) return;
-        const neededCat = matchCard.dataset.jdCat || "train";
-        if (
-          activeTabKey !== "all" &&
-          activeTabKey !== neededCat &&
-          !(activeTabKey === "untested" && matchCard.dataset.jdUntested === "true")
-        ) {
+        const neededCat =
+          matchCard.dataset.jdCat === "strengths"
+            ? "strengths"
+            : matchCard.dataset.jdUntested === "true"
+              ? "untested"
+              : "train";
+        if (activeTabKey !== "all" && activeTabKey !== neededCat) {
           activateTab(neededCat, { focusTab: false });
         }
         setExpandedCard(matchCard, true);
@@ -519,10 +582,13 @@
         let visCore = 0;
         let visNice = 0;
         for (const c of trainCards) {
+          const isUntested = c.dataset.jdUntested === "true";
           const visible =
-            activeTabKey === "untested"
-              ? c.dataset.jdUntested === "true"
-              : true;
+            activeTabKey === "all"
+              ? true
+              : activeTabKey === "untested"
+                ? isUntested
+                : !isUntested;
           c.hidden = !visible;
           if (visible) {
             if (c.dataset.jdTier === "core") visCore += 1;
@@ -539,7 +605,7 @@
           !showTrain || (activeTabKey === "all" && totalVisTrain === 0);
         if (emptyTrain) {
           emptyTrain.hidden = !(
-            activeTabKey === "train" && trainCards.length === 0
+            activeTabKey === "train" && totalVisTrain === 0
           );
         }
         if (emptyUntested) {
@@ -548,7 +614,9 @@
           );
         }
         if (oosCallout) {
-          oosCallout.hidden = activeTabKey !== "train";
+          oosCallout.hidden = !(
+            activeTabKey === "train" || activeTabKey === "untested"
+          );
         }
       }
 

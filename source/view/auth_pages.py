@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 from fastapi import APIRouter, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
@@ -31,19 +31,124 @@ CAREER_STAGE_LABELS = {
 }
 
 
-def _safe_next(value: str | None) -> str:
-    if not value or not value.startswith("/") or value.startswith("//") or "\\" in value:
-        return "/auth/account"
-    parsed = urlsplit(value)
-    if parsed.scheme or parsed.netloc:
-        return "/auth/account"
+def normalize_ui_next_path(path: str, query: str = "") -> str:
+    """Normalize any candidate path (including POST-only and /api/* routes) to a safe GET UI page."""
+    if not isinstance(path, str) or not path:
+        return "/dashboard"
+    raw_path = path
+    raw_query = query.lstrip("?") if isinstance(query, str) else ""
+    if "?" in raw_path and not raw_query:
+        split = urlsplit(raw_path)
+        if split.scheme or split.netloc:
+            return "/dashboard"
+        raw_path = split.path
+        raw_query = split.query
     if (
-        parsed.path == "/api"
-        or parsed.path.startswith("/api/")
-        or parsed.path == "/notifications/unread-count"
+        not raw_path.startswith("/")
+        or raw_path.startswith("//")
+        or "\\" in raw_path
+        or "\r" in raw_path
+        or "\n" in raw_path
+        or "\r" in raw_query
+        or "\n" in raw_query
     ):
         return "/dashboard"
-    return value
+
+    norm = raw_path.rstrip("/") or "/"
+
+    if norm == "/api" or norm.startswith("/api/"):
+        if norm.startswith("/api/sessions/"):
+            parts = [seg for seg in norm[len("/api/sessions/") :].split("/") if seg]
+            if parts:
+                sid = quote(parts[0], safe="._-")
+                sub = parts[1] if len(parts) > 1 else ""
+                if sub == "summary":
+                    return f"/sessions/{sid}/summary"
+                if sub == "exercises":
+                    return f"/sessions/{sid}/exercises"
+                if (
+                    sub == "answers"
+                    and len(parts) >= 4
+                    and parts[3] in ("evaluate", "evaluations", "follow-up", "replay")
+                ):
+                    return f"/sessions/{sid}/review?" + urlencode({"answer_id": parts[2]})
+                return f"/sessions/{sid}"
+            return "/setup"
+        if norm == "/api/sessions":
+            return "/setup"
+        if norm == "/api/questions" or norm.startswith("/api/questions/"):
+            return "/question-bank"
+        if norm == "/api/jd-analyses" or norm.startswith("/api/jd-analyses/"):
+            return "/jd"
+        if norm == "/api/learning-paths" or norm.startswith("/api/learning-paths/"):
+            return "/learning-path"
+        if norm.startswith("/api/replays/runs/"):
+            rest = norm[len("/api/replays/runs/") :].strip("/")
+            run_id = rest.split("/", 1)[0] if rest else ""
+            if run_id:
+                return f"/replays/runs/{quote(run_id, safe='._-')}"
+            return "/replays"
+        if norm == "/api/replays" or norm.startswith("/api/replays/"):
+            return "/replays"
+        if norm == "/api/profile" or norm.startswith("/api/profile/"):
+            return "/profile"
+        return "/dashboard"
+
+    if norm == "/auth" or norm.startswith("/auth/"):
+        if norm == "/auth/account":
+            return f"/auth/account?{raw_query}" if raw_query else "/auth/account"
+        if norm.startswith("/auth/account/"):
+            return "/auth/account"
+        return "/dashboard"
+
+    if norm.startswith("/notifications/"):
+        return "/notifications"
+
+    if norm == "/jd/analyze":
+        return "/jd"
+
+    if norm == "/setup/start":
+        return "/setup"
+
+    if norm.startswith("/sessions/"):
+        parts = [seg for seg in norm[len("/sessions/") :].split("/") if seg]
+        if len(parts) >= 4 and parts[1] == "answers":
+            sid = quote(parts[0], safe="._-")
+            tail = parts[3]
+            if tail == "evaluate" or (len(parts) >= 5 and tail == "replay" and parts[4] == "start"):
+                return f"/sessions/{sid}/review?" + urlencode({"answer_id": parts[2]})
+        if len(parts) == 2 and parts[1] in ("answers", "end", "next", "draft"):
+            sid = quote(parts[0], safe="._-")
+            return f"/sessions/{sid}"
+
+    if norm.startswith("/replays/"):
+        parts = [seg for seg in norm[len("/replays/") :].split("/") if seg]
+        if (len(parts) == 2 and parts[1] == "start") or (
+            len(parts) == 3 and parts[0] == "cases" and parts[2] == "start"
+        ):
+            return "/replays"
+        if len(parts) >= 3 and parts[0] == "runs":
+            rid = quote(parts[1], safe="._-")
+            return f"/replays/runs/{rid}"
+
+    return f"{raw_path}?{raw_query}" if raw_query else raw_path
+
+
+def _safe_next(value: str | None, default: str = "/auth/account") -> str:
+    if (
+        not value
+        or not isinstance(value, str)
+        or not value.startswith("/")
+        or value.startswith("//")
+        or "\\" in value
+        or "\r" in value
+        or "\n" in value
+    ):
+        return default
+    parsed = urlsplit(value)
+    if parsed.scheme or parsed.netloc:
+        return default
+    return normalize_ui_next_path(parsed.path, parsed.query)
 
 
 async def _form(request: Request) -> dict[str, str]:
@@ -184,20 +289,30 @@ def build_auth_pages_router(controller: AuthController) -> APIRouter:
     @router.get("/auth/login", response_class=HTMLResponse)
     def login_page(request: Request, next: str | None = None) -> Response:
         if controller.account_for_owner_token(request.cookies.get(OWNER_COOKIE_NAME)):
-            return RedirectResponse("/auth/account", status_code=status.HTTP_303_SEE_OTHER)
+            return RedirectResponse(
+                _safe_next(next, default="/auth/account"), status_code=status.HTTP_303_SEE_OTHER
+            )
         return _render_auth(request, controller, mode="login", next_url=next or "/auth/account")
 
     @router.get("/auth/register", response_class=HTMLResponse)
     def register_page(request: Request, next: str | None = None) -> Response:
         if controller.account_for_owner_token(request.cookies.get(OWNER_COOKIE_NAME)):
-            return RedirectResponse("/auth/account", status_code=status.HTTP_303_SEE_OTHER)
+            return RedirectResponse(
+                _safe_next(next, default="/auth/account"), status_code=status.HTTP_303_SEE_OTHER
+            )
         return _render_auth(request, controller, mode="register", next_url=next or "/auth/account")
 
     @router.post("/auth/register", response_class=HTMLResponse)
     async def register(request: Request) -> Response:
         if not _same_origin(request):
-            return _render_auth(request, controller, mode="register",
-                                 error_message="Yêu cầu không hợp lệ. Hãy tải lại trang.", code=403)
+            return _render_auth(
+                request,
+                controller,
+                mode="register",
+                error_message="Yêu cầu không hợp lệ. Hãy tải lại trang.",
+                next_url=_safe_next(request.query_params.get("next"), default="/auth/account"),
+                code=403,
+            )
         try:
             form = await _form(request)
             if form.get("password", "") != form.get("password_confirm", ""):
@@ -207,15 +322,33 @@ def build_auth_pages_router(controller: AuthController) -> APIRouter:
                 request.cookies.get(OWNER_COOKIE_NAME),
             )
         except AccountExistsError:
-            return _render_auth(request, controller, mode="register",
-                                 error_message="Email này đã có tài khoản. Hãy đăng nhập.",
-                                 display_name=form.get("display_name", "") if "form" in locals() else "",
-                                 email=form.get("email", "") if "form" in locals() else "", code=409)
+            return _render_auth(
+                request,
+                controller,
+                mode="register",
+                error_message="Email này đã có tài khoản. Hãy đăng nhập.",
+                display_name=form.get("display_name", "") if "form" in locals() else "",
+                email=form.get("email", "") if "form" in locals() else "",
+                next_url=_safe_next(
+                    form.get("next") if "form" in locals() else request.query_params.get("next"),
+                    default="/auth/account",
+                ),
+                code=409,
+            )
         except AuthError as error:
-            return _render_auth(request, controller, mode="register",
-                                 error_message=str(error),
-                                 display_name=form.get("display_name", "") if "form" in locals() else "",
-                                 email=form.get("email", "") if "form" in locals() else "", code=400)
+            return _render_auth(
+                request,
+                controller,
+                mode="register",
+                error_message=str(error),
+                display_name=form.get("display_name", "") if "form" in locals() else "",
+                email=form.get("email", "") if "form" in locals() else "",
+                next_url=_safe_next(
+                    form.get("next") if "form" in locals() else request.query_params.get("next"),
+                    default="/auth/account",
+                ),
+                code=400,
+            )
         response = RedirectResponse(_safe_next(form.get("next")), status_code=status.HTTP_303_SEE_OTHER)
         _set_owner_cookie(response, request, owner_token)
         return response
@@ -223,8 +356,14 @@ def build_auth_pages_router(controller: AuthController) -> APIRouter:
     @router.post("/auth/login", response_class=HTMLResponse)
     async def login(request: Request) -> Response:
         if not _same_origin(request):
-            return _render_auth(request, controller, mode="login",
-                                 error_message="Yêu cầu không hợp lệ. Hãy tải lại trang.", code=403)
+            return _render_auth(
+                request,
+                controller,
+                mode="login",
+                error_message="Yêu cầu không hợp lệ. Hãy tải lại trang.",
+                next_url=_safe_next(request.query_params.get("next"), default="/auth/account"),
+                code=403,
+            )
         try:
             form = await _form(request)
             _, owner_token = controller.authenticate(
@@ -232,10 +371,18 @@ def build_auth_pages_router(controller: AuthController) -> APIRouter:
                 request.client.host if request.client else None,
             )
         except (AuthenticationFailed, LoginRateLimited, AuthError) as error:
-            return _render_auth(request, controller, mode="login",
-                                 error_message=str(error),
-                                 email=form.get("email", "") if "form" in locals() else "",
-                                 code=429 if isinstance(error, LoginRateLimited) else 401)
+            return _render_auth(
+                request,
+                controller,
+                mode="login",
+                error_message=str(error),
+                email=form.get("email", "") if "form" in locals() else "",
+                next_url=_safe_next(
+                    form.get("next") if "form" in locals() else request.query_params.get("next"),
+                    default="/auth/account",
+                ),
+                code=429 if isinstance(error, LoginRateLimited) else 401,
+            )
         response = RedirectResponse(_safe_next(form.get("next")), status_code=status.HTTP_303_SEE_OTHER)
         _set_owner_cookie(response, request, owner_token)
         return response
@@ -248,7 +395,9 @@ def build_auth_pages_router(controller: AuthController) -> APIRouter:
     ) -> Response:
         account = controller.account_for_owner_token(request.cookies.get(OWNER_COOKIE_NAME))
         if account is None:
-            return RedirectResponse("/auth/login", status_code=status.HTTP_303_SEE_OTHER)
+            return RedirectResponse(
+                "/auth/login?next=%2Fauth%2Faccount", status_code=status.HTTP_303_SEE_OTHER
+            )
         return _account_response(
             request,
             controller,
@@ -261,7 +410,9 @@ def build_auth_pages_router(controller: AuthController) -> APIRouter:
     async def save_account_profile(request: Request) -> Response:
         account = controller.account_for_owner_token(request.cookies.get(OWNER_COOKIE_NAME))
         if account is None:
-            return RedirectResponse("/auth/login", status_code=status.HTTP_303_SEE_OTHER)
+            return RedirectResponse(
+                "/auth/login?next=%2Fauth%2Faccount", status_code=status.HTTP_303_SEE_OTHER
+            )
         if not _same_origin(request):
             return _account_response(
                 request, controller, account,
@@ -301,7 +452,9 @@ def build_auth_pages_router(controller: AuthController) -> APIRouter:
     async def change_account_password(request: Request) -> Response:
         account = controller.account_for_owner_token(request.cookies.get(OWNER_COOKIE_NAME))
         if account is None:
-            return RedirectResponse("/auth/login", status_code=status.HTTP_303_SEE_OTHER)
+            return RedirectResponse(
+                "/auth/login?next=%2Fauth%2Faccount", status_code=status.HTTP_303_SEE_OTHER
+            )
         if not _same_origin(request):
             return _account_response(
                 request, controller, account,
@@ -336,4 +489,4 @@ def build_auth_pages_router(controller: AuthController) -> APIRouter:
     return router
 
 
-__all__ = ["build_auth_pages_router"]
+__all__ = ["build_auth_pages_router", "normalize_ui_next_path"]

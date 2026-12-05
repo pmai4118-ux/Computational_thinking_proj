@@ -17,14 +17,16 @@ function browser({ api, index = 0, leaveControls = false, i18n }) {
   const storage = new Map();
   let nextTimer = 1;
   let navigation = null;
+  let activeElement = null;
 
   function element(selector) {
     if (!elements.has(selector)) {
       elements.set(selector, {
+        selector,
         value: "", textContent: "", hidden: false, disabled: false,
         dataset: {}, readOnly: false,
         addEventListener(name, callback) { handlers.set(`${selector}:${name}`, callback); },
-        focus() { this.focused = true; },
+        focus() { this.focused = true; activeElement = this; },
         insertAdjacentElement(_position, node) { this.inserted = node; },
       });
     }
@@ -68,6 +70,8 @@ function browser({ api, index = 0, leaveControls = false, i18n }) {
     window,
     document: {
       querySelector: element,
+      addEventListener(name, callback) { handlers.set(`document:${name}`, callback); },
+      get activeElement() { return activeElement; },
       createElement: () => ({
         addEventListener(name, callback) { this[`on${name}`] = callback; },
       }),
@@ -79,6 +83,7 @@ function browser({ api, index = 0, leaveControls = false, i18n }) {
 
   return {
     element, handlers, timers, sessionStorage,
+    get activeElement() { return activeElement; },
     async fireTimer(delay) {
       const match = [...timers.entries()].find(([, timer]) => timer.delay === delay);
       assert.ok(match, `expected a ${delay}ms timer`);
@@ -666,4 +671,500 @@ test("401 on autosave keeps auth redirect status label, preserves cleared draft 
   });
 
   assert.equal(el2("#answer-text").value, "");
+});
+
+test("2-step Ctrl+Enter from #answer-text submits on 2nd press when focus moves to confirm button and Escape restores focus", async () => {
+  const submitted = [];
+  const page = browser({
+    api: {
+      saveDraft: async () => {},
+      submitAnswer: async (_id, payload) => { submitted.push(payload.text); },
+      nextQuestion: async () => ({ progress: { answered_count: 1, total_questions: 4 } }),
+    },
+  });
+
+  input(page, "Giải thích đầy đủ transaction và cô lập dữ liệu.");
+  assert.equal(page.element("#ctrl-enter-confirm").hidden, true);
+
+  // 1st Ctrl+Enter in #answer-text opens confirm dialog and focuses #ctrl-enter-submit without submitting yet.
+  let firstPrevented = false;
+  page.handlers.get("#answer-text:keydown")({
+    key: "Enter",
+    ctrlKey: true,
+    preventDefault() { firstPrevented = true; },
+  });
+  assert.equal(firstPrevented, true);
+  assert.equal(page.element("#ctrl-enter-confirm").hidden, false);
+  assert.equal(page.activeElement, page.element("#ctrl-enter-submit"));
+  assert.equal(submitted.length, 0);
+
+  // Pressing Escape while focus is on #ctrl-enter-submit hides confirm box and restores focus to #answer-text.
+  let escPrevented = false;
+  page.handlers.get("#ctrl-enter-submit:keydown")({
+    key: "Escape",
+    preventDefault() { escPrevented = true; },
+  });
+  assert.equal(escPrevented, true);
+  assert.equal(page.element("#ctrl-enter-confirm").hidden, true);
+  assert.equal(page.activeElement, page.element("#answer-text"));
+
+  // Re-open with 1st Ctrl+Enter, then press 2nd Ctrl+Enter on #ctrl-enter-submit (or document) -> submits immediately!
+  page.handlers.get("#answer-text:keydown")({
+    key: "Enter",
+    ctrlKey: true,
+    preventDefault() {},
+  });
+  assert.equal(page.element("#ctrl-enter-confirm").hidden, false);
+  assert.equal(page.activeElement, page.element("#ctrl-enter-submit"));
+
+  let secondPrevented = false;
+  page.handlers.get("document:keydown")({
+    key: "Enter",
+    ctrlKey: true,
+    preventDefault() { secondPrevented = true; },
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(secondPrevented, true);
+  assert.equal(page.element("#ctrl-enter-confirm").hidden, true);
+  assert.equal(submitted.length, 1);
+  assert.equal(submitted[0], "Giải thích đầy đủ transaction và cô lập dữ liệu.");
+  assert.equal(page.navigation, "/sessions/session-1");
+});
+
+test("2-step Ctrl+Enter from #answer-code does not insert newline, restores focus to #answer-code on Escape, and submits on 2nd press", async () => {
+  const submitted = [];
+  const page = browser({
+    api: {
+      saveDraft: async () => {},
+      submitAnswer: async (_id, payload) => { submitted.push(payload.text); },
+      nextQuestion: async () => ({ progress: { answered_count: 1, total_questions: 4 } }),
+    },
+  });
+
+  const codeField = page.element("#answer-code");
+  codeField.value = "def transfer(a, b):";
+  codeField.selectionStart = codeField.value.length;
+  codeField.selectionEnd = codeField.value.length;
+  codeField.focus();
+
+  // 1st Ctrl+Enter in #answer-code must NOT trigger Enter newline/auto-indent!
+  let firstPrevented = false;
+  page.handlers.get("#answer-code:keydown")({
+    key: "Enter",
+    ctrlKey: true,
+    preventDefault() { firstPrevented = true; },
+  });
+  assert.equal(firstPrevented, true);
+  assert.equal(codeField.value, "def transfer(a, b):");
+  assert.equal(page.element("#ctrl-enter-confirm").hidden, false);
+  assert.equal(page.activeElement, page.element("#ctrl-enter-submit"));
+  assert.equal(submitted.length, 0);
+
+  // Escape from confirm box restores focus to #answer-code (lastEditorFocus) and keeps Tab indentation active.
+  page.handlers.get("#ctrl-enter-confirm:keydown")({
+    key: "Escape",
+    preventDefault() {},
+  });
+  assert.equal(page.element("#ctrl-enter-confirm").hidden, true);
+  assert.equal(page.activeElement, codeField);
+
+  let tabPrevented = false;
+  page.handlers.get("#answer-code:keydown")({
+    key: "Tab",
+    shiftKey: false,
+    preventDefault() { tabPrevented = true; },
+  });
+  assert.equal(tabPrevented, true);
+
+  // 1st Meta+Enter in #answer-code + 2nd Meta+Enter on #ctrl-enter-submit submits fenced code immediately!
+  codeField.value = "def transfer(a, b):\n    return a, b";
+  page.handlers.get("#answer-code:keydown")({
+    key: "Enter",
+    metaKey: true,
+    preventDefault() {},
+  });
+  assert.equal(page.element("#ctrl-enter-confirm").hidden, false);
+
+  page.handlers.get("#ctrl-enter-submit:keydown")({
+    key: "Enter",
+    metaKey: true,
+    preventDefault() {},
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(submitted.length, 1);
+  assert.equal(submitted[0], "```python\ndef transfer(a, b):\n    return a, b\n```");
+  assert.equal(page.navigation, "/sessions/session-1");
+});
+
+test("question_bank.js blocks stray '/' input within 60ms of '/' shortcut and Escape closes drawer restoring opener focus", () => {
+  const qbScript = fs.readFileSync(
+    path.join(__dirname, "../../source/view/static/js/question_bank.js"), "utf8"
+  );
+  let nowMs = 1000;
+  let activeElement = null;
+  const docHandlers = new Map();
+  const makeNode = (tagName = "DIV", id = "") => {
+    const listeners = new Map();
+    return {
+      id,
+      tagName,
+      hidden: false,
+      disabled: false,
+      value: "",
+      textContent: "",
+      isConnected: true,
+      dataset: {},
+      style: {},
+      options: [],
+      classList: {
+        add() {},
+        remove() {},
+        toggle() {},
+      },
+      setAttribute() {},
+      removeAttribute() {},
+      addEventListener(name, cb) { listeners.set(name, cb); },
+      emit(name, ev = {}) { listeners.get(name)?.(ev); },
+      focus() { activeElement = this; this.focused = true; },
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      replaceChildren() {},
+    };
+  };
+
+  const searchInput = makeNode("INPUT", "qb-search-input");
+  const drawer = makeNode("ASIDE", "qb-modal");
+  drawer.hidden = true;
+  const closeBtn = makeNode("BUTTON", "qb-modal-close");
+  const openerBtn = makeNode("BUTTON", "opener-1");
+  openerBtn.dataset = { questionId: "prog.c02.mutable_default_arg.v1" };
+  const card = makeNode("ARTICLE", "");
+  card.dataset = {
+    id: "prog.c02.mutable_default_arg.v1",
+    category: "programming_knowledge",
+    difficulty: "foundational",
+    language: "vi",
+  };
+  card.querySelector = (sel) => (sel === ".js-qb-detail" ? openerBtn : null);
+
+  const diffSelect = makeNode("SELECT", "qb-difficulty");
+  diffSelect.value = "all";
+  diffSelect.options = [{ value: "all" }, { value: "foundational" }, { value: "applied" }, { value: "intermediate" }, { value: "advanced" }];
+
+  const pillFoundational = makeNode("BUTTON");
+  pillFoundational.dataset = { difficultyPill: "foundational" };
+  const pillIntermediate = makeNode("BUTTON");
+  pillIntermediate.dataset = { difficultyPill: "intermediate" };
+
+  const grid = makeNode("DIV", "qb-grid");
+  grid.dataset = { accountAuthenticated: "true" };
+  grid.querySelectorAll = (sel) => (sel === ".qb-card" ? [card] : []);
+
+  const byId = {
+    "qb-grid": grid,
+    "qb-page": makeNode("SECTION", "qb-page"),
+    "qb-workspace": makeNode("DIV", "qb-workspace"),
+    "qb-filter-scroll": makeNode("DIV", "qb-filter-scroll"),
+    "qb-search-input": searchInput,
+    "qb-search-clear": makeNode("BUTTON", "qb-search-clear"),
+    "qb-difficulty": diffSelect,
+    "qb-modal": drawer,
+    "qb-drawer-meta": makeNode("DIV", "qb-drawer-meta"),
+    "qb-drawer-tabs-slot": makeNode("DIV", "qb-drawer-tabs-slot"),
+    "qb-drawer-backdrop": makeNode("DIV", "qb-drawer-backdrop"),
+    "qb-modal-details": makeNode("DIV", "qb-modal-details"),
+    "qb-modal-practice-btn": makeNode("BUTTON", "qb-modal-practice-btn"),
+    "qb-modal-close": closeBtn,
+    "qb-count-display": makeNode("P", "qb-count-display"),
+    "qb-results-heading": makeNode("H2", "qb-results-heading"),
+    "qb-empty": makeNode("DIV", "qb-empty"),
+    "qb-reset-filters": makeNode("BUTTON", "qb-reset-filters"),
+    "qb-page-error": makeNode("P", "qb-page-error"),
+  };
+
+  const sandbox = {
+    window: {
+      InterviewApi: { getQuestion: () => new Promise(() => {}) },
+      addEventListener() {},
+    },
+    document: {
+      documentElement: { lang: "vi" },
+      get activeElement() { return activeElement; },
+      getElementById: (id) => byId[id] || null,
+      querySelectorAll: (sel) => {
+        if (sel === ".qb-chip") return [];
+        if (sel === "[data-difficulty-pill]") return [pillFoundational, pillIntermediate];
+        if (sel === ".js-qb-detail") return [openerBtn];
+        return [];
+      },
+      addEventListener(name, cb) { docHandlers.set(name, cb); },
+      createElement: (tag) => makeNode(tag.toUpperCase()),
+      createTextNode: (t) => ({ textContent: t }),
+      createDocumentFragment: () => ({ append() {} }),
+    },
+    location: { href: "http://localhost/question-bank", search: "", pathname: "/question-bank", hash: "" },
+    history: { replaceState() {} },
+    URL,
+    URLSearchParams,
+    AbortController,
+    Date: { now: () => nowMs },
+    String,
+    Number,
+    Map,
+  };
+
+  vm.runInNewContext(qbScript, sandbox);
+
+  // Zero-count difficulty pill ('intermediate') is hidden while populated 'foundational' stays visible.
+  assert.equal(pillFoundational.hidden, false);
+  assert.equal(pillIntermediate.hidden, true);
+
+  // Press '/' outside editable -> focuses #qb-search-input and strips stray '/' within 60ms.
+  activeElement = openerBtn;
+  let slashPrevented = false;
+  docHandlers.get("keydown")({
+    key: "/",
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    preventDefault() { slashPrevented = true; },
+  });
+  assert.equal(slashPrevented, true);
+  assert.equal(activeElement, searchInput);
+
+  nowMs += 25;
+  searchInput.value = "/";
+  searchInput.emit("input", { data: "/" });
+  assert.equal(searchInput.value, "");
+
+  // Open drawer via openerBtn -> focus moves inside drawer -> Escape closes drawer and restores focus to openerBtn!
+  openerBtn.emit("click", { stopPropagation() {} });
+  assert.equal(drawer.hidden, false);
+  assert.equal(activeElement, closeBtn);
+
+  const innerInput = makeNode("INPUT", "drawer-inner-focus");
+  activeElement = innerInput;
+  let escPrevented = false;
+  docHandlers.get("keydown")({
+    key: "Escape",
+    preventDefault() { escPrevented = true; },
+    stopPropagation() {},
+  });
+  assert.equal(escPrevented, true);
+  assert.equal(drawer.hidden, true);
+  assert.equal(activeElement, openerBtn);
+});
+
+test("dashboard.js renders 48-family ring/tiers with Upcoming empty rows and Escape dismisses both info popover and cell tooltip", () => {
+  const dashScript = fs.readFileSync(
+    path.join(__dirname, "../../source/view/static/js/dashboard.js"), "utf8"
+  );
+  let activeElement = null;
+  const docHandlers = new Map();
+  const makeNode = (tagName = "DIV", className = "") => {
+    const listeners = new Map();
+    const attrs = new Map();
+    const node = {
+      tagName,
+      className,
+      hidden: false,
+      disabled: false,
+      value: "52w",
+      textContent: "",
+      dataset: {},
+      style: { setProperty() {} },
+      children: [],
+      classList: {
+        add(...cls) { node.className = Array.from(new Set([...node.className.split(/\s+/).filter(Boolean), ...cls])).join(" "); },
+        remove(...cls) { node.className = node.className.split(/\s+/).filter((c) => c && !cls.includes(c)).join(" "); },
+        toggle(c, force) {
+          const has = node.className.split(/\s+/).includes(c);
+          const next = force === undefined ? !has : Boolean(force);
+          if (next) node.classList.add(c); else node.classList.remove(c);
+        },
+      },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      getAttribute(k) { return attrs.get(k) ?? null; },
+      removeAttribute(k) { attrs.delete(k); },
+      addEventListener(name, cb) { listeners.set(name, cb); },
+      emit(name, ev = {}) { listeners.get(name)?.(ev); },
+      focus() { activeElement = node; },
+      contains(other) { return other === node || node.children.includes(other); },
+      closest(sel) { return sel === ".dash-hm-stage" ? hmStage : null; },
+      getBoundingClientRect() { return { left: 20, top: 20, bottom: 32, width: 12, height: 12 }; },
+      append(...kids) {
+        for (const k of kids) {
+          if (k && Array.isArray(k.children) && k.isFrag) {
+            node.children.push(...k.children);
+          } else if (k) {
+            node.children.push(k);
+          }
+        }
+      },
+      replaceChildren(...kids) {
+        node.children = [];
+        node.append(...kids);
+      },
+    };
+    return node;
+  };
+
+  const qSolved = makeNode("STRONG");
+  const qTotal = makeNode("SPAN");
+  const attLabel = makeNode("SPAN");
+  const diffList = makeNode("DIV");
+  const hmGrid = makeNode("DIV");
+  const hmStage = makeNode("DIV", "dash-hm-stage");
+  hmStage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 600, height: 140 });
+  const hmTooltip = makeNode("DIV", "dash-hm-tooltip");
+  hmTooltip.hidden = true;
+  const hmInfoBtn = makeNode("BUTTON", "dash-hm-info-btn");
+  hmInfoBtn.setAttribute("aria-expanded", "false");
+  const hmInfoPanel = makeNode("DIV", "dash-hm-info-popover");
+  hmInfoPanel.hidden = true;
+  const hmInfoWrap = makeNode("SPAN", "dash-hm-info-wrap");
+  hmInfoWrap.children = [hmInfoBtn, hmInfoPanel];
+
+  const initialPayload = {
+    generated_at: "2026-12-05T08:00:00Z",
+    resume_session_id: null,
+    has_pending_evaluations: false,
+    history_total: 0,
+    recent_sessions: [],
+    kpis: {
+      answered_questions_total: 2,
+      unique_questions_solved: 2,
+      question_bank_total: 96,
+      question_family_total: 48,
+      unique_families_solved: 1,
+      unique_families_attempting: 2,
+      attempting_questions_count: 3,
+      decidable_evaluations_count: 0,
+      unresolved_evaluations_count: 0,
+      pending_evaluations_count: 0,
+      rubric_average_percent: null,
+      current_streak_days: 1,
+      longest_streak_days: 1,
+      difficulty_breakdown: [
+        { difficulty: "foundational", solved: 2, total: 24, family_solved: 1, family_total: 12 },
+        { difficulty: "applied", solved: 0, total: 72, family_solved: 0, family_total: 36 },
+        { difficulty: "intermediate", solved: 0, total: 0, family_solved: 0, family_total: 0 },
+        { difficulty: "advanced", solved: 0, total: 0, family_solved: 0, family_total: 0 },
+      ],
+    },
+    heatmap: {
+      year: 2026,
+      total_activities_52w: 1,
+      total_activities_90d: 1,
+      total_active_days_52w: 1,
+      total_active_days_90d: 1,
+      days: [
+        {
+          date: "2026-12-05",
+          weekday_index: 5,
+          count: 1,
+          answers_count: 1,
+          sessions_count: 0,
+          level: 1,
+          is_today: true,
+          is_future: false,
+        },
+      ],
+    },
+  };
+
+  const selectors = {
+    "[data-dash-q-solved]": qSolved,
+    "[data-dash-q-total]": qTotal,
+    "[data-dash-attempting-label]": attLabel,
+    "[data-dash-diff-list]": diffList,
+    "[data-dash-heatmap-grid]": hmGrid,
+    "[data-dash-hm-tooltip]": hmTooltip,
+    "[data-dash-hm-info-btn]": hmInfoBtn,
+    "[data-dash-hm-info-panel]": hmInfoPanel,
+    "[data-dash-hm-info-wrap]": hmInfoWrap,
+  };
+
+  let allCells = [];
+  const root = {
+    querySelector: (sel) => selectors[sel] || null,
+    querySelectorAll: (sel) => (sel === ".dash-cell.is-selected" ? allCells.filter((c) => c.className.includes("is-selected")) : []),
+  };
+
+  const sandbox = {
+    window: {
+      InterviewApi: {},
+      setTimeout: () => 1,
+      clearTimeout() {},
+      addEventListener() {},
+    },
+    document: {
+      hidden: false,
+      documentElement: { lang: "vi" },
+      get activeElement() { return activeElement; },
+      getElementById: (id) => (id === "dashboard-initial-data" ? { textContent: JSON.stringify(initialPayload) } : null),
+      querySelector: (sel) => (sel === "[data-dashboard-root]" ? root : null),
+      addEventListener(name, cb) { docHandlers.set(name, cb); },
+      createElement: (tag) => {
+        const n = makeNode(tag.toUpperCase());
+        if (tag === "button") allCells.push(n);
+        return n;
+      },
+      createTextNode: (t) => ({ textContent: t }),
+      createDocumentFragment: () => {
+        const f = makeNode("FRAG");
+        f.isFrag = true;
+        return f;
+      },
+    },
+    JSON,
+    Date,
+    Math,
+    Number,
+    String,
+    Boolean,
+    Array,
+    Object,
+    Map,
+    Promise,
+    encodeURIComponent,
+  };
+
+  vm.runInNewContext(dashScript, sandbox);
+
+  // 1. Visible ring and difficulty rows show 1 / 48, 12, 36, and "Chưa mở" for 0-total tiers!
+  assert.equal(qSolved.textContent, "1");
+  assert.equal(qTotal.textContent, "48");
+  assert.equal(attLabel.textContent, "2 Đang làm");
+  assert.equal(diffList.children.length, 4);
+  assert.equal(diffList.children[2].children[1].textContent, "Chưa mở");
+  assert.equal(diffList.children[3].children[1].textContent, "Chưa mở");
+
+  // 2. Open info popover AND focus/inspect a heatmap cell so both popover and tooltip are visible.
+  hmInfoBtn.focus();
+  hmInfoBtn.emit("click");
+  assert.equal(hmInfoPanel.hidden, false);
+  assert.equal(hmInfoBtn.getAttribute("aria-expanded"), "true");
+
+  assert.equal(allCells.length, 1);
+  const todayCell = allCells[0];
+  todayCell.focus();
+  todayCell.emit("focus");
+  todayCell.emit("click");
+  assert.equal(hmTooltip.hidden, false);
+  assert.equal(activeElement, todayCell);
+
+  // 3. Pressing Escape while focus remains on .dash-cell hides BOTH #dash-hm-info-panel and [data-dash-hm-tooltip]!
+  let escPrevented = false;
+  docHandlers.get("keydown")({
+    key: "Escape",
+    preventDefault() { escPrevented = true; },
+  });
+  assert.equal(escPrevented, true);
+  assert.equal(hmInfoPanel.hidden, true);
+  assert.equal(hmInfoBtn.getAttribute("aria-expanded"), "false");
+  assert.equal(hmTooltip.hidden, true);
+  assert.equal(activeElement, todayCell);
 });

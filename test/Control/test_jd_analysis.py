@@ -69,6 +69,8 @@ def _standalone_jd_api_app(jd_advisor=None) -> FastAPI:
         job_repo=MemoryJobPostingRepository(),
         profile_service=profile_service,
         jd_advisor=jd_advisor,
+        session_repo=store,
+        evaluation_repo=store,
     )
     controller = JobAnalysisController(service)
     app = FastAPI()
@@ -142,19 +144,20 @@ def test_jd_analysis_extracts_verbatim_evidence_d11_groups_and_outside_catalog_t
         oos_by_id = {item["topic_id"]: item for item in pack["out_of_scope_items"]}
         assert "topic.out_of_scope.kubernetes_orchestration" in oos_by_id
 
-        # Legacy out-of-catalog backend terms remain populated transparently for backward compatibility.
+        # Out-of-scope terms exclude in-scope Docker while keeping true out-of-scope Kubernetes!
         unmatched_labels = {item["term_label"] for item in data["unmatched_terms"]}
-        assert "Docker / Container" in unmatched_labels
+        assert "Docker / Container" not in unmatched_labels
         assert "Kubernetes / Orchestration" in unmatched_labels
         for term in data["unmatched_terms"]:
             assert SAMPLE_JD[term["start_offset"] : term["end_offset"]] == term["quote"]
 
-        # HTML page renders safely (escapes raw text, shows highlighted marks and summary).
+        # HTML page renders safely (escapes raw text, shows highlighted marks, nice-to-have badge, and summary).
         page = client.get(f"/jd/{data['analysis_id']}")
         assert page.status_code == 200
         assert "Backend Intern" in page.text
         assert "<mark" in page.text
         assert "Docker / Container" in page.text
+        assert "Điểm cộng" in page.text
 
         # Owner isolation: another browser cookie receives 403 on both GET and retry-ai-prep.
         forbidden = other.get(f"/api/jd-analyses/{data['analysis_id']}")
@@ -296,3 +299,79 @@ def test_retry_ai_prep_endpoint_handles_timeout_and_recovers_without_losing_jd()
         # Unknown analysis_id returns 404.
         missing = client.post("/api/jd-analyses/jd.doesnotexist/retry-ai-prep")
         assert missing.status_code == 404
+
+
+def test_jd_detail_api_and_html_support_english_locale_and_disjoint_overview_buckets(
+    tmp_path: Path,
+) -> None:
+    import re as _re
+
+    app = _app(tmp_path, "jd-en-buckets.sqlite3")
+    jd_input = (
+        "Vị trí: Backend Developer Intern (Python & PostgreSQL)\n"
+        "Yêu cầu bắt buộc:\n"
+        "- Nắm vững ngôn ngữ lập trình Python, FastAPI, RESTful APIs.\n"
+        "- Hiểu sâu PostgreSQL, B-Tree index và đọc hiểu EXPLAIN ANALYZE.\n"
+        "3. Điểm cộng & Công cụ hạ tầng (Nice to have):\n"
+        "- Biết Docker, Redis và Kubernetes.\n"
+    )
+    with TestClient(app) as client:
+        ensure_authenticated_client(client)
+        created = client.post(
+            "/api/jd-analyses",
+            json={"raw_text": jd_input, "title": "Python Backend Intern"},
+        )
+        assert created.status_code == 201, created.text
+        aid = created.json()["analysis_id"]
+
+        # 1. API with X-Display-Locale: en returns English labels, subtopics, questions & regenerated fixture prose!
+        en_api = client.get(
+            f"/api/jd-analyses/{aid}",
+            headers={"X-Display-Locale": "en"},
+        )
+        assert en_api.status_code == 200, en_api.text
+        en_json = en_api.json()
+        en_pack = en_json["preparation_pack"]
+        assert "role focusing on" in en_pack["role_summary"]
+        en_items = {it["topic_id"]: it for it in en_pack["needs_training_items"]}
+        assert "topic.backend.polyglot_runtime" not in en_items
+        assert "topic.algorithms.graphs_trees_heaps" not in en_items
+        assert en_items["topic.db.sql_schema_indexing"]["topic_label"] == (
+            "Relational Databases (PostgreSQL/MySQL), Schema & Indexing"
+        )
+        assert en_items["topic.caching.redis_rate_limiting"]["requirement_tier"] == "nice_to_have"
+        assert en_items["topic.caching.redis_rate_limiting"]["requirement_label"] == "Nice-to-have"
+        assert en_items["topic.devops.docker_ci_deployment"]["requirement_tier"] == "nice_to_have"
+        assert all(
+            q["language"] == "en" and bool(q["title"])
+            for q in en_items["topic.db.sql_schema_indexing"]["recommended_questions"]
+        )
+
+        # 2. VI HTML page verifies 4 mutually exclusive overview buckets sum to 100% of extracted groups!
+        vi_page = client.get(f"/jd/{aid}?lang=vi")
+        assert vi_page.status_code == 200
+        assert "nhóm kỹ năng cần kiểm tra &amp; ôn theo JD" in vi_page.text
+        assert "v2-jd-coverage-seg--partial" not in vi_page.text
+        assert "v2-jd-coverage-seg--untested" in vi_page.text
+        assert "nhóm kỹ năng nhận diện" in vi_page.text
+
+        bucket_nums = [
+            int(m)
+            for m in _re.findall(
+                r'data-jd-bucket="(?:met|confirmed_gap|untested|out)"[\s\S]*?<strong class="v2-jd-stat-num">(\d+)</strong>',
+                vi_page.text,
+            )
+        ]
+        extracted_match = _re.search(r"(\d+)\s+nhóm yêu cầu được trích xuất", vi_page.text)
+        assert len(bucket_nums) == 4
+        assert extracted_match is not None
+        assert sum(bucket_nums) == int(extracted_match.group(1))
+
+        # 3. EN HTML page renders localized English UI chrome & skill group details cleanly.
+        en_page = client.get(f"/jd/{aid}?lang=en")
+        assert en_page.status_code == 200
+        assert "skill groups to check &amp; practice" in en_page.text
+        assert "Nice-to-have" in en_page.text
+        assert "skill groups matched" in en_page.text
+        assert "Relational Databases (PostgreSQL/MySQL), Schema &amp; Indexing" in en_page.text
+        assert "Leftmost-prefix" in en_page.text

@@ -48,12 +48,14 @@
           {% if is_practice %}
             <span data-i18n-phrase="{{ 'Luyện nhanh 1 câu' }}">{{ 'Luyện nhanh 1 câu' | tr }}</span>
           {% else %}
-            {{ track_label ~ " · " ~ level_label }}
+            {{ track_label ~ (" · " ~ level_label if level_label else "") }}
           {% endif %}
         </h1>
         <p class="v2-focus-subtitle">
-          <span>{{ mode_label }}</span>
-          <span aria-hidden="true"> · </span>
+          {% if mode_label %}
+            <span>{{ mode_label }}</span>
+            <span aria-hidden="true"> · </span>
+          {% endif %}
           <span id="question-progress-label">{{ 'Question ' if active_lang == 'en' else 'Câu ' }}{{ current_num }} / {{ total_q }}</span>
         </p>
       </div>
@@ -76,26 +78,28 @@
             {% elif step_cat == 'ai_code_review' %}
               {% set short_cat = 'AI Critique' if active_lang == 'en' else 'Phản biện AI' %}
             {% else %}
-              {% set short_cat = ('Q' ~ (step_idx + 1)) if active_lang == 'en' else ('Câu ' ~ (step_idx + 1)) %}
+              {% set short_cat = '' %}
             {% endif %}
+            {% set step_fallback_label = ('Q' ~ (step_idx + 1)) if active_lang == 'en' else ('Câu ' ~ (step_idx + 1)) %}
             {% set step_status_text = ('Submitted · under review' if active_lang == 'en' else 'Đã nộp · đang đối chiếu') if step_done else (('Answering' if active_lang == 'en' else 'Đang trả lời') if step_current else ('Upcoming' if active_lang == 'en' else 'Chưa mở')) %}
+            {% set step_aria_text = ((step_idx + 1) ~ ' · ' ~ short_cat if short_cat else step_fallback_label) ~ ' — ' ~ step_status_text %}
             <li class="v2-stepper__seg{% if step_done %} is-done{% elif step_current %} is-current{% endif %}{% if step_active %} is-active-step{% endif %}"
                 {% if step_active %}aria-current="step"{% endif %}
-                aria-label="{{ step_idx + 1 }}. {{ short_cat }} — {{ step_status_text }}"
-                title="{{ step_idx + 1 }}. {{ short_cat }} — {{ step_status_text }}">
+                aria-label="{{ step_aria_text }}"
+                title="{{ step_aria_text }}">
               {% if step_done %}
                 <span class="v2-stepper__mark" aria-hidden="true">✓</span>
               {% elif step_current %}
                 <span class="v2-stepper__dot" aria-hidden="true"></span>
               {% endif %}
               <span class="v2-stepper__num">{{ step_idx + 1 }}</span>
-              {% if step_cat in ('programming_knowledge', 'technical_case', 'algorithm_explanation', 'ai_code_review') %}
-                <span class="v2-stepper__cat">. {{ short_cat }}</span>
+              {% if short_cat %}
+                <span class="v2-stepper__cat">· {{ short_cat }}</span>
               {% endif %}
               {% if step_done and step_active %}
                 <span class="v2-stepper__sub" data-i18n-phrase="{{ 'Đã nộp · đang đối chiếu' }}">· {{ 'Đã nộp · đang đối chiếu' | tr }}</span>
               {% else %}
-                <span class="sr-only">{{ step_status_text }}</span>
+                <span class="sr-only"> — {{ step_status_text }}</span>
               {% endif %}
             </li>
           {% endfor %}
@@ -105,10 +109,6 @@
     {% endif %}
 
     <div class="v2-focus-topbar__right workspace-secondary-actions">
-      {% if demo_mode_label %}
-        <span class="v2-demo-chip v2-demo-chip--compact" data-i18n-phrase="{{ demo_mode_label }}">{{ demo_mode_label | tr }}</span>
-      {% endif %}
-
       <span class="v2-save-chip" title="{{ ('Đã lưu câu trả lời' if session.current_answer else ('Đã khôi phục bản nháp' if session.current_draft else 'Bản nháp được lưu để tiếp tục sau')) | tr }}">
         {{ icon('jd', 13) }}
         <span class="v2-save-status" id="draft-label" data-draft-label role="status" aria-live="polite" data-i18n-phrase="{{ ('Đã lưu câu trả lời' if session.current_answer else ('Đã khôi phục bản nháp' if session.current_draft else 'Bản nháp được lưu để tiếp tục sau')) }}">
@@ -180,15 +180,17 @@
               {% else %}{{ cat }}{% endif %}
             </span>
             <span class="v2-subtle-pill">{{ mode_label }}</span>
-            <span class="v2-source-inline">
-              {% if session.current_question.source.url %}
-                <span data-i18n-phrase="{{ 'Nguồn tham chiếu:' }}">{{ 'Nguồn tham chiếu:' | tr }}</span>
-                <a href="{{ session.current_question.source.url }}" rel="noopener noreferrer" target="_blank">{{ session.current_question.source.source_id }}</a>
+            {% set src = session.current_question.source %}
+            {% set src_title = src.title if (src and src.title and not src.title.startswith('source.')) else ('Kho câu hỏi đã duyệt' | tr) %}
+            <span class="v2-source-inline" data-source-id="{{ src.source_id if src else '' }}">
+              <span data-i18n-phrase="{{ 'Nguồn tham chiếu:' }}">{{ 'Nguồn tham chiếu:' | tr }}</span>
+              {% if src and src.url %}
+                <a href="{{ src.url }}" rel="noopener noreferrer" target="_blank">{{ src_title }}</a>
               {% else %}
-                <span data-i18n-phrase="{{ 'Nguồn tham chiếu:' }}">{{ 'Nguồn tham chiếu:' | tr }}</span> {{ session.current_question.source.source_id }}
+                <span>{{ src_title }}</span>
               {% endif %}
-              {% if session.current_question.source.license_spdx %}
-                <span> · {{ session.current_question.source.license_spdx }}</span>
+              {% if src and src.license_spdx %}
+                <span> · {{ src.license_spdx }}</span>
               {% endif %}
             </span>
           </div>

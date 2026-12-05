@@ -916,12 +916,32 @@ def test_api_401_login_url_uses_ui_page_instead_of_api_endpoint_and_safe_next_bl
     tmp_path: Path,
 ) -> None:
     """Prevent 401 -> /auth/login?next=/api/.../draft -> 405 Method Not Allowed after sign-in."""
-    from source.view.auth_pages import _safe_next
+    from source.view.auth_pages import _safe_next, normalize_ui_next_path
 
-    assert _safe_next("/api/sessions/session.123/draft") == "/dashboard"
+    assert _safe_next("/api/sessions/session.123/draft") == "/sessions/session.123"
     assert _safe_next("/api") == "/dashboard"
-    assert _safe_next("/notifications/unread-count") == "/dashboard"
+    assert _safe_next("/notifications/unread-count") == "/notifications"
+    assert _safe_next("/auth/logout") == "/dashboard"
+    assert _safe_next("/auth/login") == "/dashboard"
+    assert _safe_next("/auth/register") == "/dashboard"
+    assert _safe_next("/auth/account") == "/auth/account"
+    assert _safe_next("/auth/account/profile") == "/auth/account"
+    assert _safe_next("/auth/account/password") == "/auth/account"
     assert _safe_next("/sessions/session.123") == "/sessions/session.123"
+    assert (
+        normalize_ui_next_path("/sessions/s1/answers/a1/evaluate")
+        == "/sessions/s1/review?answer_id=a1"
+    )
+    assert (
+        normalize_ui_next_path("/sessions/s1/answers/a1/replay/start")
+        == "/sessions/s1/review?answer_id=a1"
+    )
+    assert normalize_ui_next_path("/sessions/s1/answers") == "/sessions/s1"
+    assert normalize_ui_next_path("/sessions/s1/end") == "/sessions/s1"
+    assert normalize_ui_next_path("/replays/q1/start") == "/replays"
+    assert normalize_ui_next_path("/replays/runs/r1/choose") == "/replays/runs/r1"
+    assert normalize_ui_next_path("/jd/analyze") == "/jd"
+    assert normalize_ui_next_path("/setup/start") == "/setup"
 
     app = _make_sqlite_app(tmp_path, "auth-401-next.sqlite3")
     with TestClient(app) as guest:
@@ -1039,3 +1059,201 @@ def test_public_guest_flow_dark_mode_no_purple_and_word_boundary_fixture_quotes(
 
     history_partial = (repo_root / "source/view/templates/partials/session_history.html").read_text(encoding="utf-8")
     assert '<link rel="stylesheet"' not in history_partial
+
+
+def test_post_forms_expired_cookie_redirect_to_safe_get_pages_and_preserve_next_on_auth_error(
+    tmp_path: Path,
+) -> None:
+    """Expired cookies on POST forms never produce 405 targets, and auth errors keep ?next=."""
+    app = _make_sqlite_app(tmp_path, "post-405-guard.sqlite3")
+
+    with TestClient(app) as client:
+        # 1. Expired cookie on POST /auth/account/profile -> 303 to /auth/login?next=%2Fauth%2Faccount
+        expired_headers = {"Cookie": f"{OWNER_COOKIE_NAME}=account_expired.bad_sig"}
+        prof_post = client.post(
+            "/auth/account/profile",
+            headers={**expired_headers, "Origin": "http://testserver"},
+            data={"display_name": "Minh Anh", "career_stage": "intern"},
+            follow_redirects=False,
+        )
+        assert prof_post.status_code == 303
+        assert prof_post.headers["location"] == "/auth/login?next=%2Fauth%2Faccount"
+
+        # Same with Referer: /auth/account MUST be allowed in Referer resolution!
+        prof_post_ref = client.post(
+            "/auth/account/profile",
+            headers={
+                **expired_headers,
+                "Origin": "http://testserver",
+                "Referer": "http://testserver/auth/account",
+            },
+            data={"display_name": "Minh Anh", "career_stage": "intern"},
+            follow_redirects=False,
+        )
+        assert prof_post_ref.status_code == 303
+        assert prof_post_ref.headers["location"] == "/auth/login?next=%2Fauth%2Faccount"
+
+        # 2. Other POST-only routes redirect to safe GET UI routes instead of POST-only endpoints
+        post_cases = [
+            ("/auth/account/password", "/auth/login?next=%2Fauth%2Faccount"),
+            ("/auth/logout", "/auth/login?next=%2Fdashboard"),
+            ("/notifications/read-all", "/auth/login?next=%2Fnotifications"),
+            ("/sessions/session.xyz/answers", "/auth/login?next=%2Fsessions%2Fsession.xyz"),
+            (
+                "/sessions/session.xyz/answers/ans.1/evaluate",
+                "/auth/login?next=%2Fsessions%2Fsession.xyz%2Freview%3Fanswer_id%3Dans.1",
+            ),
+            (
+                "/sessions/session.xyz/answers/ans.1/replay/start",
+                "/auth/login?next=%2Fsessions%2Fsession.xyz%2Freview%3Fanswer_id%3Dans.1",
+            ),
+            ("/replays/case.c03.inventory_race.v1/start", "/auth/login?next=%2Freplays"),
+            ("/replays/runs/run.123/choose", "/auth/login?next=%2Freplays%2Fruns%2Frun.123"),
+        ]
+        for post_path, expected_login_loc in post_cases:
+            res = client.post(post_path, headers=expired_headers, follow_redirects=False)
+            assert res.status_code == 303, f"Unexpected status for {post_path}"
+            assert res.headers["location"] == expected_login_loc, f"Mismatch for {post_path}"
+
+        # 3. Register an account, then test mistyping password on /auth/login?next=/setup?jd_analysis_id=jd.1
+        reg = client.post(
+            "/auth/register",
+            headers={"Origin": "http://testserver"},
+            data={
+                "display_name": "Auth Next User",
+                "email": "next.preserve@example.test",
+                "password": "Local-Fixture-Only-9753!",
+                "password_confirm": "Local-Fixture-Only-9753!",
+                "next": "/dashboard",
+            },
+            follow_redirects=False,
+        )
+        assert reg.status_code == 303
+
+    with TestClient(app) as fresh:
+        target_next = "/setup?track=java_backend"
+        bad_login = fresh.post(
+            "/auth/login",
+            headers={"Origin": "http://testserver"},
+            data={
+                "email": "next.preserve@example.test",
+                "password": "Wrong-Password-123!",
+                "next": target_next,
+            },
+            follow_redirects=False,
+        )
+        assert bad_login.status_code == 401
+        assert f'name="next" value="{target_next}"' in bad_login.text
+        assert "novalidate" in bad_login.text
+
+        # Second attempt with right password uses the preserved next_url!
+        good_login = fresh.post(
+            "/auth/login",
+            headers={"Origin": "http://testserver"},
+            data={
+                "email": "next.preserve@example.test",
+                "password": "Local-Fixture-Only-9753!",
+                "next": target_next,
+            },
+            follow_redirects=False,
+        )
+        assert good_login.status_code == 303
+        assert good_login.headers["location"] == target_next
+
+        # Register error also preserves next_url (and blocks /auth/logout -> /dashboard)
+        bad_reg = fresh.post(
+            "/auth/register",
+            headers={"Origin": "http://testserver"},
+            data={
+                "display_name": "Dup",
+                "email": "next.preserve@example.test",
+                "password": "A-12345678!",
+                "password_confirm": "B-87654321!",
+                "next": "/learning-path",
+            },
+            follow_redirects=False,
+        )
+        assert bad_reg.status_code == 400
+        assert 'name="next" value="/learning-path"' in bad_reg.text
+
+
+def test_setup_context_aware_from_candidate_profile_and_jd_analysis_plus_shell_demo_scope(
+    tmp_path: Path,
+) -> None:
+    """Verify /setup profile Intern 6-q default, JD context card, and shell demo chip / nav labels."""
+    import re
+
+    app = _make_sqlite_app(tmp_path, "setup-context-jd.sqlite3")
+
+    with TestClient(app) as client, TestClient(app) as stranger:
+        ensure_authenticated_client(client)
+        ensure_authenticated_client(stranger)
+
+        # 1. Update candidate profile to Intern + Java Backend target position
+        save_prof = client.post(
+            "/auth/account/profile",
+            headers={"Origin": "http://testserver"},
+            data={
+                "display_name": "Intern Student",
+                "career_stage": "intern",
+                "target_position": "Java Backend Intern",
+            },
+            follow_redirects=False,
+        )
+        assert save_prof.status_code == 303
+
+        setup_intern = client.get("/setup")
+        assert setup_intern.status_code == 200
+        assert re.search(r'<option\b[^>]*value="java_backend"[^>]*selected', setup_intern.text)
+        assert re.search(r'<option\b[^>]*value="intern"[^>]*selected', setup_intern.text)
+        assert "6 câu · đủ 4 dạng bài" in setup_intern.text
+        assert "6 câu (đủ 4 dạng)" in setup_intern.text
+
+        # 2. Create a JD analysis for Python Fresher and open /setup?jd_analysis_id=...
+        jd_res = client.post(
+            "/api/jd-analyses",
+            json={
+                "title": "Python Backend Fresher",
+                "company": "Acme FinTech",
+                "raw_text": (
+                    "Tuyển Python Backend Fresher làm việc với FastAPI, PostgreSQL transaction, "
+                    "SELECT FOR UPDATE, tối ưu truy vấn SQL và kiểm thử pytest."
+                ),
+            },
+        )
+        assert jd_res.status_code == 201
+        jd_id = jd_res.json()["analysis_id"]
+
+        setup_jd_vi = client.get(f"/setup?jd_analysis_id={jd_id}")
+        assert setup_jd_vi.status_code == 200
+        assert "data-jd-setup-card" in setup_jd_vi.text
+        assert "Python Backend Fresher" in setup_jd_vi.text
+        assert "Acme FinTech" in setup_jd_vi.text
+        assert "Phiên 7 câu ưu tiên theo JD" in setup_jd_vi.text
+        assert f'href="/jd/{jd_id}"' in setup_jd_vi.text
+        assert 'href="/setup"' in setup_jd_vi.text
+        assert re.search(r'<option\b[^>]*value="python_backend"[^>]*selected', setup_jd_vi.text)
+
+        setup_jd_en = client.get(f"/setup?jd_analysis_id={jd_id}&lang=en")
+        assert setup_jd_en.status_code == 200
+        assert "7-question JD-focused session" in setup_jd_en.text
+        assert "View JD analysis" in setup_jd_en.text
+        assert "Detach JD" in setup_jd_en.text
+        # Mobile & desktop replay nav labels unified on "Decision Replay" in English
+        assert "Decision Replay" in setup_jd_en.text
+        # Sidebar account title does not carry data-i18n="header.account" overwrite
+        assert 'data-session-owner-title data-i18n="header.account"' not in setup_jd_en.text
+        # AI pages keep .v2-top-demo-row with honest DB-vs-fixture tooltip
+        assert 'class="v2-top-demo-row"' in setup_jd_en.text
+        assert "saved to the real database" in setup_jd_en.text
+
+        # Non-AI management pages hide .v2-top-demo-row
+        for non_ai_path in ("/auth/account", "/question-bank", "/history", "/notifications"):
+            page_html = client.get(non_ai_path).text
+            assert 'class="v2-top-demo-row"' not in page_html, f"Demo row leaked on {non_ai_path}"
+
+        # Foreign user cannot load another user's JD metadata on /setup
+        stranger_setup = stranger.get(f"/setup?jd_analysis_id={jd_id}")
+        assert stranger_setup.status_code == 200
+        assert "Acme FinTech" not in stranger_setup.text
+        assert "data-jd-setup-card" not in stranger_setup.text

@@ -1,19 +1,27 @@
 {% extends "base.html" %}
+{% set category_labels = {
+  'programming_knowledge': t('qb.cat.programming_knowledge'),
+  'technical_case': t('qb.cat.technical_case'),
+  'algorithm_explanation': t('qb.cat.algorithm_explanation'),
+  'ai_code_review': t('qb.cat.ai_code_review')
+} %}
 
-{% block title %}{{ t('page.session_title', id=session.session_id) }}{% endblock %}
+{% block title %}{{ 'Không gian trả lời — interviewUS' | tr }}{% endblock %}
 
 {% block content %}
-<section class="card">
+<section class="card" data-session-id="{{ session.session_id }}">
   <div class="stack">
     <div class="session-item">
       <div>
-        <strong>{{ t('legacy.session', id=session.session_id) }}</strong>
+        <strong>{{ 'Phiên luyện tập' | tr }}</strong>
         {% if session.state.value == "in_progress" %}
           <span class="badge badge--unresolved">
             {{ t('legacy.progress', index=session.progress.current_index + 1, total=session.progress.total_questions) }}
           </span>
+        {% elif session.state.value == "ended_early" %}
+          <span class="badge badge--neutral">{{ 'Kết thúc sớm' | tr }}</span>
         {% else %}
-          <span class="badge badge--met">{{ session.state.value }}</span>
+          <span class="badge badge--met">{{ 'Hoàn tất' | tr }}</span>
         {% endif %}
       </div>
       <div class="action-row">
@@ -22,12 +30,14 @@
     </div>
 
     {% if session.current_question %}
-      <article class="stack reading-measure" aria-labelledby="question-heading">
+      {% set src = session.current_question.source %}
+      {% set src_title = src.title if (src and src.title and not src.title.startswith('source.')) else ('Kho câu hỏi đã duyệt' | tr) %}
+      <article class="stack reading-measure" aria-labelledby="question-heading" data-question-id="{{ session.current_question.id }}">
         <header class="app-page-header app-page-header__copy">
         <div>
-          <span class="badge">{{ session.current_question.category }}</span>
-          {% if session.current_question.source.license_spdx %}
-            <span class="badge">{{ 'Nguồn mở:' | tr }} {{ session.current_question.source.license_spdx }}</span>
+          <span class="badge" data-category="{{ session.current_question.category }}">{{ category_labels.get(session.current_question.category, 'Câu hỏi kỹ thuật' | tr) }}</span>
+          {% if src and src.license_spdx %}
+            <span class="badge">{{ 'Nguồn mở:' | tr }} {{ src.license_spdx }}</span>
           {% endif %}
         </div>
 
@@ -50,11 +60,11 @@
           </div>
         {% endif %}
 
-        {% if session.current_question.source.url %}
-          <p class="form-hint">
+        {% if src and src.url %}
+          <p class="form-hint" data-source-id="{{ src.source_id }}">
             {{ 'Nguồn tham chiếu đã xác minh:' | tr }}
-            <a href="{{ session.current_question.source.url }}" rel="noopener noreferrer" target="_blank">
-              {{ session.current_question.source.source_id }}
+            <a href="{{ src.url }}" rel="noopener noreferrer" target="_blank">
+              {{ src_title }}
             </a>
           </p>
         {% endif %}

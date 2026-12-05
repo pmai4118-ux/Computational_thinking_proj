@@ -47,19 +47,21 @@
         <div class="alert alert--error v2-auth-alert" id="auth-error" role="alert" aria-live="assertive" tabindex="-1"><span data-i18n-error-phrase="{{ error_message }}">{{ ui_error(error_message) }}</span></div>
       {% endif %}
 
-      <form class="auth-form v2-auth-form" method="post" action="{% if mode == 'register' %}/auth/register{% else %}/auth/login{% endif %}" data-auth-mode="{{ mode }}"{% if error_message %} aria-describedby="auth-error"{% endif %}>
+      <form class="auth-form v2-auth-form" method="post" action="{% if mode == 'register' %}/auth/register{% else %}/auth/login{% endif %}" data-auth-mode="{{ mode }}" novalidate{% if error_message %} aria-describedby="auth-error"{% endif %}>
         <input type="hidden" name="next" value="{{ next_url }}">
 
         {% if mode == 'register' %}
           <div class="v2-auth-field">
             <label class="v2-auth-label" for="auth-name" data-i18n-phrase="Họ và tên hiển thị">{{ 'Họ và tên hiển thị' | tr }}</label>
             <input id="auth-name" name="display_name" class="form-input v2-auth-input" type="text" autocomplete="name" maxlength="100" value="{{ display_name }}" placeholder="{{ 'Tên của bạn' | tr }}" data-i18n-placeholder-phrase="Tên của bạn" required>
+            <p class="form-error v2-auth-field-error" id="auth-name-error" role="alert" hidden></p>
           </div>
         {% endif %}
 
         <div class="v2-auth-field">
           <label class="v2-auth-label" for="auth-email">Email</label>
           <input id="auth-email" name="email" class="form-input v2-auth-input" type="email" value="{{ email }}" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="minhanh@example.test" required>
+          <p class="form-error v2-auth-field-error" id="auth-email-error" role="alert" hidden></p>
         </div>
 
         <div class="v2-auth-field">
@@ -76,6 +78,7 @@
               <span class="v2-eye-icon" data-eye-icon="hide" hidden>{{ icon('eye-off', 18) }}</span>
             </button>
           </div>
+          <p class="form-error v2-auth-field-error" id="auth-password-error" role="alert" hidden></p>
           {% if mode == 'register' %}
             <p class="v2-auth-hint" id="auth-password-help" data-i18n-phrase="Tối thiểu 8 ký tự · Hỗ trợ trình quản lý mật khẩu trình duyệt.">{{ 'Tối thiểu 8 ký tự · Hỗ trợ trình quản lý mật khẩu trình duyệt.' | tr }}</p>
           {% else %}

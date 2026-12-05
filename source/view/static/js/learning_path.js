@@ -32,6 +32,7 @@
   let completed = new Set();
   let itemChecks = new Set();
   let activePhase = null;
+  let rawLastPlan = null;
   let lastPlan = null;
   let selectedLesson = null;
   let snapshot = null;
@@ -227,7 +228,10 @@
 
   function setupPracticeHref(extraParams = {}) {
     const params = new URLSearchParams();
+    const selectedTrack = $("learning-track")?.value || "backend";
+    const defaultLevel = selectedTrack === "advanced" ? "fresher" : "intern";
     params.set("track", `${roadmapLanguage}_backend`);
+    params.set("level", defaultLevel);
     if (jdAnalysisId) params.set("jd_analysis_id", jdAnalysisId);
     for (const [k, v] of Object.entries(extraParams)) {
       if (v != null && v !== "") params.set(k, String(v));
@@ -294,6 +298,14 @@
       $("budget-chip").textContent = isEn
         ? `${hours} hrs/wk · ${weeks} weeks (estimated)`
         : `${hours} giờ/tuần · ${weeks} tuần (ước tính)`;
+    }
+    if ($("milestone-practice-link")) $("milestone-practice-link").href = setupPracticeHref();
+    const hasProfileEntries = Boolean(lastProfile && Array.isArray(lastProfile.entries) && lastProfile.entries.length);
+    if ($("baseline-start-btn")) {
+      $("baseline-start-btn").href = hasProfileEntries ? setupPracticeHref() : setupPracticeHref({ mode: "diagnostic" });
+    }
+    if ($("dialog-baseline-start-btn")) {
+      $("dialog-baseline-start-btn").href = setupPracticeHref({ mode: "diagnostic" });
     }
 
     if (catalog && lessons && $("settings-preview")) {
@@ -365,8 +377,8 @@
       pill.textContent = noDataText;
       if (dialogPill) dialogPill.textContent = isEn ? "No session data yet" : "Chưa có dữ liệu phiên";
       copy.textContent = isEn
-        ? "Short diagnostic interview to spot priority skill gaps — your path reorders from the evidence."
-        : "4 câu phỏng vấn ngắn để biết kỹ năng nào cần củng cố — lộ trình sẽ sắp lại theo kết quả.";
+        ? "6–7 interview questions to spot priority skill gaps — your path reorders from the evidence."
+        : "6–7 câu phỏng vấn ngắn để biết kỹ năng nào cần củng cố — lộ trình sẽ sắp lại theo kết quả.";
       ctaLabel.textContent = isEn ? "Take diagnostic check" : "Làm kiểm tra đầu vào";
       card?.classList.remove("has-profile-data");
       if (profileHint) {
@@ -429,17 +441,44 @@
     }
   }
 
+  function canonicalUrlKey(rawUrl) {
+    try {
+      return new URL(String(rawUrl || "").trim()).href;
+    } catch (_) {
+      return String(rawUrl || "").trim();
+    }
+  }
+
+  function dedupLessonUnitsReadings(lesson) {
+    if (!lesson || !Array.isArray(lesson.units)) return [];
+    const seenUrls = new Set();
+    return lesson.units.map((unit, unitIndex) => {
+      const uniqueReadingIds = [];
+      for (const rid of unit.reading_ids || []) {
+        const r = resources?.get(rid);
+        if (!r) continue;
+        const urlKey = canonicalUrlKey(r.url);
+        if (urlKey && seenUrls.has(urlKey)) continue;
+        if (urlKey) seenUrls.add(urlKey);
+        uniqueReadingIds.push(rid);
+      }
+      return { unit, unitIndex, readingIds: uniqueReadingIds };
+    });
+  }
+
   function lessonCheckIds(lesson) {
-    const readings = lesson.units.flatMap((unit, unitIndex) =>
-      unit.reading_ids.map((rid) => `${lesson.id}:u:${unit.id || unitIndex}:${resources.get(rid)?.id || rid}`)
+    const readings = dedupLessonUnitsReadings(lesson).flatMap(({ unit, unitIndex, readingIds }) =>
+      readingIds.map((rid) => `${lesson.id}:u:${unit.id || unitIndex}:${resources.get(rid)?.id || rid}`)
     );
     return [...readings, ...lesson.practices.map((_, index) => `${lesson.id}:p:${index}`)];
   }
 
   function unitIsChecked(lesson, unit, unitIndex) {
     if (completed.has(lesson.id)) return true;
-    if (!unit.reading_ids || !unit.reading_ids.length) return false;
-    return unit.reading_ids.every((rid) =>
+    const entry = dedupLessonUnitsReadings(lesson).find((x) => x.unitIndex === unitIndex);
+    const readingIds = entry ? entry.readingIds : (unit.reading_ids || []);
+    if (!readingIds.length) return false;
+    return readingIds.every((rid) =>
       itemChecks.has(`${lesson.id}:u:${unit.id || unitIndex}:${resources.get(rid)?.id || rid}`)
     );
   }
@@ -797,7 +836,7 @@
     mEyebrow.id = "milestone-eyebrow";
     const mTitle = node(
       "h3",
-      isEn ? "Backend Practice Session · 4 questions" : "Phiên phỏng vấn Backend · 4 câu",
+      isEn ? "Backend Practice Session · 6–7 questions" : "Phiên phỏng vấn Backend · 6–7 câu",
       "v2-milestone-card__title"
     );
     mTitle.id = "milestone-title";
@@ -843,8 +882,8 @@
         }
         if ($("milestone-title")) {
           $("milestone-title").textContent = isEn
-            ? `${languageName} Backend Interview · 4 questions`
-            : `Phiên phỏng vấn Backend · 4 câu`;
+            ? `${languageName} Backend Interview · 6–7 questions`
+            : `Phiên phỏng vấn Backend · 6–7 câu`;
         }
         if ($("milestone-desc")) {
           $("milestone-desc").textContent = isEn
@@ -988,7 +1027,11 @@
     const host = $("course-list");
     if (host) {
       host.replaceChildren();
+      const seenCourseUrls = new Set();
       for (const course of catalog.courses) {
+        const cKey = canonicalUrlKey(course.url);
+        if (cKey && seenCourseUrls.has(cKey)) continue;
+        if (cKey) seenCourseUrls.add(cKey);
         const row = node("div", null, "v2-source-row");
         const link = sourceLink(course);
         link.className = "v2-source-row__link";
@@ -1150,10 +1193,11 @@
 
     const readingSection = node("section", null, "stack");
     readingSection.append(node("h3", isEn ? "Official readings" : "Tài liệu đọc chính thức", "v2-mini-heading"));
-    lesson.units.forEach((unit, unitIndex) => {
+    dedupLessonUnitsReadings(lesson).forEach(({ unit, unitIndex, readingIds }) => {
+      if (!readingIds.length) return;
       const card = node("div", null, "v2-reader-block stack");
       card.append(node("h4", `${unitIndex + 1}. ${unit.title}`));
-      for (const rid of unit.reading_ids) {
+      for (const rid of readingIds) {
         const r = resources.get(rid);
         if (!r) continue;
         const row = node("div", null, "v2-reader-resource");
@@ -1201,15 +1245,19 @@
       block.append(head, node("p", practice.instructions));
       if (practice.resource_ids && practice.resource_ids.length) {
         const links = node("div", null, "action-row");
+        const seenPracticeUrls = new Set();
         for (const rid of practice.resource_ids) {
           const r = resources.get(rid);
           if (!r) continue;
+          const pUrlKey = canonicalUrlKey(r.url);
+          if (pUrlKey && seenPracticeUrls.has(pUrlKey)) continue;
+          if (pUrlKey) seenPracticeUrls.add(pUrlKey);
           const a = sourceLink(r);
           a.className = "btn btn--secondary btn--sm";
           a.textContent = isEn ? `Source: ${r.title}` : `Nguồn: ${r.title}`;
           links.append(a);
         }
-        block.append(links);
+        if (links.childElementCount > 0) block.append(links);
       }
       if (practice.cost_note) block.append(node("p", practice.cost_note, "form-hint"));
       practiceSection.append(block);
@@ -1271,8 +1319,64 @@
     banner.hidden = false;
   }
 
-  function renderPlan(rawPlan) {
-    const plan = window.__I18N__?.localizeContent(rawPlan) || rawPlan;
+  function localizePlanReason(reasonText) {
+    const raw = String(reasonText || "").trim();
+    if (!raw || !isEn) return raw;
+    const fromCat = window.__I18N__?.content?.(raw, "en");
+    if (fromCat && fromCat !== raw) return fromCat;
+    const stageMatch = /^Thuộc chặng (.+) trong mục tiêu học bạn đã xác nhận\.$/i.exec(raw);
+    if (stageMatch) {
+      return `Part of Stage "${phaseLabel(stageMatch[1].trim())}" in your confirmed learning goal.`;
+    }
+    const prereqMatch = /^Nền tảng tiên quyết trước khi học bài ([A-Z0-9]+)\s*\((.+)\)\.$/i.exec(raw);
+    if (prereqMatch) {
+      const depId = prereqMatch[1];
+      const depTitle = lessons?.get(depId)?.title || window.__I18N__?.content?.(prereqMatch[2], "en") || prereqMatch[2];
+      return `Prerequisite foundation before ${depId} (${depTitle}).`;
+    }
+    const directGapMatch = /^Khớp trực tiếp điểm thiếu ở (.+)$/i.exec(raw);
+    if (directGapMatch) return `Directly addresses observed skill gap in ${directGapMatch[1]}`;
+    const transferGapMatch = /^Ôn kiến thức chuyển giao từ điểm thiếu ở (.+)$/i.exec(raw);
+    if (transferGapMatch) return `Transferable review for observed skill gap in ${transferGapMatch[1]}`;
+    const unclearMatch = /^Làm rõ thêm căn cứ thực hành cho (.+)$/i.exec(raw);
+    if (unclearMatch) return `Clarifies practical evidence for ${unclearMatch[1]}`;
+    return raw;
+  }
+
+  function localizeSourceSummary(summaryText) {
+    const raw = String(summaryText || "").trim();
+    if (!raw || !isEn) return raw;
+    if (raw === "Nguồn: Tài liệu công khai đã xác minh") return "Source: Verified public documentation";
+    return raw
+      .replace(/^Nguồn:\s*/i, "Source: ")
+      .replace(/Chỉ lưu liên kết và metadata gốc/gi, "Link and original metadata only")
+      .replace(/Chỉ lưu tên tài liệu và liên kết gốc/gi, "Title and original link only")
+      .replace(/Tài liệu đọc miễn phí/gi, "Free public reading");
+  }
+
+  function renderPlan(rawPlan, { preserveRaw = false } = {}) {
+    if (!preserveRaw) rawLastPlan = rawPlan;
+    const sourcePlan = rawLastPlan || rawPlan;
+    const baseLocalized = window.__I18N__?.localizeContent(sourcePlan) || sourcePlan;
+    const plan = {
+      ...baseLocalized,
+      ordered_lessons: Array.isArray(baseLocalized.ordered_lessons)
+        ? baseLocalized.ordered_lessons.map((item) => {
+            const catLesson = lessons?.get(item.lesson_id);
+            const localizedReasons = Array.isArray(item.reasons)
+              ? item.reasons.map(localizePlanReason)
+              : item.reasons;
+            return {
+              ...item,
+              title: catLesson ? catLesson.title : item.title,
+              phase: catLesson ? catLesson.phase : phaseLabel(item.phase),
+              reasons: localizedReasons,
+              why_this_lesson: localizePlanReason(item.why_this_lesson),
+              source_summary: localizeSourceSummary(item.source_summary),
+            };
+          })
+        : [],
+    };
     lastPlan = plan;
     renderFeasibilityBanner(plan);
     updatePlanCardState(true);
@@ -2077,7 +2181,7 @@
         openLesson(selectedLesson);
         reader.scrollTop = scroll;
       }
-      if (lastPlan) renderPlan(lastPlan);
+      if (rawLastPlan || lastPlan) renderPlan(rawLastPlan || lastPlan, { preserveRaw: true });
       else updatePlanCardState(false);
     }
   });

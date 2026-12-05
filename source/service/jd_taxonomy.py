@@ -17,7 +17,7 @@ from source.Model.job_posting import (
 )
 from source.service.jd_preprocessor import PreprocessedJD
 
-MAX_SPANS_PER_TOPIC = 3
+MAX_SPANS_PER_TOPIC = 8
 
 # Token boundaries that properly match C#, CI/CD, Python/FastAPI, RESTful APIs, etc.
 _LB = r"(?<![A-Za-z0-9_#+])"
@@ -36,6 +36,7 @@ class LessonCatalogEntry:
     language: Literal["python", "java"]
     title: str
     estimated_minutes: int
+    title_en: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,52 +57,57 @@ class JDTopicSpec:
     python_lesson_ids: tuple[str, ...] = ()
     java_lesson_ids: tuple[str, ...] = ()
     default_role_usage: str = ""
+    default_role_usage_en: str = ""
     default_subtopics_to_review: tuple[str, ...] = ()
+    default_subtopics_to_review_en: tuple[str, ...] = ()
     default_interview_angles: tuple[str, ...] = ()
+    default_interview_angles_en: tuple[str, ...] = ()
     default_mini_task: str | None = None
+    default_mini_task_en: str | None = None
     out_of_scope_note: str = ""
+    out_of_scope_note_en: str = ""
     legacy_unmatched_label: str | None = None
 
 
 LESSON_CATALOG_METADATA: dict[str, LessonCatalogEntry] = {
     # Python Backend v1 (PY01-PY12)
-    "PY01": LessonCatalogEntry("PY01", "python", "Môi trường Python, Virtualenv & Cấu trúc Dự án Backend", 180),
-    "PY02": LessonCatalogEntry("PY02", "python", "Kiểu Dữ liệu Nâng cao, Mutability & Cơ chế Scope (LEGB)", 240),
-    "PY03": LessonCatalogEntry("PY03", "python", "OOP, Dunder Methods, Type Hints & Pydantic Validation", 240),
-    "PY04": LessonCatalogEntry("PY04", "python", "Giao thức HTTP, RESTful API & Xây dựng Service với FastAPI", 240),
-    "PY05": LessonCatalogEntry("PY05", "python", "Cơ sở Dữ liệu Quan hệ, SQLAlchemy 2.0 ORM & Migrations", 270),
-    "PY06": LessonCatalogEntry("PY06", "python", "Tối ưu Truy vấn, Xử lý Vấn đề N+1 & Giao dịch Dữ liệu", 300),
-    "PY07": LessonCatalogEntry("PY07", "python", "Lập trình Bất đồng bộ với Asyncio, Tasks & Event Loop", 270),
-    "PY08": LessonCatalogEntry("PY08", "python", "Bản chất Python GIL, Concurrency & Quản lý Bộ nhớ", 240),
-    "PY09": LessonCatalogEntry("PY09", "python", "Hệ thống Caching với Redis & Rate Limiting Backend", 240),
-    "PY10": LessonCatalogEntry("PY10", "python", "Kiểm thử Tự động Chuyên sâu với Pytest, Mocking & Fixtures", 240),
-    "PY11": LessonCatalogEntry("PY11", "python", "Docker hóa Ứng dụng Backend & Triển khai Production", 240),
-    "PY12": LessonCatalogEntry("PY12", "python", "Bảo mật Backend, Logging Tập trung & Đánh giá Mã Nguồn", 270),
+    "PY01": LessonCatalogEntry("PY01", "python", "Môi trường Python, Virtualenv & Cấu trúc Dự án Backend", 180, "Python Environment, Virtualenv & Backend Project Structure"),
+    "PY02": LessonCatalogEntry("PY02", "python", "Kiểu Dữ liệu Nâng cao, Mutability & Cơ chế Scope (LEGB)", 240, "Core Data Types, Mutability & LEGB Scope Rules"),
+    "PY03": LessonCatalogEntry("PY03", "python", "OOP, Dunder Methods, Type Hints & Pydantic Validation", 240, "OOP, Dunder Methods, Type Hints & Pydantic Validation"),
+    "PY04": LessonCatalogEntry("PY04", "python", "Giao thức HTTP, RESTful API & Xây dựng Service với FastAPI", 240, "HTTP Protocol, RESTful APIs & FastAPI Service Design"),
+    "PY05": LessonCatalogEntry("PY05", "python", "Cơ sở Dữ liệu Quan hệ, SQLAlchemy 2.0 ORM & Migrations", 270, "Relational Databases, SQLAlchemy 2.0 ORM & Migrations"),
+    "PY06": LessonCatalogEntry("PY06", "python", "Tối ưu Truy vấn, Xử lý Vấn đề N+1 & Giao dịch Dữ liệu", 300, "Query Optimization, Fixing N+1 Queries & Database Transactions"),
+    "PY07": LessonCatalogEntry("PY07", "python", "Lập trình Bất đồng bộ với Asyncio, Tasks & Event Loop", 270, "Asynchronous Programming with Asyncio, Tasks & Event Loop"),
+    "PY08": LessonCatalogEntry("PY08", "python", "Bản chất Python GIL, Concurrency & Quản lý Bộ nhớ", 240, "Python GIL Internals, Concurrency & Memory Management"),
+    "PY09": LessonCatalogEntry("PY09", "python", "Hệ thống Caching với Redis & Rate Limiting Backend", 240, "Backend Caching with Redis & Rate Limiting"),
+    "PY10": LessonCatalogEntry("PY10", "python", "Kiểm thử Tự động Chuyên sâu với Pytest, Mocking & Fixtures", 240, "Automated Backend Testing with Pytest, Mocking & Fixtures"),
+    "PY11": LessonCatalogEntry("PY11", "python", "Docker hóa Ứng dụng Backend & Triển khai Production", 240, "Containerizing Backend Services with Docker & Production Deployment"),
+    "PY12": LessonCatalogEntry("PY12", "python", "Bảo mật Backend, Logging Tập trung & Đánh giá Mã Nguồn", 270, "Backend Security, Structured Logging & Code Review"),
     # Java Backend v1 (JB01-JB24; JB20 = Messaging, JB21 = Docker/CI)
-    "JB01": LessonCatalogEntry("JB01", "java", "Môi trường Java, IDE và Maven", 240),
-    "JB02": LessonCatalogEntry("JB02", "java", "Cú pháp, kiểu dữ liệu và xử lý giá trị", 240),
-    "JB03": LessonCatalogEntry("JB03", "java", "OOP, interface và dữ liệu bất biến", 240),
-    "JB04": LessonCatalogEntry("JB04", "java", "Exception, thời gian và ranh giới dữ liệu", 240),
-    "JB05": LessonCatalogEntry("JB05", "java", "Generics, Collections và equals/hashCode", 240),
-    "JB06": LessonCatalogEntry("JB06", "java", "Lambda, Stream và phân tích chi phí", 240),
-    "JB07": LessonCatalogEntry("JB07", "java", "Đặc tả, bất biến và kiểm thử nền tảng", 240),
-    "JB08": LessonCatalogEntry("JB08", "java", "Concurrency, virtual thread và JVM tools", 300),
-    "JB09": LessonCatalogEntry("JB09", "java", "HTTP và hợp đồng REST API", 240),
-    "JB10": LessonCatalogEntry("JB10", "java", "SQL, truy vấn và quan hệ dữ liệu", 240),
-    "JB11": LessonCatalogEntry("JB11", "java", "Thiết kế schema, index và tối ưu truy vấn", 240),
-    "JB12": LessonCatalogEntry("JB12", "java", "Spring Core, Boot và cấu hình", 240),
-    "JB13": LessonCatalogEntry("JB13", "java", "REST Controller, validation và xử lý lỗi", 240),
-    "JB14": LessonCatalogEntry("JB14", "java", "JDBC, JPA và truy vấn repository", 300),
-    "JB15": LessonCatalogEntry("JB15", "java", "Transaction, isolation và tranh chấp dữ liệu", 300),
-    "JB16": LessonCatalogEntry("JB16", "java", "Spring Security, session và JWT", 300),
-    "JB17": LessonCatalogEntry("JB17", "java", "Kiểm thử web, database và tích hợp", 300),
-    "JB18": LessonCatalogEntry("JB18", "java", "Gọi dịch vụ ngoài và phục hồi lỗi", 240),
-    "JB19": LessonCatalogEntry("JB19", "java", "Cache, Redis và tính nhất quán", 240),
-    "JB20": LessonCatalogEntry("JB20", "java", "Messaging, scheduler và batch", 360),
-    "JB21": LessonCatalogEntry("JB21", "java", "Docker, build và CI cho Java", 240),
-    "JB22": LessonCatalogEntry("JB22", "java", "Quan sát hệ thống và kiểm tra hiệu năng", 300),
-    "JB23": LessonCatalogEntry("JB23", "java", "Capstone Java Backend và ôn phỏng vấn", 600),
-    "JB24": LessonCatalogEntry("JB24", "java", "Tùy chọn: cloud, microservices và reactive", 360),
+    "JB01": LessonCatalogEntry("JB01", "java", "Môi trường Java, IDE và Maven", 240, "Java Environment, IDE & Maven Setup"),
+    "JB02": LessonCatalogEntry("JB02", "java", "Cú pháp, kiểu dữ liệu và xử lý giá trị", 240, "Syntax, Data Types & Value Semantics"),
+    "JB03": LessonCatalogEntry("JB03", "java", "OOP, interface và dữ liệu bất biến", 240, "OOP, Interfaces & Immutable Data"),
+    "JB04": LessonCatalogEntry("JB04", "java", "Exception, thời gian và ranh giới dữ liệu", 240, "Exceptions, Time APIs & Data Boundaries"),
+    "JB05": LessonCatalogEntry("JB05", "java", "Generics, Collections và equals/hashCode", 240, "Generics, Collections & equals/hashCode Contract"),
+    "JB06": LessonCatalogEntry("JB06", "java", "Lambda, Stream và phân tích chi phí", 240, "Lambdas, Streams & Cost Analysis"),
+    "JB07": LessonCatalogEntry("JB07", "java", "Đặc tả, bất biến và kiểm thử nền tảng", 240, "Specifications, Invariants & Foundational Testing"),
+    "JB08": LessonCatalogEntry("JB08", "java", "Concurrency, virtual thread và JVM tools", 300, "Concurrency, Virtual Threads & JVM Tooling"),
+    "JB09": LessonCatalogEntry("JB09", "java", "HTTP và hợp đồng REST API", 240, "HTTP Semantics & REST API Contracts"),
+    "JB10": LessonCatalogEntry("JB10", "java", "SQL, truy vấn và quan hệ dữ liệu", 240, "SQL Queries & Relational Modeling"),
+    "JB11": LessonCatalogEntry("JB11", "java", "Thiết kế schema, index và tối ưu truy vấn", 240, "Schema Design, Indexing & Query Optimization"),
+    "JB12": LessonCatalogEntry("JB12", "java", "Spring Core, Boot và cấu hình", 240, "Spring Core, Spring Boot & Configuration"),
+    "JB13": LessonCatalogEntry("JB13", "java", "REST Controller, validation và xử lý lỗi", 240, "REST Controllers, Validation & Error Handling"),
+    "JB14": LessonCatalogEntry("JB14", "java", "JDBC, JPA và truy vấn repository", 300, "JDBC, JPA & Repository Queries"),
+    "JB15": LessonCatalogEntry("JB15", "java", "Transaction, isolation và tranh chấp dữ liệu", 300, "Transactions, Isolation Levels & Data Contention"),
+    "JB16": LessonCatalogEntry("JB16", "java", "Spring Security, session và JWT", 300, "Spring Security, Sessions & JWT Auth"),
+    "JB17": LessonCatalogEntry("JB17", "java", "Kiểm thử web, database và tích hợp", 300, "Web, Database & Integration Testing"),
+    "JB18": LessonCatalogEntry("JB18", "java", "Gọi dịch vụ ngoài và phục hồi lỗi", 240, "External Service Calls & Resilience"),
+    "JB19": LessonCatalogEntry("JB19", "java", "Cache, Redis và tính nhất quán", 240, "Caching, Redis & Cache Consistency"),
+    "JB20": LessonCatalogEntry("JB20", "java", "Messaging, scheduler và batch", 360, "Messaging, Schedulers & Batch Processing"),
+    "JB21": LessonCatalogEntry("JB21", "java", "Docker, build và CI cho Java", 240, "Docker, Build Packaging & CI for Java"),
+    "JB22": LessonCatalogEntry("JB22", "java", "Quan sát hệ thống và kiểm tra hiệu năng", 300, "Observability & Performance Verification"),
+    "JB23": LessonCatalogEntry("JB23", "java", "Capstone Java Backend và ôn phỏng vấn", 600, "Java Backend Capstone & Interview Review"),
+    "JB24": LessonCatalogEntry("JB24", "java", "Tùy chọn: cloud, microservices và reactive", 360, "Optional: Cloud, Microservices & Reactive Systems"),
 }
 
 PYTHON_RUNTIME_SPECIFIC_QUESTION_IDS: frozenset[QuestionId] = frozenset(
@@ -173,17 +179,32 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
             "Viết logic nghiệp vụ Backend rõ ràng, kiểm soát trạng thái đối tượng, tham số mặc định "
             "và xác thực dữ liệu đầu vào bằng Type Hints/Pydantic."
         ),
+        default_role_usage_en=(
+            "Write clear backend business logic, isolate mutable object state and default parameters, "
+            "and validate input boundaries using Type Hints and Pydantic."
+        ),
         default_subtopics_to_review=(
             "Tham số mặc định khả biến (mutable default arguments) và cách dùng sentinel None",
             "Cơ chế bắt biến trễ (late binding) trong closure/lambda và quy tắc phạm vi LEGB",
             "Thuộc tính lớp dùng chung so với thuộc tính thực thể và hợp đồng __hash__/__eq__",
             "Xác thực kiểu dữ liệu biên bằng Type Hints và Pydantic model",
         ),
+        default_subtopics_to_review_en=(
+            "Mutable default arguments in Python functions and safe None sentinel initialization",
+            "Late binding in closures/lambdas and LEGB lexical scope lookup rules",
+            "Shared class attributes vs per-instance attributes and the __hash__/__eq__ contract",
+            "Boundary payload validation using Type Hints and Pydantic models",
+        ),
         default_interview_angles=(
             "Giải thích vì sao hai lần gọi hàm liên tiếp lại dùng chung cùng một danh sách hoặc từ điển mặc định.",
             "Phân biệt biến cấp class và biến cấp instance khi thiết kế service hoặc model trong Python.",
         ),
+        default_interview_angles_en=(
+            "Explain why two consecutive function calls unexpectedly share the same default list or dict.",
+            "Distinguish class-level attributes from instance-level state when designing Python services.",
+        ),
         default_mini_task="Viết một module xác thực dữ liệu đầu vào bằng Pydantic kèm bộ pytest kiểm tra tính độc lập trạng thái giữa nhiều lần gọi.",
+        default_mini_task_en="Build a Pydantic input-validation module with pytest cases verifying state isolation across repeated calls.",
     ),
     # 2. Python Async, Concurrency & GIL
     JDTopicSpec(
@@ -219,16 +240,29 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
         default_role_usage=(
             "Xử lý đồng thời nhiều kết nối I/O mạng và truy vấn dịch vụ ngoài mà không làm nghẽn vòng lặp sự kiện (event loop)."
         ),
+        default_role_usage_en=(
+            "Handle concurrent network I/O and upstream service calls without blocking the asyncio event loop."
+        ),
         default_subtopics_to_review=(
             "Tác động của lệnh đồng bộ (time.sleep, requests đồng bộ) làm nghẽn toàn bộ asyncio event loop",
             "Quản lý timeout và hủy tác vụ con an toàn khi dùng asyncio.gather hoặc TaskGroup",
             "Sự khác biệt giữa tác vụ I/O-bound và CPU-bound dưới cơ chế Python GIL",
         ),
+        default_subtopics_to_review_en=(
+            "How synchronous calls (time.sleep, blocking requests) stall the entire asyncio event loop",
+            "Safe timeout propagation and child task cancellation with asyncio.gather or TaskGroup",
+            "I/O-bound vs CPU-bound workloads under the CPython Global Interpreter Lock (GIL)",
+        ),
         default_interview_angles=(
             "Chuyện gì xảy ra với độ trễ p99 của toàn server FastAPI nếu gọi thư viện requests đồng bộ bên trong hàm async def?",
             "Khi một nhánh trong asyncio.gather ném ngoại lệ hoặc quá hạn timeout, các tác vụ còn lại rò rỉ tài nguyên thế nào?",
         ),
+        default_interview_angles_en=(
+            "What happens to server-wide p99 latency in FastAPI if a synchronous requests call runs inside an async def route?",
+            "When one branch in asyncio.gather raises an exception or times out, how can sibling tasks leak resources?",
+        ),
         default_mini_task="Chuyển một route gọi 3 API tuần tự sang httpx.AsyncClient có giới hạn timeout và hủy task sạch khi lỗi.",
+        default_mini_task_en="Refactor a sequential 3-call endpoint to httpx.AsyncClient with bounded timeouts and clean task cancellation.",
     ),
     # 3. Python Memory, Generators & Streaming
     JDTopicSpec(
@@ -264,13 +298,24 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
         default_role_usage=(
             "Đọc/xuất tệp báo cáo lớn hoặc luồng bản ghi DB theo từng lô nhỏ với bộ nhớ hằng số O(1), tránh tràn RAM (OOM)."
         ),
+        default_role_usage_en=(
+            "Stream large export files or batched database cursors in bounded O(1) memory without triggering OOM kills."
+        ),
         default_subtopics_to_review=(
             "Cơ chế tạm dừng trạng thái của generator (yield) so với nạp toàn bộ danh sách vào RAM",
             "Đếm tham chiếu (reference counting) kết hợp bộ thu gom chu trình tham chiếu vòng trong CPython",
             "Bảo đảm giải phóng kết nối/tệp bằng giao thức context manager (__enter__/__exit__) ngay cả khi có ngoại lệ",
         ),
+        default_subtopics_to_review_en=(
+            "Lazy state suspension with generators (yield) vs materializing full lists in RAM",
+            "Reference counting paired with cyclic garbage collection in CPython",
+            "Deterministic file and socket cleanup via context managers (__enter__/__exit__) on exceptions",
+        ),
         default_interview_angles=(
             "Làm sao xử lý tệp log hoặc CSV nặng 10GB trên container chỉ cấp 512MB RAM mà không bị OOMKilled?",
+        ),
+        default_interview_angles_en=(
+            "How would you process a 10 GB CSV or log stream inside a container capped at 512 MB RAM without OOMKilled?",
         ),
     ),
     # 4. Java Core, JVM, OOP & Collections
@@ -304,14 +349,26 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
         default_role_usage=(
             "Xây dựng tầng dịch vụ Java Backend vững chắc về kiểu dữ liệu, cấu trúc tập hợp (Collections) và an toàn luồng trên JVM."
         ),
+        default_role_usage_en=(
+            "Build reliable Java backend services with sound type modeling, JVM Collections usage, and thread-safe state handling."
+        ),
         default_subtopics_to_review=(
             "Hợp đồng bất biến giữa equals() và hashCode() khi dùng đối tượng làm khóa trong HashMap/HashSet",
             "Độ phức tạp thao tác của ArrayList, LinkedList, HashMap, TreeMap và ConcurrentHashMap",
             "Xử lý số tiền chính xác bằng BigDecimal thay vì double/float và kiểm soát ngoại lệ checked/unchecked",
         ),
+        default_subtopics_to_review_en=(
+            "The equals() and hashCode() invariant when using custom objects as HashMap or HashSet keys",
+            "Lookup and mutation complexity across ArrayList, LinkedList, HashMap, TreeMap, and ConcurrentHashMap",
+            "Exact monetary arithmetic with BigDecimal instead of float/double and checked vs unchecked exceptions",
+        ),
         default_interview_angles=(
             "Điều gì xảy ra nếu sửa đổi trường tham gia tính hashCode() của một object sau khi đã đưa vào HashMap?",
             "Vì sao tính toán tiền tệ trong hệ thống tài chính bắt buộc dùng BigDecimal thay cho kiểu dấu phẩy động?",
+        ),
+        default_interview_angles_en=(
+            "What happens if you mutate a field used in hashCode() after inserting an object as a HashMap key?",
+            "Why must financial calculations use BigDecimal rather than binary floating-point types?",
         ),
     ),
     # 5. Spring Boot, Spring MVC & JPA / Hibernate
@@ -345,13 +402,24 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
         default_role_usage=(
             "Phát triển REST service với Spring Boot, quản lý vòng đời Bean, truy cập CSDL qua JPA/Hibernate và giữ ranh giới @Transactional."
         ),
+        default_role_usage_en=(
+            "Develop Spring Boot REST services, manage Bean lifecycles, query relational stores via JPA/Hibernate, and enforce @Transactional boundaries."
+        ),
         default_subtopics_to_review=(
             "Vòng đời Persistence Context, lỗi LazyInitializationException và bài toán truy vấn N+1 trong JPA/Hibernate",
             "Ranh giới proxy của @Transactional (lỗi tự gọi nội bộ self-invocation và rollback trên RuntimeException)",
             "Cấu hình HikariCP connection pool và tránh giữ kết nối DB mở trong lúc gọi HTTP sang dịch vụ ngoài",
         ),
+        default_subtopics_to_review_en=(
+            "JPA Persistence Context lifecycle, LazyInitializationException, and eliminating N+1 queries in Hibernate",
+            "Spring @Transactional proxy boundaries (same-class self-invocation pitfalls and rollback rules)",
+            "Sizing HikariCP connection pools and avoiding open DB transactions across slow outbound HTTP calls",
+        ),
         default_interview_angles=(
             "Khi nào @Transactional trong Spring không tự động rollback dù phương thức ném ngoại lệ hoặc được gọi từ cùng một class?",
+        ),
+        default_interview_angles_en=(
+            "When does Spring @Transactional fail to roll back despite an exception or an internal method call within the same class?",
         ),
     ),
     # 6. Polyglot Backend Runtime (C#, Golang, Node.js)
@@ -362,9 +430,8 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
         highlight_kind="in_scope",
         coverage_kind="assessed_in_bank",
         pattern=re.compile(
-            rf"{_LB}(?:c#|asp\.net|\.net\s+core|golang|node\.?js|nestjs|express\.?js|"
-            rf"(?-i:Go)(?=\s*(?:,|/|\+|&|\)|backend|developer|engineer|lang|programming|service|api))|"
-            rf"ngôn\s+ngữ\s+lập\s+trình|lập\s+trình\s+backend){_RB}",
+            rf"{_LB}(?:c#|asp\.net|\.net(?:\s+core|\s+\d+)?|dotnet|golang|node\.?js|nestjs|express\.?js|"
+            rf"(?-i:Go)(?=\s*(?:,|/|\+|&|\)|backend|developer|engineer|lang|programming|service|api))){_RB}",
             flags=re.IGNORECASE,
         ),
         related_skill_ids=(
@@ -387,12 +454,22 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
         default_role_usage=(
             "Áp dụng kiến thức nền tảng Backend chuyển giao được (hợp đồng API, giao dịch SQL, xử lý đồng thời và kiểm chứng mã) cho môi trường đa ngôn ngữ."
         ),
+        default_role_usage_en=(
+            "Apply transferable backend engineering fundamentals (API contracts, SQL transactions, concurrency control, and code verification) across polyglot runtimes."
+        ),
         default_subtopics_to_review=(
             "Thiết kế hợp đồng đầu vào/đầu ra rõ ràng và xử lý lỗi nhất quán giữa các tầng Controller, Service, Repository",
             "Quản lý bất đồng bộ, giới hạn tài nguyên kết nối và tính nguyên tử dữ liệu độc lập với ngôn ngữ",
         ),
+        default_subtopics_to_review_en=(
+            "Explicit input/output contracts and consistent error boundaries across Controller, Service, and Repository layers",
+            "Language-agnostic concurrency control, connection resource limits, and atomic database updates",
+        ),
         default_interview_angles=(
             "Trình bày cách bạn giữ tính nhất quán dữ liệu và kiểm thử các ca biên khi nhiều yêu cầu chạy đồng thời.",
+        ),
+        default_interview_angles_en=(
+            "Explain how you preserve data invariants and test boundary cases when concurrent requests mutate shared state.",
         ),
     ),
     # 7. RESTful API, FastAPI & Pagination
@@ -431,15 +508,27 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
         default_role_usage=(
             "Thiết kế hợp đồng HTTP/REST rõ nghĩa, chuẩn hóa mã lỗi, xác thực payload và phân trang hiệu quả trên tập dữ liệu lớn."
         ),
+        default_role_usage_en=(
+            "Design clear HTTP/REST contracts, standardize error responses, validate payloads, and paginate large datasets efficiently."
+        ),
         default_subtopics_to_review=(
             "Ngữ nghĩa phương thức HTTP, mã trạng thái (400, 401, 403, 404, 409, 422, 429) và tính idempotent của PUT/DELETE",
             "So sánh phân trang Offset/Limit (chậm ở trang sâu, lệch dòng khi chèn mới) với Cursor/Keyset Pagination",
             "Tách biệt DTO/Schema ở ranh giới API với mô hình lưu trữ bên dưới và chống lộ thông tin lỗi nội bộ",
         ),
+        default_subtopics_to_review_en=(
+            "HTTP method semantics, status codes (400, 401, 403, 404, 409, 422, 429), and idempotency of PUT/DELETE",
+            "Offset/Limit pagination pitfalls (deep-page scan cost and row drift) vs Cursor/Keyset pagination",
+            "Decoupling API DTO schemas from persistence models without leaking internal stack traces",
+        ),
         default_interview_angles=(
             "Vì sao truy vấn OFFSET 100000 LIMIT 20 chậm dần trên bảng triệu dòng và thiết kế keyset pagination cần index thế nào?",
         ),
+        default_interview_angles_en=(
+            "Why does OFFSET 100000 LIMIT 20 degrade on million-row tables, and what composite index supports keyset pagination?",
+        ),
         default_mini_task="Thiết kế endpoint danh sách đơn hàng dùng cursor pagination theo (created_at, id) và viết test kiểm chứng không lặp/sót bản ghi khi có đơn mới.",
+        default_mini_task_en="Implement an orders listing endpoint with (created_at, id) cursor pagination and tests proving zero duplicate or skipped rows under concurrent inserts.",
     ),
     # 8. Relational SQL, Schema & Indexing
     JDTopicSpec(
@@ -450,8 +539,11 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
         coverage_kind="assessed_in_bank",
         pattern=_tok(
             r"postgresql|postgres|mysql|mariadb|sql\s+server|sqlite|sql|rdbms|"
-            r"relational\s+databases?|database\s+design|schema\s+design|indexing|"
-            r"b[- ]tree\s+index|composite\s+index|alembic|flyway|liquibase|migrations?|"
+            r"relational\s+databases?|database\s+design|schema\s+design|indexing|indexes|"
+            r"b(?:\+\s*|-|\+-|\s+)?trees?(?:\s+index(?:es|ing)?)?|composite\s+index|"
+            r"explain\s+analyze|explain\s+plan|"
+            r"explain(?!(?:\s+(?:how|why|what|when|where|whether|the|your|our|their|complex|technical|design|system|ideas?|concepts?|decisions?|solutions?|trade[- ]offs?)\b))|"
+            r"alembic|flyway|liquibase|migrations?|"
             r"cơ\s+sở\s+dữ\s+liệu|thiết\s+kế\s+csdl|đánh\s+chỉ\s+mục"
         ),
         related_skill_ids=(
@@ -474,13 +566,24 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
         default_role_usage=(
             "Thiết kế bảng quan hệ, ràng buộc toàn vẹn (PK/FK/UNIQUE/CHECK) và chỉ mục B-Tree phục vụ truy vấn nghiệp vụ ổn định."
         ),
+        default_role_usage_en=(
+            "Design normalized relational schemas, enforce integrity constraints (PK/FK/UNIQUE/CHECK), and tune B-Tree indexes using EXPLAIN ANALYZE."
+        ),
         default_subtopics_to_review=(
             "Nguyên tắc thứ tự cột ngoài cùng bên trái (leftmost prefix) trong Composite B-Tree Index",
             "Bảo vệ bất biến dữ liệu ở tầng CSDL bằng UNIQUE constraint kết hợp xử lý xung đột khi ghi đồng thời",
             "Đọc kế hoạch thực thi truy vấn (EXPLAIN ANALYZE: Seq Scan so với Index Scan) và tham số hóa câu lệnh SQL",
         ),
+        default_subtopics_to_review_en=(
+            "Leftmost-prefix rule and column selectivity in composite B-Tree indexes",
+            "Enforcing data invariants at the database layer with UNIQUE/CHECK constraints under concurrent writes",
+            "Reading query execution plans (EXPLAIN ANALYZE: Seq Scan vs Index Scan) and parameterizing SQL queries",
+        ),
         default_interview_angles=(
             "Index ghép trên (status, created_at) có tăng tốc được truy vấn chỉ lọc theo created_at không? Giải thích vì sao.",
+        ),
+        default_interview_angles_en=(
+            "Does a composite B-Tree index on (status, created_at) speed up a query filtering only by created_at? Why or why not?",
         ),
     ),
     # 9. DB Transactions, Concurrency & Locking
@@ -517,16 +620,29 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
         default_role_usage=(
             "Bảo vệ tính toàn vẹn số dư, tồn kho và trạng thái đơn hàng khi nhiều request cập nhật cùng bản ghi đồng thời."
         ),
+        default_role_usage_en=(
+            "Protect wallet balances, inventory counts, and order state invariants when concurrent requests update shared rows."
+        ),
         default_subtopics_to_review=(
             "Lỗi Lost Update do mẫu đọc-kiểm-tra-ghi (check-then-act) dưới mức cô lập Read Committed mặc định",
             "Khi nào chọn cập nhật nguyên tử có điều kiện (WHERE stock >= qty), Pessimistic Lock (SELECT FOR UPDATE) hay Optimistic Lock (cột version)",
             "Nguyên nhân vòng chờ Deadlock khi khóa nhiều bản ghi ngược chiều và cách phòng tránh bằng thứ tự khóa cố định",
         ),
+        default_subtopics_to_review_en=(
+            "Lost updates caused by check-then-act logic under the default Read Committed isolation level",
+            "Choosing between conditional atomic updates (WHERE stock >= qty), pessimistic locking (SELECT FOR UPDATE), and optimistic version checks",
+            "Deadlock cycles when locking multiple rows in opposite order and preventing them via canonical lock ordering",
+        ),
         default_interview_angles=(
             "Hai người dùng cùng bấm mua món hàng cuối cùng một lúc: tại sao kiểm tra if stock > 0 trong code vẫn làm âm kho?",
             "Làm sao thiết kế giao dịch chuyển tiền giữa hai ví A và B để không bao giờ xảy ra deadlock khi A chuyển cho B đồng thời B chuyển cho A?",
         ),
+        default_interview_angles_en=(
+            "Two buyers click purchase on the last item simultaneously: why can checking if stock > 0 in application code still drive stock negative?",
+            "How do you lock wallets A and B during concurrent A-to-B and B-to-A transfers so deadlocks cannot occur?",
+        ),
         default_mini_task="Viết bài kiểm thử dùng hai kết nối DB song song cùng trừ tồn kho stock=1 và xác nhận đúng 1 giao dịch thành công.",
+        default_mini_task_en="Write a concurrency test opening two parallel DB connections against stock=1 and assert that exactly one deduction succeeds.",
     ),
     # 10. ORM, N+1 Query Performance & Connection Pooling
     JDTopicSpec(
@@ -537,7 +653,7 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
         coverage_kind="assessed_in_bank",
         pattern=_tok(
             r"orm|sqlalchemy|n\+1|query\s+optimization|query\s+performance|"
-            r"explain\s+analyze|connection\s+pool(?:ing)?|pgbouncer|hikaricp|"
+            r"connection\s+pool(?:ing)?|pgbouncer|hikaricp|"
             r"tối\s+ưu\s+truy\s+vấn|hiệu\s+năng\s+truy\s+vấn"
         ),
         related_skill_ids=(
@@ -561,13 +677,24 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
         default_role_usage=(
             "Ánh xạ dữ liệu qua ORM hiệu quả, triệt tiêu truy vấn N+1 trên danh sách lớn và quản lý vòng đời kết nối CSDL dưới tải cao."
         ),
+        default_role_usage_en=(
+            "Map relational data cleanly through ORMs, eliminate N+1 query amplification on list endpoints, and manage DB connection pool lifecycles under load."
+        ),
         default_subtopics_to_review=(
             "Nhận diện lỗi N+1 query do lazy loading trong vòng lặp và cách sửa bằng selectinload/joinedload hoặc JOIN batch",
             "Cơ chế cạn kiệt Connection Pool (TimeoutError) khi giữ session DB mở trong lúc chờ gọi API bên thứ ba chậm",
             "Giới hạn kích thước pool_size, max_overflow và pool_timeout phù hợp với giới hạn kết nối của PostgreSQL",
         ),
+        default_subtopics_to_review_en=(
+            "Spotting N+1 queries triggered by lazy-loaded relationships inside loops and fixing them with eager loading or batched JOINs",
+            "Connection pool exhaustion caused by holding DB sessions open while awaiting slow third-party HTTP calls",
+            "Tuning pool_size, max_overflow, and pool_timeout within PostgreSQL max_connections budgets",
+        ),
         default_interview_angles=(
             "Endpoint trả danh sách 100 đơn hàng kèm chi tiết mặt hàng bỗng phát sinh 101 câu SELECT: bạn phát hiện và khắc phục thế nào?",
+        ),
+        default_interview_angles_en=(
+            "An endpoint returning 100 orders with line items suddenly executes 101 SELECT statements: how do you diagnose and fix it?",
         ),
     ),
     # 11. Redis, Caching & Rate Limiting
@@ -603,16 +730,29 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
         default_role_usage=(
             "Giảm tải đọc cho CSDL chính bằng bộ nhớ đệm Redis và bảo vệ các endpoint quan trọng bằng bộ giới hạn tần suất đa tiến trình."
         ),
+        default_role_usage_en=(
+            "Offload read traffic from the primary database with Redis caching and protect critical endpoints with distributed rate limiters."
+        ),
         default_subtopics_to_review=(
             "Mô hình Cache-Aside và tranh chấp gây dữ liệu cũ (stale cache) giữa luồng cập nhật DB và luồng nạp lại cache",
             "Hiện tượng Cache Stampede (Thundering Herd) khi khóa nóng hết hạn đồng loạt và cách thêm TTL jitter hoặc khóa nạp đơn",
             "Thiết kế Rate Limiter nguyên tử trên Redis (Fixed/Sliding Window, Token Bucket) và phương án dự phòng khi Redis mất kết nối",
         ),
+        default_subtopics_to_review_en=(
+            "Cache-Aside read/write flows and race conditions causing stale cache entries during concurrent DB updates",
+            "Cache stampede (thundering herd) when hot keys expire simultaneously, mitigated via TTL jitter or single-flight locks",
+            "Atomic Redis rate limiters (Fixed/Sliding Window, Token Bucket) and fail-open vs fail-closed fallback policies",
+        ),
         default_interview_angles=(
             "Tại sao xóa cache trước khi commit DB lại dễ sinh dữ liệu cũ hơn xóa cache sau khi commit, và xử lý sao nếu bước xóa cache lỗi mạng?",
             "Làm sao tránh lỗi race condition khi hai request cùng kiểm tra và tăng bộ đếm Rate Limiter trên nhiều instance API?",
         ),
+        default_interview_angles_en=(
+            "Why is deleting cache before DB commit more prone to stale reads than invalidating after commit, and how do you handle cache-delete network failures?",
+            "How do you prevent race conditions when concurrent requests check and increment a rate-limit counter across multiple API instances?",
+        ),
         default_mini_task="Cài đặt luồng đọc Cache-Aside có TTL ngẫu nhiên (jitter) và xóa khóa sau khi giao dịch DB commit thành công.",
+        default_mini_task_en="Implement a Cache-Aside read helper with randomized TTL jitter and post-commit cache invalidation.",
     ),
     # 12. Messaging, Queues, Webhooks, Idempotency & Outbox
     JDTopicSpec(
@@ -648,14 +788,26 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
         default_role_usage=(
             "Xử lý bất đồng bộ các tác vụ nền, nhận thông báo webhook thanh toán chống trùng lặp và đồng bộ sự kiện tin cậy giữa DB với Message Broker."
         ),
+        default_role_usage_en=(
+            "Process asynchronous background jobs, handle duplicate-safe payment webhooks, and publish domain events reliably between the DB and message brokers."
+        ),
         default_subtopics_to_review=(
             "Cơ chế giao nhận At-Least-Once của broker/webhook và cách đảm bảo tính lũy đẳng (Idempotency Key + UNIQUE constraint)",
             "Lỗi ghi kép (Dual-Write) khi vừa commit DB vừa bắn sự kiện Kafka/RabbitMQ và cách khắc phục bằng Transactional Outbox",
             "Chiến lược thử lại có giãn cách mũ (Exponential Backoff + Jitter) và cách cô lập bản tin lỗi sang Dead-Letter Queue (DLQ)",
         ),
+        default_subtopics_to_review_en=(
+            "At-least-once broker/webhook delivery and enforcing idempotency via Idempotency Keys and DB UNIQUE constraints",
+            "Dual-write inconsistencies between DB commits and Kafka/RabbitMQ publishes, solved via the Transactional Outbox pattern",
+            "Exponential backoff with jitter for retries and isolating poison messages in a Dead-Letter Queue (DLQ)",
+        ),
         default_interview_angles=(
             "Cổng thanh toán gửi lại cùng một webhook thành công 3 lần liên tiếp do timeout mạng: làm sao đảm bảo ví người dùng chỉ được cộng tiền đúng 1 lần?",
             "Nếu lưu đơn hàng vào PostgreSQL thành công nhưng tiến trình sập ngay trước khi gửi message lên Kafka thì khắc phục bằng mô hình nào?",
+        ),
+        default_interview_angles_en=(
+            "A payment gateway retries the same webhook three times after network timeouts: how do you guarantee the user's wallet is credited only once?",
+            "If an order commits to PostgreSQL but the worker crashes right before publishing to Kafka, what pattern prevents lost events?",
         ),
     ),
     # 13. Security: Auth, JWT & OWASP
@@ -689,13 +841,24 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
         default_role_usage=(
             "Bảo vệ API khỏi truy cập trái phép, xác thực chữ ký token/webhook đúng chuẩn và ngăn chặn các lỗ hổng đầu vào phổ biến theo OWASP."
         ),
+        default_role_usage_en=(
+            "Protect APIs from unauthorized access, verify token and webhook signatures properly, and mitigate OWASP input vulnerabilities."
+        ),
         default_subtopics_to_review=(
             "Xác thực JWT an toàn: khóa cứng danh sách thuật toán cho phép (chống alg=none), kiểm tra hạn exp/aud và phân quyền cấp tài nguyên (chống IDOR)",
             "Tham số hóa truy vấn SQL tuyệt đối (Parameterized Queries) thay vì nối chuỗi f-string/format",
             "So sánh chữ ký HMAC theo thời gian hằng số (hmac.compare_digest) và chuẩn hóa đường dẫn chống Path Traversal khi tải tệp",
         ),
+        default_subtopics_to_review_en=(
+            "Safe JWT verification: allowlisting signing algorithms (blocking alg=none), validating exp/aud claims, and object-level authorization (anti-IDOR)",
+            "Strict parameterized SQL queries instead of string interpolation or f-strings",
+            "Constant-time HMAC verification (hmac.compare_digest) and canonical path validation against Path Traversal on uploads",
+        ),
         default_interview_angles=(
             "Vì sao tin tưởng trường alg trong header của JWT từ client gửi lên lại dẫn tới lỗ hổng giả mạo tài khoản admin?",
+        ),
+        default_interview_angles_en=(
+            "Why does trusting the alg header field from a client-supplied JWT enable forged admin tokens?",
         ),
     ),
     # 14. Automated Testing, Code Review & Edge-Case Verification
@@ -732,13 +895,24 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
         default_role_usage=(
             "Thiết kế bộ kiểm thử tự động tin cậy, bắt lỗi nuốt ngoại lệ hoặc sai lệch số học khi review code trước khi đưa lên môi trường thật."
         ),
+        default_role_usage_en=(
+            "Design reliable automated test suites and catch swallowed exceptions, contract drift, or precision bugs during code review before deployment."
+        ),
         default_subtopics_to_review=(
             "Tách biệt Unit Test (cô lập phụ thuộc ngoài bằng fixture/mock vừa đủ) và Integration Test trên CSDL kiểm thử thực",
             "Danh sách ca biên bắt buộc khi kiểm chứng mã: đầu vào rỗng, biên 1 phần tử, giá trị trùng lặp, lỗi mạng và rollback giao dịch",
             "Tác hại của khối bare except nuốt lỗi ngầm và sai số biểu diễn nhị phân IEEE 754 trên số tiền float",
         ),
+        default_subtopics_to_review_en=(
+            "Balancing focused Unit Tests (isolating external I/O with minimal fixtures/mocks) and Integration Tests against real test databases",
+            "Essential boundary test matrix: empty inputs, single-element bounds, duplicate values, network timeouts, and transaction rollbacks",
+            "Risks of bare except blocks swallowing critical failures and IEEE 754 binary floating-point rounding on money values",
+        ),
         default_interview_angles=(
             "Khi review một đoạn code do đồng nghiệp hoặc công cụ AI sinh ra, bạn kiểm tra những điều kiện biên nào trước tiên?",
+        ),
+        default_interview_angles_en=(
+            "When reviewing code written by a teammate or an AI assistant, which boundary conditions and invariants do you verify first?",
         ),
     ),
     # 15. Data Structures, Core Algorithms & Complexity Analysis
@@ -776,13 +950,24 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
         default_role_usage=(
             "Lựa chọn cấu trúc dữ liệu phù hợp để giữ độ trễ ổn định khi kích thước dữ liệu đầu vào tăng lớn và lập luận chặt chẽ tính đúng đắn."
         ),
+        default_role_usage_en=(
+            "Select appropriate data structures to keep latency predictable as input sizes scale, backed by rigorous correctness and Big-O reasoning."
+        ),
         default_subtopics_to_review=(
             "Đánh đổi thời gian và bộ nhớ phụ khi thay vòng lặp lồng O(n^2) bằng HashMap, Two Pointers hoặc Sliding Window O(n)",
             "Bất biến vòng lặp (loop invariant) và điều kiện dừng không rơi vào lặp vô hạn trong Binary Search",
             "Kiểm tra đầy đủ các trường hợp biên: mảng rỗng, 1 phần tử, mọi phần tử bằng nhau và giá trị nằm ngoài biên",
         ),
+        default_subtopics_to_review_en=(
+            "Time-space trade-offs when replacing nested O(n^2) scans with HashMaps, Two Pointers, or O(n) Sliding Windows",
+            "Loop invariants and termination bounds that prevent off-by-one infinite loops in Binary Search",
+            "Systematic edge-case verification: empty arrays, single-element inputs, all-duplicate values, and out-of-range targets",
+        ),
         default_interview_angles=(
             "Chứng minh vì sao thuật toán tìm kiếm nhị phân biên trái của bạn luôn dừng và trả đúng vị trí đầu tiên khi mảng có phần tử trùng.",
+        ),
+        default_interview_angles_en=(
+            "Prove why your left-boundary binary search always terminates and returns the first matching index when duplicates exist.",
         ),
     ),
     # 16. Graphs, Trees, Heaps & Topological Ordering
@@ -793,7 +978,8 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
         highlight_kind="in_scope",
         coverage_kind="assessed_in_bank",
         pattern=_tok(
-            r"graphs?|trees?|binary\s+trees?|bst|bfs|dfs|shortest\s+path|"
+            r"graphs?|(?<!\bb[- +])(?<!\bb\+[- ])(?<!\blsm[- ])(?<!\br[- ])(?<!\bdom[- ])(?<!decision[- ])\btrees?\b|"
+            r"binary\s+trees?|bst|bfs|dfs|shortest\s+path|"
             r"topological\s+sort|dag|heaps?|priority\s+queues?|min[- ]heap|max[- ]heap|"
             r"tries?|autocomplete|đồ\s+thị|cây\s+nhị\s+phân|hàng\s+đợi\s+ưu\s+tiên"
         ),
@@ -817,13 +1003,24 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
         default_role_usage=(
             "Giải quyết các bài toán lập lịch phụ thuộc (DAG), tìm đường đi ngắn nhất, gợi ý tiền tố và truy xuất Top-K phần tử hiệu quả."
         ),
+        default_role_usage_en=(
+            "Solve dependency scheduling (DAG), shortest-path traversal, prefix autocomplete, and bounded Top-K selection problems efficiently."
+        ),
         default_subtopics_to_review=(
             "Thuật toán Kahn (BFS theo bậc vào) để sắp xếp tô-pô và phát hiện chu trình phụ thuộc (cycle detection)",
             "Dùng Min-Heap kích thước K để giữ Top-K phần tử với thời gian O(n log K) thay vì sắp xếp toàn bộ O(n log n)",
             "Đánh dấu đỉnh đã thăm ngay khi đẩy vào hàng đợi BFS để tránh duyệt trùng làm nổ bộ nhớ",
         ),
+        default_subtopics_to_review_en=(
+            "Kahn's in-degree BFS algorithm for topological ordering and circular-dependency cycle detection",
+            "Maintaining a bounded size-K Min-Heap for O(n log K) Top-K queries instead of full O(n log n) sorting",
+            "Marking nodes visited upon enqueueing in BFS to prevent duplicate queue growth and memory blowups",
+        ),
         default_interview_angles=(
             "Làm sao phát hiện tập tác vụ có phụ thuộc vòng (circular dependency) bằng thuật toán sắp xếp tô-pô?",
+        ),
+        default_interview_angles_en=(
+            "How do you detect circular dependencies in a task graph using topological sort?",
         ),
     ),
     # 17. Docker, Containers & CI/CD Deployment (Roadmap-backed in-scope prep!)
@@ -844,18 +1041,32 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
         default_role_usage=(
             "Đóng gói ứng dụng Backend đồng nhất giữa môi trường phát triển với production và tự động hóa kiểm thử trên pipeline CI/CD."
         ),
+        default_role_usage_en=(
+            "Package backend services reproducibly across local and production environments and automate test verification in CI/CD pipelines."
+        ),
         default_subtopics_to_review=(
             "Viết Dockerfile tối ưu bộ nhớ đệm tầng (layer caching), tách multi-stage build và chạy bằng non-root user",
             "Cấu hình Docker Compose kết nối ứng dụng với PostgreSQL/Redis kèm kiểm tra trạng thái sẵn sàng (healthcheck)",
             "Xử lý tín hiệu dừng êm (SIGTERM graceful shutdown) trên tiến trình Gunicorn/Uvicorn hoặc Spring Boot trong container",
             "Thiết lập pipeline CI tự động chạy linter và kiểm thử trước khi đóng gói image",
         ),
+        default_subtopics_to_review_en=(
+            "Writing Dockerfiles with effective layer caching, multi-stage builds, and non-root runtime users",
+            "Composing backend services with PostgreSQL and Redis using readiness healthchecks in Docker Compose",
+            "Handling SIGTERM graceful shutdown cleanly for Gunicorn/Uvicorn or Spring Boot inside containers",
+            "Configuring CI pipelines to run linters and automated tests before building release images",
+        ),
         default_interview_angles=(
             "Vì sao nên copy tệp khai báo thư viện (pyproject.toml/pom.xml) trước khi copy toàn bộ mã nguồn trong Dockerfile?",
             "Làm sao để container ứng dụng không bị ngắt ngang các request đang xử lý dở khi triển khai bản mới?",
         ),
+        default_interview_angles_en=(
+            "Why should dependency manifests (pyproject.toml or pom.xml) be copied before full source code in a Dockerfile?",
+            "How do you prevent in-flight HTTP requests from dropping abruptly during rolling container deployments?",
+        ),
         default_mini_task="Viết Dockerfile multi-stage và docker-compose.yml dựng ứng dụng Backend cùng PostgreSQL có cấu hình healthcheck.",
-        legacy_unmatched_label="Docker / Container",
+        default_mini_task_en="Write a multi-stage Dockerfile and docker-compose.yml wiring a backend API to PostgreSQL with healthchecks.",
+        legacy_unmatched_label=None,
     ),
     # 18. Logging, Monitoring & Observability
     JDTopicSpec(
@@ -878,13 +1089,24 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
         default_role_usage=(
             "Ghi nhận nhật ký có cấu trúc (request_id, độ trễ, mã lỗi) không lộ thông tin nhạy cảm để truy vết sự cố nhanh trên môi trường vận hành."
         ),
+        default_role_usage_en=(
+            "Emit structured logs (request_id, latency, error codes) without leaking secrets so production incidents can be traced rapidly."
+        ),
         default_subtopics_to_review=(
             "Ghi log JSON có gắn mã tương quan (correlation/request ID) và che thông tin nhạy cảm (token, mật khẩu, PII)",
             "Phân biệt cấp độ log (INFO, WARNING, ERROR) và không nuốt ngoại lệ mà thiếu ngữ cảnh truy vết",
             "Theo dõi 3 chỉ số vận hành cốt lõi của API: lưu lượng, tỷ lệ lỗi 5xx và phân vị độ trễ p95/p99",
         ),
+        default_subtopics_to_review_en=(
+            "Structured JSON logging with correlation/request IDs and strict redaction of tokens, passwords, and PII",
+            "Choosing appropriate log levels (INFO, WARNING, ERROR) and never swallowing exceptions without stack context",
+            "Monitoring the core RED metrics for APIs: request rate, 5xx error ratio, and p95/p99 latency percentiles",
+        ),
         default_interview_angles=(
             "Khi một giao dịch thất bại trên production, những thông tin nào cần có trong log để điều tra nhanh mà vẫn đảm bảo an toàn bảo mật?",
+        ),
+        default_interview_angles_en=(
+            "When a production transaction fails, which fields belong in structured logs for fast root-cause analysis without exposing sensitive data?",
         ),
     ),
     # 19. Git, Linux CLI & Software Engineering Workflow
@@ -905,13 +1127,24 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
         default_role_usage=(
             "Phối hợp phát triển mã nguồn theo nhánh sạch sẽ, tách commit rõ trách nhiệm và thao tác thành thạo trên môi trường máy chủ Linux."
         ),
+        default_role_usage_en=(
+            "Collaborate cleanly via disciplined Git branching, atomic commits, and confident Linux CLI troubleshooting."
+        ),
         default_subtopics_to_review=(
             "Quy trình phân nhánh Git, xử lý xung đột (merge conflict) và chia nhỏ Pull Request dễ kiểm duyệt",
             "Các lệnh chẩn đoán cơ bản trên Linux (kiểm tra tiến trình, cổng mạng, dung lượng đĩa, đọc luồng log)",
             "Áp dụng nguyên lý tách biệt trách nhiệm (SOLID / MVC-S) vừa đủ, tránh thiết kế thừa phức tạp",
         ),
+        default_subtopics_to_review_en=(
+            "Git branching workflows, resolving merge conflicts safely, and scoping small reviewable Pull Requests",
+            "Core Linux diagnostic commands for inspecting processes, open ports, disk usage, and live log streams",
+            "Pragmatic separation of concerns (SOLID / MVC-S) without premature over-engineering",
+        ),
         default_interview_angles=(
             "Bạn xử lý thế nào khi nhánh tính năng của mình bị xung đột (conflict) với nhánh chính trước khi tạo Pull Request?",
+        ),
+        default_interview_angles_en=(
+            "How do you safely resolve merge conflicts when your feature branch diverges from main before opening a Pull Request?",
         ),
     ),
     # 20. Out-of-Scope: Kubernetes / Orchestration
@@ -925,6 +1158,10 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
         out_of_scope_note=(
             "Ngân hàng câu hỏi hiện tập trung vào kỹ năng lập trình và kiến trúc Backend cốt lõi (Intern/Fresher), chưa chấm điểm vận hành Kubernetes; "
             "nếu JD ghi là điểm cộng, bạn chỉ cần nắm khái niệm Pod, Deployment, Service và ConfigMap."
+        ),
+        out_of_scope_note_en=(
+            "The current question bank focuses on core Intern/Fresher backend engineering and does not score Kubernetes cluster administration; "
+            "if listed as a bonus, review core Pod, Deployment, Service, and ConfigMap concepts."
         ),
         legacy_unmatched_label="Kubernetes / Orchestration",
     ),
@@ -943,6 +1180,10 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
             "Các dịch vụ hạ tầng đám mây theo nhà cung cấp nằm ngoài phạm vi chấm điểm của bộ câu hỏi hiện tại; "
             "hệ thống không tự suy diễn mức độ sẵn sàng từ điểm câu hỏi ngôn ngữ hay SQL."
         ),
+        out_of_scope_note_en=(
+            "Vendor-specific cloud infrastructure services lie outside the current rubric-scored bank; "
+            "readiness is never inferred from language or SQL question scores."
+        ),
         legacy_unmatched_label="Cloud (AWS / GCP / Azure)",
     ),
     # 22. Out-of-Scope: Frontend Web UI
@@ -960,6 +1201,10 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
             "Kỹ năng phát triển giao diện Frontend nằm ngoài bộ câu hỏi phỏng vấn Backend hiện tại; "
             "hệ thống ghi nhận minh bạch và không tính điểm thiếu cho mục này."
         ),
+        out_of_scope_note_en=(
+            "Frontend UI frameworks lie outside the current backend interview question bank; "
+            "recorded transparently without penalizing your readiness."
+        ),
         legacy_unmatched_label="Frontend (React / Vue / TypeScript)",
     ),
     # 23. Out-of-Scope: Mobile Development
@@ -972,6 +1217,9 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
         pattern=_tok(r"flutter|react\s+native|ios\s+sdk|swift|android\s+sdk|jetpack\s+compose"),
         out_of_scope_note=(
             "Phát triển ứng dụng di động nằm ngoài phạm vi bộ câu hỏi Backend hiện tại; hệ thống giữ nguyên trạng thái trung lập."
+        ),
+        out_of_scope_note_en=(
+            "Mobile application development lies outside the current backend question bank and remains neutral."
         ),
         legacy_unmatched_label="Mobile (iOS / Android / Flutter)",
     ),
@@ -987,6 +1235,10 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
             "Giao thức GraphQL và gRPC chưa có câu hỏi chấm điểm trực tiếp trong ngân hàng hiện tại; "
             "bạn có thể liên hệ từ nền tảng thiết kế hợp đồng API và phân tích N+1."
         ),
+        out_of_scope_note_en=(
+            "GraphQL and gRPC protocols are not directly scored in the current question bank; "
+            "you can bridge from REST API contract design and N+1 query batching fundamentals."
+        ),
         legacy_unmatched_label="GraphQL / gRPC",
     ),
     # 25. Out-of-Scope: Microservices Architecture
@@ -1001,6 +1253,10 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
             "Kiến trúc Microservices quy mô lớn nằm ngoài bộ câu hỏi cốt lõi cấp Intern/Fresher (có bài đọc định hướng tùy chọn ở JB24 cho nhánh Java); "
             "nên tập trung vững giao dịch CSDL, Idempotency và Outbox trước."
         ),
+        out_of_scope_note_en=(
+            "Large-scale Microservices architecture lies outside the core Intern/Fresher question bank (with optional orientation in JB24 for Java); "
+            "prioritize database transactions, idempotency, and Outbox fundamentals first."
+        ),
         legacy_unmatched_label="Microservices",
     ),
     # 26. Out-of-Scope: NoSQL & Search Engines
@@ -1013,6 +1269,9 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
         pattern=_tok(r"mongodb|nosql|elasticsearch|opensearch|cassandra|dynamodb"),
         out_of_scope_note=(
             "Cơ sở dữ liệu NoSQL và công cụ tìm kiếm toàn văn chưa nằm trong bộ câu hỏi chấm điểm hiện tại; hệ thống không gán điểm suy diễn."
+        ),
+        out_of_scope_note_en=(
+            "NoSQL stores and full-text search engines are not directly scored in the current question bank; no synthetic score is inferred."
         ),
         legacy_unmatched_label="NoSQL & Search (MongoDB / Elasticsearch)",
     ),
@@ -1093,12 +1352,20 @@ def extract_jd_taxonomy(
         candidates.sort(key=lambda item: (_SECTION_PRIORITY_RANK.get(item[2], 50), item[0], -(item[1] - item[0])))
 
         selected_spans: list[JDTopicEvidenceSpan] = []
+        seen_section_phrases: set[tuple[JDSectionKind, str]] = set()
         for r_start, r_end, section_kind in candidates:
             if any(not (r_end <= existing.start_offset or r_start >= existing.end_offset) for existing in selected_spans):
                 continue
+            quote_text = raw_text[r_start:r_end]
+            norm_phrase = re.sub(r"\s+", " ", quote_text).strip().casefold()
+            phrase_key = (section_kind, norm_phrase)
+            if norm_phrase and phrase_key in seen_section_phrases:
+                continue
+            if norm_phrase:
+                seen_section_phrases.add(phrase_key)
             selected_spans.append(
                 JDTopicEvidenceSpan(
-                    quote=raw_text[r_start:r_end],
+                    quote=quote_text,
                     start_offset=r_start,
                     end_offset=r_end,
                     matched_term=spec.label_vi,
@@ -1175,12 +1442,16 @@ def extract_jd_taxonomy(
         )
     )
 
-    # Build backward-compatible `unmatched_terms` for recognized topics outside the 4-skill scored rubric bank.
+    # Build backward-compatible `unmatched_terms` ONLY for out-of-scope topics (never duplicate in-scope Docker!).
     unmatched_terms: list[UnmatchedJobTerm] = []
     seen_unmatched_labels: set[str] = set()
     for extraction in topic_extractions:
         spec = TOPIC_SPECS_BY_ID[extraction.topic_id]
-        if spec.legacy_unmatched_label is None or spec.legacy_unmatched_label in seen_unmatched_labels:
+        if (
+            spec.highlight_kind != "out_of_scope"
+            or spec.legacy_unmatched_label is None
+            or spec.legacy_unmatched_label in seen_unmatched_labels
+        ):
             continue
         seen_unmatched_labels.add(spec.legacy_unmatched_label)
         first_span = extraction.evidence_spans[0]

@@ -78,6 +78,11 @@ def test_dashboard_empty_state_top_navigation_and_three_card_layout(tmp_path: Pa
         assert "Vận dụng" in page.text
         assert "Trung bình" in page.text
         assert "Nâng cao" in page.text
+        assert "Chưa mở" in page.text
+        assert '<span data-dash-q-total>48</span>' in page.text
+        assert 'data-diff-total>12<' in page.text
+        assert 'data-diff-total>36<' in page.text
+        assert 'data-diff-total>0<' not in page.text
         assert "dash-kpi-card" not in page.text
         assert "Nhịp luyện tập tuần này" not in page.text
         assert "dash-heatmap-card" in page.text
@@ -98,12 +103,18 @@ def test_dashboard_empty_state_top_navigation_and_three_card_layout(tmp_path: Pa
         assert payload["history_total"] == 0
         assert payload["recent_sessions"] == []
         assert payload["kpis"]["unique_questions_solved"] == 0
-        assert payload["kpis"]["question_bank_total"] >= 4
+        assert payload["kpis"]["question_bank_total"] == 96
+        assert payload["kpis"]["question_family_total"] == 48
+        assert payload["kpis"]["unique_families_solved"] == 0
+        assert payload["kpis"]["unique_families_attempting"] == 0
         assert payload["kpis"]["attempting_questions_count"] == 0
         breakdown = payload["kpis"]["difficulty_breakdown"]
         assert [b["difficulty"] for b in breakdown] == ["foundational", "applied", "intermediate", "advanced"]
-        assert sum(b["total"] for b in breakdown) == payload["kpis"]["question_bank_total"]
+        assert sum(b["total"] for b in breakdown) == payload["kpis"]["question_bank_total"] == 96
         assert sum(b["solved"] for b in breakdown) == 0
+        assert [b["family_total"] for b in breakdown] == [12, 36, 0, 0]
+        assert sum(b["family_total"] for b in breakdown) == payload["kpis"]["question_family_total"] == 48
+        assert sum(b["family_solved"] for b in breakdown) == 0
         assert payload["kpis"]["rubric_average_percent"] is None
         assert payload["kpis"]["current_streak_days"] == 0
         assert payload["kpis"]["longest_streak_days"] == 0
@@ -679,3 +690,81 @@ def test_dashboard_api_display_locale_en_has_no_vietnamese_leaks(
         assert vi_payload["demo_mode_label"] == "Dữ liệu minh họa"
         assert vi_rows["session.practice.dateless-expired"]["action_label"] == "Xem trạng thái"
         assert vi_rows["session.dash.dateless-ended"]["action_label"] == "Xem tổng kết"
+
+
+def test_dashboard_deduplicates_bilingual_family_progress_and_falls_back_for_synthetic_questions(
+    tmp_path: Path,
+) -> None:
+    app, store = _make_app(tmp_path)
+
+    with TestClient(app) as owner:
+        ensure_authenticated_client(owner)
+        owner_token = owner.cookies.get(OWNER_COOKIE_NAME)
+        assert owner_token is not None
+        owner_hash = hash_owner_token(owner_token)
+
+        vi_questions = store.list_approved_questions(
+            role="backend_developer",
+            level="intern_fresher",
+            language="vi",
+        )
+        en_questions = store.list_approved_questions(
+            role="backend_developer",
+            level="intern_fresher",
+            language="en",
+        )
+        vi_q = next(q for q in vi_questions if str(q.id) == "review.c05.binary_search_precheck.v1")
+        en_q = next(q for q in en_questions if str(q.id) == "review.c05.binary_search_precheck.en.v1")
+        unsolved_q = next(q for q in vi_questions if q.id != vi_q.id)
+
+        synthetic_q = replace(
+            vi_q,
+            id=QuestionId("prog.synthetic.custom_family_fallback.v1"),
+            difficulty="foundational",
+        )
+        store.save_question(synthetic_q)
+
+        now = datetime(2026, 12, 5, 8, 0, tzinfo=UTC)
+        sess = Session(
+            id=SessionId("session.dash.family-dedup"),
+            owner_token_hash=owner_hash,
+            role="backend_developer",
+            level="intern_fresher",
+            language="vi",
+            state=SessionState.IN_PROGRESS,
+            question_refs=(vi_q.ref, en_q.ref, synthetic_q.ref, unsolved_q.ref),
+            current_index=0,
+            created_at=now,
+            updated_at=now,
+            evaluation_timing=EvaluationTiming.AFTER_SESSION,
+        )
+        store.create_session(sess)
+
+        for idx, q_item in enumerate((vi_q, en_q, synthetic_q)):
+            store.save_answer(
+                Answer(
+                    id=AnswerId(f"answer.family.{idx}"),
+                    revision=1,
+                    session_id=sess.id,
+                    question_ref=q_item.ref,
+                    rubric_ref=q_item.rubric_ref,
+                    text="Câu trả lời kiểm thử gộp chủ đề song ngữ.",
+                    submitted_at=now,
+                    client_submission_id=f"sub-family-{idx}",
+                )
+            )
+            store.advance_session(sess.id, idx)
+
+        payload = owner.get("/api/dashboard").json()
+        kpis = payload["kpis"]
+        # 96 seeded + 1 synthetic approved question = 97 raw items, 48 + 1 = 49 families
+        assert kpis["question_bank_total"] == 97
+        assert kpis["question_family_total"] == 49
+        # 3 distinct question IDs answered, but vi_q + en_q share 1 family -> 2 families solved!
+        assert kpis["unique_questions_solved"] == 3
+        assert kpis["unique_families_solved"] == 2
+        assert kpis["unique_families_attempting"] == 1
+        by_diff = {item["difficulty"]: item for item in kpis["difficulty_breakdown"]}
+        assert sum(item["total"] for item in by_diff.values()) == 97
+        assert sum(item["family_total"] for item in by_diff.values()) == 49
+        assert sum(item["family_solved"] for item in by_diff.values()) == 2

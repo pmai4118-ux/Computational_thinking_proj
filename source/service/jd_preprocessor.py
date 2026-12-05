@@ -33,7 +33,15 @@ _TRIM_CHARS: frozenset[str] = _ZERO_WIDTH_CHARS | _UNICODE_SPACE_CHARS | frozens
 _LEADING_BULLET_RE = re.compile(
     r"^\s*(?:[•▪◦‣➤➢✓✔☑❖✦►\-*–—+]+|\(?[0-9]{1,2}[.)]|[IVX]{1,4}[.)])\s*"
 )
-_HEADING_DECORATION_RE = re.compile(r"^[\s#*_\-–—•▪◦0-9.()]+|[\s:*_\-–—]+$")
+_HEADING_ROMAN_RE = re.compile(r"^\s*(?:[#*_]+\s*)?(?:[IVX]{1,4}[.)]\s+)", re.I)
+_HEADING_DECORATION_RE = re.compile(
+    r"^\s*(?:[IVX]{1,4}[.)]\s+)|^[\s#*_\-–—•▪◦0-9.()]+|[\s:*_\-–—]+$",
+    re.I,
+)
+_NUMBERED_OR_HASH_HEADING_START_RE = re.compile(
+    r"^\s*(?:#{1,4}\s+|\(?[0-9]{1,2}[.)]\s+|[IVX]{1,4}[.)]\s+)",
+    re.I,
+)
 
 # LinkedIn chrome & HR footer noise (matched on cleaned single lines).
 _LINKEDIN_CHROME_PATTERNS: tuple[re.Pattern[str], ...] = (
@@ -102,6 +110,61 @@ _SECTION_HEADING_RULES: tuple[tuple[JDSectionKind, re.Pattern[str]], ...] = (
         re.compile(
             r"^(?:about\s+us|about\s+the\s+company|who\s+we\s+are|company\s+overview|our\s+company|"
             r"about\s+[a-z0-9_.\- ]{2,30}|về\s+chúng\s+tôi|về\s+công\s+ty|giới\s+thiệu(?:\s+công\s+ty|\s+chung)?)$",
+            re.I,
+        ),
+    ),
+)
+
+# Composite heading classifiers for short non-bullet section headings (<= 80 chars) ending with ':'
+# or explicitly numbered/Roman-numeral section headers, e.g. "3. Điểm cộng & Công cụ hạ tầng (Nice to have):".
+_COMPOSITE_HEADING_RULES: tuple[tuple[JDSectionKind, re.Pattern[str]], ...] = (
+    (
+        JDSectionKind.BOILERPLATE_OR_BENEFITS,
+        re.compile(
+            r"(?:^(?:benefits?|perks?|what\s+we\s+offer|compensation|why\s+(?:join|work\s+with)\s+us|"
+            r"quyền\s+lợi|phúc\s+lợi|chế\s+độ(?:\s+đãi\s+ngộ|\s+phúc\s+lợi)?|đãi\s+ngộ|lương\s+thưởng)\b|"
+            r"\b(?:benefits?\s*(?:&|and|/)\s*perks?|quyền\s+lợi\s*(?:&|và|/)\s*(?:phúc\s+lợi|đãi\s+ngộ))\b)",
+            re.I,
+        ),
+    ),
+    (
+        JDSectionKind.NICE_TO_HAVE,
+        re.compile(
+            r"(?:^(?:điểm\s+cộng|nice[- ]to[- ]have(?:s)?|preferred(?:\s+qualifications?|\s+skills?|\s+requirements?)?|"
+            r"bonus(?:\s+points?|\s+skills?)?|good\s+to\s+have|plus(?:es)?|desirable(?:\s+skills?)?|"
+            r"optional(?:\s+skills?|\s+requirements?)?|ưu\s+tiên(?:\s+ứng\s+viên)?|lợi\s+thế|"
+            r"kỹ\s+năng\s+ưu\s+tiên|yêu\s+cầu\s+ưu\s+tiên)\b|"
+            r"\(\s*(?:nice[- ]to[- ]have|optional|bonus|preferred|good\s+to\s+have|điểm\s+cộng|ưu\s+tiên|không\s+bắt\s+buộc)\s*\)|"
+            r"(?:/|&|\bvà\b|\band\b)\s*(?:điểm\s+cộng|nice[- ]to[- ]have(?:s)?|bonus(?:\s+skills?)?|kỹ\s+năng\s+ưu\s+tiên)\b)",
+            re.I,
+        ),
+    ),
+    (
+        JDSectionKind.MUST_HAVE,
+        re.compile(
+            r"^(?:yêu\s+cầu(?:\s+ứng\s+viên|\s+công\s+việc|\s+bắt\s+buộc|\s+chuyên\s+môn|\s+kỹ\s+thuật|\s+cốt\s+lõi|\s+chung)?|"
+            r"kỹ\s+năng\s+(?:yêu\s+cầu|cần\s+có|bắt\s+buộc|chuyên\s+môn|chính)|tiêu\s+chuẩn\s+ứng\s+viên|"
+            r"(?:core|technical|key|job|minimum|basic|mandatory|essential)\s+(?:requirements?|qualifications?|skills?)|"
+            r"requirements?\s*(?:&|and|/)\s*(?:qualifications?|skills?|experience)|"
+            r"qualifications?\s*(?:&|and|/)\s*(?:skills?|requirements?)|"
+            r"must[- ]have(?:s|\s+skills?|\s+requirements?)?)\b",
+            re.I,
+        ),
+    ),
+    (
+        JDSectionKind.RESPONSIBILITIES,
+        re.compile(
+            r"^(?:mô\s+tả\s+công\s+việc|trách\s+nhiệm(?:\s+chính|\s+công\s+việc)?|nhiệm\s+vụ(?:\s+chính)?|"
+            r"công\s+việc\s+(?:hàng\s+ngày|chính)|(?:key|main|core|day[- ]to[- ]day)\s+responsibilities|"
+            r"responsibilities\s*(?:&|and|/)|what\s+you(?:'ll|\s+will)\s+do|scope\s+of\s+work)\b",
+            re.I,
+        ),
+    ),
+    (
+        JDSectionKind.ABOUT_COMPANY,
+        re.compile(
+            r"^(?:về\s+chúng\s+tôi|về\s+công\s+ty|giới\s+thiệu(?:\s+công\s+ty|\s+chung)?|"
+            r"about\s+(?:us|the\s+company|the\s+team)|company\s+overview)\b",
             re.I,
         ),
     ),
@@ -271,19 +334,37 @@ def _normalize_line_for_inspection(raw_line: str) -> str:
     return re.sub(r"\s+", " ", "".join(chars)).strip()
 
 
+def _strip_heading_decorations(clean_line: str) -> str:
+    without_roman = _HEADING_ROMAN_RE.sub("", clean_line)
+    cleaned = _HEADING_DECORATION_RE.sub("", without_roman).strip()
+    cleaned = _HEADING_ROMAN_RE.sub("", cleaned).strip()
+    return _HEADING_DECORATION_RE.sub("", cleaned).strip()
+
+
 def _detect_heading_kind(clean_line: str) -> JDSectionKind | None:
     if len(clean_line) > 95:
         return None
     # Bullet items with technical content are list items, not section headings, unless short & colon-ended.
-    starts_with_bullet = bool(re.match(r"^\s*[•▪◦‣➤\-*–—+]\s+", clean_line))
+    starts_with_bullet = bool(re.match(r"^\s*[•▪◦‣➤➢✓✔☑❖✦►\-*–—+]\s+", clean_line))
     if starts_with_bullet and not clean_line.endswith(":") and len(clean_line) > 40:
         return None
-    candidate = _HEADING_DECORATION_RE.sub("", clean_line).strip()
+    candidate = _strip_heading_decorations(clean_line)
     if not candidate or len(candidate) > 75:
         return None
     for kind, pattern in _SECTION_HEADING_RULES:
         if pattern.fullmatch(candidate):
             return kind
+    # Composite heading fallback for short non-bullet section headings (<= 80 chars).
+    is_colon_heading = clean_line.endswith(":") and ":" not in clean_line[:-1]
+    is_numbered_heading = (
+        ":" not in clean_line
+        and not clean_line.endswith((".", ";"))
+        and bool(_NUMBERED_OR_HASH_HEADING_START_RE.match(clean_line))
+    )
+    if not starts_with_bullet and len(clean_line) <= 80 and (is_colon_heading or is_numbered_heading):
+        for kind, pattern in _COMPOSITE_HEADING_RULES:
+            if pattern.search(candidate):
+                return kind
     return None
 
 

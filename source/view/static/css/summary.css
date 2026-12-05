@@ -50,6 +50,17 @@
   gap: 8px;
 }
 
+.v2-summary-page .badge,
+.v2-summary-header__badges .badge,
+.v2-coverage-card .badge,
+.v2-finding-group-head .badge,
+.outcome-card__right .badge {
+  width: fit-content;
+  max-width: 100%;
+  align-self: flex-start;
+  flex: 0 0 auto;
+}
+
 .v2-summary-header__actions {
   display: flex;
   flex-wrap: wrap;

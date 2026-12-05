@@ -94,14 +94,26 @@
     if (indicator) indicator.textContent = isSelected ? "◉" : "○";
   }
 
+  function syncSetupBilingualNodes() {
+    if (typeof document.querySelectorAll !== "function") return;
+    const isEn = isEnglishLocale();
+    for (const node of document.querySelectorAll("[data-setup-bi-vi]")) {
+      const nextText = isEn
+        ? node.getAttribute("data-setup-bi-en")
+        : node.getAttribute("data-setup-bi-vi");
+      if (nextText) node.textContent = nextText;
+    }
+  }
+
   function syncQuestionCountAndStructure(levelValue) {
     const hasJd = hasAttachedJd();
-    const qCount = (hasJd || levelValue === "fresher") ? 7 : 6;
+    const isIntern = levelValue === "intern";
+    const qCount = (hasJd || !isIntern) ? 7 : 6;
     const isEn = isEnglishLocale();
 
     if (summaryCount) {
       if (hasJd) {
-        summaryCount.textContent = isEn ? "7 questions (JD-weighted)" : trText("7 câu (ưu tiên theo JD)");
+        summaryCount.textContent = isEn ? "7-question JD-focused session" : "Phiên 7 câu ưu tiên theo JD";
       } else if (qCount === 7) {
         summaryCount.textContent = isEn ? "7 questions (all 4 types)" : trText("7 câu (đủ 4 dạng)");
       } else {
@@ -235,6 +247,7 @@
   }
   setSelectedMode(timingInput ? timingInput.value : "after_session");
   syncSummaryLang();
+  syncSetupBilingualNodes();
 
   function setSubmitLabel(text) {
     if (!submitBtn) return;
@@ -256,6 +269,7 @@
       syncQuestionCountAndStructure(levelSelect ? levelSelect.value : "fresher");
     }
     syncSummaryLang();
+    syncSetupBilingualNodes();
   });
   form.addEventListener("submit", async (event) => {
     if (submitting) {

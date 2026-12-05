@@ -6,20 +6,143 @@
   const encode = (value) => encodeURIComponent(String(value));
   const authHooks = new Set();
 
-  function sanitizeNextPath(candidate) {
-    if (typeof candidate !== "string" || !candidate.startsWith("/") || candidate.startsWith("//") || candidate.includes("\\")) {
-      return null;
+  function encodeSegment(seg) {
+    return encodeURIComponent(String(seg)).replace(/%2E/gi, ".").replace(/%5F/gi, "_").replace(/%2D/gi, "-");
+  }
+
+  function normalizeUiNextPath(path, query = "") {
+    if (typeof path !== "string" || !path) {
+      return "/dashboard";
+    }
+    let rawPath = path;
+    let rawQuery = typeof query === "string" ? query.replace(/^\?/, "") : "";
+    const qIdx = rawPath.indexOf("?");
+    if (qIdx !== -1 && !rawQuery) {
+      rawQuery = rawPath.slice(qIdx + 1);
+      rawPath = rawPath.slice(0, qIdx);
     }
     if (
-      candidate === "/api"
-      || candidate.startsWith("/api/")
-      || candidate.startsWith("/auth/")
-      || candidate === "/notifications/unread-count"
-      || candidate.startsWith("/notifications/unread-count?")
+      !rawPath.startsWith("/")
+      || rawPath.startsWith("//")
+      || rawPath.includes("\\")
+      || /[\r\n]/.test(rawPath)
+      || /[\r\n]/.test(rawQuery)
+    ) {
+      return "/dashboard";
+    }
+
+    const norm = rawPath.length > 1 ? rawPath.replace(/\/+$/, "") || "/" : rawPath;
+
+    if (norm === "/api" || norm.startsWith("/api/")) {
+      if (norm.startsWith("/api/sessions/")) {
+        const parts = norm.slice("/api/sessions/".length).split("/").filter(Boolean);
+        if (parts.length > 0) {
+          const sid = encodeSegment(parts[0]);
+          const sub = parts[1] || "";
+          if (sub === "summary") return `/sessions/${sid}/summary`;
+          if (sub === "exercises") return `/sessions/${sid}/exercises`;
+          if (
+            sub === "answers"
+            && parts.length >= 4
+            && ["evaluate", "evaluations", "follow-up", "replay"].includes(parts[3])
+          ) {
+            return `/sessions/${sid}/review?answer_id=${encodeURIComponent(parts[2])}`;
+          }
+          return `/sessions/${sid}`;
+        }
+        return "/setup";
+      }
+      if (norm === "/api/sessions") return "/setup";
+      if (norm === "/api/questions" || norm.startsWith("/api/questions/")) return "/question-bank";
+      if (norm === "/api/jd-analyses" || norm.startsWith("/api/jd-analyses/")) return "/jd";
+      if (norm === "/api/learning-paths" || norm.startsWith("/api/learning-paths/")) return "/learning-path";
+      if (norm.startsWith("/api/replays/runs/")) {
+        const rest = norm.slice("/api/replays/runs/".length).replace(/^\/+|\/+$/g, "");
+        const runId = rest ? rest.split("/", 1)[0] : "";
+        return runId ? `/replays/runs/${encodeSegment(runId)}` : "/replays";
+      }
+      if (norm === "/api/replays" || norm.startsWith("/api/replays/")) return "/replays";
+      if (norm === "/api/profile" || norm.startsWith("/api/profile/")) return "/profile";
+      return "/dashboard";
+    }
+
+    if (norm === "/auth" || norm.startsWith("/auth/")) {
+      if (norm === "/auth/account") {
+        return rawQuery ? `/auth/account?${rawQuery}` : "/auth/account";
+      }
+      if (norm.startsWith("/auth/account/")) {
+        return "/auth/account";
+      }
+      return "/dashboard";
+    }
+
+    if (norm.startsWith("/notifications/")) {
+      return "/notifications";
+    }
+
+    if (norm === "/jd/analyze") return "/jd";
+    if (norm === "/setup/start") return "/setup";
+
+    if (norm.startsWith("/sessions/")) {
+      const parts = norm.slice("/sessions/".length).split("/").filter(Boolean);
+      if (parts.length >= 4 && parts[1] === "answers") {
+        const sid = encodeSegment(parts[0]);
+        const tail = parts[3];
+        if (tail === "evaluate" || (parts.length >= 5 && tail === "replay" && parts[4] === "start")) {
+          return `/sessions/${sid}/review?answer_id=${encodeURIComponent(parts[2])}`;
+        }
+      }
+      if (parts.length === 2 && ["answers", "end", "next", "draft"].includes(parts[1])) {
+        return `/sessions/${encodeSegment(parts[0])}`;
+      }
+    }
+
+    if (norm.startsWith("/replays/")) {
+      const parts = norm.slice("/replays/".length).split("/").filter(Boolean);
+      if (
+        (parts.length === 2 && parts[1] === "start")
+        || (parts.length === 3 && parts[0] === "cases" && parts[2] === "start")
+      ) {
+        return "/replays";
+      }
+      if (parts.length >= 3 && parts[0] === "runs") {
+        return `/replays/runs/${encodeSegment(parts[1])}`;
+      }
+    }
+
+    return rawQuery ? `${rawPath}?${rawQuery}` : rawPath;
+  }
+
+  function sanitizeNextPath(candidate) {
+    if (
+      typeof candidate !== "string"
+      || !candidate.startsWith("/")
+      || candidate.startsWith("//")
+      || candidate.includes("\\")
+      || /[\r\n]/.test(candidate)
     ) {
       return null;
     }
-    return candidate;
+    const qIdx = candidate.indexOf("?");
+    const rawPath = qIdx === -1 ? candidate : candidate.slice(0, qIdx);
+    const norm = rawPath.length > 1 ? rawPath.replace(/\/+$/, "") || "/" : rawPath;
+    if (
+      norm === "/api"
+      || norm.startsWith("/api/")
+      || norm === "/auth"
+      || norm === "/auth/login"
+      || norm.startsWith("/auth/login/")
+      || norm === "/auth/register"
+      || norm.startsWith("/auth/register/")
+      || norm === "/auth/logout"
+      || norm.startsWith("/auth/logout/")
+      || norm === "/auth/me"
+      || norm.startsWith("/auth/me/")
+      || norm === "/notifications/unread-count"
+    ) {
+      return null;
+    }
+    return normalizeUiNextPath(candidate);
   }
 
   function resolveClientLoginUrl(serverLoginUrl) {
@@ -43,9 +166,9 @@
           } catch (_err) {
             decoded = "";
           }
-          if (!sanitizeNextPath(decoded)) {
-            return `${prefix}?next=%2Fdashboard`;
-          }
+          const sanitized = sanitizeNextPath(decoded);
+          const safeTarget = sanitized || normalizeUiNextPath(decoded);
+          return `${prefix}?next=${encodeURIComponent(safeTarget)}`;
         }
       }
       return serverLoginUrl;
@@ -208,6 +331,8 @@
   }
 
   const api = {
+    sanitizeNextPath,
+    normalizeUiNextPath,
     onAuthRequired(callback) {
       if (typeof callback !== "function") return () => {};
       authHooks.add(callback);

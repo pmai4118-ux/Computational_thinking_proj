@@ -80,13 +80,19 @@
     </div>
 
     <div class="v2-qb-diff-row">
+      {% set diff_counts = {
+        'foundational': questions_data.questions | selectattr('difficulty', 'equalto', 'foundational') | list | length,
+        'applied': questions_data.questions | selectattr('difficulty', 'equalto', 'applied') | list | length,
+        'intermediate': questions_data.questions | selectattr('difficulty', 'equalto', 'intermediate') | list | length,
+        'advanced': questions_data.questions | selectattr('difficulty', 'equalto', 'advanced') | list | length
+      } %}
       <span class="v2-qb-diff-label" data-i18n="qb.diff_label">{{ t('qb.diff_label') }}:</span>
       <div class="v2-qb-diff-pills" role="group" aria-label="{{ t('qb.diff_label') }}" data-i18n-aria-label="qb.diff_label">
         <button type="button" class="qb-diff-pill is-active" data-difficulty-pill="all" aria-pressed="true" data-i18n="qb.diff.all">{{ t('qb.diff.all') }}</button>
-        <button type="button" class="qb-diff-pill" data-difficulty-pill="foundational" aria-pressed="false" data-i18n="qb.diff.foundational">{{ t('qb.diff.foundational') }}</button>
-        <button type="button" class="qb-diff-pill" data-difficulty-pill="applied" aria-pressed="false" data-i18n="qb.diff.applied">{{ t('qb.diff.applied') }}</button>
-        <button type="button" class="qb-diff-pill" data-difficulty-pill="intermediate" aria-pressed="false" data-i18n="qb.diff.intermediate">{{ t('qb.diff.intermediate') }}</button>
-        <button type="button" class="qb-diff-pill" data-difficulty-pill="advanced" aria-pressed="false" data-i18n="qb.diff.advanced">{{ t('qb.diff.advanced') }}</button>
+        <button type="button" class="qb-diff-pill" data-difficulty-pill="foundational" aria-pressed="false" data-i18n="qb.diff.foundational"{% if diff_counts['foundational'] == 0 %} hidden{% endif %}>{{ t('qb.diff.foundational') }}</button>
+        <button type="button" class="qb-diff-pill" data-difficulty-pill="applied" aria-pressed="false" data-i18n="qb.diff.applied"{% if diff_counts['applied'] == 0 %} hidden{% endif %}>{{ t('qb.diff.applied') }}</button>
+        <button type="button" class="qb-diff-pill" data-difficulty-pill="intermediate" aria-pressed="false" data-i18n="qb.diff.intermediate"{% if diff_counts['intermediate'] == 0 %} hidden{% endif %}>{{ t('qb.diff.intermediate') }}</button>
+        <button type="button" class="qb-diff-pill" data-difficulty-pill="advanced" aria-pressed="false" data-i18n="qb.diff.advanced"{% if diff_counts['advanced'] == 0 %} hidden{% endif %}>{{ t('qb.diff.advanced') }}</button>
       </div>
 
       <!-- Synchronized accessible select preserved for keyboard/form & test contracts -->

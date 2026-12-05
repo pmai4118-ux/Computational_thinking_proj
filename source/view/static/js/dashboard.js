@@ -344,6 +344,8 @@
         difficulty: diff,
         solved: 0,
         total: 0,
+        family_solved: 0,
+        family_total: 0,
         attempting: 0,
         decidable_evaluations_count: 0,
         rubric_average_percent: null,
@@ -354,6 +356,15 @@
   function renderStatsCard(kpis) {
     if (!kpis) return;
     const breakdown = normalizeBreakdown(kpis);
+    const useFamilies = Number(kpis.question_family_total ?? 0) > 0;
+    const getTierTotal = (item) => Math.max(
+      0,
+      Number((useFamilies ? item.family_total : item.total) ?? item.total ?? 0),
+    );
+    const getTierSolved = (item) => Math.max(
+      0,
+      Number((useFamilies ? item.family_solved : item.solved) ?? item.solved ?? 0),
+    );
     const svg = $("[data-dash-ring-svg]");
 
     // Allocate horseshoe sweep across tiers with total > 0 so solving all available questions fills 100% of the arc
@@ -365,15 +376,15 @@
       const totalSweep = 268;
       const gapDeg = 8;
 
-      const activeTiers = breakdown.filter((item) => Math.max(0, Number(item.total || 0)) > 0);
+      const activeTiers = breakdown.filter((item) => getTierTotal(item) > 0);
       const segments = activeTiers.length > 0 ? activeTiers : breakdown;
       const gapCount = Math.max(0, segments.length - 1);
       const usableDeg = Math.max(40, totalSweep - gapDeg * gapCount);
       const minDeg = Math.min(28, usableDeg / Math.max(1, segments.length));
-      const sumTotals = segments.reduce((acc, item) => acc + Math.max(0, Number(item.total || 0)), 0);
+      const sumTotals = segments.reduce((acc, item) => acc + getTierTotal(item), 0);
 
       const rawSpans = segments.map((item) => {
-        const total = Math.max(0, Number(item.total || 0));
+        const total = getTierTotal(item);
         if (sumTotals <= 0) return usableDeg / segments.length;
         return Math.max(minDeg, (total / sumTotals) * usableDeg);
       });
@@ -395,8 +406,8 @@
           "stroke-width": "8",
         }));
 
-        const total = Math.max(0, Number(item.total || 0));
-        const solved = Math.max(0, Math.min(total, Number(item.solved || 0)));
+        const total = getTierTotal(item);
+        const solved = Math.max(0, Math.min(total, getTierSolved(item)));
         if (total > 0 && solved > 0) {
           const fillSpan = solved >= total ? segSpan : Math.max(3, segSpan * (solved / total));
           frag.append(svgEl("path", {
@@ -410,9 +421,18 @@
       svg.replaceChildren(frag);
     }
 
-    const solvedCount = Math.max(0, Number(kpis.unique_questions_solved ?? 0));
-    const bankTotal = Math.max(0, Number(kpis.question_bank_total ?? 0));
-    const attCount = Math.max(0, Number(kpis.attempting_questions_count ?? 0));
+    const solvedCount = Math.max(
+      0,
+      Number((useFamilies ? kpis.unique_families_solved : kpis.unique_questions_solved) ?? 0),
+    );
+    const bankTotal = Math.max(
+      0,
+      Number((useFamilies ? kpis.question_family_total : kpis.question_bank_total) ?? 0),
+    );
+    const attCount = Math.max(
+      0,
+      Number((useFamilies ? kpis.unique_families_attempting : kpis.attempting_questions_count) ?? 0),
+    );
     const decidableCount = Math.max(0, Number(kpis.decidable_evaluations_count ?? 0));
     const unresolvedCount = Math.max(0, Number(kpis.unresolved_evaluations_count ?? 0));
     const pendingCount = Math.max(0, Number(kpis.pending_evaluations_count ?? 0));
@@ -581,37 +601,45 @@
       scopeNote.textContent = ui(
         "dash.stats_scope_note",
         isEn
-          ? `Total of ${bankTotal} items spans both approved VI + EN question versions.`
-          : `Tổng ${bankTotal} câu gồm cả bản tiếng Việt và tiếng Anh đã duyệt.`,
+          ? `Counted across ${bankTotal} question families (deduplicating VI + EN variants).`
+          : `Tính theo ${bankTotal} chủ đề câu hỏi (gộp bản tiếng Việt và tiếng Anh đã duyệt).`,
         { total: bankTotal },
       );
     }
 
-    // 4 Difficulty Tiles (keep all 4 rendered; muted .is-empty for total === 0; no non-interactive tabindex)
+    // 4 Difficulty Tiles (keep all 4 rendered; compact "Chưa mở" / "Upcoming" for total === 0)
     const diffList = $("[data-dash-diff-list]");
     if (diffList) {
       const statsCard = $("[data-dash-stats-card]");
       const frag = document.createDocumentFragment();
       for (const tier of breakdown) {
-        const tierTotal = Math.max(0, Number(tier.total || 0));
-        const tierSolved = Math.max(0, Number(tier.solved || 0));
+        const tierTotal = getTierTotal(tier);
+        const tierSolved = getTierSolved(tier);
         const isEmpty = tierTotal <= 0;
         const tile = el("div", `dash-diff-tile dash-diff-tile--${tier.difficulty}${isEmpty ? " is-empty" : ""}`);
         tile.setAttribute("role", "listitem");
         tile.dataset.diffTier = tier.difficulty;
 
         const label = el("span", "dash-diff-tile__label", ui(`dash.diff.${tier.difficulty}`, tier.difficulty));
-        const countWrap = el("span", "dash-diff-tile__count");
-        const solvedStrong = el("strong", "", String(tierSolved));
-        solvedStrong.setAttribute("data-diff-solved", "");
-        const totalWrap = el("span", "dash-diff-tile__total");
-        const totalNum = el("span", "", String(tierTotal));
-        totalNum.setAttribute("data-diff-total", "");
-        totalWrap.append(document.createTextNode("/"), totalNum);
-        countWrap.append(solvedStrong, totalWrap);
-        tile.append(label, countWrap);
+        if (isEmpty) {
+          const upcoming = el(
+            "span",
+            "dash-diff-tile__upcoming",
+            ui("dash.diff_upcoming", isEn ? "Upcoming" : "Chưa mở"),
+          );
+          upcoming.setAttribute("data-diff-upcoming", "");
+          tile.append(label, upcoming);
+        } else {
+          const countWrap = el("span", "dash-diff-tile__count");
+          const solvedStrong = el("strong", "", String(tierSolved));
+          solvedStrong.setAttribute("data-diff-solved", "");
+          const totalWrap = el("span", "dash-diff-tile__total");
+          const totalNum = el("span", "", String(tierTotal));
+          totalNum.setAttribute("data-diff-total", "");
+          totalWrap.append(document.createTextNode("/"), totalNum);
+          countWrap.append(solvedStrong, totalWrap);
+          tile.append(label, countWrap);
 
-        if (!isEmpty) {
           const highlight = () => {
             if (statsCard) statsCard.dataset.activeDiff = tier.difficulty;
             tile.classList.add("is-highlighted");
@@ -1206,29 +1234,23 @@
     });
   }
 
-  // Accessible click/keyboard toggleable Heatmap Info Disclosure
+  // Accessible click/keyboard toggleable Heatmap Info Disclosure + Escape Dismissal for Info & Cell Tooltip
   const hmInfoBtn = $("[data-dash-hm-info-btn]");
   const hmInfoPanel = $("[data-dash-hm-info-panel]");
   const hmInfoWrap = $("[data-dash-hm-info-wrap]");
-  if (hmInfoBtn && hmInfoPanel) {
-    const setHmInfoOpen = (open, restoreFocus = false) => {
-      hmInfoBtn.setAttribute("aria-expanded", String(open));
-      hmInfoPanel.hidden = !open;
-      if (!open && restoreFocus) {
-        hmInfoBtn.focus?.();
-      }
-    };
+  const setHmInfoOpen = (open, restoreFocus = false) => {
+    if (!hmInfoBtn || !hmInfoPanel) return;
+    hmInfoBtn.setAttribute("aria-expanded", String(open));
+    hmInfoPanel.hidden = !open;
+    if (!open && restoreFocus && document.activeElement !== hmInfoBtn) {
+      hmInfoBtn.focus?.({ preventScroll: true });
+    }
+  };
 
+  if (hmInfoBtn && hmInfoPanel) {
     hmInfoBtn.addEventListener("click", () => {
       const nextOpen = hmInfoBtn.getAttribute("aria-expanded") !== "true";
       setHmInfoOpen(nextOpen);
-    });
-
-    document.addEventListener?.("keydown", (ev) => {
-      if (ev.key === "Escape" && !hmInfoPanel.hidden) {
-        ev.preventDefault();
-        setHmInfoOpen(false, true);
-      }
     });
 
     document.addEventListener?.("click", (ev) => {
@@ -1240,6 +1262,31 @@
       setHmInfoOpen(false);
     });
   }
+
+  document.addEventListener?.("keydown", (ev) => {
+    if (!ev || ev.key !== "Escape") return;
+    let dismissed = false;
+    if (hmInfoPanel && !hmInfoPanel.hidden) {
+      const focusInsidePanel = Boolean(
+        hmInfoPanel.contains?.(document.activeElement) && document.activeElement !== hmInfoBtn,
+      );
+      setHmInfoOpen(false, focusInsidePanel);
+      dismissed = true;
+    }
+    const tip = $("[data-dash-hm-tooltip]");
+    if (tip && !tip.hidden) {
+      hideTooltip();
+      dismissed = true;
+    }
+    if (selectedDate) {
+      selectedDate = null;
+      $$(".dash-cell.is-selected").forEach((cell) => cell.classList.remove("is-selected"));
+      dismissed = true;
+    }
+    if (dismissed) {
+      ev.preventDefault?.();
+    }
+  }, true);
 
   const rangeSelect = $("[data-dash-range-select]");
   if (rangeSelect) {

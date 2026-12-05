@@ -95,6 +95,7 @@
   const ZOOM_STEP = 0.15;
   const POLL_INTERVAL_MS = 750;
 
+  let rawRunState = null;
   let runState = null;
   let viewMode = "overview";
   let focusedNodeId = null;
@@ -110,6 +111,7 @@
   let pollTimer = null;
   let renderedTreeButtons = new Map();
   let renderedProposeBtn = null;
+  let debriefCardEl = null;
   let camera = { scale: 1, tx: 0, ty: 0, userAdjusted: false };
   let savedCamera = null;
   let savedTopologyKey = "";
@@ -118,6 +120,136 @@
   const explicitlyOpenedIds = new Set();
   const revealedParents = new Set();
   const collapsedParents = new Set();
+
+  function contentTr(text) {
+    if (typeof text !== "string" || !text) return text;
+    const locale = isEn() ? "en" : "vi";
+    const fromCatalog = window.__I18N__?.content?.(text, locale);
+    if (fromCatalog && fromCatalog !== text) return fromCatalog;
+    return window.__I18N__?.tr?.(text) ?? text;
+  }
+
+  function sanitizeHeadingText(rawTitle) {
+    let clean = String(rawTitle || "").trim();
+    if (clean.toLowerCase().startsWith("decision replay:")) {
+      clean = clean.slice("decision replay:".length).trim();
+    }
+    clean = clean.replace(/\bcase\.[a-zA-Z0-9._-]+\b\s*[:\-–—]?\s*/gi, "").trim();
+    return clean || String(rawTitle || "").trim();
+  }
+
+  function localizeReplayPayload(raw) {
+    if (!raw || typeof raw !== "object") return raw;
+    return {
+      ...raw,
+      title: contentTr(raw.title),
+      summary: contentTr(raw.summary),
+      question_prompt: raw.question_prompt ? contentTr(raw.question_prompt) : raw.question_prompt,
+      question_constraints: Array.isArray(raw.question_constraints)
+        ? raw.question_constraints.map((item) => contentTr(item))
+        : raw.question_constraints,
+      question_assumptions: Array.isArray(raw.question_assumptions)
+        ? raw.question_assumptions.map((item) => contentTr(item))
+        : raw.question_assumptions,
+      demo_mode_label: raw.demo_mode_label ? contentTr(raw.demo_mode_label) : raw.demo_mode_label,
+      blind_spots: Array.isArray(raw.blind_spots)
+        ? raw.blind_spots.map((b) => ({
+            ...b,
+            label_vi: contentTr(b.label_vi),
+            evidence_summary: contentTr(b.evidence_summary),
+          }))
+        : raw.blind_spots,
+      nodes: Array.isArray(raw.nodes)
+        ? raw.nodes.map((n) => ({
+            ...n,
+            branch_label: contentTr(n.branch_label),
+            title: contentTr(n.title),
+            situation: contentTr(n.situation),
+            consequence_summary: contentTr(n.consequence_summary),
+            system_impact: contentTr(n.system_impact),
+            tradeoff_note: contentTr(n.tradeoff_note),
+            state_delta: contentTr(n.state_delta),
+            comparison_note: n.comparison_note ? contentTr(n.comparison_note) : n.comparison_note,
+            assumptions_used: Array.isArray(n.assumptions_used)
+              ? n.assumptions_used.map((a) => contentTr(a))
+              : n.assumptions_used,
+            trace_steps: Array.isArray(n.trace_steps)
+              ? n.trace_steps.map((s) => ({
+                  ...s,
+                  actor: contentTr(s.actor),
+                  event: contentTr(s.event),
+                  state_after: s.state_after ? contentTr(s.state_after) : s.state_after,
+                  time_label: s.time_label ? contentTr(s.time_label) : s.time_label,
+                }))
+              : n.trace_steps,
+            invariants: Array.isArray(n.invariants)
+              ? n.invariants.map((inv) => ({
+                  ...inv,
+                  name: contentTr(inv.name),
+                  detail: contentTr(inv.detail),
+                }))
+              : n.invariants,
+            options: Array.isArray(n.options)
+              ? n.options.map((opt) => ({
+                  ...opt,
+                  label: contentTr(opt.label),
+                  action_summary: contentTr(opt.action_summary),
+                }))
+              : n.options,
+          }))
+        : raw.nodes,
+    };
+  }
+
+  function syncReplayHeaderAndPrompt(state) {
+    if (!state) return;
+    const headingEl = document.querySelector("#replay-run-heading");
+    if (headingEl && state.title) {
+      headingEl.textContent = sanitizeHeadingText(state.title);
+    }
+    if (root && typeof root.querySelector === "function") {
+      const previewEl = root.querySelector(".replay-prompt-preview");
+      const previewText = state.summary || state.question_prompt || "";
+      if (previewEl && previewText) {
+        if (window.InterviewMarkdown?.formatInline) {
+          window.InterviewMarkdown.formatInline(previewEl, previewText);
+        } else {
+          previewEl.textContent = previewText;
+        }
+      }
+      const promptBodyEl = root.querySelector(".replay-prompt-text");
+      const fullText = state.question_prompt || state.summary || "";
+      if (promptBodyEl && fullText) {
+        if (window.InterviewMarkdown?.formatRichText) {
+          window.InterviewMarkdown.formatRichText(promptBodyEl, fullText);
+        } else {
+          promptBodyEl.textContent = fullText;
+        }
+      }
+      const constraintsUl = root.querySelector(".replay-constraints");
+      if (constraintsUl && Array.isArray(state.question_constraints) && state.question_constraints.length) {
+        constraintsUl.replaceChildren();
+        for (const c of state.question_constraints) {
+          const li = el("li");
+          if (window.InterviewMarkdown?.formatInline) {
+            window.InterviewMarkdown.formatInline(li, c);
+          } else {
+            li.textContent = c;
+          }
+          constraintsUl.append(li);
+        }
+      }
+      if (fullPromptPanel && typeof fullPromptPanel.querySelector === "function") {
+        const plainList = fullPromptPanel.querySelector(".replay-plain-list");
+        if (plainList && Array.isArray(state.question_assumptions) && state.question_assumptions.length) {
+          plainList.replaceChildren();
+          for (const a of state.question_assumptions) {
+            plainList.append(el("li", "", a));
+          }
+        }
+      }
+    }
+  }
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -450,8 +582,14 @@
     return raw;
   }
 
+  function stripDimensionPrefix(text) {
+    return String(text || "")
+      .trim()
+      .replace(/^(?:dữ\s*liệu|data|vận\s*hành|operations?)\s*:\s*/i, "");
+  }
+
   function cleanClause(text) {
-    return String(text || "").trim().replace(/[.。;]+$/, "");
+    return stripDimensionPrefix(text).replace(/[.。;]+$/, "");
   }
 
   function evaluateNodeDimensions(node) {
@@ -548,7 +686,7 @@
       const uncertainOp = operationalItems.find((i) => i.status === "uncertain");
       const preservedOp = operationalItems.find((i) => i.status === "preserved");
       const primary = brokenOp || warnOp || uncertainOp || preservedOp || operationalItems[0];
-      const primarySentence = firstSentence(primary.detail) || primary.name;
+      const primarySentence = stripDimensionPrefix(firstSentence(primary.detail) || primary.name);
 
       if (brokenOp) {
         operational = {
@@ -586,19 +724,42 @@
     return { safetyItems, operationalItems, safety, operational };
   }
 
+  function stripNegatedHazards(text) {
+    return String(text || "")
+      .replace(/\b0\s*(?:vòng\s+chờ(?:\s+deadlock)?|deadlocks?|oversells?|lỗi|đơn\s+vượt)/gi, " ")
+      .replace(/\b(?:deadlocks?|circular\s+waits?|oversells?)\s*=\s*0\b/gi, " ")
+      .replace(
+        /\b(?:zero|no)\s+(?:unhandled\s+)?(?:deadlocks?|circular\s+waits?|oversells?|corruption|negative\s+(?:wallets?|balances?))\b/gi,
+        " "
+      )
+      .replace(
+        /không\s+(?:có\s+|còn\s+|phát\s+sinh\s+|bị\s+)?(?:vòng\s+chờ(?:\s+khóa|\s+deadlock)?|deadlock|âm(?:\s+kho|\s+ví|\s+số\s+dư)?|ví\s+nào\s+âm|vỡ|mất\s+hàng|bán\s+lố|ghi\s+đè)/gi,
+        " "
+      )
+      .replace(/triệt\s+tiêu(?:\s+hoàn\s+toàn)?\s+(?:vòng\s+chờ|deadlock)/gi, " ");
+  }
+
   function classifyTraceStep(step) {
+    const actorText = `${step.actor || ""}`.toLowerCase();
     const timeText = `${step.time_label || ""}`.toLowerCase();
     const eventText = `${step.event || ""}`.toLowerCase();
     const primaryEvent = eventText.replace(/\([^)]*\)/g, " ");
     const stateText = `${step.state_after || ""}`.toLowerCase();
     const fullText = `${timeText} ${eventText} ${stateText}`;
+    const hazardFreeFull = stripNegatedHazards(fullText);
+    const hazardFreeEvent = stripNegatedHazards(primaryEvent);
+    const hazardFreeState = stripNegatedHazards(stateText);
     const isSongSong =
       timeText.includes("song song") ||
       primaryEvent.includes("song song") ||
       timeText.includes("concurrent") ||
       primaryEvent.includes("concurrent");
 
-    if (fullText.includes("deadlock") || fullText.includes("circular wait") || fullText.includes("vòng chờ")) {
+    if (
+      hazardFreeFull.includes("deadlock") ||
+      hazardFreeFull.includes("circular wait") ||
+      hazardFreeFull.includes("vòng chờ")
+    ) {
       return { key: "error", label: tReplay("Deadlock / Chặn chéo", "Deadlock / Circular wait"), isConcurrent: true };
     }
     if (
@@ -613,17 +774,40 @@
       return { key: "finish", label: tReplay("Kết thúc (0 dòng)", "Finished (0 rows)"), isConcurrent: isSongSong };
     }
     if (
-      primaryEvent.includes("rollback") ||
-      primaryEvent.includes("thất bại") ||
-      primaryEvent.includes("hủy") ||
-      stateText.includes("vỡ") ||
-      stateText.includes("mất hàng") ||
-      stateText.includes("oversold")
+      (hazardFreeEvent.includes("rollback") && !primaryEvent.includes("commit") && !hazardFreeEvent.includes("rollback trọn vẹn") && !hazardFreeEvent.includes("rollback toàn bộ")) ||
+      hazardFreeEvent.includes("thất bại") ||
+      hazardFreeEvent.includes("hủy") ||
+      hazardFreeState.includes("vỡ") ||
+      hazardFreeState.includes("mất hàng") ||
+      hazardFreeState.includes("oversold") ||
+      hazardFreeState.includes("overdrawn") ||
+      hazardFreeState.includes("violated")
     ) {
       return { key: "rollback", label: tReplay("Rollback / Lỗi", "Rollback / Error"), isConcurrent: isSongSong };
     }
     if (primaryEvent.includes("commit")) {
-      return { key: "commit", label: tReplay("Commit · Nhả khóa", "Commit · Release lock"), isConcurrent: isSongSong };
+      const releasesLock =
+        primaryEvent.includes("nhả khóa") ||
+        primaryEvent.includes("giải phóng") ||
+        primaryEvent.includes("release lock");
+      return {
+        key: "commit",
+        label: releasesLock
+          ? tReplay("Commit · Nhả khóa", "Commit · Release lock")
+          : tReplay("Commit · Hoàn tất", "Commit · Completed"),
+        isConcurrent: isSongSong,
+      };
+    }
+    if (
+      primaryEvent.includes("hoàn tất") ||
+      primaryEvent.includes("completed") ||
+      actorText.includes("kết quả kỳ vọng") ||
+      actorText.includes("expected outcome") ||
+      /\bdeadlocks?\s*=\s*0\b/.test(stateText) ||
+      stateText.includes("all invariants preserved") ||
+      stateText.includes("bất biến được giữ nguyên")
+    ) {
+      return { key: "commit", label: tReplay("Commit · Hoàn tất", "Commit · Completed"), isConcurrent: false };
     }
     if (primaryEvent.includes("nhả khóa") || primaryEvent.includes("giải phóng") || primaryEvent.includes("release lock")) {
       return { key: "release", label: tReplay("Nhả khóa", "Release lock"), isConcurrent: isSongSong };
@@ -636,7 +820,7 @@
       primaryEvent.includes("đợi ở khóa") ||
       primaryEvent.includes("treo") ||
       primaryEvent.includes("wait") ||
-      stateText.includes("chờ")
+      hazardFreeState.includes("chờ")
     ) {
       return { key: "wait", label: tReplay("Chờ khóa", "Waiting for lock"), isConcurrent: true };
     }
@@ -665,28 +849,45 @@
     if (!parts.length) return null;
     for (const part of parts) {
       const lower = part.toLowerCase();
+      const cleaned = stripNegatedHazards(lower);
+      const isSafeZero =
+        /\b(?:deadlocks?\s*=\s*0|0\s*(?:deadlocks?|oversells?|vòng\s+chờ)|zero\s+(?:deadlocks?|circular\s+waits?))\b/i.test(
+          part
+        ) ||
+        /không\s+(?:có\s+|còn\s+)?(?:vòng\s+chờ|deadlock|âm)/i.test(part) ||
+        /\b(?:all\s+invariants\s+preserved|committed\s+cleanly|giữ\s+nguyên|an\s+toàn)\b/i.test(part);
       const isAlert =
-        lower.includes("vỡ") ||
-        lower.includes("mất") ||
-        lower.includes("deadlock") ||
-        lower.includes("âm") ||
-        lower.includes("-1");
-      wrap.append(el("span", `trace-state-chip${isAlert ? " trace-state-chip--alert" : ""}`, part));
+        !isSafeZero &&
+        (cleaned.includes("vỡ") ||
+          cleaned.includes("mất") ||
+          cleaned.includes("deadlock") ||
+          cleaned.includes("âm") ||
+          cleaned.includes("-1") ||
+          cleaned.includes("oversold") ||
+          cleaned.includes("overdrawn") ||
+          cleaned.includes("violated") ||
+          cleaned.includes("aborted"));
+      const toneCls = isAlert
+        ? " trace-state-chip--alert"
+        : isSafeZero
+          ? " trace-state-chip--safe"
+          : "";
+      wrap.append(el("span", `trace-state-chip${toneCls}`, part));
     }
     return wrap;
   }
 
   function renderInvariantCard(inv) {
     const statusMeta = {
-      preserved: { cls: "badge--met", label: "Bảo toàn" },
-      warning: { cls: "badge--unresolved", label: "Có rủi ro" },
-      broken: { cls: "badge--unmet", label: "Vi phạm" },
-      uncertain: { cls: "badge--unresolved", label: "Chưa có kết luận" },
+      preserved: { cls: "badge--met", label: tReplay("Bảo toàn", "Preserved") },
+      warning: { cls: "badge--unresolved", label: tReplay("Có rủi ro", "Warning") },
+      broken: { cls: "badge--unmet", label: tReplay("Vi phạm", "Violated") },
+      uncertain: { cls: "badge--unresolved", label: tReplay("Chưa có kết luận", "Inconclusive") },
     };
     const meta = statusMeta[inv.status] || statusMeta.uncertain;
     const li = el("li", `invariant-card invariant-card--${inv.status}`);
     const top = el("div", "profile-entry__meta");
-    top.append(el("strong", "", inv.name));
+    top.append(el("strong", "", stripDimensionPrefix(inv.name)));
     top.append(el("span", `badge ${meta.cls}`, meta.label));
     li.append(top);
     li.append(el("p", "", inv.detail));
@@ -698,7 +899,13 @@
     if (!steps.length && !node.state_delta) return null;
 
     const section = el("div", "replay-detail-section");
-    section.append(el("h4", "replay-detail-section__title", "Diễn biến mô phỏng theo mốc thời gian"));
+    section.append(
+      el(
+        "h4",
+        "replay-detail-section__title",
+        tReplay("Diễn biến mô phỏng theo mốc thời gian", "Simulated execution timeline")
+      )
+    );
 
     if (node.state_delta) {
       section.append(el("p", "state-delta-pill", node.state_delta));
@@ -707,18 +914,21 @@
     if (steps.length) {
       const legend = el("div", "trace-legend");
       if (typeof legend.setAttribute === "function") {
-        legend.setAttribute("aria-label", "Chú thích mốc vòng đời khóa");
+        legend.setAttribute(
+          "aria-label",
+          tReplay("Chú thích mốc vòng đời khóa", "Lock lifecycle legend")
+        );
       }
       const phases = [
-        { cls: "trace-phase--acquire", text: "Lấy khóa / Ghi" },
+        { cls: "trace-phase--acquire", text: tReplay("Lấy khóa / Ghi", "Acquire lock / Write") },
         { sep: "·" },
-        { cls: "trace-phase--wait", text: "Chờ khóa" },
+        { cls: "trace-phase--wait", text: tReplay("Chờ khóa", "Waiting for lock") },
         { sep: "·" },
-        { cls: "trace-phase--commit", text: "Commit · Nhả khóa" },
+        { cls: "trace-phase--commit", text: tReplay("Commit · Hoàn tất", "Commit · Completed") },
         { sep: "/" },
-        { cls: "trace-phase--rollback", text: "Rollback / Lỗi" },
+        { cls: "trace-phase--rollback", text: tReplay("Rollback / Lỗi", "Rollback / Error") },
         { sep: "/" },
-        { cls: "trace-phase--finish", text: "Kết thúc (0 dòng)" },
+        { cls: "trace-phase--finish", text: tReplay("Kết thúc (0 dòng)", "Finished (0 rows)") },
       ];
       for (const p of phases) {
         if (p.sep) {
@@ -916,7 +1126,16 @@
     const answerText = state && state.linked_answer_text;
     if (!answerText) {
       if (answerQuoteNote) answerQuoteNote.hidden = true;
-      answerHost.append(el("p", "text-secondary", "Không có nội dung bài trả lời gắn với lượt này."));
+      answerHost.append(
+        el(
+          "p",
+          "text-secondary",
+          tReplay(
+            "Không có nội dung bài trả lời gắn với lượt này.",
+            "No submitted answer text is attached to this replay run."
+          )
+        )
+      );
       return;
     }
 
@@ -935,7 +1154,10 @@
 
     if (answerQuoteNote) {
       if (qStart !== null && qEnd !== null && qEnd > qStart) {
-        answerQuoteNote.textContent = "Đoạn tô sáng là trích đoạn khớp với điểm xuất phát trên cây.";
+        answerQuoteNote.textContent = tReplay(
+          "Đoạn tô sáng là trích đoạn khớp với điểm xuất phát trên cây.",
+          "The highlighted passage matches the anchor quote on the decision tree."
+        );
         answerQuoteNote.hidden = false;
       } else {
         answerQuoteNote.hidden = true;
@@ -1425,8 +1647,10 @@
     if (!api || typeof api.getReplayRun !== "function") return;
     try {
       const updated = await api.getReplayRun(runId);
-      runState = updated;
-      const status = updated.generation_status || "ready";
+      rawRunState = updated;
+      runState = localizeReplayPayload(updated);
+      syncReplayHeaderAndPrompt(runState);
+      const status = runState.generation_status || "ready";
       if (status === "ready") {
         stopGenerationPoll();
         syncRevealedParents(runState);
@@ -1468,7 +1692,9 @@
     if (genRetryBtn) genRetryBtn.disabled = true;
     try {
       const updated = await api.retryReplayGeneration(runId);
-      runState = updated;
+      rawRunState = updated;
+      runState = localizeReplayPayload(updated);
+      syncReplayHeaderAndPrompt(runState);
       updateStageControls(runState);
       renderOverviewTree(runState, { highlightNodeId: null });
       scheduleFitTree({ animate: false });
@@ -1664,13 +1890,15 @@
       const isCustom = node.origin === "custom_user_branch";
       const isSelected = activeId === node.id;
       const seen = isNodeSeen(node.id, state);
+      const unvisited = !seen && !isRoot;
       const parts = parseNodeTitleParts(node, state);
       const sev = classifyNodeSeverity(node, state);
+      const nodeVariant = unvisited ? "unvisited" : sev.key;
 
       const wrap = el("div", "dtree__node-wrap");
       const card = el(
         "button",
-        `dtree__node dtree__node--${sev.key}${isRoot ? " is-root" : ""}${isCustom ? " is-custom" : ""}${isSelected ? " is-active" : ""}`
+        `dtree__node dtree__node--${nodeVariant}${isRoot ? " is-root" : ""}${isCustom ? " is-custom" : ""}${isSelected ? " is-active" : ""}`
       );
       card.type = "button";
       card.disabled = navBusy || customBusy;
@@ -1678,14 +1906,18 @@
       card.title = parts.title;
       if (typeof card.setAttribute === "function") {
         const ariaParts = [parts.title];
-        if (sev.label) ariaParts.push(sev.label);
-        if (seen) ariaParts.push(tReplay("Đã xem", "Viewed"));
+        if (unvisited) {
+          ariaParts.push(tReplay("Chưa khám phá", "Unexplored"));
+        } else {
+          if (sev.label) ariaParts.push(sev.label);
+          if (seen) ariaParts.push(tReplay("Đã xem", "Viewed"));
+        }
         card.setAttribute("data-node-id", node.id);
         card.setAttribute("aria-label", ariaParts.join(" — "));
         if (isSelected) card.setAttribute("aria-current", "step");
       }
 
-      card.append(buildCardTopRow(parts, sev, Boolean(node.is_terminal)));
+      card.append(buildCardTopRow(parts, unvisited ? null : sev, Boolean(node.is_terminal)));
       card.append(el("span", "dtree__label", parts.title));
 
       if (isRoot && state.linked_answer_text) {
@@ -1708,8 +1940,8 @@
           )
         );
         card.append(seenTag);
-      } else if (!node.is_terminal) {
-        card.append(el("span", "dtree__unseen", tReplay("Chưa thử", "Untried")));
+      } else if (unvisited) {
+        card.append(el("span", "dtree__unseen", tReplay("Chưa khám phá", "Unexplored")));
       }
 
       card.addEventListener("click", () =>
@@ -1896,12 +2128,13 @@
     for (const entry of entries) {
       const child = entry.node;
       const seen = isNodeSeen(child.id, state);
+      const unvisited = !seen;
       const isCustom = child.origin === "custom_user_branch";
       const parts = parseNodeTitleParts(child, state);
       const sev = classifyNodeSeverity(child, state);
       const btn = el(
         "button",
-        `replay-child-card replay-child-card--${sev.key}${isCustom ? " is-custom" : ""}`
+        `replay-child-card replay-child-card--${unvisited ? "unvisited" : sev.key}${isCustom ? " is-custom" : ""}`
       );
       btn.type = "button";
       btn.disabled = customBusy;
@@ -1909,13 +2142,17 @@
       btn.title = parts.title;
       if (typeof btn.setAttribute === "function") {
         const ariaParts = [parts.title];
-        if (sev.label) ariaParts.push(sev.label);
-        if (seen) ariaParts.push(tReplay("Đã xem", "Viewed"));
+        if (unvisited) {
+          ariaParts.push(tReplay("Chưa khám phá", "Unexplored"));
+        } else {
+          if (sev.label) ariaParts.push(sev.label);
+          ariaParts.push(tReplay("Đã xem", "Viewed"));
+        }
         btn.setAttribute("data-node-id", child.id);
         btn.setAttribute("aria-label", ariaParts.join(" — "));
       }
 
-      btn.append(buildCardTopRow(parts, sev, Boolean(child.is_terminal)));
+      btn.append(buildCardTopRow(parts, unvisited ? null : sev, Boolean(child.is_terminal)));
       btn.append(el("span", "dtree__label", parts.title));
       if (entry.actionSummary && entry.actionSummary !== parts.title) {
         btn.append(el("span", "replay-child-card__summary", entry.actionSummary));
@@ -1926,6 +2163,8 @@
         if (typeof mark.setAttribute === "function") mark.setAttribute("aria-hidden", "true");
         seenTag.append(mark, document.createTextNode(tReplay("Đã xem", "Viewed")));
         btn.append(seenTag);
+      } else {
+        btn.append(el("span", "dtree__unseen", tReplay("Chưa khám phá", "Unexplored")));
       }
 
       btn.addEventListener("click", () =>
@@ -2011,6 +2250,170 @@
     updateCustomCharCount();
   }
 
+  function exploreAlternativeBranches() {
+    if (!runState || customBusy) return;
+    const expandable = getExpandableNonRootParentIds(runState);
+    for (const id of expandable) {
+      revealedParents.add(id);
+      collapsedParents.delete(id);
+    }
+    if (isSplitViewport()) {
+      renderOverviewTree(runState, { highlightNodeId: focusedNodeId || lastOpenedNodeId });
+      updateStageControls(runState);
+      scheduleFitTree({ animate: true });
+      const nextUnvisited = Array.from(renderedTreeButtons.entries()).find(
+        ([nId]) => nId !== runState.root_node_id && !isNodeSeen(nId, runState)
+      );
+      const focusBtn =
+        (nextUnvisited && nextUnvisited[1]) ||
+        renderedTreeButtons.get(runState.root_node_id) ||
+        null;
+      if (focusBtn && typeof focusBtn.focus === "function") {
+        focusBtn.focus({ preventScroll: true });
+      }
+      return;
+    }
+    return returnToOverview();
+  }
+
+  function renderDebriefCard(state, node, dims) {
+    if (!detailContent) return;
+    let card =
+      debriefCardEl ||
+      (typeof detailContent.querySelector === "function"
+        ? detailContent.querySelector("#replay-debrief-card")
+        : null);
+    if (!node || !node.is_terminal) {
+      if (card) card.hidden = true;
+      return;
+    }
+    if (!card) {
+      card = el("section", "replay-debrief-card");
+      card.id = "replay-debrief-card";
+      if (typeof card.setAttribute === "function") {
+        card.setAttribute("aria-labelledby", "replay-debrief-heading");
+      }
+      if (terminalActions && terminalActions.parentNode === detailContent && typeof detailContent.insertBefore === "function") {
+        detailContent.insertBefore(card, terminalActions);
+      } else {
+        detailContent.append(card);
+      }
+      debriefCardEl = card;
+    }
+    card.hidden = false;
+    card.replaceChildren();
+
+    const nodeMap = getNodeMap(state);
+    const { computePath } = deriveTreeIndex(state, nodeMap);
+    const pathIds = computePath(node.id);
+    const sev = classifyNodeSeverity(node, state);
+    card.className = `replay-debrief-card replay-debrief-card--${sev.key}`;
+
+    const head = el("div", "replay-debrief-card__head");
+    const titleWrap = el("div", "replay-debrief-card__title-wrap");
+    titleWrap.append(
+      el("span", "replay-debrief-card__kicker", tReplay("Tổng kết cuối nhánh", "End-of-branch debrief"))
+    );
+    const h3 = el(
+      "h3",
+      "replay-debrief-card__title",
+      tReplay(" Tóm tắt hành trình & bài học rút ra".trim(), "Path summary & key takeaway")
+    );
+    h3.id = "replay-debrief-heading";
+    titleWrap.append(h3);
+    head.append(titleWrap);
+    if (sev.label) {
+      const sevBadge = el("span", `dtree__sev dtree__sev--${sev.key}`);
+      const dot = el("span", "dtree__sev-dot");
+      if (typeof dot.setAttribute === "function") dot.setAttribute("aria-hidden", "true");
+      sevBadge.append(dot, document.createTextNode(sev.label));
+      head.append(sevBadge);
+    }
+    card.append(head);
+
+    // 1. Path taken
+    const pathBlock = el("div", "replay-debrief-card__row");
+    pathBlock.append(
+      el("span", "replay-debrief-card__label", tReplay("Lộ trình đã đi", "Path taken"))
+    );
+    const pathTrail = el("p", "replay-debrief-card__path");
+    const stepLabels = pathIds
+      .map((id) => nodeMap.get(id))
+      .filter(Boolean)
+      .map((n) => nodeDisplayName(n, state));
+    pathTrail.textContent = stepLabels.join(" → ");
+    pathBlock.append(pathTrail);
+    card.append(pathBlock);
+
+    // 2. Invariants preserved / broken
+    const invs = node.invariants || [];
+    if (invs.length) {
+      const invBlock = el("div", "replay-debrief-card__row");
+      invBlock.append(
+        el(
+          "span",
+          "replay-debrief-card__label",
+          tReplay("Bất biến bảo toàn / vi phạm", "Invariants preserved / broken")
+        )
+      );
+      const preservedCount = invs.filter((i) => i.status === "preserved").length;
+      const brokenCount = invs.filter((i) => i.status === "broken").length;
+      const warnCount = invs.length - preservedCount - brokenCount;
+      const countLine = el(
+        "p",
+        "replay-debrief-card__counts",
+        tReplay(
+          `${preservedCount} bảo toàn · ${brokenCount} vi phạm${warnCount > 0 ? ` · ${warnCount} cần lưu ý` : ""}`,
+          `${preservedCount} preserved · ${brokenCount} broken${warnCount > 0 ? ` · ${warnCount} caution` : ""}`
+        )
+      );
+      invBlock.append(countLine);
+
+      const invList = el("ul", "replay-debrief-card__invariants");
+      for (const inv of invs) {
+        const mark = inv.status === "preserved" ? "✓" : inv.status === "broken" ? "✕" : "!";
+        const li = el(
+          "li",
+          `replay-debrief-inv replay-debrief-inv--${inv.status}`,
+          `${mark} ${stripDimensionPrefix(inv.name)}`
+        );
+        invList.append(li);
+      }
+      invBlock.append(invList);
+      card.append(invBlock);
+    }
+
+    // 3. Key takeaway
+    const takeawayText =
+      (node.comparison_note || "").trim() ||
+      (node.tradeoff_note || "").trim() ||
+      (node.consequence_summary || "").trim();
+    if (takeawayText) {
+      const takeawayBlock = el("div", "replay-debrief-card__row");
+      takeawayBlock.append(
+        el("span", "replay-debrief-card__label", tReplay("Điểm cốt lõi cần nhớ", "Key takeaway"))
+      );
+      takeawayBlock.append(el("p", "replay-debrief-card__takeaway", takeawayText));
+      card.append(takeawayBlock);
+    }
+
+    // 4. Explore alternative branches action
+    const actionsRow = el("div", "replay-debrief-card__actions");
+    const exploreBtn = el(
+      "button",
+      "btn btn--secondary btn--sm replay-debrief-explore-btn",
+      tReplay("Khám phá nhánh khác trên cây", "Explore alternative branches")
+    );
+    exploreBtn.type = "button";
+    exploreBtn.disabled = customBusy;
+    if (typeof exploreBtn.setAttribute === "function") {
+      exploreBtn.setAttribute("data-debrief-explore", "1");
+    }
+    exploreBtn.addEventListener("click", () => exploreAlternativeBranches());
+    actionsRow.append(exploreBtn);
+    card.append(actionsRow);
+  }
+
   /* ------------------------------------------------------------------------
    * Node Detail Content Renderer (2-Level Hierarchy)
    * ------------------------------------------------------------------------ */
@@ -2083,6 +2486,7 @@
 
     renderSimulationDetails(node, state, dims);
     renderDirectChildren(state, node);
+    renderDebriefCard(state, node, dims);
 
     if (terminalActions) {
       terminalActions.hidden = !node.is_terminal;
@@ -2163,7 +2567,7 @@
     setViewAttr("detail");
     updateStageControls(runState);
     renderBreadcrumbs(runState, nodeId);
-    applyDetailCardSemantic(previewNode, runState);
+    applyDetailCardSemantic(isNodeSeen(nodeId, runState) ? previewNode : null, runState);
 
     const previewIsCustom = Boolean(previewNode && previewNode.origin === "custom_user_branch");
     if (nodeKicker) {
@@ -2312,8 +2716,10 @@
       return;
     }
 
-    runState = updatedState;
-    const resolvedId = updatedState.active_node_id || nodeId;
+    rawRunState = updatedState;
+    runState = localizeReplayPayload(updatedState);
+    syncReplayHeaderAndPrompt(runState);
+    const resolvedId = runState.active_node_id || nodeId;
     const wasRevealedBefore = revealedParents.has(resolvedId);
     focusedNodeId = resolvedId;
     lastOpenedNodeId = resolvedId;
@@ -2492,7 +2898,9 @@
 
     try {
       const updated = await api.addCustomReplayBranch(runId, parentId, proposal);
-      runState = updated;
+      rawRunState = updated;
+      runState = localizeReplayPayload(updated);
+      syncReplayHeaderAndPrompt(runState);
       customBusy = false;
       setStageBusy(false);
       customInput.value = "";
@@ -2788,13 +3196,12 @@
     });
   }
   function syncLocaleReloadMode() {
-    const shouldReload = !customInput || !customInput.value.trim();
-    if (typeof root.toggleAttribute === "function") {
-      root.toggleAttribute("data-locale-reload", shouldReload);
-    } else if (shouldReload && typeof root.setAttribute === "function") {
-      root.setAttribute("data-locale-reload", "");
-    } else if (!shouldReload && typeof root.removeAttribute === "function") {
+    if (!root) return;
+    if (typeof root.removeAttribute === "function") {
       root.removeAttribute("data-locale-reload");
+    }
+    if (typeof root.setAttribute === "function") {
+      root.setAttribute("data-locale-in-place", "1");
     }
   }
 
@@ -2804,23 +3211,51 @@
     customInput.addEventListener("input", syncLocaleReloadMode);
   }
 
+  let localeSyncToken = 0;
+
   if (typeof document.addEventListener === "function") {
     document.addEventListener("keydown", handleGlobalKeydown);
-    document.addEventListener("ui:locale-changed", () => {
+    document.addEventListener("ui:locale-changed", async () => {
       if (!runState) return;
+      const myLocaleToken = ++localeSyncToken;
       const savedDraft = customInput ? customInput.value : "";
       const wasPanelOpen = customPanelOpen;
-      renderOverviewTree(runState, { highlightNodeId: focusedNodeId || lastOpenedNodeId });
-      updateStageControls(runState);
-      if (viewMode === "detail" && focusedNodeId) {
-        renderNodeDetailContent(runState, focusedNodeId);
-        if (wasPanelOpen && customPanel) {
-          customPanelOpen = true;
-          customPanel.hidden = false;
+      const activeRunId = runState.run_id || runId;
+
+      const applyLocalizedState = (baseRaw) => {
+        rawRunState = baseRaw;
+        runState = localizeReplayPayload(baseRaw);
+        syncReplayHeaderAndPrompt(runState);
+        renderOverviewTree(runState, { highlightNodeId: focusedNodeId || lastOpenedNodeId });
+        updateStageControls(runState);
+        if (viewMode === "detail" && focusedNodeId) {
+          renderNodeDetailContent(runState, focusedNodeId);
+          if (wasPanelOpen && customPanel) {
+            customPanelOpen = true;
+            customPanel.hidden = false;
+          }
+          if (customInput) {
+            customInput.value = savedDraft;
+            updateCustomCharCount();
+          }
         }
-        if (customInput) customInput.value = savedDraft;
+        if (answerHost && runState.linked_answer_text) {
+          renderFormattedAnswer(runState);
+        }
+        syncLocaleReloadMode();
+      };
+
+      applyLocalizedState(rawRunState || runState);
+
+      if (api && typeof api.getReplayRun === "function" && activeRunId) {
+        try {
+          const refreshed = await api.getReplayRun(activeRunId);
+          if (myLocaleToken !== localeSyncToken || !refreshed) return;
+          applyLocalizedState(refreshed);
+        } catch (_err) {
+          /* Keep in-place localized presentation if network refresh fails. */
+        }
       }
-      syncLocaleReloadMode();
     });
   }
 
@@ -2830,7 +3265,9 @@
    * the tree cleanly into the canvas)
    * ------------------------------------------------------------------------ */
   function initializeState(state) {
-    runState = state;
+    rawRunState = state;
+    runState = localizeReplayPayload(state);
+    syncReplayHeaderAndPrompt(runState);
     revealedParents.clear();
     collapsedParents.clear();
     setViewAttr("overview");

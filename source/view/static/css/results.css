@@ -8,6 +8,8 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .page-shell .v2-evidence-header.app-page-header {
@@ -23,6 +25,8 @@
 
 .v2-evidence-header .app-page-header__copy {
   flex: 1 1 480px;
+  min-width: 0;
+  max-width: 100%;
   gap: 6px;
 }
 
@@ -627,29 +631,68 @@
 
 @media (max-width: 960px) {
   .v2-lens-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .page-shell .v2-lens-answer-card {
     position: static;
     max-height: none;
+    min-width: 0;
+    max-width: 100%;
   }
 }
 
-@media (max-width: 899px) {
+@media (max-width: 899.98px) {
   .v2-evidence-page {
     padding-bottom: 24px;
+  }
+
+  .v2-lens-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page-shell .v2-lens-answer-card {
+    position: static;
+    max-height: none;
+    padding: 18px 16px;
   }
 
   .v2-evidence-score-box {
     align-items: flex-start;
     width: 100%;
+    min-width: 0;
   }
 
   .v2-lens-answer-col {
     display: flex;
     flex-direction: column;
     gap: 12px;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .v2-lens-tabs {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .v2-lens-answer-body,
+  .evidence-quote p,
+  .selected-excerpt p,
+  .criterion-button__title {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .page-shell .v2-evidence-footer .action-row {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .page-shell .v2-evidence-footer .btn {
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
   }
 
   .v2-mobile-criterion-peek {

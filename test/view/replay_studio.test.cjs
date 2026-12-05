@@ -94,6 +94,7 @@ function mountReplayStudio({
   const docListeners = new Map();
   const scheduledTimers = [];
   const doc = {
+    documentElement: { lang: "vi" },
     activeElement: null,
     body: { style: {}, append() {} },
     querySelector(selector) {
@@ -136,6 +137,11 @@ function mountReplayStudio({
     async triggerKeydown(event) {
       for (const cb of docListeners.get("keydown") || []) {
         await cb({ preventDefault() {}, ...event });
+      }
+    },
+    async triggerEvent(name, event = {}) {
+      for (const cb of docListeners.get(name) || []) {
+        await cb(event);
       }
     },
   };
@@ -899,23 +905,69 @@ test("desktop split-view keeps tree interactive on left, highlights active path,
   assert.equal(studio.querySelector("[data-replay-studio]").dataset.viewMode, "overview");
 });
 
-test("semantic color coding + accessible status tags classify safe/warning/danger and avoid false safe on missing operational data", async () => {
+test("unvisited nodes stay neutral without outcome spoilers until selected, then reveal safe/warning/danger/neutral badges", async () => {
   const baseRun = makeTransferRun();
-  const runWithLegacy = {
-    ...baseRun,
-    nodes: baseRun.nodes.map((n) =>
-      n.id === "n_slow_leaf"
-        ? { ...n, invariants: n.invariants.filter((i) => i.category !== "operational") }
-        : n
-    ),
-  };
+  const visitedState = new Set(baseRun.visited_node_ids);
+  const fullStudio = mountReplayStudio({
+    initialRun: baseRun,
+    splitView: true,
+    api: {
+      selectReplayNode: async (_runId, nodeId) => {
+        visitedState.add(nodeId);
+        return {
+          ...baseRun,
+          active_node_id: nodeId,
+          visited_node_ids: Array.from(visitedState),
+        };
+      },
+      chooseReplayOption: async (_runId, _parentId, optionId) => {
+        const targetId = optionId === "o_safe" ? "n_safe_leaf" : "n_slow_leaf";
+        visitedState.add(targetId);
+        return {
+          ...baseRun,
+          active_node_id: targetId,
+          visited_node_ids: Array.from(visitedState),
+        };
+      },
+    },
+  });
 
-  // Standard run with full operational invariants
-  const fullStudio = mountReplayStudio({ initialRun: baseRun, api: {} });
-  const fullButtons = findByTag(fullStudio.querySelector("#replay-tree-nav"), "button");
-  const safeCard = fullButtons.find((b) => b.dataset.nodeId === "n_safe_leaf");
-  const warnCard = fullButtons.find((b) => b.dataset.nodeId === "n_slow_leaf");
-  const dangerCard = fullButtons.find((b) => b.dataset.nodeId === "n_deadlock");
+  // 1. Before selection: unvisited leaves render neutral dtree__node--unvisited + "Chưa khám phá", zero severity spoilers!
+  let fullButtons = findByTag(fullStudio.querySelector("#replay-tree-nav"), "button");
+  let safeCard = fullButtons.find((b) => b.dataset.nodeId === "n_safe_leaf");
+  let warnCard = fullButtons.find((b) => b.dataset.nodeId === "n_slow_leaf");
+  let dangerCard = fullButtons.find((b) => b.dataset.nodeId === "n_deadlock");
+
+  for (const unvisitedCard of [safeCard, warnCard, dangerCard]) {
+    assert.match(unvisitedCard.className, /dtree__node--unvisited/);
+    assert.doesNotMatch(unvisitedCard.className, /dtree__node--(safe|warning|danger|neutral)/);
+    assert.match(collectText(unvisitedCard), /Chưa khám phá/);
+    assert.doesNotMatch(collectText(unvisitedCard), /An toàn|Cảnh báo|Vi phạm|Chưa rõ/);
+    assert.doesNotMatch(unvisitedCard.getAttribute("aria-label") || "", /An toàn|Cảnh báo|Vi phạm|Chưa rõ/);
+  }
+
+  // Open visited split node n_ordered and verify its unvisited direct children are also spoiler-free
+  const orderedBtn = fullButtons.find((b) => b.dataset.nodeId === "n_ordered");
+  await orderedBtn.trigger("click");
+  const childCardsBefore = findByTag(fullStudio.querySelector("#replay-children-list"), "button").filter(
+    (b) => b.dataset && b.dataset.nodeId
+  );
+  assert.equal(childCardsBefore.length, 2);
+  for (const childBtn of childCardsBefore) {
+    assert.match(childBtn.className, /replay-child-card--unvisited/);
+    assert.doesNotMatch(collectText(childBtn), /An toàn|Cảnh báo|Vi phạm|Chưa rõ/);
+    assert.match(collectText(childBtn), /Chưa khám phá/);
+  }
+
+  // 2. Select each leaf -> reveals semantic safe / warning / danger badges on tree!
+  await safeCard.trigger("click");
+  await warnCard.trigger("click");
+  await dangerCard.trigger("click");
+
+  fullButtons = findByTag(fullStudio.querySelector("#replay-tree-nav"), "button");
+  safeCard = fullButtons.find((b) => b.dataset.nodeId === "n_safe_leaf");
+  warnCard = fullButtons.find((b) => b.dataset.nodeId === "n_slow_leaf");
+  dangerCard = fullButtons.find((b) => b.dataset.nodeId === "n_deadlock");
 
   assert.match(safeCard.className, /dtree__node--safe/);
   assert.match(collectText(safeCard), /An toàn/);
@@ -924,7 +976,16 @@ test("semantic color coding + accessible status tags classify safe/warning/dange
   assert.match(dangerCard.className, /dtree__node--danger/);
   assert.match(collectText(dangerCard), /Vi phạm/);
 
-  // Legacy run missing operational invariants must NOT show green "An toàn"
+  // 3. Legacy visited run missing operational invariants must NOT show green "An toàn"
+  const runWithLegacy = {
+    ...baseRun,
+    visited_node_ids: ["root", "n_ordered", "n_slow_leaf"],
+    nodes: baseRun.nodes.map((n) =>
+      n.id === "n_slow_leaf"
+        ? { ...n, invariants: n.invariants.filter((i) => i.category !== "operational") }
+        : n
+    ),
+  };
   const legacyStudio = mountReplayStudio({ initialRun: runWithLegacy, api: {} });
   const legacyCard = findByTag(legacyStudio.querySelector("#replay-tree-nav"), "button").find(
     (b) => b.dataset.nodeId === "n_slow_leaf"
@@ -932,6 +993,105 @@ test("semantic color coding + accessible status tags classify safe/warning/dange
   assert.match(legacyCard.className, /dtree__node--neutral/);
   assert.match(collectText(legacyCard), /Chưa rõ/);
   assert.doesNotMatch(collectText(legacyCard), /An toàn/);
+});
+
+test("t = 9ms safe outcome renders green Commit · Hoàn tất + safe chip, deduplicates Dữ liệu:, renders leaf debrief card, and re-fetches on locale switch", async () => {
+  const baseRun = makeTransferRun();
+  const richSafeRun = {
+    ...baseRun,
+    title: "Decision Replay: case.c03.transfer_deadlock — Phòng tránh Deadlock khi chuyển ví hai chiều",
+    nodes: baseRun.nodes.map((n) =>
+      n.id === "n_safe_leaf"
+        ? {
+            ...n,
+            trace_steps: [
+              {
+                time_label: "t = 9ms",
+                actor: "Kết quả kỳ vọng (mô phỏng)",
+                event: "150 + 250 = 400, không ví nào âm, 0 vòng chờ deadlock phát sinh theo cơ chế khóa tăng dần.",
+                state_after: "tổng = 400, deadlocks = 0",
+              },
+            ],
+            invariants: [
+              { category: "safety", name: "Dữ liệu: Không phát sinh vòng chờ khóa", status: "preserved", detail: "Thứ tự khóa tăng dần." },
+              { category: "safety", name: "Dữ liệu: Bảo toàn tổng số dư hai ví", status: "preserved", detail: "Tổng giữ nguyên 400." },
+              { category: "operational", name: "Vận hành: Tuần tự hóa gọn", status: "preserved", detail: "Giữ khóa vài ms." },
+            ],
+            comparison_note: "Khóa tăng dần kèm kiểm tra số dư trong khóa giúp triệt tiêu deadlock trọn vẹn.",
+          }
+        : n
+    ),
+  };
+
+  let refetchedCount = 0;
+  const studio = mountReplayStudio({
+    initialRun: richSafeRun,
+    api: {
+      selectReplayNode: async (_runId, nodeId) => ({
+        ...richSafeRun,
+        active_node_id: nodeId,
+        visited_node_ids: ["root", "n_ordered", nodeId],
+      }),
+      getReplayRun: async () => {
+        refetchedCount += 1;
+        return {
+          ...richSafeRun,
+          title: "Decision Replay: Preventing deadlocks in two-way wallet transfers",
+          active_node_id: "n_safe_leaf",
+          visited_node_ids: ["root", "n_ordered", "n_safe_leaf"],
+        };
+      },
+    },
+  });
+
+  // Raw case.c03... ID stripped from user heading
+  assert.doesNotMatch(studio.querySelector("#replay-run-heading").textContent, /case\.c03/i);
+
+  const safeBtn = findByTag(studio.querySelector("#replay-tree-nav"), "button").find(
+    (b) => b.dataset.nodeId === "n_safe_leaf"
+  );
+  await safeBtn.trigger("click");
+
+  // t = 9ms renders green trace-phase--commit ("Commit · Hoàn tất") and safe state chip ("deadlocks = 0")
+  const simBody = studio.querySelector("#replay-sim-details-body");
+  const phases = findByTag(simBody, "span").filter((s) => (s.className || "").includes("trace-phase--"));
+  const stepPhase = phases.find((s) => collectText(s).includes("Commit · Hoàn tất"));
+  assert.ok(stepPhase, "Expected t = 9ms safe step to classify as Commit · Hoàn tất");
+  assert.doesNotMatch(collectText(simBody), /Deadlock \/ Chặn chéo/);
+
+  const deadlocksChip = findByTag(simBody, "span").find((s) => collectText(s) === "deadlocks = 0");
+  assert.ok(deadlocksChip);
+  assert.match(deadlocksChip.className, /trace-state-chip--safe/);
+  assert.doesNotMatch(deadlocksChip.className, /trace-state-chip--alert/);
+
+  // Deduplicated "Dữ liệu:" prefix in safety verdict line & invariant cards
+  assert.doesNotMatch(studio.querySelector("#replay-verdict-safety").textContent, /Dữ liệu:/i);
+
+  // End-of-branch Debrief Card rendered with path, invariants summary, takeaway, and explore button
+  const debrief = studio.querySelector("#replay-detail-content").children.find(
+    (c) => c.id === "replay-debrief-card"
+  );
+  assert.ok(debrief && !debrief.hidden, "Expected #replay-debrief-card to be visible on leaf node");
+  const debriefText = collectText(debrief);
+  assert.match(debriefText, /Tổng kết cuối nhánh/);
+  assert.match(debriefText, /Khóa theo thứ tự ID → Giao dịch ngắn/);
+  assert.match(debriefText, /3 bảo toàn · 0 vi phạm/);
+  assert.match(debriefText, /triệt tiêu deadlock trọn vẹn/);
+
+  // Switch locale VI -> EN triggers api.getReplayRun(runId) and updates UI in-place
+  studio.doc.documentElement.lang = "en";
+  await studio.doc.triggerEvent("ui:locale-changed", { detail: { locale: "en" } });
+  assert.equal(refetchedCount, 1);
+  assert.equal(
+    studio.querySelector("#replay-run-heading").textContent,
+    "Preventing deadlocks in two-way wallet transfers"
+  );
+  assert.match(collectText(debrief), /End-of-branch debrief/);
+
+  // Clicking Explore alternative branches returns cleanly to overview
+  const exploreBtn = findByTag(debrief, "button").find((b) => b.getAttribute("data-debrief-explore") === "1");
+  await exploreBtn.trigger("click");
+  assert.equal(studio.querySelector("[data-replay-studio]").dataset.viewMode, "overview");
 });
 
 test("repetitive prefixes are extracted into micro-labels while card labels and detail titles stay crisp", async () => {

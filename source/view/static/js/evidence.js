@@ -30,6 +30,7 @@
   const retryButton = document.querySelector("#retry-review-load");
   const retryEvalButton = document.querySelector("#retry-review-evaluation");
   const nextButton = document.querySelector("#next-question");
+  const reviewExercisesLink = document.querySelector("#review-exercises-link");
   const content = document.querySelector("#review-content");
   const activity = window.InterviewActivity?.mount("review-activity", statusBox);
   const criteriaList = document.querySelector("#criteria-list");
@@ -114,6 +115,26 @@
       return "met";
     }
     return "unmet";
+  }
+
+  function setInlineMd(nodeEl, text) {
+    if (!nodeEl) return;
+    const str = String(text ?? "");
+    if (window.InterviewMarkdown?.formatInline) {
+      window.InterviewMarkdown.formatInline(nodeEl, str);
+    } else {
+      nodeEl.textContent = str;
+    }
+  }
+
+  function trimTrailingExplanation(message, explanationText) {
+    const msg = String(message || "").trim();
+    const exp = String(explanationText || "").trim();
+    if (!msg || !exp || msg === exp) return msg;
+    if (msg.endsWith(exp)) {
+      return msg.slice(0, msg.length - exp.length).trim();
+    }
+    return msg;
   }
 
   function element(tag, className, text) {
@@ -278,7 +299,10 @@
   function renderDetailFeedbackPanel(check, activeSegmentEntries) {
     const checkIdx = (evaluation.criterion_checks || []).findIndex((c) => c.criterion_id === check.criterion_id);
     if (detailPanelSubtitle) {
-      detailPanelSubtitle.textContent = fmt("display.criterion", {n:checkIdx+1,total:(evaluation.criterion_checks || []).length,text:check.criterion_label}, `Tiêu chí ${checkIdx + 1} / ${(evaluation.criterion_checks || []).length}: ${check.criterion_label}`);
+      setInlineMd(
+        detailPanelSubtitle,
+        fmt("display.criterion", {n:checkIdx+1,total:(evaluation.criterion_checks || []).length,text:check.criterion_label}, `Tiêu chí ${checkIdx + 1} / ${(evaluation.criterion_checks || []).length}: ${check.criterion_label}`)
+      );
     }
     if (!detailPanelBody) return;
     detailPanelBody.replaceChildren();
@@ -311,14 +335,22 @@
     detailPanelBody.append(element("p", "feedback-lead", check.explanation));
     appendOriginalFeedback(detailPanelBody, check);
 
+    let unresolvedShownInFeedback = false;
     if (feedback?.message && feedback.message !== check.explanation) {
-      detailPanelBody.append(feedbackSection(localeText("Nhận xét chi tiết"), feedback.message));
+      const dedupedMsg = trimTrailingExplanation(feedback.message, check.explanation);
+      if (dedupedMsg) {
+        detailPanelBody.append(feedbackSection(localeText("Nhận xét chi tiết"), dedupedMsg));
+        const reasonText = String(check.unresolved_reason || "").trim();
+        if (reasonText && dedupedMsg.includes(reasonText)) {
+          unresolvedShownInFeedback = true;
+        }
+      }
     }
     if (feedback?.suggestion) {
       detailPanelBody.append(feedbackSection(localeText("Gợi ý cải thiện"), feedback.suggestion, "feedback-section--action"));
     }
 
-    if (check.unresolved_reason) {
+    if (check.unresolved_reason && !unresolvedShownInFeedback) {
       detailPanelBody.append(element("p", "evidence-observation", fmt("display.unresolved", {text:check.unresolved_reason}, `Chưa đủ căn cứ: ${check.unresolved_reason}`)));
     }
 
@@ -353,7 +385,7 @@
       evidencePanelTitle.textContent = ui("phrase.0c869d63933f", "Nhận xét & căn cứ tiêu chí");
     }
     if (evidencePanelSubtitle) {
-      evidencePanelSubtitle.textContent = check.criterion_label;
+      setInlineMd(evidencePanelSubtitle, check.criterion_label);
     }
     if (evidencePanelIndexBadge) {
       evidencePanelIndexBadge.textContent = fmt("display.criterion_number", {n:checkIndex+1,total:checks.length}, `Tiêu chí ${checkIndex + 1} / ${checks.length}`);
@@ -366,7 +398,15 @@
       evidencePanelScoreBadge.textContent = `${statusPrefixSymbol(dispStatus)}${statusLabel(dispStatus)} · ${scoreText}`;
     }
 
-    if (peekLabel) peekLabel.textContent = `Tiêu chí ${checkIndex + 1}/${checks.length}: ${check.criterion_label}`;
+    if (peekLabel) {
+      const isEn = (window.__I18N__?.getLocale?.() ?? document.documentElement?.lang) === "en";
+      setInlineMd(
+        peekLabel,
+        isEn
+          ? `Criterion ${checkIndex + 1}/${checks.length}: ${check.criterion_label}`
+          : `Tiêu chí ${checkIndex + 1}/${checks.length}: ${check.criterion_label}`
+      );
+    }
     if (peekStatus) peekStatus.textContent = `${statusLabel(dispStatus)} (${check.score === null || check.score === undefined ? localeText("Chưa xác định") : `${check.score}/${check.max_score}`})`;
 
     const quotes = [];
@@ -405,14 +445,24 @@
 
     appendOriginalFeedback(detail, check);
 
+    let unresolvedShownInFeedback = false;
     const feedback = feedbackItems.find((item) => item.criterion_id === check.criterion_id);
     if (feedback) {
-      if (feedback.message && feedback.message !== check.explanation) detail.append(feedbackSection(localeText("Nhận xét chi tiết"), feedback.message));
+      if (feedback.message && feedback.message !== check.explanation) {
+        const dedupedMsg = trimTrailingExplanation(feedback.message, check.explanation);
+        if (dedupedMsg) {
+          detail.append(feedbackSection(localeText("Nhận xét chi tiết"), dedupedMsg));
+          const reasonText = String(check.unresolved_reason || "").trim();
+          if (reasonText && dedupedMsg.includes(reasonText)) {
+            unresolvedShownInFeedback = true;
+          }
+        }
+      }
       if (feedback.suggestion) {
         detail.append(feedbackSection(localeText("Gợi ý cải thiện"), feedback.suggestion, "feedback-section--action"));
       }
     }
-    if (check.unresolved_reason) {
+    if (check.unresolved_reason && !unresolvedShownInFeedback) {
       detail.append(element("p", "evidence-observation", fmt("display.unresolved", {text:check.unresolved_reason}, `Chưa đủ bằng chứng: ${check.unresolved_reason} (tiêu chí này không bị tính thành 0 điểm).`)));
     }
 
@@ -653,18 +703,43 @@
       else uniqueByStatus.other.add(key);
     }
 
-    if (tabCriteriaCount) tabCriteriaCount.textContent = fmt("display.criteria", {n:checks.length}, `${checks.length} tiêu chí`);
+    const isEn = (window.__I18N__?.getLocale?.() ?? document.documentElement?.lang) === "en";
+    if (tabCriteriaCount) {
+      tabCriteriaCount.textContent = isEn && checks.length === 1
+        ? "1 criterion"
+        : fmt("display.criteria", {n:checks.length}, `${checks.length} tiêu chí`);
+    }
     if (criteriaCountPill) criteriaCountPill.textContent = `(${checks.length})`;
-    if (tabQuotesCount) tabQuotesCount.textContent = fmt("display.quotes", {n:parsedHighlights.uniqueQuoteCount}, `${parsedHighlights.uniqueQuoteCount} đoạn trích`);
-    if (detailMetBadge) detailMetBadge.textContent = fmt("display.met_quotes", {n:uniqueByStatus.met.size}, `Đạt: ${uniqueByStatus.met.size} trích dẫn`);
-    if (detailUnmetBadge) detailUnmetBadge.textContent = fmt("display.unmet_quotes", {n:uniqueByStatus.unmet.size}, `Cần cải thiện: ${uniqueByStatus.unmet.size} trích dẫn`);
+    if (tabQuotesCount) {
+      tabQuotesCount.textContent = isEn && parsedHighlights.uniqueQuoteCount === 1
+        ? "1 quote"
+        : fmt("display.quotes", {n:parsedHighlights.uniqueQuoteCount}, `${parsedHighlights.uniqueQuoteCount} đoạn trích`);
+    }
+    if (detailMetBadge) {
+      detailMetBadge.textContent = isEn && uniqueByStatus.met.size === 1
+        ? "Met criteria: 1 quote"
+        : fmt("display.met_quotes", {n:uniqueByStatus.met.size}, `Đạt: ${uniqueByStatus.met.size} trích dẫn`);
+    }
+    if (detailUnmetBadge) {
+      detailUnmetBadge.textContent = isEn && uniqueByStatus.unmet.size === 1
+        ? "Needs improvement: 1 quote"
+        : fmt("display.unmet_quotes", {n:uniqueByStatus.unmet.size}, `Cần cải thiện: ${uniqueByStatus.unmet.size} trích dẫn`);
+    }
     const mixedCount = splitIntoAtomicSegments(Array.from(data.answer_text || "").length, parsedHighlights.validRanges)
       .filter((segment) => segmentVisualStatus(segment.entries) === "mixed").length;
     if (detailUnresolvedBadge) {
       detailUnresolvedBadge.hidden = uniqueByStatus.other.size === 0 && mixedCount === 0;
       detailUnresolvedBadge.textContent = [
-        uniqueByStatus.other.size ? fmt("display.unresolved_quotes", {n:uniqueByStatus.other.size}, `Chưa đủ bằng chứng: ${uniqueByStatus.other.size}`) : "",
-        mixedCount ? fmt("display.overlap", {n:mixedCount}, `Đoạn chồng lấn: ${mixedCount}`) : "",
+        uniqueByStatus.other.size
+          ? (isEn && uniqueByStatus.other.size === 1
+              ? "Insufficient evidence: 1 quote"
+              : fmt("display.unresolved_quotes", {n:uniqueByStatus.other.size}, `Chưa đủ bằng chứng: ${uniqueByStatus.other.size}`))
+          : "",
+        mixedCount
+          ? (isEn && mixedCount === 1
+              ? "Overlap: 1 region"
+              : fmt("display.overlap", {n:mixedCount}, `Đoạn chồng lấn: ${mixedCount}`))
+          : "",
       ].filter(Boolean).join(" · ");
     }
     if (detailAnswerMeta) {
@@ -692,7 +767,8 @@
       if (!findings.length && emptyText) host.append(element("li", "finding-empty", emptyText));
       for (const check of findings) {
         const row = element("li", "review-finding");
-        const button = element("button", "evidence-text-action", check.criterion_label);
+        const button = element("button", "evidence-text-action");
+        setInlineMd(button, check.criterion_label);
         button.type = "button";
         button.setAttribute("data-criterion-id", check.criterion_id);
         button.setAttribute("aria-pressed", "false");
@@ -703,7 +779,9 @@
           selectCriterionById(check.criterion_id, { scrollToHighlight: true });
         });
         row.append(button);
-        row.append(element("p", "", check.unresolved_reason || check.explanation));
+        const descP = element("p", "");
+        setInlineMd(descP, check.unresolved_reason || check.explanation);
+        row.append(descP);
         host.append(row);
       }
     }
@@ -773,6 +851,10 @@
     renderReviewFindings(data.criterion_checks || []);
 
     const checks = data.criterion_checks || [];
+    const hasConfirmedGap = checks.some((c) => ["unmet", "partial"].includes(resolveDisplayStatus(c)));
+    if (reviewExercisesLink) {
+      reviewExercisesLink.hidden = data.status === "completed" && !hasConfirmedGap;
+    }
     const firstSelection = checks.find(check => check.criterion_id === selectedCriterionId)
       || checks.find(check => ["unmet", "partial"].includes(resolveDisplayStatus(check)))
       || checks[0];
@@ -815,7 +897,9 @@
       card.append(button);
 
       if (isUnresolved && (check.unresolved_reason || check.explanation)) {
-        card.append(element("p", "criterion-card__unresolved-preview", truncateAtWordBoundary(check.unresolved_reason || check.explanation, 160)));
+        const previewP = element("p", "criterion-card__unresolved-preview");
+        setInlineMd(previewP, truncateAtWordBoundary(check.unresolved_reason || check.explanation, 160));
+        card.append(previewP);
       } else {
         const firstQuote = (check.evidence || []).find((ev) => typeof ev.quote === "string" && ev.quote.trim());
         if (firstQuote) {
@@ -925,7 +1009,9 @@
         for (const item of plan.existing_probes || []) {
           const box = element("article", "probe-result-card");
           const head = element("div", "probe-result-card__head");
-          head.append(element("span", "probe-result-card__title", fmt("display.probe_criterion", {text:item.criterion_label}, `Tiêu chí đào sâu: ${item.criterion_label}`)));
+          const titleSpan = element("span", "probe-result-card__title");
+          setInlineMd(titleSpan, fmt("display.probe_criterion", {text:item.criterion_label}, `Tiêu chí đào sâu: ${item.criterion_label}`));
+          head.append(titleSpan);
           const rawStatus = item.outcome_status || item.status || "";
           const localizedStatus = probeStatusLabels[rawStatus] || statusLabel(rawStatus) || localeText("Đã ghi nhận");
           const statusTone = rawStatus === "met" || rawStatus === "evaluated"
@@ -939,7 +1025,11 @@
           if (item.outcome_score !== null && item.outcome_score !== undefined) {
             box.append(element("p", "probe-result-card__score", fmt("display.clarification_score", {score:item.outcome_score,max:item.outcome_max_score}, `Điểm sau làm rõ: ${item.outcome_score} / ${item.outcome_max_score}`)));
           }
-          if (item.outcome_explanation) box.append(element("p", "", item.outcome_explanation));
+          if (item.outcome_explanation) {
+            const outP = element("p", "");
+            setInlineMd(outP, item.outcome_explanation);
+            box.append(outP);
+          }
           probeResults.append(box);
         }
       }

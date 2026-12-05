@@ -48,9 +48,32 @@
     <!-- Left Column: 3 Numbered Radio-Card Groups + Structure Preview Card -->
     <div class="v2-setup-config">
       {% if jd_analysis_id %}
-        <div class="v2-priority-card v2-setup-jd-banner" role="status">
-          <strong data-i18n-phrase="{{ 'Đang gắn trọng tâm từ bản phân tích JD' }}">{{ 'Đang gắn trọng tâm từ bản phân tích JD' | tr }}</strong>
-          <p class="text-secondary" style="margin: 4px 0 0;" data-i18n-phrase="{{ 'Bộ câu hỏi sẽ ưu tiên các kỹ năng cần luyện thêm được trích xuất từ JD của bạn.' }}">{{ 'Bộ câu hỏi sẽ ưu tiên các kỹ năng cần luyện thêm được trích xuất từ JD của bạn.' | tr }}</p>
+        <div class="card v2-priority-card v2-setup-jd-banner" role="status" data-jd-setup-card style="padding: 16px 18px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--bg-surface);">
+          <div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px;">
+            <div style="min-width: 0; flex: 1 1 240px;">
+              <span class="v2-eyebrow-chip" data-setup-bi-vi="Phiên 7 câu ưu tiên theo JD" data-setup-bi-en="7-question JD-focused session">{{ '7-question JD-focused session' if current_lang() == 'en' else 'Phiên 7 câu ưu tiên theo JD' }}</span>
+              {% if jd_context %}
+                <strong style="display: block; margin-top: 6px; font-size: 1rem; line-height: 1.4; color: var(--text-primary);">
+                  {{ jd_context.display_title }}{% if jd_context.display_company %} · {{ jd_context.display_company }}{% endif %}
+                </strong>
+              {% else %}
+                <strong style="display: block; margin-top: 6px; font-size: 1rem; line-height: 1.4; color: var(--text-primary);" data-i18n-phrase="{{ 'Đang gắn trọng tâm từ bản phân tích JD' }}">{{ 'Đang gắn trọng tâm từ bản phân tích JD' | tr }}</strong>
+              {% endif %}
+            </div>
+            <div style="display: inline-flex; flex-wrap: wrap; align-items: center; gap: 12px;">
+              <a class="v2-inline-link" href="/jd/{{ jd_analysis_id }}" style="font-size: 0.8125rem; font-weight: 500;" data-setup-bi-vi="Xem phân tích JD" data-setup-bi-en="View JD analysis">{{ 'View JD analysis' if current_lang() == 'en' else 'Xem phân tích JD' }}</a>
+              <a class="v2-inline-link" href="/setup" style="font-size: 0.8125rem; font-weight: 500; color: var(--text-secondary);" data-setup-bi-vi="Gỡ JD" data-setup-bi-en="Detach JD">{{ 'Detach JD' if current_lang() == 'en' else 'Gỡ JD' }}</a>
+            </div>
+          </div>
+          <p class="text-secondary" style="margin: 6px 0 0; font-size: 0.84375rem; line-height: 1.5;" data-i18n-phrase="{{ 'Bộ câu hỏi sẽ ưu tiên các kỹ năng cần luyện thêm được trích xuất từ JD của bạn.' }}">{{ 'Bộ câu hỏi sẽ ưu tiên các kỹ năng cần luyện thêm được trích xuất từ JD của bạn.' | tr }}</p>
+          {% if jd_context and jd_context.priority_skills %}
+            <div class="v2-chip-row" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px;">
+              <span style="font-size: 0.78125rem; font-weight: 500; color: var(--text-muted);" data-setup-bi-vi="Kỹ năng ưu tiên:" data-setup-bi-en="Priority gaps:">{{ 'Priority gaps:' if current_lang() == 'en' else 'Kỹ năng ưu tiên:' }}</span>
+              {% for skill_chip in jd_context.priority_skills %}
+                <span class="badge badge--neutral" style="font-size: 0.78125rem;">{{ skill_chip }}</span>
+              {% endfor %}
+            </div>
+          {% endif %}
         </div>
       {% endif %}
 
@@ -235,7 +258,7 @@
           <dt data-i18n="setup.summary_count">{{ t('setup.summary_count') }}</dt>
           <dd id="summary-count-text">
             {% if jd_analysis_id %}
-              <span data-i18n-phrase="{{ '7 câu (ưu tiên theo JD)' }}">{{ '7 câu (ưu tiên theo JD)' | tr }}</span>
+              <span data-setup-bi-vi="Phiên 7 câu ưu tiên theo JD" data-setup-bi-en="7-question JD-focused session">{{ '7-question JD-focused session' if current_lang() == 'en' else 'Phiên 7 câu ưu tiên theo JD' }}</span>
             {% elif initial_q_count == 7 %}
               <span data-i18n-phrase="{{ '7 câu (đủ 4 dạng)' }}">{{ '7 câu (đủ 4 dạng)' | tr }}</span>
             {% else %}

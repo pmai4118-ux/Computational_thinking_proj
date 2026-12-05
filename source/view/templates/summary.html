@@ -155,17 +155,17 @@
     <section class="v2-next-steps-section" aria-labelledby="next-steps-heading">
       <h2 id="next-steps-heading" class="v2-next-steps-title" data-i18n-phrase="{{ 'Bước tiếp theo từ kết quả phiên này' }}">{{ 'Bước tiếp theo từ kết quả phiên này' | tr }}</h2>
       <div class="v2-next-steps-grid">
-        <!-- Card 1: Exercises (Sole Primary CTA) -->
-        <article class="card v2-next-card v2-next-card--featured">
-          <h3 data-i18n-phrase="{{ 'Bài ôn tập theo điểm thiếu' }}">{{ 'Bài ôn tập theo điểm thiếu' | tr }}</h3>
-          <p class="text-secondary" data-i18n-phrase="{{ 'Ôn đúng các tiêu chí chưa đạt hoặc cần bổ sung trong phiên này bằng học liệu có nguồn đã duyệt.' }}">{{ 'Ôn đúng các tiêu chí chưa đạt hoặc cần bổ sung trong phiên này bằng học liệu có nguồn đã duyệt.' | tr }}</p>
-          <details class="v2-why-disclosure">
+        <!-- Card 1: Exercises (Sole Primary CTA when gaps exist) -->
+        <article id="summary-exercises-card" class="card v2-next-card v2-next-card--featured">
+          <h3 id="summary-exercises-heading" data-i18n-phrase="{{ 'Bài ôn tập theo điểm thiếu' }}">{{ 'Bài ôn tập theo điểm thiếu' | tr }}</h3>
+          <p id="summary-exercises-text" class="text-secondary" data-i18n-phrase="{{ 'Ôn đúng các tiêu chí chưa đạt hoặc cần bổ sung trong phiên này bằng học liệu có nguồn đã duyệt.' }}">{{ 'Ôn đúng các tiêu chí chưa đạt hoặc cần bổ sung trong phiên này bằng học liệu có nguồn đã duyệt.' | tr }}</p>
+          <details id="summary-exercises-why" class="v2-why-disclosure">
             <summary>{{ icon('chevron-right', 14) }} <span data-i18n-phrase="{{ 'Vì sao gợi ý?' }}">{{ 'Vì sao gợi ý?' | tr }}</span></summary>
-            <p class="form-hint" data-i18n-phrase="{{ 'Chỉ gợi ý bài tập gắn trực tiếp với tiêu chí có bằng chứng chưa đạt trong phiên; không tự sinh bài tập ngoài danh mục kiểm duyệt.' }}">{{ 'Chỉ gợi ý bài tập gắn trực tiếp với tiêu chí có bằng chứng chưa đạt trong phiên; không tự sinh bài tập ngoài danh mục kiểm duyệt.' | tr }}</p>
+            <p id="summary-exercises-why-text" class="form-hint" data-i18n-phrase="{{ 'Chỉ gợi ý bài tập gắn trực tiếp với tiêu chí có bằng chứng chưa đạt trong phiên; không tự sinh bài tập ngoài danh mục kiểm duyệt.' }}">{{ 'Chỉ gợi ý bài tập gắn trực tiếp với tiêu chí có bằng chứng chưa đạt trong phiên; không tự sinh bài tập ngoài danh mục kiểm duyệt.' | tr }}</p>
           </details>
           <div class="v2-next-card__foot">
-            <a class="btn btn--primary" href="/sessions/{{ session.session_id }}/exercises">
-              <span data-i18n-phrase="{{ 'Mở bài ôn tập' }}">{{ 'Mở bài ôn tập' | tr }}</span>
+            <a id="summary-exercises-cta" class="btn btn--primary" href="/sessions/{{ session.session_id }}/exercises">
+              <span id="summary-exercises-cta-label" data-i18n-phrase="{{ 'Mở bài ôn tập' }}">{{ 'Mở bài ôn tập' | tr }}</span>
               {{ icon('arrow-right', 16) }}
             </a>
           </div>
@@ -187,7 +187,7 @@
         </article>
 
         <!-- Card 3: Learning Path -->
-        <article class="card v2-next-card">
+        <article id="summary-lp-card" class="card v2-next-card">
           <h3 data-i18n-phrase="{{ 'Thêm vào Lộ trình học' }}">{{ 'Thêm vào Lộ trình học' | tr }}</h3>
           <p class="text-secondary" data-i18n-phrase="{{ 'Xếp các bài học nền tảng và tiên quyết vào quỹ giờ hàng tuần cho Java hoặc Python Backend.' }}">{{ 'Xếp các bài học nền tảng và tiên quyết vào quỹ giờ hàng tuần cho Java hoặc Python Backend.' | tr }}</p>
           <details class="v2-why-disclosure">
@@ -195,7 +195,7 @@
             <p class="form-hint" data-i18n-phrase="{{ 'Kết quả đã quan sát của phiên đã được đồng bộ vào Hồ sơ năng lực để ưu tiên chặng học phù hợp.' }}">{{ 'Kết quả đã quan sát của phiên đã được đồng bộ vào Hồ sơ năng lực để ưu tiên chặng học phù hợp.' | tr }}</p>
           </details>
           <div class="v2-next-card__foot action-row">
-            <a class="btn btn--secondary" href="/learning-path">
+            <a id="summary-lp-cta" class="btn btn--secondary" href="/learning-path">
               <span data-i18n-phrase="{{ 'Thêm vào lộ trình' }}">{{ 'Thêm vào lộ trình' | tr }}</span>
             </a>
             <a class="btn btn--ghost btn--sm" href="/profile" data-i18n-phrase="{{ 'Xem hồ sơ năng lực' }}">{{ 'Xem hồ sơ năng lực' | tr }}</a>

@@ -67,14 +67,18 @@
               {% for entry in group.entries %}
                 {% set conf_val = entry.evidence_confidence.value %}
                 <tr>
-                  <td>
+                  <td class="v2-competency-cell v2-competency-cell--skill" data-label="{{ 'Kỹ năng' | tr }}">
                     <div class="v2-profile-skill-cell">
                       <strong class="v2-skill-cell__group">{{ group.skill_label }}</strong>
                       <div class="v2-skill-cell__subrow">
                         <span class="v2-skill-cell__crit" data-i18n-phrase="{{ criterion_type_labels.get(entry.criterion_type, entry.criterion_type) }}">{{ criterion_type_labels.get(entry.criterion_type, entry.criterion_type) | tr }}</span>
                         <span class="v2-skill-cell__sep" aria-hidden="true">·</span>
                         {% if entry.state.value == "observed_strength" %}
-                          <span class="v2-skill-cell__state v2-skill-cell__state--met" data-i18n-phrase="{{ 'Đã vững qua quan sát' }}">{{ 'Đã vững qua quan sát' | tr }}</span>
+                          {% if entry.observed_count <= 1 %}
+                            <span class="v2-skill-cell__state v2-skill-cell__state--met" data-i18n-phrase="{{ 'Bước đầu đạt (1 căn cứ)' }}">{{ 'Bước đầu đạt (1 căn cứ)' | tr }}</span>
+                          {% else %}
+                            <span class="v2-skill-cell__state v2-skill-cell__state--met" data-i18n-phrase="{{ 'Đã vững qua quan sát' }}">{{ 'Đã vững qua quan sát' | tr }}</span>
+                          {% endif %}
                         {% elif entry.state.value == "needs_practice" %}
                           <span class="v2-skill-cell__state v2-skill-cell__state--unmet" data-i18n-phrase="{{ 'Cần luyện thêm' }}">{{ 'Cần luyện thêm' | tr }}</span>
                         {% else %}
@@ -85,14 +89,14 @@
                     </div>
                   </td>
 
-                  <td>
+                  <td class="v2-competency-cell v2-competency-cell--count" data-label="{{ 'Số lần đánh giá' | tr }}">
                     <span class="v2-eval-count-label">
                       {{ (entry.observed_count ~ ' evaluations') if current_lang() == 'en' else (entry.observed_count ~ ' lần đánh giá') }}
                     </span>
                     <span class="sr-only" data-i18n-phrase="{{ confidence_labels.get(conf_val, conf_val) }}">{{ confidence_labels.get(conf_val, conf_val) | tr }}</span>
                   </td>
 
-                  <td>
+                  <td class="v2-competency-cell v2-competency-cell--seq" data-label="{{ 'Chuỗi trạng thái qua các phiên' | tr }}">
                     {% if entry.observed_count < 2 %}
                       <div class="v2-seq-box">
                         <span class="badge badge--unresolved" data-i18n-phrase="{{ 'Chưa đủ dữ liệu xu hướng' }}">{{ 'Chưa đủ dữ liệu xu hướng' | tr }}</span>
@@ -138,7 +142,7 @@
                     {% endif %}
                   </td>
 
-                  <td>
+                  <td class="v2-competency-cell v2-competency-cell--evidence" data-label="{{ 'Căn cứ gần nhất' | tr }}">
                     <a class="v2-profile-evidence-link"
                        href="/sessions/{{ entry.latest_session_id }}/review?answer_id={{ entry.latest_answer_ref.id }}&amp;revision={{ entry.latest_answer_ref.revision }}">
                       <span data-i18n-phrase="{{ 'Xem bằng chứng gần nhất' }}">{{ 'Xem bằng chứng gần nhất' | tr }}</span>

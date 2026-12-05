@@ -1284,6 +1284,11 @@ html[data-theme="dark"] {
   transition: border-color var(--replay-dur-ui) ease, background-color var(--replay-dur-ui) ease;
 }
 
+.dtree__node--unvisited {
+  background-color: var(--bg-surface, #FFFFFF);
+  border: 1px dashed var(--border-strong, #CFC8B8);
+}
+
 .dtree__node--root,
 .dtree__node--safe {
   background-color: var(--bg-canvas, #F7F5F0);
@@ -1983,6 +1988,13 @@ html[data-theme="dark"] {
   color: var(--text-primary, #17181F);
 }
 
+.trace-state-chip--safe {
+  border-color: var(--replay-sev-safe-border);
+  background-color: var(--replay-sev-safe-bg);
+  color: var(--replay-sev-safe-text);
+  font-weight: 500;
+}
+
 .trace-state-chip--alert {
   border-color: var(--replay-sev-danger-border);
   background-color: var(--replay-sev-danger-bg);
@@ -2047,6 +2059,149 @@ html[data-theme="dark"] {
   font-family: var(--font-sans);
   cursor: pointer;
   transition: background-color var(--replay-dur-ui) ease;
+}
+
+.replay-child-card--unvisited {
+  border: 1px dashed var(--border-strong, #CFC8B8);
+  background-color: var(--bg-surface, #FFFFFF);
+}
+
+.replay-child-card--unvisited .dtree__label {
+  color: var(--text-primary, #17181F);
+}
+
+/* End-of-Branch Debrief / Post-mortem Summary Card */
+.replay-debrief-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-strong, #CFC8B8);
+  background-color: var(--bg-canvas, #F7F5F0);
+}
+
+.replay-debrief-card--safe {
+  border-color: var(--replay-sev-safe-border);
+}
+
+.replay-debrief-card--warning {
+  border-color: var(--replay-sev-warn-border);
+}
+
+.replay-debrief-card--danger {
+  border-color: var(--replay-sev-danger-border);
+}
+
+.replay-debrief-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.replay-debrief-card__title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.replay-debrief-card__kicker {
+  font-family: var(--font-sans);
+  font-size: 0.71875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted, #6B6E78);
+}
+
+.replay-debrief-card__title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-primary, #17181F);
+}
+
+.replay-debrief-card__row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.replay-debrief-card__label {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary, #4A4D58);
+}
+
+.replay-debrief-card__path {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--replay-accent);
+}
+
+.replay-debrief-card__counts,
+.replay-debrief-card__takeaway {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.84375rem;
+  line-height: 1.52;
+  color: var(--text-primary, #17181F);
+}
+
+.replay-debrief-card__invariants {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.replay-debrief-inv {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-default, #E4DFD3);
+  background-color: var(--bg-surface, #FFFFFF);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-secondary, #4A4D58);
+}
+
+.replay-debrief-inv--preserved {
+  border-color: var(--replay-sev-safe-border);
+  background-color: var(--replay-sev-safe-bg);
+  color: var(--replay-sev-safe-text);
+}
+
+.replay-debrief-inv--broken {
+  border-color: var(--replay-sev-danger-border);
+  background-color: var(--replay-sev-danger-bg);
+  color: var(--replay-sev-danger-text);
+}
+
+.replay-debrief-inv--warning,
+.replay-debrief-inv--uncertain {
+  border-color: var(--replay-sev-warn-border);
+  background-color: var(--replay-sev-warn-bg);
+  color: var(--replay-sev-warn-text);
+}
+
+.replay-debrief-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 2px;
 }
 
 .replay-child-card .dtree__label {

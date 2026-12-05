@@ -198,6 +198,10 @@ a.v2-jd-meta-chip:hover {
   color: var(--status-met-text, #1E7A46);
 }
 
+.v2-jd-summary-num--untested {
+  color: var(--status-unresolved-text, #5B5F6B);
+}
+
 /* Proportional Segmented Coverage Bar (111:205) */
 .v2-jd-coverage-bar {
   display: flex;
@@ -220,6 +224,16 @@ a.v2-jd-meta-chip:hover {
 
 .v2-jd-coverage-seg--partial {
   background: var(--status-partial-text, #9E3B24);
+}
+
+.v2-jd-coverage-seg--untested {
+  background: var(--status-unresolved-border, #CFC8B8);
+  border: 1px solid var(--status-unresolved-text, #5B5F6B);
+}
+
+html[data-theme="dark"] .v2-jd-coverage-seg--untested {
+  background: var(--border-strong, #3A3E4A);
+  border-color: var(--status-unresolved-text, #A6AAB5);
 }
 
 .v2-jd-coverage-seg--out {
@@ -630,11 +644,25 @@ html[data-theme="dark"] .v2-jd-tab__count {
 .v2-jd-tier-badge--core {
   background: var(--status-partial-bg, #FAF0EC);
   color: var(--status-partial-text, #9E3B24);
+  border: 1px solid transparent;
+}
+
+.v2-jd-skill-card[data-jd-untested="true"] .v2-jd-tier-badge--core {
+  background: var(--bg-sunken, #EFECE4);
+  color: var(--text-primary, #17181F);
+  border-color: var(--border-strong, #CFC8B8);
 }
 
 .v2-jd-tier-badge--nice {
-  background: var(--bg-sunken, #EFECE4);
-  color: var(--text-secondary, #4A4D58);
+  background: var(--primary-soft, #EEF1F8);
+  color: var(--primary-default, #213A8F);
+  border: 1px solid var(--border-default, #E4DFD3);
+}
+
+html[data-theme="dark"] .v2-jd-tier-badge--nice {
+  background: rgba(99, 174, 255, 0.12);
+  color: var(--primary-default, #63AEFF);
+  border-color: rgba(99, 174, 255, 0.28);
 }
 
 .v2-jd-tier-badge--met {

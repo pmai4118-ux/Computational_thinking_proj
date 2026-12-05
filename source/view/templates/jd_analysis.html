@@ -13,7 +13,7 @@
 {%- endmacro %}
 
 {# Recent JD Analyses Card (D11c 113:173 & D11b Right Column) #}
-{% macro render_recent_jd_card(section_id, active_train_count=0, active_out_count=0) %}
+{% macro render_recent_jd_card(section_id, active_in_scope_count=0, active_out_count=0) %}
 <section class="card v2-jd-recent-card" id="{{ section_id }}" aria-labelledby="{{ section_id }}-heading">
   <div class="v2-jd-recent-head">
     <div class="v2-jd-recent-head__left">
@@ -31,6 +31,7 @@
         {% set is_curr = detail and item.analysis_id == detail.analysis_id %}
         {% set item_heading = item.title or (item.inferred_title if item.inferred_title is defined and item.inferred_title else none) %}
         {% set item_org = item.company or (item.inferred_company if item.inferred_company is defined and item.inferred_company else none) %}
+        {% set group_count = item.in_scope_topic_count if (item.in_scope_topic_count is defined and item.in_scope_topic_count > 0) else item.matched_skill_count %}
         <li>
           <a class="v2-jd-recent-item{% if is_curr %} is-current{% endif %}"
              href="/jd/{{ item.analysis_id }}"
@@ -46,10 +47,10 @@
               <span class="v2-jd-recent-item__sub">
                 {% if is_curr %}
                   <span data-i18n-phrase="{{ 'đang xem' }}">{{ 'đang xem' | tr }}</span>
-                  · {{ (active_train_count ~ ' need practice · ' ~ active_out_count ~ ' out of scope') if current_lang() == 'en' else (active_train_count ~ ' cần luyện · ' ~ active_out_count ~ ' ngoài phạm vi') }}
+                  · {{ bi(active_in_scope_count ~ ' nhóm kỹ năng nhận diện' ~ ((' · ' ~ active_out_count ~ ' ngoài phạm vi') if active_out_count > 0 else ''), active_in_scope_count ~ ' skill groups matched' ~ ((' · ' ~ active_out_count ~ ' out of scope') if active_out_count > 0 else '')) }}
                 {% else %}
                   {% if item.published_at %}{{ item.published_at }} · {% elif item.collected_at and item.collected_at.strftime is defined %}{{ item.collected_at.strftime('%d/%m/%Y') }} · {% endif %}
-                  <span data-i18n="jd.history_counts" data-i18n-params='{{ {"matched": item.matched_skill_count, "unmatched": item.unmatched_term_count} | tojson }}'>{{ t('jd.history_counts', matched=item.matched_skill_count, unmatched=item.unmatched_term_count) }}</span>
+                  {{ bi(group_count ~ ' nhóm kỹ năng nhận diện' ~ ((' · ' ~ item.unmatched_term_count ~ ' ngoài phạm vi') if item.unmatched_term_count > 0 else ''), group_count ~ ' skill groups matched' ~ ((' · ' ~ item.unmatched_term_count ~ ' out of scope') if item.unmatched_term_count > 0 else '')) }}
                 {% endif %}
               </span>
             </span>
@@ -69,7 +70,7 @@
 {% endmacro %}
 
 {# Collapsible JD/SkillRow Accordion Item (D11c 112:48 / 112:97) #}
-{% macro render_skill_accordion_row(row_id, skill_title, tier_kind, profile_state, raw_quotes, role_usage_text, subtopics, rec_questions, rec_exercises, fallback_cta_url, is_expanded=false, cat_kind='train') %}
+{% macro render_skill_accordion_row(row_id, skill_title, tier_kind, profile_state, raw_quotes, role_usage_text, subtopics, rec_questions, rec_exercises, fallback_cta_url, is_expanded=false, cat_kind='train', is_hidden_initially=false) %}
   {# Case-insensitive deduplication of verbatim JD quote chips #}
   {% set seen_norm = [] %}
   {% set dedup_quotes = [] %}
@@ -108,7 +109,8 @@
       data-jd-tier="{{ 'core' if tier_kind == 'core' else 'nice' }}"
       data-jd-untested="{{ 'true' if is_untested else 'false' }}"
       data-skill-label="{{ safe_label }}"
-      data-skill-quotes="{{ dedup_quotes | tojson | forceescape }}">
+      data-skill-quotes="{{ dedup_quotes | tojson | forceescape }}"
+      {% if is_hidden_initially %}hidden{% endif %}>
     <button type="button"
             class="v2-jd-skill-trigger"
             id="jd-skill-btn-{{ row_id }}"
@@ -125,7 +127,7 @@
           {% elif tier_kind == 'core' %}
             <span class="v2-jd-tier-badge v2-jd-tier-badge--core" data-i18n-phrase="{{ 'Yêu cầu chính' }}">{{ 'Yêu cầu chính' | tr }}</span>
           {% else %}
-            <span class="v2-jd-tier-badge v2-jd-tier-badge--nice" data-i18n-phrase="{{ 'Cần củng cố' }}">{{ 'Cần củng cố' | tr }}</span>
+            <span class="v2-jd-tier-badge v2-jd-tier-badge--nice">{{ bi('Điểm cộng', 'Nice-to-have') }}</span>
           {% endif %}
           <span class="v2-jd-skill-chevron" aria-hidden="true">{{ icon('chevron-down', 18) }}</span>
         </span>
@@ -383,7 +385,7 @@
 
 {% block global_alerts %}{% endblock %}
 {% block content %}
-<div class="mvp-page v2-jd-page"{% if detail %} data-locale-reload{% endif %}>
+<div class="mvp-page v2-jd-page"{% if detail %} data-locale-reload data-jd-detail-id="{{ detail.analysis_id }}" data-rendered-locale="{{ current_lang() }}"{% endif %}>
   {% if error_message %}
     <div class="alert alert--error" role="alert" style="margin-bottom: 4px;">
       <strong>{{ error_message }}</strong>
@@ -397,32 +399,60 @@
     {% set train_gaps = detail.skill_gaps | rejectattr('profile_state', 'equalto', 'observed_strength') | list %}
     {% set out_items = prep.out_of_scope_items if (prep and prep.out_of_scope_items is defined and prep.out_of_scope_items) else [] %}
 
-    {# Normalize Strength, Core-Train, Nice-Train, Untested, and Out-of-Scope collections #}
+    {# Normalize Strength, Confirmed-Gap, Untested, and Out-of-Scope into 4 mutually exclusive buckets #}
     {% set strength_rows = (prep.grounded_strengths | list) if (prep and prep.grounded_strengths is defined) else strengths_gaps %}
     {% set raw_train_rows = (prep.needs_training_items | list) if (prep and prep.needs_training_items is defined) else train_gaps %}
 
     {% set core_train_rows = [] %}
     {% set nice_train_rows = [] %}
-    {% set ns_counts = namespace(untested=0) %}
+    {% set in_scope_topic_ids = [] %}
+    {% set in_scope_quotes_lc = [] %}
+    {% set ns_counts = namespace(confirmed_gap=0, confirmed_core=0, untested=0, untested_core=0) %}
+    {% for s_row in strength_rows %}
+      {% if s_row.topic_id is defined and s_row.topic_id %}
+        {% set _ = in_scope_topic_ids.append(s_row.topic_id) %}
+      {% endif %}
+      {% for ev in (s_row.evidence if s_row.evidence is defined else []) %}
+        {% set _ = in_scope_quotes_lc.append(((ev.quote if ev.quote is defined else ev) | string | trim | lower)) %}
+      {% endfor %}
+    {% endfor %}
     {% for t_item in raw_train_rows %}
+      {% if t_item.topic_id is defined and t_item.topic_id %}
+        {% set _ = in_scope_topic_ids.append(t_item.topic_id) %}
+      {% endif %}
+      {% for ev in (t_item.evidence if t_item.evidence is defined else []) %}
+        {% set _ = in_scope_quotes_lc.append(((ev.quote if ev.quote is defined else ev) | string | trim | lower)) %}
+      {% endfor %}
       {% set t_tier = t_item.requirement_tier if t_item.requirement_tier is defined else 'must_have' %}
-      {% if t_tier in ('core', 'must_have') %}
+      {% set is_core_tier = t_tier in ('core', 'must_have') %}
+      {% if is_core_tier %}
         {% set _ = core_train_rows.append(t_item) %}
       {% else %}
         {% set _ = nice_train_rows.append(t_item) %}
       {% endif %}
       {% if t_item.profile_state in ('unobserved', 'unresolved') %}
         {% set ns_counts.untested = ns_counts.untested + 1 %}
+        {% if is_core_tier %}{% set ns_counts.untested_core = ns_counts.untested_core + 1 %}{% endif %}
+      {% else %}
+        {% set ns_counts.confirmed_gap = ns_counts.confirmed_gap + 1 %}
+        {% if is_core_tier %}{% set ns_counts.confirmed_core = ns_counts.confirmed_core + 1 %}{% endif %}
       {% endif %}
     {% endfor %}
 
     {% set out_labels = [] %}
+    {% set out_topic_ids = [] %}
     {% for term in out_items %}
       {% set _ = out_labels.append(term.term_label or term.topic_label or term.label) %}
+      {% if term.topic_id is defined and term.topic_id %}
+        {% set _ = out_topic_ids.append(term.topic_id) %}
+      {% endif %}
     {% endfor %}
     {% set extra_unmatched = [] %}
     {% for ut in (detail.unmatched_terms or []) %}
-      {% if ut.term_label not in out_labels %}
+      {% set ut_quote_lc = (ut.quote | string | trim | lower) if ut.quote is defined else '' %}
+      {% set is_dup_docker = (ut.term_label == 'Docker / Container' and 'topic.devops.docker_ci_deployment' in in_scope_topic_ids) %}
+      {% set is_already_oos = (ut.term_label in out_labels) or (ut.term_label == 'Kubernetes / Orchestration' and 'topic.out_of_scope.kubernetes_orchestration' in out_topic_ids) or (ut.term_label == 'Cloud (AWS / GCP / Azure)' and 'topic.out_of_scope.cloud_aws_gcp_azure' in out_topic_ids) or (ut.term_label == 'Frontend (React / Vue / TypeScript)' and 'topic.out_of_scope.frontend_web_ui' in out_topic_ids) or (ut.term_label == 'Mobile (iOS / Android / Flutter)' and 'topic.out_of_scope.mobile_cross_platform' in out_topic_ids) or (ut.term_label == 'GraphQL / gRPC' and 'topic.out_of_scope.graphql_grpc' in out_topic_ids) or (ut.term_label == 'Microservices' and 'topic.out_of_scope.microservices' in out_topic_ids) or (ut.term_label == 'NoSQL & Search (MongoDB / Elasticsearch)' and 'topic.out_of_scope.nosql_search' in out_topic_ids) %}
+      {% if not is_dup_docker and not is_already_oos and (not ut_quote_lc or ut_quote_lc not in in_scope_quotes_lc) %}
         {% set _ = extra_unmatched.append(ut) %}
       {% endif %}
     {% endfor %}
@@ -430,10 +460,14 @@
     {% set met_count = strength_rows | length %}
     {% set core_train_count = core_train_rows | length %}
     {% set nice_train_count = nice_train_rows | length %}
-    {% set train_count = core_train_count + nice_train_count %}
+    {% set confirmed_gap_count = ns_counts.confirmed_gap %}
+    {% set confirmed_core_count = ns_counts.confirmed_core %}
     {% set untested_count = ns_counts.untested %}
+    {% set untested_core_count = ns_counts.untested_core %}
+    {% set train_count = confirmed_gap_count + untested_count %}
+    {% set in_scope_count = met_count + train_count %}
     {% set total_out_count = (out_items | length) + (extra_unmatched | length) %}
-    {% set total_extracted_count = met_count + train_count + total_out_count %}
+    {% set total_extracted_count = met_count + confirmed_gap_count + untested_count + total_out_count %}
 
     {% set primary_setup_href = detail.primary_cta_url if (detail.primary_cta_url is defined and detail.primary_cta_url) else ('/setup?jd_analysis_id=' ~ (detail.analysis_id | urlencode)) %}
     {% set learning_path_href = detail.learning_path_cta_url if (detail.learning_path_cta_url is defined and detail.learning_path_cta_url) else ('/learning-path?jd_analysis_id=' ~ (detail.analysis_id | urlencode)) %}
@@ -443,7 +477,7 @@
     {% set effective_demo_label = demo_mode_label or (detail.demo_mode_label if detail.demo_mode_label is defined else none) %}
     {% set raw_line_count = (detail.raw_text.splitlines() | length) if detail.raw_text else 0 %}
 
-    {% set default_tab = 'train' if train_count > 0 else ('strengths' if met_count > 0 else ('out' if total_out_count > 0 else 'all')) %}
+    {% set default_tab = 'train' if confirmed_gap_count > 0 else ('untested' if untested_count > 0 else ('strengths' if met_count > 0 else ('out' if total_out_count > 0 else 'all'))) %}
 
     <!-- 1. D11c Header: Eyebrow + Role Title + Meta Chips + "Lịch sử JD" & "+ Dán JD mới" (111:183) -->
     <header class="v2-jd-header">
@@ -519,9 +553,15 @@
         </div>
 
         <p class="v2-jd-readiness__headline">
-          {% if train_count > 0 %}
-            <span class="v2-jd-summary-num v2-jd-summary-num--partial">{{ train_count }}</span>
+          {% if confirmed_gap_count > 0 and untested_count > 0 %}
+            <span class="v2-jd-summary-num v2-jd-summary-num--partial">{{ confirmed_gap_count }}</span>
+            {{ bi(' nhóm kỹ năng cần luyện thêm · ' ~ untested_count ~ ' chưa kiểm tra', ' skill groups need practice · ' ~ untested_count ~ ' untested') }}
+          {% elif confirmed_gap_count > 0 %}
+            <span class="v2-jd-summary-num v2-jd-summary-num--partial">{{ confirmed_gap_count }}</span>
             {{ bi(' nhóm kỹ năng cần luyện thêm', ' skill groups need more practice') }}
+          {% elif untested_count > 0 %}
+            <span class="v2-jd-summary-num v2-jd-summary-num--untested">{{ untested_count }}</span>
+            {{ bi(' nhóm kỹ năng cần kiểm tra & ôn theo JD', ' skill groups to check & practice') }}
           {% elif met_count > 0 %}
             <span class="v2-jd-summary-num v2-jd-summary-num--met">{{ met_count }}</span>
             {{ bi(' nhóm kỹ năng đã có căn cứ vững', ' skill groups grounded in profile') }}
@@ -535,8 +575,11 @@
             {% if met_count > 0 %}
               <div class="v2-jd-coverage-seg v2-jd-coverage-seg--met" style="flex: {{ met_count }} 1 0%;"></div>
             {% endif %}
-            {% if train_count > 0 %}
-              <div class="v2-jd-coverage-seg v2-jd-coverage-seg--partial" style="flex: {{ train_count }} 1 0%;"></div>
+            {% if confirmed_gap_count > 0 %}
+              <div class="v2-jd-coverage-seg v2-jd-coverage-seg--partial" style="flex: {{ confirmed_gap_count }} 1 0%;"></div>
+            {% endif %}
+            {% if untested_count > 0 %}
+              <div class="v2-jd-coverage-seg v2-jd-coverage-seg--untested" style="flex: {{ untested_count }} 1 0%;"></div>
             {% endif %}
             {% if total_out_count > 0 %}
               <div class="v2-jd-coverage-seg v2-jd-coverage-seg--out" style="flex: {{ total_out_count }} 1 0%;"></div>
@@ -547,30 +590,28 @@
         </div>
 
         <ul class="v2-jd-summary-legend" aria-label="{{ 'Thống kê đối chiếu kỹ năng' if current_lang() != 'en' else 'Skill comparison breakdown' }}">
-          <li class="v2-jd-legend-stat">
+          <li class="v2-jd-legend-stat" data-jd-bucket="met">
             {{ icon('check-circle', 16, 'ui-icon v2-jd-stat-icon--met') }}
             <strong class="v2-jd-stat-num">{{ met_count }}</strong>
             {{ bi('Đã có căn cứ', 'Grounded') }}
           </li>
-          <li class="v2-jd-legend-stat">
+          <li class="v2-jd-legend-stat" data-jd-bucket="confirmed_gap">
             {{ icon('partial-circle', 16, 'ui-icon v2-jd-stat-icon--partial') }}
-            <strong class="v2-jd-stat-num">{{ train_count }}</strong>
+            <strong class="v2-jd-stat-num">{{ confirmed_gap_count }}</strong>
             <span>
-              {% if core_train_count > 0 %}
-                {{ ('Needs practice (' ~ core_train_count ~ ' core)') if current_lang() == 'en' else ('Cần luyện thêm (' ~ core_train_count ~ ' yêu cầu chính)') }}
+              {% if confirmed_core_count > 0 %}
+                {{ bi('Cần luyện thêm (' ~ confirmed_core_count ~ ' yêu cầu chính)', 'Needs practice (' ~ confirmed_core_count ~ ' core)') }}
               {% else %}
                 <span data-i18n-phrase="{{ 'Cần luyện thêm' }}">{{ 'Cần luyện thêm' | tr }}</span>
               {% endif %}
             </span>
           </li>
-          {% if untested_count > 0 %}
-            <li class="v2-jd-legend-stat">
-              {{ icon('help-circle', 16, 'ui-icon v2-jd-stat-icon--untested') }}
-              <strong class="v2-jd-stat-num">{{ untested_count }}</strong>
-              {{ bi('Chưa kiểm tra (≠ 0 điểm)', 'Untested (≠ 0 pts)') }}
-            </li>
-          {% endif %}
-          <li class="v2-jd-legend-stat">
+          <li class="v2-jd-legend-stat" data-jd-bucket="untested">
+            {{ icon('help-circle', 16, 'ui-icon v2-jd-stat-icon--untested') }}
+            <strong class="v2-jd-stat-num">{{ untested_count }}</strong>
+            {{ bi('Chưa kiểm tra (≠ 0 điểm)', 'Untested (≠ 0 pts)') }}
+          </li>
+          <li class="v2-jd-legend-stat" data-jd-bucket="out">
             {{ icon('help-circle', 16, 'ui-icon v2-jd-stat-icon--out') }}
             <strong class="v2-jd-stat-num">{{ total_out_count }}</strong>
             <span data-i18n-phrase="{{ 'Ngoài phạm vi' }}">{{ 'Ngoài phạm vi' | tr }}</span>
@@ -578,8 +619,12 @@
         </ul>
 
         <p class="v2-jd-readiness__note">
-          {% if untested_count > 0 and met_count == 0 and untested_count == train_count %}
-            {{ bi('Chưa có phiên đã chấm cho các kỹ năng này, nên chúng ở trạng thái “chưa kiểm tra” — không tính là 0 điểm.', 'No evaluated sessions cover these skills yet, so they remain “untested” — never counted as 0.') }}
+          {% if confirmed_gap_count == 0 and untested_count > 0 %}
+            {% if met_count == 0 %}
+              {{ bi('Chưa có phiên đã chấm cho các kỹ năng này, nên chúng ở trạng thái “chưa kiểm tra” — không tính là 0 điểm.', 'No evaluated sessions cover these skills yet, so they remain “untested” — never counted as 0.') }}
+            {% else %}
+              {{ bi(met_count ~ ' nhóm đã có căn cứ từ bài làm thực tế; ' ~ untested_count ~ ' nhóm còn lại chưa có bài làm tương ứng nên ở trạng thái “chưa kiểm tra” (≠ 0 điểm).', met_count ~ ' grounded from evaluated answers; ' ~ untested_count ~ ' remaining groups have no matching answers yet and stay “untested” (≠ 0 pts).') }}
+            {% endif %}
           {% else %}
             {{ jd_summary_note | default(detail.summary_note, true) }}
           {% endif %}
@@ -589,10 +634,14 @@
       <aside class="v2-jd-next-step" aria-labelledby="jd-next-step-heading">
         <p class="v2-jd-next-step__eyebrow" id="jd-next-step-heading">{{ bi('Bước tiếp theo', 'Next step') }}</p>
         <p class="v2-jd-next-step__title">
-          {% if core_train_count > 0 %}
-            {{ ('Practice ' ~ core_train_count ~ ' core requirements first') if current_lang() == 'en' else ('Luyện ' ~ core_train_count ~ ' yêu cầu chính trước') }}
-          {% elif train_count > 0 %}
-            {{ ('Practice ' ~ train_count ~ ' skill groups needing work') if current_lang() == 'en' else ('Luyện ' ~ train_count ~ ' nhóm kỹ năng cần củng cố') }}
+          {% if confirmed_core_count > 0 %}
+            {{ bi('Luyện ' ~ confirmed_core_count ~ ' yêu cầu chính cần củng cố', 'Practice ' ~ confirmed_core_count ~ ' core gaps first') }}
+          {% elif untested_core_count > 0 %}
+            {{ bi('Kiểm tra & ôn ' ~ untested_core_count ~ ' yêu cầu chính trước', 'Check & practice ' ~ untested_core_count ~ ' core requirements first') }}
+          {% elif confirmed_gap_count > 0 %}
+            {{ bi('Luyện ' ~ confirmed_gap_count ~ ' nhóm kỹ năng cần củng cố', 'Practice ' ~ confirmed_gap_count ~ ' skill groups needing work') }}
+          {% elif untested_count > 0 %}
+            {{ bi('Kiểm tra & ôn ' ~ untested_count ~ ' nhóm kỹ năng theo JD', 'Check & practice ' ~ untested_count ~ ' skill groups for this JD') }}
           {% else %}
             {{ bi('Mở phiên phỏng vấn bám sát JD này', 'Start a mock session tailored to this JD') }}
           {% endif %}
@@ -622,18 +671,35 @@
                role="tablist"
                data-jd-tablist
                aria-label="{{ 'Lọc nhóm kỹ năng đối chiếu JD' if current_lang() != 'en' else 'Filter JD skill groups' }}">
-            <button type="button"
-                    role="tab"
-                    id="jd-tab-train"
-                    class="v2-jd-tab v2-jd-tab--partial"
-                    data-jd-tab="train"
-                    aria-selected="{{ 'true' if default_tab == 'train' else 'false' }}"
-                    aria-controls="jd-skills-tabpanel"
-                    tabindex="{{ '0' if default_tab == 'train' else '-1' }}">
-              {{ icon('partial-circle', 16, 'ui-icon v2-jd-stat-icon--partial') }}
-              <span data-i18n-phrase="{{ 'Cần luyện thêm' }}">{{ 'Cần luyện thêm' | tr }}</span>
-              <span class="v2-jd-tab__count">{{ train_count }}</span>
-            </button>
+            {% if confirmed_gap_count > 0 or untested_count == 0 %}
+              <button type="button"
+                      role="tab"
+                      id="jd-tab-train"
+                      class="v2-jd-tab v2-jd-tab--partial"
+                      data-jd-tab="train"
+                      aria-selected="{{ 'true' if default_tab == 'train' else 'false' }}"
+                      aria-controls="jd-skills-tabpanel"
+                      tabindex="{{ '0' if default_tab == 'train' else '-1' }}">
+                {{ icon('partial-circle', 16, 'ui-icon v2-jd-stat-icon--partial') }}
+                <span data-i18n-phrase="{{ 'Cần luyện thêm' }}">{{ 'Cần luyện thêm' | tr }}</span>
+                <span class="v2-jd-tab__count">{{ confirmed_gap_count }}</span>
+              </button>
+            {% endif %}
+
+            {% if untested_count > 0 %}
+              <button type="button"
+                      role="tab"
+                      id="jd-tab-untested"
+                      class="v2-jd-tab"
+                      data-jd-tab="untested"
+                      aria-selected="{{ 'true' if default_tab == 'untested' else 'false' }}"
+                      aria-controls="jd-skills-tabpanel"
+                      tabindex="{{ '0' if default_tab == 'untested' else '-1' }}">
+                {{ icon('help-circle', 16, 'ui-icon v2-jd-stat-icon--untested') }}
+                {{ bi('Chưa kiểm tra', 'Untested') }}
+                <span class="v2-jd-tab__count">{{ untested_count }}</span>
+              </button>
+            {% endif %}
 
             <button type="button"
                     role="tab"
@@ -646,19 +712,6 @@
               {{ icon('check-circle', 16, 'ui-icon v2-jd-stat-icon--met') }}
               {{ bi('Đã có căn cứ', 'Grounded') }}
               <span class="v2-jd-tab__count">{{ met_count }}</span>
-            </button>
-
-            <button type="button"
-                    role="tab"
-                    id="jd-tab-untested"
-                    class="v2-jd-tab"
-                    data-jd-tab="untested"
-                    aria-selected="false"
-                    aria-controls="jd-skills-tabpanel"
-                    tabindex="-1">
-              {{ icon('help-circle', 16, 'ui-icon v2-jd-stat-icon--untested') }}
-              {{ bi('Chưa kiểm tra', 'Untested') }}
-              <span class="v2-jd-tab__count">{{ untested_count }}</span>
             </button>
 
             <button type="button"
@@ -727,11 +780,11 @@
             </div>
           </section>
 
-          <!-- Group 2: Cần luyện thêm (Sorted: Yêu cầu chính first, then Cần củng cố) -->
+          <!-- Group 2: Cần luyện thêm & Chưa kiểm tra (Sorted: Yêu cầu chính first, then Điểm cộng) -->
           <section class="v2-jd-tabpanel"
                    data-jd-section="train"
                    aria-labelledby="jd-group-train"
-                   {% if default_tab not in ('train', 'all') %}hidden{% endif %}>
+                   {% if default_tab not in ('train', 'untested', 'all') %}hidden{% endif %}>
             <h2 id="jd-group-train" class="sr-only" data-i18n-phrase="{{ '2. Cần luyện thêm' }}">{{ '2. Cần luyện thêm' | tr }}</h2>
 
             {% if core_train_rows %}
@@ -740,7 +793,7 @@
                   <p class="v2-jd-tier-divider__label">
                     <span data-i18n-phrase="{{ 'Yêu cầu chính' }}">{{ 'Yêu cầu chính' | tr }}</span>
                     <span> · </span>
-                    <span data-jd-core-count>{{ core_train_count }}</span>
+                    <span data-jd-core-count>{{ confirmed_core_count if default_tab == 'train' else (untested_core_count if default_tab == 'untested' else core_train_count) }}</span>
                   </p>
                   <div class="v2-jd-tier-divider__line" aria-hidden="true"></div>
                 </div>
@@ -748,7 +801,9 @@
                 <ul class="v2-jd-skill-list">
                   {% for item in core_train_rows %}
                     {% set ns_row.idx = ns_row.idx + 1 %}
-                    {% set open_now = (default_tab in ('train', 'all') and not ns_row.expanded_assigned) %}
+                    {% set row_untested = item.profile_state in ('unobserved', 'unresolved') %}
+                    {% set row_hidden = (default_tab == 'train' and row_untested) or (default_tab == 'untested' and not row_untested) %}
+                    {% set open_now = (default_tab in ('train', 'untested', 'all') and not row_hidden and not ns_row.expanded_assigned) %}
                     {% if open_now %}{% set ns_row.expanded_assigned = true %}{% endif %}
                     {% set item_title = item.skill_label if (item.skill_label is defined and item.skill_label) else (item.topic_label if (item.topic_label is defined and item.topic_label) else item.label) %}
                     {% set item_quotes = item.quotes if (item.quotes is defined and item.quotes) else (item.evidence if item.evidence is defined else []) %}
@@ -756,7 +811,7 @@
                     {% set item_subs = item.subtopics_to_review if (item.subtopics_to_review is defined and item.subtopics_to_review) else (item.subtopics if (item.subtopics is defined and item.subtopics) else []) %}
                     {% set item_qs = item.recommended_questions if (item.recommended_questions is defined and item.recommended_questions) else [] %}
                     {% set item_exs = item.recommended_exercises if (item.recommended_exercises is defined and item.recommended_exercises) else [] %}
-                    {{ render_skill_accordion_row(ns_row.idx, item_title, 'core', item.profile_state, item_quotes, item_role, item_subs, item_qs, item_exs, primary_setup_href, open_now, 'train') }}
+                    {{ render_skill_accordion_row(ns_row.idx, item_title, 'core', item.profile_state, item_quotes, item_role, item_subs, item_qs, item_exs, primary_setup_href, open_now, 'train', row_hidden) }}
                   {% endfor %}
                 </ul>
               </div>
@@ -766,9 +821,9 @@
               <div class="v2-jd-tabpanel" data-jd-tier-group="nice">
                 <div class="v2-jd-tier-divider">
                   <p class="v2-jd-tier-divider__label">
-                    <span data-i18n-phrase="{{ 'Cần củng cố' }}">{{ 'Cần củng cố' | tr }}</span>
+                    {{ bi('Điểm cộng', 'Nice-to-have') }}
                     <span> · </span>
-                    <span data-jd-nice-count>{{ nice_train_count }}</span>
+                    <span data-jd-nice-count>{{ (confirmed_gap_count - confirmed_core_count) if default_tab == 'train' else ((untested_count - untested_core_count) if default_tab == 'untested' else nice_train_count) }}</span>
                   </p>
                   <div class="v2-jd-tier-divider__line" aria-hidden="true"></div>
                 </div>
@@ -776,7 +831,9 @@
                 <ul class="v2-jd-skill-list">
                   {% for item in nice_train_rows %}
                     {% set ns_row.idx = ns_row.idx + 1 %}
-                    {% set open_now = (default_tab in ('train', 'all') and not ns_row.expanded_assigned) %}
+                    {% set row_untested = item.profile_state in ('unobserved', 'unresolved') %}
+                    {% set row_hidden = (default_tab == 'train' and row_untested) or (default_tab == 'untested' and not row_untested) %}
+                    {% set open_now = (default_tab in ('train', 'untested', 'all') and not row_hidden and not ns_row.expanded_assigned) %}
                     {% if open_now %}{% set ns_row.expanded_assigned = true %}{% endif %}
                     {% set item_title = item.skill_label if (item.skill_label is defined and item.skill_label) else (item.topic_label if (item.topic_label is defined and item.topic_label) else item.label) %}
                     {% set item_quotes = item.quotes if (item.quotes is defined and item.quotes) else (item.evidence if item.evidence is defined else []) %}
@@ -784,13 +841,13 @@
                     {% set item_subs = item.subtopics_to_review if (item.subtopics_to_review is defined and item.subtopics_to_review) else (item.subtopics if (item.subtopics is defined and item.subtopics) else []) %}
                     {% set item_qs = item.recommended_questions if (item.recommended_questions is defined and item.recommended_questions) else [] %}
                     {% set item_exs = item.recommended_exercises if (item.recommended_exercises is defined and item.recommended_exercises) else [] %}
-                    {{ render_skill_accordion_row(ns_row.idx, item_title, 'nice', item.profile_state, item_quotes, item_role, item_subs, item_qs, item_exs, primary_setup_href, open_now, 'train') }}
+                    {{ render_skill_accordion_row(ns_row.idx, item_title, 'nice', item.profile_state, item_quotes, item_role, item_subs, item_qs, item_exs, primary_setup_href, open_now, 'train', row_hidden) }}
                   {% endfor %}
                 </ul>
               </div>
             {% endif %}
 
-            <div class="mvp-empty-card" data-jd-empty-train {% if not (default_tab == 'train' and train_count == 0) %}hidden{% endif %}>
+            <div class="mvp-empty-card" data-jd-empty-train {% if not (default_tab == 'train' and confirmed_gap_count == 0) %}hidden{% endif %}>
               <p data-i18n-phrase="{{ 'Không có kỹ năng nào trong JD khớp bộ kỹ năng trọng tâm hiện tại.' }}">
                 {{ 'Không có kỹ năng nào trong JD khớp bộ kỹ năng trọng tâm hiện tại.' | tr }}
               </p>
@@ -808,7 +865,7 @@
               {% for ut in extra_unmatched %}
                 {% set _ = out_preview.append(ut.term_label | replace('topic.', '')) %}
               {% endfor %}
-              <div class="v2-jd-oos-callout" data-jd-oos-callout {% if default_tab != 'train' %}hidden{% endif %}>
+              <div class="v2-jd-oos-callout" data-jd-oos-callout {% if default_tab not in ('train', 'untested') %}hidden{% endif %}>
                 {{ icon('help-circle', 18, 'ui-icon v2-jd-oos-callout__icon') }}
                 <p class="v2-jd-oos-callout__text">
                   {% if current_lang() == 'en' %}
@@ -937,7 +994,7 @@
           </div>
         </section>
 
-        {{ render_recent_jd_card('jd-recent-analyses', train_count, total_out_count) }}
+        {{ render_recent_jd_card('jd-recent-analyses', in_scope_count, total_out_count) }}
       </aside>
     </div>
 

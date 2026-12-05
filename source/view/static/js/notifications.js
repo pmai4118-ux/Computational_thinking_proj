@@ -10,9 +10,55 @@
 
   const links = queryAll("[data-notification-link]");
   const badges = queryAll("[data-notification-count]");
+  const fallbackAvatar = document.querySelector?.("[data-session-owner-avatar]");
+  const fallbackTitle = document.querySelector?.("[data-session-owner-title]");
   let unreadCount = 0;
   let currentAccountName = "";
   let isAuthenticated = null;
+
+  function safeClientNextPath(pathname, search) {
+    if (
+      typeof pathname !== "string" ||
+      !pathname.startsWith("/") ||
+      pathname.startsWith("//") ||
+      pathname.includes("\\")
+    ) {
+      return null;
+    }
+    const norm = pathname.length > 1 ? pathname.replace(/\/+$/, "") || "/" : pathname;
+    if (
+      norm === "/api" ||
+      norm.startsWith("/api/") ||
+      norm === "/auth" ||
+      norm === "/auth/login" ||
+      norm.startsWith("/auth/login/") ||
+      norm === "/auth/register" ||
+      norm.startsWith("/auth/register/") ||
+      norm === "/auth/logout" ||
+      norm.startsWith("/auth/logout/") ||
+      norm === "/auth/me" ||
+      norm.startsWith("/auth/me/") ||
+      norm === "/notifications/unread-count"
+    ) {
+      return null;
+    }
+    if (norm === "/auth/account" || norm.startsWith("/auth/account/")) {
+      return "/auth/account";
+    }
+    if (typeof window !== "undefined" && window.InterviewApi && typeof window.InterviewApi.normalizeUiNextPath === "function") {
+      return window.InterviewApi.normalizeUiNextPath(pathname, search || "");
+    }
+    return `${pathname}${search || ""}`;
+  }
+
+  function renderDemoTooltips() {
+    for (const chip of queryAll("[data-demo-tooltip-vi]")) {
+      const tip = isEn
+        ? chip.getAttribute?.("data-demo-tooltip-en")
+        : chip.getAttribute?.("data-demo-tooltip-vi");
+      if (tip) chip.setAttribute("title", tip);
+    }
+  }
 
   function renderUnread() {
     for (const link of links) {
@@ -51,6 +97,27 @@
       for (const pill of queryAll("[data-session-owner-pill]")) {
         pill.setAttribute("title", accountLabel);
         pill.setAttribute("aria-label", accountLabel);
+        const titleNode =
+          (typeof pill.querySelector === "function" &&
+            pill.querySelector("[data-session-owner-title]")) ||
+          fallbackTitle;
+        if (titleNode) titleNode.textContent = currentAccountName;
+      }
+      for (const titleNode of queryAll("[data-session-owner-title]")) {
+        titleNode.textContent = currentAccountName;
+      }
+      const dashName = document.querySelector?.("[data-dash-name]");
+      if (dashName) dashName.textContent = currentAccountName;
+    } else {
+      const defaultLabel = isEn ? "Account" : "Tài khoản";
+      for (const pill of queryAll("[data-session-owner-pill]")) {
+        pill.setAttribute("aria-label", defaultLabel);
+      }
+      if (
+        fallbackTitle &&
+        (fallbackTitle.textContent === "Tài khoản" || fallbackTitle.textContent === "Account")
+      ) {
+        fallbackTitle.textContent = defaultLabel;
       }
     }
   }
@@ -59,6 +126,7 @@
     isEn = Boolean(document.documentElement) && document.documentElement.lang === "en";
     renderUnread();
     renderAccountLabels();
+    renderDemoTooltips();
   });
 
   if (links.length && badges.length && typeof fetch === "function") {
@@ -71,9 +139,7 @@
         if (response.status === 401 && payload && payload.login_url && typeof window !== "undefined" && window.location && typeof window.location.assign === "function") {
           const pathname = typeof window.location.pathname === "string" ? window.location.pathname : "";
           const search = typeof window.location.search === "string" ? window.location.search : "";
-          const uiPath = pathname.startsWith("/") && !pathname.startsWith("//") && !pathname.startsWith("/api/") && !pathname.startsWith("/auth/")
-            ? `${pathname}${search}`
-            : null;
+          const uiPath = safeClientNextPath(pathname, search);
           window.location.assign(uiPath ? `/auth/login?next=${encodeURIComponent(uiPath)}` : payload.login_url);
         }
         if (!response.ok) throw new Error("Notification count is unavailable.");
@@ -94,8 +160,6 @@
   }
 
   const ownerPills = queryAll("[data-session-owner-pill]");
-  const fallbackAvatar = document.querySelector?.("[data-session-owner-avatar]");
-  const fallbackTitle = document.querySelector?.("[data-session-owner-title]");
   const loginBtn = document.querySelector?.("[data-header-login-btn]");
   const sidebarLogout = document.querySelector?.("[data-sidebar-logout]");
   const sidebarAccount = document.querySelector?.("[data-sidebar-account]");
@@ -133,8 +197,10 @@
         }
       }
       if (!authenticated && typeof window !== "undefined" && window.location) {
-        const currentPath = `${window.location.pathname}${window.location.search}`;
-        window.location.assign(`/auth/login?next=${encodeURIComponent(currentPath)}`);
+        const uiPath = safeClientNextPath(window.location.pathname || "", window.location.search || "");
+        window.location.assign(
+          uiPath ? `/auth/login?next=${encodeURIComponent(uiPath)}` : "/auth/login"
+        );
         return;
       }
       if (!authenticated || !data.display_name) return;

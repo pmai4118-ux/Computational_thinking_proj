@@ -5,8 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from contextlib import asynccontextmanager
 from pathlib import Path
+import inspect
 import json
-from urllib.parse import quote, urlencode, urlsplit
+from urllib.parse import urlencode, urlsplit
 
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
@@ -112,7 +113,7 @@ from source.service.seed_loader import (
 )
 from source.view.pages import build_pages_router
 from source.view.learning_pages import build_learning_pages_router
-from source.view.auth_pages import build_auth_pages_router
+from source.view.auth_pages import build_auth_pages_router, normalize_ui_next_path
 from source.view.i18n import (
     LANG_COOKIE_NAME,
     SUPPORTED_LANGUAGES,
@@ -286,12 +287,21 @@ def create_app(
     notification_service = NotificationService(notification_repo)
     notification_controller = NotificationController(notification_service)
 
-    job_analysis_service = JobAnalysisService(
-        content_repo=resolved_content_repo,
-        job_repo=resolved_job_repo,
-        profile_service=profile_service,
-        jd_advisor=resolved_jd_advisor,
+    ja_kwargs: dict[str, object] = {
+        "content_repo": resolved_content_repo,
+        "job_repo": resolved_job_repo,
+        "profile_service": profile_service,
+        "jd_advisor": resolved_jd_advisor,
+    }
+    ja_sig_params = inspect.signature(JobAnalysisService.__init__).parameters
+    ja_accepts_var_kw = any(
+        p.kind == inspect.Parameter.VAR_KEYWORD for p in ja_sig_params.values()
     )
+    if "session_repo" in ja_sig_params or ja_accepts_var_kw:
+        ja_kwargs["session_repo"] = resolved_session_repo
+    if "evaluation_repo" in ja_sig_params or ja_accepts_var_kw:
+        ja_kwargs["evaluation_repo"] = resolved_eval_repo
+    job_analysis_service = JobAnalysisService(**ja_kwargs)
     job_analysis_controller = JobAnalysisController(job_analysis_service)
 
     diagnostic_service = DiagnosticSelectionService(content_repo=resolved_content_repo)
@@ -560,58 +570,40 @@ def create_app(
             and (parsed.scheme.casefold(), parsed.netloc.casefold()) == (fwd_proto, fwd_host)
         )
 
-    def _fallback_ui_path_for_api(path: str) -> str:
-        if path.startswith("/api/sessions/"):
-            rest = path[len("/api/sessions/") :].strip("/")
-            parts = [seg for seg in rest.split("/") if seg]
-            if parts:
-                sid = quote(parts[0], safe="._-")
-                sub = parts[1] if len(parts) > 1 else ""
-                if sub == "summary":
-                    return f"/sessions/{sid}/summary"
-                if sub == "exercises":
-                    return f"/sessions/{sid}/exercises"
-                return f"/sessions/{sid}"
-            return "/setup"
-        if path == "/api/sessions":
-            return "/setup"
-        if path == "/api/questions" or path.startswith("/api/questions/"):
-            return "/question-bank"
-        if path == "/api/jd-analyses" or path.startswith("/api/jd-analyses/"):
-            return "/jd"
-        if path == "/api/learning-paths" or path.startswith("/api/learning-paths/"):
-            return "/learning-path"
-        if path.startswith("/api/replays/runs/"):
-            rest = path[len("/api/replays/runs/") :].strip("/")
-            run_id = rest.split("/", 1)[0] if rest else ""
-            if run_id:
-                return f"/replays/runs/{quote(run_id, safe='._-')}"
-            return "/replays"
-        if path == "/api/replays" or path.startswith("/api/replays/"):
-            return "/replays"
-        if path == "/api/profile" or path.startswith("/api/profile/"):
-            return "/profile"
-        return "/dashboard"
+    def _is_referer_usable_ui_path(ref_path: str) -> bool:
+        if (
+            not ref_path
+            or not ref_path.startswith("/")
+            or ref_path.startswith("//")
+            or "\\" in ref_path
+        ):
+            return False
+        norm = ref_path.rstrip("/") or "/"
+        if norm == "/api" or norm.startswith("/api/"):
+            return False
+        if norm in ("/auth", "/auth/login", "/auth/register", "/auth/logout", "/auth/me"):
+            return False
+        if norm.startswith(("/auth/login/", "/auth/register/", "/auth/logout/", "/auth/me/")):
+            return False
+        if norm == "/notifications/unread-count":
+            return False
+        return True
 
     def _resolve_login_next_path(request: Request, *, is_json_api: bool) -> str:
         path = request.url.path
-        if not is_json_api and path != "/notifications/unread-count":
-            return f"{path}?{request.url.query}" if request.url.query else path
-        referer = request.headers.get("referer")
-        if referer and _is_same_origin_url(request, referer):
-            ref = urlsplit(referer)
-            ref_path = ref.path or ""
-            if (
-                ref_path.startswith("/")
-                and not ref_path.startswith("//")
-                and "\\" not in ref_path
-                and ref_path != "/api"
-                and not ref_path.startswith("/api/")
-                and not ref_path.startswith("/auth/")
-                and ref_path != "/notifications/unread-count"
-            ):
-                return f"{ref_path}?{ref.query}" if ref.query else ref_path
-        return _fallback_ui_path_for_api(path)
+        prefer_referer = (
+            request.method not in ("GET", "HEAD")
+            or is_json_api
+            or path == "/notifications/unread-count"
+        )
+        if prefer_referer:
+            referer = request.headers.get("referer")
+            if referer and _is_same_origin_url(request, referer):
+                ref = urlsplit(referer)
+                ref_path = ref.path or ""
+                if _is_referer_usable_ui_path(ref_path):
+                    return normalize_ui_next_path(ref_path, ref.query)
+        return normalize_ui_next_path(path, request.url.query)
 
     @app.middleware("http")
     async def require_account(request: Request, call_next):
@@ -733,6 +725,7 @@ def create_app(
             decision_replay_controller=decision_replay_controller,
             question_controller=question_controller,
             dashboard_controller=dashboard_controller,
+            auth_controller=auth_controller,
         )
     )
 
