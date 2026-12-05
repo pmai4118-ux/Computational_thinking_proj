@@ -3,6 +3,7 @@
  */
 :root {
   color-scheme: light;
+  --layout-max-width: 80vw;
 
   /* Core Soft Neutral Off-White Surfaces (less glare than pure #FFFFFF) */
   --color-canvas: #F0F2F1;
@@ -24,6 +25,12 @@
   --theme-border: #D3D9D7;
   --scrollbar-thumb: color-mix(in srgb, var(--color-primary) 48%, var(--color-surface));
   --scrollbar-track: var(--color-surface-low);
+}
+
+@media (max-width: 48rem) {
+  :root {
+    --layout-max-width: 94vw;
+  }
 }
 
 :root[data-theme="dark"] {
