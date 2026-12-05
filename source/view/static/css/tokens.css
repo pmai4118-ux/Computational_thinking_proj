@@ -304,10 +304,10 @@
   --lesson-completed-surface: #ECFDF5;
   --lesson-completed-ink: #166534;
   --lesson-completed-border: #86EFAC;
-  --lesson-in-progress-solid: #B45309;
-  --lesson-in-progress-surface: #FEFCE8;
-  --lesson-in-progress-ink: #92400E;
-  --lesson-in-progress-border: #FDE047;
+  --lesson-in-progress-solid: #9A5B13;
+  --lesson-in-progress-surface: #FAF6ED;
+  --lesson-in-progress-ink: #7C440D;
+  --lesson-in-progress-border: #DFC99B;
   /* Shared light surfaces, originally established on the learning roadmap. */
   --color-canvas: #F4F6F5;
   --color-surface: #FFFFFF;
