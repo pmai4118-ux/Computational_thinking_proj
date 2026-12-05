@@ -241,9 +241,9 @@
 }
 
 .qb-diff-pill.is-active {
-  background: var(--primary-soft, #E6F4F1);
-  border-color: var(--primary-default, #0B4E4A);
-  color: var(--primary-default, #0B4E4A);
+  background: var(--color-primary-solid, #0B4E4A);
+  border-color: var(--color-primary-solid, #0B4E4A);
+  color: var(--color-on-primary-solid, #FFFFFF);
   font-weight: 600;
 }
 

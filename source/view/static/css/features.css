@@ -802,8 +802,8 @@ html[data-theme="dark"] {
 }
 
 .replay-segmented__btn[aria-pressed="true"] {
-  background-color: var(--replay-accent-soft);
-  color: var(--replay-accent);
+  background-color: var(--color-primary-solid, #0B4E4A);
+  color: var(--color-on-primary-solid, #FFFFFF);
   font-weight: 600;
 }
 

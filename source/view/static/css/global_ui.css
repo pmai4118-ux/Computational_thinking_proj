@@ -159,9 +159,9 @@ body.auth-page .v2-auth-form-col { background: var(--color-canvas); }
   box-shadow: 0 1px 2px rgba(22, 38, 38, 0.06);
 }
 :root[data-theme="dark"] #app-sidebar .v2-sidebar__controls button[aria-pressed="true"] {
-  background: var(--color-accent-subtle);
-  color: #84C9BC;
-  border-color: #24403B;
+  background: var(--color-primary-solid);
+  color: var(--color-on-primary-solid);
+  border-color: #26524B;
   box-shadow: none;
 }
 @media (hover: hover) {

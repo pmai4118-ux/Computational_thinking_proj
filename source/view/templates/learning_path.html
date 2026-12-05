@@ -278,7 +278,7 @@
 </div>
 
 <!-- Dialog: Configure Goal & Weekly Time Budget -->
-<dialog class="app-dialog settings-modal" id="learning-settings" aria-labelledby="plan-heading">
+<dialog class="app-dialog settings-modal v2-settings-modal" id="learning-settings" aria-labelledby="plan-heading">
   <form id="learning-form" class="v2-dialog-form">
     <header class="app-dialog__header">
       <div>
@@ -288,38 +288,42 @@
       <button class="icon-button btn btn--ghost btn--sm" id="close-learning-settings" type="button" aria-label="{{ 'Đóng cấu hình' | tr }}" data-i18n-aria-label-phrase="{{ 'Đóng cấu hình' }}">{{ icon('close', 18) }}</button>
     </header>
 
-    <div class="app-dialog__body stack">
+    <div class="app-dialog__body v2-settings-body">
       <div class="v2-lp-dialog-profile-bar">
         <div class="v2-chip-row">
           <span class="badge badge--neutral" id="dialog-baseline-status-pill" data-i18n-phrase="{{ 'Chưa có dữ liệu phiên' }}">{{ 'Chưa có dữ liệu phiên' | tr }}</span>
           <span class="badge badge--neutral" id="roadmap-role-label">Backend Developer</span>
           <img id="roadmap-language-logo" src="/static/img/python-mark.svg" alt="" width="20" height="20" hidden>
         </div>
-        <a class="btn btn--ghost btn--sm" id="dialog-baseline-start-btn" href="/setup?mode=diagnostic&amp;track=python_backend&amp;level=intern">
+        <a class="btn btn--secondary btn--sm" id="dialog-baseline-start-btn" href="/setup?mode=diagnostic&amp;track=python_backend&amp;level=intern">
           <span data-i18n-phrase="{{ 'Kiểm tra đầu vào' }}">{{ 'Kiểm tra đầu vào' | tr }}</span>
+          {{ icon('arrow-right', 14) }}
         </a>
         <button id="baseline-plan-btn" type="button" hidden><span id="baseline-plan-label"></span></button>
       </div>
 
-      <section class="stack" aria-labelledby="settings-sec-1">
-        <h3 id="settings-sec-1" style="margin: 0; font-size: 0.9375rem;">1. <span data-i18n-phrase="{{ 'Mục tiêu & Ưu tiên' }}">{{ 'Mục tiêu & Ưu tiên' | tr }}</span></h3>
-        <div class="v2-chip-row" role="group" aria-label="{{ 'Mục tiêu lộ trình' | tr }}">
-          <button type="button" class="qb-chip settings-track-chip" data-track-chip="foundation" aria-pressed="false">
+      <section class="v2-settings-section" aria-labelledby="settings-sec-1">
+        <div class="v2-settings-section__head">
+          <h3 id="settings-sec-1">1. <span data-i18n-phrase="{{ 'Mục tiêu & Ưu tiên' }}">{{ 'Mục tiêu & Ưu tiên' | tr }}</span></h3>
+        </div>
+
+        <div class="v2-settings-track-grid" role="group" aria-label="{{ 'Mục tiêu lộ trình' | tr }}">
+          <button type="button" class="v2-settings-pill settings-track-chip" data-track-chip="foundation" aria-pressed="false">
             <span id="foundation-track-label" data-i18n-phrase="{{ 'Nền tảng Java & SQL' }}">{{ 'Nền tảng Java & SQL' | tr }}</span>
           </button>
-          <button type="button" class="qb-chip settings-track-chip is-active is-selected" data-track-chip="backend" aria-pressed="true">
+          <button type="button" class="v2-settings-pill settings-track-chip is-active is-selected" data-track-chip="backend" aria-pressed="true">
             <span id="backend-track-label">Backend Intern / Fresher</span>
           </button>
-          <button type="button" class="qb-chip settings-track-chip" data-track-chip="advanced" aria-pressed="false">
+          <button type="button" class="v2-settings-pill settings-track-chip" data-track-chip="advanced" aria-pressed="false">
             <span data-i18n-phrase="{{ 'Toàn bộ & nâng cao' }}">{{ 'Toàn bộ & nâng cao' | tr }}</span>
           </button>
         </div>
 
-        <div class="v2-chip-row" role="group" aria-label="{{ 'Ưu tiên nội dung' | tr }}">
-          <button type="button" class="qb-chip settings-mode-tab is-active" data-mode-tab="full_track" aria-pressed="true">
+        <div class="v2-settings-segmented" role="group" aria-label="{{ 'Ưu tiên nội dung' | tr }}">
+          <button type="button" class="v2-settings-seg-btn settings-mode-tab is-active" data-mode-tab="full_track" aria-pressed="true">
             <span data-i18n-phrase="{{ 'Toàn bộ mục tiêu' }}">{{ 'Toàn bộ mục tiêu' | tr }}</span>
           </button>
-          <button type="button" class="qb-chip settings-mode-tab" data-mode-tab="confirmed_gaps" aria-pressed="false">
+          <button type="button" class="v2-settings-seg-btn settings-mode-tab" data-mode-tab="confirmed_gaps" aria-pressed="false">
             <span data-i18n-phrase="{{ 'Điểm cần củng cố' }}">{{ 'Điểm cần củng cố' | tr }}</span>
           </button>
         </div>
@@ -338,64 +342,94 @@
           </select>
         </div>
 
-        <label class="v2-check-row">
-          <input id="learning-profile" type="checkbox" checked>
-          <span data-i18n-phrase="{{ 'Dùng điểm thiếu từ hồ sơ trình duyệt' }}">{{ 'Dùng điểm thiếu từ hồ sơ trình duyệt' | tr }}</span>
+        <div class="v2-settings-profile-toggle">
+          <label class="v2-check-row v2-check-row--card">
+            <input id="learning-profile" type="checkbox" checked>
+            <span class="v2-check-row__copy">
+              <strong data-i18n-phrase="{{ 'Dùng điểm thiếu từ hồ sơ trình duyệt' }}">{{ 'Dùng điểm thiếu từ hồ sơ trình duyệt' | tr }}</strong>
+              <span class="form-hint" id="settings-profile-hint" data-i18n-phrase="{{ 'Tự liên kết nếu có bằng chứng.' }}">{{ 'Tự liên kết nếu có bằng chứng.' | tr }}</span>
+            </span>
+          </label>
+        </div>
+
+        <div class="v2-settings-accordions">
+          <details class="ui-disclosure v2-settings-disclosure">
+            <summary>
+              <span class="v2-settings-disclosure__title" data-i18n-phrase="{{ 'Bài đã học (tự đánh dấu)' }}">{{ 'Bài đã học (tự đánh dấu)' | tr }}</span>
+              <span class="ui-disclosure__count v2-settings-disclosure__count" id="completed-lessons-count">0/12</span>
+            </summary>
+            <div class="ui-disclosure__body v2-settings-checklist" id="completed-lessons"></div>
+          </details>
+          <details class="ui-disclosure v2-settings-disclosure">
+            <summary>
+              <span class="v2-settings-disclosure__title" data-i18n-phrase="{{ 'Chọn riêng lesson (tùy chọn)' }}">{{ 'Chọn riêng lesson (tùy chọn)' | tr }}</span>
+              <span class="ui-disclosure__count v2-settings-disclosure__count" id="target-lessons-count">0</span>
+            </summary>
+            <div class="ui-disclosure__body v2-settings-checklist" id="target-lessons"></div>
+          </details>
+        </div>
+      </section>
+
+      <section class="v2-settings-section" aria-labelledby="settings-sec-2">
+        <div class="v2-settings-section__head">
+          <h3 id="settings-sec-2">2. <span data-i18n-phrase="{{ 'Thời gian dự kiến' }}">{{ 'Thời gian dự kiến' | tr }}</span></h3>
+          <span class="badge badge--info" id="settings-weeks-summary" data-i18n-phrase="{{ '12 tuần' }}">{{ '12 tuần' | tr }}</span>
+        </div>
+        <div class="v2-settings-preset-grid v2-settings-preset-grid--4" role="group" aria-label="{{ 'Mốc gợi ý' | tr }}">
+          <button type="button" class="v2-settings-preset" data-weeks="4" aria-pressed="false" data-i18n-phrase="{{ '4 tuần' }}">{{ '4 tuần' | tr }}</button>
+          <button type="button" class="v2-settings-preset" data-weeks="8" aria-pressed="false" data-i18n-phrase="{{ '8 tuần' }}">{{ '8 tuần' | tr }}</button>
+          <button type="button" class="v2-settings-preset is-active is-selected" data-weeks="12" aria-pressed="true" data-i18n-phrase="{{ '12 tuần' }}">{{ '12 tuần' | tr }}</button>
+          <button type="button" class="v2-settings-preset" data-weeks="24" aria-pressed="false" data-i18n-phrase="{{ '24 tuần' }}">{{ '24 tuần' | tr }}</button>
+        </div>
+        <div class="v2-slider-control">
+          <div class="v2-slider-control__track-row">
+            <input id="learning-weeks-range" class="v2-range-slider" type="range" min="1" max="52" step="1" value="12" aria-label="{{ 'Số tuần (1–52)' | tr }}">
+            <div class="v2-slider-number-wrap">
+              <label class="sr-only" for="learning-weeks" data-i18n-phrase="{{ 'Số tuần (1–52)' }}">{{ 'Số tuần (1–52)' | tr }}</label>
+              <input id="learning-weeks" class="form-input v2-slider-number" type="number" min="1" max="52" step="1" value="12" required>
+            </div>
+          </div>
+          <div class="v2-slider-control__meta">
+            <span class="v2-slider-scale">1 – 52</span>
+            <span class="form-hint v2-slider-dates"><strong id="settings-date-start" data-i18n-phrase="{{ 'Hôm nay' }}">{{ 'Hôm nay' | tr }}</strong> → <strong id="settings-date-end" data-i18n-phrase="{{ 'Sau 12 tuần' }}">{{ 'Sau 12 tuần' | tr }}</strong></span>
+          </div>
+        </div>
+      </section>
+
+      <section class="v2-settings-section" aria-labelledby="settings-sec-3">
+        <div class="v2-settings-section__head">
+          <h3 id="settings-sec-3">3. <span data-i18n-phrase="{{ 'Quỹ giờ mỗi tuần' }}">{{ 'Quỹ giờ mỗi tuần' | tr }}</span></h3>
+          <span class="badge badge--info" id="settings-hours-pill" data-i18n-phrase="{{ '8 giờ / tuần' }}">{{ '8 giờ / tuần' | tr }}</span>
+        </div>
+        <div class="v2-settings-preset-grid v2-settings-preset-grid--5" role="group" aria-label="{{ 'Giờ học / tuần' | tr }}">
+          <button type="button" class="v2-settings-preset" data-hours="4" aria-pressed="false" data-i18n-phrase="{{ '4 giờ' }}">{{ '4 giờ' | tr }}</button>
+          <button type="button" class="v2-settings-preset is-active is-selected" data-hours="8" aria-pressed="true" data-i18n-phrase="{{ '8 giờ' }}">{{ '8 giờ' | tr }}</button>
+          <button type="button" class="v2-settings-preset" data-hours="12" aria-pressed="false" data-i18n-phrase="{{ '12 giờ' }}">{{ '12 giờ' | tr }}</button>
+          <button type="button" class="v2-settings-preset" data-hours="15" aria-pressed="false" data-i18n-phrase="{{ '15 giờ' }}">{{ '15 giờ' | tr }}</button>
+          <button type="button" class="v2-settings-preset" data-hours="20" aria-pressed="false" data-i18n-phrase="{{ '20 giờ' }}">{{ '20 giờ' | tr }}</button>
+        </div>
+        <div class="v2-slider-control">
+          <div class="v2-slider-control__track-row">
+            <input id="learning-hours-range" class="v2-range-slider" type="range" min="1" max="40" step="1" value="8" aria-label="{{ 'Tùy chỉnh (1–40 giờ)' | tr }}">
+            <div class="v2-slider-number-wrap">
+              <label class="sr-only" for="learning-hours" data-i18n-phrase="{{ 'Tùy chỉnh (1–40 giờ)' }}">{{ 'Tùy chỉnh (1–40 giờ)' | tr }}</label>
+              <input id="learning-hours" class="form-input v2-slider-number" type="number" min="1" max="40" step="1" value="8" required>
+            </div>
+          </div>
+          <div class="v2-slider-control__meta">
+            <span class="v2-slider-scale">1 – 40</span>
+            <span class="form-hint"><span data-i18n-phrase="{{ 'Tổng ước tính:' }}">{{ 'Tổng ước tính:' | tr }}</span> <strong id="settings-total-hours" data-i18n-phrase="{{ '96 giờ' }}">{{ '96 giờ' | tr }}</strong></span>
+          </div>
+        </div>
+      </section>
+
+      <div class="v2-settings-confirm-box">
+        <label class="v2-check-row v2-check-row--confirm">
+          <input id="learning-confirm" type="checkbox" required>
+          <span data-i18n-phrase="{{ 'Tôi xác nhận mục tiêu và quỹ thời gian (tiến độ tự khai lưu trên trình duyệt này).' }}">{{ 'Tôi xác nhận mục tiêu và quỹ thời gian (tiến độ tự khai lưu trên trình duyệt này).' | tr }}</span>
         </label>
-        <p class="form-hint" id="settings-profile-hint" style="margin: 0;" data-i18n-phrase="{{ 'Tự liên kết nếu có bằng chứng.' }}">{{ 'Tự liên kết nếu có bằng chứng.' | tr }}</p>
-
-        <details class="ui-disclosure">
-          <summary><span data-i18n-phrase="{{ 'Bài đã học (tự đánh dấu)' }}">{{ 'Bài đã học (tự đánh dấu)' | tr }}</span></summary>
-          <div class="ui-disclosure__body" id="completed-lessons"></div>
-        </details>
-        <details class="ui-disclosure">
-          <summary><span data-i18n-phrase="{{ 'Chọn riêng lesson (tùy chọn)' }}">{{ 'Chọn riêng lesson (tùy chọn)' | tr }}</span></summary>
-          <div class="ui-disclosure__body" id="target-lessons"></div>
-        </details>
-      </section>
-
-      <section class="stack" aria-labelledby="settings-sec-2">
-        <div class="v2-section-head">
-          <h3 id="settings-sec-2" style="margin: 0; font-size: 0.9375rem;">2. <span data-i18n-phrase="{{ 'Thời gian dự kiến' }}">{{ 'Thời gian dự kiến' | tr }}</span></h3>
-          <span class="badge badge--neutral" id="settings-weeks-summary" data-i18n-phrase="{{ '12 tuần' }}">{{ '12 tuần' | tr }}</span>
-        </div>
-        <div class="v2-chip-row" role="group" aria-label="{{ 'Mốc gợi ý' | tr }}">
-          <button type="button" class="qb-chip" data-weeks="4" aria-pressed="false" data-i18n-phrase="{{ '4 tuần' }}">{{ '4 tuần' | tr }}</button>
-          <button type="button" class="qb-chip" data-weeks="8" aria-pressed="false" data-i18n-phrase="{{ '8 tuần' }}">{{ '8 tuần' | tr }}</button>
-          <button type="button" class="qb-chip is-active is-selected" data-weeks="12" aria-pressed="true" data-i18n-phrase="{{ '12 tuần' }}">{{ '12 tuần' | tr }}</button>
-          <button type="button" class="qb-chip" data-weeks="24" aria-pressed="false" data-i18n-phrase="{{ '24 tuần' }}">{{ '24 tuần' | tr }}</button>
-        </div>
-        <div class="v2-inline-number">
-          <label for="learning-weeks" data-i18n-phrase="{{ 'Số tuần (1–52)' }}">{{ 'Số tuần (1–52)' | tr }}</label>
-          <input id="learning-weeks" class="form-input" type="number" min="1" max="52" step="1" value="12" required>
-          <span class="form-hint"><strong id="settings-date-start" data-i18n-phrase="{{ 'Hôm nay' }}">{{ 'Hôm nay' | tr }}</strong> · <strong id="settings-date-end" data-i18n-phrase="{{ 'Sau 12 tuần' }}">{{ 'Sau 12 tuần' | tr }}</strong></span>
-        </div>
-      </section>
-
-      <section class="stack" aria-labelledby="settings-sec-3">
-        <div class="v2-section-head">
-          <h3 id="settings-sec-3" style="margin: 0; font-size: 0.9375rem;">3. <span data-i18n-phrase="{{ 'Quỹ giờ mỗi tuần' }}">{{ 'Quỹ giờ mỗi tuần' | tr }}</span></h3>
-          <span class="badge badge--neutral" id="settings-hours-pill" data-i18n-phrase="{{ '8 giờ / tuần' }}">{{ '8 giờ / tuần' | tr }}</span>
-        </div>
-        <div class="v2-chip-row" role="group" aria-label="{{ 'Giờ học / tuần' | tr }}">
-          <button type="button" class="qb-chip" data-hours="4" aria-pressed="false" data-i18n-phrase="{{ '4 giờ' }}">{{ '4 giờ' | tr }}</button>
-          <button type="button" class="qb-chip is-active is-selected" data-hours="8" aria-pressed="true" data-i18n-phrase="{{ '8 giờ' }}">{{ '8 giờ' | tr }}</button>
-          <button type="button" class="qb-chip" data-hours="12" aria-pressed="false" data-i18n-phrase="{{ '12 giờ' }}">{{ '12 giờ' | tr }}</button>
-          <button type="button" class="qb-chip" data-hours="15" aria-pressed="false" data-i18n-phrase="{{ '15 giờ' }}">{{ '15 giờ' | tr }}</button>
-          <button type="button" class="qb-chip" data-hours="20" aria-pressed="false" data-i18n-phrase="{{ '20 giờ' }}">{{ '20 giờ' | tr }}</button>
-        </div>
-        <div class="v2-inline-number">
-          <label for="learning-hours" data-i18n-phrase="{{ 'Tùy chỉnh (1–40 giờ)' }}">{{ 'Tùy chỉnh (1–40 giờ)' | tr }}</label>
-          <input id="learning-hours" class="form-input" type="number" min="1" max="40" step="1" value="8" required>
-          <span class="form-hint"><span data-i18n-phrase="{{ 'Tổng ước tính:' }}">{{ 'Tổng ước tính:' | tr }}</span> <strong id="settings-total-hours" data-i18n-phrase="{{ '96 giờ' }}">{{ '96 giờ' | tr }}</strong></span>
-        </div>
-      </section>
-
-      <label class="v2-check-row">
-        <input id="learning-confirm" type="checkbox" required>
-        <span data-i18n-phrase="{{ 'Tôi xác nhận mục tiêu và quỹ thời gian (tiến độ tự khai lưu trên trình duyệt này).' }}">{{ 'Tôi xác nhận mục tiêu và quỹ thời gian (tiến độ tự khai lưu trên trình duyệt này).' | tr }}</span>
-      </label>
-      <p class="form-hint" id="settings-preview" style="margin: 0;"></p>
+        <p class="form-hint v2-settings-preview" id="settings-preview"></p>
+      </div>
       <section id="plan-activity" aria-label="{{ 'Trạng thái tạo kế hoạch' | tr }}" hidden></section>
       <p id="settings-error" class="alert alert--error" role="alert" hidden></p>
     </div>
@@ -432,25 +466,25 @@
 </dialog>
 
 <!-- Dialog: Weekly Schedule Breakdown -->
-<dialog class="app-dialog today-dialog" id="today-schedule-dialog" aria-labelledby="today-dialog-title">
+<dialog class="app-dialog today-dialog v2-today-modal" id="today-schedule-dialog" aria-labelledby="today-dialog-title">
   <header class="app-dialog__header">
     <div>
       <h2 id="today-dialog-title" data-i18n-phrase="{{ 'Việc cần làm hôm nay' }}">{{ 'Việc cần làm hôm nay' | tr }}</h2>
-      <p id="today-dialog-subtitle" class="form-hint" style="margin: 2px 0 0;" data-i18n-phrase="{{ 'Cập nhật tự động theo tiến độ tự đánh dấu của bạn.' }}">{{ 'Cập nhật tự động theo tiến độ tự đánh dấu của bạn.' | tr }}</p>
+      <p id="today-dialog-subtitle" class="form-hint" data-i18n-phrase="{{ 'Cập nhật tự động theo tiến độ tự đánh dấu của bạn.' }}">{{ 'Cập nhật tự động theo tiến độ tự đánh dấu của bạn.' | tr }}</p>
     </div>
     <button class="icon-button btn btn--ghost btn--sm" id="close-today-dialog" type="button" aria-label="{{ 'Đóng' | tr }}" data-i18n-aria-label-phrase="{{ 'Đóng' }}">{{ icon('close', 18) }}</button>
   </header>
-  <div class="app-dialog__body stack">
-    <div class="v2-tabs" role="tablist" aria-label="{{ 'Chế độ xem lịch trình hôm nay' | tr }}">
-      <button type="button" class="v2-tab is-active" role="tab" aria-selected="true" data-today-tab="tasks" data-i18n-phrase="{{ 'Việc làm hôm nay' }}">{{ 'Việc làm hôm nay' | tr }}</button>
-      <button type="button" class="v2-tab" role="tab" aria-selected="false" data-today-tab="week" data-i18n-phrase="{{ 'Phân bổ theo tuần' }}">{{ 'Phân bổ theo tuần' | tr }}</button>
+  <div class="app-dialog__body v2-today-modal__body">
+    <div class="v2-tabs v2-today-tabs" role="tablist" aria-label="{{ 'Chế độ xem lịch trình hôm nay' | tr }}">
+      <button type="button" class="v2-tab v2-today-tab is-active" role="tab" aria-selected="true" data-today-tab="tasks" data-i18n-phrase="{{ 'Việc làm hôm nay' }}">{{ 'Việc làm hôm nay' | tr }}</button>
+      <button type="button" class="v2-tab v2-today-tab" role="tab" aria-selected="false" data-today-tab="week" data-i18n-phrase="{{ 'Phân bổ theo tuần' }}">{{ 'Phân bổ theo tuần' | tr }}</button>
     </div>
-    <section id="today-panel-tasks" role="tabpanel" class="stack"></section>
-    <section id="today-panel-week" role="tabpanel" class="stack" hidden></section>
+    <section id="today-panel-tasks" role="tabpanel" class="v2-today-list"></section>
+    <section id="today-panel-week" role="tabpanel" class="v2-today-list" hidden></section>
   </div>
   <footer class="app-dialog__footer">
-    <button type="button" class="btn btn--secondary" id="today-open-settings" data-i18n-phrase="{{ 'Thiết lập lộ trình' }}">{{ 'Thiết lập lộ trình' | tr }}</button>
     <button type="button" class="btn btn--secondary" id="today-close-btn" data-i18n-phrase="{{ 'Đóng' }}">{{ 'Đóng' | tr }}</button>
+    <button type="button" class="btn btn--primary" id="today-open-settings" data-i18n-phrase="{{ 'Thiết lập lộ trình' }}">{{ 'Thiết lập lộ trình' | tr }}</button>
   </footer>
 </dialog>
 {% endblock %}

@@ -258,18 +258,22 @@ html[data-theme="dark"] :is(
   .qb-chip.is-active,
   .v2-tab.is-active,
   .v2-tab[aria-selected="true"],
+  .v2-today-tab.is-active,
+  .v2-today-tab[aria-selected="true"],
   .v2-subnav-pill.is-active,
   .v2-filter-pill.is-active,
   .history-filter-chip.is-active,
+  .history-filter-chip[aria-pressed="true"],
   .v2-notif-pill.is-active,
   .qb-detail-tab.is-active,
   .qb-detail-tab[aria-selected="true"],
+  .replay-segmented__btn[aria-pressed="true"],
   .v2-lang-switch .v2-lang-btn.is-active,
   .v2-lang-switch .v2-lang-btn[aria-pressed="true"]
 ) {
-  background: var(--color-accent-subtle);
+  background: var(--color-primary-solid);
   border-color: #26524B;
-  color: #84C9BC;
+  color: var(--color-on-primary-solid);
 }
 
 html[data-theme="dark"] :is(.btn--danger-outline, .btn--danger-subtle, .auth-signout) {

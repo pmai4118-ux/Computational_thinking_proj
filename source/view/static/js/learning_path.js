@@ -283,6 +283,15 @@
     if ($("settings-weeks-summary")) $("settings-weeks-summary").textContent = isEn ? `${weeks} weeks` : `${weeks} tuần`;
     if ($("settings-hours-pill")) $("settings-hours-pill").textContent = isEn ? `${hours} hrs / week` : `${hours} giờ / tuần`;
     if ($("settings-total-hours")) $("settings-total-hours").textContent = isEn ? `${hours * weeks} hrs` : `${hours * weeks} giờ`;
+    if ($("learning-weeks-range")) $("learning-weeks-range").value = String(weeks);
+    if ($("learning-hours-range")) $("learning-hours-range").value = String(hours);
+    const totalLessonsCount = catalog?.lessons?.length || 12;
+    const completedCount = $("completed-lessons")?.querySelectorAll("input:checked").length ?? completed.size;
+    const targetCount = $("target-lessons")?.querySelectorAll("input:checked").length ?? 0;
+    if ($("completed-lessons-count")) $("completed-lessons-count").textContent = `${completedCount}/${totalLessonsCount}`;
+    if ($("target-lessons-count")) {
+      $("target-lessons-count").textContent = isEn ? `${targetCount} selected` : `${targetCount} đã chọn`;
+    }
 
     const start = new Date();
     const end = new Date(start.getTime() + weeks * 7 * 86400000);
@@ -489,12 +498,16 @@
     $("target-lessons").replaceChildren();
     for (const lesson of catalog.lessons) {
       for (const host of ["completed-lessons", "target-lessons"]) {
-        const label = node("label", null, "v2-check-row");
+        const label = node("label", null, "v2-check-row v2-checklist-item");
         const input = document.createElement("input");
         input.type = "checkbox";
         input.value = lesson.id;
         input.checked = host === "completed-lessons" && completed.has(lesson.id);
-        label.append(input, node("span", `${lesson.id} — ${lesson.title}`));
+        const codeBadge = node("span", lesson.id, "v2-checklist-item__id");
+        const titleSpan = node("span", lesson.title, "v2-checklist-item__title");
+        const metaText = `${lesson.duration_minutes || 0} ${isEn ? "min" : "phút"}`;
+        const metaSpan = node("span", metaText, "v2-checklist-item__meta");
+        label.append(input, codeBadge, titleSpan, metaSpan);
         $(host).append(label);
       }
     }
@@ -1724,10 +1737,14 @@
     if (tasksPanel) {
       tasksPanel.replaceChildren();
       for (const row of checklistRows) {
-        const box = node("div", null, "v2-reader-resource");
-        const left = node("div", null, "stack");
-        left.append(node("strong", `${row.done ? "✓ " : ""}${row.title}`), node("span", row.meta, "text-muted"));
-        const actBtn = node("button", isEn ? "Open" : "Mở", "btn btn--secondary btn--sm");
+        const box = node("div", null, `v2-reader-resource v2-today-task-card${row.done ? " is-done" : ""}`);
+        const left = node("div", null, "v2-today-task-card__main");
+        const titleRow = node("div", null, "v2-today-task-card__title-row");
+        const badge = node("span", row.done ? "✓" : "•", `v2-today-task-card__status${row.done ? " is-done" : ""}`);
+        const title = node("strong", row.title, "v2-today-task-card__title");
+        titleRow.append(badge, title);
+        left.append(titleRow, node("span", row.meta, "v2-today-task-card__meta text-muted"));
+        const actBtn = node("button", isEn ? "Open" : "Mở", "btn btn--secondary btn--sm v2-today-task-card__btn");
         actBtn.type = "button";
         actBtn.addEventListener("click", () => {
           todayDialog?.close();
@@ -1743,28 +1760,30 @@
       if (lastPlan && Array.isArray(lastPlan.schedule) && lastPlan.schedule.length) {
         for (const slot of lastPlan.schedule.slice(0, 16)) {
           const l = lessons.get(slot.lesson_id);
-          const row = node("div", null, "v2-reader-resource");
+          const row = node("div", null, "v2-reader-resource v2-today-week-card");
+          const left = node("div", null, "v2-today-week-card__main");
+          const weekLabel = node(
+            "span",
+            isEn ? `Week ${slot.week}` : `Tuần ${slot.week}`,
+            "v2-today-week-card__week"
+          );
+          const title = node("strong", l ? `${slot.lesson_id} — ${l.title}` : slot.lesson_id, "v2-today-week-card__title");
+          left.append(weekLabel, title);
           row.append(
-            node(
-              "strong",
-              isEn
-                ? `Week ${slot.week}: ${l ? `${slot.lesson_id} — ${l.title}` : slot.lesson_id}`
-                : `Tuần ${slot.week}: ${l ? `${slot.lesson_id} — ${l.title}` : slot.lesson_id}`
-            ),
-            node("span", isEn ? `~${slot.minutes} min (estimated)` : `~${slot.minutes} phút (ước tính)`, "text-muted")
+            left,
+            node("span", isEn ? `~${slot.minutes} min (estimated)` : `~${slot.minutes} phút (ước tính)`, "v2-today-week-card__time text-muted")
           );
           weekPanel.append(row);
         }
       } else {
-        weekPanel.append(
-          node(
-            "p",
-            isEn
-              ? 'No weekly schedule generated yet. Click "Configure roadmap" to allocate lessons by week.'
-              : "Chưa tạo lịch phân bổ tuần. Bấm “Thiết lập lộ trình” để tạo.",
-            "text-secondary"
-          )
+        const empty = node(
+          "p",
+          isEn
+            ? 'No weekly schedule generated yet. Click "Configure roadmap" to allocate lessons by week.'
+            : "Chưa tạo lịch phân bổ tuần. Bấm “Thiết lập lộ trình” để tạo.",
+          "v2-today-empty text-secondary"
         );
+        weekPanel.append(empty);
       }
     }
   }
@@ -1872,6 +1891,16 @@
     refreshCompletion();
     if (next) celebrateCompletion(selectedLesson, $("lesson-complete"));
     else window.LearningCelebration?.hide();
+  });
+  $("learning-weeks-range")?.addEventListener("input", () => {
+    $("learning-weeks").value = $("learning-weeks-range").value;
+    if ($("learning-confirm")) $("learning-confirm").checked = false;
+    syncSettingsUI();
+  });
+  $("learning-hours-range")?.addEventListener("input", () => {
+    $("learning-hours").value = $("learning-hours-range").value;
+    if ($("learning-confirm")) $("learning-confirm").checked = false;
+    syncSettingsUI();
   });
   $("learning-form")?.addEventListener("change", (event) => {
     if (event.target.id !== "learning-confirm") $("learning-confirm").checked = false;

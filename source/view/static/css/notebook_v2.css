@@ -336,9 +336,9 @@ svg.v2-nav-icon {
 }
 
 :root[data-theme="dark"] .v2-theme-btn[aria-pressed="true"] {
-  background: var(--color-accent-subtle, #0D1F1D);
-  border-color: #24403B;
-  color: #84C9BC;
+  background: var(--color-primary-solid, #163B36);
+  border-color: #26524B;
+  color: var(--color-on-primary-solid, #FFFFFF);
   box-shadow: none;
 }
 
@@ -646,9 +646,9 @@ input[type="search"]::-webkit-search-decoration {
   }
 
   .v2-subnav-pill.is-active {
-    background: var(--primary-soft, #E6F4F1);
-    border-color: var(--primary-default, #0B4E4A);
-    color: var(--primary-default, #0B4E4A);
+    background: var(--color-primary-solid, #0B4E4A);
+    border-color: var(--color-primary-solid, #0B4E4A);
+    color: var(--color-on-primary-solid, #FFFFFF);
     font-weight: 600;
   }
 
@@ -1980,9 +1980,9 @@ body.candidate-page-body .v2-account-page {
 }
 
 .v2-filter-pill.is-active {
-  background: var(--primary-soft);
-  border-color: var(--color-primary-tint-border);
-  color: var(--primary-default);
+  background: var(--color-primary-solid, #0B4E4A);
+  border-color: var(--color-primary-solid, #0B4E4A);
+  color: var(--color-on-primary-solid, #FFFFFF);
   font-weight: 600;
 }
 
@@ -2353,9 +2353,9 @@ body.candidate-page-body .v2-account-page {
 
 :root[data-theme="dark"] .v2-lang-btn.is-active,
 :root[data-theme="dark"] .v2-lang-btn[aria-pressed="true"] {
-  background: var(--color-accent-subtle, #0D1F1D);
-  border-color: #24403B;
-  color: #84C9BC;
+  background: var(--color-primary-solid, #163B36);
+  border-color: #26524B;
+  color: var(--color-on-primary-solid, #FFFFFF);
 }
 
 .v2-lang-btn:focus-visible {

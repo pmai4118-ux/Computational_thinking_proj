@@ -1005,9 +1005,9 @@ html[data-theme="dark"] .phase-button.is-active .phase-num-pill {
 }
 
 .lesson-complete-toggle.is-checked {
-  background: var(--color-subtle, #E6F4F1);
-  border-color: var(--color-primary, #0A6E64);
-  color: var(--color-primary, #0A6E64);
+  background: var(--color-primary-solid, #0B4E4A);
+  border-color: var(--color-primary-solid, #0B4E4A);
+  color: var(--color-on-primary-solid, #FFFFFF);
 }
 
 @media (max-width: 600px) {
@@ -2653,8 +2653,8 @@ html[data-theme="dark"] .lesson-complete-control input {
 }
 
 html[data-theme="dark"] .today-tab.is-active {
-  background: var(--color-accent-bright, #38C7B2);
-  color: var(--color-on-accent-bright, #072220);
+  background: var(--color-primary-solid, #163B36);
+  color: var(--color-on-primary-solid, #FFFFFF);
 }
 
 .today-stats-row {
@@ -2793,9 +2793,9 @@ html[data-theme="dark"] .today-tab.is-active {
   }
 
   html[data-theme="dark"] .stitch-source-cta:hover {
-    background: var(--color-accent-bright, #38C7B2);
-    color: var(--color-on-accent-bright, #072220);
-    border-color: var(--color-accent-bright, #38C7B2);
+    background: var(--color-primary-solid, #163B36);
+    color: var(--color-on-primary-solid, #FFFFFF);
+    border-color: #26524B;
   }
 
   .stitch-check-btn:hover:not(.is-checked) {

@@ -130,6 +130,7 @@ def test_sidebar_controls_dark_tokens_no_gradients_and_qb_modal_contracts() -> N
         "features.css",
         "jd_analysis.css",
         "learning_effects.css",
+        "learning_path.css",
         "summary.css",
         "language_system/learning_path.css",
         "language_system/learning_effects.css",
@@ -162,3 +163,43 @@ def test_sidebar_controls_dark_tokens_no_gradients_and_qb_modal_contracts() -> N
         return any(_has_cycle(ref, nxt) for ref in re.findall(r"var\((--[a-zA-Z0-9_-]+)", light_defs.get(var_name, "")))
 
     assert not [k for k in light_defs if _has_cycle(k, set())]
+
+
+def test_learning_settings_modal_sliders_and_checklist_contracts() -> None:
+    lp_template = (TEMPLATES_DIR / "learning_path.html").read_text(encoding="utf-8")
+    lp_css = (STATIC_CSS_DIR / "learning_path.css").read_text(encoding="utf-8")
+
+    for dom_id in (
+        'id="learning-weeks-range"',
+        'id="learning-hours-range"',
+        'id="completed-lessons-count"',
+        'id="target-lessons-count"',
+    ):
+        assert dom_id in lp_template
+
+    for selector in (
+        ".v2-settings-modal",
+        ".v2-checklist-item",
+        ".v2-range-slider",
+        ".v2-slider-control",
+        ".v2-today-modal",
+        ".v2-today-tabs",
+        ".v2-today-task-card",
+        ".v2-today-week-card",
+    ):
+        assert selector in lp_css
+
+    assert "v2-today-modal" in lp_template
+    assert "v2-today-tabs" in lp_template
+
+    # Active buttons across pages use dark-teal primary-solid instead of light-teal fills
+    qb_lang_css = (STATIC_CSS_DIR / "language_system" / "question_bank.css").read_text(encoding="utf-8")
+    history_css = (STATIC_CSS_DIR / "session_history.css").read_text(encoding="utf-8")
+    features_css = (STATIC_CSS_DIR / "features.css").read_text(encoding="utf-8")
+    theme_css = (STATIC_CSS_DIR / "theme.css").read_text(encoding="utf-8")
+
+    assert "background: var(--color-primary-solid, #0b4e4a);" in lp_css
+    assert "background: var(--color-primary-solid, #0B4E4A);" in qb_lang_css
+    assert "background: var(--color-primary-solid, #0B4E4A);" in history_css
+    assert "background-color: var(--color-primary-solid, #0B4E4A);" in features_css
+    assert "background: var(--color-primary-solid);" in theme_css
