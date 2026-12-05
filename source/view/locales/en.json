@@ -1,4 +1,7 @@
 {
+  "summary.roadmap_title": "Learning roadmap",
+  "summary.roadmap_open": "View learning roadmap",
+  "workspace.submit_advance": "Save and continue",
   "meta.description": "Practice Backend technical interviews with rubric-based feedback, answer evidence, and verified open-source learning materials.",
   "brand.subtitle": "Technical interview practice",
   "brand.home_aria": "interviewUS — Home",
@@ -1218,8 +1221,8 @@
   "setup.level_soon_title": "Junior / Middle (Coming soon)",
   "setup.level_soon_desc": "Advanced tracks are being curated with approved question sets.",
   "setup.step3": "3. Choose interview mode",
-  "setup.mode_realistic_desc": "Hides thinking hints while answering. Ideal for practicing under realistic interview conditions.",
-  "setup.mode_guided_desc": "Includes a collapsed ‘Thinking hints’ section per question when stuck; graded on the same rubric.",
+  "setup.mode_realistic_desc": "Thinking hints are off. Answers are graded in the background and feedback appears in the session summary.",
+  "setup.mode_guided_desc": "Open thinking hints when needed. Answers are graded in the background and feedback appears in the session summary.",
   "setup.structure_title": "Fixed structure: 4 questions · 1 per area",
   "setup.structure_desc": "Answer sequentially as prepared by the server; after all 4/4 answers are submitted, Summary and Evidence Review unlock.",
   "setup.cat1": "1. Programming Knowledge",
