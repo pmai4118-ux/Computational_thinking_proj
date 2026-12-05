@@ -9,7 +9,7 @@ import json
 from urllib.parse import urlencode
 
 from fastapi import FastAPI, Request, Response
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from source.config import Settings, load_settings
@@ -104,8 +104,8 @@ from source.Control.evaluation_controller import build_evaluation_router
 STATIC_DIR = Path(__file__).resolve().parent / "view" / "static"
 
 
-class _RevalidatingStaticFiles(StaticFiles):
-    """Serve static assets with Cache-Control: no-cache to force ETag revalidation."""
+class _UncachedStaticFiles(StaticFiles):
+    """Send static files without storage or conditional 304 responses."""
 
     def file_response(
         self,
@@ -114,14 +114,13 @@ class _RevalidatingStaticFiles(StaticFiles):
         scope,
         status_code: int = 200,
     ) -> Response:
-        response = super().file_response(
+        # Bypass StaticFiles' conditional response even for existing browser caches.
+        return FileResponse(
             full_path,
-            stat_result,
-            scope,
+            stat_result=stat_result,
             status_code=status_code,
+            headers={"Cache-Control": "no-store"},
         )
-        response.headers.setdefault("Cache-Control", "no-cache")
-        return response
 
 
 @dataclass(frozen=True, slots=True)
@@ -548,7 +547,7 @@ def create_app(
     )
 
     register_api_exception_handlers(app)
-    app.mount("/static", _RevalidatingStaticFiles(directory=str(STATIC_DIR)), name="static")
+    app.mount("/static", _UncachedStaticFiles(directory=str(STATIC_DIR)), name="static")
     app.include_router(build_interview_router(interview_controller))
     app.include_router(build_saved_evaluation_router(saved_evaluation_controller))
     app.include_router(build_exercise_router(exercise_controller))

@@ -1,27 +1,36 @@
 {% extends "base.html" %}
+{% set active_lang = lang | default(current_lang()) %}
 {% block title %}{{ ('Tạo tài khoản' if mode == 'register' else 'Đăng nhập') | tr }} — interviewUS{% endblock %}
 {% block body_class %}auth-page{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/auth.css?v=20261203-stash-fix">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/auth.css?v=20261205-auth-v3">{% endblock %}
 {% block content %}
 <div class="auth-page-shell">
   <section class="auth-layout auth-layout--{{ mode }}" aria-labelledby="auth-heading">
     <section class="auth-panel" aria-label="{{ ('Biểu mẫu tạo tài khoản' if mode == 'register' else 'Biểu mẫu đăng nhập') | tr }}" data-i18n-aria-label-phrase="{{ ('Biểu mẫu tạo tài khoản' if mode == 'register' else 'Biểu mẫu đăng nhập') }}">
       <div class="auth-form-wrap">
-        <div class="lang-switch" role="group" aria-label="{{ t('language.interface') }}" data-i18n-aria-label="language.interface">
-          <button type="button" class="lang-switch__btn" data-lang-mode="vi" aria-pressed="{{ 'true' if current_lang() == 'vi' else 'false' }}">VI</button>
-          <button type="button" class="lang-switch__btn" data-lang-mode="en" aria-pressed="{{ 'true' if current_lang() == 'en' else 'false' }}">EN</button>
+        <div class="auth-topbar">
+          <a class="auth-brand" href="/" aria-label="{{ 'interviewUS về trang chủ' | tr }}" data-i18n-aria-label-phrase="{{ 'interviewUS về trang chủ' }}">
+            {{ brand_symbol('auth-brand-mark', 38) }}
+            <span class="auth-brand-copy"><strong>interview<span>US</span></strong><small data-i18n-phrase="{{ 'Luyện phỏng vấn kỹ thuật' }}">{{ 'Luyện phỏng vấn kỹ thuật' | tr }}</small></span>
+          </a>
+          <div class="lang-switch" role="group" aria-label="{{ t('language.interface') }}" data-i18n-aria-label="language.interface">
+            <button type="button" class="lang-switch__btn{% if active_lang == 'vi' %} is-active{% endif %}" data-lang-mode="vi" aria-pressed="{{ 'true' if active_lang == 'vi' else 'false' }}">VI</button>
+            <button type="button" class="lang-switch__btn{% if active_lang == 'en' %} is-active{% endif %}" data-lang-mode="en" aria-pressed="{{ 'true' if active_lang == 'en' else 'false' }}">EN</button>
+          </div>
         </div>
-        <a class="auth-brand" href="/" aria-label="{{ 'interviewUS về trang chủ' | tr }}" data-i18n-aria-label-phrase="{{ 'interviewUS về trang chủ' }}">
-          {{ brand_symbol('auth-brand-mark', 48) }}
-          <span class="auth-brand-copy"><strong>interview<span>US</span></strong><small data-i18n-phrase="{{ 'Luyện phỏng vấn kỹ thuật' }}">{{ 'Luyện phỏng vấn kỹ thuật' | tr }}</small></span>
-        </a>
 
-        <header class="auth-form-header app-page-header__copy">
-          {{ page_meta('auth') }}
+        <nav class="auth-mode-tabs" aria-label="{{ 'Đăng nhập' | tr }} / {{ 'Tạo tài khoản' | tr }}">
+          <a class="auth-mode-tab{% if mode != 'register' %} is-active{% endif %}" href="/auth/login?next={{ next_url | urlencode }}"{% if mode != 'register' %} aria-current="page"{% endif %} data-i18n-phrase="{{ 'Đăng nhập' }}">{{ 'Đăng nhập' | tr }}</a>
+          <a class="auth-mode-tab{% if mode == 'register' %} is-active{% endif %}" href="/auth/register?next={{ next_url | urlencode }}"{% if mode == 'register' %} aria-current="page"{% endif %} data-i18n-phrase="{{ 'Tạo tài khoản' }}">{{ 'Tạo tài khoản' | tr }}</a>
+        </nav>
+
+        <header class="auth-form-header">
           <h1 id="auth-heading" data-i18n-phrase="{{ ('Tạo tài khoản' if mode == 'register' else 'Đăng nhập') }}">{{ ('Tạo tài khoản' if mode == 'register' else 'Đăng nhập') | tr }}</h1>
           <p data-i18n-phrase="{{ ('Lưu hồ sơ và lịch sử luyện tập của bạn.' if mode == 'register' else 'Tiếp tục hành trình luyện tập của bạn.') }}">{{ ('Lưu hồ sơ và lịch sử luyện tập của bạn.' if mode == 'register' else 'Tiếp tục hành trình luyện tập của bạn.') | tr }}</p>
         </header>
-        {% if error_message %}<div class="auth-alert" id="auth-error" role="alert" tabindex="-1"><span data-i18n-error-phrase="{{ error_message }}">{{ ui_error(error_message) }}</span></div>{% endif %}
+
+        {% if error_message %}<div class="auth-alert" id="auth-error" role="alert" tabindex="-1"><span class="material-symbols-outlined" aria-hidden="true">error</span><span data-i18n-error-phrase="{{ error_message }}">{{ ui_error(error_message) }}</span></div>{% endif %}
+
         <form class="auth-form" method="post" action="{% if mode == 'register' %}/auth/register{% else %}/auth/login{% endif %}" data-auth-mode="{{ mode }}"{% if error_message %} aria-describedby="auth-error"{% endif %}>
           <input type="hidden" name="next" value="{{ next_url }}">
           {% if mode == 'register' %}
@@ -32,7 +41,7 @@
           {% endif %}
           <div class="auth-field">
             <label for="auth-email">Email</label>
-            <div class="auth-input-wrap"><span class="material-symbols-outlined" aria-hidden="true">mail</span><input id="auth-email" name="email" type="email" value="{{ email }}" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="ban@example.com" required></div>
+            <div class="auth-input-wrap"><span class="material-symbols-outlined" aria-hidden="true">mail</span><input id="auth-email" name="email" type="email" value="{{ email }}" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="name@example.com" required></div>
           </div>
           <div class="auth-field">
             <label for="auth-password" data-i18n-phrase="{{ 'Mật khẩu' }}">{{ 'Mật khẩu' | tr }}</label>
@@ -48,22 +57,30 @@
           {% endif %}
           <button class="auth-submit" type="submit"><span data-auth-submit-label data-i18n-phrase="{{ ('Tạo tài khoản' if mode == 'register' else 'Đăng nhập') }}">{{ ('Tạo tài khoản' if mode == 'register' else 'Đăng nhập') | tr }}</span><span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button>
         </form>
+
         <div class="auth-secondary">
-          <p class="auth-switch">{% if mode == 'register' %}<span data-i18n-phrase="{{ 'Đã có tài khoản?' }}">{{ 'Đã có tài khoản?' | tr }}</span> <a href="/auth/login?next={{ next_url | urlencode }}" data-i18n-phrase="{{ 'Đăng nhập' }}">{{ 'Đăng nhập' | tr }}</a>{% else %}<span data-i18n-phrase="{{ 'Chưa có tài khoản?' }}">{{ 'Chưa có tài khoản?' | tr }}</span> <a href="/auth/register?next={{ next_url | urlencode }}" data-i18n-phrase="{{ 'Tạo tài khoản' }}">{{ 'Tạo tài khoản' | tr }}</a>{% endif %}</p>
-          <a class="auth-anonymous" href="/"><span data-i18n-phrase="{{ 'Khám phá trang chủ' }}">{{ 'Khám phá trang chủ' | tr }}</span> <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+          <a class="auth-anonymous" href="/"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span><span data-i18n-phrase="{{ 'Khám phá trang chủ' }}">{{ 'Khám phá trang chủ' | tr }}</span></a>
         </div>
       </div>
     </section>
-    <aside class="auth-visual" aria-labelledby="auth-visual-heading">
-      <div class="auth-visual-copy">
-        <h2 id="auth-visual-heading" data-i18n-phrase="{{ 'Không gian luyện phỏng vấn của bạn.' }}">{{ 'Không gian luyện phỏng vấn của bạn.' | tr }}</h2>
-        <p data-i18n-phrase="{{ 'Câu hỏi có nguồn. Phản hồi theo tiêu chí rõ ràng.' }}">{{ 'Câu hỏi có nguồn. Phản hồi theo tiêu chí rõ ràng.' | tr }}</p>
+
+    <aside class="auth-showcase" aria-labelledby="auth-visual-heading">
+      <div class="auth-showcase__inner">
+        <div class="auth-showcase__art">
+          <img src="/static/images/account-creation-illustration.png" alt="" width="1031" height="1024">
+        </div>
+        <div class="auth-showcase__copy">
+          <h2 id="auth-visual-heading" data-i18n-phrase="{{ 'Không gian luyện phỏng vấn của bạn.' }}">{{ 'Không gian luyện phỏng vấn của bạn.' | tr }}</h2>
+          <p data-i18n-phrase="{{ 'Câu hỏi có nguồn. Phản hồi theo tiêu chí rõ ràng.' }}">{{ 'Câu hỏi có nguồn. Phản hồi theo tiêu chí rõ ràng.' | tr }}</p>
+        </div>
+        <p class="auth-showcase__note">
+          <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+          <span data-i18n-phrase="{{ 'Lưu bài làm, xem lại phản hồi và theo dõi tiến độ.' }}">{{ 'Lưu bài làm, xem lại phản hồi và theo dõi tiến độ.' | tr }}</span>
+        </p>
       </div>
-      <img class="auth-art-image" src="/static/images/account-creation-illustration.png" alt="" width="1031" height="1024">
-      <p class="auth-visual-note"><span class="material-symbols-outlined" aria-hidden="true">history</span><span data-i18n-phrase="{{ 'Lưu bài làm, xem lại phản hồi và theo dõi tiến độ.' }}">{{ 'Lưu bài làm, xem lại phản hồi và theo dõi tiến độ.' | tr }}</span></p>
     </aside>
   </section>
 </div>
 {% endblock %}
 {% block site_footer %}{% endblock %}
-{% block extra_scripts %}<script src="/static/js/auth.js?v=20261129-auth-layout1" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="/static/js/auth.js?v=20261205-auth-v3" defer></script>{% endblock %}

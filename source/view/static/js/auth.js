@@ -36,14 +36,30 @@
     if (confirmation?.getAttribute('aria-invalid') === 'true') confirmation.setCustomValidity(ui("phrase.727beb48a53e", 'Hai mật khẩu chưa trùng khớp.'));
   });
 
+  function showMismatch() {
+    if (!confirmation) return;
+    confirmation.setCustomValidity(ui("phrase.727beb48a53e", 'Hai mật khẩu chưa trùng khớp.'));
+    confirmation.setAttribute('aria-invalid', 'true');
+    if (confirmError) confirmError.hidden = false;
+  }
+
   function clearMismatch() {
     if (!confirmation) return;
     confirmation.setCustomValidity('');
     confirmation.removeAttribute('aria-invalid');
     if (confirmError) confirmError.hidden = true;
   }
+
+  function checkMismatchOnBlur() {
+    if (!confirmation || !confirmation.value) return;
+    if (password.value !== confirmation.value) showMismatch();
+    else clearMismatch();
+  }
+
   password?.addEventListener('input', clearMismatch);
   confirmation?.addEventListener('input', clearMismatch);
+  password?.addEventListener('blur', checkMismatchOnBlur);
+  confirmation?.addEventListener('blur', checkMismatchOnBlur);
   form.addEventListener('submit', event => {
     if (submitting) {
       event.preventDefault();
@@ -51,9 +67,7 @@
     }
     if (confirmation && password.value !== confirmation.value) {
       event.preventDefault();
-      confirmation.setCustomValidity(ui("phrase.727beb48a53e", 'Hai mật khẩu chưa trùng khớp.'));
-      confirmation.setAttribute('aria-invalid', 'true');
-      if (confirmError) confirmError.hidden = false;
+      showMismatch();
       confirmation.focus();
       return;
     }

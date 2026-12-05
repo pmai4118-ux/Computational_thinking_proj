@@ -26,8 +26,17 @@ def test_u07_api_client_is_loaded_before_each_screen_script(
             )
     static_js = ui_client.get("/static/js/api_client.js")
     assert static_js.status_code == 200
-    assert static_js.headers.get("cache-control") == "no-cache"
+    assert static_js.headers.get("cache-control") == "no-store"
     assert "saveDraft(" in static_js.text
+
+    for conditional_headers in (
+        {"If-None-Match": static_js.headers["etag"]},
+        {"If-Modified-Since": static_js.headers["last-modified"]},
+    ):
+        refreshed_js = ui_client.get("/static/js/api_client.js", headers=conditional_headers)
+        assert refreshed_js.status_code == 200
+        assert refreshed_js.content == static_js.content
+        assert refreshed_js.headers["cache-control"] == "no-store"
 
     session = ui_session
     for index in range(session["progress"]["total_questions"]):

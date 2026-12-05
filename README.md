@@ -145,6 +145,12 @@ uv run --locked uvicorn source.main:create_app --factory --host 127.0.0.1 --port
 
 Verify `http://127.0.0.1:8000/health` returns `{"status":"ok","provider":"fixture","demo_mode_label":"Dữ liệu minh họa"}`.
 
+Static assets under `/static/` use `Cache-Control: no-store` and send the file
+instead of a `304 Not Modified` response, including when the browser sends old
+cache validators. CSS, JavaScript, and images are downloaded on each request.
+Restart the server after changing this configuration and hard-refresh the browser
+with **Ctrl+Shift+R** to discard any previously cached assets.
+
 ---
 
 ## 5. Verification & Opt-In Live Tests
