@@ -724,7 +724,7 @@ html[data-theme="dark"] .phase-button.is-active .phase-num-pill {
   margin-bottom: 0;
 }
 
-/* Lesson Node — dark-safe var(--color-subtle) halo */
+/* Lesson Node — matches its lesson card surface, border, and ink tokens */
 .lesson-node {
   z-index: 1;
   display: flex;
@@ -735,17 +735,23 @@ html[data-theme="dark"] .phase-button.is-active .phase-num-pill {
   height: 76px;
   min-width: 0;
   padding: 0;
-  background: var(--color-primary-solid, #0B4E4A);
-  border: 4px solid var(--color-surface, #FFFFFF);
+  background: var(--color-surface, #FFFFFF);
+  border: 2px solid var(--color-border-strong, #B6C7C2);
   border-radius: 50%;
   outline: 2px dashed var(--color-accent-bright, #2BB5A0);
   outline-offset: 4px;
-  box-shadow: 0 0 0 9px var(--color-subtle, #E6F4F1), 0 8px 20px rgba(11, 78, 74, 0.16);
+  box-shadow: 0 0 0 9px var(--color-subtle, #E6F4F1), 0 8px 20px rgba(11, 78, 74, 0.14);
   cursor: pointer;
-  color: var(--color-on-primary-solid, #FFFFFF);
+  color: var(--color-primary, #0B4E4A);
   transition:
     transform var(--dur-ui, 180ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
     box-shadow var(--dur-ui, 180ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+.is-current .lesson-node {
+  background: var(--color-surface, #FFFFFF);
+  border-color: var(--color-primary, #0A6E64);
+  color: var(--color-primary, #0B4E4A);
 }
 
 .lesson-node:active:not(:disabled) {
@@ -765,19 +771,21 @@ html[data-theme="dark"] .phase-button.is-active .phase-num-pill {
 }
 
 .is-complete .lesson-node {
-  background: var(--lesson-completed-solid);
-  color: var(--color-on-primary-solid);
+  background: var(--lesson-completed-surface);
+  border-color: var(--lesson-completed-border);
+  color: var(--lesson-completed-ink);
   outline-color: var(--lesson-completed-border);
   outline-style: solid;
-  box-shadow: 0 0 0 9px var(--lesson-completed-surface);
+  box-shadow: 0 0 0 9px var(--lesson-completed-surface), 0 6px 16px color-mix(in srgb, var(--lesson-completed-solid) 16%, transparent);
 }
 
 .is-in-progress .lesson-node {
-  background: var(--lesson-in-progress-solid);
-  color: var(--color-on-primary-solid);
+  background: var(--lesson-in-progress-surface);
+  border-color: var(--lesson-in-progress-border);
+  color: var(--lesson-in-progress-ink);
   outline-color: var(--lesson-in-progress-border);
   outline-style: solid;
-  box-shadow: 0 0 0 9px var(--lesson-in-progress-surface);
+  box-shadow: 0 0 0 9px var(--lesson-in-progress-surface), 0 6px 16px color-mix(in srgb, var(--lesson-in-progress-solid) 16%, transparent);
 }
 
 .lesson-card {
@@ -2734,6 +2742,9 @@ html[data-theme="dark"] .today-tab.is-active {
   }
   .learning-lesson.is-complete .lesson-node:hover:not(:disabled) {
     box-shadow: 0 0 0 11px var(--lesson-completed-surface), 0 8px 20px color-mix(in srgb, var(--lesson-completed-solid) 24%, transparent);
+  }
+  .learning-lesson.is-in-progress .lesson-node:hover:not(:disabled) {
+    box-shadow: 0 0 0 11px var(--lesson-in-progress-surface), 0 8px 20px color-mix(in srgb, var(--lesson-in-progress-solid) 24%, transparent);
   }
 
   .lesson-card:hover {
