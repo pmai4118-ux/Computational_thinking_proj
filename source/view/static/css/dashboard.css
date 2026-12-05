@@ -44,12 +44,11 @@ html[data-theme="dark"] .dashboard-page {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 24px;
-  padding: 8px 0 24px;
-  border: 0;
-  border-bottom: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
+  padding: clamp(14px, 2vw, 20px) clamp(16px, 2.5vw, 24px) clamp(18px, 2.5vw, 24px);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-glass-tier1);
   overflow: hidden;
 }
 
@@ -993,7 +992,11 @@ html[data-theme="dark"] .dashboard-page .dash-kpi-card__icon--accent {
 }
 
 @media (max-width: 63.99rem) {
-  .dashboard-page .dash-hero.app-page-header { grid-template-columns: minmax(0, 1fr); padding: 8px 0 24px; gap: 20px; }
+  .dashboard-page .dash-hero.app-page-header {
+    grid-template-columns: minmax(0, 1fr);
+    padding: clamp(14px, 2vw, 20px) clamp(16px, 2.5vw, 24px) clamp(18px, 2.5vw, 24px);
+    gap: 20px;
+  }
   .dashboard-page .dash-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

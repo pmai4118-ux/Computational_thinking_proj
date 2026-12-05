@@ -74,6 +74,7 @@
 .review-question-prompt {
   margin: 0;
   color: var(--color-text);
+  font-family: var(--font-editorial, "Literata", Georgia, serif);
   font-size: var(--font-size-base);
   line-height: 1.65;
   max-width: 76ch;

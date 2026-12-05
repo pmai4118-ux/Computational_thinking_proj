@@ -224,7 +224,7 @@ def test_p06_tokens_and_p08_workflow_documents_exist_and_cover_required_contract
         "--color-status-unmet-bg",
         "--color-status-unresolved-bg",
         "--color-evidence-highlight-active-bg",
-        "--font-sans: \"Google Sans\"",
+        "--font-sans: \"Be Vietnam Pro\"",
         "prefers-reduced-motion: reduce",
     ):
         assert required_token in tokens_css

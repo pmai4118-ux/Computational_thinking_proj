@@ -867,6 +867,7 @@ button.qb-source-tag {
   max-width: 78ch;
   margin: 0;
   color: var(--color-text);
+  font-family: var(--font-editorial, "Literata", Georgia, serif);
   font-size: var(--question-reader-size);
   line-height: 1.8;
   white-space: pre-wrap;
