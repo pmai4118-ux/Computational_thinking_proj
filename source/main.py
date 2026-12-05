@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from contextlib import asynccontextmanager
 from pathlib import Path
 import json
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode, urlsplit
 
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
@@ -540,6 +540,79 @@ def create_app(
         ]
         return localized
 
+    def _is_same_origin_url(request: Request, candidate_url: str) -> bool:
+        parsed = urlsplit(candidate_url)
+        if not parsed.scheme and not parsed.netloc:
+            return True
+        base = urlsplit(str(request.base_url))
+        if (parsed.scheme.casefold(), parsed.netloc.casefold()) == (
+            base.scheme.casefold(),
+            base.netloc.casefold(),
+        ):
+            return True
+        fwd_proto = (request.headers.get("x-forwarded-proto") or "").split(",", 1)[0].strip().casefold()
+        fwd_host = (
+            request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+        ).split(",", 1)[0].strip().casefold()
+        return bool(
+            fwd_proto
+            and fwd_host
+            and (parsed.scheme.casefold(), parsed.netloc.casefold()) == (fwd_proto, fwd_host)
+        )
+
+    def _fallback_ui_path_for_api(path: str) -> str:
+        if path.startswith("/api/sessions/"):
+            rest = path[len("/api/sessions/") :].strip("/")
+            parts = [seg for seg in rest.split("/") if seg]
+            if parts:
+                sid = quote(parts[0], safe="._-")
+                sub = parts[1] if len(parts) > 1 else ""
+                if sub == "summary":
+                    return f"/sessions/{sid}/summary"
+                if sub == "exercises":
+                    return f"/sessions/{sid}/exercises"
+                return f"/sessions/{sid}"
+            return "/setup"
+        if path == "/api/sessions":
+            return "/setup"
+        if path == "/api/questions" or path.startswith("/api/questions/"):
+            return "/question-bank"
+        if path == "/api/jd-analyses" or path.startswith("/api/jd-analyses/"):
+            return "/jd"
+        if path == "/api/learning-paths" or path.startswith("/api/learning-paths/"):
+            return "/learning-path"
+        if path.startswith("/api/replays/runs/"):
+            rest = path[len("/api/replays/runs/") :].strip("/")
+            run_id = rest.split("/", 1)[0] if rest else ""
+            if run_id:
+                return f"/replays/runs/{quote(run_id, safe='._-')}"
+            return "/replays"
+        if path == "/api/replays" or path.startswith("/api/replays/"):
+            return "/replays"
+        if path == "/api/profile" or path.startswith("/api/profile/"):
+            return "/profile"
+        return "/dashboard"
+
+    def _resolve_login_next_path(request: Request, *, is_json_api: bool) -> str:
+        path = request.url.path
+        if not is_json_api and path != "/notifications/unread-count":
+            return f"{path}?{request.url.query}" if request.url.query else path
+        referer = request.headers.get("referer")
+        if referer and _is_same_origin_url(request, referer):
+            ref = urlsplit(referer)
+            ref_path = ref.path or ""
+            if (
+                ref_path.startswith("/")
+                and not ref_path.startswith("//")
+                and "\\" not in ref_path
+                and ref_path != "/api"
+                and not ref_path.startswith("/api/")
+                and not ref_path.startswith("/auth/")
+                and ref_path != "/notifications/unread-count"
+            ):
+                return f"{ref_path}?{ref.query}" if ref.query else ref_path
+        return _fallback_ui_path_for_api(path)
+
     @app.middleware("http")
     async def require_account(request: Request, call_next):
         path = request.url.path
@@ -574,12 +647,11 @@ def create_app(
                 )
             return response
 
-        next_path = path
-        if request.url.query:
-            next_path += f"?{request.url.query}"
-        login_url = "/auth/login?" + urlencode({"next": next_path})
         accept_header = request.headers.get("accept", "").casefold()
-        if path.startswith("/api/") or "application/json" in accept_header:
+        is_json_api = path.startswith("/api/") or "application/json" in accept_header
+        next_path = _resolve_login_next_path(request, is_json_api=is_json_api)
+        login_url = "/auth/login?" + urlencode({"next": next_path})
+        if is_json_api:
             response = JSONResponse(
                 {"detail": "Đăng nhập để tiếp tục.", "login_url": login_url},
                 status_code=401,

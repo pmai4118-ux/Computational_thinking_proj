@@ -557,7 +557,16 @@ class LearningPathService:
         if chosen_q is not None:
             q_key = f"question:{chosen_q.id}"
             q_done = q_key in completed_item_keys or chosen_q.id in completed_item_keys
-            short_q = chosen_q.prompt if len(chosen_q.prompt) <= 68 else f"{chosen_q.prompt[:65].rstrip()}..."
+            clean_prompt = " ".join(chosen_q.prompt.split())
+            if len(clean_prompt) <= 68:
+                short_q = clean_prompt
+            else:
+                cut_q = clean_prompt[:65]
+                if not clean_prompt[65].isspace():
+                    ws_q = cut_q.rfind(" ")
+                    if ws_q >= 24:
+                        cut_q = cut_q[:ws_q]
+                short_q = f"{cut_q.rstrip(' ,;:-')}..."
             tasks.append(
                 DailyTaskItem(
                     item_key=q_key,

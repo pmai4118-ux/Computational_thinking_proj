@@ -19,7 +19,7 @@ body.home-page .v2-public-shell {
 }
 
 /* ==========================================================================
-   1. Public Top Header (72px, equal 1200px container edges)
+   1. Public Top Header (72px, equal 1560px container edges)
    ========================================================================== */
 body.home-page .v2-public-header {
   background: var(--bg-surface, #FFFFFF);
@@ -28,10 +28,10 @@ body.home-page .v2-public-header {
 
 body.home-page .v2-public-header__inner {
   width: 100%;
-  max-width: 1200px;
+  max-width: calc(var(--layout-max-width, 1520px) + 80px);
   min-height: 72px;
   margin-inline: auto;
-  padding: 12px 24px;
+  padding: 12px clamp(24px, 2.5vw, 40px);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -132,9 +132,9 @@ body.home-page .v2-home-header-btn {
    ========================================================================== */
 body.home-page .v2-home {
   width: 100%;
-  max-width: 1200px;
+  max-width: calc(var(--layout-max-width, 1520px) + 80px);
   margin-inline: auto;
-  padding: 56px 24px 48px;
+  padding: 56px clamp(24px, 2.5vw, 40px) 48px;
   display: flex;
   flex-direction: column;
   gap: 56px;
@@ -142,8 +142,8 @@ body.home-page .v2-home {
 
 body.home-page .v2-home-hero {
   display: grid;
-  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
-  gap: 40px;
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+  gap: clamp(32px, 3vw, 56px);
   align-items: center;
 }
 
@@ -390,7 +390,7 @@ body.home-page .v2-home-steps-grid {
   padding: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
+  gap: clamp(18px, 1.6vw, 24px);
 }
 
 body.home-page .v2-home-step-card {
@@ -435,7 +435,7 @@ body.home-page .v2-home-tool-card p {
 body.home-page .v2-home-tools-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 20px;
+  gap: clamp(18px, 1.6vw, 24px);
   align-items: stretch;
 }
 
@@ -480,7 +480,7 @@ body.home-page .v2-home-tool-card:hover .v2-home-tool-card__link {
 }
 
 /* ==========================================================================
-   4. Public Footer (72px, equal 1200px container edges)
+   4. Public Footer (72px, equal 1560px container edges)
    ========================================================================== */
 body.home-page .v2-public-footer {
   margin-top: auto;
@@ -490,10 +490,10 @@ body.home-page .v2-public-footer {
 
 body.home-page .v2-public-footer__inner {
   width: 100%;
-  max-width: 1200px;
+  max-width: calc(var(--layout-max-width, 1520px) + 80px);
   min-height: 72px;
   margin-inline: auto;
-  padding: 20px 24px;
+  padding: 20px clamp(24px, 2.5vw, 40px);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -533,12 +533,38 @@ body.home-page .v2-public-footer__license {
 }
 
 @media (max-width: 768px) {
-  body.home-page .v2-public-nav {
+  body.home-page .v2-public-header__inner {
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    padding-inline: 16px;
+  }
+
+  body.home-page .v2-public-header__left .v2-demo-chip,
+  body.home-page .v2-home-brand__sub {
     display: none;
   }
 
-  body.home-page .v2-home-brand__sub {
+  body.home-page .v2-public-nav {
+    order: 3;
+    width: 100%;
+    gap: 10px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border-hairline, #ECE8DE);
+  }
+
+  body.home-page .v2-public-nav a:not(.v2-public-nav__primary-link) {
     display: none;
+  }
+
+  body.home-page .v2-public-nav a.v2-public-nav__primary-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 14px;
+    border-radius: 8px;
+    background: var(--bg-sunken, #EFECE4);
+    color: var(--text-primary, #17181F);
+    font-weight: 600;
   }
 
   body.home-page .v2-home {
@@ -552,8 +578,37 @@ body.home-page .v2-public-footer__license {
     grid-template-columns: 1fr;
   }
 
-  body.home-page .v2-public-header__inner,
   body.home-page .v2-public-footer__inner {
     padding-inline: 16px;
+  }
+}
+
+@media (max-width: 389px) {
+  body.home-page .v2-public-header__inner {
+    padding-inline: 12px;
+    gap: 8px;
+  }
+
+  body.home-page .v2-public-header__actions {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  body.home-page .v2-home-header-btn {
+    padding: 8px 12px;
+    font-size: 0.8125rem;
+  }
+
+  body.home-page .v2-home {
+    padding: 20px 12px 32px;
+  }
+
+  body.home-page .v2-home-hero__actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  body.home-page .v2-home-hero__actions .btn {
+    width: 100%;
   }
 }

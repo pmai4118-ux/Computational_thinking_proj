@@ -19,11 +19,14 @@
     const fallback = mode === 'dark'
       ? (root.lang === 'en' ? 'Switch to light theme' : 'Chuyển sang giao diện sáng')
       : (root.lang === 'en' ? 'Switch to dark theme' : 'Chuyển sang giao diện tối');
-    const label = window.__I18N__?.t?.(key) || fallback;
+    const translated = window.__I18N__?.t?.(key);
+    const label = translated && translated !== key ? translated : fallback;
     document.querySelectorAll('[data-theme-toggle]').forEach(button => {
+      button.dataset.currentTheme = mode;
+      button.setAttribute('data-i18n-aria-label', key);
+      button.setAttribute('data-i18n-title', key);
       button.setAttribute('aria-label', label);
       button.setAttribute('title', label);
-      button.setAttribute('aria-pressed', String(mode === 'dark'));
     });
   };
 
@@ -37,6 +40,9 @@
     root.dataset.theme = mode;
     document.querySelectorAll('[data-theme-mode]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.themeMode === mode));
+    });
+    document.querySelectorAll('[data-theme-option]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.themeOption === mode));
     });
     syncToggleLabels(mode);
     if (changed && typeof root.removeAttribute === 'function') {
@@ -59,52 +65,32 @@
     document.querySelectorAll('[data-theme-mode]').forEach(button => {
       button.addEventListener('click', () => apply(button.dataset.themeMode, true));
     });
+    document.querySelectorAll('[data-theme-option]').forEach(button => {
+      button.addEventListener('click', () => apply(button.dataset.themeOption, true));
+    });
     document.querySelectorAll('[data-theme-toggle]').forEach(button => {
-      button.addEventListener('click', () => apply(theme === 'dark' ? 'light' : 'dark', true));
+      button.addEventListener('click', () => {
+        const nextMode = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        apply(nextMode, true);
+      });
     });
     document.addEventListener('ui:locale-changed', () => syncToggleLabels(theme));
-
-    // Mobile slide-over sidebar drawer (< 900px); desktop sidebar remains pinned.
-    const sidebar = document.getElementById('app-sidebar');
-    const menuToggle = document.querySelector('[data-sidebar-toggle]');
-    const closeBtn = document.querySelector('[data-sidebar-close]');
-    const backdrop = document.querySelector('[data-sidebar-backdrop]');
-    if (sidebar && menuToggle && backdrop) {
-      const setDrawer = (open, restoreFocus = false) => {
-        sidebar.classList.toggle('is-drawer-open', open);
-        backdrop.hidden = !open;
-        menuToggle.setAttribute('aria-expanded', String(open));
-        document.body.classList.toggle('v2-drawer-open', open);
-        if (open) {
-          closeBtn?.focus();
-        } else if (restoreFocus) {
-          menuToggle.focus();
-        }
-      };
-      menuToggle.addEventListener('click', () => {
-        const isOpen = sidebar.classList.contains('is-drawer-open');
-        setDrawer(!isOpen, isOpen);
-      });
-      closeBtn?.addEventListener('click', () => setDrawer(false, true));
-      backdrop.addEventListener('click', () => setDrawer(false, true));
-      sidebar.querySelectorAll('a').forEach(link => {
-        link.addEventListener('click', () => {
-          if (sidebar.classList.contains('is-drawer-open')) setDrawer(false, false);
-        });
-      });
-      document.addEventListener('keydown', event => {
-        if (event.key === 'Escape' && sidebar.classList.contains('is-drawer-open')) {
-          setDrawer(false, true);
-        }
-      });
-      const desktopMq = window.matchMedia?.('(min-width: 900px)');
-      const handleMqChange = (event) => {
-        if (event.matches && sidebar.classList.contains('is-drawer-open')) {
-          setDrawer(false, false);
-        }
-      };
-      desktopMq?.addEventListener?.('change', handleMqChange);
-    }
+    const header = document.querySelector('.site-header');
+    const nav = document.getElementById('app-navigation');
+    const alignNavigation = () => {
+      if (header) root.style.setProperty('--app-header-height', `${header.getBoundingClientRect().height}px`);
+      const active = nav?.querySelector('[aria-current="page"]');
+      if (nav && active) {
+        const current = active.getBoundingClientRect();
+        const viewport = nav.getBoundingClientRect();
+        if (current.left < viewport.left) nav.scrollLeft -= viewport.left - current.left;
+        else if (current.right > viewport.right) nav.scrollLeft += current.right - viewport.right;
+      }
+    };
+    alignNavigation();
+    document.fonts?.ready.then(alignNavigation);
+    if (header && typeof ResizeObserver === 'function') new ResizeObserver(alignNavigation).observe(header);
+    else window.addEventListener('resize', alignNavigation);
 
     const settingsBtn = document.getElementById('open-app-settings');
     const settingsDialog = document.getElementById('app-settings-dialog');

@@ -6,7 +6,7 @@
   padding: 0;
   gap: var(--layout-page-gap);
 }
-.page-shell > :is(.qb-container, .mvp-page, .hub-stage, .results-stage, .results-page, .homepage-content) {
+.page-shell > :is(.qb-container, .mvp-page, .hub-stage, .results-stage, .results-page, .homepage-content, .dashboard-page, .v2-roadmap-page, .v2-history-page, .replay-workspace) {
   width: 100%;
   max-width: none;
   margin-inline: 0;

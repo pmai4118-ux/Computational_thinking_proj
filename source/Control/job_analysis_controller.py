@@ -627,7 +627,7 @@ class JobAnalysisController:
                     error_code=ErrorCode.INVALID_INPUT,
                     message=str(error),
                     retryable=False,
-                    recovery_action="Kiểm tra nội dung JD (tối đa 8.000 ký tự) và liên kết nguồn rồi gửi lại.",
+                    recovery_action="Kiểm tra nội dung JD (tối đa 30.000 ký tự) và liên kết nguồn rồi gửi lại.",
                 ),
             ) from error
         return self._report_to_dto(report)

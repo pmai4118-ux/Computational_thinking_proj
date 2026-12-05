@@ -68,8 +68,13 @@
     })
       .then(async (response) => {
         const payload = await response.json().catch(() => null);
-        if (response.status === 401 && payload && payload.login_url && typeof window !== "undefined" && window.location) {
-          window.location.assign(payload.login_url);
+        if (response.status === 401 && payload && payload.login_url && typeof window !== "undefined" && window.location && typeof window.location.assign === "function") {
+          const pathname = typeof window.location.pathname === "string" ? window.location.pathname : "";
+          const search = typeof window.location.search === "string" ? window.location.search : "";
+          const uiPath = pathname.startsWith("/") && !pathname.startsWith("//") && !pathname.startsWith("/api/") && !pathname.startsWith("/auth/")
+            ? `${pathname}${search}`
+            : null;
+          window.location.assign(uiPath ? `/auth/login?next=${encodeURIComponent(uiPath)}` : payload.login_url);
         }
         if (!response.ok) throw new Error("Notification count is unavailable.");
         return payload;

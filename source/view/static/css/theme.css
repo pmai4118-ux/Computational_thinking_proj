@@ -1,5 +1,5 @@
 /* Notebook V2 Dark Mode Tokens — interviewUS (D16 & D05 Dark)
- * Deep Charcoal Canvas + Warm Off-White Ink + Periwinkle Accent + Translucent Amber Evidence
+ * Deep Charcoal Canvas + Warm Off-White Ink + Editorial Sky-Cobalt Accent (0% Purple) + Translucent Amber Evidence
  */
 
 :root[data-theme="light"] {
@@ -23,19 +23,19 @@
   --bg-sunken: #15161C;
   --bg-elevated: #22252F;
 
-  --border-default: #242732;
-  --border-hairline: #1E212B;
+  --border-default: #2B2E38;
+  --border-hairline: #232630;
   --border-strong: #3A3E4A;
-  --card-border: rgba(242, 239, 233, 0.08);
+  --card-border: var(--border-default);
 
   --text-primary: #F2EFE9;
   --text-secondary: #B5B3AD;
   --text-muted: #8E8C87;
 
-  --primary-default: #7C93FF;
-  --primary-hover: #98AAFF;
-  --primary-soft: #1E2547;
-  --on-primary: #0B0C10;
+  --primary-default: #63AEFF;
+  --primary-hover: #85C2FF;
+  --primary-soft: #132235;
+  --on-primary: #08101A;
 
   --marker-idle: rgba(245, 176, 65, 0.10);
   --marker-active: rgba(245, 176, 65, 0.18);
@@ -76,10 +76,10 @@
   --chip-critique-bg: #2F1625;
 
   --brand-main: var(--primary-default);
-  --brand-main-rgb: 124 147 255;
+  --brand-main-rgb: 99 174 255;
   --brand-deep: var(--primary-hover);
   --brand-tint: var(--primary-soft);
-  --brand-tint-rgb: 30 37 71;
+  --brand-tint-rgb: 19 34 53;
 
   --color-canvas: var(--bg-canvas);
   --color-surface: var(--bg-surface);
@@ -109,7 +109,7 @@
   --color-primary-solid: var(--primary-default);
   --color-primary-solid-hover: var(--primary-hover);
   --color-primary-tint: var(--primary-soft);
-  --color-primary-tint-border: #333F78;
+  --color-primary-tint-border: #254467;
   --color-on-primary: var(--on-primary);
   --color-on-primary-solid: var(--on-primary);
 

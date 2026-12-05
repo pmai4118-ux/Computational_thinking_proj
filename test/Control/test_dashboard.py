@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+import json
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from source.config import ProviderMode, Settings
+from source.Control.interview_controller import OWNER_COOKIE_NAME, hash_owner_token
 from source.main import create_app
 from source.Model.evaluation import (
     CriterionCheck,
@@ -19,7 +22,8 @@ from source.Model.evaluation import (
 )
 from source.Model.ids import AnswerId, CriterionId, EvaluationId, QuestionId, RubricId, SessionId, VersionedRef
 from source.Model.interview import Answer, EvaluationTiming, Session, SessionState
-from source.service.dashboard_service import DashboardService
+from source.service import content_localization_service
+from source.service.dashboard_service import DashboardService, _format_session_title
 from test.fixtures.repositories import InMemoryRepositoryStore
 from test.fixtures.session_flow import ensure_authenticated_client
 
@@ -373,3 +377,305 @@ def test_dashboard_recent_sessions_caps_at_ten(tmp_path: Path) -> None:
     assert len(summary.recent_sessions) == 10
     assert str(summary.recent_sessions[0].session_id) == "session.cap.11"
     assert str(summary.recent_sessions[-1].session_id) == "session.cap.02"
+
+
+def test_dashboard_ended_early_unlocks_summary_and_counts_evaluated_answers(
+    tmp_path: Path,
+) -> None:
+    app, store = _make_app(tmp_path)
+
+    with TestClient(app) as owner:
+        ensure_authenticated_client(owner)
+        owner_token = owner.cookies.get(OWNER_COOKIE_NAME)
+        assert owner_token is not None
+        owner_hash = hash_owner_token(owner_token)
+
+        approved = store.list_approved_questions(
+            role="backend_developer",
+            level="intern_fresher",
+            language="vi",
+        )
+        foundational_q = next(q for q in approved if q.difficulty == "foundational")
+        applied_q = next(q for q in approved if q.difficulty == "applied")
+        extra_questions = [
+            q for q in approved if q.id not in {foundational_q.id, applied_q.id}
+        ][:2]
+        assert len(extra_questions) == 2
+
+        now = datetime(2026, 12, 5, 6, 30, tzinfo=UTC)
+        sess = Session(
+            id=SessionId("session.dash.ended-early"),
+            owner_token_hash=owner_hash,
+            role="backend_developer",
+            level="intern_fresher",
+            language="vi",
+            state=SessionState.IN_PROGRESS,
+            question_refs=(
+                foundational_q.ref,
+                applied_q.ref,
+                extra_questions[0].ref,
+                extra_questions[1].ref,
+            ),
+            current_index=0,
+            created_at=now - timedelta(minutes=20),
+            updated_at=now - timedelta(minutes=20),
+            evaluation_timing=EvaluationTiming.AFTER_SESSION,
+        )
+        store.create_session(sess)
+
+        ans1 = Answer(
+            id=AnswerId("answer.ended.1"),
+            revision=1,
+            session_id=sess.id,
+            question_ref=foundational_q.ref,
+            rubric_ref=foundational_q.rubric_ref,
+            text="Trả lời câu nền tảng trước khi kết thúc sớm.",
+            submitted_at=now - timedelta(minutes=15),
+            client_submission_id="sub-ended-1",
+        )
+        store.save_answer(ans1)
+        store.advance_session(sess.id, 0)
+
+        ans2 = Answer(
+            id=AnswerId("answer.ended.2"),
+            revision=1,
+            session_id=sess.id,
+            question_ref=applied_q.ref,
+            rubric_ref=applied_q.rubric_ref,
+            text="Trả lời câu vận dụng trước khi kết thúc sớm.",
+            submitted_at=now - timedelta(minutes=10),
+            client_submission_id="sub-ended-2",
+        )
+        store.save_answer(ans2)
+        store.advance_session(sess.id, 1)
+
+        # End the 4-question session early after 2 answers (S6 flow)
+        current_sess = store.get_session(sess.id)
+        assert current_sess is not None
+        store.update_session(
+            replace(current_sess, state=SessionState.ENDED_EARLY, updated_at=now)
+        )
+
+        # Foundational: 3/4 (75.0%), Applied: 4/4 (100.0%) -> combined 87.5%
+        store.save_evaluation(
+            EvaluationResult(
+                id=EvaluationId("eval.ended.1"),
+                version=1,
+                status=EvaluationStatus.COMPLETED,
+                answer_ref=ans1.ref,
+                question_ref=foundational_q.ref,
+                rubric_ref=foundational_q.rubric_ref,
+                criterion_checks=(
+                    CriterionCheck(
+                        criterion_id=CriterionId("crit.ended.1"),
+                        status=CriterionStatus.MET,
+                        score=3,
+                        evidence=(Evidence(answer_ref=ans1.ref, observation="Đạt 3/4."),),
+                        explanation="Đạt phần lớn yêu cầu.",
+                    ),
+                ),
+                total_score=3,
+                maximum_score=4,
+                evaluated_at=now,
+            )
+        )
+        store.save_evaluation(
+            EvaluationResult(
+                id=EvaluationId("eval.ended.2"),
+                version=1,
+                status=EvaluationStatus.COMPLETED,
+                answer_ref=ans2.ref,
+                question_ref=applied_q.ref,
+                rubric_ref=applied_q.rubric_ref,
+                criterion_checks=(
+                    CriterionCheck(
+                        criterion_id=CriterionId("crit.ended.2"),
+                        status=CriterionStatus.MET,
+                        score=4,
+                        evidence=(Evidence(answer_ref=ans2.ref, observation="Đạt 4/4."),),
+                        explanation="Đạt trọn vẹn yêu cầu.",
+                    ),
+                ),
+                total_score=4,
+                maximum_score=4,
+                evaluated_at=now,
+            )
+        )
+
+        payload = owner.get("/api/dashboard").json()
+        assert payload["resume_session_id"] is None
+        assert payload["kpis"]["question_bank_total"] == 96
+        assert payload["kpis"]["unique_questions_solved"] == 2
+        assert payload["kpis"]["attempting_questions_count"] == 0
+        assert payload["kpis"]["evaluated_answers_count"] == 2
+        assert payload["kpis"]["decidable_evaluations_count"] == 2
+        assert payload["kpis"]["unresolved_evaluations_count"] == 0
+        assert payload["kpis"]["rubric_average_percent"] == 87.5
+        assert payload["kpis"]["rubric_band_label"] == "Fresher Khá Giỏi"
+
+        by_diff = {
+            item["difficulty"]: item
+            for item in payload["kpis"]["difficulty_breakdown"]
+        }
+        assert sum(item["total"] for item in by_diff.values()) == 96
+        assert by_diff["foundational"]["solved"] == 1
+        assert by_diff["foundational"]["decidable_evaluations_count"] == 1
+        assert by_diff["foundational"]["rubric_average_percent"] == 75.0
+        assert by_diff["applied"]["solved"] == 1
+        assert by_diff["applied"]["decidable_evaluations_count"] == 1
+        assert by_diff["applied"]["rubric_average_percent"] == 100.0
+
+        assert len(payload["recent_sessions"]) == 1
+        row = payload["recent_sessions"][0]
+        assert row["state"] == "ended_early"
+        assert row["answered_count"] == 2
+        assert row["evaluated_count"] == 2
+        assert row["total_questions"] == 4
+        assert row["action_url"] == f"/sessions/{sess.id}/summary"
+        assert row["action_label"] == "Xem tổng kết"
+
+
+def test_dashboard_api_display_locale_en_has_no_vietnamese_leaks(
+    tmp_path: Path,
+) -> None:
+    app, store = _make_app(tmp_path)
+
+    with TestClient(app) as owner:
+        ensure_authenticated_client(owner)
+        owner_token = owner.cookies.get(OWNER_COOKIE_NAME)
+        assert owner_token is not None
+        owner_hash = hash_owner_token(owner_token)
+
+        questions = store.list_approved_questions(
+            role="backend_developer",
+            level="intern_fresher",
+            language="vi",
+        )[:4]
+        now = datetime(2026, 12, 5, 7, 0, tzinfo=UTC)
+
+        # 1. Dateless expired single-question session -> "Xem trạng thái" & "(1 câu hỏi)"
+        expired_single = Session(
+            id=SessionId("session.practice.dateless-expired"),
+            owner_token_hash=owner_hash,
+            role="backend_developer",
+            level="intern_fresher",
+            language="vi",
+            state=SessionState.EXPIRED,
+            question_refs=(questions[0].ref,),
+            current_index=0,
+            created_at=None,
+            updated_at=None,
+            evaluation_timing=EvaluationTiming.AFTER_SESSION,
+        )
+        store.create_session(expired_single)
+
+        # 2. Dateless ended-early 4-question session with 1 evaluated answer -> "Xem tổng kết" & "(4 câu hỏi)"
+        ended_dateless = Session(
+            id=SessionId("session.dash.dateless-ended"),
+            owner_token_hash=owner_hash,
+            role="backend_developer",
+            level="intern_fresher",
+            language="vi",
+            state=SessionState.IN_PROGRESS,
+            question_refs=tuple(q.ref for q in questions),
+            current_index=0,
+            created_at=None,
+            updated_at=None,
+            evaluation_timing=EvaluationTiming.AFTER_SESSION,
+        )
+        store.create_session(ended_dateless)
+        ans = Answer(
+            id=AnswerId("answer.locale.1"),
+            revision=1,
+            session_id=ended_dateless.id,
+            question_ref=questions[0].ref,
+            rubric_ref=questions[0].rubric_ref,
+            text="Bài trả lời kiểm thử đa ngôn ngữ.",
+            submitted_at=now - timedelta(minutes=5),
+            client_submission_id="sub-locale-1",
+        )
+        store.save_answer(ans)
+        store.update_session(
+            replace(
+                store.get_session(ended_dateless.id),
+                state=SessionState.ENDED_EARLY,
+            )
+        )
+        store.save_evaluation(
+            EvaluationResult(
+                id=EvaluationId("eval.locale.1"),
+                version=1,
+                status=EvaluationStatus.COMPLETED,
+                answer_ref=ans.ref,
+                question_ref=questions[0].ref,
+                rubric_ref=questions[0].rubric_ref,
+                criterion_checks=(
+                    CriterionCheck(
+                        criterion_id=CriterionId("crit.locale.1"),
+                        status=CriterionStatus.MET,
+                        score=4,
+                        evidence=(Evidence(answer_ref=ans.ref, observation="Đạt chuẩn."),),
+                        explanation="Đạt tiêu chí.",
+                    ),
+                ),
+                total_score=4,
+                maximum_score=4,
+                evaluated_at=now,
+            )
+        )
+
+        # 3. Active session with timestamp -> "Tiếp tục phiên"
+        active_sess = Session(
+            id=SessionId("session.dash.locale-active"),
+            owner_token_hash=owner_hash,
+            role="backend_developer",
+            level="intern_fresher",
+            language="vi",
+            state=SessionState.IN_PROGRESS,
+            question_refs=(questions[1].ref, questions[2].ref),
+            current_index=0,
+            created_at=now,
+            updated_at=now,
+            evaluation_timing=EvaluationTiming.AFTER_SESSION,
+        )
+        store.create_session(active_sess)
+
+        # Verify direct _format_session_title + content_localization_service.present(..., "en")
+        title_four, _, _ = _format_session_title(ended_dateless, ordinal=2)
+        title_one, _, _ = _format_session_title(expired_single, ordinal=1)
+        presented_titles = content_localization_service.present(
+            {"items": [{"title": title_four}, {"title": title_one}]},
+            "en",
+        )
+        assert presented_titles["items"][0]["title"] == "Mock interview session #2 (4 questions)"
+        assert presented_titles["items"][1]["title"] == "Targeted practice #1 (1 question)"
+
+        # Verify GET /api/dashboard with X-Display-Locale: en
+        en_resp = owner.get("/api/dashboard", headers={"X-Display-Locale": "en"})
+        assert en_resp.status_code == 200
+        assert en_resp.headers.get("content-language") == "en"
+        assert "X-Display-Locale" in en_resp.headers.get("vary", "")
+
+        en_payload = en_resp.json()
+        assert en_payload["demo_mode_label"] == "Demonstration data"
+        assert en_payload["kpis"]["rubric_band_label"] == "Strong fresher foundation"
+
+        rows_by_id = {row["session_id"]: row for row in en_payload["recent_sessions"]}
+        assert rows_by_id["session.dash.locale-active"]["action_label"] == "Continue session"
+        assert rows_by_id["session.dash.locale-active"]["kind_label"] == "Mock interview session"
+        assert rows_by_id["session.dash.dateless-ended"]["action_label"] == "View summary"
+        assert rows_by_id["session.dash.dateless-ended"]["title"] == "Mock interview session #1 (4 questions)"
+        assert rows_by_id["session.practice.dateless-expired"]["action_label"] == "View status"
+        assert rows_by_id["session.practice.dateless-expired"]["kind_label"] == "Targeted practice"
+        assert rows_by_id["session.practice.dateless-expired"]["title"] == "Targeted practice #2 (1 question)"
+
+        assert not content_localization_service.VI_TEXT.search(
+            json.dumps(en_payload, ensure_ascii=False)
+        )
+
+        # Raw API without X-Display-Locale preserves canonical Vietnamese labels
+        vi_payload = owner.get("/api/dashboard").json()
+        vi_rows = {row["session_id"]: row for row in vi_payload["recent_sessions"]}
+        assert vi_payload["demo_mode_label"] == "Dữ liệu minh họa"
+        assert vi_rows["session.practice.dateless-expired"]["action_label"] == "Xem trạng thái"
+        assert vi_rows["session.dash.dateless-ended"]["action_label"] == "Xem tổng kết"

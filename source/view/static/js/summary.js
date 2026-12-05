@@ -349,7 +349,15 @@
           for (const text of Object.values(finding.translation_originals)) original.append(node("p", "", text));
           bodyWrap.append(original);
         }
-        const evidence = (finding.evidence || []).map((ev) => ev.quote || ev.observation).filter(Boolean);
+        const shortenQuote = (raw) => {
+          const clean = String(raw || "").replace(/\s+/g, " ").trim();
+          if (clean.length <= 140) return clean;
+          const cut = clean.slice(0, 139);
+          const ws = !/\s/.test(clean.charAt(139)) ? cut.lastIndexOf(" ") : -1;
+          const wordSafe = ws >= 64 ? cut.slice(0, ws) : cut;
+          return `${wordSafe.replace(/[\s,;:-]+$/, "")}…`;
+        };
+        const evidence = (finding.evidence || []).map((ev) => shortenQuote(ev.quote || ev.observation)).filter(Boolean);
         if (evidence.length) {
           bodyWrap.append(node("p", "form-hint", fmt("display.evidence", {text:evidence.join("; ")}, `Căn cứ: ${evidence.join("; ")}`)));
         }

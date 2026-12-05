@@ -68,7 +68,8 @@
       <!-- 2-Column Evidence Lens Split: minmax(0, 1.15fr) minmax(360px, 0.85fr) -->
       <div class="v2-lens-grid">
         <!-- Left Sticky Column: Read-Only Student Answer Sheet (max-width: 680px measure) -->
-        <section class="card v2-lens-answer-card" aria-labelledby="saved-answer-heading">
+        <div class="v2-lens-answer-col">
+          <section class="card v2-lens-answer-card" aria-labelledby="saved-answer-heading">
           <div class="v2-lens-answer-head">
             <div class="v2-lens-answer-head__title">
               <h2 id="saved-answer-heading" data-i18n-phrase="{{ 'Bài trả lời đã lưu của bạn (chỉ đọc)' }}">{{ 'Bài trả lời đã lưu của bạn (chỉ đọc)' | tr }}</h2>
@@ -97,8 +98,19 @@
             <span class="badge badge--unresolved" id="detail-unresolved-count-badge" hidden>0</span>
           </div>
 
-          <div id="answer-source" class="answer-source answer-document v2-lens-answer-body" aria-label="{{ 'Bài trả lời đã lưu của bạn (chỉ đọc)' | tr }}"></div>
-        </section>
+            <div id="answer-source" class="answer-source answer-document v2-lens-answer-body" aria-label="{{ 'Bài trả lời đã lưu của bạn (chỉ đọc)' | tr }}"></div>
+          </section>
+
+          <!-- Mobile M03 Criterion Peek Bar (< 900px, separated below answer card so it never overlaps answer text) -->
+          <div class="v2-mobile-criterion-peek" id="mobile-criterion-peek" aria-label="{{ 'Tiêu chí rubric' | tr }}">
+            <button type="button" class="btn btn--secondary btn--sm" id="peek-prev-criterion" aria-label="{{ 'Tiêu chí trước' | tr }}">{{ icon('chevron-left', 16) }}</button>
+            <div class="v2-mobile-criterion-peek__info">
+              <strong id="peek-criterion-label">1</strong>
+              <span id="peek-criterion-status" class="text-muted" data-i18n-phrase="{{ 'Đối chiếu bằng chứng' }}">{{ 'Đối chiếu bằng chứng' | tr }}</span>
+            </div>
+            <button type="button" class="btn btn--secondary btn--sm" id="peek-next-criterion" aria-label="{{ 'Tiêu chí tiếp theo' | tr }}">{{ icon('chevron-right', 16) }}</button>
+          </div>
+        </div>
 
         <!-- Right Column: Segmented Tabs + Stacked CriterionCards -->
         <div class="v2-lens-criteria-col">
@@ -171,16 +183,6 @@
             </section>
           </div>
         </div>
-      </div>
-
-      <!-- Mobile M03 Sticky Criterion Peek Bar (< 900px) -->
-      <div class="v2-mobile-criterion-peek" id="mobile-criterion-peek" aria-label="{{ 'Tiêu chí rubric' | tr }}">
-        <button type="button" class="btn btn--secondary btn--sm" id="peek-prev-criterion" aria-label="{{ 'Tiêu chí trước' | tr }}">{{ icon('chevron-left', 16) }}</button>
-        <div class="v2-mobile-criterion-peek__info">
-          <strong id="peek-criterion-label">1</strong>
-          <span id="peek-criterion-status" class="text-muted" data-i18n-phrase="{{ 'Đối chiếu bằng chứng' }}">{{ 'Đối chiếu bằng chứng' | tr }}</span>
-        </div>
-        <button type="button" class="btn btn--secondary btn--sm" id="peek-next-criterion" aria-label="{{ 'Tiêu chí tiếp theo' | tr }}">{{ icon('chevron-right', 16) }}</button>
       </div>
 
       <!-- Adaptive Follow-up Probe -->

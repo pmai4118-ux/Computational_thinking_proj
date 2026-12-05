@@ -144,6 +144,20 @@
     return trimmed.split(/\s+/).length;
   }
 
+  function truncateAtWordBoundary(value, maxChars = 120) {
+    const clean = String(value || "").replace(/\s+/g, " ").trim();
+    if (clean.length <= maxChars) return clean;
+    const limit = Math.max(1, maxChars - 1);
+    let cut = clean.slice(0, limit);
+    if (!/\s/.test(clean.charAt(limit))) {
+      const ws = cut.lastIndexOf(" ");
+      if (ws >= Math.max(16, Math.floor(limit / 2))) {
+        cut = cut.slice(0, ws);
+      }
+    }
+    return `${cut.replace(/[\s,;:-]+$/, "")}…`;
+  }
+
   function collectValidEvidenceRanges(text, checks) {
     const points = Array.from(text || "");
     const validRanges = [];
@@ -801,8 +815,12 @@
       card.append(button);
 
       if (isUnresolved && (check.unresolved_reason || check.explanation)) {
-        card.append(element("p", "criterion-card__unresolved-preview", check.unresolved_reason || check.explanation));
+        card.append(element("p", "criterion-card__unresolved-preview", truncateAtWordBoundary(check.unresolved_reason || check.explanation, 160)));
       } else {
+        const firstQuote = (check.evidence || []).find((ev) => typeof ev.quote === "string" && ev.quote.trim());
+        if (firstQuote) {
+          card.append(element("p", "criterion-card__unresolved-preview", `“${truncateAtWordBoundary(firstQuote.quote, 110)}”`));
+        }
         const metaRow = element("div", "criterion-card__meta");
         metaRow.append(element("span", "criterion-card__cta", localeText("Xem căn cứ trên bài làm")));
         card.append(metaRow);

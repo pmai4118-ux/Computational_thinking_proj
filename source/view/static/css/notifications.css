@@ -81,3 +81,22 @@
 @media (max-width: 40rem) {
   .notifications-heading-row { gap: 12px; }
 }
+
+/* Notebook V2 wide-screen container alignment (overrides inline 1120px cap cleanly) */
+html body.notifications-body .notifications-page.v2-notifications-page {
+  max-width: var(--layout-max-width, 1520px);
+}
+
+html body.notifications-body .v2-notif-card__desc {
+  max-width: 78ch;
+}
+
+html body.notifications-body .v2-notif-search-form {
+  flex: 0 1 clamp(280px, 24vw, 380px);
+}
+
+@media (max-width: 720px) {
+  html body.notifications-body .v2-notif-search-form {
+    flex: 1 1 100%;
+  }
+}

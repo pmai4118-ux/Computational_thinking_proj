@@ -55,14 +55,14 @@
   {% endif %}
 
   <!-- D08 Filter Controls: Clean Search Box + Horizontal Category Segments + Difficulty Pills -->
-  <section class="v2-qb-controls" aria-label="{{ t('qb.categories_aria') }}" data-i18n-aria-label="qb.categories_aria">
-    <label class="v2-qb-search" for="qb-search-input">
-      <span class="sr-only" data-i18n="qb.search_label">{{ t('qb.search_label') }}</span>
+  <section class="v2-qb-controls" aria-label="{{ t('qb.search_and_filter_aria') }}" data-i18n-aria-label="qb.search_and_filter_aria">
+    <div class="v2-qb-search">
+      <label class="sr-only" for="qb-search-input" data-i18n="qb.search_label">{{ t('qb.search_label') }}</label>
       {{ icon('search', 18) }}
       <input type="search" id="qb-search-input" name="q" placeholder="{{ t('qb.search_placeholder') }}" data-i18n-placeholder="qb.search_placeholder" autocomplete="off">
       <button type="button" id="qb-search-clear" class="v2-qb-search__clear" aria-label="{{ t('qb.search_clear') }}" data-i18n-aria-label="qb.search_clear" title="{{ t('qb.search_clear') }}" data-i18n-title="qb.search_clear" hidden>×</button>
       <kbd class="v2-keycap" aria-hidden="true">/</kbd>
-    </label>
+    </div>
 
     <div class="qb-filter-scroll" id="qb-filter-scroll">
       <div class="qb-filter-chips v2-qb-type-segments" role="group" aria-label="{{ t('qb.categories_aria') }}" data-i18n-aria-label="qb.categories_aria">
@@ -90,16 +90,14 @@
       </div>
 
       <!-- Synchronized accessible select preserved for keyboard/form & test contracts -->
-      <label class="sr-only" for="qb-difficulty">
-        <span data-i18n="qb.diff_label">{{ t('qb.diff_label') }}</span>
-        <select id="qb-difficulty" class="form-select" tabindex="-1">
-          <option value="all" data-i18n="qb.diff.all">{{ t('qb.diff.all') }}</option>
-          <option value="foundational" data-i18n="qb.diff.foundational">{{ t('qb.diff.foundational') }}</option>
-          <option value="applied" data-i18n="qb.diff.applied">{{ t('qb.diff.applied') }}</option>
-          <option value="intermediate" data-i18n="qb.diff.intermediate">{{ t('qb.diff.intermediate') }}</option>
-          <option value="advanced" data-i18n="qb.diff.advanced">{{ t('qb.diff.advanced') }}</option>
-        </select>
-      </label>
+      <label class="sr-only" for="qb-difficulty" data-i18n="qb.diff_label">{{ t('qb.diff_label') }}</label>
+      <select id="qb-difficulty" class="form-select sr-only" tabindex="-1">
+        <option value="all" data-i18n="qb.diff.all">{{ t('qb.diff.all') }}</option>
+        <option value="foundational" data-i18n="qb.diff.foundational">{{ t('qb.diff.foundational') }}</option>
+        <option value="applied" data-i18n="qb.diff.applied">{{ t('qb.diff.applied') }}</option>
+        <option value="intermediate" data-i18n="qb.diff.intermediate">{{ t('qb.diff.intermediate') }}</option>
+        <option value="advanced" data-i18n="qb.diff.advanced">{{ t('qb.diff.advanced') }}</option>
+      </select>
 
       <p id="qb-count-display" class="v2-qb-showing-meta" role="status" aria-live="polite" data-i18n="qb.summary_count" data-i18n-params='{{ {"count": questions_data.total} | tojson }}'>{{ t('qb.summary_count', count=questions_data.total) }}</p>
     </div>

@@ -1,32 +1,40 @@
-/* Figma V2 Learning Path — D10 · Lộ trình học + S9 TimeBudgetWarning */
+/* Figma Redesign 12/2026 — D10b · Lộ trình học dạng path + S9 · Cảnh báo quỹ thời gian
+ * Warm Paper Light Mode + Deep Charcoal / Sky-Cobalt Dark Mode (0% Purple)
+ */
 
 .v2-roadmap-page,
 .v2-roadmap-stack {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 20px;
+  min-width: 0;
 }
 
-/* ── Top Header Row (LPHdr) ───────────────────────────────────────────────── */
+.v2-roadmap-stack[hidden] {
+  display: none !important;
+}
+
+/* ── Row 1: Compact Header (Title + Track Meta + Python/Java Switcher) ────── */
 .v2-roadmap-header {
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
   justify-content: space-between;
-  flex-wrap: nowrap;
   gap: 16px 24px;
+  min-width: 0;
 }
 
 .v2-roadmap-header__copy {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
 }
 
 .v2-lp-kicker {
+  margin: 0;
   font-family: var(--font-sans);
-  font-size: 0.78125rem;
+  font-size: 0.78125rem; /* 12.5px */
   font-weight: 500;
   line-height: 1.125rem;
   color: var(--text-muted, #6b6e78);
@@ -35,57 +43,35 @@
 .v2-roadmap-page .roadmap-page-title {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: clamp(1.625rem, 2.5vw, 2rem);
+  font-size: clamp(1.625rem, 2.4vw, 2rem); /* 32px desktop */
   font-weight: 600;
   line-height: 1.25;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   color: var(--text-primary, #17181f);
 }
 
-.v2-lp-goal-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.v2-lp-goal-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 6px;
-  background: var(--primary-soft, #eef1f8);
-  color: var(--primary-default, #213a8f);
+.v2-lp-subtitle {
+  margin: 2px 0 0;
   font-family: var(--font-sans);
-  font-size: 0.78125rem;
-  font-weight: 500;
-  line-height: 1.125rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.v2-lp-goal-note {
-  margin: 0;
-  font-family: var(--font-sans);
-  font-size: 0.875rem;
+  font-size: 0.875rem; /* 14px */
   font-weight: 400;
   line-height: 1.375rem;
   color: var(--text-secondary, #4a4d58);
+  font-variant-numeric: tabular-nums;
 }
 
 .v2-roadmap-header__controls {
   display: flex;
   align-items: center;
-  flex-wrap: nowrap;
   gap: 10px;
   flex-shrink: 0;
-  padding-top: 20px;
 }
 
 .v2-roadmap-page .v2-lang-switch {
   display: inline-flex;
-  gap: 2px;
-  padding: 3px;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
   border-radius: 10px;
   border: 1px solid var(--border-default, #e4dfd3);
   background: var(--bg-sunken, #efece4);
@@ -94,18 +80,26 @@
 .v2-roadmap-page .v2-lang-switch .v2-lang-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  min-height: 36px;
-  padding: 5px 12px;
+  min-height: 38px;
+  padding: 7px 14px;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: 8px;
   background: transparent;
-  color: var(--text-muted, #6b6e78);
+  color: var(--text-secondary, #4a4d58);
   font-family: var(--font-sans);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   font-weight: 500;
-  line-height: 1.125rem;
+  line-height: 1.375rem;
   cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.v2-roadmap-page .v2-lang-switch .v2-lang-btn__check {
+  display: none;
+  align-items: center;
+  color: var(--primary-default, #213a8f);
 }
 
 .v2-roadmap-page .v2-lang-switch .v2-lang-btn[aria-pressed="true"],
@@ -114,22 +108,1056 @@
   border-color: var(--border-default, #e4dfd3);
   color: var(--text-primary, #17181f);
   font-weight: 600;
-  box-shadow: 0 1px 2px rgba(23, 24, 31, 0.06);
+  box-shadow: var(--shadow-e1, 0 1px 2px rgba(23, 24, 31, 0.06));
 }
 
-/* ── S9 Feasibility Warning Banner (TimeBudgetWarning) ────────────────────── */
-.v2-s9-banner {
+.v2-roadmap-page .v2-lang-switch .v2-lang-btn[aria-pressed="true"] .v2-lang-btn__check,
+.v2-roadmap-page .v2-lang-switch .v2-lang-btn.is-active .v2-lang-btn__check {
+  display: inline-flex;
+}
+
+/* ── Row 2: Today Focus Card (1 sole Primary CTA) + Baseline Strip ────────── */
+.v2-today-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 16px;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.v2-today-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 14px;
+  border: 1px solid var(--border-default, #e4dfd3);
+  background: var(--bg-surface, #ffffff);
+  box-shadow: var(--shadow-e1, 0 1px 2px rgba(23, 24, 31, 0.06));
+  min-width: 0;
+}
+
+.v2-today-card__tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--primary-soft, #eef1f8);
+  color: var(--primary-default, #213a8f);
+  flex-shrink: 0;
+}
+
+.v2-today-card__body {
+  flex: 1 1 0%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.v2-today-card__kicker {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem; /* 13px */
+  font-weight: 500;
+  line-height: 1.125rem;
+  color: var(--primary-default, #213a8f);
+  font-variant-numeric: tabular-nums;
+}
+
+.v2-roadmap-page h2.v2-today-card__title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 1.125rem; /* 18px */
+  font-weight: 600;
+  line-height: 1.5rem;
+  letter-spacing: -0.01em;
+  color: var(--text-primary, #17181f);
+  overflow-wrap: anywhere;
+}
+
+.v2-today-card__meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.v2-today-card__meta {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.78125rem; /* 12.5px */
+  font-weight: 500;
+  line-height: 1.125rem;
+  color: var(--text-muted, #6b6e78);
+  font-variant-numeric: tabular-nums;
+}
+
+.v2-today-card__schedule-btn {
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary-default, #213a8f);
+  font-family: var(--font-sans);
+  font-size: 0.78125rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.v2-today-card__schedule-btn:hover {
+  color: var(--primary-hover, #192d70);
+}
+
+.v2-today-card__cta {
+  flex-shrink: 0;
+}
+
+.v2-today-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Baseline Diagnostic Strip Card */
+.v2-baseline-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px 20px;
+  border-radius: 14px;
+  border: 1px dashed var(--border-strong, #cfc8b8);
+  background: transparent;
+  min-width: 0;
+}
+
+.v2-baseline-card.has-profile-data {
+  border-style: solid;
+  border-color: var(--border-default, #e4dfd3);
+  background: var(--bg-surface, #ffffff);
+}
+
+.v2-baseline-card__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.v2-baseline-card__icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--status-unresolved-text, #5b5f6b);
+  flex-shrink: 0;
+}
+
+.v2-baseline-card.has-profile-data .v2-baseline-card__icon {
+  color: var(--primary-default, #213a8f);
+}
+
+.v2-roadmap-page h2.v2-baseline-card__kicker {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+  letter-spacing: 0;
+  color: var(--status-unresolved-text, #5b5f6b);
+}
+
+.v2-roadmap-page .v2-baseline-card.has-profile-data h2.v2-baseline-card__kicker {
+  color: var(--primary-default, #213a8f);
+  font-weight: 600;
+}
+
+.v2-baseline-card__copy {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.375rem;
+  color: var(--text-secondary, #4a4d58);
+}
+
+.v2-baseline-card__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.375rem;
+  color: var(--primary-default, #213a8f);
+  text-decoration: none;
+}
+
+.v2-baseline-card__cta:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ── Horizontal Stage Bar (PhaseStepper, role="tablist") ──────────────────── */
+.v2-phase-stepper-wrap {
+  min-width: 0;
+}
+
+.v2-roadmap-page .v2-phase-stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 14px;
+  border: 1px solid var(--border-default, #e4dfd3);
+  background: var(--bg-surface, #ffffff);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.v2-phase-stepper__conn {
+  flex: 0 0 10px;
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--border-default, #e4dfd3);
+}
+
+.v2-roadmap-page .v2-stage-tab {
+  flex: 1 1 0%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-primary, #17181f);
+  text-align: left;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.v2-roadmap-page .v2-stage-tab:hover {
+  background: var(--bg-canvas, #f7f5f0);
+}
+
+.v2-roadmap-page .v2-stage-tab.is-active {
+  background: var(--primary-soft, #eef1f8);
+  border-color: transparent;
+}
+
+.v2-stage-tab__num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong, #cfc8b8);
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-secondary, #4a4d58);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.v2-roadmap-page .v2-stage-tab.is-active .v2-stage-tab__num {
+  border-color: var(--primary-default, #213a8f);
+  background: var(--primary-default, #213a8f);
+  color: var(--on-primary, #ffffff);
+}
+
+.v2-roadmap-page .v2-stage-tab.is-complete .v2-stage-tab__num {
+  border-color: var(--status-met-text, #1e7a46);
+  background: var(--status-met-bg, #e6f4ec);
+  color: var(--status-met-text, #1e7a46);
+}
+
+.v2-stage-tab__copy {
+  flex: 1 1 0%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.v2-stage-tab__title {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem; /* 13px */
+  font-weight: 600;
+  line-height: 1.1875rem;
+  color: var(--text-secondary, #4a4d58);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v2-roadmap-page .v2-stage-tab.is-active .v2-stage-tab__title {
+  color: var(--text-primary, #17181f);
+}
+
+.v2-stage-tab__meta {
+  font-family: var(--font-sans);
+  font-size: 0.78125rem; /* 12.5px */
+  font-weight: 500;
+  line-height: 1.125rem;
+  color: var(--text-muted, #6b6e78);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.v2-roadmap-page .v2-stage-tab.is-active .v2-stage-tab__meta,
+.v2-roadmap-page .v2-stage-tab.is-started .v2-stage-tab__meta {
+  color: var(--primary-default, #213a8f);
+}
+
+.v2-roadmap-page .v2-stage-tab.is-complete .v2-stage-tab__meta {
+  color: var(--status-met-text, #1e7a46);
+}
+
+/* ── 2-Column Body: Main Zigzag Path Canvas + Sticky Right Rail ───────────── */
+.v2-lp-body-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 304px;
+  gap: 24px;
+  align-items: start;
+  min-width: 0;
+}
+
+/* Left / Main Path Canvas */
+.v2-path-canvas {
+  display: flex;
+  flex-direction: column;
+  padding: 20px 24px 28px;
+  border-radius: 16px;
+  border: 1px solid var(--border-default, #e4dfd3);
+  background: var(--bg-surface, #ffffff);
+  min-width: 0;
+}
+
+.v2-path-canvas__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  padding-bottom: 20px;
+}
+
+.v2-path-canvas__title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.v2-roadmap-page h2.v2-path-canvas__title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 1.125rem; /* 18px */
+  font-weight: 600;
+  line-height: 1.625rem;
+  color: var(--text-primary, #17181f);
+}
+
+.v2-path-canvas__meta {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.78125rem; /* 12.5px */
+  font-weight: 500;
+  line-height: 1.125rem;
+  color: var(--text-muted, #6b6e78);
+  font-variant-numeric: tabular-nums;
+}
+
+.v2-lesson-search-wrap {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.v2-lp-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 260px;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-default, #e4dfd3);
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-muted, #6b6e78);
+}
+
+.v2-lp-search:focus-within {
+  border-color: var(--primary-default, #213a8f);
+  box-shadow: 0 0 0 3px rgba(33, 58, 143, 0.14);
+}
+
+:root[data-theme="dark"] .v2-lp-search:focus-within {
+  box-shadow: 0 0 0 3px rgba(99, 174, 255, 0.22);
+}
+
+.v2-lp-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  color: var(--text-primary, #17181f);
+}
+
+.v2-lp-search input::placeholder {
+  color: var(--text-muted, #6b6e78);
+}
+
+/* ── Ordered Zigzag Path (<ol class="v2-path-list">) ──────────────────────── */
+.v2-path-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.v2-path-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 82px minmax(0, 1fr);
+  align-items: stretch;
+  min-width: 0;
+}
+
+.v2-path-step[hidden] {
+  display: none !important;
+}
+
+/* Decorative Spine & Node Column (center on >= 768px) */
+.v2-path-node-col {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: stretch;
+}
+
+.v2-path-spine {
+  flex: 1 1 0%;
+  width: 2px;
+  min-height: 12px;
+  background: var(--border-strong, #cfc8b8);
+}
+
+.v2-path-step.is-first-visible .v2-path-spine--top {
+  visibility: hidden;
+}
+
+.v2-path-step.is-last-visible .v2-path-spine--bottom {
+  visibility: hidden;
+}
+
+/* Path/Node (52px Circle Badges) */
+.v2-path-node {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.9375rem; /* 15px */
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 1;
+}
+
+.v2-path-node--current {
+  background: var(--primary-default, #213a8f);
+  color: var(--on-primary, #ffffff);
+  border: 0;
+  box-shadow: 0 0 0 6px var(--primary-soft, #eef1f8);
+}
+
+.v2-path-node--upcoming {
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-secondary, #4a4d58);
+  border: 2px dashed var(--border-strong, #cfc8b8);
+}
+
+.v2-path-node--done {
+  background: var(--status-met-bg, #e6f4ec);
+  color: var(--status-met-text, #1e7a46);
+  border: 2px solid var(--status-met-text, #1e7a46);
+}
+
+.v2-path-node--milestone {
+  background: var(--status-partial-bg, #faf0ec);
+  color: var(--status-partial-text, #9e3b24);
+  border: 2px solid var(--status-partial-text, #9e3b24);
+}
+
+/* Alternating Left / Right Card Slots */
+.v2-path-slot {
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  padding: 12px 0;
+  min-width: 0;
+}
+
+.v2-path-step.is-left .v2-path-slot {
+  grid-column: 1;
+  flex-direction: row-reverse;
+}
+
+.v2-path-step.is-right .v2-path-slot {
+  grid-column: 3;
+  flex-direction: row;
+}
+
+.v2-path-connector {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 2px;
+  background: var(--border-strong, #cfc8b8);
+}
+
+.v2-path-step.is-current .v2-path-connector {
+  background: var(--primary-default, #213a8f);
+}
+
+.v2-path-step.is-complete .v2-path-connector {
+  background: var(--status-met-text, #1e7a46);
+}
+
+/* ── Compact Path/LessonCard ──────────────────────────────────────────────── */
+.v2-lesson-card {
+  flex: 1 1 0%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--border-default, #e4dfd3);
+  background: var(--bg-surface, #ffffff);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.v2-lesson-card.is-clickable-preview {
+  cursor: pointer;
+}
+
+.v2-lesson-card.is-clickable-preview:hover {
+  border-color: var(--border-strong, #cfc8b8);
+  box-shadow: var(--shadow-e1, 0 1px 2px rgba(23, 24, 31, 0.06));
+}
+
+.v2-lesson-card.is-current {
+  border: 1.5px solid var(--primary-default, #213a8f);
+  box-shadow: var(--shadow-e1, 0 1px 2px rgba(23, 24, 31, 0.06));
+  gap: 10px;
+}
+
+.v2-lesson-card.is-complete {
+  border-color: var(--status-met-border, #9fd4b6);
+}
+
+.v2-lesson-card__eyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  width: 100%;
+}
+
+.v2-lesson-card__eyebrow-left {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.v2-lesson-card__index {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem; /* 13px */
+  font-weight: 600;
+  line-height: 1.125rem;
+  color: var(--primary-default, #213a8f);
+  font-variant-numeric: tabular-nums;
+}
+
+.v2-lesson-card.is-complete .v2-lesson-card__index {
+  color: var(--status-met-text, #1e7a46);
+}
+
+.v2-lesson-card__start-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--primary-soft, #eef1f8);
+  color: var(--primary-default, #213a8f);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+}
+
+.v2-lesson-card__defer-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--status-partial-bg, #faf0ec);
+  color: var(--status-partial-text, #9e3b24);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+}
+
+.v2-lesson-card__duration {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-sans);
+  font-size: 0.78125rem; /* 12.5px */
+  font-weight: 500;
+  line-height: 1.125rem;
+  color: var(--text-muted, #6b6e78);
+  font-variant-numeric: tabular-nums;
+}
+
+.v2-roadmap-page h3.v2-lesson-card__title {
+  margin: 0;
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.v2-lesson-card__title-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary, #17181f);
+  font-family: var(--font-sans);
+  font-size: 1rem; /* 16px */
+  font-weight: 600;
+  line-height: 1.5rem;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.v2-lesson-card.is-primary-current .v2-lesson-card__title-btn {
+  font-size: 1.0625rem; /* 17px */
+  line-height: 1.5625rem;
+}
+
+.v2-lesson-card__title-btn:hover {
+  color: var(--primary-default, #213a8f);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Mini-lesson unit preview list on current active card */
+.v2-lesson-card__units {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.v2-lesson-card__unit {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-family: var(--font-sans);
+  font-size: 0.84375rem; /* 13.5px */
+  font-weight: 400;
+  line-height: 1.3125rem;
+  color: var(--text-primary, #17181f);
+}
+
+.v2-lesson-card__unit-icon {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 3px;
+  color: var(--text-muted, #6b6e78);
+  flex-shrink: 0;
+}
+
+.v2-lesson-card__unit.is-done .v2-lesson-card__unit-icon {
+  color: var(--status-met-text, #1e7a46);
+}
+
+.v2-lesson-card__unit-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.v2-lesson-card__summary {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.78125rem; /* 12.5px */
+  font-weight: 500;
+  line-height: 1.125rem;
+  color: var(--text-secondary, #4a4d58);
+  font-variant-numeric: tabular-nums;
+}
+
+.v2-lesson-card__why {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.78125rem;
+  font-weight: 500;
+  line-height: 1.1875rem;
+  color: var(--primary-default, #213a8f);
+}
+
+.v2-lesson-card__prereq {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-sans);
+  font-size: 0.78125rem; /* 12.5px */
+  font-weight: 500;
+  line-height: 1.125rem;
+  color: var(--text-muted, #6b6e78);
+  font-variant-numeric: tabular-nums;
+}
+
+.v2-lesson-card__divider {
+  width: 100%;
+  height: 1px;
+  background: var(--border-hairline, #ece8de);
+}
+
+.v2-lesson-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  width: 100%;
+}
+
+.v2-lesson-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-sans);
+  font-size: 0.78125rem; /* 12.5px */
+  font-weight: 500;
+  line-height: 1.125rem;
+}
+
+.v2-lesson-status.is-idle {
+  color: var(--status-unresolved-text, #5b5f6b);
+}
+
+.v2-lesson-status.is-active {
+  color: var(--primary-default, #213a8f);
+  font-weight: 600;
+}
+
+.v2-lesson-status.is-done {
+  color: var(--status-met-text, #1e7a46);
+  font-weight: 600;
+}
+
+.v2-lesson-card__active-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+}
+
+.v2-roadmap-page .v2-lesson-open-btn,
+.v2-roadmap-page .v2-lesson-mark-btn {
+  min-height: 38px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.v2-lesson-card__inline-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.v2-lesson-undo-btn {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted, #6b6e78);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.v2-lesson-undo-btn:hover {
+  color: var(--text-primary, #17181f);
+  text-decoration: underline;
+}
+
+.v2-lesson-preview-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary-default, #213a8f);
+  font-family: var(--font-sans);
+  font-size: 0.875rem; /* 14px */
+  font-weight: 600;
+  line-height: 1.375rem;
+  cursor: pointer;
+}
+
+.v2-lesson-preview-btn:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.v2-lesson-preview-chevron {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+/* ── End-of-Stage Milestone Checkpoint Card ───────────────────────────────── */
+.v2-milestone-card {
+  flex: 1 1 0%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--status-partial-border, #e5baab);
+  background: var(--status-partial-bg, #faf0ec);
+}
+
+.v2-milestone-card__eyebrow {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+  color: var(--status-partial-text, #9e3b24);
+  font-variant-numeric: tabular-nums;
+}
+
+.v2-roadmap-page h3.v2-milestone-card__title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+  color: var(--text-primary, #17181f);
+}
+
+.v2-milestone-card__desc {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.78125rem;
+  font-weight: 500;
+  line-height: 1.1875rem;
+  color: var(--text-secondary, #4a4d58);
+}
+
+.v2-milestone-card__actions {
+  padding-top: 4px;
+}
+
+.v2-milestone-btn {
+  background: var(--bg-surface, #ffffff);
+  min-height: 38px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+/* Empty Search State */
+.v2-path-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 20px;
+  border-radius: 12px;
+  border: 1px dashed var(--border-strong, #cfc8b8);
+  background: var(--bg-canvas, #f7f5f0);
+}
+
+.v2-path-empty[hidden] {
+  display: none !important;
+}
+
+.v2-path-empty p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-secondary, #4a4d58);
+}
+
+/* ── Next-Stage Transition Footer ─────────────────────────────────────────── */
+.v2-next-stage-wrap {
+  padding-top: 16px;
+  width: 100%;
+}
+
+.v2-next-stage-wrap[hidden] {
+  display: none !important;
+}
+
+.v2-next-stage-bar {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 16px;
-  border-radius: 10px;
-  border: 1px solid var(--status-partial-border, #9e3b24);
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border-hairline, #ece8de);
+  background: var(--bg-canvas, #f7f5f0);
+  min-width: 0;
+}
+
+.v2-next-stage-bar__num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong, #cfc8b8);
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-secondary, #4a4d58);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.v2-next-stage-bar__copy {
+  flex: 1 1 0%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.v2-next-stage-bar__title {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.375rem;
+  color: var(--text-primary, #17181f);
+  overflow-wrap: anywhere;
+}
+
+.v2-next-stage-bar__meta {
+  font-family: var(--font-sans);
+  font-size: 0.78125rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+  color: var(--text-muted, #6b6e78);
+}
+
+.v2-next-stage-bar__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--primary-default, #213a8f);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.375rem;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.v2-next-stage-bar__cta:hover {
+  background: var(--primary-soft, #eef1f8);
+}
+
+/* ── Sticky Right Rail ────────────────────────────────────────────────────── */
+.v2-lp-rail {
+  position: sticky;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* S9 · Cảnh báo quỹ thời gian (68:37, role="status") */
+.v2-s9-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--status-partial-text, #9e3b24);
   background: var(--status-partial-bg, #faf0ec);
+  width: 100%;
+}
+
+:root[data-theme="dark"] .v2-s9-banner {
+  border-color: var(--status-partial-border, #633728);
 }
 
 .v2-s9-banner[hidden] {
   display: none !important;
+}
+
+.v2-s9-banner__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 .v2-s9-banner__icon {
@@ -140,608 +1168,159 @@
   color: var(--status-partial-text, #9e3b24);
 }
 
-.v2-s9-banner__copy {
-  flex: 1 1 0%;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
 .v2-s9-banner__title {
   font-family: var(--font-sans);
-  font-size: 0.8125rem;
+  font-size: 0.8125rem; /* 13px */
   font-weight: 600;
-  line-height: 1.125rem;
+  line-height: 1.1875rem;
   color: var(--status-partial-text, #9e3b24);
 }
 
 .v2-s9-banner__msg {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 0.875rem;
+  font-size: 0.875rem; /* 14px */
   font-weight: 400;
   line-height: 1.375rem;
   color: var(--text-primary, #17181f);
 }
 
 .v2-s9-banner__btn {
-  flex-shrink: 0;
   background: var(--bg-surface, #ffffff);
+  min-height: 38px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  font-weight: 500;
 }
 
-/* ── Việc cần làm hôm nay Hero Card (TodayChecklist) ──────────────────────── */
-.v2-today-checklist {
-  position: relative;
+/* Shared Right-Rail Card */
+.v2-rail-card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 20px 24px;
+  gap: 10px;
+  padding: 18px 20px;
   border-radius: 14px;
   border: 1px solid var(--border-default, #e4dfd3);
-  border-left: 3px solid var(--primary-default, #213a8f);
   background: var(--bg-surface, #ffffff);
-  box-shadow: 0 1px 2px rgba(23, 24, 31, 0.06);
+  min-width: 0;
 }
 
-.v2-today-checklist__hdr {
+.v2-rail-card__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
-  padding-bottom: 4px;
+  gap: 8px;
 }
 
-.v2-today-checklist__title-wrap {
-  min-width: 0;
-}
-
-.v2-today-checklist__title {
+.v2-roadmap-page h2.v2-rail-card__eyebrow {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 1.125rem;
-  font-weight: 600;
-  line-height: 1.625rem;
-  color: var(--text-primary, #17181f);
-  display: inline-flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.v2-today-checklist__meta {
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--text-primary, #17181f);
-  font-variant-numeric: tabular-nums;
-}
-
-.v2-today-checklist__actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.v2-today-inline-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.v2-today-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--border-hairline, #ece8de);
-}
-
-.v2-today-row:last-child {
-  border-bottom: 0;
-  padding-bottom: 2px;
-}
-
-.v2-today-row__left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.v2-today-row__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
+  font-size: 0.8125rem; /* 13px */
+  font-weight: 500;
+  line-height: 1.125rem;
+  letter-spacing: 0;
   color: var(--text-muted, #6b6e78);
 }
 
-.v2-today-row.is-done .v2-today-row__icon {
+/* PlanCard ("Kế hoạch học" / "Thiết lập lộ trình") */
+.v2-plan-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--status-unresolved-bg, #f1f0ec);
+  color: var(--status-unresolved-text, #5b5f6b);
+  font-family: var(--font-sans);
+  font-size: 0.78125rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+}
+
+.v2-plan-status-chip.is-configured {
+  background: var(--status-met-bg, #e6f4ec);
   color: var(--status-met-text, #1e7a46);
 }
 
-.v2-today-row__btn {
-  padding: 0;
-  border: 0;
-  background: transparent;
+.v2-plan-status-chip__icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.v2-plan-card__desc {
+  margin: 0;
   font-family: var(--font-sans);
   font-size: 0.875rem;
   font-weight: 400;
   line-height: 1.375rem;
   color: var(--text-primary, #17181f);
-  text-align: left;
-  cursor: pointer;
 }
 
-.v2-today-row__btn:hover {
-  color: var(--primary-default, #213a8f);
-  text-decoration: underline;
-}
-
-.v2-today-row.is-done .v2-today-row__btn {
-  color: var(--status-met-text, #1e7a46);
-}
-
-.v2-today-row__right {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-shrink: 0;
-}
-
-.v2-today-row__context {
-  font-family: var(--font-sans);
-  font-size: 0.78125rem;
-  font-weight: 500;
-  line-height: 1.125rem;
-  color: var(--text-secondary, #4a4d58);
-}
-
-.v2-lp-duration-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--border-hairline, #ece8de);
-  background: var(--bg-canvas, #f7f5f0);
-  color: var(--text-secondary, #4a4d58);
-  font-family: var(--font-sans);
-  font-size: 0.78125rem;
-  font-weight: 500;
-  line-height: 1.125rem;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* ── 5-Stage Horizontal Prerequisite Rail (PhaseRailSection) ──────────────── */
-.v2-phase-rail-section {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.v2-phase-rail-section__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.v2-lp-section-title {
-  margin: 0;
-  font-family: var(--font-sans);
-  font-size: 1.125rem;
-  font-weight: 600;
-  line-height: 1.625rem;
-  color: var(--text-primary, #17181f);
-}
-
-.v2-lesson-search-wrap {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.v2-lp-search {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 296px;
-  width: 300px;
-  max-width: 100%;
-  min-height: 38px;
-  padding: 0 12px;
-  border-radius: 10px;
-  border: 1px solid var(--border-default, #e4dfd3);
-  background: var(--bg-surface, #ffffff);
-  color: var(--text-muted, #6b6e78);
-}
-
-.v2-lp-search:focus-within {
-  border-color: var(--primary-default, #213a8f);
-  box-shadow: 0 0 0 3px rgba(33, 58, 143, 0.12);
-}
-
-.v2-lp-search input {
-  width: 100%;
-  border: 0;
-  outline: none;
-  background: transparent;
-  font-family: var(--font-sans);
-  font-size: 0.8125rem;
-  color: var(--text-primary, #17181f);
-}
-
-.v2-roadmap-page .v2-stage-rail {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.v2-roadmap-page .v2-stage-tab {
+.v2-plan-card__chips {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: space-between;
   gap: 6px;
-  min-height: 102px;
-  padding: 14px;
-  border-radius: 12px;
-  border: 1px solid var(--border-default, #e4dfd3);
-  background: var(--bg-surface, #ffffff);
-  color: var(--text-primary, #17181f);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
 }
 
-.v2-roadmap-page .v2-stage-tab:hover {
-  border-color: var(--border-strong, #cfc8b8);
-}
-
-.v2-roadmap-page .v2-stage-tab.is-active {
-  padding: 13px;
-  border: 2px solid var(--primary-default, #213a8f);
-  background: var(--primary-soft, #eef1f8);
-}
-
-.v2-stage-tab__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  width: 100%;
-}
-
-.v2-stage-tab__kicker {
-  font-family: var(--font-sans);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  line-height: 1.125rem;
-  color: var(--text-muted, #6b6e78);
-}
-
-.v2-roadmap-page .v2-stage-tab.is-active .v2-stage-tab__kicker {
-  color: var(--primary-default, #213a8f);
-  font-weight: 600;
-}
-
-.v2-lp-status-chip {
+.v2-plan-meta-chip {
   display: inline-flex;
   align-items: center;
-  padding: 3px 9px;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 8px;
   border-radius: 6px;
-  font-family: var(--font-sans);
-  font-size: 0.78125rem;
-  font-weight: 500;
-  line-height: 1.125rem;
-  white-space: nowrap;
-}
-
-.v2-lp-status-chip--done {
-  background: var(--status-met-bg, #e6f4ec);
-  color: var(--status-met-text, #1e7a46);
-}
-
-.v2-lp-status-chip--active {
-  background: var(--primary-soft, #eef1f8);
-  color: var(--primary-default, #213a8f);
-}
-
-.v2-roadmap-page .v2-stage-tab.is-active .v2-lp-status-chip--active {
-  background: var(--bg-surface, #ffffff);
-  box-shadow: inset 0 0 0 1px rgba(33, 58, 143, 0.18);
-}
-
-.v2-lp-status-chip--idle {
   background: var(--bg-sunken, #efece4);
-  color: var(--text-muted, #6b6e78);
-}
-
-.v2-stage-tab__title {
-  font-family: var(--font-sans);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  line-height: 1.25rem;
-  color: var(--text-primary, #17181f);
-}
-
-.v2-stage-tab__meta {
+  color: var(--text-secondary, #4a4d58);
   font-family: var(--font-sans);
   font-size: 0.78125rem;
   font-weight: 500;
   line-height: 1.125rem;
-  color: var(--text-secondary, #4a4d58);
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Selected Stage Lesson Cards (SelectedPhaseLessons) ───────────────────── */
-.v2-roadmap-page .v2-selected-phase-card {
-  padding: 22px 24px;
-  border-radius: 14px;
-  border: 1px solid var(--border-default, #e4dfd3);
-  background: var(--bg-surface, #ffffff);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.v2-selected-phase-card__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding-bottom: 4px;
-}
-
-.v2-lp-selected-title {
-  margin: 0;
-  font-family: var(--font-sans);
-  font-size: 1.125rem;
-  font-weight: 600;
-  line-height: 1.625rem;
-  color: var(--text-primary, #17181f);
-}
-
-.v2-lp-phase-progress {
-  font-family: var(--font-sans);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--text-muted, #6b6e78);
-  font-variant-numeric: tabular-nums;
-}
-
-.v2-lesson-rows {
-  display: flex;
-  flex-direction: column;
-}
-
-.v2-lesson-row {
+.v2-plan-card__actions {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--border-hairline, #ece8de);
+  padding-top: 2px;
 }
 
-.v2-lesson-row[hidden] {
-  display: none !important;
-}
-
-.v2-lesson-row:last-of-type {
-  border-bottom: 0;
-  padding-bottom: 4px;
-}
-
-.v2-lesson-row__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+.v2-plan-card__setup-btn {
   width: 100%;
-}
-
-.v2-lesson-row__tl {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  min-width: 0;
-}
-
-.v2-lesson-row__index {
-  font-family: var(--font-sans);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  line-height: 1.125rem;
-  color: var(--text-muted, #6b6e78);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.v2-lesson-row__title {
-  margin: 0;
-  min-width: 0;
-}
-
-.v2-lesson-title-btn {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text-primary, #17181f);
-  font-family: var(--font-sans);
-  font-size: 0.875rem;
-  font-weight: 500;
-  line-height: 1.25rem;
-  text-align: left;
-  cursor: pointer;
-}
-
-.v2-lesson-title-btn:hover {
-  color: var(--primary-default, #213a8f);
-  text-decoration: underline;
-}
-
-.v2-lesson-row__tr {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-shrink: 0;
-}
-
-.v2-lesson-row__duration {
-  font-family: var(--font-sans);
-  font-size: 0.78125rem;
-  font-weight: 500;
-  line-height: 1.125rem;
-  color: var(--text-secondary, #4a4d58);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.v2-lesson-complete-mini {
-  display: inline-flex;
-  align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border-radius: 999px;
-  border: 1px solid var(--border-default, #e4dfd3);
-  background: var(--bg-surface, #ffffff);
-  color: var(--text-muted, #6b6e78);
-  cursor: pointer;
-  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+  min-height: 40px;
+  border-radius: 10px;
 }
 
-.v2-lesson-complete-mini:hover {
-  border-color: var(--primary-default, #213a8f);
-  color: var(--primary-default, #213a8f);
-}
-
-.v2-lesson-complete-mini.is-checked {
-  border-color: var(--status-met-border, #1e7a46);
-  background: var(--status-met-bg, #e6f4ec);
-  color: var(--status-met-text, #1e7a46);
-}
-
-.v2-lesson-action-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 2px;
-  border: 0;
-  background: transparent;
-  color: var(--primary-default, #213a8f);
-  font-family: var(--font-sans);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  line-height: 1.125rem;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.v2-lesson-action-link:hover {
-  text-decoration: underline;
-}
-
-.v2-lesson-row__bot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 16px;
+.v2-plan-card__download-btn {
   width: 100%;
-  font-family: var(--font-sans);
-  font-size: 0.78125rem;
-  font-weight: 500;
-  line-height: 1.125rem;
+  justify-content: center;
 }
 
-.v2-lesson-row__why {
-  margin: 0;
-  color: var(--primary-default, #213a8f);
-}
-
-.v2-lesson-row__source {
-  margin: 0;
-  color: var(--text-muted, #6b6e78);
-}
-
-/* ── Collapsible Weekly Plan & Reference Courses ──────────────────────────── */
-.v2-roadmap-page .v2-plan-disclosure {
-  padding: 0;
-  border-radius: 14px;
-  border: 1px solid var(--border-default, #e4dfd3);
-  background: var(--bg-surface, #ffffff);
-  overflow: hidden;
-}
-
-.v2-plan-disclosure__summary {
-  list-style: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px 22px;
-  cursor: pointer;
-}
-
-.v2-plan-disclosure__summary::-webkit-details-marker {
-  display: none;
-}
-
-.v2-plan-disclosure__title-group {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.v2-lp-section-sub {
-  font-family: var(--font-sans);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: var(--text-primary, #17181f);
-}
-
-.v2-plan-disclosure__chevron {
-  display: inline-flex;
-  color: var(--text-muted, #6b6e78);
-  transition: transform 150ms ease;
-}
-
-.v2-plan-disclosure[open] .v2-plan-disclosure__chevron {
-  transform: rotate(180deg);
-}
-
-.v2-plan-disclosure__body {
-  padding: 0 22px 20px;
-  border-top: 1px solid var(--border-hairline, #ece8de);
-  padding-top: 16px;
+.v2-plan-card__result {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-hairline, #ece8de);
+}
+
+.v2-plan-card__result[hidden] {
+  display: none !important;
 }
 
 .v2-plan-metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .v2-plan-metric {
-  padding: 12px 14px;
-  border-radius: 10px;
+  padding: 8px;
+  border-radius: 8px;
   border: 1px solid var(--border-hairline, #ece8de);
   background: var(--bg-canvas, #f7f5f0);
   display: flex;
@@ -751,33 +1330,212 @@
 }
 
 .v2-plan-metric strong {
-  font-size: 1.125rem;
+  font-size: 0.875rem;
+  color: var(--text-primary, #17181f);
+}
+
+.v2-plan-metric span {
+  font-size: 0.72rem;
+}
+
+.v2-plan-order-disclosure summary {
+  font-size: 0.8125rem;
 }
 
 .v2-plan-ordered-list {
   margin: 0;
-  padding-left: 20px;
+  padding-left: 18px;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 
-.v2-course-row {
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border-hairline, #ece8de);
-}
-
-.v2-course-row:last-child {
-  border-bottom: 0;
-}
-
-.v2-course-row summary {
+/* ProgressCard ("Tiến độ tự học") */
+.v2-progress-card__metric {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 1.125rem; /* 18px */
   font-weight: 600;
+  line-height: 1.5rem;
+  color: var(--text-primary, #17181f);
+  font-variant-numeric: tabular-nums;
+}
+
+.v2-progress-card__track {
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--bg-sunken, #efece4);
+  overflow: hidden;
+}
+
+.v2-progress-card__fill {
+  height: 100%;
+  border-radius: 4px;
+  background: var(--primary-default, #213a8f);
+  transition: width 180ms ease;
+}
+
+.v2-progress-card__phases {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.v2-progress-phase-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 6px;
+  margin: 0 -6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
   cursor: pointer;
 }
 
-/* ── Dialog Helpers ───────────────────────────────────────────────────────── */
+.v2-progress-phase-row:hover {
+  background: var(--bg-canvas, #f7f5f0);
+}
+
+.v2-progress-phase-row.is-active .v2-progress-phase-row__name {
+  color: var(--primary-default, #213a8f);
+  font-weight: 600;
+}
+
+.v2-progress-phase-row__name {
+  font-family: var(--font-sans);
+  font-size: 0.78125rem; /* 12.5px */
+  font-weight: 500;
+  line-height: 1.125rem;
+  color: var(--text-secondary, #4a4d58);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.v2-progress-phase-row__count {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem; /* 13px */
+  font-weight: 500;
+  line-height: 1.125rem;
+  color: var(--text-muted, #6b6e78);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.v2-progress-phase-row.is-complete .v2-progress-phase-row__count {
+  color: var(--status-met-text, #1e7a46);
+}
+
+.v2-progress-card__note {
+  margin: 2px 0 0;
+  font-family: var(--font-sans);
+  font-size: 0.78125rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+  color: var(--text-muted, #6b6e78);
+}
+
+/* SourcesCard ("Nguồn học đáng tin cậy") */
+.v2-sources-card {
+  gap: 6px;
+  padding-bottom: 14px;
+}
+
+.v2-sources-card__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+.v2-sources-card__icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-secondary, #4a4d58);
+}
+
+.v2-roadmap-page h2.v2-sources-card__title {
+  color: var(--text-secondary, #4a4d58);
+}
+
+.v2-sources-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.v2-source-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border-hairline, #ece8de);
+  min-width: 0;
+}
+
+.v2-source-row:last-child {
+  border-bottom: 0;
+}
+
+.v2-source-row__link {
+  flex: 1 1 0%;
+  min-width: 0;
+  font-family: var(--font-sans);
+  font-size: 0.84375rem; /* 13.5px */
+  font-weight: 400;
+  line-height: 1.3125rem;
+  color: var(--text-primary, #17181f);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.v2-source-row__link:hover {
+  color: var(--primary-default, #213a8f);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.v2-source-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.v2-source-chip--free {
+  background: var(--status-met-bg, #e6f4ec);
+  color: var(--status-met-text, #1e7a46);
+}
+
+.v2-source-chip--paid {
+  background: var(--bg-sunken, #efece4);
+  color: var(--text-secondary, #4a4d58);
+}
+
+.v2-sources-card__provenance {
+  margin: 4px 0 0;
+  font-family: var(--font-sans);
+  font-size: 0.78125rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+  color: var(--text-muted, #6b6e78);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Dialog Helpers (Settings, Reader & Weekly Schedule) ──────────────────── */
 .v2-lp-dialog-profile-bar {
   display: flex;
   align-items: center;
@@ -840,55 +1598,191 @@
   padding: 8px 0;
 }
 
-/* ── Responsive Breakpoints (1024px & Mobile 390px) ───────────────────────── */
-@media (max-width: 1099px) {
-  .v2-roadmap-page .v2-stage-rail {
-    display: flex;
-    overflow-x: auto;
-    padding-bottom: 4px;
-    scroll-snap-type: x proximity;
+/* ── Responsive Breakpoints (1180px, 768px & Mobile 320px–390px) ──────────── */
+@media (max-width: 1199px) {
+  .v2-today-strip {
+    grid-template-columns: 1fr;
   }
 
-  .v2-roadmap-page .v2-stage-tab {
-    flex: 0 0 206px;
-    scroll-snap-align: start;
+  .v2-lp-body-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .v2-lp-rail {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    align-items: start;
+  }
+
+  .v2-lp-rail .v2-s9-banner {
+    grid-column: 1 / -1;
+  }
+
+  .v2-path-step {
+    grid-template-columns: minmax(0, 1fr) 68px minmax(0, 1fr);
+  }
+
+  .v2-path-connector {
+    flex-basis: 16px;
+    width: 16px;
   }
 }
 
+/* Mobile Touch Targets (>= 44x44px) */
+@media (max-width: 899px), (pointer: coarse) {
+  .v2-roadmap-page .v2-lang-switch .v2-lang-btn,
+  .v2-today-primary-btn,
+  .v2-today-card__schedule-btn,
+  .v2-baseline-card__cta,
+  .v2-roadmap-page .v2-stage-tab,
+  .v2-lp-search,
+  .v2-lesson-open-btn,
+  .v2-lesson-mark-btn,
+  .v2-lesson-preview-btn,
+  .v2-lesson-undo-btn,
+  .v2-milestone-btn,
+  .v2-next-stage-bar__cta,
+  .v2-s9-banner__btn,
+  .v2-plan-card__setup-btn,
+  .v2-progress-phase-row,
+  .v2-source-row__link,
+  .v2-check-row {
+    min-height: 44px;
+  }
+
+  .v2-today-card__schedule-btn,
+  .v2-lesson-preview-btn,
+  .v2-lesson-undo-btn {
+    display: inline-flex;
+    align-items: center;
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+}
+
+/* Below 768px: Left-Aligned Spine + Single-Column Lesson Cards (0px overflow down to 320x844) */
 @media (max-width: 767px) {
   .v2-roadmap-header {
-    flex-wrap: wrap;
-  }
-
-  .v2-roadmap-header__controls {
-    padding-top: 0;
-    flex-wrap: wrap;
-  }
-
-  .v2-today-row,
-  .v2-lesson-row__top {
     flex-direction: column;
     align-items: flex-start;
-    gap: 8px;
+    gap: 12px;
   }
 
-  .v2-today-row__right,
-  .v2-lesson-row__tr {
+  .v2-today-card {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 16px;
+    gap: 12px;
+  }
+
+  .v2-today-card__cta,
+  .v2-today-primary-btn {
+    width: 100%;
+  }
+
+  .v2-baseline-card {
+    padding: 14px 16px;
+  }
+
+  .v2-phase-stepper__conn {
+    display: none;
+  }
+
+  .v2-roadmap-page .v2-stage-tab {
+    flex: 0 0 204px;
+  }
+
+  .v2-path-canvas {
+    padding: 16px 14px 20px;
+  }
+
+  .v2-path-canvas__head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .v2-lesson-search-wrap,
+  .v2-lp-search {
+    width: 100%;
+  }
+
+  /* Left-aligned spine + single-column cards */
+  .v2-path-step {
+    grid-template-columns: 42px minmax(0, 1fr);
+    column-gap: 10px;
+  }
+
+  .v2-path-node-col {
+    grid-column: 1;
+  }
+
+  .v2-path-node {
+    width: 40px;
+    height: 40px;
+    font-size: 0.8125rem;
+  }
+
+  .v2-path-node--current {
+    box-shadow: 0 0 0 4px var(--primary-soft, #eef1f8);
+  }
+
+  .v2-path-step.is-left .v2-path-slot,
+  .v2-path-step.is-right .v2-path-slot {
+    grid-column: 2;
+    flex-direction: row;
+    padding: 8px 0;
+  }
+
+  .v2-path-connector {
+    display: none;
+  }
+
+  .v2-lesson-card,
+  .v2-milestone-card {
+    padding: 14px;
+  }
+
+  .v2-next-stage-bar {
+    flex-wrap: wrap;
+    padding: 12px 14px;
+  }
+
+  .v2-next-stage-bar__cta {
     width: 100%;
     justify-content: space-between;
+    padding: 8px 10px;
+    background: var(--bg-surface, #ffffff);
+    border: 1px solid var(--border-default, #e4dfd3);
   }
 
-  .v2-s9-banner {
-    flex-direction: column;
-    align-items: flex-start;
+  .v2-lp-rail {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 380px) {
+  .v2-path-step {
+    grid-template-columns: 36px minmax(0, 1fr);
+    column-gap: 8px;
   }
 
-  .v2-lp-search {
-    min-width: 0;
-    width: 100%;
+  .v2-path-node {
+    width: 34px;
+    height: 34px;
+    font-size: 0.75rem;
   }
 
-  .v2-lesson-search-wrap {
-    width: 100%;
+  .v2-rail-card {
+    padding: 14px 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2-roadmap-page .v2-lang-switch .v2-lang-btn,
+  .v2-roadmap-page .v2-stage-tab,
+  .v2-lesson-card,
+  .v2-progress-card__fill {
+    transition: none !important;
   }
 }

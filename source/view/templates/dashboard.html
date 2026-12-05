@@ -20,8 +20,23 @@
 {% for d in hm.days %}
   {% if d.is_today %}{% set ns.today_day = d %}{% endif %}
 {% endfor %}
+{% macro render_session_title(item) -%}
+  {%- set raw_title = item.title -%}
+  {%- if active_lang == 'en' and ('#' in raw_title) -%}
+    {%- set ordinal_part = raw_title.split('#', 1)[1] -%}
+    {%- set ordinal_num = ordinal_part.split(' ', 1)[0] -%}
+    {%- set kind_en = t('dash.kind_practice') if item.kind_label == 'Lượt luyện bổ trợ' else t('dash.kind_interview') -%}
+    {%- if item.created_label -%}
+      {{ kind_en ~ ' #' ~ ordinal_num ~ ' · ' ~ item.created_label }}
+    {%- else -%}
+      {{ kind_en ~ ' #' ~ ordinal_num ~ ' (' ~ item.total_questions ~ (' question)' if item.total_questions == 1 else ' questions)') }}
+    {%- endif -%}
+  {%- else -%}
+    {{ raw_title | tr }}
+  {%- endif -%}
+{%- endmacro %}
 
-<div class="dashboard-page" data-dashboard-root>
+<div class="dashboard-page" data-dashboard-root data-locale-in-place>
   <!-- 1. Editorial Greeting Header -->
   <header class="dash-hero" aria-labelledby="dashboard-heading">
     <div class="dash-hero__copy">
@@ -29,7 +44,7 @@
       <div class="dash-hero__meta-row">
         <p class="dash-hero__subtitle" data-dash-date-line>
           {% if ns.today_day %}
-            {{ (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] if active_lang == 'en' else ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'])[ns.today_day.weekday_index] }}, {{ ns.today_day.date[8:10] }}/{{ ns.today_day.date[5:7] }}/{{ ns.today_day.date[0:4] }} ·
+            <span data-dash-date-prefix>{{ (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] if active_lang == 'en' else ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'])[ns.today_day.weekday_index] }}, {{ ns.today_day.date[8:10] }}/{{ ns.today_day.date[5:7] }}/{{ ns.today_day.date[0:4] }} · </span>
           {% endif %}
           <span data-dash-target-role data-i18n-phrase="Mục tiêu: Backend Intern / Fresher">{{ 'Mục tiêu: Backend Intern / Fresher' | tr }}</span>
         </p>
@@ -65,7 +80,7 @@
 
       <h2 id="dash-next-heading" class="dash-next-card__title" data-dash-next-title>
         {% if ns.resume_item %}
-          {{ ('Continue ' ~ ns.resume_item.title ~ ' · ') if active_lang == 'en' else ('Tiếp tục ' ~ ns.resume_item.title ~ ' · ') }}<span style="white-space: nowrap;">{{ ('Question ' ~ (ns.resume_item.current_index + 1) ~ ' / ' ~ ns.resume_item.total_questions) if active_lang == 'en' else ('Câu ' ~ (ns.resume_item.current_index + 1) ~ ' / ' ~ ns.resume_item.total_questions) }}</span>
+          {{ ('Continue ' ~ render_session_title(ns.resume_item) ~ ' · ') if active_lang == 'en' else ('Tiếp tục ' ~ render_session_title(ns.resume_item) ~ ' · ') }}<span style="white-space: nowrap;">{{ ('Question ' ~ (ns.resume_item.current_index + 1) ~ ' / ' ~ ns.resume_item.total_questions) if active_lang == 'en' else ('Câu ' ~ (ns.resume_item.current_index + 1) ~ ' / ' ~ ns.resume_item.total_questions) }}</span>
         {% elif dashboard.resume_session_id %}
           <span data-i18n-phrase="Tiếp tục phiên phỏng vấn đang dở">{{ 'Tiếp tục phiên phỏng vấn đang dở' | tr }}</span>
         {% else %}
@@ -105,15 +120,30 @@
   <div class="dash-mid-grid">
     <!-- Left: Interactive 4-Level Question Progress & Rubric Gauge Card -->
     <section class="card dash-stats-card" aria-labelledby="dash-stats-heading" data-dash-stats-card>
-      <h2 id="dash-stats-heading" class="sr-only" data-i18n="dash.stats_heading">{{ t('dash.stats_heading') }}</h2>
+      <div class="dash-card-head">
+        <h2 id="dash-stats-heading" data-i18n="dash.stats_heading">{{ t('dash.stats_heading') }}</h2>
+        <a class="v2-inline-link" href="/question-bank">
+          <span data-i18n="nav.question_bank">{{ t('nav.question_bank') }}</span>
+          {{ icon('arrow-right', 14) }}
+        </a>
+      </div>
+
+      {% if k.rubric_average_percent is not none %}
+        {% set rubric_aria_text = ("%.1f"|format(k.rubric_average_percent)) ~ '%' %}
+      {% elif k.pending_evaluations_count > 0 %}
+        {% set rubric_aria_text = t('dash.pending_count', n=k.pending_evaluations_count) %}
+      {% elif k.unresolved_evaluations_count > 0 %}
+        {% set rubric_aria_text = t('dash.stats_insufficient') %}
+      {% else %}
+        {% set rubric_aria_text = t('dash.stats_not_scored') %}
+      {% endif %}
 
       <div class="dash-stats-layout">
         <button type="button"
                 class="dash-ring-trigger"
                 data-dash-ring-trigger
                 aria-pressed="false"
-                aria-label="{{ t('dash.stats_toggle_hint') }}"
-                data-i18n-aria-label="dash.stats_toggle_hint"
+                aria-label="{{ t('dash.ring_aria_summary', solved=k.unique_questions_solved, total=k.question_bank_total, attempting=k.attempting_questions_count, rubric=rubric_aria_text) }}"
                 title="{{ t('dash.stats_toggle_hint') }}"
                 data-i18n-title="dash.stats_toggle_hint">
           <svg class="dash-ring-svg" viewBox="0 0 200 200" width="188" height="188" aria-hidden="true" data-dash-ring-svg></svg>
@@ -141,12 +171,20 @@
             <span class="dash-ring-sub" data-dash-rubric-sub>
               {% if k.rubric_average_percent is not none %}
                 <span data-i18n="dash.stats_rubric">{{ t('dash.stats_rubric') }}</span>
+              {% elif k.pending_evaluations_count > 0 %}
+                <span>{{ t('dash.pending_count', n=k.pending_evaluations_count) }}</span>
+              {% elif k.unresolved_evaluations_count > 0 %}
+                <span data-i18n="dash.stats_insufficient">{{ t('dash.stats_insufficient') }}</span>
               {% else %}
                 <span data-i18n="dash.stats_not_scored">{{ t('dash.stats_not_scored') }}</span>
               {% endif %}
             </span>
             <span class="dash-ring-bottom" data-dash-submissions-label>
-              {% if k.answered_questions_total == 1 %}
+              {% if k.rubric_average_percent is not none %}
+                {{ t('dash.scored_count', n=k.decidable_evaluations_count) }}
+              {% elif k.unresolved_evaluations_count > 0 and k.pending_evaluations_count == 0 %}
+                {{ t('dash.unresolved_count', n=k.unresolved_evaluations_count) }}
+              {% elif k.answered_questions_total == 1 %}
                 {{ t('dash.stats_submissions_one') }}
               {% else %}
                 {{ t('dash.stats_submissions_many', n=k.answered_questions_total) }}
@@ -163,9 +201,8 @@
             {'difficulty': 'advanced', 'solved': 0, 'total': 0}
           ] %}
           {% for tier in diff_items %}
-            <div class="dash-diff-tile dash-diff-tile--{{ tier.difficulty }}"
+            <div class="dash-diff-tile dash-diff-tile--{{ tier.difficulty }}{% if tier.total == 0 %} is-empty{% endif %}"
                  role="listitem"
-                 tabindex="0"
                  data-diff-tier="{{ tier.difficulty }}">
               <span class="dash-diff-tile__label" data-i18n="dash.diff.{{ tier.difficulty }}">{{ t('dash.diff.' ~ tier.difficulty) }}</span>
               <span class="dash-diff-tile__count">
@@ -174,6 +211,32 @@
             </div>
           {% endfor %}
         </div>
+      </div>
+
+      <div class="dash-stats-footer">
+        <div class="dash-rubric-inline" data-dash-rubric-inline>
+          <span class="dash-rubric-inline__label" data-i18n="dash.rubric_avg_label">{{ t('dash.rubric_avg_label') }}</span>
+          <div class="dash-rubric-inline__right" data-dash-rubric-inline-right>
+            {% if k.rubric_average_percent is not none %}
+              <strong class="dash-rubric-inline__value" data-dash-rubric-inline-value>{{ "%.1f"|format(k.rubric_average_percent) }}%</strong>
+              <span class="dash-rubric-inline__meta" data-dash-rubric-inline-meta>{{ t('dash.scored_count', n=k.decidable_evaluations_count) }}{% if k.unresolved_evaluations_count > 0 %} · {{ t('dash.unresolved_count', n=k.unresolved_evaluations_count) }}{% endif %}</span>
+            {% elif k.pending_evaluations_count > 0 %}
+              <strong class="dash-rubric-inline__value" data-dash-rubric-inline-value>{{ t('dash.pending_count', n=k.pending_evaluations_count) }}</strong>
+              {% if k.unresolved_evaluations_count > 0 %}
+                <span class="dash-rubric-inline__meta" data-dash-rubric-inline-meta>{{ t('dash.unresolved_count', n=k.unresolved_evaluations_count) }}</span>
+              {% endif %}
+            {% elif k.unresolved_evaluations_count > 0 %}
+              <span class="v2-badge v2-badge--unresolved dash-rubric-inline__badge" data-dash-rubric-inline-value data-i18n="dash.stats_insufficient">{{ t('dash.stats_insufficient') }}</span>
+              <span class="dash-rubric-inline__meta" data-dash-rubric-inline-meta>{{ t('dash.unresolved_count', n=k.unresolved_evaluations_count) }} ({{ t('dash.unresolved_not_zero') }})</span>
+            {% else %}
+              <span class="dash-rubric-inline__value dash-rubric-inline__value--empty" data-dash-rubric-inline-value data-i18n="dash.stats_not_scored">{{ t('dash.stats_not_scored') }}</span>
+              {% if k.answered_questions_total > 0 %}
+                <span class="dash-rubric-inline__meta" data-dash-rubric-inline-meta>{{ t('dash.stats_submissions_one') if k.answered_questions_total == 1 else t('dash.stats_submissions_many', n=k.answered_questions_total) }}</span>
+              {% endif %}
+            {% endif %}
+          </div>
+        </div>
+        <p class="dash-stats-scope-note" data-dash-scope-note>{{ t('dash.stats_scope_note', total=k.question_bank_total) }}</p>
       </div>
     </section>
 
@@ -215,15 +278,25 @@
           <strong data-dash-hm-count>{{ hm.total_activities_52w }}</strong>
           <span data-dash-hm-phrase>{{ t('dash.heatmap_past_year_one' if hm.total_activities_52w == 1 else 'dash.heatmap_past_year') }}</span>
         </h2>
-        <span class="dash-hm-info-wrap">
+        <span class="dash-hm-info-wrap" data-dash-hm-info-wrap>
           <button type="button"
                   class="dash-hm-info-btn"
+                  data-dash-hm-info-btn
+                  aria-expanded="false"
+                  aria-controls="dash-hm-info-panel"
                   aria-label="{{ t('dash.heatmap_info_aria') }}"
-                  data-i18n-aria-label="dash.heatmap_info_aria"
-                  title="{{ 'Ghi nhận khi bạn mở phiên hoặc nộp bài luyện tập.' | tr }}"
-                  data-i18n-title-phrase="Ghi nhận khi bạn mở phiên hoặc nộp bài luyện tập.">
-            {{ icon('info', 14) }}
+                  data-i18n-aria-label="dash.heatmap_info_aria">
+            {{ icon('info', 15) }}
           </button>
+          <div id="dash-hm-info-panel"
+               class="dash-hm-info-popover"
+               role="region"
+               aria-label="{{ t('dash.heatmap_info_aria') }}"
+               data-i18n-aria-label="dash.heatmap_info_aria"
+               data-dash-hm-info-panel
+               hidden>
+            <p data-i18n="dash.heatmap_info_body">{{ t('dash.heatmap_info_body') }}</p>
+          </div>
         </span>
       </div>
 
@@ -254,12 +327,23 @@
     </div>
 
     <div class="dash-hm-stage">
-      <div class="dash-heatmap-scroll" data-dash-heatmap-scroll>
-        <div class="dash-hm-months"
-             role="grid"
-             aria-label="{{ 'Lịch sử hoạt động theo ngày' | tr }}"
-             data-i18n-aria-label-phrase="Lịch sử hoạt động theo ngày"
-             data-dash-heatmap-grid></div>
+      <div class="dash-heatmap-scroll" data-dash-heatmap-scroll data-range="52w">
+        <div class="dash-heatmap-track">
+          <div class="dash-hm-weekdays" aria-hidden="true" data-dash-hm-weekdays>
+            <span data-i18n="dash.weekday_mon">{{ t('dash.weekday_mon') }}</span>
+            <span></span>
+            <span data-i18n="dash.weekday_wed">{{ t('dash.weekday_wed') }}</span>
+            <span></span>
+            <span data-i18n="dash.weekday_fri">{{ t('dash.weekday_fri') }}</span>
+            <span></span>
+            <span data-i18n="dash.weekday_sun">{{ t('dash.weekday_sun') }}</span>
+          </div>
+          <div class="dash-hm-months"
+               role="group"
+               aria-label="{{ 'Lịch sử hoạt động theo ngày' | tr }}"
+               data-i18n-aria-label-phrase="Lịch sử hoạt động theo ngày"
+               data-dash-heatmap-grid></div>
+        </div>
       </div>
       <div class="dash-hm-tooltip" data-dash-hm-tooltip role="tooltip" hidden></div>
     </div>
@@ -295,7 +379,8 @@
           {% for item in dashboard.recent_sessions %}
             <li class="dash-session-row" data-session-id="{{ item.session_id }}">
               <div class="dash-session-row__main">
-                <span class="dash-session-row__title">{{ item.title }}</span>
+                <span class="dash-session-row__title">{{ render_session_title(item) }}</span>
+                <span class="dash-session-row__progress" data-dash-session-progress>{{ t('dash.session_answered_ratio', answered=item.answered_count, total=item.total_questions) }}</span>
               </div>
 
               <div class="dash-session-row__right">

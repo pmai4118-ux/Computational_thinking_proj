@@ -4,7 +4,7 @@
 
 .v2-history-page {
   width: 100%;
-  max-width: 1120px;
+  max-width: var(--layout-max-width, 1520px);
   margin-inline: auto;
   display: flex;
   flex-direction: column;
@@ -154,7 +154,7 @@
 .v2-history-table-head {
   display: grid;
   grid-template-columns: minmax(170px, 2.1fr) minmax(130px, 1.3fr) minmax(108px, 0.95fr) minmax(105px, 0.9fr) auto;
-  gap: 14px;
+  gap: clamp(14px, 1.5vw, 24px);
   align-items: center;
   padding: 6px 6px 10px;
   border-bottom: 1px solid var(--border-default, #E4DFD3);
@@ -210,14 +210,14 @@
 .v2-history-card--full .v2-history-row {
   display: grid;
   grid-template-columns: minmax(170px, 2.1fr) minmax(130px, 1.3fr) minmax(108px, 0.95fr) minmax(105px, 0.9fr) auto;
-  gap: 14px;
+  gap: clamp(14px, 1.5vw, 24px);
   align-items: center;
 }
 
 .v2-history-card:not(.v2-history-card--full) .v2-history-row {
   display: grid;
   grid-template-columns: minmax(200px, 2.2fr) minmax(150px, 1.3fr) auto auto;
-  gap: 14px;
+  gap: clamp(14px, 1.5vw, 24px);
   align-items: center;
 }
 

@@ -129,7 +129,15 @@ class FixtureProvider:
     ) -> InterpretationBatch:
         lowered = answer_text.lower()
         first_non_ws = len(answer_text) - len(answer_text.lstrip())
-        snippet_end = min(len(answer_text), first_non_ws + 80)
+        raw_end = min(len(answer_text), first_non_ws + 80)
+        snippet_end = raw_end
+        if raw_end < len(answer_text) and not answer_text[raw_end].isspace():
+            window = answer_text[first_non_ws:raw_end]
+            ws_positions = [idx for idx, ch in enumerate(window) if ch.isspace()]
+            if ws_positions and ws_positions[-1] >= 16:
+                trimmed = window[: ws_positions[-1]].rstrip()
+                if trimmed:
+                    snippet_end = first_non_ws + len(trimmed)
         quote = answer_text[first_non_ws:snippet_end]
 
         is_missing_attachment = any(marker in lowered for marker in _MISSING_ATTACHMENT_MARKERS)

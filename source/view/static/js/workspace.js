@@ -59,6 +59,7 @@
 
   const key = `submission:${sessionId}:${questionId}`;
   const draftKey = `draft:${sessionId}:${questionId}`;
+  const authRecoveryKey = `draft:auth_recovery:${sessionId}:${questionId}`;
   const structuredDraftKey = `draft:v2:${sessionId}:${questionId}:v${questionVersion}`;
   const codingLang = (codingPanel && codingPanel.dataset && codingPanel.dataset.codingLang) || "python";
   const starterCode = (codingPanel && codingPanel.dataset && codingPanel.dataset.starterCode) || "";
@@ -120,6 +121,28 @@
   let busy = false;
   let readingSource = false;
   let leaving = false;
+  let codeTabReleased = false;
+
+  function preserveDraftBeforeAuthRedirect() {
+    if (!page.dataset.answerId) {
+      const latest = composeAnswerText();
+      if (latest || hadServerDraft || draftDirty) {
+        storage.set(draftKey, latest);
+        storage.set(authRecoveryKey, "1");
+      }
+    }
+    leaving = true;
+    if (typeof window.clearTimeout === "function") window.clearTimeout(timer);
+    if (label) {
+      label.textContent = localeText("Đã giữ bản nháp trên trình duyệt · Đang chuyển tới trang đăng nhập…");
+    }
+  }
+
+  if (api && typeof api.onAuthRequired === "function") {
+    api.onAuthRequired(() => {
+      preserveDraftBeforeAuthRedirect();
+    });
+  }
 
   window.__I18N__?.registerGuard(async () => {
     if (busy || submissionUncertain || leaving) return false;
@@ -254,13 +277,23 @@
     return id;
   }
 
+  const hasAuthRecovery = !page.dataset.answerId && storage.get(authRecoveryKey) === "1";
   const hadServerDraft = Boolean((field && field.value) || (hasCodeEditor() && codeField.value));
+  let restoredAuthDraft = false;
   restoreSplitDraft();
-  if (!page.dataset.answerId && !hadServerDraft) {
+  if (!page.dataset.answerId && (hasAuthRecovery || !hadServerDraft)) {
     const restoredPlain = storage.get(draftKey);
     if (restoredPlain !== null && field) {
+      if (hasAuthRecovery && hasCodeEditor()) {
+        codeField.value = "";
+        setCodingPanelOpen(codingPanel?.dataset?.codingMode === "required");
+      }
       field.value = restoredPlain;
       restoreSplitDraft();
+      restoredAuthDraft = hasAuthRecovery;
+    }
+    if (hasAuthRecovery) {
+      storage.remove(authRecoveryKey);
     }
   }
   let savedText = composeAnswerText();
@@ -274,7 +307,12 @@
         throw new Error(localeText("Phiên bản script trình duyệt đã cũ; hãy nhấn Ctrl+F5 để tải lại trang."));
       }
       if (label) label.textContent = localeText("Đang lưu bản nháp…");
-      await api.saveDraft(sessionId, { question_id: questionId, question_version: questionVersion, text });
+      try {
+        await api.saveDraft(sessionId, { question_id: questionId, question_version: questionVersion, text });
+      } catch (err) {
+        if (err && err.status === 401) preserveDraftBeforeAuthRedirect();
+        throw err;
+      }
       savedText = text;
       if (composeAnswerText() === text) {
         draftDirty = false;
@@ -311,7 +349,8 @@
       storage.set(draftKey, text);
     }
     if (typeof window.setTimeout === "function") {
-      timer = window.setTimeout(() => saveDraft(text).catch(() => {
+      timer = window.setTimeout(() => saveDraft(text).catch((err) => {
+        if (err && err.status === 401) return;
         if (label) label.textContent = ui("phrase.97498ac061c1", "Chưa lưu được trên máy chủ · Đã giữ tạm trên trình duyệt");
       }), 600);
     }
@@ -321,8 +360,17 @@
     if (!hasCodeEditor() || codeField.readOnly) return;
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
       if (event.isComposing || event.keyCode === 229) return;
+      codeTabReleased = false;
       event.preventDefault();
       triggerCtrlEnterConfirm();
+      return;
+    }
+    if (event.key === "Escape") {
+      if (ctrlConfirmBox && !ctrlConfirmBox.hidden) {
+        hideCtrlEnterConfirm();
+      }
+      codeTabReleased = true;
+      if (typeof event.preventDefault === "function") event.preventDefault();
       return;
     }
     const start = typeof codeField.selectionStart === "number" ? codeField.selectionStart : codeField.value.length;
@@ -330,6 +378,14 @@
     const value = codeField.value;
 
     if (event.key === "Tab") {
+      if (codeTabReleased) {
+        codeTabReleased = false;
+        if (event.shiftKey && field && typeof field.focus === "function") {
+          if (typeof event.preventDefault === "function") event.preventDefault();
+          field.focus();
+        }
+        return;
+      }
       event.preventDefault();
       const lineStart = value.lastIndexOf("\n", start - 1) + 1;
       if (event.shiftKey) {
@@ -377,6 +433,11 @@
       codeField.selectionStart = caret;
       codeField.selectionEnd = caret;
       scheduleDraftSave();
+      return;
+    }
+
+    if (!["Shift", "Control", "Alt", "Meta", "CapsLock"].includes(event.key)) {
+      codeTabReleased = false;
     }
   }
 
@@ -480,6 +541,8 @@
   if (hasCodeEditor()) {
     codeField.addEventListener("input", scheduleDraftSave);
     codeField.addEventListener("keydown", handleCodeKeydown);
+    codeField.addEventListener("focus", () => { codeTabReleased = false; });
+    codeField.addEventListener("blur", () => { codeTabReleased = false; });
   }
   if (fileInput && fileStatus && hasCodeEditor()) {
     const sourceImportWrap = document.querySelector("#source-import");
@@ -633,7 +696,13 @@
       window.InterviewActivity?.buttonBusy(exit, true);
       activity?.start({ kind: "saving", title: localeText("Đang lưu bản nháp"), description: localeText("Lưu nội dung hiện tại lên máy chủ để bạn có thể tiếp tục sau.") });
       try { await flushDraft(); leaving = true; window.location.assign("/"); }
-      catch (err) { showError(`${err.message || ui("phrase.35cb9048f41f", "Chưa lưu được bản nháp.")} ${localeText("Nội dung vẫn ở ô trả lời; hãy thử lại.")}`, { allowCopy: true }); }
+      catch (err) {
+        if (err && err.status === 401) {
+          preserveDraftBeforeAuthRedirect();
+          return;
+        }
+        showError(`${err.message || ui("phrase.35cb9048f41f", "Chưa lưu được bản nháp.")} ${localeText("Nội dung vẫn ở ô trả lời; hãy thử lại.")}`, { allowCopy: true });
+      }
       finally { setBusy(false); }
     });
   }
@@ -693,6 +762,10 @@
       submit.hidden = true;
       await advance();
     } catch (err) {
+      if (err && err.status === 401) {
+        preserveDraftBeforeAuthRedirect();
+        return;
+      }
       showError(`${err.message || ui("phrase.6e7de9e0b2bc", "Chưa thể lưu hoặc chuyển câu.")} ${localeText("Nội dung vẫn được giữ; hãy thử lại hoặc sao chép bản nháp.")}`, { allowCopy: true });
       if (submissionSent) {
         submissionUncertain = true;
@@ -718,4 +791,7 @@
   });
 
   updateCounter();
+  if (restoredAuthDraft) {
+    scheduleDraftSave();
+  }
 })();

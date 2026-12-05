@@ -215,8 +215,18 @@ def _format_session_title(
         created_label = _to_vn_datetime(session.created_at).strftime("%d/%m/%Y %H:%M")
         title = f"{kind_label} #{ordinal} · {created_label}"
     else:
-        title = f"{kind_label} #{ordinal} ({len(session.question_refs)} câu)"
+        title = f"{kind_label} #{ordinal} ({len(session.question_refs)} câu hỏi)"
     return title, kind_label, created_label
+
+
+def _session_results_unlocked(session: Session, *, answered_count: int) -> bool:
+    if session.state in (SessionState.COMPLETED, SessionState.ENDED_EARLY):
+        return True
+    return (
+        answered_count >= len(session.question_refs)
+        and len(session.question_refs) > 0
+        and session.state is not SessionState.IN_PROGRESS
+    )
 
 
 def _is_code_answer(answer: Answer, question: Question | None) -> bool:
@@ -350,10 +360,9 @@ class DashboardService:
 
             session_evaluated_count = 0
             session_has_pending = False
-            results_unlocked = (
-                len(latest_answers) >= len(session.question_refs)
-                and len(session.question_refs) > 0
-                and session.state is not SessionState.IN_PROGRESS
+            results_unlocked = _session_results_unlocked(
+                session,
+                answered_count=len(latest_answers),
             )
 
             for q_ref, ans in latest_answers.items():
@@ -417,7 +426,7 @@ class DashboardService:
                     ordinal=ordinal,
                 )
                 is_active = session.state is SessionState.IN_PROGRESS
-                has_summary = len(latest_answers) >= len(session.question_refs) and not is_active
+                has_summary = results_unlocked
                 recent_items.append(
                     DashboardSessionItem(
                         session_id=session.id,

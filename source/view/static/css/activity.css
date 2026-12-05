@@ -34,8 +34,12 @@
   box-shadow: none;
 }
 
-.activity-core .material-symbols-outlined {
-  font-size: 24px;
+.activity-core__pulse {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2.5px solid currentColor;
+  opacity: 0.92;
 }
 
 .activity-orbit {

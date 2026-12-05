@@ -8,7 +8,10 @@
     if (!input) return;
     const showing = input.type === 'text';
     const key = showing ? 'auth.hide_password' : 'auth.show_password';
-    const field = button.dataset.passwordLabel || '';
+    const rawField = (button.dataset.passwordLabel || '').trim();
+    const field = /^[\p{Lu}]/u.test(rawField)
+      ? `${rawField.charAt(0).toLowerCase()}${rawField.slice(1)}`
+      : (rawField || (document.documentElement?.lang === 'en' ? 'password' : 'mật khẩu'));
     button.setAttribute(
       'aria-label',
       window.__I18N__?.t(key, { field }) || (showing ? `Ẩn ${field}` : `Hiện ${field}`).trim()

@@ -71,7 +71,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 30px !important;
+  min-height: 30px;
   padding: 2px 0;
   color: var(--primary-default);
   font-family: var(--font-sans);
@@ -143,12 +143,17 @@
   gap: 20px;
 }
 
-/* Figma D05 / D05b 2-Column Split: minmax(0, 1.15fr) minmax(360px, 0.85fr) */
+/* Figma D05 / D05b 2-Column Split: balanced wide proportions up to 1520px */
 .v2-lens-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(360px, 0.85fr);
-  gap: 24px;
+  grid-template-columns: minmax(0, 1.12fr) minmax(360px, 0.88fr);
+  gap: clamp(24px, 2vw, 32px);
   align-items: start;
+}
+
+.v2-lens-answer-col {
+  min-width: 0;
+  align-self: stretch;
 }
 
 /* Left Column: Read-Only Saved Answer Sheet */
@@ -216,7 +221,7 @@
 
 .v2-lens-guide {
   margin: 0;
-  max-width: 680px;
+  max-width: 72ch;
   font-family: var(--font-sans);
   font-size: 0.875rem; /* 14px */
   line-height: 1.57;
@@ -230,7 +235,7 @@
 }
 
 .v2-lens-answer-body {
-  max-width: 680px;
+  max-width: 72ch;
   font-family: var(--font-sans);
   font-size: 1rem; /* 16px */
   line-height: 1.6875; /* 27px */
@@ -253,6 +258,8 @@
   border-bottom: 1.5px solid var(--marker-underline);
   border-radius: 3px;
   padding: 1px 3px;
+  scroll-margin-top: 84px;
+  scroll-margin-bottom: 156px;
   cursor: pointer;
   transition: background-color var(--dur-ui) var(--ease-out);
 }
@@ -630,15 +637,24 @@
 }
 
 @media (max-width: 899px) {
+  .v2-evidence-page {
+    padding-bottom: 24px;
+  }
+
   .v2-evidence-score-box {
     align-items: flex-start;
     width: 100%;
   }
 
+  .v2-lens-answer-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
   .v2-mobile-criterion-peek {
-    position: sticky;
-    bottom: calc(var(--mobile-tabbar-height) + 8px);
-    z-index: 35;
+    position: static;
+    margin: 0;
     display: grid;
     grid-template-columns: 44px minmax(0, 1fr) 44px;
     align-items: center;
@@ -647,7 +663,16 @@
     border-radius: var(--radius-lg);
     border: 1px solid var(--border-strong);
     background: var(--bg-surface);
-    box-shadow: var(--shadow-dialog);
+    box-shadow: var(--shadow-card);
+  }
+
+  #peek-prev-criterion,
+  #peek-next-criterion {
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
   }
 
   .v2-mobile-criterion-peek__info {

@@ -631,7 +631,22 @@
       "Packaging, Security, and Operations": "Đóng gói, Bảo mật và Vận hành",
       "Đóng gói, Bảo mật và Vận hành": "Đóng gói, Bảo mật và Vận hành",
       "Strengthen time and memory complexity analysis, GIL mechanics, and optimal data structures.": "Nâng cao năng lực phân tích độ phức tạp thời gian và bộ nhớ, cơ chế GIL và cấu trúc dữ liệu tối ưu.",
-      "Nâng cao năng lực phân tích độ phức tạp thời gian và bộ nhớ, cơ chế GIL và cấu trúc dữ liệu tối ưu.": "Nâng cao năng lực phân tích độ phức tạp thời gian và bộ nhớ, cơ chế GIL và cấu trúc dữ liệu tối ưu."
+      "Nâng cao năng lực phân tích độ phức tạp thời gian và bộ nhớ, cơ chế GIL và cấu trúc dữ liệu tối ưu.": "Nâng cao năng lực phân tích độ phức tạp thời gian và bộ nhớ, cơ chế GIL và cấu trúc dữ liệu tối ưu.",
+      "View status": "Xem trạng thái",
+      "View summary": "Xem tổng kết",
+      "Continue session": "Tiếp tục phiên",
+      "Mock interview session": "Phiên luyện phỏng vấn",
+      "Targeted practice": "Lượt luyện bổ trợ",
+      "Evaluating answers": "Đang chấm bài",
+      "Insufficient evidence": "Chưa đủ căn cứ",
+      "No data yet": "Chưa có dữ liệu",
+      "Strong fresher foundation": "Fresher Khá Giỏi",
+      "Solid foundation": "Vững nền tảng",
+      "Making progress": "Đang tiến bộ",
+      "Needs reinforcement": "Cần củng cố",
+      "Demonstration data": "Dữ liệu minh họa",
+      "(1 question)": "(1 câu hỏi)",
+      " questions)": " câu hỏi)"
     },
     "en": {
       "Lộ trình Java Backend dựa trên nguồn mở và bài đọc chính thức": "Java Backend roadmap based on open-source and official readings",
@@ -1259,7 +1274,22 @@
       "Đóng gói, Bảo mật và Vận hành": "Packaging, Security, and Operations",
       "Packaging, Security, and Operations": "Packaging, Security, and Operations",
       "Nâng cao năng lực phân tích độ phức tạp thời gian và bộ nhớ, cơ chế GIL và cấu trúc dữ liệu tối ưu.": "Strengthen time and memory complexity analysis, GIL mechanics, and optimal data structures.",
-      "Strengthen time and memory complexity analysis, GIL mechanics, and optimal data structures.": "Strengthen time and memory complexity analysis, GIL mechanics, and optimal data structures."
+      "Strengthen time and memory complexity analysis, GIL mechanics, and optimal data structures.": "Strengthen time and memory complexity analysis, GIL mechanics, and optimal data structures.",
+      "Xem trạng thái": "View status",
+      "Xem tổng kết": "View summary",
+      "Tiếp tục phiên": "Continue session",
+      "Phiên luyện phỏng vấn": "Mock interview session",
+      "Lượt luyện bổ trợ": "Targeted practice",
+      "Đang chấm bài": "Evaluating answers",
+      "Chưa đủ căn cứ": "Insufficient evidence",
+      "Chưa có dữ liệu": "No data yet",
+      "Fresher Khá Giỏi": "Strong fresher foundation",
+      "Vững nền tảng": "Solid foundation",
+      "Đang tiến bộ": "Making progress",
+      "Cần củng cố": "Needs reinforcement",
+      "Dữ liệu minh họa": "Demonstration data",
+      "(1 câu hỏi)": "(1 question)",
+      " câu hỏi)": " questions)"
     }
   }
 }

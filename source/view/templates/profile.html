@@ -80,7 +80,7 @@
                         {% else %}
                           <span class="v2-skill-cell__state v2-skill-cell__state--unresolved" data-i18n-phrase="{{ 'Chưa đủ căn cứ' }}">{{ 'Chưa đủ căn cứ' | tr }}</span>
                         {% endif %}
-                        {% if conf_val in ["repeated", "consistent"] %}<span class="sr-only">verified_user</span>{% endif %}
+                        {% if conf_val in ["repeated", "consistent"] %}<span class="v2-skill-cell__verified" data-confidence-badge="verified_user" aria-hidden="true">{{ icon('shield', 14) }}</span>{% endif %}
                       </div>
                     </div>
                   </td>

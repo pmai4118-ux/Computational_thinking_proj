@@ -380,14 +380,14 @@
     </nav>
 
     <form class="v2-notif-search-form" method="get" action="/notifications">
-      <label class="v2-notif-search-box" for="notification-search">
-        <span class="sr-only" data-i18n="notif.search_label">{{ t('notif.search_label') }}</span>
+      <div class="v2-notif-search-box">
+        <label class="sr-only" for="notification-search" data-i18n="notif.search_label">{{ t('notif.search_label') }}</label>
         {{ icon('search', 15) }}
         <input id="notification-search" name="q" type="search" value="{{ query }}" maxlength="100" placeholder="{{ t('notif.search_placeholder') }}" data-i18n-placeholder="notif.search_placeholder">
         {% if query %}
           <a class="notifications-search__clear" href="/notifications{% if selected_category %}?category={{ selected_category }}{% if selected_state == 'unread' %}&amp;state=unread{% endif %}{% elif selected_state == 'unread' %}?state=unread{% endif %}" aria-label="{{ t('notif.search_clear') }}" data-i18n-aria-label="notif.search_clear" title="{{ t('notif.search_clear') }}" data-i18n-title="notif.search_clear">×</a>
         {% endif %}
-      </label>
+      </div>
       <input type="hidden" name="category" value="{{ selected_category }}">
       <input type="hidden" name="state" value="{{ selected_state }}">
       <button class="btn btn--secondary btn--sm" type="submit" data-i18n="notif.search_submit">{{ t('notif.search_submit') }}</button>

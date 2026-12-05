@@ -37,6 +37,12 @@ def _safe_next(value: str | None) -> str:
     parsed = urlsplit(value)
     if parsed.scheme or parsed.netloc:
         return "/auth/account"
+    if (
+        parsed.path == "/api"
+        or parsed.path.startswith("/api/")
+        or parsed.path == "/notifications/unread-count"
+    ):
+        return "/dashboard"
     return value
 
 

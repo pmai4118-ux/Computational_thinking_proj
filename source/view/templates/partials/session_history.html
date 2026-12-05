@@ -1,7 +1,4 @@
 {% set history_is_full = history_is_full | default(false) %}
-{% if not history_is_full %}
-  <link rel="stylesheet" href="/static/css/session_history.css?v={{ asset_v | default('20261204-v3') }}">
-{% endif %}
 <section class="card session-history v2-history-card{% if history_is_full %} v2-history-card--full{% endif %}" aria-labelledby="history-heading" data-session-history data-history-scope="{{ 'all' if history_is_full else 'recent' }}">
   <div class="v2-history-card__inner">
     {% if not history_is_full %}
@@ -86,6 +83,7 @@
               {% if display and display.subtitle %}
                 <span class="session-item__meta">{{ display.subtitle }}</span>
               {% endif %}
+              <span hidden aria-hidden="true"><code>{{ item.session_id }}</code></span>
             </div>
 
             <div class="v2-history-col v2-history-col--mode">

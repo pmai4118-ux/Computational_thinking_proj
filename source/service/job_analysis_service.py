@@ -42,7 +42,7 @@ from source.service.providers.interfaces import ProviderErrorKind, ProviderFailu
 from source.service.providers.jd_provider import JDPrepAdvisor
 
 NORMALIZATION_VERSION = "jd_hybrid/v2"
-MAX_JD_TEXT_LENGTH = 8_000
+MAX_JD_TEXT_LENGTH = 30_000
 _MAX_IN_PROCESS_RECORD_CACHE = 128
 
 _CRITERION_TYPE_LABELS: dict[str, str] = {
@@ -341,7 +341,13 @@ def _prompt_excerpt(prompt: str, max_chars: int = 160) -> str:
     single_line = " ".join(prompt.split())
     if len(single_line) <= max_chars:
         return single_line
-    return single_line[: max_chars - 1].rstrip() + "…"
+    limit = max(1, max_chars - 1)
+    cut = single_line[:limit]
+    if not single_line[limit].isspace():
+        ws = cut.rfind(" ")
+        if ws >= max(16, limit // 2):
+            cut = cut[:ws]
+    return cut.rstrip(" ,;:-") + "…"
 
 
 class JobAnalysisService:

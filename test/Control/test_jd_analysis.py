@@ -164,7 +164,7 @@ def test_jd_analysis_extracts_verbatim_evidence_d11_groups_and_outside_catalog_t
         assert other.get("/api/jd-analyses").json()["analyses"] == []
 
 
-def test_jd_analysis_rejects_invalid_url_enforces_8000_char_limit_and_keeps_null_metadata(
+def test_jd_analysis_rejects_invalid_url_enforces_30000_char_limit_and_keeps_null_metadata(
     tmp_path: Path,
 ) -> None:
     app = _app(tmp_path, "jd-validate.sqlite3")
@@ -176,11 +176,39 @@ def test_jd_analysis_rejects_invalid_url_enforces_8000_char_limit_and_keeps_null
         )
         assert bad_url.status_code == 422
 
+        # Accepts long Vietnamese JD up to 30,000 characters via both API and HTML POST form.
+        vi_chunk = "Kỹ sư Backend Python & PostgreSQL xử lý giao dịch ACID, kiểm thử pytest. "
+        exact_30k = (vi_chunk * ((30_000 // len(vi_chunk)) + 1))[:30_000]
+        assert len(exact_30k) == 30_000
+        long_api_ok = client.post(
+            "/api/jd-analyses",
+            json={"raw_text": exact_30k, "ai_mode": "deterministic_only"},
+        )
+        assert long_api_ok.status_code == 201, long_api_ok.text
+        assert len(long_api_ok.json()["raw_text"]) == 30_000
+
+        long_form_ok = client.post(
+            "/jd",
+            data={"raw_text": exact_30k[:28_500]},
+            follow_redirects=False,
+        )
+        assert long_form_ok.status_code == 303, long_form_ok.text
+        assert long_form_ok.headers["location"].startswith("/jd/jd.")
+
+        # Rejects 30,001 characters cleanly with 422 (never 500 or silent truncation).
         too_long = client.post(
             "/api/jd-analyses",
-            json={"raw_text": "P" * 8001},
+            json={"raw_text": "P" * 30_001},
         )
         assert too_long.status_code == 422
+
+        too_long_form = client.post(
+            "/jd",
+            data={"raw_text": "P" * 30_001},
+            follow_redirects=False,
+        )
+        assert too_long_form.status_code == 422
+        assert "30.000" in too_long_form.text
 
         minimal = client.post(
             "/api/jd-analyses",

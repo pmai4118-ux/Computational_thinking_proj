@@ -50,6 +50,7 @@ TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 MAX_SETUP_FORM_BODY_BYTES = 8 * 1024
 MAX_SETUP_FORM_FIELDS = 8
 MAX_ANSWER_FORM_BODY_BYTES = 256 * 1024
+MAX_JD_FORM_BODY_BYTES = 512 * 1024
 MAX_ANSWER_FORM_FIELDS = 8
 VIETNAM_TZ = timezone(timedelta(hours=7))
 
@@ -967,7 +968,7 @@ def build_pages_router(
     async def submit_jd_page(request: Request) -> Response:
         if job_analysis_controller is None:
             return HTMLResponse("Tính năng phân tích JD chưa được cấu hình.", status_code=503)
-        body = await _read_body_with_limit(request, max_bytes=MAX_ANSWER_FORM_BODY_BYTES)
+        body = await _read_body_with_limit(request, max_bytes=MAX_JD_FORM_BODY_BYTES)
         if body is None:
             html = jd_template.render(
                 demo_mode_label=controller.demo_mode_label,
@@ -978,7 +979,7 @@ def build_pages_router(
                 highlighted_segments=(),
                 form_values={},
                 error_message="Nội dung JD gửi lên vượt quá giới hạn dung lượng.",
-                recovery_action="Hãy rút gọn văn bản JD xuống dưới 8.000 ký tự và thử lại.",
+                recovery_action="Hãy rút gọn văn bản JD xuống dưới 30.000 ký tự và thử lại.",
             )
             return HTMLResponse(content=html, status_code=status.HTTP_413_CONTENT_TOO_LARGE)
         parsed = parse_qs(

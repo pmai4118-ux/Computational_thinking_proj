@@ -51,11 +51,11 @@
   color: var(--text-secondary);
 }
 
-/* Figma D03 2-column grid: 1fr 340px, gap 28px */
+/* Figma D03 2-column grid: balanced wide proportions up to 1520px container */
 .v2-setup-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 28px;
+  grid-template-columns: minmax(0, 1fr) clamp(340px, 25vw, 400px);
+  gap: clamp(24px, 2.2vw, 36px);
   align-items: start;
   width: 100%;
 }
@@ -394,7 +394,7 @@
 .v2-intro-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-  gap: 28px;
+  gap: clamp(24px, 2.2vw, 36px);
   align-items: start;
 }
 
@@ -415,7 +415,7 @@
 }
 
 .v2-intro-specs {
-  padding-left: 24px;
+  padding-left: clamp(20px, 2vw, 32px);
   border-left: 1px solid var(--border-hairline);
   display: flex;
   flex-direction: column;

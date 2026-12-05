@@ -910,3 +910,132 @@ def test_bilingual_english_end_to_end_expired_links_and_repeated_profile_icon(
         assert fb_hint.source == "fallback"
         assert "Hint Level 1" in fb_hint.title
         del owner_token
+
+
+def test_api_401_login_url_uses_ui_page_instead_of_api_endpoint_and_safe_next_blocks_api(
+    tmp_path: Path,
+) -> None:
+    """Prevent 401 -> /auth/login?next=/api/.../draft -> 405 Method Not Allowed after sign-in."""
+    from source.view.auth_pages import _safe_next
+
+    assert _safe_next("/api/sessions/session.123/draft") == "/dashboard"
+    assert _safe_next("/api") == "/dashboard"
+    assert _safe_next("/notifications/unread-count") == "/dashboard"
+    assert _safe_next("/sessions/session.123") == "/sessions/session.123"
+
+    app = _make_sqlite_app(tmp_path, "auth-401-next.sqlite3")
+    with TestClient(app) as guest:
+        # 1. With same-origin Referer on PUT /api/sessions/{id}/draft -> next points to Referer UI path + query
+        with_referer = guest.put(
+            "/api/sessions/session.demo123/draft",
+            headers={"Referer": "http://testserver/sessions/session.demo123?lang=vi"},
+            json={"question_id": "q1", "question_version": 1, "text": "wallet_id"},
+        )
+        assert with_referer.status_code == 401
+        assert (
+            with_referer.json()["login_url"]
+            == "/auth/login?next=%2Fsessions%2Fsession.demo123%3Flang%3Dvi"
+        )
+
+        # 2. Without Referer -> intelligent route mapping still maps to /sessions/{id}, never /api/...
+        without_referer = guest.put(
+            "/api/sessions/session.demo123/draft",
+            json={"question_id": "q1", "question_version": 1, "text": "wallet_id"},
+        )
+        assert without_referer.status_code == 401
+        assert without_referer.json()["login_url"] == "/auth/login?next=%2Fsessions%2Fsession.demo123"
+
+        # 3. Other background JSON endpoints map cleanly to their UI counterparts
+        notif_unauth = guest.get(
+            "/notifications/unread-count",
+            headers={
+                "Accept": "application/json",
+                "Referer": "http://testserver/question-bank",
+            },
+        )
+        assert notif_unauth.status_code == 401
+        assert notif_unauth.json()["login_url"] == "/auth/login?next=%2Fquestion-bank"
+
+        jd_unauth = guest.post("/api/jd-analyses", json={"raw_text": "Python SQL"})
+        assert jd_unauth.status_code == 401
+        assert jd_unauth.json()["login_url"] == "/auth/login?next=%2Fjd"
+
+
+def test_public_guest_flow_dark_mode_no_purple_and_word_boundary_fixture_quotes(
+    tmp_path: Path,
+) -> None:
+    """Verify guest discovery on / and /question-bank, 0% purple tokens, HTML hygiene, and word-safe quotes."""
+    app = _make_sqlite_app(tmp_path, "guest-flow-v2.sqlite3")
+    with TestClient(app) as client:
+        # 1. Unauthenticated home Hero secondary CTA opens /question-bank directly without login wall
+        home_guest = client.get("/")
+        assert home_guest.status_code == 200
+        assert 'class="btn btn--secondary v2-home-cta-secondary" href="/question-bank"' in home_guest.text
+        assert "Xem kho câu hỏi" in home_guest.text
+
+        # 2. Unauthenticated /question-bank hides auth-gated Sidebar & Mobile Tabbar items
+        qb_guest = client.get("/question-bank")
+        assert qb_guest.status_code == 200
+        sidebar_nav = qb_guest.text.split('id="app-navigation"', 1)[1].split("</nav>", 1)[0]
+        assert 'href="/"' in sidebar_nav
+        assert 'href="/question-bank"' in sidebar_nav
+        for auth_only_href in ('href="/dashboard"', 'href="/setup"', 'href="/replays"', 'href="/jd"', 'href="/profile"'):
+            assert auth_only_href not in sidebar_nav
+        assert 'class="v2-mobile-tabbar"' not in qb_guest.text
+        assert 'class="v2-mobile-subnav"' not in qb_guest.text
+
+        # 3. Register page copy accurately describes the 4 registration fields
+        reg_page = client.get("/auth/register")
+        assert reg_page.status_code == 200
+        assert "tên hiển thị, email, mật khẩu và xác nhận mật khẩu" in reg_page.text
+        assert "chỉ hỏi email và mật khẩu" not in reg_page.text
+
+        # 4. Authenticated /question-bank restores all 8 Sidebar navigation items
+        ensure_authenticated_client(client)
+        qb_auth = client.get("/question-bank")
+        auth_sidebar_nav = qb_auth.text.split('id="app-navigation"', 1)[1].split("</nav>", 1)[0]
+        assert auth_sidebar_nav.count("<a ") == 8
+        assert 'class="v2-mobile-tabbar"' in qb_auth.text
+
+        # 5. Profile page does not expose raw English "verified_user" to screen readers
+        profile_resp = client.get("/profile")
+        assert profile_resp.status_code == 200
+        assert '<span class="sr-only">verified_user</span>' not in profile_resp.text
+
+    # 6. FixtureProvider cuts synthesized quotes at word boundaries while preserving offset invariant
+    repo_root = Path(__file__).resolve().parents[1]
+    catalog_rubric = next(iter(app.state.container.content_repo.list_approved_questions(role="backend_developer", level="intern_fresher", language="vi")))
+    rubric = app.state.container.content_repo.get_rubric(catalog_rubric.rubric_ref)
+    assert rubric is not None
+    # Construct answer where character index 80 lands right inside "Request" ("... và Requ")
+    prefix_76 = "Em dùng khóa giao dịch bi quan SELECT FOR UPDATE trên dòng wallet_id và "
+    answer_mid_word = prefix_76 + "Request đồng thời thứ hai phải chờ commit xong mới đọc số dư."
+    assert not answer_mid_word[80].isspace()
+    batch = FixtureProvider().interpret(
+        question=catalog_rubric,
+        rubric=rubric,
+        answer_text=answer_mid_word,
+    )
+    for obs in batch.observations:
+        assert obs.quote is not None and obs.start_offset is not None and obs.end_offset is not None
+        assert len(obs.quote) == obs.end_offset - obs.start_offset
+        assert answer_mid_word[obs.start_offset : obs.end_offset] == obs.quote
+        assert not obs.quote.endswith("Requ")
+        assert obs.end_offset == len(answer_mid_word) or answer_mid_word[obs.end_offset].isspace()
+
+    # 7. Zero purple/periwinkle hex values in CSS/SVG and no body <link> in session_history partial
+    forbidden_purple = ("#7c93ff", "#98aaff", "#a6b6ff", "#9baeff", "#506fd0", "#333f78", "#1e2547")
+    for rel_file in (
+        "source/view/static/css/theme.css",
+        "source/view/static/css/tokens.css",
+        "source/view/static/css/dashboard.css",
+        "source/view/static/css/features.css",
+        "source/view/static/img/interviewus-symbol-inverse.svg",
+        "source/view/static/img/favicon.svg",
+    ):
+        raw = (repo_root / rel_file).read_text(encoding="utf-8").lower()
+        for hex_code in forbidden_purple:
+            assert hex_code not in raw, f"Forbidden purple hex {hex_code} found in {rel_file}"
+
+    history_partial = (repo_root / "source/view/templates/partials/session_history.html").read_text(encoding="utf-8")
+    assert '<link rel="stylesheet"' not in history_partial

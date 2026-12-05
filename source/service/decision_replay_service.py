@@ -172,8 +172,15 @@ def _short_question_title(question: Question) -> str:
     for prefix, label in title_map.items():
         if qid.startswith(prefix):
             return label
-    prompt = question.prompt.strip().replace("\u2192", " to " if is_en else " sang ")
-    return prompt if len(prompt) <= 84 else f"{prompt[:81]}..."
+    prompt = " ".join(question.prompt.strip().replace("\u2192", " to " if is_en else " sang ").split())
+    if len(prompt) <= 84:
+        return prompt
+    cut = prompt[:81]
+    if not prompt[81].isspace():
+        ws = cut.rfind(" ")
+        if ws >= 30:
+            cut = cut[:ws]
+    return f"{cut.rstrip(' ,;:-')}..."
 
 
 def _topics_for_case_question(question_id: str) -> tuple[str, ...]:

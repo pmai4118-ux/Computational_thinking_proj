@@ -121,6 +121,11 @@
         <button type="button" class="v2-lang-btn{% if active_lang == 'en' %} is-active{% endif %}" data-lang-mode="en" aria-pressed="{{ 'true' if active_lang == 'en' else 'false' }}" title="{{ t('header.lang_switch_to_en') }}" data-i18n-title="header.lang_switch_to_en">EN</button>
       </div>
 
+      <button type="button" class="v2-theme-cycle-btn" data-theme-toggle aria-label="{{ t('settings.theme_toggle_aria') }}" data-i18n-aria-label="settings.theme_toggle_aria" title="{{ t('settings.theme_toggle_aria') }}" data-i18n-title="settings.theme_toggle_aria">
+        <span class="v2-theme-cycle-icon v2-theme-cycle-icon--sun" aria-hidden="true">{{ icon('sun', 17) }}</span>
+        <span class="v2-theme-cycle-icon v2-theme-cycle-icon--moon" aria-hidden="true">{{ icon('moon', 17) }}</span>
+      </button>
+
       {% if session.current_question %}
         <button class="btn btn--ghost btn--sm v2-save-exit-btn" id="save-exit" type="submit" form="answer-form" name="action" value="save_exit" data-i18n-phrase="{{ 'Lưu và thoát' }}">
           {{ 'Lưu và thoát' | tr }}
@@ -306,6 +311,9 @@
                 {% endif %}
               </div>
               <div class="coding-box__actions">
+                {% if not session.current_answer %}
+                  <span class="coding-box__esc-hint" id="coding-esc-hint" data-i18n-phrase="{{ 'Nhấn Esc rồi Tab để rời ô mã' }}">{{ 'Nhấn Esc rồi Tab để rời ô mã' | tr }}</span>
+                {% endif %}
                 {% if coding_mode == "optional" %}
                   <button class="btn btn--ghost btn--sm coding-box__toggle" id="toggle-coding-box" type="button" aria-expanded="false" data-i18n-phrase="{{ 'Mở khung viết mã' }}">
                     {{ 'Mở khung viết mã' | tr }}
@@ -316,7 +324,7 @@
 
             <div class="coding-box__body" id="coding-box-body" {% if coding_mode == "optional" %}hidden{% endif %}>
               <div class="coding-box__toolbar">
-                <span class="coding-box__hint" data-i18n-phrase="{{ 'Tab: thụt 4 dấu cách · Shift+Tab: bỏ thụt · Enter: giữ lề' }}">{{ 'Tab: thụt 4 dấu cách · Shift+Tab: bỏ thụt · Enter: giữ lề' | tr }}</span>
+                <span class="coding-box__hint" data-i18n-phrase="{{ 'Tab: thụt 4 dấu cách · Shift+Tab: bỏ thụt · Esc + Tab: rời ô mã' }}">{{ 'Tab: thụt 4 dấu cách · Shift+Tab: bỏ thụt · Esc + Tab: rời ô mã' | tr }}</span>
                 <div class="coding-box__toolbar-buttons">
                   {% if coding_cfg and coding_cfg.starter_code and not session.current_answer %}
                     <button class="btn btn--secondary btn--sm coding-box__tool-btn" id="insert-starter-code" type="button" data-i18n-phrase="{{ 'Chèn khung mẫu' }}">{{ 'Chèn khung mẫu' | tr }}</button>
@@ -343,6 +351,7 @@
                         spellcheck="false"
                         autocomplete="off"
                         autocapitalize="off"
+                        aria-describedby="{% if not session.current_answer %}coding-esc-hint {% endif %}code-line-count"
                         placeholder="{{ (coding_cfg.placeholder if coding_cfg and coding_cfg.placeholder else 'Viết đoạn mã, câu lệnh SQL hoặc ca kiểm thử assert tại đây...') | tr }}"
                         data-i18n-placeholder-phrase="{{ (coding_cfg.placeholder if coding_cfg and coding_cfg.placeholder else 'Viết đoạn mã, câu lệnh SQL hoặc ca kiểm thử assert tại đây...') }}"
                         {% if session.current_answer %}readonly{% endif %}></textarea>

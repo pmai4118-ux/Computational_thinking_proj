@@ -4,6 +4,54 @@
 
   const API_PREFIX = "/api";
   const encode = (value) => encodeURIComponent(String(value));
+  const authHooks = new Set();
+
+  function sanitizeNextPath(candidate) {
+    if (typeof candidate !== "string" || !candidate.startsWith("/") || candidate.startsWith("//") || candidate.includes("\\")) {
+      return null;
+    }
+    if (
+      candidate === "/api"
+      || candidate.startsWith("/api/")
+      || candidate.startsWith("/auth/")
+      || candidate === "/notifications/unread-count"
+      || candidate.startsWith("/notifications/unread-count?")
+    ) {
+      return null;
+    }
+    return candidate;
+  }
+
+  function resolveClientLoginUrl(serverLoginUrl) {
+    if (typeof window !== "undefined" && window && window.location && typeof window.location.pathname === "string") {
+      const search = typeof window.location.search === "string" ? window.location.search : "";
+      const uiNext = sanitizeNextPath(`${window.location.pathname}${search}`);
+      if (uiNext) {
+        return `/auth/login?next=${encodeURIComponent(uiNext)}`;
+      }
+    }
+    if (typeof serverLoginUrl === "string" && serverLoginUrl) {
+      const qIndex = serverLoginUrl.indexOf("?");
+      if (qIndex !== -1) {
+        const prefix = serverLoginUrl.slice(0, qIndex);
+        const rawQuery = serverLoginUrl.slice(qIndex + 1);
+        const match = /(?:^|&)next=([^&]*)/.exec(rawQuery);
+        if (match) {
+          let decoded = "";
+          try {
+            decoded = decodeURIComponent(match[1].replace(/\+/g, " "));
+          } catch (_err) {
+            decoded = "";
+          }
+          if (!sanitizeNextPath(decoded)) {
+            return `${prefix}?next=%2Fdashboard`;
+          }
+        }
+      }
+      return serverLoginUrl;
+    }
+    return "/auth/login";
+  }
 
   function createApiError(response, payload) {
     let message = payload && typeof payload.message === "string" ? payload.message : null;
@@ -130,8 +178,22 @@
     if (method === 'GET' && displayLocale && displayLocale !== window.__I18N__?.getLocale?.() && localeRetries < 3) {
       return request(path, { method, body, signal, localeRetries: localeRetries + 1 });
     }
-    if (response.status === 401 && payload && typeof payload.login_url === "string") {
-      window.location.assign(payload.login_url);
+    if (response.status === 401) {
+      const loginUrl = resolveClientLoginUrl(payload && typeof payload.login_url === "string" ? payload.login_url : null);
+      for (const hook of authHooks) {
+        try {
+          hook({ path, method, loginUrl, payload });
+        } catch (_err) {
+          /* Auth recovery hooks must not block navigation or error handling. */
+        }
+      }
+      if (
+        ((payload && typeof payload.login_url === "string") || authHooks.size > 0)
+        && window.location
+        && typeof window.location.assign === "function"
+      ) {
+        window.location.assign(loginUrl);
+      }
     }
     if (!response.ok) throw createApiError(response, payload);
     if (payload === null) {
@@ -146,6 +208,11 @@
   }
 
   const api = {
+    onAuthRequired(callback) {
+      if (typeof callback !== "function") return () => {};
+      authHooks.add(callback);
+      return () => { authHooks.delete(callback); };
+    },
     getLearningCatalog(track) {
       const query = track ? `?track=${encodeURIComponent(track)}` : "";
       return request(`/learning-paths/catalog${query}`);

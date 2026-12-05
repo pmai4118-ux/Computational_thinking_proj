@@ -8,6 +8,7 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from source.Control.interview_controller import OWNER_COOKIE_NAME, hash_owner_token
+from source.Control.localization_controller import present, translate
 from source.Control.schemas import SessionState as SchemaSessionState
 from source.service.dashboard_service import DashboardService, DashboardSummary
 
@@ -183,14 +184,30 @@ class DashboardController:
     def __init__(self, service: DashboardService) -> None:
         self._service = service
 
-    def read(self, owner_token: str | None) -> DashboardResponseDTO:
+    def read(
+        self,
+        owner_token: str | None,
+        *,
+        locale: str | None = None,
+    ) -> DashboardResponseDTO:
         owner_hash = (
             hash_owner_token(owner_token.strip())
             if owner_token and owner_token.strip()
             else None
         )
         summary = self._service.build(owner_token_hash=owner_hash)
-        return _to_dto(summary)
+        dto = _to_dto(summary)
+        normalized_locale = (locale or "").strip().casefold()
+        if normalized_locale in ("vi", "en"):
+            localized = present(dto.model_dump(mode="python"), normalized_locale)
+            if isinstance(localized, dict) and localized.get("demo_mode_label"):
+                localized["demo_mode_label"] = translate(
+                    str(localized["demo_mode_label"]),
+                    normalized_locale,
+                    assessment=True,
+                )
+            return DashboardResponseDTO.model_validate(localized)
+        return dto
 
 
 def build_dashboard_router(controller: DashboardController) -> APIRouter:
@@ -199,7 +216,8 @@ def build_dashboard_router(controller: DashboardController) -> APIRouter:
     @router.get("/dashboard", response_model=DashboardResponseDTO)
     def read_dashboard(request: Request, response: Response) -> DashboardResponseDTO:
         response.headers["Cache-Control"] = "no-store"
-        return controller.read(request.cookies.get(OWNER_COOKIE_NAME))
+        locale = (request.headers.get("x-display-locale") or "").strip().casefold() or None
+        return controller.read(request.cookies.get(OWNER_COOKIE_NAME), locale=locale)
 
     return router
 

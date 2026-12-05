@@ -698,8 +698,16 @@ class FixtureReplaySimulator:
             )
             comparison = "Bạn có thể quay về điểm rẽ trước và bổ sung rõ cơ chế khóa tại DB hoặc ranh giới transaction để so sánh kết cục cụ thể hơn."
 
-        clean_proposal = _strip_arrows(proposal)
-        short_label = clean_proposal if len(clean_proposal) <= 64 else f"{clean_proposal[:61]}..."
+        clean_proposal = " ".join(_strip_arrows(proposal).split())
+        if len(clean_proposal) <= 64:
+            short_label = clean_proposal
+        else:
+            cut_prop = clean_proposal[:61]
+            if not clean_proposal[61].isspace():
+                ws_prop = cut_prop.rfind(" ")
+                if ws_prop >= 24:
+                    cut_prop = cut_prop[:ws_prop]
+            short_label = f"{cut_prop.rstrip(' ,;:-')}..."
         node = ReplayTreeNode(
             id=new_node_id,
             parent_id=parent_node.id,

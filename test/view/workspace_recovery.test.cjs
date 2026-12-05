@@ -446,3 +446,224 @@ test("api_client.generateHint caps current_answer at 20,000 characters", async (
   assert.ok(postedBody);
   assert.equal(postedBody.current_answer.length, 20000);
 });
+
+test("coding box Escape releases Tab/Shift+Tab keyboard trap and re-engages on typing", () => {
+  const page = browser({ api: { saveDraft: async () => {} } });
+  const codeField = page.element("#answer-code");
+  const answerField = page.element("#answer-text");
+  codeField.value = "return wallet_id";
+  codeField.selectionStart = 0;
+  codeField.selectionEnd = 0;
+
+  // Normal Tab indents by 4 spaces and prevents default focus move.
+  let tabPrevented = false;
+  page.handlers.get("#answer-code:keydown")({
+    key: "Tab",
+    shiftKey: false,
+    preventDefault() { tabPrevented = true; },
+  });
+  assert.equal(tabPrevented, true);
+  assert.equal(codeField.value, "    return wallet_id");
+
+  // Escape releases Tab indentation so next Tab leaves #answer-code without preventDefault.
+  let escPrevented = false;
+  page.handlers.get("#answer-code:keydown")({
+    key: "Escape",
+    preventDefault() { escPrevented = true; },
+  });
+  assert.equal(escPrevented, true);
+
+  let releasedTabPrevented = false;
+  page.handlers.get("#answer-code:keydown")({
+    key: "Tab",
+    shiftKey: false,
+    preventDefault() { releasedTabPrevented = true; },
+  });
+  assert.equal(releasedTabPrevented, false);
+  assert.equal(codeField.value, "    return wallet_id");
+
+  // Escape + Shift+Tab moves focus directly back to #answer-text.
+  answerField.focused = false;
+  page.handlers.get("#answer-code:keydown")({ key: "Escape", preventDefault() {} });
+  let shiftTabPrevented = false;
+  page.handlers.get("#answer-code:keydown")({
+    key: "Tab",
+    shiftKey: true,
+    preventDefault() { shiftTabPrevented = true; },
+  });
+  assert.equal(shiftTabPrevented, true);
+  assert.equal(answerField.focused, true);
+
+  // Typing a regular character after Escape re-engages normal Tab indentation.
+  page.handlers.get("#answer-code:keydown")({ key: "Escape", preventDefault() {} });
+  page.handlers.get("#answer-code:keydown")({ key: "a", preventDefault() {} });
+  let reengagedPrevented = false;
+  page.handlers.get("#answer-code:keydown")({
+    key: "Tab",
+    shiftKey: false,
+    preventDefault() { reengagedPrevented = true; },
+  });
+  assert.equal(reengagedPrevented, true);
+});
+
+test("401 on autosave preserves newer local prose+code draft across login redirect and overrides stale server draft", async () => {
+  let authHook = null;
+  const page1 = browser({
+    api: {
+      onAuthRequired(cb) { authHook = cb; },
+      saveDraft: async () => {
+        if (authHook) authHook({ path: "/sessions/session-1/draft", method: "PUT", loginUrl: "/auth/login?next=%2Fsessions%2Fsession-1" });
+        const err = new Error("Đăng nhập để tiếp tục.");
+        err.status = 401;
+        throw err;
+      },
+    },
+  });
+
+  page1.element("#answer-code").value = "def lock_wallet(wallet_id):\n    return wallet_id";
+  input(page1, "Bản nháp mới hơn khi hết hạn cookie");
+  await page1.fireTimer(600);
+
+  // Local draft + auth recovery marker saved, and beforeunload does not block login redirect.
+  const savedLocal = page1.sessionStorage.getItem("draft:session-1:question-1");
+  assert.match(savedLocal, /Bản nháp mới hơn khi hết hạn cookie/);
+  assert.match(savedLocal, /def lock_wallet\(wallet_id\):/);
+  assert.equal(page1.sessionStorage.getItem("draft:auth_recovery:session-1:question-1"), "1");
+  let unloadBlocked = false;
+  page1.handlers.get("window:beforeunload")({ preventDefault() { unloadBlocked = true; } });
+  assert.equal(unloadBlocked, false);
+
+  // Simulate returning to /sessions/session-1 after re-login when server still had an older draft.
+  const syncedAfterLogin = [];
+  const handlers2 = new Map();
+  const timers2 = new Map();
+  const elements2 = new Map();
+  let nextTimer2 = 1;
+  const el2 = (selector) => {
+    if (!elements2.has(selector)) {
+      elements2.set(selector, {
+        value: "",
+        textContent: "",
+        hidden: false,
+        disabled: false,
+        dataset: {},
+        readOnly: false,
+        addEventListener(name, cb) { handlers2.set(`${selector}:${name}`, cb); },
+        focus() { this.focused = true; },
+      });
+    }
+    return elements2.get(selector);
+  };
+  el2("[data-workspace]").dataset = {
+    sessionId: "session-1",
+    questionId: "question-1",
+    questionVersion: "1",
+    currentIndex: "0",
+    answerId: "",
+  };
+  el2("#answer-text").value = "Bản nháp cũ trên máy chủ";
+  el2("#answer-code").value = "pass";
+
+  const win2 = {
+    InterviewApi: { saveDraft: async (_sid, body) => syncedAfterLogin.push(body.text) },
+    sessionStorage: page1.sessionStorage,
+    addEventListener() {},
+    setTimeout(cb, delay) {
+      const id = nextTimer2++;
+      timers2.set(id, { cb, delay });
+      return id;
+    },
+    clearTimeout: (id) => timers2.delete(id),
+    location: { origin: "http://localhost", assign() {} },
+  };
+  vm.runInNewContext(script, {
+    window: win2,
+    document: { querySelector: el2, createElement: () => ({ addEventListener() {} }) },
+    sessionStorage: page1.sessionStorage,
+    URL,
+    TextDecoder,
+    Date,
+    Math,
+    JSON,
+    Number,
+    String,
+    Boolean,
+    Error,
+    encodeURIComponent,
+  });
+
+  assert.equal(el2("#answer-text").value, "Bản nháp mới hơn khi hết hạn cookie");
+  assert.equal(el2("#answer-code").value, "def lock_wallet(wallet_id):\n    return wallet_id");
+  assert.equal(page1.sessionStorage.getItem("draft:auth_recovery:session-1:question-1"), null);
+
+  const syncTimer = [...timers2.values()].find((t) => t.delay === 600);
+  assert.ok(syncTimer, "expected sync save timer after auth recovery");
+  await syncTimer.cb();
+  assert.equal(syncedAfterLogin.length, 1);
+  assert.match(syncedAfterLogin[0], /Bản nháp mới hơn khi hết hạn cookie/);
+  assert.match(syncedAfterLogin[0], /wallet_id/);
+});
+
+test("401 on autosave keeps auth redirect status label, preserves cleared draft over stale server draft, and suppresses save-exit error flash", async () => {
+  let authHook = null;
+  const page1 = browser({
+    initialText: "Bản nháp cũ trên máy chủ",
+    api: {
+      onAuthRequired(cb) { authHook = cb; },
+      saveDraft: async () => {
+        if (authHook) authHook({ path: "/sessions/session-1/draft", method: "PUT", loginUrl: "/auth/login?next=%2Fsessions%2Fsession-1" });
+        const err = new Error("Vui lòng đăng nhập để tiếp tục.");
+        err.status = 401;
+        throw err;
+      },
+    },
+  });
+
+  // User clears the stale server draft to empty when cookie has expired.
+  input(page1, "");
+  await page1.fireTimer(600);
+  // Status label must keep the auth-redirect message instead of being overwritten by generic offline catch.
+  assert.match(page1.element("#draft-label").textContent, /Đang chuyển tới trang đăng nhập/);
+  assert.equal(page1.sessionStorage.getItem("draft:session-1:question-1"), "");
+  assert.equal(page1.sessionStorage.getItem("draft:auth_recovery:session-1:question-1"), "1");
+
+  // Clicking #save-exit on 401 must not flash #workspace-error during redirect.
+  page1.element("#workspace-error").hidden = true;
+  await page1.handlers.get("#save-exit:click")({ preventDefault() {} });
+  assert.equal(page1.element("#workspace-error").hidden, true);
+
+  // Returning after re-login must keep the cleared empty draft rather than resurrecting the stale server draft.
+  const elements2 = new Map();
+  const el2 = (selector) => {
+    if (!elements2.has(selector)) {
+      elements2.set(selector, {
+        value: "", textContent: "", hidden: false, disabled: false,
+        dataset: {}, readOnly: false,
+        addEventListener() {}, focus() {},
+      });
+    }
+    return elements2.get(selector);
+  };
+  el2("[data-workspace]").dataset = {
+    sessionId: "session-1", questionId: "question-1", questionVersion: "1",
+    currentIndex: "0", answerId: "",
+  };
+  el2("#answer-text").value = "Bản nháp cũ trên máy chủ";
+  el2("#answer-code").value = "";
+
+  vm.runInNewContext(script, {
+    window: {
+      InterviewApi: { saveDraft: async () => {} },
+      sessionStorage: page1.sessionStorage,
+      addEventListener() {},
+      setTimeout: () => 1,
+      clearTimeout() {},
+      location: { origin: "http://localhost", assign() {} },
+    },
+    document: { querySelector: el2, createElement: () => ({ addEventListener() {} }) },
+    sessionStorage: page1.sessionStorage,
+    URL, TextDecoder, Date, Math, JSON, Number, String, Boolean, Error, encodeURIComponent,
+  });
+
+  assert.equal(el2("#answer-text").value, "");
+});

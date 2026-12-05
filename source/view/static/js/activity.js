@@ -21,7 +21,7 @@
     const art = element("div", "activity-art");
     art.setAttribute("aria-hidden", "true");
     const core = element("span", "activity-core");
-    core.append(element("span", "material-symbols-outlined", "hourglass_top"));
+    core.append(element("span", "activity-core__pulse"));
     art.append(
       element("span", "activity-orbit activity-orbit--outer"),
       element("span", "activity-orbit activity-orbit--inner"),
@@ -29,7 +29,7 @@
     );
     const copy = element("div", "activity-copy");
     const eyebrow = element("span", "activity-eyebrow");
-    const title = element("h2", "activity-title");
+    const title = element("h2", "activity-title", localeText("Đang tải nội dung"));
     const description = element("p", "activity-description");
     const steps = element("div", "activity-steps");
     steps.append(
