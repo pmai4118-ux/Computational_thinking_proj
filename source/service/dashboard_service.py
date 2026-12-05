@@ -18,11 +18,24 @@ from source.Model.repositories.interfaces import (
 VIETNAM_TZ = timezone(timedelta(hours=7))
 HEATMAP_WEEKS = 52
 HEATMAP_RECENT_WEEKS = 13
+DIFFICULTY_ORDER = ("foundational", "applied", "intermediate", "advanced")
+
+
+@dataclass(frozen=True, slots=True)
+class DifficultyProgress:
+    """Solved, total, attempting, and rubric metrics for one question difficulty tier."""
+
+    difficulty: str
+    solved: int
+    total: int
+    attempting: int
+    decidable_evaluations_count: int = 0
+    rubric_average_percent: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class DashboardKpis:
-    """Deterministic summary metrics for the 3-card Dashboard KPI grid."""
+    """Deterministic summary metrics for the Dashboard progress & rubric overview."""
 
     answered_questions_total: int
     unique_questions_solved: int
@@ -39,6 +52,8 @@ class DashboardKpis:
     current_streak_days: int
     longest_streak_days: int
     streak_goal_days: int
+    attempting_questions_count: int = 0
+    difficulty_breakdown: tuple[DifficultyProgress, ...] = ()
 
 
     @property
@@ -68,6 +83,8 @@ class DashboardHeatmap:
     total_activities_52w: int
     total_activities_90d: int
     days: tuple[HeatmapDay, ...]
+    total_active_days_52w: int = 0
+    total_active_days_90d: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -230,7 +247,7 @@ class DashboardService:
         *,
         owner_token_hash: str | None,
         now: datetime | None = None,
-        recent_limit: int = 4,
+        recent_limit: int = 10,
     ) -> DashboardSummary:
         now_vn = _to_vn_datetime(now or datetime.now(UTC))
         today_vn = now_vn.date()
@@ -247,9 +264,16 @@ class DashboardService:
                 language="en",
             ),
         )
-        question_bank_total = len({q.id for q in approved_questions})
+        unique_approved_by_id: dict[QuestionId, Question] = {}
+        for q in approved_questions:
+            unique_approved_by_id.setdefault(q.id, q)
+        question_bank_total = len(unique_approved_by_id)
         question_cache: dict[VersionedRef[QuestionId], Question | None] = {
             q.ref: q for q in approved_questions
+        }
+        difficulty_by_id: dict[QuestionId, str] = {
+            qid: (q.difficulty if q.difficulty in DIFFICULTY_ORDER else "applied")
+            for qid, q in unique_approved_by_id.items()
         }
 
         raw_sessions: tuple[Session, ...] = (
@@ -272,6 +296,7 @@ class DashboardService:
 
         total_answered = 0
         unique_question_ids: set[QuestionId] = set()
+        attempting_candidate_ids: set[QuestionId] = set()
         essay_count = 0
         code_count = 0
         answered_last_7_days = 0
@@ -282,6 +307,8 @@ class DashboardService:
         decidable_evaluations_count = 0
         unresolved_evaluations_count = 0
         pending_evaluations_count = 0
+        diff_score_sum: dict[str, float] = {d: 0.0 for d in DIFFICULTY_ORDER}
+        diff_decidable_count: dict[str, int] = {d: 0 for d in DIFFICULTY_ORDER}
 
         answers_by_day: dict[date, int] = {}
         sessions_by_day: dict[date, int] = {}
@@ -305,6 +332,22 @@ class DashboardService:
                 if prev is None or ans.revision > prev.revision:
                     latest_answers[ans.question_ref] = ans
 
+            if session.state is SessionState.IN_PROGRESS:
+                answered_refs = set(latest_answers.keys())
+                for q_ref in session.question_refs:
+                    if q_ref not in answered_refs:
+                        attempting_candidate_ids.add(q_ref.id)
+                        if q_ref.id not in difficulty_by_id:
+                            if q_ref not in question_cache:
+                                question_cache[q_ref] = self._content_repo.get_question(q_ref)
+                            q_obj = question_cache[q_ref]
+                            if q_obj is not None:
+                                difficulty_by_id[q_ref.id] = (
+                                    q_obj.difficulty
+                                    if q_obj.difficulty in DIFFICULTY_ORDER
+                                    else "applied"
+                                )
+
             session_evaluated_count = 0
             session_has_pending = False
             results_unlocked = (
@@ -320,6 +363,12 @@ class DashboardService:
                 if q_ref not in question_cache:
                     question_cache[q_ref] = self._content_repo.get_question(q_ref)
                 question = question_cache[q_ref]
+                if question is not None and q_ref.id not in difficulty_by_id:
+                    difficulty_by_id[q_ref.id] = (
+                        question.difficulty
+                        if question.difficulty in DIFFICULTY_ORDER
+                        else "applied"
+                    )
 
                 if _is_code_answer(ans, question):
                     code_count += 1
@@ -350,8 +399,13 @@ class DashboardService:
                     session_evaluated_count += 1
                     if latest_eval.total_score is not None and latest_eval.maximum_score:
                         # Every answer contributes equally, regardless of its rubric scale.
-                        normalized_score_sum += latest_eval.total_score / latest_eval.maximum_score
+                        ratio = latest_eval.total_score / latest_eval.maximum_score
+                        normalized_score_sum += ratio
                         decidable_evaluations_count += 1
+                        q_diff = difficulty_by_id.get(q_ref.id, "applied")
+                        if q_diff in diff_score_sum:
+                            diff_score_sum[q_diff] += ratio
+                            diff_decidable_count[q_diff] += 1
                     else:
                         # Unresolved criteria stay distinct from zero.
                         unresolved_evaluations_count += 1
@@ -406,6 +460,8 @@ class DashboardService:
         heatmap_days: list[HeatmapDay] = []
         total_52w = 0
         total_90d = 0
+        active_days_52w = 0
+        active_days_90d = 0
         recent_cutoff = today_vn - timedelta(days=HEATMAP_RECENT_WEEKS * 7 - 1)
 
         for offset in range(total_days):
@@ -416,8 +472,12 @@ class DashboardService:
             total_cnt = a_cnt + s_cnt
             if not is_future:
                 total_52w += total_cnt
+                if total_cnt > 0:
+                    active_days_52w += 1
                 if day >= recent_cutoff:
                     total_90d += total_cnt
+                    if total_cnt > 0:
+                        active_days_90d += 1
             heatmap_days.append(
                 HeatmapDay(
                     date_iso=day.isoformat(),
@@ -430,6 +490,40 @@ class DashboardService:
                     is_future=is_future,
                 )
             )
+
+        attempting_question_ids = attempting_candidate_ids - unique_question_ids
+        total_by_diff: dict[str, int] = {d: 0 for d in DIFFICULTY_ORDER}
+        for q_obj in unique_approved_by_id.values():
+            tier = q_obj.difficulty if q_obj.difficulty in total_by_diff else "applied"
+            total_by_diff[tier] += 1
+
+        solved_by_diff: dict[str, int] = {d: 0 for d in DIFFICULTY_ORDER}
+        for qid in unique_question_ids:
+            tier = difficulty_by_id.get(qid, "applied")
+            if tier in solved_by_diff:
+                solved_by_diff[tier] += 1
+
+        attempting_by_diff: dict[str, int] = {d: 0 for d in DIFFICULTY_ORDER}
+        for qid in attempting_question_ids:
+            tier = difficulty_by_id.get(qid, "applied")
+            if tier in attempting_by_diff:
+                attempting_by_diff[tier] += 1
+
+        difficulty_breakdown = tuple(
+            DifficultyProgress(
+                difficulty=tier,
+                solved=solved_by_diff[tier],
+                total=total_by_diff[tier],
+                attempting=attempting_by_diff[tier],
+                decidable_evaluations_count=diff_decidable_count[tier],
+                rubric_average_percent=(
+                    round(diff_score_sum[tier] / diff_decidable_count[tier] * 100.0, 1)
+                    if diff_decidable_count[tier] > 0
+                    else None
+                ),
+            )
+            for tier in DIFFICULTY_ORDER
+        )
 
         kpis = DashboardKpis(
             answered_questions_total=total_answered,
@@ -451,6 +545,8 @@ class DashboardService:
             current_streak_days=current_streak,
             longest_streak_days=longest_streak,
             streak_goal_days=_streak_goal(current_streak),
+            attempting_questions_count=len(attempting_question_ids),
+            difficulty_breakdown=difficulty_breakdown,
         )
 
         heatmap = DashboardHeatmap(
@@ -458,6 +554,8 @@ class DashboardService:
             total_activities_52w=total_52w,
             total_activities_90d=total_90d,
             days=tuple(heatmap_days),
+            total_active_days_52w=active_days_52w,
+            total_active_days_90d=active_days_90d,
         )
 
         return DashboardSummary(
@@ -473,10 +571,12 @@ class DashboardService:
 
 
 __all__ = [
+    "DIFFICULTY_ORDER",
     "DashboardHeatmap",
     "DashboardKpis",
     "DashboardService",
     "DashboardSessionItem",
     "DashboardSummary",
+    "DifficultyProgress",
     "HeatmapDay",
 ]

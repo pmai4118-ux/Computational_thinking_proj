@@ -34,8 +34,8 @@
   <link rel="stylesheet" href="/static/css/activity.css?v={{ asset_v }}">
   <link rel="stylesheet" href="/static/css/theme.css?v={{ asset_v }}">
   <link rel="stylesheet" href="/static/css/design_system.css?v={{ asset_v }}">
-  {% block extra_head %}{% endblock %}
   <link rel="stylesheet" href="/static/css/notebook_v2.css?v={{ asset_v }}">
+  {% block extra_head %}{% endblock %}
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" media="print" onload="this.media='all'">
 </head>
 {% set current_nav = active_nav | default(nav_active | default('')) %}
@@ -73,7 +73,8 @@
     </div>
   {% else %}
     <div class="v2-shell-grid">
-      <!-- Desktop 248px Left Sidebar (D02–D15) -->
+      <button type="button" class="v2-sidebar-backdrop" data-sidebar-backdrop aria-label="{{ t('sidebar.menu_close') }}" data-i18n-aria-label="sidebar.menu_close" hidden></button>
+      <!-- Pinned Desktop 248px Left Sidebar & Mobile Slide-Over Drawer -->
       <aside id="app-sidebar" class="v2-sidebar" aria-label="{{ 'Thanh bên ứng dụng' | tr }}" data-i18n-aria-label-phrase="{{ 'Thanh bên ứng dụng' }}">
         <div class="v2-sidebar__top">
           <div class="v2-sidebar__brand">
@@ -85,6 +86,9 @@
                 <span class="v2-brand-subtitle" data-i18n-phrase="{{ 'Sổ tay phỏng vấn' }}">{{ 'Sổ tay phỏng vấn' | tr }}</span>
               </span>
             </a>
+            <button type="button" class="v2-sidebar__close" data-sidebar-close aria-label="{{ t('sidebar.menu_close') }}" data-i18n-aria-label="sidebar.menu_close">
+              {{ icon('close', 18) }}
+            </button>
           </div>
 
           <nav id="app-navigation" class="v2-sidebar__nav" aria-label="{{ t('nav.aria') }}" data-i18n-aria-label="nav.aria">
@@ -103,7 +107,7 @@
                   <a class="v2-nav-link{% if current_nav in ('setup', 'interview') %} is-active{% endif %}"
                      href="{{ '/interview' if current_nav == 'interview' else '/setup' }}"{% if current_nav in ('setup', 'interview') %} aria-current="page"{% endif %}>
                     {{ icon('mic', 18, 'v2-nav-icon') }}
-                    <span data-i18n-phrase="{{ 'Phỏng vấn thử' }}">{{ 'Phỏng vấn thử' | tr }}</span>
+                    <span data-i18n="sidebar.nav_mock_interview">{{ t('sidebar.nav_mock_interview') }}</span>
                   </a>
                 </li>
                 <li>
@@ -117,7 +121,7 @@
                   <a class="v2-nav-link{% if current_nav == 'replays' %} is-active{% endif %}"
                      href="/replays"{% if current_nav == 'replays' %} aria-current="page"{% endif %}>
                     {{ icon('replays', 18, 'v2-nav-icon') }}
-                    <span data-i18n-phrase="{{ 'Mô phỏng tình huống' }}">{{ 'Mô phỏng tình huống' | tr }}</span>
+                    <span data-i18n="sidebar.nav_replays">{{ t('sidebar.nav_replays') }}</span>
                   </a>
                 </li>
               </ul>
@@ -157,7 +161,7 @@
                   <a class="v2-nav-link{% if current_nav == 'history' %} is-active{% endif %}"
                      href="/history"{% if current_nav == 'history' %} aria-current="page"{% endif %}>
                     {{ icon('clock', 18, 'v2-nav-icon') }}
-                    <span data-i18n="header.history">{{ t('header.history') }}</span>
+                    <span data-i18n="sidebar.nav_history">{{ t('sidebar.nav_history') }}</span>
                   </a>
                 </li>
               </ul>
@@ -221,13 +225,24 @@
       <div class="v2-main-column v2-main">
         <!-- Mobile Compact 56px Top Bar (< 900px, M01–M05) -->
         <header class="v2-mobile-topbar">
-          <a class="v2-brand-link" href="{{ '/dashboard' if show_auth_controls else '/' }}">
-            {{ brand_symbol('site-brand__mark', 28) }}
-            <span class="v2-brand-copy">
-              <span class="v2-brand-title">interviewUS</span>
-              <span class="v2-brand-subtitle" data-i18n-phrase="{{ 'Sổ tay phỏng vấn' }}">{{ 'Sổ tay phỏng vấn' | tr }}</span>
-            </span>
-          </a>
+          <div class="v2-mobile-topbar__left">
+            <button type="button"
+                    class="v2-mobile-icon-btn v2-mobile-menu-btn"
+                    data-sidebar-toggle
+                    aria-controls="app-sidebar"
+                    aria-expanded="false"
+                    aria-label="{{ t('sidebar.menu_open') }}"
+                    data-i18n-aria-label="sidebar.menu_open">
+              {{ icon('menu', 18) }}
+            </button>
+            <a class="v2-brand-link" href="{{ '/dashboard' if show_auth_controls else '/' }}">
+              {{ brand_symbol('site-brand__mark', 24) }}
+              <span class="v2-brand-copy">
+                <span class="v2-brand-title">interviewUS</span>
+                <span class="v2-brand-subtitle" data-i18n-phrase="{{ 'Sổ tay phỏng vấn' }}">{{ 'Sổ tay phỏng vấn' | tr }}</span>
+              </span>
+            </a>
+          </div>
 
           <div class="v2-mobile-topbar__actions">
             {% if demo_mode_label %}
@@ -237,6 +252,14 @@
               <button type="button" class="v2-lang-btn{% if active_lang == 'vi' %} is-active{% endif %}" data-lang-mode="vi" aria-pressed="{{ 'true' if active_lang == 'vi' else 'false' }}">VI</button>
               <button type="button" class="v2-lang-btn{% if active_lang == 'en' %} is-active{% endif %}" data-lang-mode="en" aria-pressed="{{ 'true' if active_lang == 'en' else 'false' }}">EN</button>
             </div>
+            <button type="button"
+                    class="v2-mobile-icon-btn v2-mobile-theme-btn"
+                    data-theme-toggle
+                    aria-label="{{ t('sidebar.theme_toggle_to_dark') }}"
+                    title="{{ t('sidebar.theme_toggle_to_dark') }}">
+              {{ icon('moon', 17, 'ui-icon v2-theme-icon v2-theme-icon--to-dark') }}
+              {{ icon('sun', 17, 'ui-icon v2-theme-icon v2-theme-icon--to-light') }}
+            </button>
             {% if show_auth_controls %}
               <a class="v2-mobile-icon-btn{% if current_nav == 'notifications' %} is-active{% endif %}"
                  href="/notifications"
@@ -244,10 +267,10 @@
                  aria-label="{{ t('header.notifications') }}"
                  data-i18n-aria-label="header.notifications"
                  {% if current_nav == 'notifications' %}aria-current="page"{% endif %}>
-                {{ icon('bell', 20) }}
+                {{ icon('bell', 18) }}
                 <span class="notification-count-badge" data-notification-count aria-live="polite" hidden>0</span>
               </a>
-              <a class="v2-mobile-icon-btn v2-mobile-avatar{% if current_nav == 'account' %} is-active{% endif %}"
+              <a class="v2-mobile-avatar{% if current_nav == 'account' %} is-active{% endif %}"
                  href="/auth/account"
                  data-session-owner-pill
                  aria-label="{{ t('header.account') }}"
@@ -322,25 +345,25 @@
         <a href="/dashboard"
            class="v2-tabbar-item{% if mobile_group == 'today' and current_nav == 'dashboard' %} is-active{% endif %}"
            {% if current_nav == 'dashboard' %}aria-current="page"{% endif %}>
-          {{ icon('today', 20) }}
+          {{ icon('home', 20) }}
           <span data-i18n-phrase="{{ 'Hôm nay' }}">{{ 'Hôm nay' | tr }}</span>
         </a>
         <a href="/setup"
            class="v2-tabbar-item{% if mobile_group == 'practice' %} is-active{% endif %}"
            {% if current_nav in ('setup', 'interview') %}aria-current="page"{% endif %}>
-          {{ icon('interview', 20) }}
+          {{ icon('mic', 20) }}
           <span data-i18n-phrase="{{ 'Luyện tập' }}">{{ 'Luyện tập' | tr }}</span>
         </a>
         <a href="/learning-path"
            class="v2-tabbar-item{% if mobile_group == 'study' %} is-active{% endif %}"
            {% if current_nav == 'learning_path' %}aria-current="page"{% endif %}>
-          {{ icon('route', 20) }}
+          {{ icon('map', 20) }}
           <span data-i18n-phrase="{{ 'Học tập' }}">{{ 'Học tập' | tr }}</span>
         </a>
         <a href="/profile"
            class="v2-tabbar-item{% if mobile_group == 'profile' %} is-active{% endif %}"
            {% if current_nav == 'profile' %}aria-current="page"{% endif %}>
-          {{ icon('profile', 20) }}
+          {{ icon('bar-chart', 20) }}
           <span data-i18n-phrase="{{ 'Hồ sơ' }}">{{ 'Hồ sơ' | tr }}</span>
         </a>
       </nav>

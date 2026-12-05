@@ -68,16 +68,22 @@ def test_dashboard_empty_state_top_navigation_and_three_card_layout(tmp_path: Pa
         assert page.status_code == 200
         assert "no-store" in page.headers.get("cache-control", "")
         assert 'href="/dashboard" aria-current="page"' in page.text
-        assert "Tổng câu hỏi đã giải" in page.text
-        assert "Điểm rubric trung bình" in page.text
-        assert "Chuỗi ngày liên tục" in page.text
+        assert "data-dash-stats-card" in page.text
+        assert "data-dash-ring-trigger" in page.text
+        assert "Nền tảng" in page.text
+        assert "Vận dụng" in page.text
+        assert "Trung bình" in page.text
+        assert "Nâng cao" in page.text
+        assert "dash-kpi-card" not in page.text
+        assert "Nhịp luyện tập tuần này" not in page.text
+        assert "dash-heatmap-card" in page.text
+        assert page.text.index("dash-heatmap-card") < page.text.index("dash-history-card")
         assert "Gamification" not in page.text
         # Public translation catalogs contain arbitrary key hashes; inspect the
         # visible page rather than matching digits inside its JSON bootstrap.
         import re
         visible_html = re.sub(r"<script\b[^>]*>.*?</script>", "", page.text, flags=re.S)
         assert "420" not in visible_html
-        assert page.text.count("dash-kpi-card\"") == 3
 
         # Dashboard JSON API empty state
         api_resp = client.get("/api/dashboard")
@@ -89,11 +95,17 @@ def test_dashboard_empty_state_top_navigation_and_three_card_layout(tmp_path: Pa
         assert payload["recent_sessions"] == []
         assert payload["kpis"]["unique_questions_solved"] == 0
         assert payload["kpis"]["question_bank_total"] >= 4
+        assert payload["kpis"]["attempting_questions_count"] == 0
+        breakdown = payload["kpis"]["difficulty_breakdown"]
+        assert [b["difficulty"] for b in breakdown] == ["foundational", "applied", "intermediate", "advanced"]
+        assert sum(b["total"] for b in breakdown) == payload["kpis"]["question_bank_total"]
+        assert sum(b["solved"] for b in breakdown) == 0
         assert payload["kpis"]["rubric_average_percent"] is None
         assert payload["kpis"]["current_streak_days"] == 0
         assert payload["kpis"]["longest_streak_days"] == 0
         assert len(payload["heatmap"]["days"]) == 52 * 7
         assert payload["heatmap"]["total_activities_52w"] == 0
+        assert payload["heatmap"]["total_active_days_52w"] == 0
 
 
 def test_dashboard_updates_in_real_time_across_session_lifecycle_and_isolates_owners(
@@ -138,11 +150,14 @@ def test_dashboard_updates_in_real_time_across_session_lifecycle_and_isolates_ow
         assert live["recent_sessions"][0]["state"] == "in_progress"
         assert live["kpis"]["answered_questions_total"] == 1
         assert live["kpis"]["unique_questions_solved"] == 1
+        assert live["kpis"]["attempting_questions_count"] >= 1
+        assert sum(b["solved"] for b in live["kpis"]["difficulty_breakdown"]) == 1
         assert live["kpis"]["experience_points"] == 10
         assert live["kpis"]["code_answered_count"] == 1
         assert live["kpis"]["current_streak_days"] == 1
         assert live["kpis"]["longest_streak_days"] == 1
         assert live["heatmap"]["total_activities_52w"] >= 2
+        assert live["heatmap"]["total_active_days_52w"] == 1
         today_cells = [d for d in live["heatmap"]["days"] if d["is_today"]]
         assert len(today_cells) == 1
         assert today_cells[0]["answers_count"] == 1
@@ -323,3 +338,38 @@ def test_dashboard_accuracy_normalizes_each_answer_before_averaging(
     ).build(owner_token_hash=session.owner_token_hash, now=now)
     assert summary.kpis.rubric_average_percent == expected
     assert summary.kpis.decidable_evaluations_count == 2
+
+
+def test_dashboard_recent_sessions_caps_at_ten(tmp_path: Path) -> None:
+    _, store = _make_app(tmp_path)
+    questions = store.list_approved_questions(
+        role="backend_developer", level="intern_fresher", language="vi",
+    )[:1]
+    now = datetime(2026, 12, 5, 7, 0, tzinfo=UTC)
+    owner_hash = "owner-ten-sessions"
+    for idx in range(12):
+        sess = Session(
+            id=SessionId(f"session.cap.{idx:02d}"),
+            owner_token_hash=owner_hash,
+            role="backend_developer",
+            level="intern_fresher",
+            language="vi",
+            state=SessionState.COMPLETED,
+            question_refs=(questions[0].ref,),
+            current_index=0,
+            created_at=now - timedelta(hours=12 - idx),
+            updated_at=now - timedelta(hours=12 - idx),
+            evaluation_timing=EvaluationTiming.AFTER_SESSION,
+        )
+        store.create_session(sess)
+
+    summary = DashboardService(
+        content_repo=store,
+        session_repo=store,
+        evaluation_repo=store,
+    ).build(owner_token_hash=owner_hash, now=now)
+
+    assert summary.history_total == 12
+    assert len(summary.recent_sessions) == 10
+    assert str(summary.recent_sessions[0].session_id) == "session.cap.11"
+    assert str(summary.recent_sessions[-1].session_id) == "session.cap.02"

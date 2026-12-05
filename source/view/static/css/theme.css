@@ -23,9 +23,10 @@
   --bg-sunken: #15161C;
   --bg-elevated: #22252F;
 
-  --border-default: #2B2E38;
-  --border-hairline: #232630;
+  --border-default: #242732;
+  --border-hairline: #1E212B;
   --border-strong: #3A3E4A;
+  --card-border: rgba(242, 239, 233, 0.08);
 
   --text-primary: #F2EFE9;
   --text-secondary: #B5B3AD;

@@ -1,8 +1,12 @@
-/* Real-time Dashboard synchronization, Weekly Rhythm, Recent Gaps, & Heatmap — interviewUS */
+/* Real-time Dashboard synchronization, 4-Level Progress/Rubric Gauge,
+ * Pinned Cobalt Month-Grouped Heatmap, Recent Gaps, & Top 10 Sessions — interviewUS */
 (() => {
   "use strict";
   const localeText = text => window.__I18N__?.tr?.(text) ?? text;
-  const ui = (key, fallback) => window.__I18N__?.t(key) ?? fallback;
+  const ui = (key, fallback, params = {}) => {
+    const val = window.__I18N__?.t?.(key, params);
+    return val && val !== key ? val : fallback;
+  };
 
   const root = document.querySelector("[data-dashboard-root]");
   if (!root) return;
@@ -16,8 +20,11 @@
   let accountName = "";
   let activeRange = "52w";
   let selectedDate = null;
+  let ringRubricPinned = false;
   let pollTimer = null;
   let isFetching = false;
+
+  const DIFFICULTY_ORDER = ["foundational", "applied", "intermediate", "advanced"];
 
   const CRITERION_TYPE_LABELS_VI = {
     behavior_explanation: "Giải thích hành vi mã nguồn",
@@ -45,10 +52,7 @@
 
   const getMonthsShort = () => isEn
     ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-    : [
-        localeText("Tháng 1"), localeText("Tháng 2"), localeText("Tháng 3"), localeText("Tháng 4"), localeText("Tháng 5"), localeText("Tháng 6"),
-        localeText("Tháng 7"), localeText("Tháng 8"), localeText("Tháng 9"), localeText("Tháng 10"), localeText("Tháng 11"), localeText("Tháng 12"),
-      ];
+    : ["Th1", "Th2", "Th3", "Th4", "Th5", "Th6", "Th7", "Th8", "Th9", "Th10", "Th11", "Th12"];
 
   const $ = (selector) => root.querySelector(selector);
   const $$ = (selector) => Array.from(root.querySelectorAll(selector));
@@ -64,51 +68,47 @@
     return node;
   }
 
-  function arrowSvg(size = 14) {
+  function svgEl(tag, attrs = {}) {
     const ns = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS ? document.createElementNS(ns, "svg") : null;
-    if (!svg) return el("span", "");
-    svg.setAttribute("class", "ui-icon");
-    svg.setAttribute("width", String(size));
-    svg.setAttribute("height", String(size));
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("fill", "none");
-    svg.setAttribute("stroke", "currentColor");
-    svg.setAttribute("stroke-width", "1.75");
-    svg.setAttribute("stroke-linecap", "round");
-    svg.setAttribute("stroke-linejoin", "round");
-    svg.setAttribute("aria-hidden", "true");
-    const path = document.createElementNS(ns, "path");
-    path.setAttribute("d", "M5 12h14m-6-6 6 6-6 6");
-    svg.append(path);
+    const node = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      node.setAttribute(k, String(v));
+    }
+    return node;
+  }
+
+  function arrowSvg(size = 14) {
+    if (!document.createElementNS) return el("span", "");
+    const svg = svgEl("svg", {
+      class: "ui-icon", width: size, height: size, viewBox: "0 0 24 24",
+      fill: "none", stroke: "currentColor", "stroke-width": "1.75",
+      "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true",
+    });
+    svg.append(svgEl("path", { d: "M5 12h14m-6-6 6 6-6 6" }));
     return svg;
   }
 
   function playSvg(size = 15) {
-    const ns = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS ? document.createElementNS(ns, "svg") : null;
-    if (!svg) return el("span", "");
-    svg.setAttribute("class", "ui-icon");
-    svg.setAttribute("width", String(size));
-    svg.setAttribute("height", String(size));
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("fill", "none");
-    svg.setAttribute("stroke", "currentColor");
-    svg.setAttribute("stroke-width", "1.75");
-    svg.setAttribute("stroke-linecap", "round");
-    svg.setAttribute("stroke-linejoin", "round");
-    svg.setAttribute("aria-hidden", "true");
-    const path = document.createElementNS(ns, "path");
-    path.setAttribute("d", "m7 4 12 8-12 8V4z");
-    svg.append(path);
+    if (!document.createElementNS) return el("span", "");
+    const svg = svgEl("svg", {
+      class: "ui-icon", width: size, height: size, viewBox: "0 0 24 24",
+      fill: "none", stroke: "currentColor", "stroke-width": "1.75",
+      "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true",
+    });
+    svg.append(svgEl("path", { d: "m7 4 12 8-12 8V4z" }));
     return svg;
   }
 
-  function formatDateVi(isoDate, weekdayIndex) {
+  function formatDateDmy(isoDate) {
     const parts = String(isoDate).split("-");
     if (parts.length !== 3) return isoDate;
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+
+  function formatDateFull(isoDate, weekdayIndex) {
+    const dmy = formatDateDmy(isoDate);
     const weekday = getWeekdays()[weekdayIndex] || "";
-    return `${weekday ? weekday + ", " : ""}${parts[2]}/${parts[1]}/${parts[0]}`;
+    return `${weekday ? weekday + ", " : ""}${dmy}`;
   }
 
   function formatTimeHm(isoTimestamp) {
@@ -127,8 +127,10 @@
         ? "Hover or select a day cell to inspect activity details."
         : ui("phrase.f508bd453b16", "Di chuột hoặc chọn một ô ngày để xem chi tiết hoạt động.");
     }
-    const label = formatDateVi(day.date, day.weekday_index);
-    const prefix = day.is_today ? (isEn ? `Today (${day.date})` : `Hôm nay (${label})`) : label;
+    const label = formatDateFull(day.date, day.weekday_index);
+    const prefix = day.is_today
+      ? (isEn ? `Today (${formatDateDmy(day.date)})` : `Hôm nay (${label})`)
+      : label;
     if (day.count <= 0) {
       return isEn ? `${prefix}: No practice activity.` : `${prefix}: Chưa có hoạt động luyện tập.`;
     }
@@ -140,6 +142,17 @@
       : `${prefix}: ${day.count} hoạt động (${details.join(" · ")})`;
   }
 
+  function formatDayTooltip(day) {
+    const dmy = formatDateDmy(day.date);
+    if (day.count <= 0) {
+      return isEn ? `No activities on ${dmy}` : `Chưa có hoạt động ngày ${dmy}`;
+    }
+    return isEn
+      ? `${enPlural(day.count, "activity", "activities")} on ${dmy}`
+      : `${day.count} hoạt động ngày ${dmy}`;
+  }
+
+  /* ---- 1. Greeting, Sync & Priority Card ---- */
   function renderGreeting() {
     const heading = $("[data-dash-greeting]");
     if (!heading) return;
@@ -201,7 +214,7 @@
         const priBtn = el("a", "btn btn--primary dash-next-btn-pri");
         priBtn.href = `/sessions/${encodeURIComponent(data.resume_session_id)}`;
         priBtn.setAttribute("data-dash-resume-link", "");
-        const priLabel = el("span", "", isEn ? "Continue session" : "Tiếp tục làm bài");
+        const priLabel = el("span", "", ui("dash.continue_session", isEn ? "Continue session" : "Tiếp tục làm bài"));
         priLabel.setAttribute("data-dash-resume-label", "");
         priBtn.append(playSvg(15), priLabel);
         nextActions.replaceChildren(secBtn, priBtn);
@@ -231,142 +244,191 @@
     }
   }
 
-  function renderKpis(kpis, historyTotal) {
-    const qSolved = $("[data-dash-q-solved]");
-    const qUnit = $("[data-dash-q-unit]");
-    const qMeta = $("[data-dash-q-meta]");
+  /* ---- 2. LeetCode-Style 4-Level SVG Horseshoe Gauge & Difficulty Tiles ---- */
+  function polarToCartesian(cx, cy, r, angleDeg) {
+    const rad = (angleDeg * Math.PI) / 180;
+    return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+  }
 
-    if (qSolved) qSolved.textContent = String(kpis.unique_questions_solved);
-    if (qUnit) qUnit.textContent = isEn ? enUnit(kpis.unique_questions_solved, "question") : "câu";
-    if (qMeta) {
-      qMeta.textContent = isEn
-        ? `Last 7 days: +${kpis.answered_last_7_days} · ${enPlural(historyTotal, "session")}`
-        : `7 ngày qua · ${historyTotal} phiên (+${kpis.answered_last_7_days} câu)`;
+  function describeArc(cx, cy, r, startAngle, endAngle) {
+    const start = polarToCartesian(cx, cy, r, startAngle);
+    const end = polarToCartesian(cx, cy, r, endAngle);
+    const largeArc = endAngle - startAngle > 180 ? 1 : 0;
+    return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
+  }
+
+  function normalizeBreakdown(kpis) {
+    const raw = Array.isArray(kpis.difficulty_breakdown) ? kpis.difficulty_breakdown : [];
+    const byKey = new Map(raw.map((item) => [item.difficulty, item]));
+    return DIFFICULTY_ORDER.map((diff) => {
+      const found = byKey.get(diff);
+      return found || {
+        difficulty: diff,
+        solved: 0,
+        total: 0,
+        attempting: 0,
+        decidable_evaluations_count: 0,
+        rubric_average_percent: null,
+      };
+    });
+  }
+
+  function renderStatsCard(kpis) {
+    const breakdown = normalizeBreakdown(kpis);
+    const svg = $("[data-dash-ring-svg]");
+
+    // Draw 4-segment open-bottom horseshoe arc (135deg -> 405deg = 270deg sweep)
+    if (svg && document.createElementNS) {
+      const cx = 100;
+      const cy = 100;
+      const r = 82;
+      const startDeg = 136;
+      const totalSweep = 268;
+      const gapDeg = 8;
+      const usableDeg = totalSweep - gapDeg * (breakdown.length - 1);
+      const minDeg = 32;
+
+      const sumTotals = breakdown.reduce((acc, item) => acc + Math.max(0, Number(item.total || 0)), 0);
+      const zeroCount = breakdown.filter((item) => Number(item.total || 0) <= 0).length;
+      const nonZeroBudget = Math.max(0, usableDeg - zeroCount * minDeg);
+
+      const spans = breakdown.map((item) => {
+        const total = Math.max(0, Number(item.total || 0));
+        if (sumTotals <= 0) return usableDeg / breakdown.length;
+        if (total <= 0) return minDeg;
+        return Math.max(minDeg, (total / sumTotals) * nonZeroBudget);
+      });
+
+      const spanSum = spans.reduce((a, b) => a + b, 0) || usableDeg;
+      const scale = usableDeg / spanSum;
+
+      const frag = document.createDocumentFragment();
+      let cursor = startDeg;
+
+      breakdown.forEach((item, idx) => {
+        const segSpan = spans[idx] * scale;
+        const segStart = cursor;
+        const segEnd = cursor + segSpan;
+        cursor = segEnd + gapDeg;
+
+        // Background track arc
+        frag.append(svgEl("path", {
+          class: `dash-ring-arc-track dash-ring-arc-track--${item.difficulty}`,
+          d: describeArc(cx, cy, r, segStart, segEnd),
+          "stroke-width": "8",
+        }));
+
+        // Active solved progress arc
+        const total = Math.max(0, Number(item.total || 0));
+        const solved = Math.max(0, Math.min(total, Number(item.solved || 0)));
+        if (total > 0 && solved > 0) {
+          const fillSpan = Math.max(3, segSpan * (solved / total));
+          frag.append(svgEl("path", {
+            class: `dash-ring-arc-fill dash-ring-arc-fill--${item.difficulty}`,
+            d: describeArc(cx, cy, r, segStart, Math.min(segEnd, segStart + fillSpan)),
+            "stroke-width": "8",
+          }));
+        }
+      });
+
+      svg.replaceChildren(frag);
     }
 
-    const rAvg = $("[data-dash-rubric-avg]");
-    const rMeta = $("[data-dash-rubric-meta]");
-    const hasAvg = kpis.rubric_average_percent !== null && kpis.rubric_average_percent !== undefined;
-    const avgVal = hasAvg ? Math.max(0, Math.min(100, Number(kpis.rubric_average_percent))) : 0;
+    // Center Solved View
+    const qSolved = $("[data-dash-q-solved]");
+    const qTotal = $("[data-dash-q-total]");
+    const attLabel = $("[data-dash-attempting-label]");
+    if (qSolved) qSolved.textContent = String(kpis.unique_questions_solved ?? 0);
+    if (qTotal) qTotal.textContent = String(kpis.question_bank_total ?? 0);
+    if (attLabel) {
+      const attCount = Number(kpis.attempting_questions_count ?? 0);
+      attLabel.textContent = ui("dash.stats_attempting", isEn ? `${attCount} Attempting` : `${attCount} Đang làm`, { n: attCount });
+    }
 
-    if (rAvg) rAvg.textContent = hasAvg ? `${avgVal.toFixed(1)}%` : "—";
-    if (rMeta) {
-      if (kpis.pending_evaluations_count > 0) {
-        rMeta.textContent = isEn
-          ? `Evaluating ${enPlural(kpis.pending_evaluations_count, "saved answer")}`
-          : `Đang chấm ${kpis.pending_evaluations_count} câu đã lưu`;
-      } else if (kpis.decidable_evaluations_count > 0) {
-        const suffix = kpis.unresolved_evaluations_count > 0
-          ? (isEn ? ` · Excludes ${kpis.unresolved_evaluations_count} unresolved` : ` · Không tính ${kpis.unresolved_evaluations_count} chưa rõ`)
-          : "";
-        rMeta.textContent = isEn
-          ? `${enPlural(kpis.decidable_evaluations_count, "scored answer")}${suffix}`
-          : `Mẫu ${kpis.decidable_evaluations_count} câu đã chấm${suffix}`;
-      } else if (kpis.unresolved_evaluations_count > 0) {
-        rMeta.textContent = isEn
-          ? `${kpis.unresolved_evaluations_count} unresolved (not scored as 0)`
-          : `${kpis.unresolved_evaluations_count} câu chưa đủ căn cứ (≠ 0)`;
+    // Center Rubric View (shown on hover / focus / tap)
+    const rubricDisplay = $("[data-dash-rubric-display]");
+    const rubricSub = $("[data-dash-rubric-sub]");
+    const subsLabel = $("[data-dash-submissions-label]");
+    const hasAvg = kpis.rubric_average_percent !== null && kpis.rubric_average_percent !== undefined;
+    if (rubricDisplay) {
+      if (hasAvg) {
+        const clamped = Math.max(0, Math.min(100, Number(kpis.rubric_average_percent)));
+        const [intPart, decPart] = clamped.toFixed(1).split(".");
+        rubricDisplay.replaceChildren(
+          el("strong", "dash-ring-big", intPart),
+          el("span", "dash-ring-dec", `.${decPart}%`),
+        );
       } else {
-        rMeta.textContent = isEn ? "Complete a session to score" : ui("phrase.f2f9684162fb", "Hoàn tất phiên để chấm điểm");
+        rubricDisplay.replaceChildren(el("strong", "dash-ring-big", "—"));
       }
     }
-
-    const sCurr = $("[data-dash-streak-current]");
-    const sUnit = $("[data-dash-streak-unit]");
-    const sMeta = $("[data-dash-streak-meta]");
-
-    if (sCurr) sCurr.textContent = String(kpis.current_streak_days);
-    if (sUnit) sUnit.textContent = isEn ? enUnit(kpis.current_streak_days, "day") : "ngày";
-    if (sMeta) {
-      sMeta.textContent = isEn
-        ? `Longest: ${enPlural(kpis.longest_streak_days, "day")} · Goal: ${enPlural(kpis.streak_goal_days, "day")}`
-        : `Liên tiếp · Kỷ lục ${kpis.longest_streak_days} ngày (mục tiêu ${kpis.streak_goal_days} ngày)`;
+    if (rubricSub) {
+      if (hasAvg) {
+        rubricSub.textContent = ui("dash.stats_rubric", isEn ? "Rubric score" : "Điểm rubric");
+      } else if (Number(kpis.pending_evaluations_count || 0) > 0) {
+        rubricSub.textContent = ui("dash.pending_count", isEn ? `Evaluating ${kpis.pending_evaluations_count}` : `Đang chấm ${kpis.pending_evaluations_count} câu`, { n: kpis.pending_evaluations_count });
+      } else {
+        rubricSub.textContent = ui("dash.stats_not_scored", isEn ? "Not scored yet" : "Chưa có điểm");
+      }
+    }
+    if (subsLabel) {
+      const totalSubs = Number(kpis.answered_questions_total ?? 0);
+      subsLabel.textContent = totalSubs === 1
+        ? ui("dash.stats_submissions_one", isEn ? "1 submission" : "1 lượt nộp")
+        : ui("dash.stats_submissions_many", isEn ? `${totalSubs} submissions` : `${totalSubs} lượt nộp`, { n: totalSubs });
     }
 
+    // 4 Difficulty Tiles
+    const diffList = $("[data-dash-diff-list]");
+    if (diffList) {
+      const statsCard = $("[data-dash-stats-card]");
+      const frag = document.createDocumentFragment();
+      for (const tier of breakdown) {
+        const tile = el("div", `dash-diff-tile dash-diff-tile--${tier.difficulty}`);
+        tile.setAttribute("role", "listitem");
+        tile.setAttribute("tabindex", "0");
+        tile.dataset.diffTier = tier.difficulty;
+
+        const label = el("span", "dash-diff-tile__label", ui(`dash.diff.${tier.difficulty}`, tier.difficulty));
+        const countWrap = el("span", "dash-diff-tile__count");
+        countWrap.append(
+          el("strong", "", String(tier.solved)),
+          el("span", "dash-diff-tile__total", `/${tier.total}`),
+        );
+        tile.append(label, countWrap);
+
+        const highlight = () => {
+          if (statsCard) statsCard.dataset.activeDiff = tier.difficulty;
+          tile.classList.add("is-highlighted");
+        };
+        const clearHighlight = () => {
+          if (statsCard && statsCard.dataset.activeDiff === tier.difficulty) {
+            delete statsCard.dataset.activeDiff;
+          }
+          tile.classList.remove("is-highlighted");
+        };
+        tile.addEventListener("mouseenter", highlight);
+        tile.addEventListener("mouseleave", clearHighlight);
+        tile.addEventListener("focus", highlight);
+        tile.addEventListener("blur", clearHighlight);
+
+        frag.append(tile);
+      }
+      diffList.replaceChildren(frag);
+    }
+
+    // Streak stats in heatmap header
     const footerCurrent = $("[data-dash-footer-current]");
     const footerLongest = $("[data-dash-footer-longest]");
-    if (footerCurrent) footerCurrent.textContent = isEn ? enPlural(kpis.current_streak_days, "day") : `${kpis.current_streak_days} ngày liên tục`;
-    if (footerLongest) footerLongest.textContent = isEn ? enPlural(kpis.longest_streak_days, "day") : `${kpis.longest_streak_days} ngày`;
+    if (footerCurrent) footerCurrent.textContent = String(kpis.current_streak_days ?? 0);
+    if (footerLongest) footerLongest.textContent = String(kpis.longest_streak_days ?? 0);
   }
 
-  function renderWeeklyStreak(heatmap) {
-    const host = $("[data-dash-week-days]");
-    if (!host) return;
-    const days = Array.isArray(heatmap.days) ? heatmap.days.slice(-7) : [];
-    const labels = isEn ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] : ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
-
-    let maxCount = 1;
-    let sumCount = 0;
-    let peakDay = null;
-    for (const d of days) {
-      if (!d.is_future) {
-        sumCount += Number(d.count || 0);
-        if (d.count > maxCount) maxCount = d.count;
-        if (d.count > 0 && (!peakDay || d.count > peakDay.count)) {
-          peakDay = d;
-        }
-      }
-    }
-
-    const fragment = document.createDocumentFragment();
-    for (const day of days) {
-      const active = day.count > 0 && !day.is_future;
-      const item = el("li", "dash-week-day");
-      item.classList.toggle("is-active", active);
-      item.classList.toggle("is-today", Boolean(day.is_today));
-      item.classList.toggle("is-future", Boolean(day.is_future));
-
-      const status = isEn
-        ? (day.is_future ? "Upcoming" : active ? enPlural(day.count, "activity", "activities") : "Not practiced")
-        : (day.is_future ? "Chưa đến ngày" : active ? `${day.count} hoạt động` : "Chưa luyện tập");
-      item.setAttribute("aria-label", `${formatDateVi(day.date, day.weekday_index)}: ${status}`);
-      if (day.is_today) item.setAttribute("aria-current", "date");
-
-      const val = el("span", "dash-week-day__val", active ? String(day.count) : "–");
-      val.setAttribute("aria-hidden", "true");
-
-      const track = el("span", "dash-week-day__track");
-      track.setAttribute("aria-hidden", "true");
-      const bar = el("span", "dash-week-day__bar");
-      const rawH = active ? Math.ceil((day.count / maxCount) * 84) : 2;
-      bar.style.height = `${active ? Math.max(20, rawH) : 2}px`;
-      track.append(val, bar);
-
-      const label = el("span", "dash-week-day__label", labels[day.weekday_index] || "");
-      label.setAttribute("aria-hidden", "true");
-
-      item.append(track, label);
-      fragment.append(item);
-    }
-    host.replaceChildren(fragment);
-
-    const activeCount = days.filter((day) => day.count > 0 && !day.is_future).length;
-    const range = $("[data-dash-week-range]");
-    if (range && days.length) {
-      const shortDate = (day) => `${day.date.slice(8, 10)}/${day.date.slice(5, 7)}`;
-      range.textContent = isEn
-        ? `Week ${shortDate(days[0])} – ${shortDate(days[days.length - 1])} · Unit: activities`
-        : `Tuần ${shortDate(days[0])} – ${shortDate(days[days.length - 1])} · Đơn vị: hoạt động`;
-    }
-
-    const note = $("[data-dash-week-note]");
-    if (note) {
-      if (activeCount > 0 && peakDay) {
-        const peakName = getWeekdays()[peakDay.weekday_index] || peakDay.date;
-        note.textContent = isEn
-          ? `Summary: Practiced ${activeCount}/7 days this week (${enPlural(sumCount, "activity", "activities")}), peaking on ${peakName} (${peakDay.count}).`
-          : `Tóm tắt: Bạn đã luyện ${activeCount}/7 ngày tuần này (${sumCount} hoạt động), cao nhất ${peakName} với ${peakDay.count} hoạt động.`;
-      } else {
-        note.textContent = isEn
-          ? "Start a session or submit an answer to log today's practice."
-          : "Mở một phiên hoặc nộp bài để ghi nhận ngày luyện tập.";
-      }
-    }
-  }
-
+  /* ---- 3. Recent Improvement Areas ---- */
   function renderRecentGaps() {
     const host = $("[data-dash-gaps-host]");
-    if (!host || !profileData) return;
+    if (!host) return;
+    if (!profileData) return;
 
     const entries = Array.isArray(profileData.entries) ? profileData.entries : [];
     const skillMap = new Map();
@@ -381,25 +443,39 @@
     if (!gaps.length) {
       const empty = el("div", "dash-gaps-empty");
       const hasAnyEvaluated = entries.length > 0;
-      empty.append(
-        el(
-          "p",
-          "",
-          hasAnyEvaluated
-            ? (isEn
-                ? "No priority rubric gaps detected across your evaluated sessions."
-                : "Chưa phát hiện tiêu chí thiếu cần ưu tiên trong các phiên đã chấm.")
-            : (isEn
-                ? "Complete at least one interview session to aggregate grounded strengths and practice gaps here."
-                : "Hoàn tất ít nhất một phiên phỏng vấn để hệ thống tổng hợp điểm mạnh và điểm cần luyện thêm tại đây."),
-        ),
-      );
+      const hasCompletedSessions = Boolean(state && Number(state.history_total || 0) > 0);
+
+      let message;
+      let linkHref;
+      let linkLabel;
+
+      if (hasAnyEvaluated) {
+        message = isEn
+          ? "No priority rubric gaps detected across your evaluated sessions."
+          : "Chưa phát hiện tiêu chí thiếu cần ưu tiên trong các phiên đã chấm.";
+        linkHref = "/profile";
+        linkLabel = isEn ? "View Competency Profile" : "Xem Năng lực của tôi";
+      } else if (hasCompletedSessions) {
+        message = ui(
+          "dash.gaps_no_evals",
+          isEn
+            ? "You have completed sessions, but no rubric evaluations are finalized yet. Open a session summary to check evaluation status or start a new session."
+            : "Bạn đã có phiên hoàn tất nhưng chưa có bài làm nào được chấm rubric. Mở tổng kết phiên để xem trạng thái chấm hoặc bắt đầu phiên mới.",
+        );
+        linkHref = "/history";
+        linkLabel = isEn ? "View full history" : "Xem tất cả lịch sử";
+      } else {
+        message = isEn
+          ? "Complete at least one interview session to aggregate grounded strengths and practice gaps here."
+          : "Hoàn tất ít nhất một phiên phỏng vấn để hệ thống tổng hợp điểm mạnh và điểm cần luyện thêm tại đây.";
+        linkHref = "/setup";
+        linkLabel = isEn ? "Open Mock Interview" : "Mở Phỏng vấn thử";
+      }
+
+      empty.append(el("p", "", message));
       const link = el("a", "v2-inline-link");
-      link.href = hasAnyEvaluated ? "/profile" : "/setup";
-      link.append(
-        el("span", "", hasAnyEvaluated ? (isEn ? "View Competency Profile" : "Xem Năng lực của tôi") : (isEn ? "Open Mock Interview" : "Mở Phỏng vấn thử")),
-        arrowSvg(14),
-      );
+      link.href = linkHref;
+      link.append(el("span", "", linkLabel), arrowSvg(14));
       empty.append(link);
       host.replaceChildren(empty);
       return;
@@ -413,7 +489,7 @@
         ? (CRITERION_TYPE_LABELS_EN[gap.criterion_type] || gap.criterion_type)
         : (CRITERION_TYPE_LABELS_VI[gap.criterion_type] || gap.criterion_type);
       const rawSkill = skillMap.get(gap.skill_id) || gap.skill_id;
-      const skillLabel = localeText(rawSkill);
+      const skillLabel = isEn ? localeText(rawSkill) : rawSkill;
       const dateSuffix = gap.latest_evaluated_at
         ? `${String(gap.latest_evaluated_at).slice(8, 10)}/${String(gap.latest_evaluated_at).slice(5, 7)}`
         : "";
@@ -439,117 +515,180 @@
     host.replaceChildren(list);
   }
 
+  /* ---- 4. Pinned LeetCode-Style Cobalt Month-Grouped Heatmap ---- */
+  function hideTooltip() {
+    const tip = $("[data-dash-hm-tooltip]");
+    if (tip) tip.hidden = true;
+  }
+
+  function showTooltipForCell(cell, text) {
+    const tip = $("[data-dash-hm-tooltip]");
+    const stage = cell.closest(".dash-hm-stage");
+    if (!tip || !stage) return;
+    tip.textContent = text;
+    tip.hidden = false;
+
+    const stageRect = stage.getBoundingClientRect();
+    const cellRect = cell.getBoundingClientRect();
+    const tipRect = tip.getBoundingClientRect();
+
+    let left = cellRect.left - stageRect.left + cellRect.width / 2 - tipRect.width / 2;
+    left = Math.max(4, Math.min(stageRect.width - tipRect.width - 4, left));
+    let top = cellRect.top - stageRect.top - tipRect.height - 8;
+    if (top < -4) top = cellRect.bottom - stageRect.top + 8;
+
+    tip.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+  }
+
   function renderHeatmap(heatmap) {
-    const canvas = $("[data-dash-heatmap-canvas]");
-    const monthsHost = $("[data-dash-heatmap-months]");
     const gridHost = $("[data-dash-heatmap-grid]");
-    const totalPill = $("[data-dash-heatmap-total]");
+    const scrollEl = $("[data-dash-heatmap-scroll]");
+    const countEl = $("[data-dash-hm-count]");
+    const phraseEl = $("[data-dash-hm-phrase]");
+    const activeDaysEl = $("[data-dash-hm-active-days]");
     const readout = $("[data-dash-heatmap-readout]");
-    if (!canvas || !monthsHost || !gridHost) return;
+    if (!gridHost) return;
 
     const allDays = Array.isArray(heatmap.days) ? heatmap.days : [];
     const is90d = activeRange === "90d";
     const visibleDays = is90d ? allDays.slice(-91) : allDays;
-    const totalCols = Math.max(1, Math.ceil(visibleDays.length / 7));
 
-    canvas.dataset.range = activeRange;
-    root.querySelectorAll(".dash-heatmap-weekdays > span").forEach((node, n) => {
-      if (n % 2 === 0) {
-        node.textContent = isEn
-          ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][n]
-          : ["T2", "T3", "T4", "T5", "T6", "T7", "CN"][n];
-      }
-    });
-
-    if (totalPill) {
-      totalPill.textContent = is90d
-        ? (isEn ? `${enPlural(heatmap.total_activities_90d, "activity", "activities")} · 90 days` : `${heatmap.total_activities_90d} hoạt động · 90 ngày`)
-        : (isEn ? `${enPlural(heatmap.total_activities_52w, "activity", "activities")} · 52 weeks` : `${heatmap.total_activities_52w} hoạt động · 52 tuần`);
+    const totalActs = Number(is90d ? heatmap.total_activities_90d : heatmap.total_activities_52w) || 0;
+    if (countEl) countEl.textContent = String(totalActs);
+    if (phraseEl) {
+      const key = is90d
+        ? (totalActs === 1 ? "dash.heatmap_past_90d_one" : "dash.heatmap_past_90d")
+        : (totalActs === 1 ? "dash.heatmap_past_year_one" : "dash.heatmap_past_year");
+      phraseEl.textContent = ui(
+        key,
+        is90d
+          ? (isEn ? "activities in the past 90 days" : "hoạt động trong 90 ngày qua")
+          : (isEn ? "activities in the past one year" : "hoạt động trong 1 năm qua"),
+      );
     }
 
-    const monthFrag = document.createDocumentFragment();
-    let prevMonth = -1;
-    let lastLabeledCol = -4;
+    const activeDays = is90d
+      ? (heatmap.total_active_days_90d ?? visibleDays.filter((d) => !d.is_future && d.count > 0).length)
+      : (heatmap.total_active_days_52w ?? visibleDays.filter((d) => !d.is_future && d.count > 0).length);
+    if (activeDaysEl) activeDaysEl.textContent = String(activeDays);
 
-    for (let col = 0; col < totalCols; col++) {
-      const cell = el("span", "dash-heatmap-month-label");
-      const firstDayOfWeek = visibleDays[col * 7];
-      if (firstDayOfWeek && firstDayOfWeek.date) {
-        const monthNum = Number(firstDayOfWeek.date.slice(5, 7)) - 1;
-        if (monthNum !== prevMonth && col - lastLabeledCol >= (is90d ? 2 : 3)) {
-          const monthsShort = getMonthsShort();
-          cell.textContent = isEn ? monthsShort[monthNum] : `T${monthNum + 1}`;
-          cell.title = monthsShort[monthNum] || "";
-          cell.setAttribute("aria-label", cell.title);
-          lastLabeledCol = col;
-        }
-        prevMonth = monthNum;
+    // Group visible days into distinct calendar months (YYYY-MM)
+    const monthsOrder = [];
+    const monthBuckets = new Map();
+    for (const day of visibleDays) {
+      const monthKey = String(day.date || "").slice(0, 7);
+      if (!monthBuckets.has(monthKey)) {
+        monthBuckets.set(monthKey, []);
+        monthsOrder.push(monthKey);
       }
-      monthFrag.append(cell);
+      monthBuckets.get(monthKey).push(day);
     }
-    monthsHost.replaceChildren(monthFrag);
 
-    const gridFrag = document.createDocumentFragment();
+    const monthsShort = getMonthsShort();
+    const frag = document.createDocumentFragment();
     let selectedDayObj = null;
 
-    for (const day of visibleDays) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      const classes = ["dash-cell", `dash-cell--l${day.level}`];
-      if (day.is_today) classes.push("is-today");
-      if (day.is_future) classes.push("is-future");
-      if (selectedDate && selectedDate === day.date) {
-        classes.push("is-selected");
-        selectedDayObj = day;
-      }
-      btn.className = classes.join(" ");
-      btn.dataset.date = day.date;
-      btn.dataset.count = String(day.count);
-      btn.dataset.answers = String(day.answers_count);
-      btn.dataset.sessions = String(day.sessions_count);
+    for (const monthKey of monthsOrder) {
+      const daysInMonth = monthBuckets.get(monthKey) || [];
+      if (!daysInMonth.length) continue;
 
-      const summaryText = formatDayReadout(day);
-      btn.title = summaryText;
-      btn.setAttribute("aria-label", summaryText);
+      const monthWrap = el("div", "dash-hm-month");
+      const monthGrid = el("div", "dash-hm-month__grid");
 
-      if (day.is_future) {
-        btn.disabled = true;
-        btn.setAttribute("aria-disabled", "true");
-      } else {
-        const showDetails = () => {
-          if (readout) readout.textContent = summaryText;
-        };
-        btn.addEventListener("mouseenter", showDetails);
-        btn.addEventListener("focus", showDetails);
-        btn.addEventListener("click", () => {
-          selectedDate = selectedDate === day.date ? null : day.date;
-          $$(".dash-cell.is-selected").forEach((item) => item.classList.remove("is-selected"));
-          if (selectedDate === day.date) {
-            btn.classList.add("is-selected");
-            showDetails();
-          } else if (readout) {
-            const todayObj = visibleDays.find((d) => d.is_today);
-            readout.textContent = todayObj
-              ? formatDayReadout(todayObj)
-              : ui("phrase.f508bd453b16", "Di chuột hoặc chọn một ô ngày để xem chi tiết hoạt động.");
-          }
-        });
+      // Leading weekday pads so row 0 is always Monday and row 6 is Sunday
+      const leadPads = Math.max(0, Math.min(6, Number(daysInMonth[0].weekday_index || 0)));
+      for (let i = 0; i < leadPads; i++) {
+        const pad = el("span", "dash-cell-pad");
+        pad.setAttribute("aria-hidden", "true");
+        monthGrid.append(pad);
       }
 
-      gridFrag.append(btn);
+      for (const day of daysInMonth) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        const classes = ["dash-cell", `dash-cell--l${day.level}`];
+        if (day.is_today) classes.push("is-today");
+        if (day.is_future) classes.push("is-future");
+        if (selectedDate && selectedDate === day.date) {
+          classes.push("is-selected");
+          selectedDayObj = day;
+        }
+        btn.className = classes.join(" ");
+        btn.dataset.date = day.date;
+        btn.dataset.count = String(day.count);
+        btn.dataset.answers = String(day.answers_count);
+        btn.dataset.sessions = String(day.sessions_count);
+
+        const summaryText = formatDayReadout(day);
+        const tooltipText = formatDayTooltip(day);
+        btn.setAttribute("aria-label", summaryText);
+
+        if (day.is_future) {
+          btn.disabled = true;
+          btn.setAttribute("aria-disabled", "true");
+        } else {
+          const onInspect = () => {
+            if (readout) readout.textContent = summaryText;
+            showTooltipForCell(btn, tooltipText);
+          };
+          btn.addEventListener("mouseenter", onInspect);
+          btn.addEventListener("focus", onInspect);
+          btn.addEventListener("mouseleave", hideTooltip);
+          btn.addEventListener("blur", hideTooltip);
+          btn.addEventListener("click", () => {
+            selectedDate = selectedDate === day.date ? null : day.date;
+            $$(".dash-cell.is-selected").forEach((item) => item.classList.remove("is-selected"));
+            if (selectedDate === day.date) {
+              btn.classList.add("is-selected");
+              onInspect();
+            } else {
+              hideTooltip();
+              if (readout) {
+                const todayObj = visibleDays.find((d) => d.is_today);
+                readout.textContent = todayObj
+                  ? formatDayReadout(todayObj)
+                  : formatDayReadout(null);
+              }
+            }
+          });
+        }
+        monthGrid.append(btn);
+      }
+
+      const monthIdx = Math.max(0, Math.min(11, Number(monthKey.slice(5, 7)) - 1));
+      const monthLabel = el("span", "dash-hm-month__label", monthsShort[monthIdx] || monthKey);
+      monthWrap.append(monthGrid, monthLabel);
+      frag.append(monthWrap);
     }
-    gridHost.replaceChildren(gridFrag);
+
+    gridHost.replaceChildren(frag);
+    hideTooltip();
 
     if (readout) {
       if (selectedDayObj) {
         readout.textContent = formatDayReadout(selectedDayObj);
       } else {
         const todayObj = visibleDays.find((d) => d.is_today);
-        if (todayObj) readout.textContent = formatDayReadout(todayObj);
+        readout.textContent = todayObj ? formatDayReadout(todayObj) : formatDayReadout(null);
+      }
+    }
+
+    // Auto-scroll to the rightmost (most recent) month when horizontally scrollable (e.g. 390px mobile)
+    if (scrollEl) {
+      const scrollRight = () => {
+        if (scrollEl.scrollWidth > scrollEl.clientWidth) {
+          scrollEl.scrollLeft = scrollEl.scrollWidth;
+        }
+      };
+      if (typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(scrollRight);
+      } else {
+        scrollRight();
       }
     }
   }
 
+  /* ---- 5. Recent Interview Sessions (Up to 10 Rows) ---- */
   function buildStatusChip(item) {
     if (item.state === "in_progress") {
       return el("span", "dash-status-chip dash-status-chip--progress", isEn ? "In progress" : "Đang dở");
@@ -576,7 +715,7 @@
     const host = $("[data-dash-sessions-host]");
     if (!host) return;
 
-    const items = Array.isArray(data.recent_sessions) ? data.recent_sessions : [];
+    const items = Array.isArray(data.recent_sessions) ? data.recent_sessions.slice(0, 10) : [];
     if (!items.length) {
       const box = el("div", "dash-empty-sessions");
       const copy = el("div", "dash-empty-sessions__copy");
@@ -624,9 +763,8 @@
   function renderAll(data) {
     state = data;
     renderHeroAndPriority(data);
-    renderKpis(data.kpis, data.history_total || 0);
+    renderStatsCard(data.kpis);
     renderHeatmap(data.heatmap);
-    renderWeeklyStreak(data.heatmap);
     renderSessions(data);
     renderRecentGaps();
     scheduleNextPoll();
@@ -696,19 +834,42 @@
     }
   }
 
-  for (const tab of $$("[data-dash-range]")) {
-    tab.addEventListener("click", () => {
-      const nextRange = tab.dataset.dashRange === "90d" ? "90d" : "52w";
+  /* ---- Interactive Bindings ---- */
+  const ringTrigger = $("[data-dash-ring-trigger]");
+  if (ringTrigger) {
+    const solvedView = $("[data-dash-ring-solved-view]");
+    const rubricView = $("[data-dash-ring-rubric-view]");
+    const setRingView = (showRubric) => {
+      ringTrigger.classList.toggle("is-rubric-view", showRubric);
+      ringTrigger.setAttribute("aria-pressed", String(showRubric));
+      solvedView?.setAttribute("aria-hidden", String(showRubric));
+      rubricView?.setAttribute("aria-hidden", String(!showRubric));
+    };
+
+    ringTrigger.addEventListener("mouseenter", () => setRingView(true));
+    ringTrigger.addEventListener("mouseleave", () => setRingView(ringRubricPinned));
+    ringTrigger.addEventListener("focus", () => setRingView(true));
+    ringTrigger.addEventListener("blur", () => {
+      ringRubricPinned = false;
+      setRingView(false);
+    });
+    ringTrigger.addEventListener("click", () => {
+      ringRubricPinned = !ringRubricPinned;
+      setRingView(ringRubricPinned);
+    });
+  }
+
+  const rangeSelect = $("[data-dash-range-select]");
+  if (rangeSelect) {
+    rangeSelect.addEventListener("change", () => {
+      const nextRange = rangeSelect.value === "90d" ? "90d" : "52w";
       if (nextRange === activeRange) return;
       activeRange = nextRange;
-      for (const btn of $$("[data-dash-range]")) {
-        const active = btn.dataset.dashRange === activeRange;
-        btn.classList.toggle("is-active", active);
-        btn.setAttribute("aria-pressed", String(active));
-      }
       if (state) renderHeatmap(state.heatmap);
     });
   }
+
+  $("[data-dash-heatmap-scroll]")?.addEventListener("scroll", hideTooltip, { passive: true });
 
   $("[data-dash-refresh]")?.addEventListener("click", () => {
     void refreshLive(true);

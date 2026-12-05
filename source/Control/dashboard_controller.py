@@ -12,6 +12,17 @@ from source.Control.schemas import SessionState as SchemaSessionState
 from source.service.dashboard_service import DashboardService, DashboardSummary
 
 
+class DifficultyProgressDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    difficulty: str
+    solved: int = Field(ge=0)
+    total: int = Field(ge=0)
+    attempting: int = Field(default=0, ge=0)
+    decidable_evaluations_count: int = Field(default=0, ge=0)
+    rubric_average_percent: float | None = Field(default=None, ge=0.0, le=100.0)
+
+
 class DashboardKpisDTO(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -31,6 +42,8 @@ class DashboardKpisDTO(BaseModel):
     current_streak_days: int = Field(ge=0)
     longest_streak_days: int = Field(ge=0)
     streak_goal_days: int = Field(ge=1)
+    attempting_questions_count: int = Field(default=0, ge=0)
+    difficulty_breakdown: tuple[DifficultyProgressDTO, ...] = ()
 
 
 class HeatmapDayDTO(BaseModel):
@@ -53,6 +66,8 @@ class DashboardHeatmapDTO(BaseModel):
     total_activities_52w: int = Field(ge=0)
     total_activities_90d: int = Field(ge=0)
     days: tuple[HeatmapDayDTO, ...] = ()
+    total_active_days_52w: int = Field(default=0, ge=0)
+    total_active_days_90d: int = Field(default=0, ge=0)
 
 
 class DashboardSessionItemDTO(BaseModel):
@@ -108,11 +123,25 @@ def _to_dto(summary: DashboardSummary) -> DashboardResponseDTO:
             current_streak_days=summary.kpis.current_streak_days,
             longest_streak_days=summary.kpis.longest_streak_days,
             streak_goal_days=summary.kpis.streak_goal_days,
+            attempting_questions_count=summary.kpis.attempting_questions_count,
+            difficulty_breakdown=tuple(
+                DifficultyProgressDTO(
+                    difficulty=item.difficulty,
+                    solved=item.solved,
+                    total=item.total,
+                    attempting=item.attempting,
+                    decidable_evaluations_count=item.decidable_evaluations_count,
+                    rubric_average_percent=item.rubric_average_percent,
+                )
+                for item in summary.kpis.difficulty_breakdown
+            ),
         ),
         heatmap=DashboardHeatmapDTO(
             year=summary.heatmap.year,
             total_activities_52w=summary.heatmap.total_activities_52w,
             total_activities_90d=summary.heatmap.total_activities_90d,
+            total_active_days_52w=summary.heatmap.total_active_days_52w,
+            total_active_days_90d=summary.heatmap.total_active_days_90d,
             days=tuple(
                 HeatmapDayDTO(
                     date=day.date_iso,
@@ -181,6 +210,7 @@ __all__ = [
     "DashboardKpisDTO",
     "DashboardResponseDTO",
     "DashboardSessionItemDTO",
+    "DifficultyProgressDTO",
     "HeatmapDayDTO",
     "build_dashboard_router",
 ]

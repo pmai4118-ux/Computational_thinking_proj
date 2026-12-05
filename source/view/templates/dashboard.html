@@ -5,13 +5,13 @@
 {% block title %}{{ 'Hôm nay — interviewUS' | tr }}{% endblock %}
 {% block body_class %}dashboard-body{% endblock %}
 {% block extra_head %}
-  <link rel="stylesheet" href="/static/css/dashboard.css?v={{ asset_v | default('20261204-v3') }}">
+  <link rel="stylesheet" href="/static/css/dashboard.css?v={{ asset_v | default('20261205-v4') }}">
 {% endblock %}
 
 {% block content %}
 {% set k = dashboard.kpis %}
 {% set hm = dashboard.heatmap %}
-{% set ns = namespace(resume_item=none, week_max=1, week_sum=0, today_day=none) %}
+{% set ns = namespace(resume_item=none, today_day=none) %}
 {% for s in dashboard.recent_sessions %}
   {% if dashboard.resume_session_id and s.session_id == dashboard.resume_session_id %}
     {% set ns.resume_item = s %}
@@ -22,7 +22,7 @@
 {% endfor %}
 
 <div class="dashboard-page" data-dashboard-root>
-  <!-- 1. D02 Editorial Greeting Header -->
+  <!-- 1. Editorial Greeting Header -->
   <header class="dash-hero" aria-labelledby="dashboard-heading">
     <div class="dash-hero__copy">
       <h1 id="dashboard-heading" class="dash-hero__title" data-dash-greeting data-i18n-phrase="Hôm nay — tiếp tục luyện tập">{{ 'Hôm nay — tiếp tục luyện tập' | tr }}</h1>
@@ -49,13 +49,12 @@
         <span class="v2-demo-chip" data-i18n-phrase="{{ demo_mode_label }}">{{ demo_mode_label | tr }}</span>
       {% endif %}
       <a class="v2-inline-link dash-jd-shortcut" href="/jd">
-        <span data-i18n-phrase="Sắp phỏng vấn? Dán JD để lọc trọng tâm">{{ 'Sắp phỏng vấn? Dán JD để lọc trọng tâm' | tr }}</span>
-        {{ icon('arrow-right', 15) }}
+        <span data-i18n-phrase="Sắp phỏng vấn? Dán JD để lọc trọng tâm">{{ 'Sắp phỏng vấn? Dán JD để lọc trọng tâm' | tr }}</span>{{ icon('arrow-right', 15, 'ui-icon dash-jd-shortcut__arrow') }}
       </a>
     </div>
   </header>
 
-  <!-- 2. 3px Cobalt Left-Accented "Việc tiếp theo" Priority Card (Sole Primary CTA on D02) -->
+  <!-- 2. 3px Cobalt Left-Accented Priority Card (Sole Primary CTA) -->
   <section class="v2-priority-card dash-next-card" aria-labelledby="dash-next-heading">
     <div class="dash-next-card__copy">
       {% if dashboard.resume_session_id %}
@@ -88,7 +87,7 @@
         </a>
         <a class="btn btn--primary dash-next-btn-pri" href="/sessions/{{ dashboard.resume_session_id }}" data-dash-resume-link>
           {{ icon('play', 15) }}
-          <span data-dash-resume-label data-i18n-phrase="Tiếp tục làm bài">{{ 'Tiếp tục làm bài' | tr }}</span>
+          <span data-dash-resume-label data-i18n="dash.continue_session">{{ t('dash.continue_session') }}</span>
         </a>
       {% else %}
         <a class="btn btn--secondary dash-next-btn-sec" href="/learning-path" data-dash-resume-link>
@@ -102,97 +101,83 @@
     </div>
   </section>
 
-  <!-- 3. 3-Card KPI Stat Row -->
-  <section class="dash-kpi-grid" aria-label="{{ 'Chỉ số luyện tập chính' | tr }}" data-i18n-aria-label-phrase="Chỉ số luyện tập chính">
-    <!-- KPI Card 1 -->
-    <article class="card dash-kpi-card" aria-labelledby="kpi-questions-title">
-      <h2 id="kpi-questions-title" class="dash-kpi-card__label" data-i18n-phrase="Tổng câu hỏi đã giải">{{ 'Tổng câu hỏi đã giải' | tr }}</h2>
-      <p class="dash-kpi-card__big">
-        <span data-dash-q-solved>{{ k.unique_questions_solved }}</span>
-        <span class="dash-kpi-card__unit" data-dash-q-unit>{{ ('question' if k.unique_questions_solved == 1 else 'questions') if active_lang == 'en' else 'câu' }}</span>
-      </p>
-      <p class="dash-kpi-card__footnote" data-dash-q-meta>
-        {{ ('Last 7 days: +' ~ k.answered_last_7_days ~ ' · ' ~ dashboard.history_total ~ (' session' if dashboard.history_total == 1 else ' sessions')) if active_lang == 'en' else ('7 ngày qua · ' ~ dashboard.history_total ~ ' phiên (+' ~ k.answered_last_7_days ~ ' câu)') }}
-      </p>
-    </article>
-
-    <!-- KPI Card 2 -->
-    <article class="card dash-kpi-card" aria-labelledby="kpi-rubric-title">
-      <h2 id="kpi-rubric-title" class="dash-kpi-card__label" data-i18n-phrase="Điểm rubric trung bình">{{ 'Điểm rubric trung bình' | tr }}</h2>
-      <p class="dash-kpi-card__big">
-        <span data-dash-rubric-avg>{% if k.rubric_average_percent is not none %}{{ "%.1f"|format(k.rubric_average_percent) }}%{% else %}—{% endif %}</span>
-      </p>
-      <p class="dash-kpi-card__footnote" data-dash-rubric-meta>
-        {% if k.pending_evaluations_count > 0 %}
-          {{ t('dash.pending_count', n=k.pending_evaluations_count) }}
-        {% elif k.decidable_evaluations_count > 0 %}
-          {{ t('dash.scored_count', n=k.decidable_evaluations_count) }}{% if k.unresolved_evaluations_count > 0 %} · {{ t('dash.unresolved_count', n=k.unresolved_evaluations_count) }}{% endif %}
-        {% elif k.unresolved_evaluations_count > 0 %}
-          {{ t('dash.unresolved_count', n=k.unresolved_evaluations_count) }}
-        {% else %}
-          <span data-i18n-phrase="Hoàn tất phiên để chấm điểm">{{ 'Hoàn tất phiên để chấm điểm' | tr }}</span>
-        {% endif %}
-      </p>
-    </article>
-
-    <!-- KPI Card 3 -->
-    <article class="card dash-kpi-card" aria-labelledby="kpi-streak-title">
-      <h2 id="kpi-streak-title" class="dash-kpi-card__label" data-i18n-phrase="Chuỗi ngày liên tục">{{ 'Chuỗi ngày liên tục' | tr }}</h2>
-      <p class="dash-kpi-card__big">
-        <span data-dash-streak-current>{{ k.current_streak_days }}</span>
-        <span class="dash-kpi-card__unit" data-dash-streak-unit>{{ ('day' if k.current_streak_days == 1 else 'days') if active_lang == 'en' else 'ngày' }}</span>
-      </p>
-      <p class="dash-kpi-card__footnote" data-dash-streak-meta>
-        {{ ('Longest: ' ~ k.longest_streak_days ~ (' day' if k.longest_streak_days == 1 else ' days') ~ ' · Goal: ' ~ k.streak_goal_days ~ (' day' if k.streak_goal_days == 1 else ' days')) if active_lang == 'en' else ('Liên tiếp · Kỷ lục ' ~ k.longest_streak_days ~ ' ngày (mục tiêu ' ~ k.streak_goal_days ~ ' ngày)') }}
-      </p>
-    </article>
-  </section>
-
-  <!-- 4. Middle 2-Column Row: Solid-Bar Weekly Rhythm + Recent Improvement Gaps -->
-  {% set week_days = hm.days[-7:] %}
-  {% set week_active = week_days | selectattr('count', 'gt', 0) | rejectattr('is_future') | list %}
-  {% for d in week_days %}
-    {% if not d.is_future and d.count > ns.week_max %}{% set ns.week_max = d.count %}{% endif %}
-    {% if not d.is_future %}{% set ns.week_sum = ns.week_sum + d.count %}{% endif %}
-  {% endfor %}
-
+  <!-- 3. 2-Column Core Overview: LeetCode-Style 4-Level Statistics Card + Recent Areas to Improve -->
   <div class="dash-mid-grid">
-    <!-- Left: D02 Solid-Bar Weekly Rhythm Chart on Continuous 1px Baseline -->
-    <section class="card dash-week-card" aria-labelledby="week-streak-heading">
-      <div class="dash-card-head">
-        <h2 id="week-streak-heading" data-i18n-phrase="Nhịp luyện tập tuần này">{{ 'Nhịp luyện tập tuần này' | tr }}</h2>
-        <span class="dash-card-caption" data-dash-week-range>
-          {% if week_days %}{{ 'Week ' if active_lang == 'en' else 'Tuần ' }}{{ week_days[0].date[8:10] }}/{{ week_days[0].date[5:7] }} – {{ week_days[-1].date[8:10] }}/{{ week_days[-1].date[5:7] }} · {{ 'Unit: activities' if active_lang == 'en' else 'Đơn vị: hoạt động' }}{% endif %}
-        </span>
-      </div>
+    <!-- Left: Interactive 4-Level Question Progress & Rubric Gauge Card -->
+    <section class="card dash-stats-card" aria-labelledby="dash-stats-heading" data-dash-stats-card>
+      <h2 id="dash-stats-heading" class="sr-only" data-i18n="dash.stats_heading">{{ t('dash.stats_heading') }}</h2>
 
-      <ol class="dash-week-bars" aria-label="{{ 'Điểm danh luyện tập từ thứ hai đến chủ nhật' | tr }}" data-i18n-aria-label-phrase="Điểm danh luyện tập từ thứ hai đến chủ nhật" data-dash-week-days>
-        {% for day in week_days %}
-          {% set is_act = (day.count > 0 and not day.is_future) %}
-          {% set bar_h = ((day.count / ns.week_max) * 84)|round(0, 'ceil')|int if is_act else 2 %}
-          {% set bar_h_clamped = 20 if (is_act and bar_h < 20) else bar_h %}
-          <li class="dash-week-day{% if is_act %} is-active{% endif %}{% if day.is_today %} is-today{% endif %}{% if day.is_future %} is-future{% endif %}"
-              aria-label="{{ (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] if active_lang == 'en' else ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'])[day.weekday_index] }}, {{ day.date }}"
-              {% if day.is_today %}aria-current="date"{% endif %}>
-            <span class="dash-week-day__track" aria-hidden="true">
-              <span class="dash-week-day__val" aria-hidden="true">{{ day.count if is_act else '–' }}</span>
-              <span class="dash-week-day__bar" style="height: {{ bar_h_clamped }}px;"></span>
+      <div class="dash-stats-layout">
+        <button type="button"
+                class="dash-ring-trigger"
+                data-dash-ring-trigger
+                aria-pressed="false"
+                aria-label="{{ t('dash.stats_toggle_hint') }}"
+                data-i18n-aria-label="dash.stats_toggle_hint"
+                title="{{ t('dash.stats_toggle_hint') }}"
+                data-i18n-title="dash.stats_toggle_hint">
+          <svg class="dash-ring-svg" viewBox="0 0 200 200" width="188" height="188" aria-hidden="true" data-dash-ring-svg></svg>
+
+          <span class="dash-ring-center" data-dash-ring-solved-view>
+            <span class="dash-ring-primary">
+              <strong class="dash-ring-big" data-dash-q-solved>{{ k.unique_questions_solved }}</strong><span class="dash-ring-denom">/<span data-dash-q-total>{{ k.question_bank_total }}</span></span>
             </span>
-            <span class="dash-week-day__label" aria-hidden="true">{{ (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] if active_lang == 'en' else ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'])[day.weekday_index] }}</span>
-          </li>
-        {% endfor %}
-      </ol>
+            <span class="dash-ring-sub dash-ring-sub--solved">
+              {{ icon('check', 14, 'ui-icon dash-ring-check') }}
+              <span data-i18n="dash.stats_solved">{{ t('dash.stats_solved') }}</span>
+            </span>
+            <span class="dash-ring-bottom" data-dash-attempting-label>{{ t('dash.stats_attempting', n=k.attempting_questions_count) }}</span>
+          </span>
 
-      <p class="dash-week-note" data-dash-week-note>
-        {% if week_active | length > 0 %}
-          {{ ('Summary: Practiced ' ~ (week_active | length) ~ '/7 days this week (' ~ ns.week_sum ~ ' total activities).') if active_lang == 'en' else ('Tóm tắt: Bạn đã luyện ' ~ (week_active | length) ~ '/7 ngày tuần này (' ~ ns.week_sum ~ ' hoạt động).') }}
-        {% else %}
-          <span data-i18n-phrase="Mở một phiên hoặc nộp bài để ghi nhận ngày luyện tập.">{{ 'Mở một phiên hoặc nộp bài để ghi nhận ngày luyện tập.' | tr }}</span>
-        {% endif %}
-      </p>
+          <span class="dash-ring-center dash-ring-center--rubric" data-dash-ring-rubric-view aria-hidden="true">
+            <span class="dash-ring-primary" data-dash-rubric-display>
+              {% if k.rubric_average_percent is not none %}
+                {% set pct_parts = ("%.1f"|format(k.rubric_average_percent)).split(".") %}
+                <strong class="dash-ring-big">{{ pct_parts[0] }}</strong><span class="dash-ring-dec">.{{ pct_parts[1] }}%</span>
+              {% else %}
+                <strong class="dash-ring-big">—</strong>
+              {% endif %}
+            </span>
+            <span class="dash-ring-sub" data-dash-rubric-sub>
+              {% if k.rubric_average_percent is not none %}
+                <span data-i18n="dash.stats_rubric">{{ t('dash.stats_rubric') }}</span>
+              {% else %}
+                <span data-i18n="dash.stats_not_scored">{{ t('dash.stats_not_scored') }}</span>
+              {% endif %}
+            </span>
+            <span class="dash-ring-bottom" data-dash-submissions-label>
+              {% if k.answered_questions_total == 1 %}
+                {{ t('dash.stats_submissions_one') }}
+              {% else %}
+                {{ t('dash.stats_submissions_many', n=k.answered_questions_total) }}
+              {% endif %}
+            </span>
+          </span>
+        </button>
+
+        <div class="dash-diff-list" role="list" aria-label="{{ t('dash.diff_list_aria') }}" data-i18n-aria-label="dash.diff_list_aria" data-dash-diff-list>
+          {% set diff_items = k.difficulty_breakdown if k.difficulty_breakdown else [
+            {'difficulty': 'foundational', 'solved': 0, 'total': 0},
+            {'difficulty': 'applied', 'solved': 0, 'total': 0},
+            {'difficulty': 'intermediate', 'solved': 0, 'total': 0},
+            {'difficulty': 'advanced', 'solved': 0, 'total': 0}
+          ] %}
+          {% for tier in diff_items %}
+            <div class="dash-diff-tile dash-diff-tile--{{ tier.difficulty }}"
+                 role="listitem"
+                 tabindex="0"
+                 data-diff-tier="{{ tier.difficulty }}">
+              <span class="dash-diff-tile__label" data-i18n="dash.diff.{{ tier.difficulty }}">{{ t('dash.diff.' ~ tier.difficulty) }}</span>
+              <span class="dash-diff-tile__count">
+                <strong data-diff-solved>{{ tier.solved }}</strong><span class="dash-diff-tile__total">/<span data-diff-total>{{ tier.total }}</span></span>
+              </span>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
     </section>
 
-    <!-- Right: D02 Recent Improvement Areas (Hairline Rows) -->
+    <!-- Right: Recent Areas to Improve -->
     <section class="card dash-gaps-card" aria-labelledby="dash-gaps-heading">
       <div class="dash-card-head">
         <h2 id="dash-gaps-heading" data-i18n-phrase="Điểm cần cải thiện gần đây">{{ 'Điểm cần cải thiện gần đây' | tr }}</h2>
@@ -204,17 +189,97 @@
 
       <div class="dash-gaps-host" data-dash-gaps-host>
         <div class="dash-gaps-empty">
-          <p data-i18n-phrase="Hoàn tất ít nhất một phiên phỏng vấn để hệ thống tổng hợp điểm mạnh, điểm cần luyện thêm và hiển thị diễn biến theo từng tiêu chí tại đây.">{{ 'Hoàn tất ít nhất một phiên phỏng vấn để hệ thống tổng hợp điểm mạnh, điểm cần luyện thêm và hiển thị diễn biến theo từng tiêu chí tại đây.' | tr }}</p>
-          <a class="v2-inline-link" href="/setup">
-            <span data-i18n-phrase="Mở Phỏng vấn thử">{{ 'Mở Phỏng vấn thử' | tr }}</span>
-            {{ icon('arrow-right', 14) }}
-          </a>
+          {% if dashboard.history_total > 0 %}
+            <p data-i18n="dash.gaps_no_evals">{{ t('dash.gaps_no_evals') }}</p>
+            <a class="v2-inline-link" href="/history">
+              <span data-i18n-phrase="Xem tất cả lịch sử">{{ 'Xem tất cả lịch sử' | tr }}</span>
+              {{ icon('arrow-right', 14) }}
+            </a>
+          {% else %}
+            <p data-i18n-phrase="Hoàn tất ít nhất một phiên phỏng vấn để hệ thống tổng hợp điểm mạnh, điểm cần luyện thêm và hiển thị diễn biến theo từng tiêu chí tại đây.">{{ 'Hoàn tất ít nhất một phiên phỏng vấn để hệ thống tổng hợp điểm mạnh, điểm cần luyện thêm và hiển thị diễn biến theo từng tiêu chí tại đây.' | tr }}</p>
+            <a class="v2-inline-link" href="/setup">
+              <span data-i18n-phrase="Mở Phỏng vấn thử">{{ 'Mở Phỏng vấn thử' | tr }}</span>
+              {{ icon('arrow-right', 14) }}
+            </a>
+          {% endif %}
         </div>
       </div>
     </section>
   </div>
 
-  <!-- 5. Recent Interview Sessions (Clean D02 Hairline Rows) -->
+  <!-- 4. Pinned LeetCode-Style Cobalt Activity Heatmap (Directly above Recent Interview Sessions) -->
+  <section class="card dash-heatmap-card" aria-label="{{ 'Lịch sử hoạt động luyện tập' | tr }}" data-i18n-aria-label-phrase="Lịch sử hoạt động luyện tập" data-dash-heatmap-card>
+    <div class="dash-hm-header">
+      <div class="dash-hm-title-wrap">
+        <h2 class="dash-hm-title">
+          <strong data-dash-hm-count>{{ hm.total_activities_52w }}</strong>
+          <span data-dash-hm-phrase>{{ t('dash.heatmap_past_year_one' if hm.total_activities_52w == 1 else 'dash.heatmap_past_year') }}</span>
+        </h2>
+        <span class="dash-hm-info-wrap">
+          <button type="button"
+                  class="dash-hm-info-btn"
+                  aria-label="{{ t('dash.heatmap_info_aria') }}"
+                  data-i18n-aria-label="dash.heatmap_info_aria"
+                  title="{{ 'Ghi nhận khi bạn mở phiên hoặc nộp bài luyện tập.' | tr }}"
+                  data-i18n-title-phrase="Ghi nhận khi bạn mở phiên hoặc nộp bài luyện tập.">
+            {{ icon('info', 14) }}
+          </button>
+        </span>
+      </div>
+
+      <div class="dash-hm-controls">
+        <div class="dash-hm-stats">
+          <span class="dash-hm-stat">
+            <span data-i18n="dash.heatmap_active_days">{{ t('dash.heatmap_active_days') }}</span>
+            <strong data-dash-hm-active-days>{{ hm.total_active_days_52w }}</strong>
+          </span>
+          <span class="dash-hm-stat">
+            <span data-i18n="dash.heatmap_max_streak">{{ t('dash.heatmap_max_streak') }}</span>
+            <strong data-dash-footer-longest>{{ k.longest_streak_days }}</strong>
+          </span>
+          <span class="dash-hm-stat">
+            <span data-i18n="dash.heatmap_current_streak">{{ t('dash.heatmap_current_streak') }}</span>
+            <strong data-dash-footer-current>{{ k.current_streak_days }}</strong>
+          </span>
+        </div>
+
+        <select class="dash-hm-select"
+                data-dash-range-select
+                aria-label="{{ 'Chọn phạm vi biểu đồ hoạt động' | tr }}"
+                data-i18n-aria-label-phrase="Chọn phạm vi biểu đồ hoạt động">
+          <option value="52w" selected data-i18n="dash.heatmap_range_current">{{ t('dash.heatmap_range_current') }}</option>
+          <option value="90d" data-i18n="dash.heatmap_range_90d">{{ t('dash.heatmap_range_90d') }}</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="dash-hm-stage">
+      <div class="dash-heatmap-scroll" data-dash-heatmap-scroll>
+        <div class="dash-hm-months"
+             role="grid"
+             aria-label="{{ 'Lịch sử hoạt động theo ngày' | tr }}"
+             data-i18n-aria-label-phrase="Lịch sử hoạt động theo ngày"
+             data-dash-heatmap-grid></div>
+      </div>
+      <div class="dash-hm-tooltip" data-dash-hm-tooltip role="tooltip" hidden></div>
+    </div>
+
+    <div class="dash-heatmap-footer">
+      <p class="dash-heatmap-readout" data-dash-heatmap-readout aria-live="polite" data-i18n-phrase="Di chuột hoặc chọn một ô ngày để xem chi tiết hoạt động.">{{ 'Di chuột hoặc chọn một ô ngày để xem chi tiết hoạt động.' | tr }}</p>
+
+      <div class="dash-heatmap-legend" aria-label="{{ 'Chú thích cường độ hoạt động' | tr }}" data-i18n-aria-label-phrase="Chú thích cường độ hoạt động">
+        <span data-i18n-phrase="Ít">{{ 'Ít' | tr }}</span>
+        <span class="dash-legend-swatch dash-cell--l0" title="0"></span>
+        <span class="dash-legend-swatch dash-cell--l1" title="1–2"></span>
+        <span class="dash-legend-swatch dash-cell--l2" title="3–4"></span>
+        <span class="dash-legend-swatch dash-cell--l3" title="5–7"></span>
+        <span class="dash-legend-swatch dash-cell--l4" title="8+"></span>
+        <span data-i18n-phrase="Nhiều">{{ 'Nhiều' | tr }}</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Recent Interview Sessions (Up to 10 Most Recent Sessions) -->
   <section class="card dash-history-card" aria-labelledby="dash-history-heading">
     <div class="dash-card-head dash-history-head">
       <h2 id="dash-history-heading" data-i18n-phrase="Phiên phỏng vấn gần đây">{{ 'Phiên phỏng vấn gần đây' | tr }}</h2>
@@ -269,97 +334,10 @@
     </div>
   </section>
 
-  <!-- 6. Quiet Expandable 52-Week Activity Calendar -->
-  <details class="card dash-heatmap-details">
-    <summary class="dash-heatmap-summary">
-      <div class="dash-heatmap-summary__left">
-        <span class="dash-heatmap-summary__title" data-i18n-phrase="Lịch sử hoạt động luyện tập">{{ 'Lịch sử hoạt động luyện tập' | tr }}</span>
-        <span class="dash-activity-count-pill" data-dash-heatmap-total>
-          {{ hm.total_activities_52w }} {{ 'activities · 52 weeks' if active_lang == 'en' else 'hoạt động · 52 tuần' }}
-        </span>
-      </div>
-      <span class="dash-heatmap-summary__toggle">
-        {{ icon('chevron-down', 16) }}
-      </span>
-    </summary>
-
-    <div class="dash-heatmap-body">
-      <div class="dash-heatmap-controls">
-        <p class="dash-section-head__desc" data-i18n-phrase="Ghi nhận khi bạn mở phiên hoặc nộp bài luyện tập.">{{ 'Ghi nhận khi bạn mở phiên hoặc nộp bài luyện tập.' | tr }}</p>
-        <div class="dash-range-tabs" role="group" aria-label="{{ 'Chọn phạm vi biểu đồ hoạt động' | tr }}" data-i18n-aria-label-phrase="Chọn phạm vi biểu đồ hoạt động">
-          <button type="button" class="dash-range-tab is-active" data-dash-range="52w" aria-pressed="true" data-i18n="dash.year" data-i18n-params='{{ {"year": hm.year} | tojson }}'>
-            {{ t('dash.year', year=hm.year) }}
-          </button>
-          <button type="button" class="dash-range-tab" data-dash-range="90d" aria-pressed="false" data-i18n-phrase="90 ngày qua">
-            {{ '90 ngày qua' | tr }}
-          </button>
-        </div>
-      </div>
-
-      <div class="dash-heatmap-frame">
-        <div class="dash-heatmap-scroll" data-dash-heatmap-scroll>
-          <div class="dash-heatmap-canvas" data-dash-heatmap-canvas data-range="52w">
-            <div class="dash-heatmap-months" data-dash-heatmap-months aria-hidden="true"></div>
-            <div class="dash-heatmap-matrix-row">
-              <div class="dash-heatmap-weekdays" aria-hidden="true">
-                <span>{{ 'Mon' if active_lang == 'en' else 'T2' }}</span>
-                <span class="is-dot">·</span>
-                <span>{{ 'Wed' if active_lang == 'en' else 'T4' }}</span>
-                <span class="is-dot">·</span>
-                <span>{{ 'Fri' if active_lang == 'en' else 'T6' }}</span>
-                <span class="is-dot">·</span>
-                <span>{{ 'Sun' if active_lang == 'en' else 'CN' }}</span>
-              </div>
-              <div class="dash-heatmap-grid" role="grid" aria-label="{{ 'Lịch sử hoạt động theo ngày' | tr }}" data-i18n-aria-label-phrase="Lịch sử hoạt động theo ngày" data-dash-heatmap-grid>
-                {% for day in hm.days %}
-                  <button
-                    type="button"
-                    class="dash-cell dash-cell--l{{ day.level }}{% if day.is_today %} is-today{% endif %}{% if day.is_future %} is-future{% endif %}"
-                    data-date="{{ day.date }}"
-                    data-count="{{ day.count }}"
-                    data-answers="{{ day.answers_count }}"
-                    data-sessions="{{ day.sessions_count }}"
-                    {% if day.is_future %}disabled aria-disabled="true"{% endif %}
-                    title="{{ t('dash.day_activity', date=day.date, n=day.count, answers=day.answers_count, sessions=day.sessions_count) }}"
-                    aria-label="{{ t('dash.day_activity', date=day.date, n=day.count, answers=day.answers_count, sessions=day.sessions_count) }}"
-                  ></button>
-                {% endfor %}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="dash-heatmap-footer">
-        <div class="dash-heatmap-stats">
-          <span class="dash-heatmap-stat">
-            <span><span data-i18n="dash.current_label">{{ t('dash.current_label') }}</span> <strong data-dash-footer-current>{{ k.current_streak_days }} {{ ('day' if k.current_streak_days == 1 else 'days') if active_lang == 'en' else 'ngày liên tục' }}</strong></span>
-          </span>
-          <span class="dash-heatmap-sep" aria-hidden="true">·</span>
-          <span class="dash-heatmap-stat">
-            <span><span data-i18n="dash.longest_label">{{ t('dash.longest_label') }}</span> <strong data-dash-footer-longest>{{ k.longest_streak_days }} {{ ('day' if k.longest_streak_days == 1 else 'days') if active_lang == 'en' else 'ngày' }}</strong></span>
-          </span>
-        </div>
-
-        <p class="dash-heatmap-readout" data-dash-heatmap-readout aria-live="polite" data-i18n-phrase="Di chuột hoặc chọn một ô ngày để xem chi tiết hoạt động.">{{ 'Di chuột hoặc chọn một ô ngày để xem chi tiết hoạt động.' | tr }}</p>
-
-        <div class="dash-heatmap-legend" aria-label="{{ 'Chú thích cường độ hoạt động' | tr }}" data-i18n-aria-label-phrase="Chú thích cường độ hoạt động">
-          <span data-i18n-phrase="Ít">{{ 'Ít' | tr }}</span>
-          <span class="dash-legend-swatch dash-cell--l0" title="0"></span>
-          <span class="dash-legend-swatch dash-cell--l1" title="1–2"></span>
-          <span class="dash-legend-swatch dash-cell--l2" title="3–4"></span>
-          <span class="dash-legend-swatch dash-cell--l3" title="5–7"></span>
-          <span class="dash-legend-swatch dash-cell--l4" title="8+"></span>
-          <span data-i18n-phrase="Nhiều">{{ 'Nhiều' | tr }}</span>
-        </div>
-      </div>
-    </div>
-  </details>
-
   <script id="dashboard-initial-data" type="application/json">{{ initial_dashboard_json | safe }}</script>
 </div>
 {% endblock %}
 
 {% block extra_scripts %}
-  <script src="/static/js/dashboard.js?v={{ asset_v | default('20261204-v3') }}" defer></script>
+  <script src="/static/js/dashboard.js?v={{ asset_v | default('20261205-v4') }}" defer></script>
 {% endblock %}
