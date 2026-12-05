@@ -6,6 +6,7 @@ from datetime import datetime
 import logging
 import secrets
 from typing import TYPE_CHECKING
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, FastAPI, Request, Response, status
 from fastapi.exceptions import RequestValidationError
@@ -51,7 +52,30 @@ if TYPE_CHECKING:
     from source.service.evaluation_queue import EvaluationQueue
 
 OWNER_COOKIE_NAME = "interview_owner_id"
+OWNER_COOKIE_MAX_AGE = 60 * 60 * 24 * 30
 logger = logging.getLogger(__name__)
+
+
+def port_owner_cookie_name(request: Request) -> str | None:
+    """Return a port-scoped owner cookie name for non-standard HTTP(S) ports, or None."""
+    try:
+        port = request.url.port
+    except ValueError:
+        port = None
+    if port is None:
+        host_header = (
+            request.headers.get("x-forwarded-host")
+            or request.headers.get("host")
+            or ""
+        ).split(",", 1)[0].strip()
+        if host_header:
+            try:
+                port = urlsplit(f"//{host_header}").port
+            except ValueError:
+                port = None
+    if port is not None and port not in (80, 443):
+        return f"{OWNER_COOKIE_NAME}_{port}"
+    return None
 
 
 class ApiControllerError(Exception):
@@ -72,7 +96,7 @@ def ensure_owner_cookie_token(existing_cookie: str | None) -> tuple[str, bool]:
 
 def apply_owner_cookie(response: Response, token: str) -> None:
     """Attach the HttpOnly owner binding cookie to an HTTP response."""
-    max_age = 60 * 60 * 24 * 30 if token.startswith("account_") else None
+    max_age = OWNER_COOKIE_MAX_AGE if token.startswith("account_") else None
     response.set_cookie(
         key=OWNER_COOKIE_NAME,
         value=token,
@@ -779,10 +803,12 @@ def build_interview_router(controller: InterviewController) -> APIRouter:
 __all__ = [
     "ApiControllerError",
     "InterviewController",
+    "OWNER_COOKIE_MAX_AGE",
     "OWNER_COOKIE_NAME",
     "apply_owner_cookie",
     "build_interview_router",
     "ensure_owner_cookie_token",
     "hash_owner_token",
+    "port_owner_cookie_name",
     "register_api_exception_handlers",
 ]

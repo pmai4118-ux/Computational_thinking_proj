@@ -127,19 +127,22 @@ class SQLiteLearningPathRepository:
             with self._lock:
                 yield self._shared_conn
             return
-        conn = sqlite3.connect(self._path_str, timeout=10.0)
+        conn = sqlite3.connect(self._path_str, timeout=15.0)
         conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA foreign_keys = ON;")
-        conn.execute("PRAGMA busy_timeout = 5000;")
         try:
+            conn.execute("PRAGMA foreign_keys = ON;")
+            conn.execute("PRAGMA busy_timeout = 15000;")
             yield conn
         finally:
             conn.close()
 
     def _ensure_tables(self) -> None:
         try:
-            with self._connect() as conn, conn:
-                conn.executescript(_LEARNING_TABLES_DDL)
+            with self._connect() as conn:
+                if not self._is_memory:
+                    conn.execute("PRAGMA journal_mode = WAL;")
+                with conn:
+                    conn.executescript(_LEARNING_TABLES_DDL)
         except sqlite3.Error as error:
             raise RepositoryError(f"Cannot initialize learning_path SQLite tables: {error}") from error
 

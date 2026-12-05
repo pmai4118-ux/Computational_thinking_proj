@@ -38,35 +38,39 @@ class NotificationRepository:
     def __init__(self, database_path: Path | str) -> None:
         self.database_path = Path(database_path)
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as connection, connection:
-            connection.execute(
-                """CREATE TABLE IF NOT EXISTS notifications (
-                    id TEXT PRIMARY KEY,
-                    owner_token_hash TEXT NOT NULL,
-                    event_key TEXT NOT NULL,
-                    category TEXT NOT NULL CHECK (category IN ('interview', 'assessment', 'account')),
-                    title TEXT NOT NULL,
-                    message TEXT NOT NULL,
-                    target_url TEXT NOT NULL,
-                    created_at TEXT NOT NULL,
-                    read_at TEXT,
-                    UNIQUE (owner_token_hash, event_key)
-                )"""
-            )
-            connection.execute(
-                "CREATE INDEX IF NOT EXISTS idx_notifications_owner_created "
-                "ON notifications (owner_token_hash, created_at DESC)"
-            )
-            connection.execute(
-                "CREATE INDEX IF NOT EXISTS idx_notifications_owner_unread "
-                "ON notifications (owner_token_hash, read_at, created_at DESC)"
-            )
+        with self._connect() as connection:
+            if str(self.database_path) != ":memory:":
+                connection.execute("PRAGMA journal_mode = WAL;")
+            with connection:
+                connection.execute(
+                    """CREATE TABLE IF NOT EXISTS notifications (
+                        id TEXT PRIMARY KEY,
+                        owner_token_hash TEXT NOT NULL,
+                        event_key TEXT NOT NULL,
+                        category TEXT NOT NULL CHECK (category IN ('interview', 'assessment', 'account')),
+                        title TEXT NOT NULL,
+                        message TEXT NOT NULL,
+                        target_url TEXT NOT NULL,
+                        created_at TEXT NOT NULL,
+                        read_at TEXT,
+                        UNIQUE (owner_token_hash, event_key)
+                    )"""
+                )
+                connection.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_notifications_owner_created "
+                    "ON notifications (owner_token_hash, created_at DESC)"
+                )
+                connection.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_notifications_owner_unread "
+                    "ON notifications (owner_token_hash, read_at, created_at DESC)"
+                )
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
-        connection = sqlite3.connect(self.database_path, timeout=10)
+        connection = sqlite3.connect(self.database_path, timeout=15.0)
         connection.row_factory = sqlite3.Row
         try:
+            connection.execute("PRAGMA busy_timeout = 15000;")
             yield connection
         finally:
             connection.close()

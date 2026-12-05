@@ -1257,3 +1257,204 @@ def test_setup_context_aware_from_candidate_profile_and_jd_analysis_plus_shell_d
         assert stranger_setup.status_code == 200
         assert "Acme FinTech" not in stranger_setup.text
         assert "data-jd-setup-card" not in stranger_setup.text
+
+
+def test_multi_port_cookie_isolation_prevents_spontaneous_logout(tmp_path: Path) -> None:
+    """Ports on 127.0.0.1 isolate session cookies, upgrade legacy cookies, and never wipe peer ports."""
+    import sqlite3
+    from source.Control.interview_controller import port_owner_cookie_name
+
+    dir_8111 = tmp_path / "instance_8111"
+    dir_8100 = tmp_path / "instance_8100"
+    dir_8111.mkdir(parents=True, exist_ok=True)
+    dir_8100.mkdir(parents=True, exist_ok=True)
+
+    app_8111 = _make_sqlite_app(dir_8111, "interview_8111.sqlite3")
+    app_8100 = _make_sqlite_app(dir_8100, "interview_8100.sqlite3")
+
+    key_8111 = (dir_8111 / ".auth_signing.key").read_bytes()
+    key_8100 = (dir_8100 / ".auth_signing.key").read_bytes()
+    assert len(key_8111) >= 32 and len(key_8100) >= 32
+    assert key_8111 != key_8100
+
+    # Verify SQLite WAL mode and 15000ms busy_timeout on file-backed repositories
+    with sqlite3.connect(dir_8111 / "interview_8111.sqlite3") as check_conn:
+        journal_mode = check_conn.execute("PRAGMA journal_mode;").fetchone()[0]
+        assert str(journal_mode).lower() == "wal"
+    with app_8111.state.container.session_repo._connect() as repo_conn:
+        assert repo_conn.execute("PRAGMA busy_timeout;").fetchone()[0] == 15000
+    with app_8111.state.container.learning_path_repo._connect() as lp_conn:
+        assert lp_conn.execute("PRAGMA busy_timeout;").fetchone()[0] == 15000
+    with app_8111.state.container.notification_repo._connect() as notif_conn:
+        assert notif_conn.execute("PRAGMA busy_timeout;").fetchone()[0] == 15000
+
+    with (
+        TestClient(app_8111, base_url="http://127.0.0.1:8111") as client_8111,
+        TestClient(app_8100, base_url="http://127.0.0.1:8100") as client_8100,
+    ):
+        # 1. Registering and logging in on :8111 sets BOTH interview_owner_id and interview_owner_id_8111
+        reg_8111 = client_8111.post(
+            "/auth/register",
+            headers={"Origin": "http://127.0.0.1:8111"},
+            data={
+                "display_name": "Port 8111 Learner",
+                "email": "port8111@example.test",
+                "password": "Local-Fixture-Only-8111!",
+                "password_confirm": "Local-Fixture-Only-8111!",
+                "next": "/dashboard",
+            },
+            follow_redirects=False,
+        )
+        assert reg_8111.status_code == 303
+        reg_cookies = reg_8111.headers.get_list("set-cookie")
+        assert any(c.startswith(f"{OWNER_COOKIE_NAME}=account_") for c in reg_cookies)
+        assert any(c.startswith(f"{OWNER_COOKIE_NAME}_8111=account_") for c in reg_cookies)
+        assert not any("Max-Age=0" in c for c in reg_cookies)
+
+        login_8111 = client_8111.post(
+            "/auth/login",
+            headers={"Origin": "http://127.0.0.1:8111"},
+            data={
+                "email": "port8111@example.test",
+                "password": "Local-Fixture-Only-8111!",
+                "next": "/dashboard",
+            },
+            follow_redirects=False,
+        )
+        assert login_8111.status_code == 303
+        login_cookies = login_8111.headers.get_list("set-cookie")
+        assert any(c.startswith(f"{OWNER_COOKIE_NAME}=account_") for c in login_cookies)
+        assert any(c.startswith(f"{OWNER_COOKIE_NAME}_8111=account_") for c in login_cookies)
+
+        token_8111 = client_8111.cookies.get(f"{OWNER_COOKIE_NAME}_8111")
+        assert token_8111 and token_8111.startswith("account_")
+        assert client_8111.cookies.get(OWNER_COOKIE_NAME) == token_8111
+
+        # Register an independent account on :8100 with its own distinct signing key
+        reg_8100 = client_8100.post(
+            "/auth/register",
+            headers={"Origin": "http://127.0.0.1:8100"},
+            data={
+                "display_name": "Port 8100 Learner",
+                "email": "port8100@example.test",
+                "password": "Local-Fixture-Only-8100!",
+                "password_confirm": "Local-Fixture-Only-8100!",
+                "next": "/dashboard",
+            },
+            follow_redirects=False,
+        )
+        assert reg_8100.status_code == 303
+        token_8100 = client_8100.cookies.get(f"{OWNER_COOKIE_NAME}_8100")
+        assert token_8100 and token_8100.startswith("account_")
+        assert token_8100 != token_8111
+        assert app_8111.state.container.auth_controller.account_for_owner_token(token_8100) is None
+
+        # 2a. Simulate an older worktree server deleting shared interview_owner_id from browser jar
+        client_8111.cookies.clear()
+        client_8111.cookies.set(
+            f"{OWNER_COOKIE_NAME}_8111", token_8111, domain="127.0.0.1", path="/"
+        )
+        assert client_8111.get("/dashboard", follow_redirects=False).status_code == 200
+        assert client_8111.get("/auth/me").json()["authenticated"] is True
+        assert (
+            client_8111.get(
+                "/notifications/unread-count", headers={"Accept": "application/json"}
+            ).status_code
+            == 200
+        )
+        assert (
+            client_8111.post(
+                "/api/jd-analyses",
+                json={"raw_text": "Backend Python FastAPI PostgreSQL transaction pytest."},
+            ).status_code
+            == 201
+        )
+        assert client_8111.get("/replays", follow_redirects=False).status_code == 200
+
+        # 2b. Simulate :8100 overwriting shared interview_owner_id with account_<other>.<sig_8100>
+        client_8111.cookies.set(
+            OWNER_COOKIE_NAME, token_8100, domain="127.0.0.1", path="/"
+        )
+        assert client_8111.get("/dashboard", follow_redirects=False).status_code == 200
+        me_8111 = client_8111.get("/auth/me").json()
+        assert me_8111["authenticated"] is True
+        assert me_8111["email"] == "port8111@example.test"
+        assert (
+            client_8111.get(
+                "/notifications/unread-count", headers={"Accept": "application/json"}
+            ).status_code
+            == 200
+        )
+        assert (
+            client_8111.post(
+                "/api/jd-analyses",
+                json={"raw_text": "Java Spring Boot SQL transaction isolation."},
+            ).status_code
+            == 201
+        )
+        assert len(client_8111.get("/api/jd-analyses").json()["analyses"]) == 2
+        assert client_8111.get("/replays", follow_redirects=False).status_code == 200
+
+        # 3. Legacy session auto-upgrade: ONLY Cookie: interview_owner_id=<valid_8111_token>
+        with TestClient(app_8111, base_url="http://127.0.0.1:8111") as legacy_8111:
+            upgraded = legacy_8111.get(
+                "/dashboard",
+                headers={"Cookie": f"{OWNER_COOKIE_NAME}={token_8111}"},
+                follow_redirects=False,
+            )
+            assert upgraded.status_code == 200
+            upgraded_cookies = upgraded.headers.get_list("set-cookie")
+            assert any(
+                c.startswith(f"{OWNER_COOKIE_NAME}_8111={token_8111}") for c in upgraded_cookies
+            )
+
+        # 4. Mutual non-destruction: hitting :8111/ with ONLY :8100's shared cookie never emits Max-Age=0
+        with TestClient(app_8111, base_url="http://127.0.0.1:8111") as visitor_from_8100:
+            home_res = visitor_from_8100.get(
+                "/",
+                headers={"Cookie": f"{OWNER_COOKIE_NAME}={token_8100}"},
+            )
+            assert home_res.status_code == 200
+            home_cookies = home_res.headers.get_list("set-cookie")
+            assert not any(
+                c.startswith(f"{OWNER_COOKIE_NAME}=") and "Max-Age=0" in c for c in home_cookies
+            )
+
+            dash_res = visitor_from_8100.get(
+                "/dashboard",
+                headers={"Cookie": f"{OWNER_COOKIE_NAME}={token_8100}"},
+                follow_redirects=False,
+            )
+            assert dash_res.status_code == 303
+            dash_cookies = dash_res.headers.get_list("set-cookie")
+            assert not any(
+                c.startswith(f"{OWNER_COOKIE_NAME}=") and "Max-Age=0" in c for c in dash_cookies
+            )
+
+        # 5. Clean port logout on :8111 clears interview_owner_id_8111 while preserving :8100's shared cookie
+        assert client_8111.cookies.get(OWNER_COOKIE_NAME) == token_8100
+        assert client_8111.cookies.get(f"{OWNER_COOKIE_NAME}_8111") == token_8111
+        logout_8111 = client_8111.post(
+            "/auth/logout",
+            headers={"Origin": "http://127.0.0.1:8111"},
+            follow_redirects=False,
+        )
+        assert logout_8111.status_code == 303
+        logout_cookies = logout_8111.headers.get_list("set-cookie")
+        assert any(
+            c.startswith(f"{OWNER_COOKIE_NAME}_8111=") and "Max-Age=0" in c for c in logout_cookies
+        )
+        assert not any(c.startswith(f"{OWNER_COOKIE_NAME}=") for c in logout_cookies)
+
+        # :8111 is now cleanly logged out while token_8100 remains valid on :8100
+        assert client_8111.get("/auth/me").json() == {"authenticated": False}
+        assert client_8111.get("/dashboard", follow_redirects=False).status_code == 303
+        assert (
+            client_8100.get(
+                "/dashboard",
+                headers={"Cookie": f"{OWNER_COOKIE_NAME}={token_8100}"},
+                follow_redirects=False,
+            ).status_code
+            == 200
+        )
+    del port_owner_cookie_name

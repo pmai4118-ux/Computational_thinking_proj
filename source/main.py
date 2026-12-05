@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from contextlib import asynccontextmanager
+from http.cookies import SimpleCookie
 from pathlib import Path
 import inspect
 import json
@@ -47,9 +48,11 @@ from source.Control.session_summary_controller import (
     build_session_summary_router,
 )
 from source.Control.interview_controller import (
+    OWNER_COOKIE_MAX_AGE,
     OWNER_COOKIE_NAME,
     InterviewController,
     build_interview_router,
+    port_owner_cookie_name,
     register_api_exception_handlers,
 )
 from source.Model.repositories.interfaces import (
@@ -472,11 +475,13 @@ def create_app(
         )
 
     def _should_clear_invalid_account_cookie(
-        owner_token: str | None, response: Response
+        owner_token: str | None,
+        response: Response,
+        cookie_name: str = OWNER_COOKIE_NAME,
     ) -> bool:
         if not owner_token or not owner_token.strip().startswith("account_"):
             return False
-        cookie_prefix = f"{OWNER_COOKIE_NAME.lower()}="
+        cookie_prefix = f"{cookie_name.lower()}="
         has_replacement_cookie = any(
             key.lower() == b"set-cookie"
             and value.decode("latin-1").lstrip().lower().startswith(cookie_prefix)
@@ -611,8 +616,123 @@ def create_app(
         if path == "/static" or path.startswith("/static/"):
             return await call_next(request)
 
-        owner_token = request.cookies.get(OWNER_COOKIE_NAME)
-        account = auth_controller.account_for_owner_token(owner_token)
+        port_cookie = port_owner_cookie_name(request)
+        shared_token = request.cookies.get(OWNER_COOKIE_NAME)
+        port_token = request.cookies.get(port_cookie) if port_cookie else None
+        request.state.raw_shared_owner_cookie = shared_token
+        request.state.raw_port_owner_cookie = port_token
+
+        port_account = auth_controller.account_for_owner_token(port_token) if port_token else None
+        if port_account is not None:
+            account = port_account
+            owner_token = port_token
+            promote_port_cookie = False
+        else:
+            shared_account = (
+                auth_controller.account_for_owner_token(shared_token) if shared_token else None
+            )
+            if shared_account is not None:
+                account = shared_account
+                owner_token = shared_token
+                promote_port_cookie = bool(port_cookie and port_token != shared_token)
+            else:
+                account = None
+                promote_port_cookie = False
+                if port_token and not port_token.strip().startswith("account_"):
+                    owner_token = port_token
+                elif shared_token and not shared_token.strip().startswith("account_"):
+                    owner_token = shared_token
+                else:
+                    owner_token = port_token if port_token is not None else shared_token
+
+        merged_cookies = dict(request.cookies)
+        if owner_token is not None:
+            merged_cookies[OWNER_COOKIE_NAME] = owner_token
+        else:
+            merged_cookies.pop(OWNER_COOKIE_NAME, None)
+        non_cookie_headers = [
+            (hdr_k, hdr_v)
+            for hdr_k, hdr_v in request.scope.get("headers", [])
+            if hdr_k.lower() != b"cookie"
+        ]
+        if merged_cookies:
+            cookie_header_value = "; ".join(f"{k}={v}" for k, v in merged_cookies.items())
+            non_cookie_headers.append((b"cookie", cookie_header_value.encode("latin-1")))
+        request.scope["headers"] = non_cookie_headers
+        if hasattr(request, "_headers"):
+            delattr(request, "_headers")
+        request._cookies = merged_cookies
+
+        def _sync_port_cookie_if_needed(response: Response) -> None:
+            if port_cookie is None:
+                return
+            port_cookie_prefix = f"{port_cookie.lower()}="
+            owner_cookie_prefix = f"{OWNER_COOKIE_NAME.lower()}="
+            mirrored_token: str | None = None
+            for header_key, header_val in response.raw_headers:
+                if header_key.lower() != b"set-cookie":
+                    continue
+                raw_cookie = header_val.decode("latin-1").lstrip()
+                lowered_cookie = raw_cookie.lower()
+                if lowered_cookie.startswith(port_cookie_prefix):
+                    return
+                if lowered_cookie.startswith(owner_cookie_prefix):
+                    parsed_cookie = SimpleCookie()
+                    try:
+                        parsed_cookie.load(raw_cookie)
+                    except Exception:
+                        parsed_cookie = SimpleCookie()
+                    morsel = parsed_cookie.get(OWNER_COOKIE_NAME)
+                    if morsel is not None:
+                        candidate_val = morsel.value
+                        max_age_raw = str(morsel["max-age"]).strip()
+                        if candidate_val and max_age_raw != "0":
+                            if account is None or candidate_val.startswith("account_"):
+                                mirrored_token = candidate_val
+                        else:
+                            mirrored_token = None
+            if mirrored_token:
+                response.set_cookie(
+                    port_cookie,
+                    mirrored_token,
+                    max_age=OWNER_COOKIE_MAX_AGE if mirrored_token.startswith("account_") else None,
+                    path="/",
+                    httponly=True,
+                    samesite="lax",
+                    secure=request.url.scheme == "https",
+                )
+                return
+            if promote_port_cookie and owner_token:
+                response.set_cookie(
+                    port_cookie,
+                    owner_token,
+                    max_age=OWNER_COOKIE_MAX_AGE,
+                    path="/",
+                    httponly=True,
+                    samesite="lax",
+                    secure=request.url.scheme == "https",
+                )
+
+        def _clear_invalid_port_or_shared_cookie(response: Response) -> None:
+            if port_cookie is None:
+                if _should_clear_invalid_account_cookie(shared_token, response, OWNER_COOKIE_NAME):
+                    response.delete_cookie(
+                        OWNER_COOKIE_NAME,
+                        path="/",
+                        httponly=True,
+                        samesite="lax",
+                        secure=request.url.scheme == "https",
+                    )
+            else:
+                if _should_clear_invalid_account_cookie(port_token, response, port_cookie):
+                    response.delete_cookie(
+                        port_cookie,
+                        path="/",
+                        httponly=True,
+                        samesite="lax",
+                        secure=request.url.scheme == "https",
+                    )
+
         if account is not None:
             request.state.account_id = account.account_id
             response = await call_next(request)
@@ -620,6 +740,7 @@ def create_app(
             existing_vary = response.headers.get("Vary", "")
             if "cookie" not in existing_vary.casefold():
                 response.headers["Vary"] = f"{existing_vary}, Cookie" if existing_vary else "Cookie"
+            _sync_port_cookie_if_needed(response)
             return response
 
         public_read = (
@@ -629,14 +750,8 @@ def create_app(
         )
         if public_read:
             response = await call_next(request)
-            if _should_clear_invalid_account_cookie(owner_token, response):
-                response.delete_cookie(
-                    OWNER_COOKIE_NAME,
-                    path="/",
-                    httponly=True,
-                    samesite="lax",
-                    secure=request.url.scheme == "https",
-                )
+            _sync_port_cookie_if_needed(response)
+            _clear_invalid_port_or_shared_cookie(response)
             return response
 
         accept_header = request.headers.get("accept", "").casefold()
@@ -652,14 +767,7 @@ def create_app(
         else:
             response = RedirectResponse(login_url, status_code=303)
             response.headers["Cache-Control"] = "no-store"
-        if _should_clear_invalid_account_cookie(owner_token, response):
-            response.delete_cookie(
-                OWNER_COOKIE_NAME,
-                path="/",
-                httponly=True,
-                samesite="lax",
-                secure=request.url.scheme == "https",
-            )
+        _clear_invalid_port_or_shared_cookie(response)
         return response
 
     app.state.container = AppContainer(

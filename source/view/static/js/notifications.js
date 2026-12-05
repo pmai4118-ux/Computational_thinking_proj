@@ -51,6 +51,64 @@
     return `${pathname}${search || ""}`;
   }
 
+  function isPublicUiPath(pathname) {
+    if (typeof pathname !== "string" || !pathname.startsWith("/")) return false;
+    const norm = pathname.length > 1 ? pathname.replace(/\/+$/, "") || "/" : pathname;
+    return (
+      norm === "/" ||
+      norm === "/question-bank" ||
+      norm === "/auth/login" ||
+      norm.startsWith("/auth/login/") ||
+      norm === "/auth/register" ||
+      norm.startsWith("/auth/register/") ||
+      norm === "/auth/logout" ||
+      norm.startsWith("/auth/logout/")
+    );
+  }
+
+  const TEXT_INPUT_TYPES = new Set([
+    "",
+    "text",
+    "search",
+    "email",
+    "url",
+    "tel",
+    "password",
+    "number",
+  ]);
+
+  function findEditorById(id) {
+    if (typeof document === "undefined" || !document) return null;
+    if (typeof document.getElementById === "function") {
+      const found = document.getElementById(id);
+      if (found) return found;
+    }
+    if (typeof document.querySelector === "function") {
+      return document.querySelector(`#${id}`);
+    }
+    return null;
+  }
+
+  function hasActiveUnsavedEditor() {
+    if (typeof document === "undefined" || !document) return false;
+    const active = document.activeElement;
+    if (active && !active.readOnly && !active.disabled && typeof active.tagName === "string") {
+      const tag = active.tagName.toUpperCase();
+      if (tag === "TEXTAREA") return true;
+      if (tag === "INPUT") {
+        const inputType = typeof active.type === "string" ? active.type.toLowerCase() : "text";
+        if (TEXT_INPUT_TYPES.has(inputType)) return true;
+      }
+    }
+    for (const id of ["jd-raw-text", "answer-text", "answer-code"]) {
+      const el = findEditorById(id);
+      if (el && typeof el.value === "string" && el.value.trim().length > 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   function renderDemoTooltips() {
     for (const chip of queryAll("[data-demo-tooltip-vi]")) {
       const tip = isEn
@@ -108,6 +166,20 @@
       }
       const dashName = document.querySelector?.("[data-dash-name]");
       if (dashName) dashName.textContent = currentAccountName;
+    } else if (isAuthenticated === false) {
+      const signInLabel = isEn ? "Sign in" : "Đăng nhập";
+      for (const pill of queryAll("[data-session-owner-pill]")) {
+        pill.setAttribute("title", signInLabel);
+        pill.setAttribute("aria-label", signInLabel);
+        const titleNode =
+          (typeof pill.querySelector === "function" &&
+            pill.querySelector("[data-session-owner-title]")) ||
+          fallbackTitle;
+        if (titleNode) titleNode.textContent = signInLabel;
+      }
+      for (const titleNode of queryAll("[data-session-owner-title]")) {
+        titleNode.textContent = signInLabel;
+      }
     } else {
       const defaultLabel = isEn ? "Account" : "Tài khoản";
       for (const pill of queryAll("[data-session-owner-pill]")) {
@@ -136,11 +208,24 @@
     })
       .then(async (response) => {
         const payload = await response.json().catch(() => null);
-        if (response.status === 401 && payload && payload.login_url && typeof window !== "undefined" && window.location && typeof window.location.assign === "function") {
-          const pathname = typeof window.location.pathname === "string" ? window.location.pathname : "";
-          const search = typeof window.location.search === "string" ? window.location.search : "";
-          const uiPath = safeClientNextPath(pathname, search);
-          window.location.assign(uiPath ? `/auth/login?next=${encodeURIComponent(uiPath)}` : payload.login_url);
+        if (response.status === 401) {
+          for (const badge of badges) badge.hidden = true;
+          if (
+            payload &&
+            payload.login_url &&
+            typeof window !== "undefined" &&
+            window.location &&
+            typeof window.location.assign === "function"
+          ) {
+            const pathname = typeof window.location.pathname === "string" ? window.location.pathname : "";
+            const search = typeof window.location.search === "string" ? window.location.search : "";
+            if (!isPublicUiPath(pathname) && !hasActiveUnsavedEditor()) {
+              const uiPath = safeClientNextPath(pathname, search);
+              window.location.assign(
+                uiPath ? `/auth/login?next=${encodeURIComponent(uiPath)}` : payload.login_url
+              );
+            }
+          }
         }
         if (!response.ok) throw new Error("Notification count is unavailable.");
         return payload;
@@ -196,11 +281,50 @@
           sidebarAccountIcon.textContent = authenticated ? "account_circle" : "login";
         }
       }
-      if (!authenticated && typeof window !== "undefined" && window.location) {
-        const uiPath = safeClientNextPath(window.location.pathname || "", window.location.search || "");
-        window.location.assign(
-          uiPath ? `/auth/login?next=${encodeURIComponent(uiPath)}` : "/auth/login"
-        );
+      if (!authenticated) {
+        currentAccountName = "";
+        const signInLabel = isEn ? "Sign in" : "Đăng nhập";
+        const pathname =
+          typeof window !== "undefined" && window.location && typeof window.location.pathname === "string"
+            ? window.location.pathname
+            : "";
+        const search =
+          typeof window !== "undefined" && window.location && typeof window.location.search === "string"
+            ? window.location.search
+            : "";
+        const uiPath = pathname ? safeClientNextPath(pathname, search) : null;
+        const loginHref = uiPath ? `/auth/login?next=${encodeURIComponent(uiPath)}` : "/auth/login";
+        for (const pill of ownerPills) {
+          pill.setAttribute("title", signInLabel);
+          pill.setAttribute("aria-label", signInLabel);
+          if (typeof pill.tagName === "string" && pill.tagName.toUpperCase() === "A") {
+            pill.setAttribute("href", loginHref);
+          }
+          const avatar =
+            (typeof pill.querySelector === "function" &&
+              pill.querySelector("[data-session-owner-avatar]")) ||
+            fallbackAvatar;
+          const title =
+            (typeof pill.querySelector === "function" &&
+              pill.querySelector("[data-session-owner-title]")) ||
+            fallbackTitle;
+          if (avatar) {
+            avatar.classList?.remove?.("is-user-initial");
+            if (typeof avatar.textContent === "string" && avatar.textContent.trim()) {
+              avatar.textContent = "?";
+            }
+          }
+          if (title) title.textContent = signInLabel;
+        }
+        if (
+          typeof window !== "undefined" &&
+          window.location &&
+          typeof window.location.assign === "function" &&
+          !isPublicUiPath(pathname) &&
+          !hasActiveUnsavedEditor()
+        ) {
+          window.location.assign(loginHref);
+        }
         return;
       }
       if (!authenticated || !data.display_name) return;

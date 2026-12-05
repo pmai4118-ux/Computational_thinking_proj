@@ -196,9 +196,10 @@ class SQLiteRepositoryStore:
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
-        conn = sqlite3.connect(self.database_path)
+        conn = sqlite3.connect(self.database_path, timeout=15.0)
         conn.row_factory = sqlite3.Row
         try:
+            conn.execute("PRAGMA busy_timeout = 15000;")
             conn.execute("PRAGMA foreign_keys = ON;")
             yield conn
         finally:
@@ -207,6 +208,8 @@ class SQLiteRepositoryStore:
     def initialize_schema(self) -> None:
         ddl = SCHEMA_PATH.read_text(encoding="utf-8")
         with self._connect() as conn:
+            if str(self.database_path) != ":memory:":
+                conn.execute("PRAGMA journal_mode = WAL;")
             with conn:
                 conn.executescript(ddl)
                 conn.execute("PRAGMA foreign_keys = ON;")

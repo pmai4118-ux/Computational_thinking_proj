@@ -16,14 +16,17 @@ from source.Control.auth_controller import (
     AuthenticationFailed,
     LoginRateLimited,
 )
-from source.Control.interview_controller import OWNER_COOKIE_NAME
+from source.Control.interview_controller import (
+    OWNER_COOKIE_MAX_AGE,
+    OWNER_COOKIE_NAME,
+    port_owner_cookie_name,
+)
 from source.Model.account import Account
 from source.Model.candidate_profile import CandidateProfile
 from source.view.pages import create_template_environment
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 MAX_AUTH_BODY = 32 * 1024
-OWNER_COOKIE_MAX_AGE = 60 * 60 * 24 * 30
 CAREER_STAGE_LABELS = {
     "intern": "Sinh viên thực tập",
     "fresher": "Mới tốt nghiệp",
@@ -482,8 +485,27 @@ def build_auth_pages_router(controller: AuthController) -> APIRouter:
         if not _same_origin(request):
             return RedirectResponse("/auth/account", status_code=status.HTTP_303_SEE_OTHER)
         response = RedirectResponse("/auth/login", status_code=status.HTTP_303_SEE_OTHER)
-        response.delete_cookie(OWNER_COOKIE_NAME, path="/", httponly=True, samesite="lax",
-                              secure=request.url.scheme == "https")
+        secure = request.url.scheme == "https"
+        port_cookie = port_owner_cookie_name(request)
+        if port_cookie:
+            response.delete_cookie(
+                port_cookie, path="/", httponly=True, samesite="lax", secure=secure
+            )
+            raw_shared = getattr(
+                request.state, "raw_shared_owner_cookie", request.cookies.get(OWNER_COOKIE_NAME)
+            )
+            if (
+                not raw_shared
+                or not raw_shared.strip().startswith("account_")
+                or controller.account_for_owner_token(raw_shared) is not None
+            ):
+                response.delete_cookie(
+                    OWNER_COOKIE_NAME, path="/", httponly=True, samesite="lax", secure=secure
+                )
+        else:
+            response.delete_cookie(
+                OWNER_COOKIE_NAME, path="/", httponly=True, samesite="lax", secure=secure
+            )
         return response
 
     return router

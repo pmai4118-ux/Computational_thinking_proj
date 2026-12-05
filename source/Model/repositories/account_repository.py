@@ -37,48 +37,52 @@ class SQLiteAccountRepository:
     def __init__(self, database_path: Path | str) -> None:
         self.database_path = Path(database_path)
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as connection, connection:
-            connection.executescript(
-                """
-                CREATE TABLE IF NOT EXISTS accounts (
-                    id TEXT PRIMARY KEY,
-                    email TEXT NOT NULL COLLATE NOCASE UNIQUE,
-                    display_name TEXT NOT NULL DEFAULT '',
-                    password_hash TEXT,
-                    created_at TEXT NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS auth_attempts (
-                    fingerprint TEXT NOT NULL,
-                    attempted_at TEXT NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS candidate_profiles (
-                    account_id TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
-                    phone TEXT NOT NULL DEFAULT '',
-                    linkedin_url TEXT NOT NULL DEFAULT '',
-                    github_url TEXT NOT NULL DEFAULT '',
-                    university TEXT NOT NULL DEFAULT '',
-                    major TEXT NOT NULL DEFAULT '',
-                    graduation_year INTEGER,
-                    semester INTEGER,
-                    career_stage TEXT NOT NULL DEFAULT '',
-                    target_position TEXT NOT NULL DEFAULT ''
-                );
-                CREATE INDEX IF NOT EXISTS idx_auth_attempts_recent
-                    ON auth_attempts (fingerprint, attempted_at);
-                """
-            )
-            columns = {row[1] for row in connection.execute("PRAGMA table_info(accounts)")}
-            if "display_name" not in columns:
-                connection.execute(
-                    "ALTER TABLE accounts ADD COLUMN display_name TEXT NOT NULL DEFAULT ''"
+        with self._connect() as connection:
+            if str(self.database_path) != ":memory:":
+                connection.execute("PRAGMA journal_mode = WAL;")
+            with connection:
+                connection.executescript(
+                    """
+                    CREATE TABLE IF NOT EXISTS accounts (
+                        id TEXT PRIMARY KEY,
+                        email TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                        display_name TEXT NOT NULL DEFAULT '',
+                        password_hash TEXT,
+                        created_at TEXT NOT NULL
+                    );
+                    CREATE TABLE IF NOT EXISTS auth_attempts (
+                        fingerprint TEXT NOT NULL,
+                        attempted_at TEXT NOT NULL
+                    );
+                    CREATE TABLE IF NOT EXISTS candidate_profiles (
+                        account_id TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+                        phone TEXT NOT NULL DEFAULT '',
+                        linkedin_url TEXT NOT NULL DEFAULT '',
+                        github_url TEXT NOT NULL DEFAULT '',
+                        university TEXT NOT NULL DEFAULT '',
+                        major TEXT NOT NULL DEFAULT '',
+                        graduation_year INTEGER,
+                        semester INTEGER,
+                        career_stage TEXT NOT NULL DEFAULT '',
+                        target_position TEXT NOT NULL DEFAULT ''
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_auth_attempts_recent
+                        ON auth_attempts (fingerprint, attempted_at);
+                    """
                 )
+                columns = {row[1] for row in connection.execute("PRAGMA table_info(accounts)")}
+                if "display_name" not in columns:
+                    connection.execute(
+                        "ALTER TABLE accounts ADD COLUMN display_name TEXT NOT NULL DEFAULT ''"
+                    )
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
-        connection = sqlite3.connect(self.database_path, timeout=10)
+        connection = sqlite3.connect(self.database_path, timeout=15.0)
         connection.row_factory = sqlite3.Row
-        connection.execute("PRAGMA foreign_keys = ON;")
         try:
+            connection.execute("PRAGMA busy_timeout = 15000;")
+            connection.execute("PRAGMA foreign_keys = ON;")
             yield connection
         finally:
             connection.close()
