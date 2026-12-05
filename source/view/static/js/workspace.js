@@ -253,6 +253,7 @@
     error.hidden = false;
     if (errorActions) errorActions.hidden = !allowCopy;
     error.focus();
+    window.InterviewSoundFX?.playSoftError();
   }
 
   function updateCounter() {
@@ -593,6 +594,12 @@
           await navigator.clipboard.writeText(fullDraft);
         }
         if (copyDraftLabel) copyDraftLabel.textContent = "Đã sao chép bản nháp";
+        copyDraftBtn.classList.remove("ux-copy-pop");
+        void copyDraftBtn.offsetWidth;
+        copyDraftBtn.classList.add("ux-copy-pop");
+        if (typeof window.setTimeout === "function") {
+          window.setTimeout(() => copyDraftBtn.classList.remove("ux-copy-pop"), 350);
+        }
       } catch (_err) {
         if (copyDraftLabel) copyDraftLabel.textContent = "Hãy bôi đen ô trả lời để sao chép";
       }
@@ -807,6 +814,7 @@
       return;
     }
     setBusy(true);
+    window.InterviewSoundFX?.playSend();
     if (error) error.hidden = true;
     if (errorActions) errorActions.hidden = true;
     window.InterviewActivity?.buttonBusy(submit, true);

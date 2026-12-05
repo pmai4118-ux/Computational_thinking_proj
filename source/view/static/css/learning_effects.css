@@ -4,24 +4,6 @@
   background-image: radial-gradient(color-mix(in srgb, var(--color-border-strong) 48%, transparent) .8px, transparent .8px);
 }
 
-/* This transparent layer never takes focus or intercepts a click. */
-.learning-fireworks {
-  position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100dvh;
-  max-width: none;
-  max-height: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  pointer-events: none;
-  z-index: 10000;
-}
-.learning-fireworks::backdrop { background: transparent; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .learning-fireworks { display: none; } }
-
 /* Language is an explicit choice; the page title stays about the student's plan. */
 .roadmap-page-header {
   flex-direction: row;

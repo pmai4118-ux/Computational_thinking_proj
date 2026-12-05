@@ -63,9 +63,6 @@
       {% if demo_mode_label %}
         <span class="v2-demo-chip" data-i18n-phrase="{{ demo_mode_label }}">{{ demo_mode_label | tr }}</span>
       {% endif %}
-      <a class="v2-inline-link dash-jd-shortcut" href="/jd">
-        <span data-i18n-phrase="Sắp phỏng vấn? Dán JD để lọc trọng tâm">{{ 'Sắp phỏng vấn? Dán JD để lọc trọng tâm' | tr }}</span>{{ icon('arrow-right', 15, 'ui-icon dash-jd-shortcut__arrow') }}
-      </a>
     </div>
   </header>
 
@@ -73,7 +70,7 @@
   <section class="v2-priority-card dash-next-card" aria-labelledby="dash-next-heading">
     <div class="dash-next-card__copy">
       {% if dashboard.resume_session_id %}
-        <span class="dash-next-chip" data-dash-next-chip data-i18n-phrase="Việc tiếp theo · Đang dở">{{ 'Việc tiếp theo · Đang dở' | tr }}</span>
+        <span class="dash-next-chip" data-dash-next-chip data-i18n-phrase="Việc tiếp theo · Đang thực hiện">{{ 'Việc tiếp theo · Đang thực hiện' | tr }}</span>
       {% else %}
         <span class="dash-next-chip" data-dash-next-chip data-i18n-phrase="Việc tiếp theo · Sẵn sàng">{{ 'Việc tiếp theo · Sẵn sàng' | tr }}</span>
       {% endif %}
@@ -82,7 +79,7 @@
         {% if ns.resume_item %}
           {{ ('Continue ' ~ render_session_title(ns.resume_item) ~ ' · ') if active_lang == 'en' else ('Tiếp tục ' ~ render_session_title(ns.resume_item) ~ ' · ') }}<span style="white-space: nowrap;">{{ ('Question ' ~ (ns.resume_item.current_index + 1) ~ ' / ' ~ ns.resume_item.total_questions) if active_lang == 'en' else ('Câu ' ~ (ns.resume_item.current_index + 1) ~ ' / ' ~ ns.resume_item.total_questions) }}</span>
         {% elif dashboard.resume_session_id %}
-          <span data-i18n-phrase="Tiếp tục phiên phỏng vấn đang dở">{{ 'Tiếp tục phiên phỏng vấn đang dở' | tr }}</span>
+          <span data-i18n-phrase="Tiếp tục phiên phỏng vấn đang thực hiện">{{ 'Tiếp tục phiên phỏng vấn đang thực hiện' | tr }}</span>
         {% else %}
           <span data-i18n-phrase="Bắt đầu phiên phỏng vấn thử mới">{{ 'Bắt đầu phiên phỏng vấn thử mới' | tr }}</span>
         {% endif %}
@@ -396,7 +393,7 @@
 
               <div class="dash-session-row__right">
                 {% if item.state.value == "in_progress" %}
-                  <span class="dash-status-chip dash-status-chip--progress" data-i18n-phrase="Đang dở">{{ 'Đang dở' | tr }}</span>
+                  <span class="dash-status-chip dash-status-chip--progress" data-i18n-phrase="Đang thực hiện">{{ 'Đang thực hiện' | tr }}</span>
                 {% elif item.state.value == "completed" %}
                   <span class="dash-status-chip dash-status-chip--met" data-i18n-phrase="Hoàn tất">{{ 'Hoàn tất' | tr }}</span>
                 {% elif item.state.value == "ended_early" %}

@@ -286,7 +286,8 @@ body.candidate-page-body .v2-password-wrap:focus-within {
 }
 
 body.auth-page .v2-password-wrap .form-input,
-body.candidate-page-body .v2-password-wrap .form-input {
+body.candidate-page-body .v2-password-wrap .form-input,
+body.candidate-page-body .candidate-field .v2-password-wrap .form-input {
   flex: 1 1 auto;
   min-width: 0;
   height: 100%;
@@ -303,9 +304,11 @@ body.candidate-page-body .v2-password-wrap .form-input {
 }
 
 body.auth-page .v2-password-wrap .form-input:focus,
-body.candidate-page-body .v2-password-wrap .form-input:focus {
+body.candidate-page-body .v2-password-wrap .form-input:focus,
+body.candidate-page-body .candidate-field .v2-password-wrap .form-input:focus {
   outline: none;
   border: 0;
+  box-shadow: none;
 }
 
 body.auth-page .v2-password-toggle,

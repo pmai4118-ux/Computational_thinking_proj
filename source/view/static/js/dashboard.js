@@ -266,7 +266,7 @@
       : null;
 
     if (data.resume_session_id) {
-      if (nextChip) nextChip.textContent = isEn ? "Next Action · In Progress" : "Việc tiếp theo · Đang dở";
+      if (nextChip) nextChip.textContent = isEn ? "Next Action · In Progress" : "Việc tiếp theo · Đang thực hiện";
       if (nextTitle) {
         if (resumeItem) {
           const localizedResumeTitle = formatSessionTitle(resumeItem);
@@ -277,7 +277,7 @@
           qChunk.style.whiteSpace = "nowrap";
           nextTitle.replaceChildren(document.createTextNode(prefix), qChunk);
         } else {
-          nextTitle.textContent = isEn ? "Resume interview session in progress" : "Tiếp tục phiên phỏng vấn đang dở";
+          nextTitle.textContent = isEn ? "Resume interview session in progress" : "Tiếp tục phiên phỏng vấn đang thực hiện";
         }
       }
       if (nextDesc) {
@@ -1033,7 +1033,7 @@
   /* ---- 5. Recent Interview Sessions (Up to 10 Rows) ---- */
   function buildStatusChip(item) {
     if (item.state === "in_progress") {
-      return el("span", "dash-status-chip dash-status-chip--progress", isEn ? "In progress" : "Đang dở");
+      return el("span", "dash-status-chip dash-status-chip--progress", isEn ? "In progress" : "Đang thực hiện");
     }
     if (item.state === "completed") {
       return el(

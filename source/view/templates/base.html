@@ -14,6 +14,9 @@
       try {
         const saved = localStorage.getItem('interviewus.theme') || localStorage.getItem('interviewus.home-theme');
         document.documentElement.dataset.theme = (saved === 'dark' || saved === 'light') ? saved : 'light';
+        if (localStorage.getItem('interviewus.sidebar-collapsed') === 'true') {
+          document.documentElement.dataset.sidebarCollapsed = 'true';
+        }
       } catch (_) {
         document.documentElement.dataset.theme = 'light';
       }
@@ -88,6 +91,17 @@
                 <span class="v2-brand-subtitle" data-i18n-phrase="{{ 'Sổ tay phỏng vấn' }}">{{ 'Sổ tay phỏng vấn' | tr }}</span>
               </span>
             </a>
+            <button type="button"
+                    class="v2-sidebar-collapse-btn"
+                    data-sidebar-collapse
+                    aria-expanded="true"
+                    aria-label="{{ t('settings.sidebar_collapse') }}"
+                    data-i18n-aria-label="settings.sidebar_collapse"
+                    title="{{ t('settings.sidebar_collapse') }}"
+                    data-i18n-title="settings.sidebar_collapse">
+              <span class="v2-sidebar-collapse-icon v2-sidebar-collapse-icon--collapse" aria-hidden="true">{{ icon('chevron-left', 16) }}</span>
+              <span class="v2-sidebar-collapse-icon v2-sidebar-collapse-icon--expand" aria-hidden="true">{{ icon('chevron-right', 16) }}</span>
+            </button>
           </div>
 
           <nav id="app-navigation" class="v2-sidebar__nav" aria-label="{{ t('nav.aria') }}" data-i18n-aria-label="nav.aria">
@@ -197,19 +211,71 @@
             </a>
           {% endif %}
 
-          <div class="v2-sidebar__controls">
-            <div class="v2-theme-toggle" role="group" aria-label="{{ t('settings.theme_group_aria') }}" data-i18n-aria-label="settings.theme_group_aria">
-              <button type="button" class="theme-switch__button v2-theme-btn" data-theme-mode="light" aria-pressed="true">
-                <span data-i18n="settings.theme_light">{{ t('settings.theme_light') }}</span>
-              </button>
-              <button type="button" class="theme-switch__button v2-theme-btn" data-theme-mode="dark" aria-pressed="false">
-                <span data-i18n="settings.theme_dark">{{ t('settings.theme_dark') }}</span>
-              </button>
-            </div>
+          <div class="v2-quick-settings" data-quick-settings>
+            <button type="button"
+                    class="v2-nav-link v2-quick-settings__trigger"
+                    data-quick-settings-toggle
+                    aria-expanded="false"
+                    aria-controls="quick-settings-popover"
+                    aria-label="{{ t('settings.quick_title') }}"
+                    data-i18n-aria-label="settings.quick_title">
+              {{ icon('settings', 18, 'v2-nav-icon') }}
+              <span data-i18n="settings.quick_title">{{ t('settings.quick_title') }}</span>
+              <span class="v2-quick-settings__dots" aria-hidden="true">{{ icon('more', 16) }}</span>
+            </button>
 
-            <div class="v2-lang-toggle" role="group" aria-label="{{ t('header.lang_aria') }}" data-i18n-aria-label="header.lang_aria">
-              <button type="button" class="v2-lang-btn{% if active_lang == 'vi' %} is-active{% endif %}" data-lang-mode="vi" aria-pressed="{{ 'true' if active_lang == 'vi' else 'false' }}" title="{{ t('header.lang_switch_to_vi') }}" data-i18n-title="header.lang_switch_to_vi">VI</button>
-              <button type="button" class="v2-lang-btn{% if active_lang == 'en' %} is-active{% endif %}" data-lang-mode="en" aria-pressed="{{ 'true' if active_lang == 'en' else 'false' }}" title="{{ t('header.lang_switch_to_en') }}" data-i18n-title="header.lang_switch_to_en">EN</button>
+            <div id="quick-settings-popover"
+                 class="v2-quick-settings__popover"
+                 role="dialog"
+                 aria-label="{{ t('settings.quick_title') }}"
+                 data-i18n-aria-label="settings.quick_title"
+                 hidden>
+              <p class="v2-quick-settings__title" data-i18n="settings.quick_title">{{ t('settings.quick_title') }}</p>
+
+              <div class="v2-quick-settings__row">
+                <span class="v2-quick-settings__label" data-i18n="settings.quick_theme">{{ t('settings.quick_theme') }}</span>
+                <div class="v2-theme-toggle v2-quick-seg" role="group" aria-label="{{ t('settings.theme_group_aria') }}" data-i18n-aria-label="settings.theme_group_aria">
+                  <button type="button" class="theme-switch__button v2-theme-btn v2-quick-seg__btn" data-theme-mode="light" aria-pressed="true">
+                    <span data-i18n="settings.theme_light">{{ t('settings.theme_light') }}</span>
+                    {{ icon('sun', 14) }}
+                  </button>
+                  <button type="button" class="theme-switch__button v2-theme-btn v2-quick-seg__btn" data-theme-mode="dark" aria-pressed="false">
+                    <span data-i18n="settings.theme_dark">{{ t('settings.theme_dark') }}</span>
+                    {{ icon('moon', 14) }}
+                  </button>
+                </div>
+              </div>
+
+              <div class="v2-quick-settings__row">
+                <span class="v2-quick-settings__label">
+                  {{ icon('globe', 16, 'v2-quick-settings__row-icon') }}
+                  <span data-i18n="settings.quick_lang">{{ t('settings.quick_lang') }}</span>
+                </span>
+                <div class="v2-lang-toggle v2-quick-seg" role="group" aria-label="{{ t('header.lang_aria') }}" data-i18n-aria-label="header.lang_aria">
+                  <button type="button" class="v2-lang-btn v2-quick-seg__btn{% if active_lang == 'vi' %} is-active{% endif %}" data-lang-mode="vi" aria-pressed="{{ 'true' if active_lang == 'vi' else 'false' }}" title="{{ t('header.lang_switch_to_vi') }}" data-i18n-title="header.lang_switch_to_vi">VI</button>
+                  <button type="button" class="v2-lang-btn v2-quick-seg__btn{% if active_lang == 'en' %} is-active{% endif %}" data-lang-mode="en" aria-pressed="{{ 'true' if active_lang == 'en' else 'false' }}" title="{{ t('header.lang_switch_to_en') }}" data-i18n-title="header.lang_switch_to_en">EN</button>
+                </div>
+              </div>
+
+              <div class="v2-quick-settings__row">
+                <span class="v2-quick-settings__label">
+                  {{ icon('volume-on', 16, 'v2-quick-settings__row-icon') }}
+                  <span data-i18n="settings.quick_sound">{{ t('settings.quick_sound') }}</span>
+                </span>
+                <button type="button"
+                        class="v2-switch"
+                        role="switch"
+                        data-sound-toggle
+                        data-sound-state="on"
+                        aria-checked="true"
+                        aria-pressed="true"
+                        aria-label="{{ t('settings.sound_toggle_to_off') }}"
+                        data-i18n-aria-label="settings.sound_toggle_to_off"
+                        title="{{ t('settings.sound_toggle_to_off') }}"
+                        data-i18n-title="settings.sound_toggle_to_off">
+                  <span class="v2-switch__thumb" aria-hidden="true"></span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -257,6 +323,10 @@
             <button type="button" class="v2-theme-cycle-btn" data-theme-toggle aria-label="{{ t('settings.theme_toggle_aria') }}" data-i18n-aria-label="settings.theme_toggle_aria" title="{{ t('settings.theme_toggle_aria') }}" data-i18n-title="settings.theme_toggle_aria">
               <span class="v2-theme-cycle-icon v2-theme-cycle-icon--sun" aria-hidden="true">{{ icon('sun', 17) }}</span>
               <span class="v2-theme-cycle-icon v2-theme-cycle-icon--moon" aria-hidden="true">{{ icon('moon', 17) }}</span>
+            </button>
+            <button type="button" class="v2-sound-toggle-btn v2-sound-toggle-btn--compact" data-sound-toggle data-sound-state="on" aria-pressed="true" aria-label="{{ t('settings.sound_toggle_to_off') }}" data-i18n-aria-label="settings.sound_toggle_to_off" title="{{ t('settings.sound_toggle_to_off') }}" data-i18n-title="settings.sound_toggle_to_off">
+              <span class="v2-sound-icon v2-sound-icon--on" aria-hidden="true">{{ icon('volume-on', 16) }}</span>
+              <span class="v2-sound-icon v2-sound-icon--off" aria-hidden="true">{{ icon('volume-off', 16) }}</span>
             </button>
             <div class="v2-lang-toggle v2-lang-toggle--compact" role="group" aria-label="{{ t('header.lang_aria') }}" data-i18n-aria-label="header.lang_aria">
               <button type="button" class="v2-lang-btn{% if active_lang == 'vi' %} is-active{% endif %}" data-lang-mode="vi" aria-pressed="{{ 'true' if active_lang == 'vi' else 'false' }}" title="{{ t('header.lang_switch_to_vi') }}" data-i18n-title="header.lang_switch_to_vi">VI</button>
@@ -379,6 +449,7 @@
   <script src="/static/js/activity.js?v={{ asset_v }}" defer></script>
   <script src="/static/js/markdown.js?v={{ asset_v }}" defer></script>
   <script src="/static/js/answer_document.js?v={{ asset_v }}" defer></script>
+  <script src="/static/js/sound_fx.js?v={{ asset_v }}" defer></script>
   <script src="/static/js/ux.js?v={{ asset_v }}" defer></script>
   {% if show_auth_controls and not is_focus_mode %}
   <script src="/static/js/notifications.js?v={{ asset_v }}" defer></script>

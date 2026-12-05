@@ -339,6 +339,7 @@
           clientErrRec.textContent = recovery ? ` ${recovery}` : "";
         }
         clientErrBox.hidden = false;
+        window.InterviewSoundFX?.playSoftError();
       };
 
       const hideClientError = () => {
@@ -571,6 +572,7 @@
         }
 
         hideClientError();
+        window.InterviewSoundFX?.playSend();
         for (const serverAlert of document.querySelectorAll(".v2-jd-page > .alert--error")) {
           serverAlert.hidden = true;
         }
@@ -724,6 +726,7 @@
           }
 
           setPipelineStep(3, true);
+          window.InterviewSoundFX?.playNotify();
           clearAllAnalyzerTimers();
           activeAbortController = null;
           try {
@@ -874,6 +877,7 @@
                 ? "AI provider timed out or is busy. Your deterministic JD report below remains intact."
                 : "Mô hình AI đang bận hoặc quá thời gian chờ. Kết quả trích xuất chuẩn bên dưới vẫn được giữ nguyên.");
             retryErrorEl.hidden = false;
+            window.InterviewSoundFX?.playSoftError();
           }
         }
       });

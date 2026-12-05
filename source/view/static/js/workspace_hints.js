@@ -38,10 +38,12 @@
         button.dataset.loaded = 'true';
         loadedDraft = draft;
         button.setAttribute('aria-expanded', 'true');
+        window.InterviewSoundFX?.playNotify();
       } catch (error) {
         content.textContent = error.message || localeText('Chưa tải được gợi ý. Hãy bấm lại để thử.');
         content.hidden = false;
         button.setAttribute('aria-expanded', 'true');
+        window.InterviewSoundFX?.playSoftError();
       } finally {
         button.disabled = false;
         button.removeAttribute('aria-busy');

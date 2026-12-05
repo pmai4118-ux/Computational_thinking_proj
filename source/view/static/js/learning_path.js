@@ -786,7 +786,6 @@
           ev.stopPropagation();
           setLessonCompleted(lesson.id, false);
           refreshCompletion();
-          window.LearningCelebration?.hide();
         });
 
         const reviewBtn = node("button", null, "v2-lesson-preview-btn");
@@ -1070,7 +1069,14 @@
           ? `${lesson.title}: ${count}/${checkIds.length} items marked.`
           : `${lesson.title}: ${count}/${checkIds.length} mục đã đánh dấu.`;
     }
-    window.LearningCelebration?.show({ whole: completed.has(id), anchor });
+    if (completed.has(id)) window.InterviewSoundFX?.playCelebrate();
+    else window.InterviewSoundFX?.playTick();
+    if (anchor && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      anchor.classList.remove("ux-pulse-once");
+      void anchor.offsetWidth;
+      anchor.classList.add("ux-pulse-once");
+      anchor.addEventListener("animationend", () => anchor.classList.remove("ux-pulse-once"), { once: true });
+    }
   }
 
   function setLessonCompleted(id, done) {
@@ -1148,7 +1154,6 @@
       writeStorage(itemChecksKey(), [...itemChecks]);
       refreshCompletion();
       if (next) celebrateCompletion(lesson.id, btn);
-      else window.LearningCelebration?.hide();
     });
     return btn;
   }
@@ -1822,7 +1827,6 @@
     setLessonCompleted(selectedLesson, next);
     refreshCompletion();
     if (next) celebrateCompletion(selectedLesson, $("lesson-complete"));
-    else window.LearningCelebration?.hide();
   });
   $("learning-form")?.addEventListener("change", (event) => {
     if (event.target.id !== "learning-confirm") $("learning-confirm").checked = false;

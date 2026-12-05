@@ -776,7 +776,12 @@
       const detail = (report && report.details || []).find((item) =>
         outcome.question_ref && item.question_ref.id === outcome.question_ref.id && item.question_ref.version === outcome.question_ref.version);
       if (detail && detail.findings && detail.findings.length) hasAnyDetails = true;
-      outcomesList.append(renderOutcome(outcome, criterionLabels, detail, index, openAnswerIds));
+      const card = renderOutcome(outcome, criterionLabels, detail, index, openAnswerIds);
+      if (card && !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+        card.style.setProperty("--stagger-index", String(Math.min(index, 10)));
+        card.classList.add("ux-stagger-item");
+      }
+      outcomesList.append(card);
     });
     if (outcomesCountMeta) {
       const pending = Boolean(report && report.status === "assessing");
@@ -826,7 +831,12 @@
     }
     if (!pending) {
       activity?.stop();
-      if (previousCompletedCount !== data.completed_question_count) window.InterviewActivity?.reveal(content);
+      if (previousCompletedCount !== data.completed_question_count) {
+        window.InterviewActivity?.reveal(content);
+        if (previousCompletedCount !== -1 && data.completed_question_count > previousCompletedCount) {
+          window.InterviewSoundFX?.playNotify();
+        }
+      }
     }
     previousCompletedCount = data.completed_question_count;
     if (report && report.status === "partial_failure") {

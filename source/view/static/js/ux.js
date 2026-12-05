@@ -21,4 +21,107 @@
   window.addEventListener('pageshow', event => {
     if (event.persisted && content) content.classList.remove('ux-enter');
   });
+
+  const SIDEBAR_KEY = 'interviewus.sidebar-collapsed';
+  const root = document.documentElement;
+  const syncSidebarCollapse = () => {
+    const collapsed = root.dataset.sidebarCollapsed === 'true';
+    const key = collapsed ? 'settings.sidebar_expand' : 'settings.sidebar_collapse';
+    const isEn = root.lang === 'en';
+    const fallback = collapsed
+      ? (isEn ? 'Expand sidebar' : 'Mở rộng thanh bên')
+      : (isEn ? 'Collapse sidebar' : 'Thu gọn thanh bên');
+    const translated = window.__I18N__?.t?.(key);
+    const label = translated && translated !== key ? translated : fallback;
+
+    document.querySelectorAll('[data-sidebar-collapse]').forEach(btn => {
+      btn.setAttribute('aria-expanded', String(!collapsed));
+      btn.setAttribute('data-i18n-aria-label', key);
+      btn.setAttribute('data-i18n-title', key);
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('title', label);
+    });
+
+    document.querySelectorAll('#app-sidebar .v2-nav-link, #app-sidebar .v2-account-chip').forEach(link => {
+      if (collapsed) {
+        const text = link.querySelector('span:not(.notification-count-badge), .session-owner-pill__title')?.textContent?.trim();
+        if (text) link.setAttribute('title', text);
+      } else if (!link.hasAttribute('data-i18n-title')) {
+        link.removeAttribute('title');
+      }
+    });
+  };
+
+  syncSidebarCollapse();
+  document.querySelectorAll('[data-sidebar-collapse]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const next = root.dataset.sidebarCollapsed !== 'true';
+      if (next) root.dataset.sidebarCollapsed = 'true';
+      else delete root.dataset.sidebarCollapsed;
+      try {
+        localStorage.setItem(SIDEBAR_KEY, String(next));
+      } catch {
+        /* Optional preference. */
+      }
+      syncSidebarCollapse();
+    });
+  });
+  document.addEventListener('ui:locale-changed', syncSidebarCollapse);
+
+  const quickToggle = document.querySelector('[data-quick-settings-toggle]');
+  const quickPopover = document.querySelector('#quick-settings-popover');
+  if (quickToggle && quickPopover) {
+    const setQuickOpen = open => {
+      quickPopover.hidden = !open;
+      quickToggle.setAttribute('aria-expanded', String(open));
+      if (open) {
+        const rect = quickToggle.getBoundingClientRect();
+        const bottomOffset = Math.max(16, window.innerHeight - rect.bottom + 8);
+        quickPopover.style.bottom = `${bottomOffset}px`;
+      }
+    };
+    quickToggle.addEventListener('click', event => {
+      event.stopPropagation();
+      setQuickOpen(quickPopover.hidden);
+    });
+    document.addEventListener('click', event => {
+      if (!quickPopover.hidden && !quickPopover.contains(event.target) && !quickToggle.contains(event.target)) {
+        setQuickOpen(false);
+      }
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !quickPopover.hidden) {
+        setQuickOpen(false);
+        quickToggle.focus();
+      }
+    });
+  }
+
+  if (!motion.matches) {
+    document.querySelectorAll('.v2-criterion-static-card').forEach((card, index) => {
+      card.style.setProperty('--stagger-index', String(Math.min(index, 10)));
+      card.classList.add('ux-stagger-item');
+    });
+
+    const scoreEl = document.querySelector('.v2-evidence-score-total:not([data-score-state="unresolved"])');
+    const scoreMatch = scoreEl?.textContent?.trim().match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);
+    if (scoreEl && scoreMatch && typeof requestAnimationFrame === 'function') {
+      const target = Number(scoreMatch[1]);
+      const max = scoreMatch[2];
+      const decimals = scoreMatch[1].includes('.') ? (scoreMatch[1].split('.')[1] || '').length : 0;
+      if (Number.isFinite(target) && target > 0) {
+        const duration = 450;
+        const start = performance.now();
+        const step = now => {
+          const progress = Math.min(1, (now - start) / duration);
+          const eased = 1 - Math.pow(1 - progress, 3);
+          const value = (target * eased).toFixed(decimals);
+          scoreEl.textContent = `${value} / ${max}`;
+          if (progress < 1) requestAnimationFrame(step);
+          else scoreEl.textContent = `${scoreMatch[1]} / ${max}`;
+        };
+        requestAnimationFrame(step);
+      }
+    }
+  }
 })();
