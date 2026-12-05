@@ -375,3 +375,51 @@ def test_jd_detail_api_and_html_support_english_locale_and_disjoint_overview_buc
         assert "skill groups matched" in en_page.text
         assert "Relational Databases (PostgreSQL/MySQL), Schema &amp; Indexing" in en_page.text
         assert "Leftmost-prefix" in en_page.text
+
+
+def test_jd_composer_and_css_expose_full_width_layout_and_live_analyzer_hooks(
+    tmp_path: Path,
+) -> None:
+    app = _app(tmp_path, "jd-live-ui.sqlite3")
+    with TestClient(app) as client:
+        ensure_authenticated_client(client)
+
+        vi_composer = client.get("/jd?lang=vi")
+        assert vi_composer.status_code == 200
+        assert 'id="jd-live-analyzer"' in vi_composer.text
+        assert 'role="status"' in vi_composer.text
+        assert 'aria-live="polite"' in vi_composer.text
+        assert 'id="jd-live-timer"' in vi_composer.text
+        assert 'id="jd-scanner-preview-text"' in vi_composer.text
+        assert 'id="jd-detected-chips"' in vi_composer.text
+        assert 'id="jd-live-steps"' in vi_composer.text
+        assert [f'data-jd-step="{idx}"' in vi_composer.text for idx in range(4)] == [
+            True,
+            True,
+            True,
+            True,
+        ]
+        assert 'data-jd-step="4"' not in vi_composer.text
+        assert 'id="jd-tip-pause-btn"' in vi_composer.text
+        assert 'id="jd-tip-next-btn"' in vi_composer.text
+        assert 'id="jd-cancel-analyze-btn"' in vi_composer.text
+        assert "Hủy &amp; sửa lại JD" in vi_composer.text
+
+        en_composer = client.get("/jd?lang=en")
+        assert en_composer.status_code == 200
+        assert 'id="jd-live-analyzer"' in en_composer.text
+        assert "Cancel &amp; edit JD" in en_composer.text
+
+    css_text = (REPO_ROOT / "source" / "view" / "static" / "css" / "jd_analysis.css").read_text(
+        encoding="utf-8"
+    )
+    assert "max-width: 1120px" not in css_text
+    assert "minmax(0, 1.35fr) minmax(340px, 0.9fr)" in css_text
+
+    js_text = (REPO_ROOT / "source" / "view" / "static" / "js" / "jd_analysis.js").read_text(
+        encoding="utf-8"
+    )
+    assert "AbortController" in js_text
+    assert '"/api/jd-analyses"' in js_text
+    assert "#jd-retry-ai-live" in js_text
+

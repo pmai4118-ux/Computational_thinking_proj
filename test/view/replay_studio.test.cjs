@@ -1165,3 +1165,208 @@ test("segmented control toggles Thu gọn and Toàn cây with synchronized aria-
   assert.equal(fullBtn.getAttribute("aria-pressed"), "false");
   assert.doesNotMatch(collectText(studio.querySelector("#replay-tree-nav")), /Giao dịch ngắn/);
 });
+
+test("split-view inspector child clicks, breadcrumbs, parent button, and custom branch auto-expand path and center camera on the active node even when manually zoomed", async () => {
+  let currentRun = {
+    ...makeTransferRun(),
+    active_node_id: "root",
+    active_path_ids: ["root"],
+    visited_node_ids: ["root"],
+    generation_status: "ready",
+  };
+  let resolveChoose = null;
+
+  const studio = mountReplayStudio({
+    initialRun: currentRun,
+    splitView: true,
+    viewportSize: { w: 920, h: 640 },
+    treeSize: { w: 720, h: 360 },
+    api: {
+      selectReplayNode: async (_runId, nodeId) => {
+        currentRun = {
+          ...currentRun,
+          active_node_id: nodeId,
+          visited_node_ids: Array.from(new Set([...currentRun.visited_node_ids, nodeId])),
+        };
+        return currentRun;
+      },
+      chooseReplayOption: (_runId, parentId, optionId) =>
+        new Promise((resolve) => {
+          resolveChoose = () => {
+            const parent = currentRun.nodes.find((n) => n.id === parentId);
+            const opt = parent.options.find((o) => o.option_id === optionId);
+            currentRun = {
+              ...currentRun,
+              active_node_id: opt.target_node_id,
+              visited_node_ids: Array.from(
+                new Set([...currentRun.visited_node_ids, opt.target_node_id])
+              ),
+            };
+            resolve(currentRun);
+          };
+        }),
+      addCustomReplayBranch: async (_runId, parentId, text) => {
+        const customNode = {
+          id: "n_custom_jitter",
+          parent_id: parentId,
+          branch_label: `Tự thử: ${text}`,
+          depth: 2,
+          origin: "custom_user_branch",
+          answer_alignment: "what_if_branch",
+          title: "TTL jitter + singleflight lock",
+          situation: "Dùng singleflight tránh bùng phát truy vấn xuống DB.",
+          consequence_summary: "An toàn dữ liệu và tải ổn định.",
+          system_impact: "Giảm tải đột biến.",
+          tradeoff_note: "Cần timeout trên lock.",
+          assumptions_used: ["PostgreSQL"],
+          state_delta: "stampede = 0",
+          trace_steps: [{ actor: "Worker", event: "Acquire singleflight", state_after: "an toàn", time_label: "t = 2ms" }],
+          is_terminal: true,
+          invariants: [
+            { category: "safety", name: "Tổng số dư vẫn giữ nguyên", status: "preserved", detail: "Tổng = 400." },
+            { category: "operational", name: "Ổn định tải", status: "preserved", detail: "Không nghẽn pool." },
+          ],
+          comparison_note: "Khắc phục triệt để.",
+          options: [],
+          user_proposal: text,
+        };
+        currentRun = {
+          ...currentRun,
+          active_node_id: customNode.id,
+          visited_node_ids: Array.from(new Set([...currentRun.visited_node_ids, customNode.id])),
+          custom_branches_used: 1,
+          nodes: [
+            ...currentRun.nodes.map((n) =>
+              n.id === parentId
+                ? {
+                    ...n,
+                    options: [
+                      ...n.options,
+                      {
+                        option_id: "o_custom_jitter",
+                        label: customNode.branch_label,
+                        action_summary: text,
+                        target_node_id: customNode.id,
+                      },
+                    ],
+                  }
+                : n
+            ),
+            customNode,
+          ],
+        };
+        return currentRun;
+      },
+    },
+  });
+
+  const surface = studio.querySelector("#replay-tree-surface");
+  const detailLayer = studio.querySelector("#replay-detail-layer");
+
+  // Zoom in manually (sets camera.userAdjusted = true, e.g. ~133%)
+  await studio.querySelector("#replay-zoom-in").trigger("click");
+  const zoomedScale = Number(surface.dataset.cameraScale);
+  assert.ok(zoomedScale > 1.2, `Expected zoomed scale > 1.2, got ${zoomedScale}`);
+
+  // 1. Open intermediate branch n_ordered -> unfolds its 2 children onto the tree & frames n_ordered + children
+  const orderedTreeBtn = findByTag(studio.querySelector("#replay-tree-nav"), "button").find(
+    (b) => b.dataset.nodeId === "n_ordered"
+  );
+  assert.ok(orderedTreeBtn);
+  await orderedTreeBtn.trigger("click");
+
+  assert.match(collectText(studio.querySelector("#replay-tree-nav")), /Giao dịch ngắn/);
+  assert.match(collectText(studio.querySelector("#replay-tree-nav")), /Giữ khóa lâu/);
+  const camAfterOrdered = {
+    x: Number(surface.dataset.cameraX),
+    y: Number(surface.dataset.cameraY),
+    scale: Number(surface.dataset.cameraScale),
+  };
+  assert.equal(camAfterOrdered.scale, zoomedScale, "Preserves user zoom scale when context fits");
+
+  // Collapse deeper branches manually via "Thu gọn" while keeping n_ordered open in right inspector,
+  // and simulate scrolling down the right-hand inspector panel before clicking a child option!
+  await studio.querySelector("#replay-mode-compact").trigger("click");
+  assert.doesNotMatch(collectText(studio.querySelector("#replay-tree-nav")), /Giữ khóa lâu/);
+  detailLayer.scrollTop = 420;
+
+  // 2. Click child option "Giữ khóa lâu" in right inspector -> optimistically expands path, highlights & pans camera!
+  const slowChildCard = findByTag(studio.querySelector("#replay-children-list"), "button").find(
+    (b) => b.dataset.nodeId === "n_slow_leaf"
+  );
+  assert.ok(slowChildCard);
+  const clickChildPromise = slowChildCard.trigger("click");
+
+  // Optimistic phase (before chooseReplayOption resolves): path is already unfolded, active & camera-focused!
+  let slowTreeBtn = findByTag(studio.querySelector("#replay-tree-nav"), "button").find(
+    (b) => b.dataset.nodeId === "n_slow_leaf"
+  );
+  assert.ok(slowTreeBtn, "Expected collapsed child branch to auto-expand onto tree immediately");
+  assert.match(slowTreeBtn.className, /\bis-active\b/);
+  assert.match(slowTreeBtn.className, /\bis-camera-focused\b/);
+  assert.equal(detailLayer.scrollTop, 0, "Expected detail inspector scrollTop to reset to 0");
+
+  const camOnSlowOptimistic = {
+    x: Number(surface.dataset.cameraX),
+    y: Number(surface.dataset.cameraY),
+    scale: Number(surface.dataset.cameraScale),
+  };
+  assert.notEqual(camOnSlowOptimistic.x, camAfterOrdered.x, "Expected camera X to pan onto child leaf");
+
+  // Verify n_slow_leaf (depth 2: x=552, w=196 -> centerX=650; row 1: y=136, h=96 -> centerY=184) is centered in 920x640 viewport!
+  const expectedSlowCenterX = 650 * camOnSlowOptimistic.scale + camOnSlowOptimistic.x;
+  const expectedSlowCenterY = 184 * camOnSlowOptimistic.scale + camOnSlowOptimistic.y;
+  assert.ok(
+    Math.abs(expectedSlowCenterX - 460) <= 1,
+    `Expected leaf horizontal center at 460px (vpW/2), got ${expectedSlowCenterX}`
+  );
+  assert.ok(
+    Math.abs(expectedSlowCenterY - 320) <= 1,
+    `Expected leaf vertical center at 320px (vpH/2), got ${expectedSlowCenterY}`
+  );
+
+  // Resolve API -> newly revealed warning severity renders immediately on the tree & retains active focus
+  resolveChoose();
+  await clickChildPromise;
+  slowTreeBtn = findByTag(studio.querySelector("#replay-tree-nav"), "button").find(
+    (b) => b.dataset.nodeId === "n_slow_leaf"
+  );
+  assert.match(slowTreeBtn.className, /\bis-active\b/);
+  assert.match(slowTreeBtn.className, /\bdtree__node--warning\b/);
+  assert.match(collectText(slowTreeBtn), /Cảnh báo/);
+
+  // Focus ring clears cleanly after timer expires
+  await studio.runPendingTimers();
+  assert.doesNotMatch(slowTreeBtn.className, /\bis-camera-focused\b/);
+
+  // 3. Clicking breadcrumb back to "Khóa theo thứ tự ID" pans camera back to parent + children
+  const parentCrumb = findByTag(studio.querySelector("#replay-breadcrumbs"), "button").find((b) =>
+    collectText(b).includes("Khóa theo thứ tự ID")
+  );
+  assert.ok(parentCrumb);
+  await parentCrumb.trigger("click");
+  assert.ok(
+    Number(surface.dataset.cameraX) > camOnSlowOptimistic.x,
+    "Expected camera to pan right-to-left back toward parent strategy node"
+  );
+
+  // 4. Creating a custom branch from right panel expands, activates, and pans camera onto the new custom node
+  const proposeBtn = findByTag(studio.querySelector("#replay-children-list"), "button").find(
+    (b) => b.id === "replay-propose-btn"
+  );
+  await proposeBtn.trigger("click");
+  studio.querySelector("#replay-custom-input").value = "Thêm TTL jitter và singleflight lock";
+  await studio.querySelector("#replay-custom-form").trigger("submit");
+
+  const customTreeBtn = findByTag(studio.querySelector("#replay-tree-nav"), "button").find(
+    (b) => b.dataset.nodeId === "n_custom_jitter"
+  );
+  assert.ok(customTreeBtn, "Expected newly created custom branch to appear expanded on tree");
+  assert.match(customTreeBtn.className, /\bis-active\b/);
+  assert.match(customTreeBtn.className, /\bis-camera-focused\b/);
+  const customCamY = Number(surface.dataset.cameraY);
+  assert.ok(
+    customCamY < camOnSlowOptimistic.y,
+    "Expected camera Y to pan downward to center the newly appended custom branch row"
+  );
+});

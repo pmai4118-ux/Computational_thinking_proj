@@ -89,6 +89,7 @@
   const MORPH_ENTER_MS = 240;
   const MORPH_EXIT_MS = 210;
   const MORPH_EASING = "cubic-bezier(0.23, 1, 0.32, 1)";
+  const CAMERA_FOCUS_RING_MS = 950;
   const MAX_PROPOSAL_CHARS = 1000;
   const MIN_ZOOM = 0.45;
   const MAX_ZOOM = 1.5;
@@ -109,16 +110,19 @@
   let dialogOpen = false;
   let dialogReturnFocus = null;
   let pollTimer = null;
+  let cameraFocusTimer = null;
+  let cameraFocusedNodeId = null;
   let renderedTreeButtons = new Map();
   let renderedProposeBtn = null;
   let debriefCardEl = null;
-  let camera = { scale: 1, tx: 0, ty: 0, userAdjusted: false };
+  let camera = { scale: 1, tx: 0, ty: 0, x: 0, y: 0, userAdjusted: false };
   let savedCamera = null;
   let savedTopologyKey = "";
   let currentTopologyKey = "";
   let newlyRevealedParentForReturn = null;
   const explicitlyOpenedIds = new Set();
   const revealedParents = new Set();
+  const expandedNodeIds = revealedParents;
   const collapsedParents = new Set();
 
   function contentTr(text) {
@@ -1402,19 +1406,29 @@
   }
 
   function applyCamera({ smooth = false } = {}) {
+    camera.x = camera.tx;
+    camera.y = camera.ty;
     if (treeViewport) {
       treeViewport.scrollLeft = 0;
       treeViewport.scrollTop = 0;
     }
+    const tx = Math.round(camera.tx * 10) / 10;
+    const ty = Math.round(camera.ty * 10) / 10;
     if (treeSurface) {
-      if (smooth && !prefersReducedMotion()) {
+      const canSmooth = Boolean(
+        smooth && !prefersReducedMotion() && typeof requestAnimationFrame === "function"
+      );
+      if (canSmooth) {
         addClass(treeSurface, "is-camera-smooth");
       } else {
         removeClass(treeSurface, "is-camera-smooth");
       }
+      if (treeSurface.dataset) {
+        treeSurface.dataset.cameraX = String(tx);
+        treeSurface.dataset.cameraY = String(ty);
+        treeSurface.dataset.cameraScale = String(camera.scale);
+      }
       if (treeSurface.style) {
-        const tx = Math.round(camera.tx * 10) / 10;
-        const ty = Math.round(camera.ty * 10) / 10;
         treeSurface.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${camera.scale})`;
       }
     }
@@ -1422,6 +1436,269 @@
     if (zoomLevelEl) zoomLevelEl.textContent = pct;
     if (zoomOutBtn) zoomOutBtn.disabled = camera.scale <= MIN_ZOOM + 0.001;
     if (zoomInBtn) zoomInBtn.disabled = camera.scale >= MAX_ZOOM - 0.001;
+  }
+
+  function clearCameraFocusTimer() {
+    if (cameraFocusTimer !== null) {
+      if (typeof clearTimeout === "function") clearTimeout(cameraFocusTimer);
+      cameraFocusTimer = null;
+    }
+  }
+
+  function triggerCameraFocusHighlight(nodeId) {
+    clearCameraFocusTimer();
+    if (cameraFocusedNodeId && cameraFocusedNodeId !== nodeId) {
+      const prevBtn = renderedTreeButtons.get(cameraFocusedNodeId);
+      if (prevBtn) removeClass(prevBtn, "is-camera-focused");
+    }
+    cameraFocusedNodeId = nodeId || null;
+    if (!nodeId) return;
+    const targetBtn = renderedTreeButtons.get(nodeId);
+    if (targetBtn) addClass(targetBtn, "is-camera-focused");
+    if (typeof setTimeout === "function") {
+      cameraFocusTimer = setTimeout(() => {
+        cameraFocusTimer = null;
+        if (cameraFocusedNodeId === nodeId) {
+          const btn = renderedTreeButtons.get(nodeId);
+          if (btn) removeClass(btn, "is-camera-focused");
+          cameraFocusedNodeId = null;
+        }
+      }, CAMERA_FOCUS_RING_MS);
+    }
+  }
+
+  function computeSyntheticTreeBoxes() {
+    const boxes = new Map();
+    if (!treeNav || !Array.isArray(treeNav.children)) return boxes;
+    const rootUl = treeNav.children.find(
+      (ch) => ch && typeof ch.className === "string" && ch.className.split(/\s+/).includes("dtree")
+    );
+    if (!rootUl || !Array.isArray(rootUl.children)) return boxes;
+
+    const CARD_W = 196;
+    const CARD_H = 96;
+    const COL_STEP = 268;
+    const ROW_STEP = 116;
+    const PAD_LEFT = 16;
+    const PAD_TOP = 20;
+    let nextLeafRow = 0;
+
+    const walkItem = (li, depth) => {
+      if (!li || typeof li !== "object") return null;
+      const itemId = li.dataset && li.dataset.nodeId;
+      const childUl = (li.children || []).find(
+        (ch) =>
+          ch &&
+          typeof ch.className === "string" &&
+          ch.className.split(/\s+/).includes("dtree__children")
+      );
+      const childItems = childUl && Array.isArray(childUl.children) ? childUl.children : [];
+      const childYs = [];
+      for (const childLi of childItems) {
+        const cy = walkItem(childLi, depth + 1);
+        if (typeof cy === "number") childYs.push(cy);
+      }
+      let y;
+      if (childYs.length > 0) {
+        y = (childYs[0] + childYs[childYs.length - 1]) / 2;
+      } else {
+        y = PAD_TOP + nextLeafRow * ROW_STEP;
+        nextLeafRow += 1;
+      }
+      if (itemId) {
+        boxes.set(itemId, {
+          x: PAD_LEFT + depth * COL_STEP,
+          y,
+          width: CARD_W,
+          height: CARD_H,
+        });
+      }
+      return y;
+    };
+
+    for (const topLi of rootUl.children) {
+      walkItem(topLi, 0);
+    }
+    return boxes;
+  }
+
+  function measureNodeInSurface(nodeEl, nodeId, syntheticBoxes) {
+    if (!nodeEl) return null;
+    if (nodeEl.offsetWidth > 0 && nodeEl.offsetHeight > 0 && treeSurface) {
+      let x = 0;
+      let y = 0;
+      let cur = nodeEl;
+      let reachedSurface = false;
+      while (cur && cur !== treeSurface && cur !== treeViewport) {
+        x += cur.offsetLeft || 0;
+        y += cur.offsetTop || 0;
+        cur = cur.offsetParent;
+        if (cur === treeSurface) {
+          reachedSurface = true;
+          break;
+        }
+      }
+      if (reachedSurface) {
+        return { x, y, width: nodeEl.offsetWidth, height: nodeEl.offsetHeight };
+      }
+    }
+
+    if (typeof nodeEl.getBoundingClientRect === "function") {
+      const nRect = nodeEl.getBoundingClientRect();
+      if (nRect && nRect.width > 0 && nRect.height > 0) {
+        const sRect =
+          treeSurface && typeof treeSurface.getBoundingClientRect === "function"
+            ? treeSurface.getBoundingClientRect()
+            : null;
+        if (sRect && (sRect.width > 0 || sRect.left !== 0 || sRect.top !== 0)) {
+          const liveScale =
+            sRect.width > 0 && treeSurface.offsetWidth > 0
+              ? sRect.width / treeSurface.offsetWidth
+              : camera.scale || 1;
+          return {
+            x: (nRect.left - sRect.left) / liveScale,
+            y: (nRect.top - sRect.top) / liveScale,
+            width: nRect.width / liveScale,
+            height: nRect.height / liveScale,
+          };
+        }
+        const vpRect =
+          treeViewport && typeof treeViewport.getBoundingClientRect === "function"
+            ? treeViewport.getBoundingClientRect()
+            : { left: 0, top: 0 };
+        const sc = camera.scale || 1;
+        return {
+          x: (nRect.left - vpRect.left - camera.tx) / sc,
+          y: (nRect.top - vpRect.top - camera.ty) / sc,
+          width: nRect.width / sc,
+          height: nRect.height / sc,
+        };
+      }
+    }
+
+    if (syntheticBoxes && nodeId && syntheticBoxes.has(nodeId)) {
+      return syntheticBoxes.get(nodeId);
+    }
+    return null;
+  }
+
+  function focusTreeOnNode(nodeId, { animate = true, highlight = true } = {}) {
+    if (!nodeId || !treeViewport || !treeSurface || !isTreeCanvasVisible()) return false;
+    const targetBtn =
+      renderedTreeButtons.get(nodeId) ||
+      (treeNav && typeof treeNav.querySelector === "function"
+        ? treeNav.querySelector(`.dtree__node[data-node-id="${nodeId}"]`)
+        : null);
+    if (!targetBtn) return false;
+
+    const vpW = treeViewport.clientWidth || 0;
+    const vpH = treeViewport.clientHeight || 0;
+    if (!vpW || !vpH) {
+      if (highlight) triggerCameraFocusHighlight(nodeId);
+      return false;
+    }
+
+    const syntheticBoxes = computeSyntheticTreeBoxes();
+    const nodeBox = measureNodeInSurface(targetBtn, nodeId, syntheticBoxes);
+    if (!nodeBox || !nodeBox.width || !nodeBox.height) {
+      if (highlight) triggerCameraFocusHighlight(nodeId);
+      return false;
+    }
+
+    const childBoxes = [];
+    if (runState && isParentExpandedOnTree(nodeId, runState)) {
+      const nodeMap = getNodeMap(runState);
+      const { childrenByParent } = deriveTreeIndex(runState, nodeMap);
+      const childEntries = childrenByParent.get(nodeId) || [];
+      for (const entry of childEntries) {
+        const cBtn = renderedTreeButtons.get(entry.node.id);
+        const cBox = measureNodeInSurface(cBtn, entry.node.id, syntheticBoxes);
+        if (cBox && cBox.width > 0 && cBox.height > 0) childBoxes.push(cBox);
+      }
+    }
+
+    const padX = vpW < 640 ? 16 : 28;
+    const padTop = 20;
+    const padBottom = 44;
+    const availW = Math.max(160, vpW - padX * 2);
+    const availH = Math.max(160, vpH - padTop - padBottom);
+
+    let nextScale = clampZoom(camera.scale || 1);
+    let targetTx;
+    let targetTy;
+
+    const nodeCenterX = nodeBox.x + nodeBox.width / 2;
+    const nodeCenterY = nodeBox.y + nodeBox.height / 2;
+
+    if (childBoxes.length > 0) {
+      const unionMinX = Math.min(nodeBox.x, ...childBoxes.map((b) => b.x));
+      const unionMaxX = Math.max(nodeBox.x + nodeBox.width, ...childBoxes.map((b) => b.x + b.width));
+      const unionMinY = Math.min(nodeBox.y, ...childBoxes.map((b) => b.y));
+      const unionMaxY = Math.max(nodeBox.y + nodeBox.height, ...childBoxes.map((b) => b.y + b.height));
+      const unionW = Math.max(nodeBox.width, unionMaxX - unionMinX);
+      const unionH = Math.max(nodeBox.height, unionMaxY - unionMinY);
+      const fitContextH = Math.min(unionH, Math.max(nodeBox.height * 2.8, 260));
+
+      if (unionW * nextScale > availW || fitContextH * nextScale > availH) {
+        const clamped = clampZoom(Math.min(availW / unionW, availH / fitContextH));
+        if (clamped < nextScale) nextScale = clamped;
+      }
+
+      const unionCenterX = (unionMinX + unionMaxX) / 2;
+      const unionCenterY = (unionMinY + unionMaxY) / 2;
+      const focusX = nodeCenterX * 0.45 + unionCenterX * 0.55;
+      const focusY = nodeCenterY * 0.5 + unionCenterY * 0.5;
+
+      targetTx = vpW / 2 - focusX * nextScale;
+      targetTy = vpH / 2 - focusY * nextScale;
+
+      if (unionW * nextScale <= availW) {
+        if (unionMaxX * nextScale + targetTx > vpW - padX) {
+          targetTx = vpW - padX - unionMaxX * nextScale;
+        }
+        if (unionMinX * nextScale + targetTx < padX) {
+          targetTx = padX - unionMinX * nextScale;
+        }
+      }
+      if (unionH * nextScale <= availH) {
+        if (unionMaxY * nextScale + targetTy > vpH - padBottom) {
+          targetTy = vpH - padBottom - unionMaxY * nextScale;
+        }
+        if (unionMinY * nextScale + targetTy < padTop) {
+          targetTy = padTop - unionMinY * nextScale;
+        }
+      }
+    } else {
+      if (nodeBox.width * nextScale > availW || nodeBox.height * nextScale > availH) {
+        const clamped = clampZoom(Math.min(availW / nodeBox.width, availH / nodeBox.height));
+        if (clamped < nextScale) nextScale = clamped;
+      }
+      targetTx = vpW / 2 - nodeCenterX * nextScale;
+      targetTy = vpH / 2 - nodeCenterY * nextScale;
+    }
+
+    // Guarantee the active node itself is never clipped against any viewport edge
+    if (nodeBox.width * nextScale <= availW) {
+      if (nodeBox.x * nextScale + targetTx < padX) {
+        targetTx = padX - nodeBox.x * nextScale;
+      } else if ((nodeBox.x + nodeBox.width) * nextScale + targetTx > vpW - padX) {
+        targetTx = vpW - padX - (nodeBox.x + nodeBox.width) * nextScale;
+      }
+    }
+    if (nodeBox.height * nextScale <= availH) {
+      if (nodeBox.y * nextScale + targetTy < padTop) {
+        targetTy = padTop - nodeBox.y * nextScale;
+      } else if ((nodeBox.y + nodeBox.height) * nextScale + targetTy > vpH - padBottom) {
+        targetTy = vpH - padBottom - (nodeBox.y + nodeBox.height) * nextScale;
+      }
+    }
+
+    camera.scale = nextScale;
+    camera.tx = targetTx;
+    camera.ty = targetTy;
+    applyCamera({ smooth: animate });
+    if (highlight) triggerCameraFocusHighlight(nodeId);
+    return true;
   }
 
   function fitTreeToViewport({ animate = true } = {}) {
@@ -1547,6 +1824,26 @@
         if (!collapsedParents.has(ancId)) revealedParents.add(ancId);
       }
     }
+  }
+
+  function ensurePathExpanded(state, targetNodeId, fallbackParentId = null) {
+    if (!state || !targetNodeId) return;
+    if (state.root_node_id) {
+      expandedNodeIds.add(state.root_node_id);
+      collapsedParents.delete(state.root_node_id);
+    }
+    if (fallbackParentId) {
+      expandedNodeIds.add(fallbackParentId);
+      collapsedParents.delete(fallbackParentId);
+    }
+    const nodeMap = getNodeMap(state);
+    const { computePath } = deriveTreeIndex(state, nodeMap);
+    for (const id of computePath(targetNodeId)) {
+      expandedNodeIds.add(id);
+      collapsedParents.delete(id);
+    }
+    expandedNodeIds.add(targetNodeId);
+    collapsedParents.delete(targetNodeId);
   }
 
   function isParentExpandedOnTree(nodeId, state) {
@@ -1896,9 +2193,10 @@
       const nodeVariant = unvisited ? "unvisited" : sev.key;
 
       const wrap = el("div", "dtree__node-wrap");
+      const isCameraFocused = cameraFocusedNodeId === node.id;
       const card = el(
         "button",
-        `dtree__node dtree__node--${nodeVariant}${isRoot ? " is-root" : ""}${isCustom ? " is-custom" : ""}${isSelected ? " is-active" : ""}`
+        `dtree__node dtree__node--${nodeVariant}${isRoot ? " is-root" : ""}${isCustom ? " is-custom" : ""}${isSelected ? " is-active" : ""}${isCameraFocused ? " is-camera-focused" : ""}`
       );
       card.type = "button";
       card.disabled = navBusy || customBusy;
@@ -2260,14 +2558,19 @@
     if (isSplitViewport()) {
       renderOverviewTree(runState, { highlightNodeId: focusedNodeId || lastOpenedNodeId });
       updateStageControls(runState);
-      scheduleFitTree({ animate: true });
       const nextUnvisited = Array.from(renderedTreeButtons.entries()).find(
         ([nId]) => nId !== runState.root_node_id && !isNodeSeen(nId, runState)
       );
+      const targetFocusId = (nextUnvisited && nextUnvisited[0]) || runState.root_node_id;
       const focusBtn =
         (nextUnvisited && nextUnvisited[1]) ||
         renderedTreeButtons.get(runState.root_node_id) ||
         null;
+      if (nextUnvisited) {
+        focusTreeOnNode(targetFocusId, { animate: true, highlight: true });
+      } else {
+        scheduleFitTree({ animate: true });
+      }
       if (focusBtn && typeof focusBtn.focus === "function") {
         focusBtn.focus({ preventScroll: true });
       }
@@ -2429,6 +2732,7 @@
     const parts = parseNodeTitleParts(node, state);
 
     applyDetailCardSemantic(node, state);
+    if (detailLayer) detailLayer.scrollTop = 0;
     if (detailCard) detailCard.scrollTop = 0;
 
     if (nodeKicker) {
@@ -2534,6 +2838,7 @@
 
     const wasOverview = viewMode === "overview";
     const splitMode = isSplitViewport();
+    const wasExpandedBeforeOpen = isParentExpandedOnTree(nodeId, runState);
 
     // Remember overview camera & visible topology before leaving overview
     if (wasOverview) {
@@ -2587,16 +2892,22 @@
 
     let morphPromise = Promise.resolve();
     if (splitMode) {
+      ensurePathExpanded(runState, nodeId, previewParentId);
       if (overviewLayer) overviewLayer.hidden = false;
-      if (detailLayer) detailLayer.hidden = false;
+      if (detailLayer) {
+        detailLayer.hidden = false;
+        detailLayer.scrollTop = 0;
+      }
       if (detailCard) {
         removeClass(detailCard, "is-morph-hidden");
         detailCard.scrollTop = 0;
       }
-      renderOverviewTree(runState, { highlightNodeId: nodeId });
-      if (wasOverview && !camera.userAdjusted) {
-        scheduleFitTree({ animate: false });
-      }
+      renderOverviewTree(runState, {
+        highlightNodeId: nodeId,
+        animateParentId: !wasExpandedBeforeOpen && nodeId !== runState.root_node_id ? nodeId : null,
+      });
+      updateStageControls(runState);
+      focusTreeOnNode(nodeId, { animate: true, highlight: true });
     } else if (animate && fromRect) {
       if (fromOverview && detailLayer && detailLayer.style) {
         // Measure destination rect without unmounting overviewLayer so non-path fade transitions smoothly.
@@ -2720,13 +3031,13 @@
     runState = localizeReplayPayload(updatedState);
     syncReplayHeaderAndPrompt(runState);
     const resolvedId = runState.active_node_id || nodeId;
-    const wasRevealedBefore = revealedParents.has(resolvedId);
+    const resolvedWasExpanded =
+      resolvedId === nodeId ? wasExpandedBeforeOpen : isParentExpandedOnTree(resolvedId, runState);
     focusedNodeId = resolvedId;
     lastOpenedNodeId = resolvedId;
     explicitlyOpenedIds.add(resolvedId);
-    collapsedParents.delete(resolvedId);
-    revealedParents.add(resolvedId);
-    const justRevealed = !wasRevealedBefore && resolvedId !== runState.root_node_id;
+    ensurePathExpanded(runState, resolvedId, previewParentId);
+    const justRevealed = !resolvedWasExpanded && resolvedId !== runState.root_node_id;
     if (justRevealed && !isSplitViewport()) {
       newlyRevealedParentForReturn = resolvedId;
     } else if (isSplitViewport()) {
@@ -2739,8 +3050,8 @@
       animateParentId: isSplitViewport() && justRevealed ? resolvedId : null,
     });
     renderNodeDetailContent(runState, resolvedId);
-    if (isSplitViewport() && justRevealed && !camera.userAdjusted) {
-      scheduleFitTree({ animate: true });
+    if (isSplitViewport()) {
+      focusTreeOnNode(resolvedId, { animate: true, highlight: true });
     }
 
     if (detailCard) removeClass(detailCard, "is-morph-hidden");
@@ -2911,8 +3222,7 @@
       const newNodeId = updated.active_node_id;
       const splitMode = isSplitViewport();
       explicitlyOpenedIds.add(newNodeId);
-      collapsedParents.delete(parentId);
-      revealedParents.add(parentId);
+      ensurePathExpanded(runState, newNodeId, parentId);
       newlyRevealedParentForReturn = splitMode ? null : parentId;
       const fromRect =
         !splitMode && canAnimateLayout() && sourceElForZoom && typeof sourceElForZoom.getBoundingClientRect === "function"
@@ -2925,8 +3235,8 @@
         highlightNodeId: newNodeId,
         animateParentId: splitMode ? parentId : null,
       });
-      if (splitMode && !camera.userAdjusted) {
-        scheduleFitTree({ animate: true });
+      if (splitMode) {
+        focusTreeOnNode(newNodeId, { animate: true, highlight: true });
       }
 
       const newNode = getNodeMap(runState).get(newNodeId);
@@ -3152,7 +3462,14 @@
   if (typeof ResizeObserver === "function" && treeViewport) {
     const ro = new ResizeObserver(() => {
       updateActivePathSpines();
-      if (isTreeCanvasVisible() && !camera.userAdjusted) {
+      if (!isTreeCanvasVisible()) return;
+      if (viewMode === "detail" && isSplitViewport() && focusedNodeId) {
+        if (!camera.userAdjusted) {
+          focusTreeOnNode(focusedNodeId, { animate: false, highlight: false });
+        }
+        return;
+      }
+      if (!camera.userAdjusted) {
         fitTreeToViewport({ animate: false });
       }
     });
@@ -3170,7 +3487,9 @@
           }
           updateStageControls(runState);
           updateActivePathSpines();
-          if (isTreeCanvasVisible() && !camera.userAdjusted) {
+          if (viewMode === "detail" && isSplitViewport() && focusedNodeId) {
+            focusTreeOnNode(focusedNodeId, { animate: false, highlight: false });
+          } else if (isTreeCanvasVisible() && !camera.userAdjusted) {
             scheduleFitTree({ animate: false });
           }
         });
@@ -3265,6 +3584,8 @@
    * the tree cleanly into the canvas)
    * ------------------------------------------------------------------------ */
   function initializeState(state) {
+    clearCameraFocusTimer();
+    cameraFocusedNodeId = null;
     rawRunState = state;
     runState = localizeReplayPayload(state);
     syncReplayHeaderAndPrompt(runState);
