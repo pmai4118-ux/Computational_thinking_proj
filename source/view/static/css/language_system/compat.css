@@ -1,0 +1,217 @@
+/* Scoped by base.html: these aliases exist only on the selected Language pages.
+ * Shared font, background and teal tokens are applied globally. */
+:root {
+  --bg-canvas: var(--color-canvas);
+  --bg-surface: var(--color-surface);
+  --bg-sunken: var(--color-surface-low);
+  --bg-elevated: var(--color-surface-elevated);
+  --border-default: var(--color-border);
+  --border-hairline: var(--color-border);
+  --border-strong: var(--color-border-strong);
+  --text-primary: var(--color-text);
+  --text-secondary: var(--color-text-secondary);
+  --text-muted: var(--color-text-muted);
+  --primary-default: var(--color-primary);
+  --primary-hover: var(--color-primary-hover);
+  --primary-soft: var(--color-accent-subtle);
+  --on-primary: var(--color-on-primary);
+  --card-border: var(--color-border);
+  --brand-deep: var(--color-primary-active);
+  --brand-deep-rgb: 7 63 60;
+  --brand-soft: var(--brand-400);
+  --brand-soft-rgb: 43 181 160;
+  --brand-mint: var(--brand-100);
+  --brand-mint-rgb: 221 243 240;
+  --brand-tint: var(--color-accent-subtle);
+  --brand-tint-rgb: 230 244 241;
+  --lesson-completed-solid: var(--color-primary);
+  --lesson-completed-surface: var(--color-accent-subtle);
+  --lesson-completed-ink: var(--color-primary);
+  --lesson-completed-border: var(--color-border-strong);
+  --status-met-text: var(--color-status-met-text);
+  --status-met-bg: var(--color-status-met-bg);
+  --status-met-border: var(--color-status-met-border);
+  --status-partial-text: var(--color-status-partial-text);
+  --status-partial-bg: var(--color-status-partial-bg);
+  --status-partial-border: var(--color-status-partial-border);
+  --status-unmet-text: var(--color-status-unmet-text);
+  --status-unmet-bg: var(--color-status-unmet-bg);
+  --status-unmet-border: var(--color-status-unmet-border);
+  --status-unresolved-text: var(--color-status-unresolved-text);
+  --status-unresolved-bg: var(--color-status-unresolved-bg);
+  --status-unresolved-border: var(--color-status-unresolved-border);
+  --status-error-text: var(--color-status-error-text);
+  --status-error-bg: var(--color-status-error-bg);
+  --status-error-border: var(--color-status-error-border);
+}
+
+body[data-language-system-ui] { font-family: var(--font-sans); background: var(--color-canvas); color: var(--color-text); }
+.app-workspace, .page-shell, .roadmap-main, .roadmap-canvas, .lesson-card { min-width: 0; }
+.phase-button { width: 100%; text-align: left; }
+.lesson-trigger { text-align: left; }
+.learning-lesson[hidden] { display: none; }
+.lesson-card-actions { flex-wrap: wrap; }
+.language-today-focus { margin: 4px 0 0; font-size: var(--font-size-xs); color: var(--color-text-secondary); }
+.today-schedule-card { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 16px; }
+.today-schedule-card__copy { min-width: 0; }
+.today-schedule-card__actions { max-width: 330px; flex-wrap: wrap; }
+.today-schedule-card h2 { font-size: clamp(1.125rem, 1.25vw, 1.5rem); }
+.plan-status-tag { display: inline-flex; align-items: center; gap: 4px; }
+#lesson-dialog .stitch-check-btn[aria-pressed="true"] { background: var(--color-primary-solid); color: var(--color-on-primary-solid); border-color: var(--color-primary-solid); }
+.v2-top-demo-row { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+
+/* Current safe question-detail fetcher renders these structures in the Language
+ * dialog. Scope detail adapters so they do not restyle the Melbel roadmap rail. */
+.qb-modal:not([open]) { display: none; }
+.qb-modal[open] { display: flex; flex-direction: column; }
+.qb-modal__tabs-bar {
+  flex: 0 0 auto;
+  padding: 12px clamp(20px, 2vw, 34px);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.qb-modal__tabs-bar:empty { display: none; }
+.qb-modal__body { min-height: 0; overflow: auto; }
+.qb-detail-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  position: static;
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-low);
+}
+.qb-detail-tab {
+  min-height: 36px;
+  padding: 7px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: 600 var(--font-size-sm)/1.4 var(--font-sans);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.qb-detail-tab:hover:not(.is-active):not([aria-selected="true"]) {
+  background: var(--color-surface-high);
+  color: var(--color-text);
+}
+.qb-detail-tab.is-active,
+.qb-detail-tab[aria-selected="true"] {
+  background: var(--color-primary-solid);
+  border-color: var(--color-border-accent, var(--color-primary-solid));
+  color: var(--color-on-primary-solid);
+}
+.qb-disclosure {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 0;
+  background: var(--color-surface-low);
+  overflow: hidden;
+}
+.qb-disclosure > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  cursor: pointer;
+}
+.qb-disclosure > summary::-webkit-details-marker { display: none; }
+.qb-disclosure__copy { display: grid; gap: 4px; min-width: 0; }
+.qb-disclosure__title { font-size: 0.875rem; font-weight: 600; color: var(--color-text); }
+.qb-disclosure__sub, .qb-drawer-provenance { font-size: var(--font-size-xs); color: var(--color-text-secondary); }
+.qb-disclosure__caret { color: var(--color-text-muted); flex-shrink: 0; transition: transform 160ms ease; }
+.qb-disclosure[open] .qb-disclosure__caret { transform: rotate(90deg); }
+.qb-disclosure__body {
+  padding: 14px 16px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.v2-constraints-callout {
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-elevated);
+}
+.v2-constraints-callout h4 { margin: 0 0 8px; color: var(--color-text); }
+.qb-modal .v2-summary-dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+.qb-modal .v2-summary-dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.qb-modal .v2-summary-dl > div:last-child { border-bottom: 0; padding-bottom: 0; }
+.qb-modal .v2-summary-dl > div:first-child { padding-top: 0; }
+.qb-modal .v2-summary-dl dt {
+  margin: 0;
+  flex-shrink: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+.qb-modal .v2-summary-dl dd {
+  margin: 0;
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-text);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.qb-modal .v2-summary-dl dd code {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  color: var(--color-text);
+}
+@media (max-width: 36rem) {
+  .qb-modal .v2-summary-dl > div {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .qb-modal .v2-summary-dl dd { text-align: left; }
+}
+.qb-modal .v2-reader-resource, .qb-modal .v2-source-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; padding: 16px; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.v2-source-chip { font-size: var(--font-size-xs); color: var(--color-text-secondary); }
+.v2-plan-table { width: 100%; border-collapse: collapse; }
+.v2-plan-table td, .v2-plan-table th { padding: 12px; text-align: left; border-bottom: 1px solid var(--color-border); }
+
+@media (max-width: 48rem) {
+  .today-schedule-card { grid-template-columns: 40px minmax(0, 1fr); }
+  .today-schedule-card__actions { grid-column: 1 / -1; width: 100%; max-width: none; }
+  .today-schedule-card__actions .btn { flex: 1 1 160px; }
+}
+
+/* Melbel page structure and zigzag path, Language lesson card and reader. */
+.v2-roadmap-page .v2-today-card { display: flex; }
+.v2-roadmap-page .v2-path-list { list-style: none; padding: 0; }
+.v2-roadmap-page .v2-path-step .lesson-card { width: 100%; }
+.v2-roadmap-page .v2-path-step .lesson-card h3 { margin: 12px 0; }
+.v2-roadmap-page .v2-path-step .lesson-card-actions { flex-wrap: wrap; }
+.v2-roadmap-page .v2-path-step .lesson-card-footer { flex-wrap: wrap; }
+.v2-roadmap-page .v2-path-step .lesson-card-meta { flex-wrap: wrap; }
+.v2-roadmap-page .v2-path-step .lesson-trigger { overflow-wrap: anywhere; }
+
+.v2-roadmap-page .v2-stage-tab__meta { white-space: normal; line-height: 1.4; overflow-wrap: anywhere; }
+
+/* Imported content uses Melbel's compact typography and controls. */
+body[data-language-system-ui] :is(.page-title, .roadmap-page-title, #welcome-heading, #qb-heading) { font-size: var(--page-title-size); }
+body[data-language-system-ui] :is(.lesson-trigger, .unit-card__title) { font-size: 1.0625rem; }
+body[data-language-system-ui] :is(.lesson-description, .practice-card-copy p, .unit-card__summary) { font-size: 0.9375rem; }
+body[data-language-system-ui] :is(.stitch-source-cta, .lesson-open, .qb-difficulty-button, .qb-detail-tab) { font-size: 0.84375rem; }
+.qb-modal .app-dialog__body { font-size: 1rem; }
+
+body[data-language-system-ui] .qb-card__title { font-size: 1.0625rem; }
+body[data-language-system-ui] .qb-card__excerpt { font-size: 0.84375rem; }
+body[data-language-system-ui] .qb-chip { font-size: 0.78125rem; }

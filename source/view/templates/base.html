@@ -4,6 +4,7 @@
 {% set active_lang = lang | default(current_lang()) -%}
 {% set ui_boot = ui_catalogs() -%}
 {% set asset_v = (asset_v() if asset_v is callable else asset_v) if asset_v is defined else ui_boot.get('asset_v', 'v3') -%}
+{% set is_language_screen = language_system_ui | default(false) %}
 <!doctype html>
 <html lang="{{ active_lang }}">
 <head>
@@ -31,11 +32,19 @@
   <link rel="stylesheet" href="/static/css/tokens.css?v={{ asset_v }}">
   <link rel="stylesheet" href="/static/css/components.css?v={{ asset_v }}">
   <link rel="stylesheet" href="/static/css/stitch.css?v={{ asset_v }}">
-  <link rel="stylesheet" href="/static/css/activity.css?v={{ asset_v }}">
-  <link rel="stylesheet" href="/static/css/theme.css?v={{ asset_v }}">
   <link rel="stylesheet" href="/static/css/design_system.css?v={{ asset_v }}">
+  <link rel="stylesheet" href="/static/css/activity.css?v={{ asset_v }}">
+  {% if is_language_screen %}
+  <link rel="stylesheet" href="/static/css/session_history.css?v={{ asset_v }}">
+  {% endif %}
   {% block extra_head %}{% endblock %}
   <link rel="stylesheet" href="/static/css/notebook_v2.css?v={{ asset_v }}">
+  <link rel="stylesheet" href="/static/css/theme.css?v={{ asset_v }}">
+  <link rel="stylesheet" href="/static/css/global_ui.css?v={{ asset_v }}">
+  {% if is_language_screen %}
+  <link rel="stylesheet" href="/static/css/language_system/compat.css?v={{ asset_v }}">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400..700,0..1,-50..200">
+  {% endif %}
 </head>
 {% set current_nav = active_nav | default(nav_active | default('')) %}
 {% set is_focus_mode = focus_mode | default(false) %}
@@ -55,7 +64,7 @@
 {% else %}
   {% set mobile_group = 'today' %}
 {% endif %}
-<body class="{% if is_focus_mode %}v2-focus-body{% elif is_public_shell %}v2-public-body{% else %}v2-app-body{% endif %} {% block body_class %}{% endblock %}">
+<body{% if is_language_screen %} data-language-system-ui{% endif %} class="{% if is_focus_mode %}v2-focus-body{% elif is_public_shell %}v2-public-body{% else %}v2-app-body{% endif %} {% block body_class %}{% endblock %}">
   <p id="locale-status" class="locale-status" role="status" aria-live="polite" hidden></p>
   <noscript><p><span data-i18n="language.no_js">{{ t("language.no_js") }}</span></p><a href="?lang=vi">Tiếng Việt</a> · <a href="?lang=en">English</a></noscript>
   <a class="skip-link" href="#main-content" data-i18n="skip_to_content">{{ t('skip_to_content') }}</a>
@@ -81,7 +90,7 @@
         <div class="v2-sidebar__top">
           <div class="v2-sidebar__brand">
             <a class="v2-brand-link"
-               {% if show_auth_controls %}aria-label="{{ 'interviewUS — Hôm nay' | tr }}" data-i18n-aria-label-phrase="{{ 'interviewUS — Hôm nay' }}" href="/dashboard"{% else %}aria-label="{{ t('brand.home_aria') }}" data-i18n-aria-label="brand.home_aria" href="/"{% endif %}>
+               aria-label="{{ t('brand.home_aria') }}" data-i18n-aria-label="brand.home_aria" href="/">
               {{ brand_symbol('site-brand__mark', 28) }}
               <span class="v2-brand-copy">
                 <span class="v2-brand-title">interviewUS</span>
@@ -105,7 +114,7 @@
                 <ul class="v2-nav-list" aria-labelledby="nav-group-practice">
                   <li>
                     <a class="v2-nav-link{% if current_nav in ('setup', 'interview') %} is-active{% endif %}"
-                       href="{{ '/interview' if current_nav == 'interview' else '/setup' }}"{% if current_nav in ('setup', 'interview') %} aria-current="page"{% endif %}>
+                       href="/interview"{% if current_nav in ('setup', 'interview') %} aria-current="page"{% endif %}>
                       {{ icon('mic', 18, 'v2-nav-icon') }}
                       <span data-i18n="sidebar.nav_mock_interview">{{ t('sidebar.nav_mock_interview') }}</span>
                     </a>
@@ -199,17 +208,19 @@
 
           <div class="v2-sidebar__controls">
             <div class="v2-theme-toggle" role="group" aria-label="{{ t('settings.theme_group_aria') }}" data-i18n-aria-label="settings.theme_group_aria">
-              <button type="button" class="theme-switch__button v2-theme-btn" data-theme-mode="light" aria-pressed="true">
-                <span data-i18n="settings.theme_light">{{ t('settings.theme_light') }}</span>
+              <button type="button" class="v2-theme-btn" data-theme-mode="light" aria-pressed="true" aria-label="{{ t('settings.theme_light') }}" data-i18n-aria-label="settings.theme_light" title="{{ t('settings.theme_light') }}" data-i18n-title="settings.theme_light">
+                {{ icon('sun', 16) }}
+                <span class="sr-only" data-i18n="settings.theme_light">{{ t('settings.theme_light') }}</span>
               </button>
-              <button type="button" class="theme-switch__button v2-theme-btn" data-theme-mode="dark" aria-pressed="false">
-                <span data-i18n="settings.theme_dark">{{ t('settings.theme_dark') }}</span>
+              <button type="button" class="v2-theme-btn" data-theme-mode="dark" aria-pressed="false" aria-label="{{ t('settings.theme_dark') }}" data-i18n-aria-label="settings.theme_dark" title="{{ t('settings.theme_dark') }}" data-i18n-title="settings.theme_dark">
+                {{ icon('moon', 16) }}
+                <span class="sr-only" data-i18n="settings.theme_dark">{{ t('settings.theme_dark') }}</span>
               </button>
             </div>
 
             <div class="v2-lang-toggle" role="group" aria-label="{{ t('header.lang_aria') }}" data-i18n-aria-label="header.lang_aria">
-              <button type="button" class="v2-lang-btn{% if active_lang == 'vi' %} is-active{% endif %}" data-lang-mode="vi" aria-pressed="{{ 'true' if active_lang == 'vi' else 'false' }}" title="{{ t('header.lang_switch_to_vi') }}" data-i18n-title="header.lang_switch_to_vi">VI</button>
-              <button type="button" class="v2-lang-btn{% if active_lang == 'en' %} is-active{% endif %}" data-lang-mode="en" aria-pressed="{{ 'true' if active_lang == 'en' else 'false' }}" title="{{ t('header.lang_switch_to_en') }}" data-i18n-title="header.lang_switch_to_en">EN</button>
+              <button type="button" class="v2-lang-btn{% if active_lang == 'vi' %} is-active{% endif %}" data-lang-mode="vi" aria-pressed="{{ 'true' if active_lang == 'vi' else 'false' }}" aria-label="{{ t('header.lang_switch_to_vi') }}" data-i18n-aria-label="header.lang_switch_to_vi" title="{{ t('header.lang_switch_to_vi') }}" data-i18n-title="header.lang_switch_to_vi">VI</button>
+              <button type="button" class="v2-lang-btn{% if active_lang == 'en' %} is-active{% endif %}" data-lang-mode="en" aria-pressed="{{ 'true' if active_lang == 'en' else 'false' }}" aria-label="{{ t('header.lang_switch_to_en') }}" data-i18n-aria-label="header.lang_switch_to_en" title="{{ t('header.lang_switch_to_en') }}" data-i18n-title="header.lang_switch_to_en">EN</button>
             </div>
           </div>
 
@@ -242,7 +253,7 @@
       <div class="v2-main-column v2-main">
         <!-- Mobile Compact 56px Top Bar (< 900px, M01–M05) -->
         <header class="v2-mobile-topbar">
-          <a class="v2-brand-link" href="{{ '/dashboard' if show_auth_controls else '/' }}">
+          <a class="v2-brand-link" href="/" aria-label="{{ t('brand.home_aria') }}" data-i18n-aria-label="brand.home_aria">
             {{ brand_symbol('site-brand__mark', 28) }}
             <span class="v2-brand-copy">
               <span class="v2-brand-title">interviewUS</span>
@@ -289,7 +300,7 @@
         {% if show_auth_controls %}
           {% if mobile_group == 'practice' %}
             <nav class="v2-mobile-subnav" aria-label="{{ 'Luyện tập' | tr }}" data-i18n-aria-label-phrase="{{ 'Luyện tập' }}">
-              <a href="/setup" class="v2-subnav-pill{% if current_nav in ('setup', 'interview') %} is-active{% endif %}"{% if current_nav in ('setup', 'interview') %} aria-current="page"{% endif %} data-i18n="sidebar.nav_mock_interview">{{ t('sidebar.nav_mock_interview') }}</a>
+              <a href="/interview" class="v2-subnav-pill{% if current_nav in ('setup', 'interview') %} is-active{% endif %}"{% if current_nav in ('setup', 'interview') %} aria-current="page"{% endif %} data-i18n="sidebar.nav_mock_interview">{{ t('sidebar.nav_mock_interview') }}</a>
               <a href="/question-bank" class="v2-subnav-pill{% if current_nav == 'question_bank' %} is-active{% endif %}"{% if current_nav == 'question_bank' %} aria-current="page"{% endif %} data-i18n="nav.question_bank">{{ t('nav.question_bank') }}</a>
               <a href="/replays" class="v2-subnav-pill{% if current_nav == 'replays' %} is-active{% endif %}"{% if current_nav == 'replays' %} aria-current="page"{% endif %} data-i18n="sidebar.nav_replays">{{ t('sidebar.nav_replays') }}</a>
             </nav>
@@ -352,7 +363,7 @@
             {{ icon('today', 20) }}
             <span data-i18n-phrase="{{ 'Hôm nay' }}">{{ 'Hôm nay' | tr }}</span>
           </a>
-          <a href="/setup"
+          <a href="/interview"
              class="v2-tabbar-item{% if mobile_group == 'practice' %} is-active{% endif %}"
              {% if current_nav in ('setup', 'interview') %}aria-current="page"{% endif %}>
             {{ icon('interview', 20) }}

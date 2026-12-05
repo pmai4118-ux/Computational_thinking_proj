@@ -115,7 +115,7 @@
 
 a.v2-jd-meta-chip:hover {
   border-color: var(--border-strong, #CFC8B8);
-  color: var(--primary-default, #213A8F);
+  color: var(--primary-default, #0B4E4A);
 }
 
 .v2-jd-meta-chip--demo {
@@ -314,7 +314,7 @@ html[data-theme="dark"] .v2-jd-coverage-seg--untested {
 /* Right NextStep Panel (111:234 — Holds the Screen's Single Primary CTA) */
 .v2-jd-next-step {
   padding: 24px;
-  background: var(--primary-soft, #EEF1F8);
+  background: var(--primary-soft, #E6F4F1);
   border-left: 1px solid var(--border-default, #E4DFD3);
   display: flex;
   flex-direction: column;
@@ -329,7 +329,7 @@ html[data-theme="dark"] .v2-jd-coverage-seg--untested {
   font-size: 0.8125rem; /* 13px Medium */
   font-weight: 600;
   line-height: 1.38;
-  color: var(--primary-default, #213A8F);
+  color: var(--primary-default, #0B4E4A);
 }
 
 .v2-jd-next-step__title {
@@ -583,7 +583,7 @@ html[data-theme="dark"] .v2-jd-tab__count {
 }
 
 .v2-jd-skill-card.is-expanded {
-  border: 1.5px solid var(--primary-default, #213A8F);
+  border: 1.5px solid var(--primary-default, #0B4E4A);
   background: var(--bg-surface, #FFFFFF);
   box-shadow: var(--shadow-e1, 0 1px 2px rgba(23, 24, 31, 0.06));
 }
@@ -609,7 +609,7 @@ html[data-theme="dark"] .v2-jd-tab__count {
 }
 
 .v2-jd-skill-trigger:focus-visible {
-  outline: 2px solid var(--primary-default, #213A8F);
+  outline: 2px solid var(--primary-default, #0B4E4A);
   outline-offset: -2px;
   border-radius: 11px;
 }
@@ -673,15 +673,15 @@ html[data-theme="dark"] .v2-jd-tab__count {
 }
 
 .v2-jd-tier-badge--nice {
-  background: var(--primary-soft, #EEF1F8);
-  color: var(--primary-default, #213A8F);
+  background: var(--primary-soft, #E6F4F1);
+  color: var(--primary-default, #0B4E4A);
   border: 1px solid var(--border-default, #E4DFD3);
 }
 
 html[data-theme="dark"] .v2-jd-tier-badge--nice {
-  background: rgba(99, 174, 255, 0.12);
-  color: var(--primary-default, #63AEFF);
-  border-color: rgba(99, 174, 255, 0.28);
+  background: rgba(95,163,150, 0.12);
+  color: var(--primary-default, #5FA396);
+  border-color: rgba(95,163,150, 0.28);
 }
 
 .v2-jd-tier-badge--met {
@@ -702,7 +702,7 @@ html[data-theme="dark"] .v2-jd-tier-badge--nice {
 
 .v2-jd-skill-trigger[aria-expanded="true"] .v2-jd-skill-chevron {
   transform: rotate(180deg);
-  color: var(--primary-default, #213A8F);
+  color: var(--primary-default, #0B4E4A);
 }
 
 /* Second Row of Skill Trigger: Deduplicated QuoteChips + Status/Summary */
@@ -860,7 +860,7 @@ html[data-theme="dark"] .v2-jd-quote-chip {
   border-radius: 8px;
   border: 1px solid var(--border-default, #E4DFD3);
   background: var(--bg-surface, #FFFFFF);
-  color: var(--primary-default, #213A8F);
+  color: var(--primary-default, #0B4E4A);
   font-family: var(--font-sans);
   font-size: 0.78125rem; /* 12.5px/18px Medium */
   font-weight: 500;
@@ -870,8 +870,8 @@ html[data-theme="dark"] .v2-jd-quote-chip {
 }
 
 .v2-jd-question-link:hover {
-  background: var(--primary-soft, #EEF1F8);
-  border-color: var(--primary-default, #213A8F);
+  background: var(--primary-soft, #E6F4F1);
+  border-color: var(--primary-default, #0B4E4A);
 }
 
 /* Row Actions inside Expanded SkillRow (112:161) */
@@ -922,7 +922,7 @@ html[data-theme="dark"] .v2-jd-quote-chip {
   background: transparent;
   padding: 4px 6px;
   border-radius: 6px;
-  color: var(--primary-default, #213A8F);
+  color: var(--primary-default, #0B4E4A);
   font-family: var(--font-sans);
   font-size: 0.875rem;
   font-weight: 600;
@@ -1111,7 +1111,7 @@ html[data-theme="dark"] .v2-jd-quote-chip {
 }
 
 .v2-jd-sample-abc--active {
-  color: var(--primary-default, #213A8F);
+  color: var(--primary-default, #0B4E4A);
   font-weight: 600;
   background: var(--marker-active, #FFD43B);
   padding: 0 3px;
@@ -1166,7 +1166,7 @@ html[data-theme="dark"] .v2-jd-page .v2-jd-raw-viewer mark.jd-mark--in-scope {
 
 .v2-jd-page .v2-jd-raw-viewer mark.jd-mark--in-scope.is-active {
   background: var(--marker-active, #FFD43B);
-  color: var(--primary-default, #213A8F);
+  color: var(--primary-default, #0B4E4A);
   font-weight: 600;
   text-decoration: underline solid var(--marker-underline, #B98900) 3px;
   text-decoration-skip-ink: none;
@@ -1175,12 +1175,12 @@ html[data-theme="dark"] .v2-jd-page .v2-jd-raw-viewer mark.jd-mark--in-scope {
 
 html[data-theme="dark"] .v2-jd-page .v2-jd-raw-viewer mark.jd-mark--in-scope.is-active {
   background: var(--marker-active, rgba(245, 176, 65, 0.24));
-  color: var(--primary-default, #63AEFF);
+  color: var(--primary-default, #5FA396);
   text-decoration-color: var(--marker-underline, #F5B041);
 }
 
 .v2-jd-page .v2-jd-raw-viewer mark.jd-mark.is-pulsing {
-  outline: 2px solid var(--primary-default, #213A8F);
+  outline: 2px solid var(--primary-default, #0B4E4A);
   outline-offset: 1px;
 }
 
@@ -1218,7 +1218,7 @@ html[data-theme="dark"] .v2-jd-page .v2-jd-raw-viewer mark.jd-mark--in-scope.is-
 }
 
 .v2-jd-reanalyze-link {
-  color: var(--primary-default, #213A8F);
+  color: var(--primary-default, #0B4E4A);
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
@@ -1292,7 +1292,7 @@ html[data-theme="dark"] .v2-jd-page .v2-jd-raw-viewer mark.jd-mark--in-scope.is-
 }
 
 .v2-jd-recent-item.is-current {
-  background: var(--primary-soft, #EEF1F8);
+  background: var(--primary-soft, #E6F4F1);
 }
 
 .v2-jd-recent-item__body {
@@ -1388,8 +1388,8 @@ html[data-theme="dark"] .v2-jd-page .v2-jd-raw-viewer mark.jd-mark--in-scope.is-
 }
 
 .v2-jd-page .jd-textarea:focus {
-  border-color: var(--primary-default, #213A8F);
-  outline: 2px solid var(--primary-default, #213A8F);
+  border-color: var(--primary-default, #0B4E4A);
+  outline: 2px solid var(--primary-default, #0B4E4A);
   outline-offset: 0;
 }
 
@@ -1560,8 +1560,8 @@ html[data-theme="dark"] .v2-jd-page .v2-jd-live-analyzer {
   gap: 7px;
   padding: 4px 10px;
   border-radius: 999px;
-  background: var(--primary-soft, #EEF1F8);
-  color: var(--primary-default, #213A8F);
+  background: var(--primary-soft, #E6F4F1);
+  color: var(--primary-default, #0B4E4A);
   font-family: var(--font-sans);
   font-size: 0.78125rem;
   font-weight: 600;
@@ -1569,8 +1569,8 @@ html[data-theme="dark"] .v2-jd-page .v2-jd-live-analyzer {
 }
 
 html[data-theme="dark"] .v2-jd-analyzer-pill {
-  background: rgba(99, 174, 255, 0.14);
-  color: var(--primary-default, #63AEFF);
+  background: rgba(95,163,150, 0.14);
+  color: var(--primary-default, #5FA396);
 }
 
 .v2-jd-live-dot {
@@ -1634,7 +1634,7 @@ html[data-theme="dark"] .v2-jd-analyzer-pill {
   width: 100%;
   height: 100%;
   border-radius: 999px;
-  background: var(--primary-default, #213A8F);
+  background: var(--primary-default, #0B4E4A);
   transform-origin: left center;
   transform: scaleX(0.14);
   transition: transform 380ms var(--ease-out);
@@ -1708,40 +1708,20 @@ html[data-theme="dark"] .v2-jd-scan-mark {
   left: 0;
   right: 0;
   top: 0;
-  height: 28px;
+  height: 20px;
   pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 240, 179, 0) 0%,
-    rgba(255, 212, 59, 0.28) 58%,
-    rgba(185, 137, 0, 0.36) 100%
-  );
+  background: rgba(255, 212, 59, 0.18);
   border-bottom: 1.5px solid var(--marker-underline, #B98900);
   animation: jdScanSweep 2.6s var(--ease-in-out) infinite alternate;
 }
 
 html[data-theme="dark"] .v2-jd-scan-beam {
-  background: linear-gradient(
-    180deg,
-    rgba(245, 176, 65, 0) 0%,
-    rgba(245, 176, 65, 0.15) 58%,
-    rgba(245, 176, 65, 0.28) 100%
-  );
+  background: rgba(245, 176, 65, 0.14);
   border-bottom-color: var(--marker-underline, #F5B041);
 }
 
 .v2-jd-scanner-fade {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 26px;
-  pointer-events: none;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0), var(--bg-surface, #FFFFFF));
-}
-
-html[data-theme="dark"] .v2-jd-scanner-fade {
-  background: linear-gradient(180deg, rgba(26, 28, 35, 0), var(--bg-surface, #1A1C23));
+  display: none;
 }
 
 .v2-jd-signals-block {
@@ -1829,13 +1809,13 @@ html[data-theme="dark"] .v2-jd-signal-chip.is-lit {
 }
 
 .v2-jd-pipe-step.is-active {
-  background: var(--primary-soft, #EEF1F8);
-  border-color: var(--primary-default, #213A8F);
+  background: var(--primary-soft, #E6F4F1);
+  border-color: var(--primary-default, #0B4E4A);
 }
 
 html[data-theme="dark"] .v2-jd-pipe-step.is-active {
-  background: rgba(99, 174, 255, 0.10);
-  border-color: rgba(99, 174, 255, 0.42);
+  background: rgba(95,163,150, 0.10);
+  border-color: rgba(95,163,150, 0.42);
 }
 
 .v2-jd-pipe-step.is-done {
@@ -1862,13 +1842,13 @@ html[data-theme="dark"] .v2-jd-pipe-step.is-active {
 }
 
 .v2-jd-pipe-step.is-active .v2-jd-pipe-step__indicator {
-  background: var(--primary-default, #213A8F);
-  border-color: var(--primary-default, #213A8F);
+  background: var(--primary-default, #0B4E4A);
+  border-color: var(--primary-default, #0B4E4A);
   color: var(--on-primary, #FFFFFF);
 }
 
 html[data-theme="dark"] .v2-jd-pipe-step.is-active .v2-jd-pipe-step__indicator {
-  color: #0B1324;
+  color: var(--on-primary, #041210);
 }
 
 .v2-jd-pipe-step.is-done .v2-jd-pipe-step__indicator {
@@ -1939,7 +1919,7 @@ html[data-theme="dark"] .v2-jd-pipe-step.is-done .v2-jd-pipe-step__indicator {
   padding: 12px 14px;
   border-radius: 10px;
   border: 1px solid var(--border-default, #E4DFD3);
-  border-left: 3px solid var(--primary-default, #213A8F);
+  border-left: 3px solid var(--primary-default, #0B4E4A);
   background: var(--bg-canvas, #F7F5F0);
   display: flex;
   flex-direction: column;
@@ -1963,7 +1943,7 @@ html[data-theme="dark"] .v2-jd-pipe-step.is-done .v2-jd-pipe-step__indicator {
   font-family: var(--font-sans);
   font-size: 0.78125rem;
   font-weight: 600;
-  color: var(--primary-default, #213A8F);
+  color: var(--primary-default, #0B4E4A);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2113,7 +2093,7 @@ html[data-theme="dark"] .v2-jd-retry-live {
   font-family: var(--font-sans);
   font-size: 0.8125rem;
   font-weight: 600;
-  color: var(--primary-default, #213A8F);
+  color: var(--primary-default, #0B4E4A);
   min-width: 0;
 }
 
@@ -2141,7 +2121,7 @@ html[data-theme="dark"] .v2-jd-retry-live {
   width: 38%;
   height: 100%;
   border-radius: 999px;
-  background: var(--primary-default, #213A8F);
+  background: var(--primary-default, #0B4E4A);
   animation: jdRetryTrackSlide 1.6s var(--ease-in-out) infinite;
 }
 

@@ -1194,7 +1194,7 @@
   "interview.mock4.item4": "Missing hmac.compare_digest",
   "interview.mock4.cta": "Luyện chủ đề Mock 4",
   "interview.slides_more": "Xem thêm",
-  "interview.slides_count": "4 câu",
+  "interview.slides_count": "4 nhóm kỹ năng",
   "interview.slides_cta": "Làm bài",
   "interview.mock1.meta": "Backend · Nền tảng",
   "interview.mock2.meta": "Stripe · Google · Uber",
@@ -1205,7 +1205,7 @@
   "interview.spec_rubric_label": "Chấm rubric:",
   "interview.spec_rubric_value": "Đối chiếu nguyên văn từ bài làm",
   "interview.spec_privacy_label": "Riêng tư:",
-  "interview.spec_privacy_value": "Không thu thập CV hay dữ liệu cá nhân",
+  "interview.spec_privacy_value": "Bài làm riêng tư theo tài khoản",
   "setup.eyebrow": "Phỏng vấn thử",
   "setup.title": "Thiết lập phiên luyện phỏng vấn mới",
   "setup.subtitle": "Chọn lộ trình, cấp độ và chế độ luyện tập. Phiên gồm cố định 4 câu tự luận đã duyệt (mỗi dạng 1 câu), chấm bằng rubric có trích dẫn.",
@@ -1734,5 +1734,10 @@
   "dash.weekday_wed": "T4",
   "dash.weekday_fri": "T6",
   "dash.weekday_sun": "CN",
-  "dash.gaps_no_evals": "Bạn đã có phiên hoàn tất nhưng chưa có bài làm nào được chấm rubric. Mở tổng kết phiên để xem trạng thái chấm hoặc bắt đầu phiên mới."
+  "dash.gaps_no_evals": "Bạn đã có phiên hoàn tất nhưng chưa có bài làm nào được chấm rubric. Mở tổng kết phiên để xem trạng thái chấm hoặc bắt đầu phiên mới.",
+  "language_screen.interview_structure": "Cấu trúc phiên phỏng vấn",
+  "language_screen.continue_learning": "Tiếp tục học",
+  "language_screen.assessment_intro": "Hoàn tất phiên kiểm tra để đối chiếu rubric và xác định kỹ năng cần củng cố.",
+  "sidebar.language_vi": "Tiếng Việt",
+  "sidebar.language_en": "English"
 }

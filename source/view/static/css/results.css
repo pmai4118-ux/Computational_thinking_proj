@@ -364,7 +364,7 @@
   border: 1px dashed var(--status-unresolved-border);
 }
 
-/* Active Selected CriterionCard (Figma D05 Crit3Expanded: 2px solid #213A8F) */
+/* Active Selected CriterionCard (Figma D05 Crit3Expanded: 2px solid #0B4E4A) */
 .page-shell .criterion-card.criterion-card--selected {
   padding: 17px;
   border: 2px solid var(--primary-default);

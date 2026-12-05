@@ -1,8 +1,11 @@
 {% extends "base.html" %}
+{% set language_system_ui = true %}
 {% set nav_active = "learning_path" %}
 {% set is_en = (current_lang() == 'en') %}
 {% block title %}{{ 'Lộ trình cá nhân hóa — interviewUS' | tr }}{% endblock %}
 {% block extra_head %}
+<link rel="stylesheet" href="/static/css/language_system/learning_path.css?v=20261205">
+<link rel="stylesheet" href="/static/css/language_system/learning_effects.css?v=20261205">
 <link rel="stylesheet" href="/static/css/learning_path.css?v={{ asset_v | default('20261205-d10b') }}">
 {% endblock %}
 
@@ -405,25 +408,26 @@
 </dialog>
 
 <!-- Dialog: Lesson Reader -->
-<dialog class="app-dialog lesson-dialog" id="lesson-dialog" aria-labelledby="lesson-dialog-title">
-  <header class="app-dialog__header">
-    <div>
-      <span id="lesson-dialog-meta" class="badge badge--neutral"></span>
-      <h2 id="lesson-dialog-title" style="margin-top: 6px;" data-i18n-phrase="{{ 'Nội dung bài học' }}">{{ 'Nội dung bài học' | tr }}</h2>
-      <p id="lesson-dialog-description" class="form-hint" style="margin: 4px 0 0;"></p>
+<dialog class="stitch-modal lesson-dialog" id="lesson-dialog" aria-labelledby="lesson-dialog-title">
+  <div class="lesson-modal-glare" aria-hidden="true"></div>
+  <header class="modal-header lesson-dialog__header">
+    <div class="lesson-dialog__head-main">
+      <div class="lesson-dialog__top-row">
+        <span id="lesson-dialog-meta" class="accent-pill lesson-meta-pill"></span>
+        <button id="close-lesson" class="icon-button" type="button" aria-label="{{ 'Đóng' | tr }}" data-i18n-aria-label-phrase="{{ 'Đóng' }}">{{ icon('close') }}</button>
+      </div>
+      <h2 id="lesson-dialog-title"></h2>
+      <p id="lesson-dialog-description" class="lesson-specs-bar"></p>
     </div>
-    <button id="close-lesson" class="icon-button btn btn--ghost btn--sm" type="button" aria-label="{{ 'Đóng' | tr }}" data-i18n-aria-label-phrase="{{ 'Đóng' }}">{{ icon('close', 18) }}</button>
   </header>
-  <div class="app-dialog__body stack">
-    <div id="lesson-dialog-prereq" class="v2-prereq-banner" hidden></div>
-    <div id="lesson-body" class="stack"></div>
-  </div>
-  <footer class="app-dialog__footer" style="justify-content: space-between;">
-    <label class="v2-check-row">
+  <div id="lesson-dialog-prereq" class="lesson-prereq-host" hidden></div>
+  <div class="modal-content lesson-dialog__body" id="lesson-body"></div>
+  <footer class="modal-footer lesson-dialog__footer">
+    <label class="learning-check lesson-complete-control">
       <input type="checkbox" id="lesson-complete">
       <span><span data-i18n-phrase="{{ 'Tôi đã học xong lesson này' }}">{{ 'Tôi đã học xong lesson này' | tr }}</span> <small data-i18n-phrase="{{ '(tự đánh dấu)' }}">{{ '(tự đánh dấu)' | tr }}</small></span>
     </label>
-    <button id="next-lesson" class="btn btn--primary" type="button"><span data-i18n-phrase="{{ 'Bài tiếp theo' }}">{{ 'Bài tiếp theo' | tr }}</span> {{ icon('arrow-right', 16) }}</button>
+    <button id="next-lesson" class="btn btn--primary lesson-next-btn" type="button"><span data-i18n-phrase="{{ 'Bài tiếp theo' }}">{{ 'Bài tiếp theo' | tr }}</span> {{ icon('arrow') }}</button>
   </footer>
 </dialog>
 

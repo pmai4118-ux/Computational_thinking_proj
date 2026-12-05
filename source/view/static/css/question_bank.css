@@ -100,9 +100,9 @@
 }
 
 .v2-qb-search:focus-within {
-  outline: 2px solid var(--primary-default, #213A8F);
+  outline: 2px solid var(--primary-default, #0B4E4A);
   outline-offset: 1px;
-  border-color: var(--primary-default, #213A8F);
+  border-color: var(--primary-default, #0B4E4A);
 }
 
 .v2-qb-search input {
@@ -186,7 +186,7 @@
 
 .qb-chip.is-active {
   background: var(--bg-surface, #FFFFFF);
-  color: var(--primary-default, #213A8F);
+  color: var(--primary-default, #0B4E4A);
   font-weight: 600;
   box-shadow: 0 1px 2px rgba(23, 24, 31, 0.06);
 }
@@ -241,9 +241,9 @@
 }
 
 .qb-diff-pill.is-active {
-  background: var(--primary-soft, #EEF1F8);
-  border-color: var(--primary-default, #213A8F);
-  color: var(--primary-default, #213A8F);
+  background: var(--primary-soft, #E6F4F1);
+  border-color: var(--primary-default, #0B4E4A);
+  color: var(--primary-default, #0B4E4A);
   font-weight: 600;
 }
 
@@ -291,9 +291,9 @@
 }
 
 .v2-qb-grid > .qb-card.is-selected {
-  border: 2px solid var(--primary-default, #213A8F);
+  border: 2px solid var(--primary-default, #0B4E4A);
   padding: 15px 17px;
-  background: var(--primary-soft, #EEF1F8);
+  background: var(--primary-soft, #E6F4F1);
 }
 
 .v2-qb-card__top {
@@ -318,7 +318,7 @@
   padding: 3px 8px;
   border-radius: 999px;
   background: var(--status-met-bg, #E6F4EC);
-  color: var(--status-met-fg, #1E7A46);
+  color: var(--status-met-text, #176B3D);
   font-family: var(--font-sans);
   font-size: 0.75rem;
   font-weight: 500;
@@ -416,7 +416,7 @@
 }
 
 .v2-qb-card__open-btn {
-  color: var(--primary-default, #213A8F);
+  color: var(--primary-default, #0B4E4A);
 }
 
 .v2-qb-card__practice-link {
@@ -425,7 +425,7 @@
 
 .v2-qb-card__open-btn:hover,
 .v2-qb-card__practice-link:hover {
-  color: var(--primary-default, #213A8F);
+  color: var(--primary-default, #0B4E4A);
   text-decoration: underline;
   text-underline-offset: 3px;
 }

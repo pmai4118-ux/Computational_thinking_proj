@@ -99,7 +99,7 @@
 .v2-roadmap-page .v2-lang-switch .v2-lang-btn__check {
   display: none;
   align-items: center;
-  color: var(--primary-default, #213a8f);
+  color: var(--primary-default, #0B4E4A);
 }
 
 .v2-roadmap-page .v2-lang-switch .v2-lang-btn[aria-pressed="true"],
@@ -144,8 +144,8 @@
   width: 48px;
   height: 48px;
   border-radius: 12px;
-  background: var(--primary-soft, #eef1f8);
-  color: var(--primary-default, #213a8f);
+  background: var(--primary-soft, #E6F4F1);
+  color: var(--primary-default, #0B4E4A);
   flex-shrink: 0;
 }
 
@@ -163,7 +163,7 @@
   font-size: 0.8125rem; /* 13px */
   font-weight: 500;
   line-height: 1.125rem;
-  color: var(--primary-default, #213a8f);
+  color: var(--primary-default, #0B4E4A);
   font-variant-numeric: tabular-nums;
 }
 
@@ -199,7 +199,7 @@
   padding: 2px 0;
   border: 0;
   background: transparent;
-  color: var(--primary-default, #213a8f);
+  color: var(--primary-default, #0B4E4A);
   font-family: var(--font-sans);
   font-size: 0.78125rem;
   font-weight: 600;
@@ -210,7 +210,7 @@
 }
 
 .v2-today-card__schedule-btn:hover {
-  color: var(--primary-hover, #192d70);
+  color: var(--primary-hover, #073F3C);
 }
 
 .v2-today-card__cta {
@@ -264,7 +264,7 @@
 }
 
 .v2-baseline-card.has-profile-data .v2-baseline-card__icon {
-  color: var(--primary-default, #213a8f);
+  color: var(--primary-default, #0B4E4A);
 }
 
 .v2-roadmap-page h2.v2-baseline-card__kicker {
@@ -278,7 +278,7 @@
 }
 
 .v2-roadmap-page .v2-baseline-card.has-profile-data h2.v2-baseline-card__kicker {
-  color: var(--primary-default, #213a8f);
+  color: var(--primary-default, #0B4E4A);
   font-weight: 600;
 }
 
@@ -300,7 +300,7 @@
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.375rem;
-  color: var(--primary-default, #213a8f);
+  color: var(--primary-default, #0B4E4A);
   text-decoration: none;
 }
 
@@ -355,7 +355,7 @@
 }
 
 .v2-roadmap-page .v2-stage-tab.is-active {
-  background: var(--primary-soft, #eef1f8);
+  background: var(--primary-soft, #E6F4F1);
   border-color: transparent;
 }
 
@@ -378,8 +378,8 @@
 }
 
 .v2-roadmap-page .v2-stage-tab.is-active .v2-stage-tab__num {
-  border-color: var(--primary-default, #213a8f);
-  background: var(--primary-default, #213a8f);
+  border-color: var(--primary-default, #0B4E4A);
+  background: var(--primary-default, #0B4E4A);
   color: var(--on-primary, #ffffff);
 }
 
@@ -428,7 +428,7 @@
 
 .v2-roadmap-page .v2-stage-tab.is-active .v2-stage-tab__meta,
 .v2-roadmap-page .v2-stage-tab.is-started .v2-stage-tab__meta {
-  color: var(--primary-default, #213a8f);
+  color: var(--primary-default, #0B4E4A);
 }
 
 .v2-roadmap-page .v2-stage-tab.is-complete .v2-stage-tab__meta {
@@ -511,12 +511,12 @@
 }
 
 .v2-lp-search:focus-within {
-  border-color: var(--primary-default, #213a8f);
-  box-shadow: 0 0 0 3px rgba(33, 58, 143, 0.14);
+  border-color: var(--primary-default, #0B4E4A);
+  box-shadow: 0 0 0 3px rgba(11,78,74, 0.14);
 }
 
 :root[data-theme="dark"] .v2-lp-search:focus-within {
-  box-shadow: 0 0 0 3px rgba(99, 174, 255, 0.22);
+  box-shadow: 0 0 0 3px rgba(95,163,150, 0.22);
 }
 
 .v2-lp-search input {
@@ -599,10 +599,10 @@
 }
 
 .v2-path-node--current {
-  background: var(--primary-default, #213a8f);
+  background: var(--primary-default, #0B4E4A);
   color: var(--on-primary, #ffffff);
   border: 0;
-  box-shadow: 0 0 0 6px var(--primary-soft, #eef1f8);
+  box-shadow: 0 0 0 6px var(--primary-soft, #E6F4F1);
 }
 
 .v2-path-node--upcoming {
@@ -618,9 +618,9 @@
 }
 
 .v2-path-node--milestone {
-  background: var(--status-partial-bg, #faf0ec);
-  color: var(--status-partial-text, #9e3b24);
-  border: 2px solid var(--status-partial-text, #9e3b24);
+  background: var(--status-unmet-bg, #FDECEC);
+  color: var(--status-unmet-text, #B42318);
+  border: 2px solid var(--status-unmet-text, #B42318);
 }
 
 /* Alternating Left / Right Card Slots */
@@ -650,7 +650,7 @@
 }
 
 .v2-path-step.is-current .v2-path-connector {
-  background: var(--primary-default, #213a8f);
+  background: var(--primary-default, #0B4E4A);
 }
 
 .v2-path-step.is-complete .v2-path-connector {
@@ -681,7 +681,7 @@
 }
 
 .v2-lesson-card.is-current {
-  border: 1.5px solid var(--primary-default, #213a8f);
+  border: 1.5px solid var(--primary-default, #0B4E4A);
   box-shadow: var(--shadow-e1, 0 1px 2px rgba(23, 24, 31, 0.06));
   gap: 10px;
 }
@@ -711,7 +711,7 @@
   font-size: 0.8125rem; /* 13px */
   font-weight: 600;
   line-height: 1.125rem;
-  color: var(--primary-default, #213a8f);
+  color: var(--primary-default, #0B4E4A);
   font-variant-numeric: tabular-nums;
 }
 
@@ -724,8 +724,8 @@
   align-items: center;
   padding: 2px 8px;
   border-radius: 6px;
-  background: var(--primary-soft, #eef1f8);
-  color: var(--primary-default, #213a8f);
+  background: var(--primary-soft, #E6F4F1);
+  color: var(--primary-default, #0B4E4A);
   font-family: var(--font-sans);
   font-size: 0.75rem;
   font-weight: 500;
@@ -783,7 +783,7 @@
 }
 
 .v2-lesson-card__title-btn:hover {
-  color: var(--primary-default, #213a8f);
+  color: var(--primary-default, #0B4E4A);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -842,7 +842,7 @@
   font-size: 0.78125rem;
   font-weight: 500;
   line-height: 1.1875rem;
-  color: var(--primary-default, #213a8f);
+  color: var(--primary-default, #0B4E4A);
 }
 
 .v2-lesson-card__prereq {
@@ -888,7 +888,7 @@
 }
 
 .v2-lesson-status.is-active {
-  color: var(--primary-default, #213a8f);
+  color: var(--primary-default, #0B4E4A);
   font-weight: 600;
 }
 
@@ -946,7 +946,7 @@
   padding: 2px 0;
   border: 0;
   background: transparent;
-  color: var(--primary-default, #213a8f);
+  color: var(--primary-default, #0B4E4A);
   font-family: var(--font-sans);
   font-size: 0.875rem; /* 14px */
   font-weight: 600;
@@ -974,8 +974,8 @@
   gap: 8px;
   padding: 16px 18px;
   border-radius: 14px;
-  border: 1px solid var(--status-partial-border, #e5baab);
-  background: var(--status-partial-bg, #faf0ec);
+  border: 1px solid var(--status-unmet-border, #E5A0A0);
+  background: var(--status-unmet-bg, #FDECEC);
 }
 
 .v2-milestone-card__eyebrow {
@@ -984,7 +984,7 @@
   font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.125rem;
-  color: var(--status-partial-text, #9e3b24);
+  color: var(--status-unmet-text, #B42318);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1017,6 +1017,17 @@
   border-radius: 10px;
   font-size: 0.8125rem;
   font-weight: 500;
+}
+
+:root[data-theme="dark"] .v2-milestone-card {
+  border-color: var(--color-status-unmet-border, #6E2832);
+  background: var(--color-status-unmet-bg, #2A1215);
+}
+
+:root[data-theme="dark"] .v2-milestone-btn {
+  background: var(--color-surface-elevated, #141819);
+  border-color: var(--color-border-strong, #313B3C);
+  color: var(--color-text, #F3F5F5);
 }
 
 /* Empty Search State */
@@ -1112,7 +1123,7 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--primary-default, #213a8f);
+  color: var(--primary-default, #0B4E4A);
   font-family: var(--font-sans);
   font-size: 0.875rem;
   font-weight: 600;
@@ -1123,7 +1134,7 @@
 }
 
 .v2-next-stage-bar__cta:hover {
-  background: var(--primary-soft, #eef1f8);
+  background: var(--primary-soft, #E6F4F1);
 }
 
 /* ── Sticky Right Rail ────────────────────────────────────────────────────── */
@@ -1144,13 +1155,20 @@
   gap: 8px;
   padding: 14px 16px;
   border-radius: 12px;
-  border: 1px solid var(--status-partial-text, #9e3b24);
-  background: var(--status-partial-bg, #faf0ec);
+  border: 1px solid var(--status-partial-border, #E2B45A);
+  background: var(--status-partial-bg, #FEF5E4);
   width: 100%;
 }
 
 :root[data-theme="dark"] .v2-s9-banner {
-  border-color: var(--status-partial-border, #633728);
+  border-color: var(--color-status-partial-border, #6B4D18);
+  background: var(--color-status-partial-bg, #241A0C);
+}
+
+:root[data-theme="dark"] .v2-s9-banner__btn {
+  background: var(--color-surface-elevated, #141819);
+  border-color: var(--color-border-strong, #313B3C);
+  color: var(--color-text, #F3F5F5);
 }
 
 .v2-s9-banner[hidden] {
@@ -1377,7 +1395,7 @@
 .v2-progress-card__fill {
   height: 100%;
   border-radius: 4px;
-  background: var(--primary-default, #213a8f);
+  background: var(--primary-default, #0B4E4A);
   transition: width 180ms ease;
 }
 
@@ -1407,7 +1425,7 @@
 }
 
 .v2-progress-phase-row.is-active .v2-progress-phase-row__name {
-  color: var(--primary-default, #213a8f);
+  color: var(--primary-default, #0B4E4A);
   font-weight: 600;
 }
 
@@ -1501,7 +1519,7 @@
 }
 
 .v2-source-row__link:hover {
-  color: var(--primary-default, #213a8f);
+  color: var(--primary-default, #0B4E4A);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -1574,7 +1592,7 @@
 
 .v2-prereq-banner {
   padding: 12px 14px;
-  border-left: 2px solid var(--primary-default, #213a8f);
+  border-left: 2px solid var(--primary-default, #0B4E4A);
   background: var(--bg-canvas, #f7f5f0);
   display: flex;
   align-items: center;
@@ -1728,7 +1746,7 @@
   }
 
   .v2-path-node--current {
-    box-shadow: 0 0 0 4px var(--primary-soft, #eef1f8);
+    box-shadow: 0 0 0 4px var(--primary-soft, #E6F4F1);
   }
 
   .v2-path-step.is-left .v2-path-slot,

@@ -1194,7 +1194,7 @@
   "interview.mock4.item4": "Missing hmac.compare_digest",
   "interview.mock4.cta": "Practice Mock 4 track",
   "interview.slides_more": "View more",
-  "interview.slides_count": "4 questions",
+  "interview.slides_count": "4 skill areas",
   "interview.slides_cta": "Practice",
   "interview.mock1.meta": "Backend · Foundational",
   "interview.mock2.meta": "Stripe · Google · Uber",
@@ -1205,7 +1205,7 @@
   "interview.spec_rubric_label": "Rubric scoring:",
   "interview.spec_rubric_value": "Grounded in verbatim answer quotes",
   "interview.spec_privacy_label": "Privacy:",
-  "interview.spec_privacy_value": "No CV or personal data collected",
+  "interview.spec_privacy_value": "Answers are private to your account",
   "setup.eyebrow": "Mock Interview Room",
   "setup.title": "Set up a new mock interview",
   "setup.subtitle": "Choose your track, level, and practice mode. Each session includes 4 approved essay questions (1 per skill area), graded by rubric with verbatim evidence.",
@@ -1734,5 +1734,10 @@
   "dash.weekday_wed": "Wed",
   "dash.weekday_fri": "Fri",
   "dash.weekday_sun": "Sun",
-  "dash.gaps_no_evals": "You have completed sessions, but no rubric evaluations are finalized yet. Open a session summary to check evaluation status or start a new session."
+  "dash.gaps_no_evals": "You have completed sessions, but no rubric evaluations are finalized yet. Open a session summary to check evaluation status or start a new session.",
+  "language_screen.interview_structure": "Interview session structure",
+  "language_screen.continue_learning": "Continue learning",
+  "language_screen.assessment_intro": "Complete an assessment to review the rubric and identify skills to practice.",
+  "sidebar.language_vi": "Tiếng Việt",
+  "sidebar.language_en": "English"
 }

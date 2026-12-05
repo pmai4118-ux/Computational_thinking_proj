@@ -1,7 +1,7 @@
 /* The roadmap texture uses the same surfaces as the rest of the app. */
 :root:not([data-theme="dark"]) .roadmap-canvas {
   background-color: var(--color-surface-low);
-  background-image: radial-gradient(color-mix(in srgb, var(--color-border-strong) 48%, transparent) .8px, transparent .8px);
+  background-image: none;
 }
 
 /* This transparent layer never takes focus or intercepts a click. */

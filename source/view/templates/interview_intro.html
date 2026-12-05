@@ -1,76 +1,175 @@
 {% extends "base.html" %}
+{% set language_system_ui = true %}
 {% set nav_active = "interview" %}
 
 {% block title %}{{ 'Phỏng vấn ảo — interviewUS' | tr }}{% endblock %}
 {% block extra_head %}
-  <link rel="stylesheet" href="/static/css/interview_hub.css?v={{ asset_v | default('20261204-v3') }}">
-  <link rel="stylesheet" href="/static/css/session_history.css?v={{ asset_v | default('20261204-v3') }}">
+  <link rel="stylesheet" href="/static/css/language_system/interview_hub.css?v=20261204-slides">
 {% endblock %}
 
-{% block global_alerts %}{% endblock %}
 {% block content %}
-{% if error_message %}
-  <div class="alert alert--error" role="alert" style="margin-bottom: 16px;">
-    <strong>{{ error_message }}</strong>
-    {% if recovery_action %}<span> {{ recovery_action }}</span>{% endif %}
-  </div>
-{% endif %}
-
-<section class="card v2-intro-card" aria-labelledby="welcome-heading">
-  <div class="v2-intro-grid">
-    <div class="stack v2-intro-copy">
-      <span class="v2-eyebrow-chip" data-i18n="setup.eyebrow">{{ t('setup.eyebrow') }}</span>
+<section class="card welcome-hero intro-hero app-page-header" aria-labelledby="welcome-heading">
+  <div class="welcome-hero__grid">
+    <div class="stack intro-hero__main app-page-header__copy">
+      {{ page_meta('interview') }}
       <h1 id="welcome-heading" data-i18n="interview.hero_title">{{ t('interview.hero_title') }}</h1>
-      <p class="reading-measure text-secondary" data-i18n="interview.hero_lead">{{ t('interview.hero_lead') }}</p>
+      <p class="welcome-hero__lead" data-i18n="interview.hero_lead">{{ t('interview.hero_lead') }}</p>
 
-      <div class="v2-chip-row">
-        {% set counts = adaptive_counts | default({'strength': 0, 'practice': 0}) %}
-        {% if counts.practice > 0 or counts.strength > 0 %}
-          <span class="badge badge--partial" data-i18n="interview.signal_gap" data-i18n-params='{{ {"count": counts.practice} | tojson }}'>
-            {{ t('interview.signal_gap', count=counts.practice) }}
-          </span>
-          <span class="badge badge--met" data-i18n="interview.signal_strength" data-i18n-params='{{ {"count": counts.strength} | tojson }}'>
-            {{ t('interview.signal_strength', count=counts.strength) }}
-          </span>
-        {% else %}
-          <span class="badge badge--neutral" data-i18n="interview.signal_baseline">
-            {{ t('interview.signal_baseline') }}
-          </span>
-        {% endif %}
+      <div class="intro-cta-stack">
+        <div class="action-row intro-hero__actions">
+          <a class="btn btn--primary intro-adaptive-cta__btn" href="/setup" id="open-interview-setup">
+            <span data-i18n="interview.cta_adaptive">{{ t('interview.cta_adaptive') }}</span>
+            <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+          </a>
+          <a class="btn btn--secondary" href="/learning-path">
+            <span class="material-symbols-outlined" aria-hidden="true">route</span>
+            <span data-i18n-phrase="{{ 'Xem lộ trình học' }}">{{ 'Xem lộ trình học' | tr }}</span>
+          </a>
+        </div>
+        <div class="intro-adaptive-signals">
+          {% set counts = adaptive_counts | default({'strength': 0, 'practice': 0}) %}
+          {% if counts.practice > 0 or counts.strength > 0 %}
+            <span class="intro-signal-chip intro-signal-chip--gap">
+              <span class="material-symbols-outlined" aria-hidden="true">trending_up</span>
+              <span data-i18n="interview.signal_gap" data-i18n-params='{{ {'count': counts.practice} | tojson }}'>{{ t('interview.signal_gap', count=counts.practice) }}</span>
+            </span>
+            <span class="intro-signal-chip intro-signal-chip--strength">
+              <span class="material-symbols-outlined" aria-hidden="true">verified</span>
+              <span data-i18n="interview.signal_strength" data-i18n-params='{{ {'count': counts.strength} | tojson }}'>{{ t('interview.signal_strength', count=counts.strength) }}</span>
+            </span>
+          {% else %}
+            <span class="intro-signal-chip intro-signal-chip--baseline">
+              <span class="material-symbols-outlined" aria-hidden="true">psychology</span>
+              <span data-i18n="interview.signal_baseline">{{ t('interview.signal_baseline') }}</span>
+            </span>
+          {% endif %}
+        </div>
       </div>
 
-      <div class="action-row">
-        <a class="btn btn--primary" href="/setup" id="open-interview-setup">
-          <span data-i18n="interview.cta_adaptive">{{ t('interview.cta_adaptive') }}</span>
-          {{ icon('arrow-right', 16) }}
+      <div class="intro-shortcuts" aria-label="{{ 'Lối tắt luyện tập liên quan' | tr }}" data-i18n-aria-label-phrase="{{ 'Lối tắt luyện tập liên quan' }}">
+        <a class="intro-shortcut" href="/profile">
+          <span class="intro-shortcut__icon" aria-hidden="true">
+            <span class="material-symbols-outlined">analytics</span>
+          </span>
+          <span class="intro-shortcut__text">
+            <strong data-i18n-phrase="{{ 'Hồ sơ năng lực' }}">{{ 'Hồ sơ năng lực' | tr }}</strong>
+            <span data-i18n-phrase="{{ 'Theo dõi kỹ năng qua các phiên' }}">{{ 'Theo dõi kỹ năng qua các phiên' | tr }}</span>
+          </span>
+          <span class="material-symbols-outlined intro-shortcut__arrow" aria-hidden="true">chevron_right</span>
         </a>
-        <a class="btn btn--secondary" href="/question-bank">
-          {{ icon('book', 16) }}
-          <span data-i18n="nav.question_bank">{{ t('nav.question_bank') }}</span>
+        <a class="intro-shortcut" href="/replays">
+          <span class="intro-shortcut__icon" aria-hidden="true">
+            <span class="material-symbols-outlined">account_tree</span>
+          </span>
+          <span class="intro-shortcut__text">
+            <strong data-i18n-phrase="{{ 'Mô phỏng tình huống' }}">{{ 'Mô phỏng tình huống' | tr }}</strong>
+            <span data-i18n-phrase="{{ 'Thử rẽ nhánh từ bài tình huống' }}">{{ 'Thử rẽ nhánh từ bài tình huống' | tr }}</span>
+          </span>
+          <span class="material-symbols-outlined intro-shortcut__arrow" aria-hidden="true">chevron_right</span>
         </a>
       </div>
     </div>
 
-    <div class="v2-intro-specs">
-      <h2 data-i18n-phrase="{{ '4 dạng câu hỏi trong phiên' }}">{{ '4 dạng câu hỏi trong phiên' | tr }}</h2>
-      <div class="v2-chip-row" aria-label="{{ 'Bốn nhóm câu hỏi trong phiên' | tr }}" data-i18n-aria-label-phrase="{{ 'Bốn nhóm câu hỏi trong phiên' }}">
-        <span class="v2-type-chip v2-type-chip--knowledge" data-i18n-phrase="{{ 'Kiến thức lập trình' }}">{{ 'Kiến thức lập trình' | tr }}</span>
-        <span class="v2-type-chip v2-type-chip--case" data-i18n-phrase="{{ 'Tình huống kỹ thuật' }}">{{ 'Tình huống kỹ thuật' | tr }}</span>
-        <span class="v2-type-chip v2-type-chip--algorithm" data-i18n-phrase="{{ 'Giải thích thuật toán' }}">{{ 'Giải thích thuật toán' | tr }}</span>
-        <span class="v2-type-chip v2-type-chip--critique" data-i18n-phrase="{{ 'Phản biện code AI' }}">{{ 'Phản biện code AI' | tr }}</span>
+    <div class="welcome-hero__specs intro-specs">
+      <div class="intro-specs__head">
+        <h2 class="welcome-hero__specs-title" data-i18n="language_screen.interview_structure">{{ t('language_screen.interview_structure') }}</h2>
+        <span class="intro-specs__pill" data-i18n-phrase="{{ '4 nhóm kỹ năng' }}">{{ '4 nhóm kỹ năng' | tr }}</span>
       </div>
-      <ul class="v2-plain-checks">
-        <li><strong data-i18n="interview.spec_duration_label">{{ t('interview.spec_duration_label') }}</strong> <span data-i18n-phrase="{{ 'khoảng 25–35 phút (ước tính), không giới hạn đồng hồ đếm ngược cứng.' }}">{{ 'khoảng 25–35 phút (ước tính), không giới hạn đồng hồ đếm ngược cứng.' | tr }}</span></li>
-        <li><strong data-i18n="interview.spec_rubric_label">{{ t('interview.spec_rubric_label') }}</strong> <span data-i18n="interview.spec_rubric_value">{{ t('interview.spec_rubric_value') }}</span></li>
-        <li><strong data-i18n="interview.spec_privacy_label">{{ t('interview.spec_privacy_label') }}</strong> <span data-i18n="interview.spec_privacy_value">{{ t('interview.spec_privacy_value') }}</span></li>
+
+      <ul class="intro-group-chips" aria-label="{{ 'Bốn nhóm câu hỏi trong phiên' | tr }}" data-i18n-aria-label-phrase="{{ 'Bốn nhóm câu hỏi trong phiên' }}">
+        <li class="intro-group-chip">
+          <span class="material-symbols-outlined" aria-hidden="true">code</span>
+          <span data-i18n-phrase="{{ 'Kiến thức lập trình' }}">{{ 'Kiến thức lập trình' | tr }}</span>
+        </li>
+        <li class="intro-group-chip">
+          <span class="material-symbols-outlined" aria-hidden="true">database</span>
+          <span data-i18n-phrase="{{ 'Tình huống kỹ thuật' }}">{{ 'Tình huống kỹ thuật' | tr }}</span>
+        </li>
+        <li class="intro-group-chip">
+          <span class="material-symbols-outlined" aria-hidden="true">memory</span>
+          <span data-i18n-phrase="{{ 'Giải thích thuật toán' }}">{{ 'Giải thích thuật toán' | tr }}</span>
+        </li>
+        <li class="intro-group-chip">
+          <span class="material-symbols-outlined" aria-hidden="true">rate_review</span>
+          <span data-i18n-phrase="{{ 'Lập luận kỹ thuật' }}">{{ 'Lập luận kỹ thuật' | tr }}</span>
+        </li>
+      </ul>
+
+      <ul class="meta-list intro-compact-specs" aria-label="{{ 'Thông tin cấu trúc phiên' | tr }}" data-i18n-aria-label-phrase="{{ 'Thông tin cấu trúc phiên' }}">
+        <li>
+          <span class="welcome-spec-icon" aria-hidden="true">
+            <span class="material-symbols-outlined">schedule</span>
+          </span>
+          <div>
+            <strong data-i18n="interview.spec_duration_label">{{ t('interview.spec_duration_label') }}</strong>
+            <span data-i18n="interview.spec_duration_value">{{ t('interview.spec_duration_value') }}</span>
+          </div>
+        </li>
+        <li>
+          <span class="welcome-spec-icon" aria-hidden="true">
+            <span class="material-symbols-outlined">fact_check</span>
+          </span>
+          <div>
+            <strong data-i18n="interview.spec_rubric_label">{{ t('interview.spec_rubric_label') }}</strong>
+            <span data-i18n="interview.spec_rubric_value">{{ t('interview.spec_rubric_value') }}</span>
+          </div>
+        </li>
+        <li>
+          <span class="welcome-spec-icon" aria-hidden="true">
+            <span class="material-symbols-outlined">verified_user</span>
+          </span>
+          <div>
+            <strong data-i18n="interview.spec_privacy_label">{{ t('interview.spec_privacy_label') }}</strong>
+            <span data-i18n="interview.spec_privacy_value">{{ t('interview.spec_privacy_value') }}</span>
+          </div>
+        </li>
       </ul>
     </div>
   </div>
 </section>
 
+<section class="card mock-slides-section" aria-labelledby="mock-slides-heading" data-mock-slides>
+  <div class="mock-slides__header">
+    <h2 id="mock-slides-heading" data-i18n="interview.slides_heading">{{ t('interview.slides_heading') }}</h2>
+    <div class="mock-slides__actions">
+      <div class="mock-slides__controls">
+        <button type="button" class="mock-slides__nav-btn" id="mock-slides-prev" aria-label="{{ t('interview.slides_prev') }}" data-i18n-aria-label="interview.slides_prev">
+          <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+        </button>
+        <button type="button" class="mock-slides__nav-btn" id="mock-slides-next" aria-label="{{ t('interview.slides_next') }}" data-i18n-aria-label="interview.slides_next">
+          <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+        </button>
+      </div>
+      <a class="mock-slides__more" href="/question-bank">
+        <span data-i18n="interview.slides_more">{{ t('interview.slides_more') }}</span>
+        <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+      </a>
+    </div>
+  </div>
+
+  <div class="mock-slides__track" id="mock-slides-track" role="region" aria-label="{{ t('interview.slides_aria') }}" data-i18n-aria-label="interview.slides_aria" tabindex="0">
+    {% for n in [1, 2, 3, 4] %}
+    <article class="mock-slide-card" data-mock-slide="{{ n }}">
+      <div class="mock-slide-card__media">
+        <img src="/static/images/mock-interview-{{ n }}.jpg?v=20261204" alt="{{ t('interview.mock' ~ n ~ '.title') }}" loading="lazy" width="480" height="300">
+        <span class="mock-slide-card__count-pill" data-i18n="interview.slides_count">{{ t('interview.slides_count') }}</span>
+      </div>
+      <div class="mock-slide-card__body">
+        <h3 class="mock-slide-card__title" data-i18n="interview.mock{{ n }}.title">{{ t('interview.mock' ~ n ~ '.title') }}</h3>
+        <p class="mock-slide-card__meta" data-i18n="interview.mock{{ n }}.meta">{{ t('interview.mock' ~ n ~ '.meta') }}</p>
+      </div>
+      <a class="mock-slide-card__cta" href="/setup">
+        <span class="material-symbols-outlined mock-slide-card__cta-icon" aria-hidden="true">play_circle</span>
+        <span data-i18n="interview.slides_cta">{{ t('interview.slides_cta') }}</span>
+        <span class="material-symbols-outlined mock-slide-card__cta-arrow" aria-hidden="true">chevron_right</span>
+      </a>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
 {% include "partials/session_history.html" %}
 {% endblock %}
-
 {% block extra_scripts %}
-<script src="/static/js/interview_hub.js?v={{ asset_v | default('20261204-v3') }}" defer></script>
+<script src="/static/js/interview_hub.js?v=20261204-slides" defer></script>
 {% endblock %}
