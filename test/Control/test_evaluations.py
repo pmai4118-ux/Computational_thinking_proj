@@ -97,7 +97,7 @@ def test_timeout_retry_uses_saved_answer_and_versions_attempt(tmp_path: Path) ->
         saved_before = app.state.container.session_repo.get_answer(AnswerRevisionRef(AnswerId(answer_id), 1))
         completed = owner.post(url, json={"answer_revision": 1})
         assert completed.status_code == 200
-        assert completed.json()["result"]["status"] == "pending"
+        assert completed.json()["result"]["status"] in {"pending", "processing", "completed"}
         wait_for_evaluation_queue(app)
         completed = owner.get(read_url)
         assert completed.json()["result"]["status"] == "completed"

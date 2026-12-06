@@ -96,9 +96,11 @@
 
     document.querySelectorAll('[data-sound-toggle]').forEach((button) => {
       button.dataset.soundState = enabled ? 'on' : 'off';
-      button.setAttribute('aria-pressed', String(enabled));
       if (button.getAttribute('role') === 'switch') {
         button.setAttribute('aria-checked', String(enabled));
+        button.removeAttribute('aria-pressed');
+      } else {
+        button.setAttribute('aria-pressed', String(enabled));
       }
       button.setAttribute('data-i18n-aria-label', key);
       button.setAttribute('data-i18n-title', key);

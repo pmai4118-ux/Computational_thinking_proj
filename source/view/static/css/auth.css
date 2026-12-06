@@ -228,7 +228,7 @@ body.auth-page .v2-auth-forgot-btn {
   font-size: 13px;
   line-height: 18px;
   font-weight: 500;
-  color: var(--primary-default, #213A8F);
+  color: var(--primary-default, #0B4E4A);
   cursor: pointer;
 }
 
@@ -257,9 +257,9 @@ body.auth-page .v2-auth-input::placeholder {
 }
 
 body.auth-page .v2-auth-input:focus {
-  outline: 2px solid var(--primary-default, #213A8F);
+  outline: 2px solid var(--primary-default, #0B4E4A);
   outline-offset: 0;
-  border-color: var(--primary-default, #213A8F);
+  border-color: var(--primary-default, #0B4E4A);
 }
 
 /* Shared Password Input + SVG Eye Toggle (D01 & D15) */
@@ -280,9 +280,9 @@ body.candidate-page-body .v2-password-wrap {
 
 body.auth-page .v2-password-wrap:focus-within,
 body.candidate-page-body .v2-password-wrap:focus-within {
-  outline: 2px solid var(--primary-default, #213A8F);
+  outline: 2px solid var(--primary-default, #0B4E4A);
   outline-offset: 0;
-  border-color: var(--primary-default, #213A8F);
+  border-color: var(--primary-default, #0B4E4A);
 }
 
 body.auth-page .v2-password-wrap .form-input,
@@ -331,7 +331,7 @@ body.candidate-page-body .v2-password-toggle {
 
 body.auth-page .v2-password-toggle:focus-visible,
 body.candidate-page-body .v2-password-toggle:focus-visible {
-  outline: 2px solid var(--primary-default, #213A8F);
+  outline: 2px solid var(--primary-default, #0B4E4A);
   outline-offset: -2px;
 }
 
@@ -388,8 +388,8 @@ body.auth-page .v2-auth-submit {
   margin-top: 4px;
   padding: 10px 18px;
   border-radius: 10px;
-  border: 1px solid var(--primary-default, #213A8F);
-  background: var(--primary-default, #213A8F);
+  border: 1px solid var(--primary-default, #0B4E4A);
+  background: var(--primary-default, #0B4E4A);
   color: var(--on-primary, #FFFFFF);
   font-family: var(--font-sans);
   font-size: 13.5px;
@@ -400,8 +400,8 @@ body.auth-page .v2-auth-submit {
 }
 
 body.auth-page .v2-auth-submit:hover:not(:disabled) {
-  background: var(--primary-hover, #192D70);
-  border-color: var(--primary-hover, #192D70);
+  background: var(--primary-hover, #073F3C);
+  border-color: var(--primary-hover, #073F3C);
   color: var(--on-primary, #FFFFFF);
 }
 
@@ -423,7 +423,7 @@ body.auth-page .v2-auth-progressive-note__link {
   font-size: 13px;
   line-height: 18px;
   font-weight: 500;
-  color: var(--primary-default, #213A8F);
+  color: var(--primary-default, #0B4E4A);
   text-decoration: none;
 }
 
@@ -790,13 +790,13 @@ body.candidate-page-body .v2-stage-radio {
 }
 
 body.candidate-page-body .v2-stage-radio:has(input:checked) {
-  background: var(--primary-soft, #EEF1F8);
-  border-color: var(--primary-default, #213A8F);
+  background: var(--primary-soft, #E6F4F1);
+  border-color: var(--primary-default, #0B4E4A);
 }
 
 body.candidate-page-body .v2-stage-radio input {
   margin-top: 3px;
-  accent-color: var(--primary-default, #213A8F);
+  accent-color: var(--primary-default, #0B4E4A);
 }
 
 body.candidate-page-body .v2-stage-radio strong {

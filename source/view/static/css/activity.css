@@ -30,7 +30,7 @@
   display: grid;
   place-items: center;
   color: var(--on-primary, #FFFFFF);
-  background: var(--primary-default, #213A8F);
+  background: var(--primary-default, #0B4E4A);
   box-shadow: none;
 }
 
@@ -51,7 +51,7 @@
 .activity-orbit--outer {
   inset: 0;
   border: 1px solid var(--border-strong);
-  border-top: 2px solid var(--primary-default, #213A8F);
+  border-top: 2px solid var(--primary-default, #0B4E4A);
   animation: activity-spin 3.8s linear infinite;
 }
 
@@ -68,7 +68,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--primary-default, #213A8F);
+  background: var(--primary-default, #0B4E4A);
   box-shadow: none;
 }
 
@@ -138,7 +138,7 @@
   overflow: hidden;
   background: var(--bg-sunken);
   margin-top: 16px;
-  color: var(--primary-default, #213A8F);
+  color: var(--primary-default, #0B4E4A);
 }
 
 .activity-meter::-webkit-progress-bar {
@@ -148,19 +148,18 @@
 
 .activity-meter::-webkit-progress-value {
   border-radius: 9999px;
-  background: var(--primary-default, #213A8F);
+  background: var(--primary-default, #0B4E4A);
   transition: width 320ms var(--ease-out, ease);
 }
 
 .activity-meter::-moz-progress-bar {
   border-radius: 9999px;
-  background: var(--primary-default, #213A8F);
+  background: var(--primary-default, #0B4E4A);
 }
 
 .activity-meter:indeterminate {
-  background: linear-gradient(100deg, var(--bg-sunken) 15%, var(--primary-default, #213A8F) 45%, var(--bg-sunken) 75%);
-  background-size: 200% 100%;
-  animation: activity-sweep 2.2s ease-in-out infinite;
+  background: var(--color-surface-high);
+  animation: activity-pulse 1.8s ease-in-out infinite;
 }
 
 .activity-meter:indeterminate::-webkit-progress-bar {
@@ -194,9 +193,8 @@
   display: block;
   height: 9px;
   border-radius: 9999px;
-  background: linear-gradient(100deg, var(--color-surface-high) 20%, var(--color-subtle) 45%, var(--color-surface-high) 70%);
-  background-size: 220% 100%;
-  animation: activity-sweep 2s ease-in-out infinite;
+  background: var(--color-surface-high);
+  animation: activity-pulse 1.8s ease-in-out infinite;
 }
 
 .skeleton-line:nth-child(2) {
@@ -262,9 +260,8 @@
   content: '';
   height: 8px;
   border-radius: 9999px;
-  background: linear-gradient(100deg, var(--color-surface-high), var(--color-subtle), var(--color-surface-high));
-  background-size: 200% 100%;
-  animation: activity-sweep 2.2s ease-in-out infinite;
+  background: var(--color-surface-high);
+  animation: activity-pulse 1.8s ease-in-out infinite;
 }
 
 .outcome-skeleton::after {
@@ -282,9 +279,9 @@
   }
 }
 
-@keyframes activity-sweep {
-  from { background-position: 180% 0; }
-  to { background-position: -40% 0; }
+@keyframes activity-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
 }
 
 @keyframes activity-enter {

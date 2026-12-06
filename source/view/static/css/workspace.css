@@ -414,7 +414,8 @@
 
 .workspace-question__prompt {
   margin: 0;
-  max-width: 72ch;
+  width: 100%;
+  max-width: none;
   font-family: var(--font-editorial);
   font-size: 1.21875rem; /* 19.5px */
   line-height: 1.6; /* ~31px */

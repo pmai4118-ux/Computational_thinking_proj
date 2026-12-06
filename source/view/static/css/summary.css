@@ -218,7 +218,7 @@
   height: 6px;
   width: 148px;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--bg-sunken), var(--border-default), var(--bg-sunken));
+  background: var(--border-default);
 }
 
 .outcome-card__main {
@@ -287,7 +287,7 @@
   gap: 6px;
   padding: 4px 10px;
   border-radius: 6px;
-  background: var(--primary-soft, #EEF1F8);
+  background: var(--primary-soft, #E6F4F1);
   color: var(--primary-default);
   font-family: var(--font-sans);
   font-size: 0.78125rem;

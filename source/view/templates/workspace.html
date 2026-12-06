@@ -121,6 +121,11 @@
         <button type="button" class="v2-lang-btn{% if active_lang == 'en' %} is-active{% endif %}" data-lang-mode="en" aria-pressed="{{ 'true' if active_lang == 'en' else 'false' }}" title="{{ t('header.lang_switch_to_en') }}" data-i18n-title="header.lang_switch_to_en">EN</button>
       </div>
 
+      <button type="button" class="v2-sound-toggle-btn v2-sound-toggle-btn--compact" data-sound-toggle data-sound-state="on" aria-pressed="true" aria-label="{{ t('settings.sound_toggle_to_off') }}" data-i18n-aria-label="settings.sound_toggle_to_off" title="{{ t('settings.sound_toggle_to_off') }}" data-i18n-title="settings.sound_toggle_to_off">
+        <span class="v2-sound-icon v2-sound-icon--on" aria-hidden="true">{{ icon('volume-on', 16) }}</span>
+        <span class="v2-sound-icon v2-sound-icon--off" aria-hidden="true">{{ icon('volume-off', 16) }}</span>
+      </button>
+
       <button type="button" class="v2-theme-cycle-btn" data-theme-toggle aria-label="{{ t('settings.theme_toggle_aria') }}" data-i18n-aria-label="settings.theme_toggle_aria" title="{{ t('settings.theme_toggle_aria') }}" data-i18n-title="settings.theme_toggle_aria">
         <span class="v2-theme-cycle-icon v2-theme-cycle-icon--sun" aria-hidden="true">{{ icon('sun', 17) }}</span>
         <span class="v2-theme-cycle-icon v2-theme-cycle-icon--moon" aria-hidden="true">{{ icon('moon', 17) }}</span>

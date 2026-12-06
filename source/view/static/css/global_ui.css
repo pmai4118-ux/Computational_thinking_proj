@@ -1,0 +1,226 @@
+/* Melbel layout and typography, Language teal and screenshot-matched surfaces. */
+:root {
+  --bg-canvas: var(--color-canvas);
+  --bg-surface: var(--color-surface);
+  --bg-sunken: var(--color-surface-low);
+  --bg-elevated: var(--color-surface-elevated);
+  --border-default: var(--color-border);
+  --border-hairline: var(--color-border);
+  --border-strong: var(--color-border-strong);
+  --text-primary: var(--color-text);
+  --text-secondary: var(--color-text-secondary);
+  --text-muted: var(--color-text-muted);
+  --primary-default: var(--color-primary);
+  --primary-hover: var(--color-primary-hover);
+  --primary-active: var(--color-primary-active);
+  --primary-soft: var(--color-accent-subtle);
+  --on-primary: var(--color-on-primary);
+  --card-border: var(--color-border);
+  --brand-deep: var(--color-primary-active);
+  --brand-deep-rgb: 7 63 60;
+  --brand-soft: var(--brand-400);
+  --brand-soft-rgb: 43 181 160;
+  --brand-mint: var(--brand-100);
+  --brand-mint-rgb: 221 243 240;
+  --brand-tint: var(--color-accent-subtle);
+  --brand-tint-rgb: 230 244 241;
+  --lesson-completed-solid: var(--color-primary);
+  --lesson-completed-surface: var(--color-accent-subtle);
+  --lesson-completed-ink: var(--color-primary);
+  --lesson-completed-border: var(--color-border-strong);
+  --status-met-text: var(--color-status-met-text);
+  --status-met-bg: var(--color-status-met-bg);
+  --status-met-border: var(--color-status-met-border);
+  --status-partial-text: var(--color-status-partial-text);
+  --status-partial-bg: var(--color-status-partial-bg);
+  --status-partial-border: var(--color-status-partial-border);
+  --status-unmet-text: var(--color-status-unmet-text);
+  --status-unmet-bg: var(--color-status-unmet-bg);
+  --status-unmet-border: var(--color-status-unmet-border);
+  --status-unresolved-text: var(--color-status-unresolved-text);
+  --status-unresolved-bg: var(--color-status-unresolved-bg);
+  --status-unresolved-border: var(--color-status-unresolved-border);
+  --status-error-text: var(--color-status-error-text);
+  --status-error-bg: var(--color-status-error-bg);
+  --status-error-border: var(--color-status-error-border);
+  --color-accent-warm: var(--color-status-partial-text);
+  --color-accent-warm-bg: var(--color-status-partial-bg);
+  --color-accent-warm-border: var(--color-status-partial-border);
+}
+
+:root, :root[data-theme="dark"] {
+  --stitch-bg: var(--color-canvas);
+  --stitch-surface-lowest: var(--color-surface);
+  --stitch-surface-low: var(--color-surface-low);
+  --stitch-surface-container: var(--color-surface-container);
+  --stitch-surface-high: var(--color-surface-high);
+  --stitch-surface-highest: var(--color-surface-highest);
+  --replay-accent: var(--color-primary);
+  --replay-accent-strong: var(--color-primary-hover);
+  --replay-accent-soft: var(--color-accent-subtle);
+  --replay-accent-soft-border: color-mix(in srgb, var(--color-primary) 30%, transparent);
+  --replay-node-active-bg: var(--color-accent-subtle);
+  --replay-zoom-bg: var(--color-surface-elevated);
+  --replay-hint-bg: var(--color-surface);
+  --replay-shimmer-base: var(--color-surface-low);
+  --replay-shimmer-mid: var(--color-surface-container);
+  --code-bg: #0C0E0F;
+  --code-border: var(--color-border-strong);
+  --code-text: #F3F5F5;
+}
+
+html, body { background-color: var(--color-canvas); color: var(--color-text); }
+html, body { font-family: var(--font-sans); font-size: 16px; line-height: 1.58; }
+button, input, select, textarea { font-family: inherit; }
+body .v2-sidebar { background: var(--color-surface); }
+body .v2-mobile-topbar { background: var(--color-surface); }
+body .v2-mobile-tabbar { background: var(--color-surface); }
+body .v2-focus-topbar { background: var(--color-surface); }
+body .v2-container { min-width: 0; }
+.app-dialog, .stitch-modal { font-family: var(--font-sans); }
+
+/* Keep the Melbel analytics layout and a monotonic intensity ramp in teal. */
+body.dashboard-body, :root[data-theme="dark"] body.dashboard-body {
+  --diff-applied: var(--color-primary);
+  --diff-applied-track: color-mix(in srgb, var(--color-primary) 18%, transparent);
+  --dash-hm-l0: var(--color-surface-high);
+  --dash-hm-l1: var(--brand-100);
+  --dash-hm-l2: var(--brand-200);
+  --dash-hm-l3: var(--brand-400);
+  --dash-hm-l4: var(--brand-700);
+}
+:root[data-theme="dark"] body.dashboard-body {
+  --dash-hm-l1: #10211E;
+  --dash-hm-l2: #163B36;
+  --dash-hm-l3: #387C70;
+  --dash-hm-l4: var(--color-primary);
+}
+
+@media (max-width: 48rem) {
+  body .v2-composer-head { flex-wrap: wrap; }
+  body .v2-composer-toolbar { flex-wrap: wrap; }
+}
+
+/* Auth keeps the original Melbel split layout on the shared canvas. */
+body.auth-page,
+body.auth-page .v2-public-shell,
+body.auth-page .v2-auth-shell,
+body.auth-page .v2-auth-form-col { background: var(--color-canvas); }
+
+/* Balanced sidebar preferences: side-by-side equal-dimension controls. */
+#app-sidebar .v2-sidebar__controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+}
+#app-sidebar .v2-sidebar__controls :is(.v2-theme-toggle, .v2-lang-toggle) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  height: 40px;
+  min-height: 40px;
+  min-width: 0;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface-low);
+  box-sizing: border-box;
+}
+
+/* Quick Settings Popover segmented controls (Forest Teal light & dark) */
+#quick-settings-popover .v2-quick-seg {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, auto));
+  width: auto;
+  min-height: 36px;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface-low);
+  box-sizing: border-box;
+}
+#quick-settings-popover .v2-quick-seg__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 40px;
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: 600 0.78125rem/1.2 var(--font-sans);
+  box-shadow: none;
+}
+#quick-settings-popover .v2-quick-seg__btn[aria-pressed="true"] {
+  background: var(--color-surface);
+  color: var(--color-primary);
+  border-color: color-mix(in srgb, var(--color-primary) 28%, var(--color-border));
+  box-shadow: 0 1px 2px rgba(22, 38, 38, 0.06);
+}
+:root[data-theme="dark"] #quick-settings-popover .v2-quick-seg__btn[aria-pressed="true"] {
+  background: var(--color-primary-solid);
+  color: var(--color-on-primary-solid);
+  border-color: #26524B;
+  box-shadow: none;
+}
+#app-sidebar .v2-sidebar__controls :is(.v2-theme-btn, .v2-lang-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  box-sizing: border-box;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: 600 0.75rem/1 var(--font-sans);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  box-shadow: none;
+  transform: none;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+#app-sidebar .v2-sidebar__controls button[aria-pressed="true"] {
+  background: var(--color-surface);
+  color: var(--color-primary);
+  border-color: color-mix(in srgb, var(--color-primary) 28%, var(--color-border));
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(22, 38, 38, 0.06);
+}
+:root[data-theme="dark"] #app-sidebar .v2-sidebar__controls button[aria-pressed="true"] {
+  background: var(--color-primary-solid);
+  color: var(--color-on-primary-solid);
+  border-color: #26524B;
+  box-shadow: none;
+}
+@media (hover: hover) {
+  #app-sidebar .v2-sidebar__controls button:hover:not(:disabled):not([aria-pressed="true"]) {
+    background: var(--color-surface-container);
+    color: var(--color-text);
+  }
+}
+#app-sidebar .v2-sidebar__controls button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+#app-sidebar .v2-sidebar__controls button:disabled { cursor: wait; opacity: 0.6; }
+#app-sidebar .v2-sidebar__controls .ui-icon { width: 15px; height: 15px; flex-shrink: 0; }
+@media (pointer: coarse) {
+  #app-sidebar .v2-sidebar__controls :is(.v2-theme-toggle, .v2-lang-toggle) {
+    height: auto;
+    min-height: 44px;
+  }
+  #app-sidebar .v2-sidebar__controls button { min-height: 38px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app-sidebar .v2-sidebar__controls button { transition: none; }
+}

@@ -41,23 +41,23 @@ def test_interview_page_renders_adaptive_cta_and_categories_above_history(tmp_pa
         html_vi = vi.text
         assert "Phỏng vấn thích ứng theo điểm mạnh &amp; yếu" in html_vi or "Phỏng vấn thích ứng theo điểm mạnh & yếu" in html_vi
         assert "Bắt đầu luyện tập · Theo điểm mạnh &amp; yếu" in html_vi or "Bắt đầu luyện tập · Theo điểm mạnh & yếu" in html_vi
-        assert "4 dạng câu hỏi trong phiên" in html_vi
+        assert "Cấu trúc phiên phỏng vấn" in html_vi
         assert "Kiến thức lập trình" in html_vi
         assert "Tình huống kỹ thuật" in html_vi
         assert "Giải thích thuật toán" in html_vi
-        assert "Phản biện code AI" in html_vi
+        assert "Lập luận kỹ thuật" in html_vi
         assert "/static/js/interview_hub.js" in html_vi
         assert "/static/js/markdown.js" in html_vi
-        assert html_vi.index("v2-intro-card") < html_vi.index("data-session-history")
+        assert html_vi.index("intro-hero") < html_vi.index("data-mock-slides") < html_vi.index("data-session-history")
 
         en = client.get("/interview?lang=en")
         assert en.status_code == 200
         html_en = en.text
         assert "Adaptive interviews for your strengths" in html_en
         assert "Start adaptive practice" in html_en
-        assert "4 Question Categories per Session" in html_en
-        assert "AI Code Critique" in html_en
-        assert html_en.index("v2-intro-card") < html_en.index("data-session-history")
+        assert "Interview session structure" in html_en
+        assert "Technical reasoning" in html_en
+        assert html_en.index("intro-hero") < html_en.index("data-mock-slides") < html_en.index("data-session-history")
 
 
 def test_workspace_marks_prompt_and_constraints_for_markdown_hydration(tmp_path: Path) -> None:

@@ -342,8 +342,12 @@
   });
   window.addEventListener('popstate', restoreFilters);
 
+  const isDrawerShown = () => drawerOpen || Boolean(
+    drawer && (typeof drawer.showModal === 'function' ? drawer.open : !drawer.hidden)
+  );
+
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && (drawerOpen || (drawer && !drawer.hidden))) {
+    if (event.key === 'Escape' && isDrawerShown()) {
       event.preventDefault();
       event.stopPropagation();
       closeDrawer();
@@ -363,14 +367,16 @@
   function openDrawerShell() {
     drawerOpen = true;
     if (drawer) drawer.hidden = false;
+    if (typeof drawer?.showModal === 'function' && !drawer.open) drawer.showModal();
     if (backdrop) backdrop.hidden = false;
     workspace?.classList.add('is-drawer-open');
     page?.classList.add('is-drawer-open');
   }
 
   function closeDrawer() {
-    if (!drawerOpen && (!drawer || drawer.hidden)) return;
+    if (!isDrawerShown()) return;
     drawerOpen = false;
+    if (typeof drawer?.close === 'function' && drawer.open) drawer.close();
     if (drawer) drawer.hidden = true;
     if (backdrop) backdrop.hidden = true;
     workspace?.classList.remove('is-drawer-open');
@@ -525,6 +531,7 @@
     const matchedCard = cardById.get(q.id);
     const cardHeadingText = matchedCard?.querySelector('.qb-card__title')?.textContent?.trim() || '';
     const displayTitle = q.title || cardHeadingText || (q.prompt ? String(q.prompt).slice(0, 90) : MSG.modalFallbackTitle);
+    if (!drawerMeta && $('qb-modal-title')) $('qb-modal-title').textContent = displayTitle;
 
     renderDrawerHeaderMeta(q, displayTitle);
     const tabs = detailTabs();
@@ -728,6 +735,8 @@
   prevBtn?.addEventListener('click', () => stepDrawerQuestion(-1));
   nextBtn?.addEventListener('click', () => stepDrawerQuestion(1));
   $('qb-modal-close')?.addEventListener('click', closeDrawer);
+  $('qb-modal-done')?.addEventListener('click', closeDrawer);
+  drawer?.addEventListener('cancel', event => { event.preventDefault(); closeDrawer(); });
   backdrop?.addEventListener('click', closeDrawer);
 
   document.addEventListener?.('ui:locale-changed', () => {

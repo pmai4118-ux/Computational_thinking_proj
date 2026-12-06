@@ -15,7 +15,7 @@ STATIC_CSS_DIR = ROOT_DIR / "source" / "view" / "static" / "css"
 
 @pytest.mark.parametrize(("nav", "href"), [
     ("dashboard", "/dashboard"),
-    ("setup", "/setup"),
+    ("setup", "/interview"),
     ("interview", "/interview"),
     ("question_bank", "/question-bank"),
     ("replays", "/replays"),
@@ -92,12 +92,114 @@ def test_u01_components_css_supports_360px_narrow_screen_200_zoom_and_focus_stat
     components_css = (STATIC_CSS_DIR / "components.css").read_text(encoding="utf-8")
     tokens_css = (STATIC_CSS_DIR / "tokens.css").read_text(encoding="utf-8")
     notebook_css = (STATIC_CSS_DIR / "notebook_v2.css").read_text(encoding="utf-8")
+    theme_css = (STATIC_CSS_DIR / "theme.css").read_text(encoding="utf-8")
+    global_ui_css = (STATIC_CSS_DIR / "global_ui.css").read_text(encoding="utf-8")
 
     assert ":focus-visible" in tokens_css
-    assert "--bg-canvas: #F7F5F0;" in tokens_css
-    assert "--primary-default: #213A8F;" in tokens_css
+    assert "--brand-main-rgb: 11 78 74;" in tokens_css
+    assert "--color-canvas: #F0F2F1;" in theme_css
+    assert "--bg-canvas: var(--color-canvas);" in global_ui_css
     assert "@media (max-width: 48rem)" in components_css
     assert "grid-template-columns: 1fr;" in components_css
     assert "overflow-wrap: break-word;" in components_css
     assert ".badge--unresolved" in notebook_css
     assert ".skip-link:focus-visible" in components_css
+
+
+def test_sidebar_controls_dark_tokens_no_gradients_and_qb_modal_contracts() -> None:
+    global_ui_css = (STATIC_CSS_DIR / "global_ui.css").read_text(encoding="utf-8")
+    theme_css = (STATIC_CSS_DIR / "theme.css").read_text(encoding="utf-8")
+    compat_css = (STATIC_CSS_DIR / "language_system" / "compat.css").read_text(encoding="utf-8")
+    qb_lang_css = (STATIC_CSS_DIR / "language_system" / "question_bank.css").read_text(encoding="utf-8")
+    qb_template = (TEMPLATES_DIR / "question_bank.html").read_text(encoding="utf-8")
+
+    # Side-by-side equal-dimension sidebar theme + language controls
+    assert "grid-template-columns: repeat(2, minmax(0, 1fr));" in global_ui_css
+    assert "height: 40px;" in global_ui_css
+
+    # Complete dark status overrides (met, partial, unmet, unresolved) & dynamic aliases
+    assert "--color-status-partial-bg: #241A0C;" in theme_css
+    assert "--color-status-unmet-bg: #2A1215;" in theme_css
+    assert "--color-status-unresolved-bg: #151819;" in theme_css
+    assert "--status-partial-bg: var(--color-status-partial-bg);" in global_ui_css
+    assert "--status-unmet-border: var(--color-status-unmet-border);" in global_ui_css
+
+    # Zero gradients in updated non-utility CSS files
+    for css_rel in (
+        "activity.css",
+        "features.css",
+        "jd_analysis.css",
+        "learning_effects.css",
+        "learning_path.css",
+        "summary.css",
+        "language_system/learning_path.css",
+        "language_system/learning_effects.css",
+    ):
+        css_text = (STATIC_CSS_DIR / css_rel).read_text(encoding="utf-8")
+        assert "linear-gradient(" not in css_text, css_rel
+        assert "radial-gradient(" not in css_text, css_rel
+
+    # Question Bank modal: non-sticky separate tab bar, single chevron disclosure, full-width prompt
+    assert 'id="qb-drawer-tabs-slot"' in qb_template
+    assert "position: static;" in compat_css
+    assert "position: sticky;" not in compat_css
+    assert ".qb-disclosure > summary::-webkit-details-marker { display: none; }" in compat_css
+    assert ".qb-modal .v2-summary-dl > div" in compat_css
+    assert "max-width: none;" in qb_lang_css
+
+    # Ensure no CSS custom property reference cycles exist across core token/theme layers
+    import re
+    light_defs = {}
+    for css_name in ("tokens.css", "theme.css", "global_ui.css", "language_system/compat.css"):
+        css_body = (STATIC_CSS_DIR / css_name).read_text(encoding="utf-8")
+        for match in re.finditer(r":root\s*\{([^}]*)\}", css_body):
+            for key, val in re.findall(r"(--[a-zA-Z0-9_-]+)\s*:\s*([^;]+);", match.group(1)):
+                light_defs[key] = val.strip()
+
+    def _has_cycle(var_name: str, seen: set[str]) -> bool:
+        if var_name in seen:
+            return True
+        nxt = seen | {var_name}
+        return any(_has_cycle(ref, nxt) for ref in re.findall(r"var\((--[a-zA-Z0-9_-]+)", light_defs.get(var_name, "")))
+
+    assert not [k for k in light_defs if _has_cycle(k, set())]
+
+
+def test_learning_settings_modal_sliders_and_checklist_contracts() -> None:
+    lp_template = (TEMPLATES_DIR / "learning_path.html").read_text(encoding="utf-8")
+    lp_css = (STATIC_CSS_DIR / "learning_path.css").read_text(encoding="utf-8")
+
+    for dom_id in (
+        'id="learning-weeks-range"',
+        'id="learning-hours-range"',
+        'id="completed-lessons-count"',
+        'id="target-lessons-count"',
+    ):
+        assert dom_id in lp_template
+
+    for selector in (
+        ".v2-settings-modal",
+        ".v2-checklist-item",
+        ".v2-range-slider",
+        ".v2-slider-control",
+        ".v2-today-modal",
+        ".v2-today-tabs",
+        ".v2-today-task-card",
+        ".v2-today-week-card",
+    ):
+        assert selector in lp_css
+
+    assert "v2-today-modal" in lp_template
+    assert "v2-today-tabs" in lp_template
+
+    # Active buttons across pages use dark-teal primary-solid instead of light-teal fills
+    qb_lang_css = (STATIC_CSS_DIR / "language_system" / "question_bank.css").read_text(encoding="utf-8")
+    history_css = (STATIC_CSS_DIR / "session_history.css").read_text(encoding="utf-8")
+    features_css = (STATIC_CSS_DIR / "features.css").read_text(encoding="utf-8")
+    theme_css = (STATIC_CSS_DIR / "theme.css").read_text(encoding="utf-8")
+
+    assert "background: var(--color-primary-solid, #0b4e4a);" in lp_css
+    assert "background: var(--color-primary-solid, #0B4E4A);" in qb_lang_css
+    assert "background: var(--color-primary-solid, #0B4E4A);" in history_css
+    assert "background-color: var(--color-primary-solid, #0B4E4A);" in features_css
+    assert "background: var(--color-primary-solid);" in theme_css
