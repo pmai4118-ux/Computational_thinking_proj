@@ -462,7 +462,7 @@ class DashboardService:
                 else f"/sessions/{session.id}"
             )
             raw_track = str(getattr(session, "track", "") or "")
-            track_label = TRACK_LABELS.get(raw_track, "Backend")
+            track_label = TRACK_LABELS.get(raw_track, "Python Backend")
 
             if session_vn_dt is not None:
                 raw_activity_events.append(

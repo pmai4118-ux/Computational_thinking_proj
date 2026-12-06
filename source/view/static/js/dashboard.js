@@ -150,6 +150,44 @@
     });
   }
 
+  function isTargetedPractice(item) {
+    if (!item) return false;
+    const rawKind = String(item.kind_label || "");
+    const rawTitle = String(item.title || "");
+    return (
+      rawKind === "Lượt luyện bổ trợ" ||
+      rawKind === "Targeted practice" ||
+      /^(Lượt luyện bổ trợ|Targeted practice)\b/i.test(rawTitle)
+    );
+  }
+
+  function formatActivityTitle(item) {
+    if (!item) return "";
+    const rawTitle = String(item.title || "");
+    const rawKind = String(item.kind_label || "");
+    const isPractice = isTargetedPractice(item);
+    const isInterview =
+      rawKind === "Phiên luyện phỏng vấn" ||
+      rawKind === "Mock interview session" ||
+      /^(Phiên luyện phỏng vấn|Mock interview session)\b/i.test(rawTitle);
+
+    const ordinalMatch = /#(\d+)/.exec(rawTitle);
+    if ((isPractice || isInterview) && ordinalMatch) {
+      const ordinal = ordinalMatch[1];
+      const kindLabel = isPractice
+        ? ui("dash.kind_practice", isEn ? "Targeted practice" : "Lượt luyện bổ trợ")
+        : ui("dash.kind_interview", isEn ? "Mock interview session" : "Phiên luyện phỏng vấn");
+      const dotIdx = rawTitle.indexOf(" · ");
+      const createdSuffix = dotIdx >= 0 ? rawTitle.slice(dotIdx + 3).trim() : "";
+      if (createdSuffix) {
+        return `${kindLabel} #${ordinal} · ${createdSuffix}`;
+      }
+      return `${kindLabel} #${ordinal}`;
+    }
+    const localized = window.__I18N__?.localizeContent?.(rawTitle, "title") ?? localeText(rawTitle);
+    return String(localized).replace(/\s*\(\d+\s+(?:questions?|câu hỏi)\)\s*$/i, "").trim();
+  }
+
   function formatSessionTitle(item) {
     if (!item) return "";
     const rawTitle = String(item.title || "");
@@ -941,7 +979,7 @@
     }
   }
 
-  /* ---- 5. GitHub-Style Contribution Activity Timeline ---- */
+  /* ---- 5. Practice Activities Timeline ---- */
   function activityIconSvg(kind) {
     if (!document.createElementNS) return el("span", "");
     const svg = svgEl("svg", {
@@ -949,11 +987,18 @@
       fill: "none", stroke: "currentColor", "stroke-width": "1.75",
       "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true",
     });
-    const d = kind === "answers"
-      ? "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 13h6M9 17h4"
-      : kind === "chevron"
-        ? "m6 9 6 6 6-6"
-        : "M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z";
+    let d;
+    if (kind === "completed_interview") {
+      d = "M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4 12 14.01l-3-3";
+    } else if (kind === "completed_practice") {
+      d = "M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z";
+    } else if (kind === "unfinished") {
+      d = "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 7v5l3 2";
+    } else if (kind === "chevron") {
+      d = "m6 9 6 6 6-6";
+    } else {
+      d = "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6";
+    }
     svg.append(svgEl("path", { d }));
     return svg;
   }
@@ -970,33 +1015,68 @@
     return { primary: `${String(dayNum).padStart(2, "0")}/${parts[1]}/`, year };
   }
 
-  function formatShortMonthDay(isoDate) {
-    const parts = String(isoDate).split("-");
-    if (parts.length !== 3) return isoDate;
-    const monthIdx = Math.max(0, Math.min(11, Number(parts[1]) - 1));
-    const dayNum = Number(parts[2]);
-    if (isEn) {
-      return `${getMonthsShort()[monthIdx]} ${dayNum}`;
+  function formatTrackLabel(ev) {
+    const raw = String(ev?.track_label || "").trim();
+    if (raw === "Java Backend" || raw === "Python Backend") return raw;
+    return "Python Backend";
+  }
+
+  function trackDotClass(trackLabel) {
+    return trackLabel === "Java Backend"
+      ? "dash-act-track-dot dash-act-track-dot--java"
+      : "dash-act-track-dot dash-act-track-dot--python";
+  }
+
+  function buildActivityCategoryGroup(iconKind, groupLabel, items) {
+    const group = el("div", "dash-act-group");
+    const iconWrap = el("span", "dash-act-node-icon");
+    iconWrap.append(activityIconSvg(iconKind));
+
+    const head = el("div", "dash-act-group-head");
+    const toggleBtn = el("button", "dash-act-group-toggle");
+    toggleBtn.type = "button";
+    toggleBtn.setAttribute("aria-expanded", "true");
+    toggleBtn.setAttribute(
+      "aria-label",
+      ui("dash.activity_toggle_group", isEn ? "Collapse or expand activity group" : "Thu gọn hoặc mở rộng nhóm hoạt động"),
+    );
+    toggleBtn.append(activityIconSvg("chevron"));
+
+    head.append(el("p", "dash-act-group-title", groupLabel), toggleBtn);
+
+    const sublist = el("ul", "dash-act-sublist");
+    for (const ev of items) {
+      const li = el("li", "dash-act-session-row");
+      const left = el("div", "dash-act-session-row__left");
+      left.append(activityIconSvg(isTargetedPractice(ev) ? "completed_practice" : "completed_interview"));
+      const link = el("a", "dash-act-link", formatActivityTitle(ev));
+      link.href = ev.action_url;
+      left.append(link);
+
+      const right = el("div", "dash-act-session-row__right");
+      const trackLabel = formatTrackLabel(ev);
+      const trackWrap = el("span", "dash-act-track");
+      trackWrap.append(
+        el("span", trackDotClass(trackLabel)),
+        document.createTextNode(trackLabel),
+      );
+      right.append(trackWrap);
+
+      li.append(left, right);
+      sublist.append(li);
     }
-    return `${String(dayNum).padStart(2, "0")}/${parts[1]}`;
+
+    toggleBtn.addEventListener("click", () => {
+      const open = toggleBtn.getAttribute("aria-expanded") !== "true";
+      toggleBtn.setAttribute("aria-expanded", String(open));
+      sublist.hidden = !open;
+    });
+
+    group.append(iconWrap, head, sublist);
+    return group;
   }
 
-  function statusDotClass(stateVal) {
-    if (stateVal === "completed") return "dash-act-track-dot dash-act-track-dot--met";
-    if (stateVal === "expired") return "dash-act-track-dot dash-act-track-dot--error";
-    if (stateVal === "ended_early") return "dash-act-track-dot dash-act-track-dot--ended";
-    return "dash-act-track-dot";
-  }
-
-  function statusTextFor(stateVal) {
-    if (stateVal === "in_progress") return isEn ? "In progress" : "Đang dở";
-    if (stateVal === "completed") return isEn ? "Completed" : "Hoàn tất";
-    if (stateVal === "ended_early") return isEn ? "Ended early" : "Kết thúc sớm";
-    if (stateVal === "expired") return isEn ? "Expired" : "Đã hết hạn";
-    return isEn ? "Saved" : "Đã lưu";
-  }
-
-  function buildActivityMonthBlock(monthKey, events) {
+  function buildActivityMonthBlock(monthKey, sessions) {
     const monthIdx = Math.max(0, Math.min(11, Number(monthKey.slice(5, 7)) - 1));
     const yearStr = monthKey.slice(0, 4);
     const period = el("div", "dash-act-period");
@@ -1010,141 +1090,44 @@
 
     const rail = el("div", "dash-act-rail");
 
-    // Group 1: Submitted answers aggregated by session
-    const answerEvents = events.filter((ev) => ev.event_type === "answers_submitted");
-    if (answerEvents.length > 0) {
-      const bySession = new Map();
-      let totalAnswers = 0;
-      for (const ev of answerEvents) {
-        const cnt = Math.max(0, Number(ev.answers_count || 0));
-        totalAnswers += cnt;
-        const prev = bySession.get(ev.session_id);
-        if (!prev) {
-          bySession.set(ev.session_id, { ...ev, answers_count: cnt });
-        } else {
-          prev.answers_count += cnt;
-        }
-      }
-      const sessionRows = Array.from(bySession.values()).sort((a, b) => b.answers_count - a.answers_count);
-      const maxAns = Math.max(1, ...sessionRows.map((r) => r.answers_count));
+    const completedInterviews = sessions.filter((ev) => ev.state === "completed" && !isTargetedPractice(ev));
+    const completedPractice = sessions.filter((ev) => ev.state === "completed" && isTargetedPractice(ev));
+    const unfinishedActivities = sessions.filter((ev) => ev.state !== "completed");
 
-      const group = el("div", "dash-act-group");
-      const iconWrap = el("span", "dash-act-node-icon");
-      iconWrap.append(activityIconSvg("answers"));
-
-      const head = el("div", "dash-act-group-head");
-      let groupLabel;
-      if (totalAnswers === 1 && sessionRows.length === 1) {
-        groupLabel = ui("dash.activity_answers_group_one_ans", isEn ? "Submitted 1 answer in 1 session" : "Đã nộp 1 câu trả lời trong 1 phiên");
-      } else if (sessionRows.length === 1) {
-        groupLabel = ui(
-          "dash.activity_answers_group_one_sess",
-          isEn ? `Submitted ${totalAnswers} answers in 1 session` : `Đã nộp ${totalAnswers} câu trả lời trong 1 phiên`,
-          { answers: totalAnswers },
-        );
-      } else {
-        groupLabel = ui(
-          "dash.activity_answers_group",
-          isEn
-            ? `Submitted ${totalAnswers} answers across ${sessionRows.length} sessions`
-            : `Đã nộp ${totalAnswers} câu trả lời trong ${sessionRows.length} phiên`,
-          { answers: totalAnswers, sessions: sessionRows.length },
-        );
-      }
-
-      const toggleBtn = el("button", "dash-act-group-toggle");
-      toggleBtn.type = "button";
-      toggleBtn.setAttribute("aria-expanded", "true");
-      toggleBtn.setAttribute("aria-label", ui("dash.activity_toggle_group", isEn ? "Collapse or expand activity group" : "Thu gọn hoặc mở rộng nhóm hoạt động"));
-      toggleBtn.append(activityIconSvg("chevron"));
-
-      head.append(el("p", "dash-act-group-title", groupLabel), toggleBtn);
-
-      const sublist = el("ul", "dash-act-sublist");
-      for (const row of sessionRows) {
-        const li = el("li", "dash-act-bar-row");
-        const copy = el("div", "dash-act-bar-row__copy");
-        const link = el("a", "dash-act-link", formatSessionTitle(row));
-        link.href = row.action_url;
-        const countStr = row.answers_count === 1
-          ? ui("dash.activity_answer_count_one", isEn ? "1 answer" : "1 câu trả lời")
-          : ui("dash.activity_answer_count_many", isEn ? `${row.answers_count} answers` : `${row.answers_count} câu trả lời`, { n: row.answers_count });
-        copy.append(link, el("span", "dash-act-count", countStr));
-
-        const track = el("span", "dash-act-bar-track");
-        track.setAttribute("aria-hidden", "true");
-        const bar = el("span", "dash-act-bar");
-        const pct = Math.max(12, Math.round((row.answers_count / maxAns) * 100));
-        bar.style.width = `${pct}%`;
-        track.append(bar);
-
-        li.append(copy, track);
-        sublist.append(li);
-      }
-
-      toggleBtn.addEventListener("click", () => {
-        const open = toggleBtn.getAttribute("aria-expanded") !== "true";
-        toggleBtn.setAttribute("aria-expanded", String(open));
-        sublist.hidden = !open;
-      });
-
-      group.append(iconWrap, head, sublist);
-      rail.append(group);
+    if (completedInterviews.length > 0) {
+      const n = completedInterviews.length;
+      const label = n === 1
+        ? ui("dash.activity_completed_interviews_one", isEn ? "Completed 1 interview session" : "Hoàn thành 1 phiên phỏng vấn")
+        : ui(
+            "dash.activity_completed_interviews",
+            isEn ? `Completed ${n} interview sessions` : `Hoàn thành ${n} phiên phỏng vấn`,
+            { count: n },
+          );
+      rail.append(buildActivityCategoryGroup("completed_interview", label, completedInterviews));
     }
 
-    // Group 2: Practiced / started interview sessions
-    const sessionEvents = events.filter((ev) => ev.event_type === "session_started");
-    if (sessionEvents.length > 0) {
-      const group = el("div", "dash-act-group");
-      const iconWrap = el("span", "dash-act-node-icon");
-      iconWrap.append(activityIconSvg("sessions"));
-
-      const head = el("div", "dash-act-group-head");
-      const groupLabel = sessionEvents.length === 1
-        ? ui("dash.activity_sessions_group_one", isEn ? "Practiced 1 interview session" : "Đã thực hiện 1 phiên phỏng vấn")
+    if (completedPractice.length > 0) {
+      const n = completedPractice.length;
+      const label = n === 1
+        ? ui("dash.activity_completed_practice_one", isEn ? "Completed 1 targeted practice" : "Hoàn thành 1 lượt luyện bổ trợ")
         : ui(
-            "dash.activity_sessions_group",
-            isEn ? `Practiced ${sessionEvents.length} interview sessions` : `Đã thực hiện ${sessionEvents.length} phiên phỏng vấn`,
-            { count: sessionEvents.length },
+            "dash.activity_completed_practice",
+            isEn ? `Completed ${n} targeted practice` : `Hoàn thành ${n} lượt luyện bổ trợ`,
+            { count: n },
           );
+      rail.append(buildActivityCategoryGroup("completed_practice", label, completedPractice));
+    }
 
-      const toggleBtn = el("button", "dash-act-group-toggle");
-      toggleBtn.type = "button";
-      toggleBtn.setAttribute("aria-expanded", "true");
-      toggleBtn.setAttribute("aria-label", ui("dash.activity_toggle_group", isEn ? "Collapse or expand activity group" : "Thu gọn hoặc mở rộng nhóm hoạt động"));
-      toggleBtn.append(activityIconSvg("chevron"));
-
-      head.append(el("p", "dash-act-group-title", groupLabel), toggleBtn);
-
-      const sublist = el("ul", "dash-act-sublist");
-      for (const ev of sessionEvents) {
-        const li = el("li", "dash-act-session-row");
-        const left = el("div", "dash-act-session-row__left");
-        left.append(activityIconSvg("sessions"));
-        const link = el("a", "dash-act-link", formatSessionTitle(ev));
-        link.href = ev.action_url;
-        left.append(link);
-
-        const right = el("div", "dash-act-session-row__right");
-        const trackWrap = el("span", "dash-act-track");
-        trackWrap.append(
-          el("span", statusDotClass(ev.state)),
-          document.createTextNode(`${ev.track_label || "Backend"} · ${statusTextFor(ev.state)}`),
-        );
-        right.append(trackWrap, el("span", "dash-act-date", formatShortMonthDay(ev.date)));
-
-        li.append(left, right);
-        sublist.append(li);
-      }
-
-      toggleBtn.addEventListener("click", () => {
-        const open = toggleBtn.getAttribute("aria-expanded") !== "true";
-        toggleBtn.setAttribute("aria-expanded", String(open));
-        sublist.hidden = !open;
-      });
-
-      group.append(iconWrap, head, sublist);
-      rail.append(group);
+    if (unfinishedActivities.length > 0) {
+      const n = unfinishedActivities.length;
+      const label = n === 1
+        ? ui("dash.activity_unfinished_one", isEn ? "Saved 1 unfinished activity" : "Đã lưu 1 hoạt động chưa hoàn thành")
+        : ui(
+            "dash.activity_unfinished",
+            isEn ? `Saved ${n} unfinished activities` : `Đã lưu ${n} hoạt động chưa hoàn thành`,
+            { count: n },
+          );
+      rail.append(buildActivityCategoryGroup("unfinished", label, unfinishedActivities));
     }
 
     period.append(rail);
@@ -1182,7 +1165,7 @@
     const frag = document.createDocumentFragment();
 
     // When a specific heatmap date is clicked and has 0 activity on that exact day,
-    // display the GitHub-style empty-date header before listing earlier months backward.
+    // display the empty-date header before listing earlier months backward.
     if (selectedDate) {
       const hasOnExactDate = filteredEvents.some((ev) => ev.date === selectedDate);
       if (!hasOnExactDate) {
@@ -1205,10 +1188,20 @@
       }
     }
 
-    // Group remaining events newest-first by calendar month (YYYY-MM)
+    // Deduplicate by session_id (keeping each session's most recent activity on or before selectedDate)
+    const uniqueSessions = [];
+    const seenSessionIds = new Set();
+    for (const ev of filteredEvents) {
+      const sid = String(ev.session_id || "");
+      if (!sid || seenSessionIds.has(sid)) continue;
+      seenSessionIds.add(sid);
+      uniqueSessions.push(ev);
+    }
+
+    // Group deduplicated sessions newest-first by calendar month (YYYY-MM)
     const monthOrder = [];
     const byMonth = new Map();
-    for (const ev of filteredEvents) {
+    for (const ev of uniqueSessions) {
       const mKey = String(ev.date || "").slice(0, 7);
       if (!mKey) continue;
       if (!byMonth.has(mKey)) {
