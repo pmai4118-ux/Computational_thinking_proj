@@ -21,8 +21,9 @@
   let state = null;
   let profileData = null;
   let accountName = "";
-  let activeRange = "52w";
+  let selectedYear = null;
   let selectedDate = null;
+  let visibleMonthLimit = 2;
   let ringRubricPinned = false;
   let ringHoverPreview = false;
   let pollTimer = null;
@@ -77,6 +78,10 @@
   const getMonthsShort = () => isEn
     ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
     : ["Th1", "Th2", "Th3", "Th4", "Th5", "Th6", "Th7", "Th8", "Th9", "Th10", "Th11", "Th12"];
+
+  const getMonthsLong = () => isEn
+    ? ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+    : ["Tháng 1", "Tháng 2", "Tháng 3", "Tháng 4", "Tháng 5", "Tháng 6", "Tháng 7", "Tháng 8", "Tháng 9", "Tháng 10", "Tháng 11", "Tháng 12"];
 
   const $ = (selector) => root.querySelector(selector);
   const $$ = (selector) => Array.from(root.querySelectorAll(selector));
@@ -442,21 +447,12 @@
     // Center Solved View
     const qSolved = $("[data-dash-q-solved]");
     const qTotal = $("[data-dash-q-total]");
-    const attLabel = $("[data-dash-attempting-label]");
     if (qSolved) qSolved.textContent = String(solvedCount);
     if (qTotal) qTotal.textContent = String(bankTotal);
-    if (attLabel) {
-      attLabel.textContent = ui(
-        "dash.stats_attempting",
-        isEn ? `${attCount} Attempting` : `${attCount} Đang làm`,
-        { n: attCount },
-      );
-    }
 
     // Center Rubric View + Accurate Accessible Name
     const rubricDisplay = $("[data-dash-rubric-display]");
     const rubricSub = $("[data-dash-rubric-sub]");
-    const subsLabel = $("[data-dash-submissions-label]");
     let clampedAvgStr = "";
     if (hasAvg) {
       const clamped = Math.max(0, Math.min(100, Number(kpis.rubric_average_percent)));
@@ -511,18 +507,6 @@
       }
     }
 
-    if (subsLabel) {
-      if (hasAvg) {
-        subsLabel.textContent = scoredText;
-      } else if (unresolvedCount > 0 && pendingCount === 0) {
-        subsLabel.textContent = unresolvedText;
-      } else {
-        subsLabel.textContent = totalSubs === 1
-          ? ui("dash.stats_submissions_one", isEn ? "1 submission" : "1 lượt nộp")
-          : ui("dash.stats_submissions_many", isEn ? `${totalSubs} submissions` : `${totalSubs} lượt nộp`, { n: totalSubs });
-      }
-    }
-
     // Update ringTrigger accessible name cleanly without opposing verb + aria-pressed contradiction
     const ringBtn = $("[data-dash-ring-trigger]");
     if (ringBtn) {
@@ -543,67 +527,6 @@
             : `Chế độ điểm rubric trên vòng tiến độ — Đã giải ${solvedCount}/${bankTotal}, ${attCount} đang làm, Điểm rubric trung bình: ${rubricAria}`,
           { solved: solvedCount, total: bankTotal, attempting: attCount, rubric: rubricAria },
         ),
-      );
-    }
-
-    // Inline Rubric Average Readout & Honest Question Bank Scope Note
-    const inlineRight = $("[data-dash-rubric-inline-right]");
-    if (inlineRight) {
-      const frag = document.createDocumentFragment();
-      if (hasAvg) {
-        const valEl = el("strong", "dash-rubric-inline__value", `${clampedAvgStr}%`);
-        valEl.setAttribute("data-dash-rubric-inline-value", "");
-        const metaParts = [scoredText];
-        if (unresolvedCount > 0) metaParts.push(unresolvedText);
-        if (pendingCount > 0) metaParts.push(pendingText);
-        const metaEl = el("span", "dash-rubric-inline__meta", metaParts.join(" · "));
-        metaEl.setAttribute("data-dash-rubric-inline-meta", "");
-        frag.append(valEl, metaEl);
-      } else if (pendingCount > 0) {
-        const valEl = el("strong", "dash-rubric-inline__value", pendingText);
-        valEl.setAttribute("data-dash-rubric-inline-value", "");
-        frag.append(valEl);
-        if (unresolvedCount > 0) {
-          const metaEl = el("span", "dash-rubric-inline__meta", unresolvedText);
-          metaEl.setAttribute("data-dash-rubric-inline-meta", "");
-          frag.append(metaEl);
-        }
-      } else if (unresolvedCount > 0) {
-        const badgeEl = el("span", "v2-badge v2-badge--unresolved dash-rubric-inline__badge", insufficientLabel);
-        badgeEl.setAttribute("data-dash-rubric-inline-value", "");
-        const notZeroNote = ui("dash.unresolved_not_zero", isEn ? "not counted as 0" : "không tính 0 điểm");
-        const metaEl = el("span", "dash-rubric-inline__meta", `${unresolvedText} (${notZeroNote})`);
-        metaEl.setAttribute("data-dash-rubric-inline-meta", "");
-        frag.append(badgeEl, metaEl);
-      } else {
-        const valEl = el("span", "dash-rubric-inline__value dash-rubric-inline__value--empty", notScoredLabel);
-        valEl.setAttribute("data-dash-rubric-inline-value", "");
-        frag.append(valEl);
-        if (totalSubs > 0) {
-          const subsText = totalSubs === 1
-            ? ui("dash.stats_submissions_one", isEn ? "1 submission" : "1 lượt nộp")
-            : ui("dash.stats_submissions_many", isEn ? `${totalSubs} submissions` : `${totalSubs} lượt nộp`, { n: totalSubs });
-          const metaEl = el("span", "dash-rubric-inline__meta", subsText);
-          metaEl.setAttribute("data-dash-rubric-inline-meta", "");
-          frag.append(metaEl);
-        }
-      }
-      inlineRight.replaceChildren(frag);
-    }
-
-    const inlineLabel = $(".dash-rubric-inline__label");
-    if (inlineLabel) {
-      inlineLabel.textContent = ui("dash.rubric_avg_label", isEn ? "Average rubric score" : "Điểm rubric trung bình");
-    }
-
-    const scopeNote = $("[data-dash-scope-note]");
-    if (scopeNote) {
-      scopeNote.textContent = ui(
-        "dash.stats_scope_note",
-        isEn
-          ? `Counted across ${bankTotal} question families (deduplicating VI + EN variants).`
-          : `Tính theo ${bankTotal} chủ đề câu hỏi (gộp bản tiếng Việt và tiếng Anh đã duyệt).`,
-        { total: bankTotal },
       );
     }
 
@@ -658,12 +581,6 @@
       }
       diffList.replaceChildren(frag);
     }
-
-    // Streak stats in heatmap header
-    const footerCurrent = $("[data-dash-footer-current]");
-    const footerLongest = $("[data-dash-footer-longest]");
-    if (footerCurrent) footerCurrent.textContent = String(kpis.current_streak_days ?? 0);
-    if (footerLongest) footerLongest.textContent = String(kpis.longest_streak_days ?? 0);
   }
 
   /* ---- 3. Recent Improvement Areas ---- */
@@ -794,54 +711,65 @@
     }
   }
 
+  function syncYearOptions(heatmap) {
+    const select = $("[data-dash-range-select]");
+    if (!select) return;
+    const years = Array.isArray(heatmap.available_years) ? heatmap.available_years : [];
+    const activeVal = heatmap.selected_year !== null && heatmap.selected_year !== undefined
+      ? String(heatmap.selected_year)
+      : "";
+    const frag = document.createDocumentFragment();
+    const pastOpt = document.createElement("option");
+    pastOpt.value = "";
+    pastOpt.textContent = ui("dash.heatmap_range_current", isEn ? "Past year" : "1 năm qua");
+    pastOpt.selected = activeVal === "";
+    frag.append(pastOpt);
+    for (const yr of years) {
+      const opt = document.createElement("option");
+      opt.value = String(yr);
+      opt.textContent = String(yr);
+      opt.selected = activeVal === String(yr);
+      frag.append(opt);
+    }
+    select.replaceChildren(frag);
+    select.value = activeVal;
+  }
+
   function renderHeatmap(heatmap) {
     const gridHost = $("[data-dash-heatmap-grid]");
     const scrollEl = $("[data-dash-heatmap-scroll]");
     const countEl = $("[data-dash-hm-count]");
     const phraseEl = $("[data-dash-hm-phrase]");
-    const activeDaysEl = $("[data-dash-hm-active-days]");
-    const readout = $("[data-dash-heatmap-readout]");
     if (!gridHost || !heatmap) return;
 
     syncWeekdayAxisLabels();
+    syncYearOptions(heatmap);
     gridHost.setAttribute("role", "group");
 
-    const allDays = Array.isArray(heatmap.days) ? heatmap.days : [];
-    const is90d = activeRange === "90d";
-    if (scrollEl) scrollEl.dataset.range = activeRange;
+    const visibleDays = Array.isArray(heatmap.days) ? heatmap.days : [];
+    const totalActs = Number(heatmap.total_activities_52w) || 0;
+    const isPastYear = heatmap.selected_year === null || heatmap.selected_year === undefined;
 
-    // Slice 90d backward from todayIdx so cells match total_activities_90d & total_active_days_90d
-    const todayIdx = allDays.findIndex((d) => d.is_today);
-    let visibleDays = allDays;
-    if (is90d) {
-      if (todayIdx >= 0) {
-        visibleDays = allDays.slice(Math.max(0, todayIdx - 90), todayIdx + 1);
+    if (countEl) countEl.textContent = String(totalActs);
+    if (phraseEl) {
+      if (isPastYear) {
+        const key = totalActs === 1 ? "dash.heatmap_past_year_one" : "dash.heatmap_past_year";
+        phraseEl.textContent = ui(
+          key,
+          isEn ? (totalActs === 1 ? "activity in the past one year" : "activities in the past one year") : "hoạt động trong 1 năm qua",
+        );
       } else {
-        const nonFuture = allDays.filter((d) => !d.is_future);
-        visibleDays = nonFuture.slice(-91);
+        const key = totalActs === 1 ? "dash.heatmap_in_year_one" : "dash.heatmap_in_year";
+        phraseEl.textContent = ui(
+          key,
+          isEn
+            ? `${totalActs === 1 ? "activity" : "activities"} in ${heatmap.selected_year}`
+            : `hoạt động trong năm ${heatmap.selected_year}`,
+          { year: heatmap.selected_year },
+        );
       }
     }
 
-    const totalActs = Number(is90d ? heatmap.total_activities_90d : heatmap.total_activities_52w) || 0;
-    if (countEl) countEl.textContent = String(totalActs);
-    if (phraseEl) {
-      const key = is90d
-        ? (totalActs === 1 ? "dash.heatmap_past_90d_one" : "dash.heatmap_past_90d")
-        : (totalActs === 1 ? "dash.heatmap_past_year_one" : "dash.heatmap_past_year");
-      phraseEl.textContent = ui(
-        key,
-        is90d
-          ? (isEn ? "activities in the past 90 days" : "hoạt động trong 90 ngày qua")
-          : (isEn ? "activities in the past one year" : "hoạt động trong 1 năm qua"),
-      );
-    }
-
-    const activeDays = is90d
-      ? (heatmap.total_active_days_90d ?? visibleDays.filter((d) => !d.is_future && d.count > 0).length)
-      : (heatmap.total_active_days_52w ?? visibleDays.filter((d) => !d.is_future && d.count > 0).length);
-    if (activeDaysEl) activeDaysEl.textContent = String(activeDays);
-
-    // If selectedDate is no longer in visibleDays (e.g. switched 52w -> 90d), clear selection cleanly
     if (selectedDate && !visibleDays.some((d) => !d.is_future && d.date === selectedDate)) {
       selectedDate = null;
     }
@@ -861,7 +789,6 @@
     const monthsShort = getMonthsShort();
     const frag = document.createDocumentFragment();
     const enabledEntries = [];
-    let selectedDayObj = null;
 
     for (const monthKey of monthsOrder) {
       const daysInMonth = monthBuckets.get(monthKey) || [];
@@ -874,7 +801,6 @@
       monthWrap.style?.setProperty?.("--month-cols", String(cols));
       const monthGrid = el("div", "dash-hm-month__grid");
 
-      // Leading weekday pads so row 0 is always Monday and row 6 is Sunday
       for (let i = 0; i < leadPads; i++) {
         const pad = el("span", "dash-cell-pad");
         pad.setAttribute("aria-hidden", "true");
@@ -889,7 +815,6 @@
         if (day.is_future) classes.push("is-future");
         if (selectedDate && selectedDate === day.date) {
           classes.push("is-selected");
-          selectedDayObj = day;
         }
         btn.className = classes.join(" ");
         btn.dataset.date = day.date;
@@ -910,7 +835,6 @@
           enabledEntries.push({ day, btn, summaryText, tooltipText });
 
           const onInspect = () => {
-            if (readout) readout.textContent = summaryText;
             showTooltipForCell(btn, tooltipText);
           };
           btn.addEventListener("mouseenter", onInspect);
@@ -920,19 +844,15 @@
           btn.addEventListener("click", () => {
             setRovingTabindex(entryIdx);
             selectedDate = selectedDate === day.date ? null : day.date;
+            visibleMonthLimit = 2;
             enabledEntries.forEach((e) => e.btn.classList.remove("is-selected"));
             if (selectedDate === day.date) {
               btn.classList.add("is-selected");
               onInspect();
             } else {
               hideTooltip();
-              if (readout) {
-                const todayObj = visibleDays.find((d) => d.is_today);
-                readout.textContent = todayObj
-                  ? formatDayReadout(todayObj)
-                  : formatDayReadout(null);
-              }
             }
+            if (state) renderContributionActivity(state);
           });
           btn.addEventListener("keydown", (ev) => {
             let nextIdx = null;
@@ -963,7 +883,7 @@
       frag.append(monthWrap);
     }
 
-    // Roving tabindex: ONLY ONE enabled cell has tabindex="0" (selectedDate -> is_today -> latest enabled)
+    // Roving tabindex: ONLY ONE enabled cell has tabindex="0"
     let rovingIdx = -1;
     if (enabledEntries.length > 0) {
       if (selectedDate) {
@@ -995,27 +915,18 @@
       setRovingTabindex(targetIdx);
       const target = enabledEntries[rovingIdx];
       selectedDate = target.day.date;
+      visibleMonthLimit = 2;
       enabledEntries.forEach((e) => e.btn.classList.remove("is-selected"));
       target.btn.classList.add("is-selected");
       target.btn.focus?.();
       target.btn.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-      if (readout) readout.textContent = target.summaryText;
       showTooltipForCell(target.btn, target.tooltipText);
+      if (state) renderContributionActivity(state);
     }
 
     gridHost.replaceChildren(frag);
     hideTooltip();
 
-    if (readout) {
-      if (selectedDayObj) {
-        readout.textContent = formatDayReadout(selectedDayObj);
-      } else {
-        const todayObj = visibleDays.find((d) => d.is_today);
-        readout.textContent = todayObj ? formatDayReadout(todayObj) : formatDayReadout(null);
-      }
-    }
-
-    // Auto-scroll to the rightmost (most recent) month when horizontally scrollable (e.g. 390px mobile)
     if (scrollEl) {
       const scrollRight = () => {
         if (scrollEl.scrollWidth > scrollEl.clientWidth) {
@@ -1030,86 +941,312 @@
     }
   }
 
-  /* ---- 5. Recent Interview Sessions (Up to 10 Rows) ---- */
-  function buildStatusChip(item) {
-    if (item.state === "in_progress") {
-      return el("span", "dash-status-chip dash-status-chip--progress", isEn ? "In progress" : "Đang dở");
-    }
-    if (item.state === "completed") {
-      return el(
-        "span",
-        "dash-status-chip dash-status-chip--met",
-        item.has_pending_evaluations
-          ? (isEn ? "Scoring" : "Đang chấm")
-          : (isEn ? "Completed" : "Hoàn tất"),
-      );
-    }
-    if (item.state === "ended_early") {
-      return el("span", "dash-status-chip dash-status-chip--ended", isEn ? "Ended early" : "Kết thúc sớm");
-    }
-    if (item.state === "expired") {
-      return el("span", "dash-status-chip dash-status-chip--error", isEn ? "Expired" : "Đã hết hạn");
-    }
-    return el("span", "dash-status-chip dash-status-chip--ended", isEn ? "Saved" : "Đã lưu");
+  /* ---- 5. GitHub-Style Contribution Activity Timeline ---- */
+  function activityIconSvg(kind) {
+    if (!document.createElementNS) return el("span", "");
+    const svg = svgEl("svg", {
+      class: "ui-icon", width: 14, height: 14, viewBox: "0 0 24 24",
+      fill: "none", stroke: "currentColor", "stroke-width": "1.75",
+      "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true",
+    });
+    const d = kind === "answers"
+      ? "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 13h6M9 17h4"
+      : kind === "chevron"
+        ? "m6 9 6 6 6-6"
+        : "M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z";
+    svg.append(svgEl("path", { d }));
+    return svg;
   }
 
-  function renderSessions(data) {
-    const host = $("[data-dash-sessions-host]");
+  function formatPeriodDate(isoDate) {
+    const parts = String(isoDate).split("-");
+    if (parts.length !== 3) return { primary: isoDate, year: "" };
+    const year = parts[0];
+    const monthIdx = Math.max(0, Math.min(11, Number(parts[1]) - 1));
+    const dayNum = Number(parts[2]);
+    if (isEn) {
+      return { primary: `${getMonthsLong()[monthIdx]} ${dayNum},`, year };
+    }
+    return { primary: `${String(dayNum).padStart(2, "0")}/${parts[1]}/`, year };
+  }
+
+  function formatShortMonthDay(isoDate) {
+    const parts = String(isoDate).split("-");
+    if (parts.length !== 3) return isoDate;
+    const monthIdx = Math.max(0, Math.min(11, Number(parts[1]) - 1));
+    const dayNum = Number(parts[2]);
+    if (isEn) {
+      return `${getMonthsShort()[monthIdx]} ${dayNum}`;
+    }
+    return `${String(dayNum).padStart(2, "0")}/${parts[1]}`;
+  }
+
+  function statusDotClass(stateVal) {
+    if (stateVal === "completed") return "dash-act-track-dot dash-act-track-dot--met";
+    if (stateVal === "expired") return "dash-act-track-dot dash-act-track-dot--error";
+    if (stateVal === "ended_early") return "dash-act-track-dot dash-act-track-dot--ended";
+    return "dash-act-track-dot";
+  }
+
+  function statusTextFor(stateVal) {
+    if (stateVal === "in_progress") return isEn ? "In progress" : "Đang dở";
+    if (stateVal === "completed") return isEn ? "Completed" : "Hoàn tất";
+    if (stateVal === "ended_early") return isEn ? "Ended early" : "Kết thúc sớm";
+    if (stateVal === "expired") return isEn ? "Expired" : "Đã hết hạn";
+    return isEn ? "Saved" : "Đã lưu";
+  }
+
+  function buildActivityMonthBlock(monthKey, events) {
+    const monthIdx = Math.max(0, Math.min(11, Number(monthKey.slice(5, 7)) - 1));
+    const yearStr = monthKey.slice(0, 4);
+    const period = el("div", "dash-act-period");
+
+    const heading = el("h3", "dash-act-period-head");
+    heading.append(
+      document.createTextNode(`${getMonthsLong()[monthIdx]} `),
+      el("span", "", yearStr),
+    );
+    period.append(heading);
+
+    const rail = el("div", "dash-act-rail");
+
+    // Group 1: Submitted answers aggregated by session
+    const answerEvents = events.filter((ev) => ev.event_type === "answers_submitted");
+    if (answerEvents.length > 0) {
+      const bySession = new Map();
+      let totalAnswers = 0;
+      for (const ev of answerEvents) {
+        const cnt = Math.max(0, Number(ev.answers_count || 0));
+        totalAnswers += cnt;
+        const prev = bySession.get(ev.session_id);
+        if (!prev) {
+          bySession.set(ev.session_id, { ...ev, answers_count: cnt });
+        } else {
+          prev.answers_count += cnt;
+        }
+      }
+      const sessionRows = Array.from(bySession.values()).sort((a, b) => b.answers_count - a.answers_count);
+      const maxAns = Math.max(1, ...sessionRows.map((r) => r.answers_count));
+
+      const group = el("div", "dash-act-group");
+      const iconWrap = el("span", "dash-act-node-icon");
+      iconWrap.append(activityIconSvg("answers"));
+
+      const head = el("div", "dash-act-group-head");
+      let groupLabel;
+      if (totalAnswers === 1 && sessionRows.length === 1) {
+        groupLabel = ui("dash.activity_answers_group_one_ans", isEn ? "Submitted 1 answer in 1 session" : "Đã nộp 1 câu trả lời trong 1 phiên");
+      } else if (sessionRows.length === 1) {
+        groupLabel = ui(
+          "dash.activity_answers_group_one_sess",
+          isEn ? `Submitted ${totalAnswers} answers in 1 session` : `Đã nộp ${totalAnswers} câu trả lời trong 1 phiên`,
+          { answers: totalAnswers },
+        );
+      } else {
+        groupLabel = ui(
+          "dash.activity_answers_group",
+          isEn
+            ? `Submitted ${totalAnswers} answers across ${sessionRows.length} sessions`
+            : `Đã nộp ${totalAnswers} câu trả lời trong ${sessionRows.length} phiên`,
+          { answers: totalAnswers, sessions: sessionRows.length },
+        );
+      }
+
+      const toggleBtn = el("button", "dash-act-group-toggle");
+      toggleBtn.type = "button";
+      toggleBtn.setAttribute("aria-expanded", "true");
+      toggleBtn.setAttribute("aria-label", ui("dash.activity_toggle_group", isEn ? "Collapse or expand activity group" : "Thu gọn hoặc mở rộng nhóm hoạt động"));
+      toggleBtn.append(activityIconSvg("chevron"));
+
+      head.append(el("p", "dash-act-group-title", groupLabel), toggleBtn);
+
+      const sublist = el("ul", "dash-act-sublist");
+      for (const row of sessionRows) {
+        const li = el("li", "dash-act-bar-row");
+        const copy = el("div", "dash-act-bar-row__copy");
+        const link = el("a", "dash-act-link", formatSessionTitle(row));
+        link.href = row.action_url;
+        const countStr = row.answers_count === 1
+          ? ui("dash.activity_answer_count_one", isEn ? "1 answer" : "1 câu trả lời")
+          : ui("dash.activity_answer_count_many", isEn ? `${row.answers_count} answers` : `${row.answers_count} câu trả lời`, { n: row.answers_count });
+        copy.append(link, el("span", "dash-act-count", countStr));
+
+        const track = el("span", "dash-act-bar-track");
+        track.setAttribute("aria-hidden", "true");
+        const bar = el("span", "dash-act-bar");
+        const pct = Math.max(12, Math.round((row.answers_count / maxAns) * 100));
+        bar.style.width = `${pct}%`;
+        track.append(bar);
+
+        li.append(copy, track);
+        sublist.append(li);
+      }
+
+      toggleBtn.addEventListener("click", () => {
+        const open = toggleBtn.getAttribute("aria-expanded") !== "true";
+        toggleBtn.setAttribute("aria-expanded", String(open));
+        sublist.hidden = !open;
+      });
+
+      group.append(iconWrap, head, sublist);
+      rail.append(group);
+    }
+
+    // Group 2: Practiced / started interview sessions
+    const sessionEvents = events.filter((ev) => ev.event_type === "session_started");
+    if (sessionEvents.length > 0) {
+      const group = el("div", "dash-act-group");
+      const iconWrap = el("span", "dash-act-node-icon");
+      iconWrap.append(activityIconSvg("sessions"));
+
+      const head = el("div", "dash-act-group-head");
+      const groupLabel = sessionEvents.length === 1
+        ? ui("dash.activity_sessions_group_one", isEn ? "Practiced 1 interview session" : "Đã thực hiện 1 phiên phỏng vấn")
+        : ui(
+            "dash.activity_sessions_group",
+            isEn ? `Practiced ${sessionEvents.length} interview sessions` : `Đã thực hiện ${sessionEvents.length} phiên phỏng vấn`,
+            { count: sessionEvents.length },
+          );
+
+      const toggleBtn = el("button", "dash-act-group-toggle");
+      toggleBtn.type = "button";
+      toggleBtn.setAttribute("aria-expanded", "true");
+      toggleBtn.setAttribute("aria-label", ui("dash.activity_toggle_group", isEn ? "Collapse or expand activity group" : "Thu gọn hoặc mở rộng nhóm hoạt động"));
+      toggleBtn.append(activityIconSvg("chevron"));
+
+      head.append(el("p", "dash-act-group-title", groupLabel), toggleBtn);
+
+      const sublist = el("ul", "dash-act-sublist");
+      for (const ev of sessionEvents) {
+        const li = el("li", "dash-act-session-row");
+        const left = el("div", "dash-act-session-row__left");
+        left.append(activityIconSvg("sessions"));
+        const link = el("a", "dash-act-link", formatSessionTitle(ev));
+        link.href = ev.action_url;
+        left.append(link);
+
+        const right = el("div", "dash-act-session-row__right");
+        const trackWrap = el("span", "dash-act-track");
+        trackWrap.append(
+          el("span", statusDotClass(ev.state)),
+          document.createTextNode(`${ev.track_label || "Backend"} · ${statusTextFor(ev.state)}`),
+        );
+        right.append(trackWrap, el("span", "dash-act-date", formatShortMonthDay(ev.date)));
+
+        li.append(left, right);
+        sublist.append(li);
+      }
+
+      toggleBtn.addEventListener("click", () => {
+        const open = toggleBtn.getAttribute("aria-expanded") !== "true";
+        toggleBtn.setAttribute("aria-expanded", String(open));
+        sublist.hidden = !open;
+      });
+
+      group.append(iconWrap, head, sublist);
+      rail.append(group);
+    }
+
+    period.append(rail);
+    return period;
+  }
+
+  function renderContributionActivity(data) {
+    const host = $("[data-dash-activity-host]");
+    const filterPill = $("[data-dash-activity-filter]");
+    const filterLabel = $("[data-dash-activity-filter-label]");
+    const moreBtn = $("[data-dash-activity-more]");
     if (!host) return;
 
-    const items = Array.isArray(data.recent_sessions) ? data.recent_sessions.slice(0, 10) : [];
-    if (!items.length) {
-      const box = el("div", "dash-empty-sessions");
-      const copy = el("div", "dash-empty-sessions__copy");
-      copy.append(
-        el("strong", "", isEn ? "No practice sessions yet on this browser." : ui("phrase.689124faee37", "Chưa có phiên luyện tập nào trên trình duyệt này.")),
-        el(
-          "p",
-          "text-secondary",
-          isEn
-            ? "Start your first mock interview session to track rubric results, active streaks, and practice consistency here."
-            : "Bắt đầu phiên phỏng vấn thử đầu tiên để hệ thống ghi nhận kết quả theo tiêu chí, chuỗi ngày luyện tập và lịch sử chuyên cần tại đây.",
-        ),
-      );
-      const actions = el("div", "action-row");
-      const startBtn = el("a", "btn btn--secondary", isEn ? "Set up your first session" : "Thiết lập phiên đầu tiên");
-      startBtn.href = "/setup";
-      const bankBtn = el("a", "btn btn--ghost", isEn ? "Browse question bank" : "Xem kho câu hỏi");
-      bankBtn.href = "/question-bank";
-      actions.append(startBtn, bankBtn);
-      box.append(copy, actions);
-      host.replaceChildren(box);
+    const allEvents = Array.isArray(data?.activity_events) ? data.activity_events : [];
+
+    // Update selected-date filter chip
+    if (filterPill && filterLabel) {
+      if (selectedDate) {
+        filterLabel.textContent = ui(
+          "dash.activity_filter_from",
+          isEn ? `Showing from ${formatDateDmy(selectedDate)} backward` : `Từ ngày ${formatDateDmy(selectedDate)} trở về trước`,
+          { date: formatDateDmy(selectedDate) },
+        );
+        filterPill.hidden = false;
+      } else {
+        filterPill.hidden = true;
+      }
+    }
+
+    // Filter events from clicked date backward (inclusive)
+    const filteredEvents = selectedDate
+      ? allEvents.filter((ev) => String(ev.date || "") <= selectedDate)
+      : allEvents;
+
+    const frag = document.createDocumentFragment();
+
+    // When a specific heatmap date is clicked and has 0 activity on that exact day,
+    // display the GitHub-style empty-date header before listing earlier months backward.
+    if (selectedDate) {
+      const hasOnExactDate = filteredEvents.some((ev) => ev.date === selectedDate);
+      if (!hasOnExactDate) {
+        const emptyPeriod = el("div", "dash-act-period");
+        const formatted = formatPeriodDate(selectedDate);
+        const head = el("h3", "dash-act-period-head");
+        head.append(document.createTextNode(`${formatted.primary} `), el("span", "", formatted.year));
+        const emptyText = accountName
+          ? ui(
+              "dash.activity_empty_day_user",
+              isEn ? `${accountName} has no activity yet for this period.` : `${accountName} chưa có hoạt động nào trong ngày này.`,
+              { name: accountName },
+            )
+          : ui(
+              "dash.activity_empty_day",
+              isEn ? "No activity yet on this date." : "Chưa có hoạt động nào trong ngày này.",
+            );
+        emptyPeriod.append(head, el("p", "dash-act-empty", emptyText));
+        frag.append(emptyPeriod);
+      }
+    }
+
+    // Group remaining events newest-first by calendar month (YYYY-MM)
+    const monthOrder = [];
+    const byMonth = new Map();
+    for (const ev of filteredEvents) {
+      const mKey = String(ev.date || "").slice(0, 7);
+      if (!mKey) continue;
+      if (!byMonth.has(mKey)) {
+        byMonth.set(mKey, []);
+        monthOrder.push(mKey);
+      }
+      byMonth.get(mKey).push(ev);
+    }
+
+    if (monthOrder.length === 0) {
+      if (!selectedDate) {
+        frag.append(
+          el(
+            "p",
+            "dash-act-empty",
+            ui(
+              "dash.activity_empty_year",
+              isEn
+                ? "No practice activity recorded in this time range yet."
+                : "Chưa có hoạt động luyện tập nào trong khoảng thời gian đang chọn.",
+            ),
+          ),
+        );
+      }
+      host.replaceChildren(frag);
+      if (moreBtn) moreBtn.hidden = true;
       return;
     }
 
-    const list = el("ul", "dash-session-list");
-    for (const item of items) {
-      const li = el("li", "dash-session-row");
-      li.dataset.sessionId = item.session_id;
-
-      const answered = Math.max(0, Number(item.answered_count ?? 0));
-      const totalQ = Math.max(1, Number(item.total_questions ?? 1));
-      const progressText = ui(
-        "dash.session_answered_ratio",
-        isEn ? `${answered}/${totalQ} answered` : `${answered}/${totalQ} câu đã nộp`,
-        { answered, total: totalQ },
-      );
-      const progressSpan = el("span", "dash-session-row__progress", progressText);
-      progressSpan.setAttribute("data-dash-session-progress", "");
-
-      const main = el("div", "dash-session-row__main");
-      main.append(el("span", "dash-session-row__title", formatSessionTitle(item)), progressSpan);
-
-      const right = el("div", "dash-session-row__right");
-      const link = el("a", "v2-inline-link dash-session-row__link");
-      link.href = item.action_url;
-      link.append(el("span", "", formatSessionActionLabel(item)), arrowSvg(14));
-
-      right.append(buildStatusChip(item), link);
-      li.append(main, right);
-      list.append(li);
+    const shownMonths = monthOrder.slice(0, visibleMonthLimit);
+    for (const mKey of shownMonths) {
+      frag.append(buildActivityMonthBlock(mKey, byMonth.get(mKey) || []));
     }
-    host.replaceChildren(list);
+
+    host.replaceChildren(frag);
+    if (moreBtn) {
+      moreBtn.hidden = shownMonths.length >= monthOrder.length;
+    }
   }
 
   function renderAll(data) {
@@ -1117,7 +1254,7 @@
     renderHeroAndPriority(data);
     renderStatsCard(data.kpis);
     renderHeatmap(data.heatmap);
-    renderSessions(data);
+    renderContributionActivity(data);
     renderRecentGaps();
     scheduleNextPoll();
   }
@@ -1146,6 +1283,7 @@
         if (meJson?.authenticated && meJson.display_name) {
           accountName = String(meJson.display_name).trim();
           renderGreeting();
+          if (state) renderContributionActivity(state);
         }
       }
       if (profRes.status === "fulfilled" && profRes.value) {
@@ -1179,7 +1317,7 @@
     }
 
     try {
-      const fresh = await api.getDashboard();
+      const fresh = await api.getDashboard(selectedYear);
       renderAll(fresh);
       if (isManual) void loadAccountAndGaps();
     } catch (_error) {
@@ -1280,7 +1418,9 @@
     }
     if (selectedDate) {
       selectedDate = null;
+      visibleMonthLimit = 2;
       $$(".dash-cell.is-selected").forEach((cell) => cell.classList.remove("is-selected"));
+      if (state) renderContributionActivity(state);
       dismissed = true;
     }
     if (dismissed) {
@@ -1291,12 +1431,28 @@
   const rangeSelect = $("[data-dash-range-select]");
   if (rangeSelect) {
     rangeSelect.addEventListener("change", () => {
-      const nextRange = rangeSelect.value === "90d" ? "90d" : "52w";
-      if (nextRange === activeRange) return;
-      activeRange = nextRange;
-      if (state) renderHeatmap(state.heatmap);
+      const rawVal = String(rangeSelect.value || "").trim();
+      const nextYear = rawVal ? Number(rawVal) : null;
+      if (nextYear === selectedYear) return;
+      selectedYear = Number.isFinite(nextYear) ? nextYear : null;
+      selectedDate = null;
+      visibleMonthLimit = 2;
+      void refreshLive(false);
     });
   }
+
+  $("[data-dash-activity-clear]")?.addEventListener("click", () => {
+    selectedDate = null;
+    visibleMonthLimit = 2;
+    $$(".dash-cell.is-selected").forEach((cell) => cell.classList.remove("is-selected"));
+    hideTooltip();
+    if (state) renderContributionActivity(state);
+  });
+
+  $("[data-dash-activity-more]")?.addEventListener("click", () => {
+    visibleMonthLimit += 2;
+    if (state) renderContributionActivity(state);
+  });
 
   $("[data-dash-heatmap-scroll]")?.addEventListener("scroll", hideTooltip, { passive: true });
 

@@ -161,7 +161,6 @@
               {{ icon('check', 14, 'ui-icon dash-ring-check') }}
               <span data-i18n="dash.stats_solved">{{ t('dash.stats_solved') }}</span>
             </span>
-            <span class="dash-ring-bottom" data-dash-attempting-label>{{ t('dash.stats_attempting', n=fam_attempting) }}</span>
           </span>
 
           <span class="dash-ring-center dash-ring-center--rubric" data-dash-ring-rubric-view aria-hidden="true">
@@ -182,17 +181,6 @@
                 <span data-i18n="dash.stats_insufficient">{{ t('dash.stats_insufficient') }}</span>
               {% else %}
                 <span data-i18n="dash.stats_not_scored">{{ t('dash.stats_not_scored') }}</span>
-              {% endif %}
-            </span>
-            <span class="dash-ring-bottom" data-dash-submissions-label>
-              {% if k.rubric_average_percent is not none %}
-                {{ t('dash.scored_count', n=k.decidable_evaluations_count) }}
-              {% elif k.unresolved_evaluations_count > 0 and k.pending_evaluations_count == 0 %}
-                {{ t('dash.unresolved_count', n=k.unresolved_evaluations_count) }}
-              {% elif k.answered_questions_total == 1 %}
-                {{ t('dash.stats_submissions_one') }}
-              {% else %}
-                {{ t('dash.stats_submissions_many', n=k.answered_questions_total) }}
               {% endif %}
             </span>
           </span>
@@ -222,32 +210,6 @@
             </div>
           {% endfor %}
         </div>
-      </div>
-
-      <div class="dash-stats-footer">
-        <div class="dash-rubric-inline" data-dash-rubric-inline>
-          <span class="dash-rubric-inline__label" data-i18n="dash.rubric_avg_label">{{ t('dash.rubric_avg_label') }}</span>
-          <div class="dash-rubric-inline__right" data-dash-rubric-inline-right>
-            {% if k.rubric_average_percent is not none %}
-              <strong class="dash-rubric-inline__value" data-dash-rubric-inline-value>{{ "%.1f"|format(k.rubric_average_percent) }}%</strong>
-              <span class="dash-rubric-inline__meta" data-dash-rubric-inline-meta>{{ t('dash.scored_count', n=k.decidable_evaluations_count) }}{% if k.unresolved_evaluations_count > 0 %} · {{ t('dash.unresolved_count', n=k.unresolved_evaluations_count) }}{% endif %}</span>
-            {% elif k.pending_evaluations_count > 0 %}
-              <strong class="dash-rubric-inline__value" data-dash-rubric-inline-value>{{ t('dash.pending_count', n=k.pending_evaluations_count) }}</strong>
-              {% if k.unresolved_evaluations_count > 0 %}
-                <span class="dash-rubric-inline__meta" data-dash-rubric-inline-meta>{{ t('dash.unresolved_count', n=k.unresolved_evaluations_count) }}</span>
-              {% endif %}
-            {% elif k.unresolved_evaluations_count > 0 %}
-              <span class="v2-badge v2-badge--unresolved dash-rubric-inline__badge" data-dash-rubric-inline-value data-i18n="dash.stats_insufficient">{{ t('dash.stats_insufficient') }}</span>
-              <span class="dash-rubric-inline__meta" data-dash-rubric-inline-meta>{{ t('dash.unresolved_count', n=k.unresolved_evaluations_count) }} ({{ t('dash.unresolved_not_zero') }})</span>
-            {% else %}
-              <span class="dash-rubric-inline__value dash-rubric-inline__value--empty" data-dash-rubric-inline-value data-i18n="dash.stats_not_scored">{{ t('dash.stats_not_scored') }}</span>
-              {% if k.answered_questions_total > 0 %}
-                <span class="dash-rubric-inline__meta" data-dash-rubric-inline-meta>{{ t('dash.stats_submissions_one') if k.answered_questions_total == 1 else t('dash.stats_submissions_many', n=k.answered_questions_total) }}</span>
-              {% endif %}
-            {% endif %}
-          </div>
-        </div>
-        <p class="dash-stats-scope-note" data-dash-scope-note>{{ t('dash.stats_scope_note', total=fam_total) }}</p>
       </div>
     </section>
 
@@ -281,7 +243,7 @@
     </section>
   </div>
 
-  <!-- 4. Pinned LeetCode-Style Cobalt Activity Heatmap (Directly above Recent Interview Sessions) -->
+  <!-- 4. Pinned LeetCode-Style Cobalt Activity Heatmap (Directly above Contribution Activity) -->
   <section class="card dash-heatmap-card" aria-label="{{ 'Lịch sử hoạt động luyện tập' | tr }}" data-i18n-aria-label-phrase="Lịch sử hoạt động luyện tập" data-dash-heatmap-card>
     <div class="dash-hm-header">
       <div class="dash-hm-title-wrap">
@@ -312,33 +274,20 @@
       </div>
 
       <div class="dash-hm-controls">
-        <div class="dash-hm-stats">
-          <span class="dash-hm-stat">
-            <span data-i18n="dash.heatmap_active_days">{{ t('dash.heatmap_active_days') }}</span>
-            <strong data-dash-hm-active-days>{{ hm.total_active_days_52w }}</strong>
-          </span>
-          <span class="dash-hm-stat">
-            <span data-i18n="dash.heatmap_max_streak">{{ t('dash.heatmap_max_streak') }}</span>
-            <strong data-dash-footer-longest>{{ k.longest_streak_days }}</strong>
-          </span>
-          <span class="dash-hm-stat">
-            <span data-i18n="dash.heatmap_current_streak">{{ t('dash.heatmap_current_streak') }}</span>
-            <strong data-dash-footer-current>{{ k.current_streak_days }}</strong>
-          </span>
-        </div>
-
         <select class="dash-hm-select"
                 data-dash-range-select
                 aria-label="{{ 'Chọn phạm vi biểu đồ hoạt động' | tr }}"
                 data-i18n-aria-label-phrase="Chọn phạm vi biểu đồ hoạt động">
-          <option value="52w" selected data-i18n="dash.heatmap_range_current">{{ t('dash.heatmap_range_current') }}</option>
-          <option value="90d" data-i18n="dash.heatmap_range_90d">{{ t('dash.heatmap_range_90d') }}</option>
+          <option value=""{% if not hm.selected_year %} selected{% endif %} data-i18n="dash.heatmap_range_current">{{ t('dash.heatmap_range_current') }}</option>
+          {% for yr in hm.available_years %}
+            <option value="{{ yr }}"{% if hm.selected_year == yr %} selected{% endif %}>{{ yr }}</option>
+          {% endfor %}
         </select>
       </div>
     </div>
 
     <div class="dash-hm-stage">
-      <div class="dash-heatmap-scroll" data-dash-heatmap-scroll data-range="52w">
+      <div class="dash-heatmap-scroll" data-dash-heatmap-scroll>
         <div class="dash-heatmap-track">
           <div class="dash-hm-weekdays" aria-hidden="true" data-dash-hm-weekdays>
             <span data-i18n="dash.weekday_mon">{{ t('dash.weekday_mon') }}</span>
@@ -360,8 +309,6 @@
     </div>
 
     <div class="dash-heatmap-footer">
-      <p class="dash-heatmap-readout" data-dash-heatmap-readout aria-live="polite" data-i18n-phrase="Di chuột hoặc chọn một ô ngày để xem chi tiết hoạt động.">{{ 'Di chuột hoặc chọn một ô ngày để xem chi tiết hoạt động.' | tr }}</p>
-
       <div class="dash-heatmap-legend" aria-label="{{ 'Chú thích cường độ hoạt động' | tr }}" data-i18n-aria-label-phrase="Chú thích cường độ hoạt động">
         <span data-i18n-phrase="Ít">{{ 'Ít' | tr }}</span>
         <span class="dash-legend-swatch dash-cell--l0" title="0"></span>
@@ -374,60 +321,38 @@
     </div>
   </section>
 
-  <!-- 5. Recent Interview Sessions (Up to 10 Most Recent Sessions) -->
-  <section class="card dash-history-card" aria-labelledby="dash-history-heading">
-    <div class="dash-card-head dash-history-head">
-      <h2 id="dash-history-heading" data-i18n-phrase="Phiên phỏng vấn gần đây">{{ 'Phiên phỏng vấn gần đây' | tr }}</h2>
+  <!-- 5. GitHub-Style Contribution Activity Timeline -->
+  <section class="dash-activity-section" aria-labelledby="dash-activity-heading" data-dash-activity-section>
+    <div class="dash-activity-head">
+      <div class="dash-activity-head__left">
+        <h2 id="dash-activity-heading" class="dash-activity-heading" data-i18n="dash.activity_heading">{{ t('dash.activity_heading') }}</h2>
+        <div class="dash-activity-filter" data-dash-activity-filter hidden>
+          <span class="dash-activity-filter__label" data-dash-activity-filter-label></span>
+          <button type="button"
+                  class="dash-activity-filter__clear"
+                  data-dash-activity-clear
+                  aria-label="{{ t('dash.activity_clear_date') }}"
+                  data-i18n-aria-label="dash.activity_clear_date"
+                  title="{{ t('dash.activity_clear_date') }}"
+                  data-i18n-title="dash.activity_clear_date">
+            {{ icon('close', 13) }}
+          </button>
+        </div>
+      </div>
+
       <a class="v2-inline-link" href="/history">
         <span data-i18n-phrase="Xem tất cả lịch sử">{{ 'Xem tất cả lịch sử' | tr }}</span>
         {{ icon('arrow-right', 15) }}
       </a>
     </div>
 
-    <div data-dash-sessions-host>
-      {% if dashboard.recent_sessions %}
-        <ul class="dash-session-list">
-          {% for item in dashboard.recent_sessions %}
-            <li class="dash-session-row" data-session-id="{{ item.session_id }}">
-              <div class="dash-session-row__main">
-                <span class="dash-session-row__title">{{ render_session_title(item) }}</span>
-                <span class="dash-session-row__progress" data-dash-session-progress>{{ t('dash.session_answered_ratio', answered=item.answered_count, total=item.total_questions) }}</span>
-              </div>
+    <div class="dash-activity-host" data-dash-activity-host aria-live="polite"></div>
 
-              <div class="dash-session-row__right">
-                {% if item.state.value == "in_progress" %}
-                  <span class="dash-status-chip dash-status-chip--progress" data-i18n-phrase="Đang dở">{{ 'Đang dở' | tr }}</span>
-                {% elif item.state.value == "completed" %}
-                  <span class="dash-status-chip dash-status-chip--met" data-i18n-phrase="Hoàn tất">{{ 'Hoàn tất' | tr }}</span>
-                {% elif item.state.value == "ended_early" %}
-                  <span class="dash-status-chip dash-status-chip--ended" data-i18n-phrase="Kết thúc sớm">{{ 'Kết thúc sớm' | tr }}</span>
-                {% elif item.state.value == "expired" %}
-                  <span class="dash-status-chip dash-status-chip--error" data-i18n-phrase="Đã hết hạn">{{ 'Đã hết hạn' | tr }}</span>
-                {% else %}
-                  <span class="dash-status-chip dash-status-chip--ended" data-i18n-phrase="Đã lưu">{{ 'Đã lưu' | tr }}</span>
-                {% endif %}
-
-                <a class="v2-inline-link dash-session-row__link" href="{{ item.action_url }}">
-                  <span>{{ item.action_label | tr }}</span>
-                  {{ icon('arrow-right', 14) }}
-                </a>
-              </div>
-            </li>
-          {% endfor %}
-        </ul>
-      {% else %}
-        <div class="dash-empty-sessions">
-          <div class="dash-empty-sessions__copy">
-            <strong data-i18n-phrase="Chưa có phiên luyện tập nào trên trình duyệt này.">{{ 'Chưa có phiên luyện tập nào trên trình duyệt này.' | tr }}</strong>
-            <p class="text-secondary" data-i18n-phrase="Bắt đầu phiên phỏng vấn thử đầu tiên để hệ thống ghi nhận kết quả theo tiêu chí, chuỗi ngày luyện tập và lịch sử chuyên cần tại đây.">{{ 'Bắt đầu phiên phỏng vấn thử đầu tiên để hệ thống ghi nhận kết quả theo tiêu chí, chuỗi ngày luyện tập và lịch sử chuyên cần tại đây.' | tr }}</p>
-          </div>
-          <div class="action-row">
-            <a class="btn btn--secondary" href="/setup" data-i18n-phrase="Thiết lập phiên đầu tiên">{{ 'Thiết lập phiên đầu tiên' | tr }}</a>
-            <a class="btn btn--ghost" href="/question-bank" data-i18n-phrase="Xem kho câu hỏi">{{ 'Xem kho câu hỏi' | tr }}</a>
-          </div>
-        </div>
-      {% endif %}
-    </div>
+    <button type="button"
+            class="dash-act-more-btn"
+            data-dash-activity-more
+            data-i18n="dash.activity_show_more"
+            hidden>{{ t('dash.activity_show_more') }}</button>
   </section>
 
   <script id="dashboard-initial-data" type="application/json">{{ initial_dashboard_json | safe }}</script>
