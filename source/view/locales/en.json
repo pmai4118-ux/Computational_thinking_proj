@@ -1806,7 +1806,7 @@
   "badges.learning_milestone.criteria": "Complete one stage in your learning path",
   "dash.heatmap_in_year": "activities in {year}",
   "dash.heatmap_in_year_one": "activity in {year}",
-  "dash.activity_heading": "Contribution activity",
+  "dash.activity_heading": "Practice activities",
   "dash.activity_filter_from": "Showing from {date} backward",
   "dash.activity_clear_date": "Clear date",
   "dash.activity_empty_period": "No activity yet for this period.",
@@ -1821,5 +1821,11 @@
   "dash.activity_answer_count_one": "1 answer",
   "dash.activity_answer_count_many": "{n} answers",
   "dash.activity_show_more": "Show more activity",
-  "dash.activity_toggle_group": "Collapse or expand activity group"
+  "dash.activity_toggle_group": "Collapse or expand activity group",
+  "dash.activity_completed_interviews_one": "Completed 1 interview session",
+  "dash.activity_completed_interviews": "Completed {count} interview sessions",
+  "dash.activity_completed_practice_one": "Completed 1 targeted practice",
+  "dash.activity_completed_practice": "Completed {count} targeted practice",
+  "dash.activity_unfinished_one": "Saved 1 unfinished activity",
+  "dash.activity_unfinished": "Saved {count} unfinished activities"
 }

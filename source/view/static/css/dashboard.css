@@ -4,15 +4,19 @@
  */
 
 body.dashboard-body {
-  /* Semantic 4-tier difficulty tokens (>= 5.1:1 WCAG AA on sunken surfaces, 0% purple) */
-  --diff-foundational: #0D6B63;
-  --diff-foundational-track: rgba(13, 107, 99, 0.18);
-  --diff-applied: #0B4E4A;
-  --diff-applied-track: rgba(11,78,74, 0.18);
-  --diff-intermediate: #8F4E00;
-  --diff-intermediate-track: rgba(143, 78, 0, 0.18);
-  --diff-advanced: #B4321F;
-  --diff-advanced-track: rgba(180, 50, 31, 0.18);
+  /* Semantic 4-tier difficulty tokens: Green / Blue / Yellow / Red (WCAG AA >= 4.8:1 on tile surfaces) */
+  --diff-foundational: #146C36;
+  --diff-foundational-arc: #16A34A;
+  --diff-foundational-track: rgba(22, 163, 74, 0.20);
+  --diff-applied: #1D4ED8;
+  --diff-applied-arc: #2563EB;
+  --diff-applied-track: rgba(37, 99, 235, 0.20);
+  --diff-intermediate: #8A5A00;
+  --diff-intermediate-arc: #EAB308;
+  --diff-intermediate-track: rgba(234, 179, 8, 0.24);
+  --diff-advanced: #C81E1E;
+  --diff-advanced-arc: #DC2626;
+  --diff-advanced-track: rgba(220, 38, 38, 0.20);
 
   /* Editorial Cobalt Heatmap Intensity Ramp (Light Mode — Monotonic, 0% Purple) */
   --dash-hm-l0: #EAE6DC;
@@ -24,14 +28,18 @@ body.dashboard-body {
 }
 
 :root[data-theme="dark"] body.dashboard-body {
-  --diff-foundational: #2DD4BF;
-  --diff-foundational-track: rgba(45, 212, 191, 0.20);
-  --diff-applied: #5FA396;
-  --diff-applied-track: rgba(95,163,150, 0.22);
-  --diff-intermediate: #FBBF24;
-  --diff-intermediate-track: rgba(251, 191, 36, 0.20);
+  --diff-foundational: #4ADE80;
+  --diff-foundational-arc: #4ADE80;
+  --diff-foundational-track: rgba(74, 222, 128, 0.22);
+  --diff-applied: #60A5FA;
+  --diff-applied-arc: #60A5FA;
+  --diff-applied-track: rgba(96, 165, 250, 0.22);
+  --diff-intermediate: #FACC15;
+  --diff-intermediate-arc: #FACC15;
+  --diff-intermediate-track: rgba(250, 204, 21, 0.22);
   --diff-advanced: #F87171;
-  --diff-advanced-track: rgba(248, 113, 113, 0.20);
+  --diff-advanced-arc: #F87171;
+  --diff-advanced-track: rgba(248, 113, 113, 0.22);
 
   /* Editorial Sky-Cobalt Heatmap Intensity Ramp (Dark Mode — Strictly Monotonic, R < G < B, 0% Purple) */
   --dash-hm-l0: #242832;
@@ -266,7 +274,7 @@ body.dashboard-body .dash-next-card__actions {
    ========================================================================== */
 body.dashboard-body .dash-mid-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: clamp(18px, 1.8vw, 28px);
   align-items: stretch;
 }
@@ -305,9 +313,9 @@ body.dashboard-body .dash-card-head h2 {
 /* Left: 4-Level Ring + Difficulty Tiles */
 body.dashboard-body .dash-stats-layout {
   display: grid;
-  grid-template-columns: minmax(180px, 196px) minmax(0, 1fr);
+  grid-template-columns: minmax(168px, 188px) minmax(0, 1fr);
   align-items: center;
-  gap: 18px 22px;
+  gap: 16px 20px;
   width: 100%;
 }
 
@@ -348,13 +356,13 @@ body.dashboard-body .dash-ring-arc-fill {
 }
 
 body.dashboard-body .dash-ring-arc-track--foundational { stroke: var(--diff-foundational-track); }
-body.dashboard-body .dash-ring-arc-fill--foundational  { stroke: var(--diff-foundational); }
+body.dashboard-body .dash-ring-arc-fill--foundational  { stroke: var(--diff-foundational-arc, var(--diff-foundational)); }
 body.dashboard-body .dash-ring-arc-track--applied      { stroke: var(--diff-applied-track); }
-body.dashboard-body .dash-ring-arc-fill--applied       { stroke: var(--diff-applied); }
+body.dashboard-body .dash-ring-arc-fill--applied       { stroke: var(--diff-applied-arc, var(--diff-applied)); }
 body.dashboard-body .dash-ring-arc-track--intermediate { stroke: var(--diff-intermediate-track); }
-body.dashboard-body .dash-ring-arc-fill--intermediate  { stroke: var(--diff-intermediate); }
+body.dashboard-body .dash-ring-arc-fill--intermediate  { stroke: var(--diff-intermediate-arc, var(--diff-intermediate)); }
 body.dashboard-body .dash-ring-arc-track--advanced     { stroke: var(--diff-advanced-track); }
-body.dashboard-body .dash-ring-arc-fill--advanced      { stroke: var(--diff-advanced); }
+body.dashboard-body .dash-ring-arc-fill--advanced      { stroke: var(--diff-advanced-arc, var(--diff-advanced)); }
 
 /* Highlight individual difficulty arc when hovering an active tier tile */
 body.dashboard-body .dash-stats-card[data-active-diff] .dash-ring-arc-track,
@@ -509,8 +517,7 @@ body.dashboard-body .dash-diff-tile--intermediate .dash-diff-tile__label { color
 body.dashboard-body .dash-diff-tile--advanced .dash-diff-tile__label     { color: var(--diff-advanced); }
 
 body.dashboard-body .dash-diff-tile.is-empty .dash-diff-tile__label {
-  color: var(--text-secondary, #4A4D58);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 body.dashboard-body .dash-diff-tile__count {
@@ -1158,23 +1165,6 @@ body.dashboard-body .dash-act-sublist[hidden] {
   display: none !important;
 }
 
-body.dashboard-body .dash-act-bar-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 16px;
-}
-
-body.dashboard-body .dash-act-bar-row__copy {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
-  min-width: 0;
-  flex: 1 1 240px;
-}
-
 body.dashboard-body .dash-act-link {
   font-size: 14px;
   line-height: 20px;
@@ -1187,33 +1177,6 @@ body.dashboard-body .dash-act-link {
 body.dashboard-body .dash-act-link:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-
-body.dashboard-body .dash-act-count {
-  font-size: 12.5px;
-  line-height: 18px;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted, #6B6E78);
-  white-space: nowrap;
-}
-
-body.dashboard-body .dash-act-bar-track {
-  flex: 0 0 180px;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--bg-sunken, #EFECE4);
-  overflow: hidden;
-}
-
-:root[data-theme="dark"] body.dashboard-body .dash-act-bar-track {
-  background: var(--bg-surface, #1A1C23);
-}
-
-body.dashboard-body .dash-act-bar {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: var(--primary-default, #213A8F);
 }
 
 body.dashboard-body .dash-act-session-row {
@@ -1236,9 +1199,7 @@ body.dashboard-body .dash-act-session-row__left {
 
 body.dashboard-body .dash-act-session-row__right {
   display: inline-flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
   flex-shrink: 0;
   font-size: 12.5px;
   line-height: 18px;
@@ -1256,27 +1217,24 @@ body.dashboard-body .dash-act-track-dot {
   width: 9px;
   height: 9px;
   border-radius: 999px;
-  background: var(--primary-default, #213A8F);
+  background: var(--diff-applied-arc, #2563EB);
   flex-shrink: 0;
 }
 
-body.dashboard-body .dash-act-track-dot--met {
-  background: var(--status-met-text, #1E7A46);
+body.dashboard-body .dash-act-track-dot--java {
+  background: #EA580C;
 }
 
-body.dashboard-body .dash-act-track-dot--ended {
-  background: var(--text-muted, #6B6E78);
+:root[data-theme="dark"] body.dashboard-body .dash-act-track-dot--java {
+  background: #FB923C;
 }
 
-body.dashboard-body .dash-act-track-dot--error {
-  background: var(--status-unmet-text, #B4321F);
+body.dashboard-body .dash-act-track-dot--python {
+  background: #2563EB;
 }
 
-body.dashboard-body .dash-act-date {
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted, #6B6E78);
-  white-space: nowrap;
+:root[data-theme="dark"] body.dashboard-body .dash-act-track-dot--python {
+  background: #60A5FA;
 }
 
 body.dashboard-body .dash-act-more-btn {
@@ -1402,14 +1360,9 @@ body.dashboard-body .dash-act-more-btn[hidden] {
     height: 24px;
   }
 
-  body.dashboard-body .dash-act-bar-track {
-    flex: 1 1 100%;
-    max-width: 100%;
-  }
-
   body.dashboard-body .dash-act-session-row__right {
     width: 100%;
-    justify-content: space-between;
+    padding-left: 22px;
   }
 }
 
