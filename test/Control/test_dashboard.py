@@ -86,7 +86,14 @@ def test_dashboard_empty_state_top_navigation_and_three_card_layout(tmp_path: Pa
         assert "dash-kpi-card" not in page.text
         assert "Nhịp luyện tập tuần này" not in page.text
         assert "dash-heatmap-card" in page.text
-        assert page.text.index("dash-heatmap-card") < page.text.index("dash-history-card")
+        assert "dash-history-card" not in page.text
+        assert "dash-stats-footer" not in page.text
+        assert "dash-ring-bottom" not in page.text
+        assert "dash-hm-stats" not in page.text
+        assert "dash-heatmap-readout" not in page.text
+        assert 'value="90d"' not in page.text
+        assert "dash-activity-section" in page.text
+        assert page.text.index("dash-heatmap-card") < page.text.index("dash-activity-section")
         assert "Gamification" not in page.text
         # Public translation catalogs contain arbitrary key hashes; inspect the
         # visible page rather than matching digits inside its JSON bootstrap.
@@ -121,6 +128,9 @@ def test_dashboard_empty_state_top_navigation_and_three_card_layout(tmp_path: Pa
         assert len(payload["heatmap"]["days"]) == 52 * 7
         assert payload["heatmap"]["total_activities_52w"] == 0
         assert payload["heatmap"]["total_active_days_52w"] == 0
+        assert payload["heatmap"]["selected_year"] is None
+        assert payload["heatmap"]["available_years"] == []
+        assert payload["activity_events"] == []
 
 
 def test_dashboard_updates_in_real_time_across_session_lifecycle_and_isolates_owners(
@@ -157,7 +167,7 @@ def test_dashboard_updates_in_real_time_across_session_lifecycle_and_isolates_ow
         )
         assert sub.status_code == 201
 
-        # Owner immediately sees live KPIs, streak=1, today's heatmap activity, and resume link
+        # Owner immediately sees live KPIs, today's heatmap activity, contribution events, and resume link
         live = owner.get("/api/dashboard").json()
         assert live["resume_session_id"] == session_id
         assert live["history_total"] == 1
@@ -169,15 +179,19 @@ def test_dashboard_updates_in_real_time_across_session_lifecycle_and_isolates_ow
         assert sum(b["solved"] for b in live["kpis"]["difficulty_breakdown"]) == 1
         assert live["kpis"]["experience_points"] == 10
         assert live["kpis"]["code_answered_count"] == 1
-        assert live["kpis"]["current_streak_days"] == 1
-        assert live["kpis"]["longest_streak_days"] == 1
+        assert live["kpis"]["current_streak_days"] == 0
+        assert live["kpis"]["longest_streak_days"] == 0
         assert live["heatmap"]["total_activities_52w"] >= 2
-        assert live["heatmap"]["total_active_days_52w"] == 1
+        assert live["heatmap"]["total_active_days_52w"] == 0
         today_cells = [d for d in live["heatmap"]["days"] if d["is_today"]]
         assert len(today_cells) == 1
         assert today_cells[0]["answers_count"] == 1
         assert today_cells[0]["sessions_count"] == 1
         assert today_cells[0]["level"] >= 1
+        session_event_types = {
+            ev["event_type"] for ev in live["activity_events"] if ev["session_id"] == session_id
+        }
+        assert session_event_types == {"session_started", "answers_submitted"}
 
         # Stranger browser stays completely isolated
         stranger_data = stranger.get("/api/dashboard").json()
@@ -301,10 +315,11 @@ def test_dashboard_service_keeps_unresolved_distinct_from_zero_and_computes_stre
     assert summary.kpis.decidable_evaluations_count == 1
     assert summary.kpis.unresolved_evaluations_count == 1
     assert summary.kpis.evaluated_answers_count == 2
-    # Active on day_minus_2 (session created), day_minus_1 (ans1), base_now (ans2) => 3-day streak!
-    assert summary.kpis.current_streak_days == 3
-    assert summary.kpis.longest_streak_days == 3
+    # Active-day and streak counting are intentionally disabled on the Dashboard.
+    assert summary.kpis.current_streak_days == 0
+    assert summary.kpis.longest_streak_days == 0
     assert summary.kpis.streak_goal_days == 7
+    assert summary.heatmap.total_active_days_52w == 0
 
 
 @pytest.mark.parametrize("scores, expected", [((6, 0), 50.0), ((3, 6), 62.5), ((0, 0), 0.0)])
@@ -680,6 +695,7 @@ def test_dashboard_api_display_locale_en_has_no_vietnamese_leaks(
         assert rows_by_id["session.practice.dateless-expired"]["kind_label"] == "Targeted practice"
         assert rows_by_id["session.practice.dateless-expired"]["title"] == "Targeted practice #2 (1 question)"
 
+        assert len(en_payload["activity_events"]) >= 2
         assert not content_localization_service.VI_TEXT.search(
             json.dumps(en_payload, ensure_ascii=False)
         )
@@ -768,3 +784,99 @@ def test_dashboard_deduplicates_bilingual_family_progress_and_falls_back_for_syn
         assert sum(item["total"] for item in by_diff.values()) == 97
         assert sum(item["family_total"] for item in by_diff.values()) == 49
         assert sum(item["family_solved"] for item in by_diff.values()) == 2
+
+
+def test_dashboard_year_filter_and_activity_events_for_prior_years(
+    tmp_path: Path,
+) -> None:
+    app, store = _make_app(tmp_path)
+
+    with TestClient(app) as owner:
+        ensure_authenticated_client(owner)
+        owner_token = owner.cookies.get(OWNER_COOKIE_NAME)
+        assert owner_token is not None
+        owner_hash = hash_owner_token(owner_token)
+
+        questions = store.list_approved_questions(
+            role="backend_developer",
+            level="intern_fresher",
+            language="vi",
+        )[:2]
+        now = datetime.now(UTC)
+        prior_year = (now + timedelta(hours=7)).year - 1
+        prior_ts = datetime(prior_year, 6, 15, 7, 0, tzinfo=UTC)
+
+        prior_sess = Session(
+            id=SessionId("session.dash.prior-year"),
+            owner_token_hash=owner_hash,
+            role="backend_developer",
+            level="intern_fresher",
+            language="vi",
+            state=SessionState.IN_PROGRESS,
+            question_refs=(questions[0].ref,),
+            current_index=0,
+            created_at=prior_ts,
+            updated_at=prior_ts + timedelta(minutes=10),
+            evaluation_timing=EvaluationTiming.AFTER_SESSION,
+        )
+        store.create_session(prior_sess)
+        store.save_answer(
+            Answer(
+                id=AnswerId("answer.dash.prior-year"),
+                revision=1,
+                session_id=prior_sess.id,
+                question_ref=questions[0].ref,
+                rubric_ref=questions[0].rubric_ref,
+                text="Câu trả lời lưu trữ từ năm trước.",
+                submitted_at=prior_ts + timedelta(minutes=5),
+                client_submission_id="sub-prior-year-1",
+            )
+        )
+        store.update_session(
+            replace(
+                store.get_session(prior_sess.id),
+                state=SessionState.COMPLETED,
+                updated_at=prior_ts + timedelta(minutes=10),
+            )
+        )
+
+        current_sess = Session(
+            id=SessionId("session.dash.current-year"),
+            owner_token_hash=owner_hash,
+            role="backend_developer",
+            level="intern_fresher",
+            language="vi",
+            state=SessionState.IN_PROGRESS,
+            question_refs=(questions[1].ref,),
+            current_index=0,
+            created_at=now,
+            updated_at=now,
+            evaluation_timing=EvaluationTiming.AFTER_SESSION,
+        )
+        store.create_session(current_sess)
+
+        # Default "Past year" view exposes prior_year in available_years
+        default_payload = owner.get("/api/dashboard").json()
+        assert default_payload["heatmap"]["selected_year"] is None
+        assert default_payload["heatmap"]["available_years"] == [prior_year]
+
+        # SSR page renders the prior year option in the range selector (no 90d option)
+        page = owner.get("/dashboard")
+        assert page.status_code == 200
+        assert f'value="{prior_year}"' in page.text
+        assert 'value="90d"' not in page.text
+
+        # Year-filtered request scopes heatmap and activity_events strictly to prior_year
+        prior_payload = owner.get(f"/api/dashboard?year={prior_year}").json()
+        assert prior_payload["heatmap"]["selected_year"] == prior_year
+        assert prior_payload["heatmap"]["year"] == prior_year
+        assert prior_payload["heatmap"]["available_years"] == [prior_year]
+        assert len(prior_payload["heatmap"]["days"]) in (365, 366)
+        assert prior_payload["heatmap"]["total_activities_52w"] == 2
+        assert prior_payload["heatmap"]["total_active_days_52w"] == 0
+
+        events = prior_payload["activity_events"]
+        assert len(events) == 2
+        assert all(ev["date"] == f"{prior_year}-06-15" for ev in events)
+        assert [ev["event_type"] for ev in events] == ["answers_submitted", "session_started"]
+        assert events[0]["timestamp"] >= events[1]["timestamp"]
