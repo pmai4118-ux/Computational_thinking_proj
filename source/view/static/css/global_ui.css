@@ -81,8 +81,6 @@ body .v2-container { min-width: 0; }
 
 /* Keep the Melbel analytics layout and a monotonic intensity ramp in teal. */
 body.dashboard-body, :root[data-theme="dark"] body.dashboard-body {
-  --diff-applied: var(--color-primary);
-  --diff-applied-track: color-mix(in srgb, var(--color-primary) 18%, transparent);
   --dash-hm-l0: var(--color-surface-high);
   --dash-hm-l1: var(--brand-100);
   --dash-hm-l2: var(--brand-200);
