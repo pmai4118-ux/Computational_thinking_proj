@@ -22,6 +22,10 @@ VIETNAM_TZ = timezone(timedelta(hours=7))
 HEATMAP_WEEKS = 52
 HEATMAP_RECENT_WEEKS = 13
 DIFFICULTY_ORDER = ("foundational", "applied", "intermediate", "advanced")
+TRACK_LABELS = {
+    "java_backend": "Java Backend",
+    "python_backend": "Python Backend",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,7 +89,7 @@ class HeatmapDay:
 
 @dataclass(frozen=True, slots=True)
 class DashboardHeatmap:
-    """Activity heatmap data covering 52 weeks (and 90-day slice) in Vietnam time."""
+    """Activity heatmap data covering the rolling past year or a selected prior year."""
 
     year: int
     total_activities_52w: int
@@ -93,6 +97,25 @@ class DashboardHeatmap:
     days: tuple[HeatmapDay, ...]
     total_active_days_52w: int = 0
     total_active_days_90d: int = 0
+    selected_year: int | None = None
+    available_years: tuple[int, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class DashboardActivityEvent:
+    """Chronological activity event for the GitHub-style Contribution Activity timeline."""
+
+    date_iso: str
+    timestamp_iso: str
+    event_type: str  # "session_started" | "answers_submitted"
+    session_id: SessionId
+    title: str
+    kind_label: str
+    track_label: str
+    state: SessionState
+    action_url: str
+    answers_count: int
+    total_questions: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,6 +148,7 @@ class DashboardSummary:
     heatmap: DashboardHeatmap
     recent_sessions: tuple[DashboardSessionItem, ...]
     history_total: int
+    activity_events: tuple[DashboardActivityEvent, ...] = ()
 
 
 def _to_vn_datetime(dt: datetime) -> datetime:
@@ -196,49 +220,6 @@ def _rubric_band_label(
     return "Cần củng cố"
 
 
-def _streak_goal(current_streak: int) -> int:
-    if current_streak < 7:
-        return 7
-    if current_streak < 14:
-        return 14
-    if current_streak < 30:
-        return 30
-    return ((current_streak // 30) + 1) * 30
-
-
-def _compute_streaks(active_dates: set[date], today_vn: date) -> tuple[int, int]:
-    if not active_dates:
-        return 0, 0
-
-    sorted_dates = sorted(d for d in active_dates if d <= today_vn)
-    if not sorted_dates:
-        return 0, 0
-
-    longest = 1
-    run = 1
-    for idx in range(1, len(sorted_dates)):
-        if (sorted_dates[idx] - sorted_dates[idx - 1]).days == 1:
-            run += 1
-            if run > longest:
-                longest = run
-        else:
-            run = 1
-
-    # Current streak stays alive if the learner practiced today or yesterday.
-    anchor: date | None = None
-    if today_vn in active_dates:
-        anchor = today_vn
-    elif (today_vn - timedelta(days=1)) in active_dates:
-        anchor = today_vn - timedelta(days=1)
-
-    current = 0
-    while anchor is not None and anchor in active_dates:
-        current += 1
-        anchor -= timedelta(days=1)
-
-    return current, longest
-
-
 def _format_session_title(
     session: Session,
     *,
@@ -297,6 +278,7 @@ class DashboardService:
         owner_token_hash: str | None,
         now: datetime | None = None,
         recent_limit: int = 10,
+        year: int | None = None,
     ) -> DashboardSummary:
         now_vn = _to_vn_datetime(now or datetime.now(UTC))
         today_vn = now_vn.date()
@@ -363,6 +345,7 @@ class DashboardService:
         sessions_by_day: dict[date, int] = {}
         resume_session_id: SessionId | None = None
         recent_items: list[DashboardSessionItem] = []
+        raw_activity_events: list[DashboardActivityEvent] = []
 
         total_sessions = len(sessions)
 
@@ -370,8 +353,9 @@ class DashboardService:
             if resume_session_id is None and session.state is SessionState.IN_PROGRESS:
                 resume_session_id = session.id
 
-            if session.created_at is not None:
-                s_date = _to_vn_datetime(session.created_at).date()
+            session_vn_dt = _to_vn_datetime(session.created_at) if session.created_at is not None else None
+            if session_vn_dt is not None:
+                s_date = session_vn_dt.date()
                 sessions_by_day[s_date] = sessions_by_day.get(s_date, 0) + 1
 
             raw_answers = self._session_repo.list_answers_for_session(session.id)
@@ -403,6 +387,7 @@ class DashboardService:
                 session,
                 answered_count=len(latest_answers),
             )
+            session_answers_by_day: dict[date, tuple[int, datetime]] = {}
 
             for q_ref, ans in latest_answers.items():
                 total_answered += 1
@@ -423,8 +408,14 @@ class DashboardService:
                 else:
                     essay_count += 1
 
-                a_date = _to_vn_datetime(ans.submitted_at).date()
+                a_dt = _to_vn_datetime(ans.submitted_at)
+                a_date = a_dt.date()
                 answers_by_day[a_date] = answers_by_day.get(a_date, 0) + 1
+                prev_day = session_answers_by_day.get(a_date)
+                if prev_day is None:
+                    session_answers_by_day[a_date] = (1, a_dt)
+                else:
+                    session_answers_by_day[a_date] = (prev_day[0] + 1, max(prev_day[1], a_dt))
                 if seven_days_ago <= a_date <= today_vn:
                     answered_last_7_days += 1
 
@@ -458,14 +449,56 @@ class DashboardService:
                         # Unresolved criteria stay distinct from zero.
                         unresolved_evaluations_count += 1
 
-            if position < recent_limit:
-                ordinal = total_sessions - position if total_sessions > 1 else 1
-                title, kind_label, created_label = _format_session_title(
-                    session,
-                    ordinal=ordinal,
+            ordinal = total_sessions - position if total_sessions > 1 else 1
+            title, kind_label, created_label = _format_session_title(
+                session,
+                ordinal=ordinal,
+            )
+            is_active = session.state is SessionState.IN_PROGRESS
+            has_summary = results_unlocked
+            action_url = (
+                f"/sessions/{session.id}/summary"
+                if has_summary
+                else f"/sessions/{session.id}"
+            )
+            raw_track = str(getattr(session, "track", "") or "")
+            track_label = TRACK_LABELS.get(raw_track, "Backend")
+
+            if session_vn_dt is not None:
+                raw_activity_events.append(
+                    DashboardActivityEvent(
+                        date_iso=session_vn_dt.date().isoformat(),
+                        timestamp_iso=session_vn_dt.isoformat(),
+                        event_type="session_started",
+                        session_id=session.id,
+                        title=title,
+                        kind_label=kind_label,
+                        track_label=track_label,
+                        state=session.state,
+                        action_url=action_url,
+                        answers_count=len(latest_answers),
+                        total_questions=len(session.question_refs),
+                    )
                 )
-                is_active = session.state is SessionState.IN_PROGRESS
-                has_summary = results_unlocked
+
+            for ans_date, (day_cnt, latest_dt) in session_answers_by_day.items():
+                raw_activity_events.append(
+                    DashboardActivityEvent(
+                        date_iso=ans_date.isoformat(),
+                        timestamp_iso=latest_dt.isoformat(),
+                        event_type="answers_submitted",
+                        session_id=session.id,
+                        title=title,
+                        kind_label=kind_label,
+                        track_label=track_label,
+                        state=session.state,
+                        action_url=action_url,
+                        answers_count=day_cnt,
+                        total_questions=len(session.question_refs),
+                    )
+                )
+
+            if position < recent_limit:
                 recent_items.append(
                     DashboardSessionItem(
                         session_id=session.id,
@@ -478,11 +511,7 @@ class DashboardService:
                         evaluated_count=session_evaluated_count,
                         total_questions=len(session.question_refs),
                         has_pending_evaluations=session_has_pending,
-                        action_url=(
-                            f"/sessions/{session.id}/summary"
-                            if has_summary
-                            else f"/sessions/{session.id}"
-                        ),
+                        action_url=action_url,
                         action_label=(
                             "Tiếp tục phiên"
                             if is_active
@@ -497,47 +526,88 @@ class DashboardService:
             else None
         )
 
-        # Build Monday-aligned 52-week calendar ending on the Sunday of the current week.
-        current_week_monday = today_vn - timedelta(days=today_vn.weekday())
-        start_monday = current_week_monday - timedelta(weeks=HEATMAP_WEEKS - 1)
-        total_days = HEATMAP_WEEKS * 7
-
-        all_active_dates = set(answers_by_day.keys()) | set(sessions_by_day.keys())
-        current_streak, longest_streak = _compute_streaks(all_active_dates, today_vn)
-
-        heatmap_days: list[HeatmapDay] = []
-        total_52w = 0
-        total_90d = 0
-        active_days_52w = 0
-        active_days_90d = 0
-        recent_cutoff = today_vn - timedelta(days=HEATMAP_RECENT_WEEKS * 7 - 1)
-
-        for offset in range(total_days):
-            day = start_monday + timedelta(days=offset)
-            is_future = day > today_vn
-            a_cnt = 0 if is_future else answers_by_day.get(day, 0)
-            s_cnt = 0 if is_future else sessions_by_day.get(day, 0)
-            total_cnt = a_cnt + s_cnt
-            if not is_future:
-                total_52w += total_cnt
-                if total_cnt > 0:
-                    active_days_52w += 1
-                if day >= recent_cutoff:
-                    total_90d += total_cnt
-                    if total_cnt > 0:
-                        active_days_90d += 1
-            heatmap_days.append(
-                HeatmapDay(
-                    date_iso=day.isoformat(),
-                    weekday_index=day.weekday(),
-                    count=total_cnt,
-                    answers_count=a_cnt,
-                    sessions_count=s_cnt,
-                    level=0 if is_future else _activity_level(total_cnt),
-                    is_today=(day == today_vn),
-                    is_future=is_future,
-                )
+        # Collect prior calendar years that actually contain activity data.
+        all_activity_dates = set(answers_by_day.keys()) | set(sessions_by_day.keys())
+        available_years = tuple(
+            sorted(
+                {d.year for d in all_activity_dates if d.year < today_vn.year},
+                reverse=True,
             )
+        )
+
+        selected_year = year if (year is not None and year < today_vn.year) else None
+        heatmap_days: list[HeatmapDay] = []
+        total_window = 0
+        total_90d = 0
+
+        if selected_year is not None:
+            window_start = date(selected_year, 1, 1)
+            window_end = date(selected_year, 12, 31)
+            total_days = (window_end - window_start).days + 1
+            for offset in range(total_days):
+                day = window_start + timedelta(days=offset)
+                is_future = day > today_vn
+                a_cnt = 0 if is_future else answers_by_day.get(day, 0)
+                s_cnt = 0 if is_future else sessions_by_day.get(day, 0)
+                total_cnt = a_cnt + s_cnt
+                if not is_future:
+                    total_window += total_cnt
+                heatmap_days.append(
+                    HeatmapDay(
+                        date_iso=day.isoformat(),
+                        weekday_index=day.weekday(),
+                        count=total_cnt,
+                        answers_count=a_cnt,
+                        sessions_count=s_cnt,
+                        level=0 if is_future else _activity_level(total_cnt),
+                        is_today=(day == today_vn),
+                        is_future=is_future,
+                    )
+                )
+        else:
+            # Build Monday-aligned 52-week rolling past-year calendar ending on the current week's Sunday.
+            current_week_monday = today_vn - timedelta(days=today_vn.weekday())
+            window_start = current_week_monday - timedelta(weeks=HEATMAP_WEEKS - 1)
+            window_end = today_vn
+            total_days = HEATMAP_WEEKS * 7
+            recent_cutoff = today_vn - timedelta(days=HEATMAP_RECENT_WEEKS * 7 - 1)
+
+            for offset in range(total_days):
+                day = window_start + timedelta(days=offset)
+                is_future = day > today_vn
+                a_cnt = 0 if is_future else answers_by_day.get(day, 0)
+                s_cnt = 0 if is_future else sessions_by_day.get(day, 0)
+                total_cnt = a_cnt + s_cnt
+                if not is_future:
+                    total_window += total_cnt
+                    if day >= recent_cutoff:
+                        total_90d += total_cnt
+                heatmap_days.append(
+                    HeatmapDay(
+                        date_iso=day.isoformat(),
+                        weekday_index=day.weekday(),
+                        count=total_cnt,
+                        answers_count=a_cnt,
+                        sessions_count=s_cnt,
+                        level=0 if is_future else _activity_level(total_cnt),
+                        is_today=(day == today_vn),
+                        is_future=is_future,
+                    )
+                )
+
+        window_start_iso = window_start.isoformat()
+        window_end_iso = window_end.isoformat()
+        filtered_activity_events = tuple(
+            sorted(
+                (
+                    ev
+                    for ev in raw_activity_events
+                    if window_start_iso <= ev.date_iso <= window_end_iso
+                ),
+                key=lambda ev: (ev.timestamp_iso, str(ev.session_id), ev.event_type),
+                reverse=True,
+            )
+        )
 
         attempting_question_ids = attempting_candidate_ids - unique_question_ids
         total_by_diff: dict[str, int] = {d: 0 for d in DIFFICULTY_ORDER}
@@ -617,9 +687,9 @@ class DashboardService:
                 pending_count=pending_evaluations_count,
                 unresolved_count=unresolved_evaluations_count,
             ),
-            current_streak_days=current_streak,
-            longest_streak_days=longest_streak,
-            streak_goal_days=_streak_goal(current_streak),
+            current_streak_days=0,
+            longest_streak_days=0,
+            streak_goal_days=7,
             attempting_questions_count=len(attempting_question_ids),
             question_family_total=question_family_total,
             unique_families_solved=len(solved_family_tier),
@@ -628,12 +698,14 @@ class DashboardService:
         )
 
         heatmap = DashboardHeatmap(
-            year=today_vn.year,
-            total_activities_52w=total_52w,
+            year=selected_year if selected_year is not None else today_vn.year,
+            total_activities_52w=total_window,
             total_activities_90d=total_90d,
             days=tuple(heatmap_days),
-            total_active_days_52w=active_days_52w,
-            total_active_days_90d=active_days_90d,
+            total_active_days_52w=0,
+            total_active_days_90d=0,
+            selected_year=selected_year,
+            available_years=available_years,
         )
 
         return DashboardSummary(
@@ -645,11 +717,13 @@ class DashboardService:
             heatmap=heatmap,
             recent_sessions=tuple(recent_items),
             history_total=total_sessions,
+            activity_events=filtered_activity_events,
         )
 
 
 __all__ = [
     "DIFFICULTY_ORDER",
+    "DashboardActivityEvent",
     "DashboardHeatmap",
     "DashboardKpis",
     "DashboardService",
