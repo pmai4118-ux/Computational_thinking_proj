@@ -17,6 +17,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape, pass_contex
 from pydantic import ValidationError
 
 from source.Control.auth_controller import AuthController
+from source.Control.badge_controller import BadgeController
 from source.Control.competency_profile_controller import CompetencyProfileController
 from source.Control.question_controller import QuestionController
 from source.Control.dashboard_controller import DashboardController
@@ -42,6 +43,7 @@ from source.Control.job_analysis_controller import (
 from source.Control.schemas import CreateSessionRequest, NextQuestionRequest, SaveDraftRequest, SubmitAnswerRequest
 from source.Control.saved_evaluation_controller import SavedEvaluationController
 from source.Model.evaluation import AnswerRevisionRef
+from source.Model.badge import BADGE_CATALOG
 from source.Model.ids import AnswerId
 from source.Model.ids import SessionId
 from source.view.i18n import asset_v, get_current_lang, t, tr, ui_catalogs, ui_error
@@ -454,6 +456,7 @@ def build_pages_router(
     question_controller: QuestionController | None = None,
     dashboard_controller: DashboardController | None = None,
     auth_controller: AuthController | None = None,
+    badge_controller: BadgeController | None = None,
 ) -> APIRouter:
     """Mount practice pages and retained server-rendered evaluation routes."""
     router = APIRouter(tags=["pages"])
@@ -485,6 +488,7 @@ def build_pages_router(
     jd_template = _LiveTemplate(env, "jd_analysis.html")
     replay_template = _LiveTemplate(env, "decision_replay.html")
     question_bank_template = _LiveTemplate(env, "question_bank.html")
+    badges_template = _LiveTemplate(env, "badges.html")
 
     criterion_type_labels = {
         "behavior_explanation": "Giải thích hành vi của mã",
@@ -625,6 +629,24 @@ def build_pages_router(
             confidence_labels=confidence_labels,
         )
         return HTMLResponse(content=html)
+
+    @router.get("/badges", response_class=HTMLResponse)
+    def badges_page(request: Request) -> HTMLResponse:
+        if badge_controller is None:
+            return HTMLResponse(
+                "Trang huy hiệu chưa được cấu hình.",
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        badge_collection = badge_controller.read(
+            request.cookies.get(OWNER_COOKIE_NAME)
+        )
+        return HTMLResponse(
+            badges_template.render(
+                demo_mode_label=controller.demo_mode_label,
+                badge_collection=badge_collection,
+                badges=badge_collection.badges,
+            )
+        )
 
     def _resolve_candidate_profile(request: Request, owner_token: str | None):
         resolved_auth = auth_controller or getattr(

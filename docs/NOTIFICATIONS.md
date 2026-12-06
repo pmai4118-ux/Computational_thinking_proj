@@ -13,6 +13,7 @@ Thông báo được tạo từ các sự kiện đã xảy ra:
 - Phiên luyện kết thúc bình thường hoặc được kết thúc sớm.
 - Đánh giá câu trả lời hoàn tất hoặc thất bại. Câu trả lời đã lưu vẫn được giữ
   nguyên khi đánh giá lỗi.
+- Người học mở khóa một huy hiệu mới trong bộ sưu tập huy hiệu (`/badges`).
 
 Không có nhắc lịch hay dữ liệu thông báo mẫu. Nếu chưa có sự kiện, trang hiển thị
 trạng thái trống. Khi đăng ký, lịch sử thông báo ẩn danh được chuyển cùng lịch sử
@@ -20,7 +21,7 @@ luyện tập sang tài khoản.
 
 ## Hành vi giao diện
 
-- Có bộ lọc theo phỏng vấn, đánh giá, tài khoản; lọc chưa đọc; tìm trong tiêu đề
+- Có bộ lọc theo phỏng vấn, đánh giá, tài khoản, huy hiệu; lọc chưa đọc; tìm trong tiêu đề
   và nội dung; đánh dấu một hoặc tất cả là đã đọc.
 - Biểu tượng trên thanh điều hướng đọc số chưa xem từ `/notifications/unread-count`.
 - Trang hiển thị tối đa 100 thông báo mới nhất và nêu rõ giới hạn khi có nhiều hơn.

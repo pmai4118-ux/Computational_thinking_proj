@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from urllib.parse import quote
 from uuid import uuid4
 
+from source.Model.badge import BadgeDefinition
 from source.Model.evaluation import EvaluationResult, EvaluationStatus
 from source.Model.ids import QuestionId, VersionedRef
 from source.Model.interview import Answer, Session, SessionKind, SessionState
@@ -15,6 +16,20 @@ from source.Model.repositories.notification_repository import (
     NotificationRepository,
     NotificationStore,
 )
+
+
+_BADGE_TITLES_VI: dict[str, str] = {
+    "first-answer": "Bắt đầu hành trình",
+    "first-evaluation": "Được đánh giá",
+    "first-session": "Hoàn thành phiên đầu",
+    "weekly-rhythm": "Giữ nhịp học",
+    "persistent-practice": "Bền bỉ luyện tập",
+    "evidence-answer": "Trả lời có căn cứ",
+    "improved-revision": "Sửa bài tiến bộ",
+    "topic-explorer": "Khám phá chủ đề",
+    "rising-skill": "Năng lực đang lên",
+    "learning-milestone": "Hoàn thành một chặng",
+}
 
 
 class NotificationService:
@@ -193,6 +208,21 @@ class NotificationService:
             title=title,
             message=message,
             target_url=f"/sessions/{session_id_enc}/summary",
+        )
+
+    def record_badge_earned(self, owner_token_hash: str, badge: BadgeDefinition) -> bool:
+        badge_name = _BADGE_TITLES_VI.get(badge.id, badge.id)
+        badge_anchor = quote(badge.id, safe="")
+        return self._record(
+            owner_token_hash=owner_token_hash,
+            event_key=f"badge:{badge.id}:earned",
+            category=NotificationCategory.BADGE,
+            title=f"Nhận huy hiệu mới: {badge_name}",
+            message=(
+                f"Bạn vừa mở khóa huy hiệu “{badge_name}”. "
+                "Mở bộ sưu tập huy hiệu để xem chi tiết."
+            ),
+            target_url=f"/badges#badge-title-{badge_anchor}",
         )
 
     def _record(
