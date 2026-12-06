@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="148" height="164" viewBox="0 0 132 148" fill="none">
+  <polygon points="66,4 124,37 124,111 66,144 8,111 8,37" fill="#FFFFFF" stroke="#0F766E" stroke-width="2.8"></polygon>
+  <polygon points="66,11 117,40 117,108 66,137 15,108 15,40" fill="#E0F2FE"></polygon>
+  <polygon points="15,40 66,11 117,40 15,96" fill="#BAE6FD" opacity="0.85"></polygon>
+  <polygon points="15,96 117,40 117,108 66,137" fill="#A7F3D0" opacity="0.5"></polygon>
+  <!-- Circuit Traces & Sparkles -->
+  <path d="M24 52H34L38 48M108 82H96L92 78" stroke="#0EA5E9" stroke-width="2" stroke-linecap="round"></path>
+  <circle cx="24" cy="52" r="2.5" fill="#F59E0B"></circle>
+  <path d="M98 32L100 36L104 38L100 40L98 44L96 40L92 38L96 36Z" fill="#FB7185"></path>
+  <!-- Focal Subject: Tech Laptop Interview + Audio Waveform + Deploy Flag -->
+  <g>
+    <!-- Laptop Screen -->
+    <rect x="34" y="42" width="64" height="42" rx="5" fill="#0F172A" stroke="#0F766E" stroke-width="2.2"></rect>
+    <!-- Live Audio Waveform -->
+    <rect x="44" y="59" width="4" height="10" rx="2" fill="#34D399"></rect>
+    <rect x="52" y="53" width="4" height="22" rx="2" fill="#38BDF8"></rect>
+    <rect x="60" y="56" width="4" height="16" rx="2" fill="#FBBF24"></rect>
+    <rect x="68" y="51" width="4" height="26" rx="2" fill="#34D399"></rect>
+    <rect x="76" y="57" width="4" height="14" rx="2" fill="#FB7185"></rect>
+    <rect x="84" y="60" width="4" height="8" rx="2" fill="#38BDF8"></rect>
+    <!-- Laptop Base -->
+    <path d="M26 86H106L100 94H32L26 86Z" fill="#0F766E"></path>
+    <rect x="56" y="88" width="20" height="2.5" rx="1" fill="#A7F3D0"></rect>
+    <!-- Success Badge Pop -->
+    <circle cx="92" cy="40" r="10" fill="#10B981" stroke="#FFFFFF" stroke-width="2"></circle>
+    <path d="M87.5 40l3 3 5.5-5.5" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path>
+  </g>
+</svg>

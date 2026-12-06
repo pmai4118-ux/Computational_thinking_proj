@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta, timezone
+import re
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from fastapi import APIRouter, Request, status
@@ -25,11 +26,13 @@ CATEGORY_LABEL_KEYS = {
     NotificationCategory.INTERVIEW: "notif.cat.interview",
     NotificationCategory.ASSESSMENT: "notif.cat.assessment",
     NotificationCategory.ACCOUNT: "notif.cat.account",
+    NotificationCategory.BADGE: "notif.cat.badge",
 }
 CATEGORY_ICONS = {
     NotificationCategory.INTERVIEW: "forum",
     NotificationCategory.ASSESSMENT: "fact_check",
     NotificationCategory.ACCOUNT: "manage_accounts",
+    NotificationCategory.BADGE: "workspace_premium",
 }
 
 
@@ -95,9 +98,39 @@ _EN_NOTIFICATION_TEXT = {
 }
 
 
+_VI_TO_EN_BADGE_TITLES = {
+    "Bắt đầu hành trình": "Start the journey",
+    "Được đánh giá": "First evaluation",
+    "Hoàn thành phiên đầu": "First session complete",
+    "Giữ nhịp học": "Keep a steady rhythm",
+    "Bền bỉ luyện tập": "Practice consistently",
+    "Trả lời có căn cứ": "Answer with evidence",
+    "Sửa bài tiến bộ": "Improve your answer",
+    "Khám phá chủ đề": "Explore different topics",
+    "Năng lực đang lên": "Growing capability",
+    "Hoàn thành một chặng": "Complete a learning stage",
+}
+_VI_BADGE_MESSAGE_RE = re.compile(
+    r"^Bạn vừa mở khóa huy hiệu “([^”]+)”(?: \(\+\d+ XP\))?\. Mở bộ sưu tập huy hiệu để xem chi tiết\.$"
+)
+
+
 def _localize_notification_text(title: str, message: str) -> tuple[str, str]:
     if get_current_lang() != "en":
         return title, message
+    if title.startswith("Nhận huy hiệu mới: "):
+        vi_name = title.removeprefix("Nhận huy hiệu mới: ")
+        en_name = _VI_TO_EN_BADGE_TITLES.get(vi_name, vi_name)
+        localized_title = f"New badge earned: {en_name}"
+        match = _VI_BADGE_MESSAGE_RE.match(message)
+        if match:
+            msg_en_name = _VI_TO_EN_BADGE_TITLES.get(match.group(1), match.group(1))
+            localized_message = (
+                f"You unlocked the “{msg_en_name}” badge. "
+                "Open your badge collection to view details."
+            )
+            return localized_title, localized_message
+        return localized_title, message
     return (
         _EN_NOTIFICATION_TEXT.get(title, title),
         _EN_NOTIFICATION_TEXT.get(message, message),

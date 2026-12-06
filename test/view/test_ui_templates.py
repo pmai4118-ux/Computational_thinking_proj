@@ -23,13 +23,14 @@ STATIC_CSS_DIR = ROOT_DIR / "source" / "view" / "static" / "css"
     ("jd", "/jd"),
     ("profile", "/profile"),
     ("history", "/history"),
+    ("badges", "/badges"),
 ])
 def test_sidebar_navigation_keeps_destinations_and_marks_current_page(nav: str, href: str) -> None:
     env = create_template_environment()
     rendered = env.get_template("base.html").render(account_authenticated=True, nav_active=nav)
     assert 'id="app-sidebar"' in rendered
     navigation = rendered.split('id="app-navigation"', 1)[1].split("</nav>", 1)[0]
-    assert navigation.count("<a ") == 8
+    assert navigation.count("<a ") == 9
     assert navigation.count('aria-current="page"') == 1
     assert f'href="{href}" aria-current="page"' in navigation
     assert 'class="v2-mobile-tabbar"' in rendered

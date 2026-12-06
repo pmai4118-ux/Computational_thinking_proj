@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="148" height="164" viewBox="0 0 132 148" fill="none">
+  <polygon points="66,4 124,37 124,111 66,144 8,111 8,37" fill="#F9FAF8" stroke="#9AA8A5" stroke-width="2"></polygon>
+  <polygon points="66,11 117,40 117,108 66,137 15,108 15,40" fill="#EAF1F4"></polygon>
+  <polygon points="15,40 66,11 117,40 15,96" fill="#DFECE8" opacity="0.9"></polygon>
+  <!-- Focal Subject: Git Branch & 7-Node CI/CD Pipeline -->
+  <g>
+    <path d="M40 90V44" stroke="#647471" stroke-width="3.5" stroke-linecap="round"></path>
+    <path d="M40 74C54 74 56 58 72 58H90" stroke="#89A9C2" stroke-width="3.5" stroke-linecap="round" fill="none"></path>
+    <path d="M72 58V40" stroke="#9BBFB5" stroke-width="3" stroke-linecap="round"></path>
+    <!-- Pipeline Nodes -->
+    <circle cx="40" cy="88" r="5" fill="#9BBFB5" stroke="#FFFFFF" stroke-width="2"></circle>
+    <circle cx="40" cy="70" r="5" fill="#89A9C2" stroke="#FFFFFF" stroke-width="2"></circle>
+    <circle cx="40" cy="46" r="5.5" fill="#D4B483" stroke="#FFFFFF" stroke-width="2"></circle>
+    <circle cx="62" cy="64" r="5" fill="#9BBFB5" stroke="#FFFFFF" stroke-width="2"></circle>
+    <circle cx="72" cy="58" r="5" fill="#89A9C2" stroke="#FFFFFF" stroke-width="2"></circle>
+    <circle cx="72" cy="40" r="5" fill="#C48F84" stroke="#FFFFFF" stroke-width="2"></circle>
+    <circle cx="92" cy="58" r="6" fill="#D4B483" stroke="#FFFFFF" stroke-width="2"></circle>
+  </g>
+</svg>

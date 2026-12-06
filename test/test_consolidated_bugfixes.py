@@ -1010,11 +1010,11 @@ def test_public_guest_flow_dark_mode_no_purple_and_word_boundary_fixture_quotes(
         assert "tên hiển thị, email, mật khẩu và xác nhận mật khẩu" in reg_page.text
         assert "chỉ hỏi email và mật khẩu" not in reg_page.text
 
-        # 4. Authenticated /question-bank restores all 8 Sidebar navigation items
+        # 4. Authenticated /question-bank restores all 9 Sidebar navigation items
         ensure_authenticated_client(client)
         qb_auth = client.get("/question-bank")
         auth_sidebar_nav = qb_auth.text.split('id="app-navigation"', 1)[1].split("</nav>", 1)[0]
-        assert auth_sidebar_nav.count("<a ") == 8
+        assert auth_sidebar_nav.count("<a ") == 9
         assert 'class="v2-mobile-tabbar"' in qb_auth.text
 
         # 5. Profile page does not expose raw English "verified_user" to screen readers

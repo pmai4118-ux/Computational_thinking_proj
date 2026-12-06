@@ -54,7 +54,7 @@
 {% set is_public_shell = public_shell | default(public_auth_page | default(false)) %}
 {% set is_auth_page = current_nav == 'auth' or (public_auth_page | default(false)) %}
 {% set show_auth_controls = (account_authenticated | default(true)) and not is_auth_page %}
-{% set hide_shell_demo_chip = current_nav in ('dashboard', 'account', 'auth', 'question_bank', 'history', 'notifications') %}
+{% set hide_shell_demo_chip = current_nav in ('dashboard', 'account', 'auth', 'question_bank', 'history', 'notifications', 'badges') %}
 {% set demo_tooltip_vi = 'Tài khoản, phiên luyện tập và bài trả lời của bạn được lưu thật vào cơ sở dữ liệu; riêng các bước chấm/gợi ý AI đang dùng bộ dữ liệu mẫu ngoại tuyến (fixture).' %}
 {% set demo_tooltip_en = 'Your account, sessions, and submitted answers are saved to the real database; AI evaluation and hint steps use offline fixture data.' %}
 {% set demo_tooltip = demo_tooltip_en if active_lang == 'en' else demo_tooltip_vi %}
@@ -62,7 +62,7 @@
   {% set mobile_group = 'practice' %}
 {% elif current_nav in ('learning_path', 'jd') %}
   {% set mobile_group = 'study' %}
-{% elif current_nav in ('profile', 'history', 'account', 'notifications') %}
+{% elif current_nav in ('profile', 'history', 'account', 'notifications', 'badges') %}
   {% set mobile_group = 'profile' %}
 {% else %}
   {% set mobile_group = 'today' %}
@@ -178,6 +178,13 @@
                        href="/profile"{% if current_nav == 'profile' %} aria-current="page"{% endif %}>
                       {{ icon('bar-chart', 18, 'v2-nav-icon') }}
                       <span data-i18n-phrase="{{ 'Năng lực của tôi' }}">{{ 'Năng lực của tôi' | tr }}</span>
+                    </a>
+                  </li>
+                  <li>
+                    <a class="v2-nav-link{% if current_nav == 'badges' %} is-active{% endif %}"
+                       href="/badges"{% if current_nav == 'badges' %} aria-current="page"{% endif %}>
+                      {{ icon('award', 18, 'v2-nav-icon') }}
+                      <span>{{ t('badges.nav') }}</span>
                     </a>
                   </li>
                   <li>
@@ -379,6 +386,7 @@
           {% elif mobile_group == 'profile' %}
             <nav class="v2-mobile-subnav" aria-label="{{ 'Hồ sơ' | tr }}" data-i18n-aria-label-phrase="{{ 'Hồ sơ' }}">
               <a href="/profile" class="v2-subnav-pill{% if current_nav == 'profile' %} is-active{% endif %}"{% if current_nav == 'profile' %} aria-current="page"{% endif %} data-i18n-phrase="{{ 'Năng lực' }}">{{ 'Năng lực' | tr }}</a>
+              <a href="/badges" class="v2-subnav-pill{% if current_nav == 'badges' %} is-active{% endif %}"{% if current_nav == 'badges' %} aria-current="page"{% endif %}>{{ t('badges.nav') }}</a>
               <a href="/history" class="v2-subnav-pill{% if current_nav == 'history' %} is-active{% endif %}"{% if current_nav == 'history' %} aria-current="page"{% endif %} data-i18n-phrase="{{ 'Lịch sử' }}">{{ 'Lịch sử' | tr }}</a>
               <a href="/auth/account" class="v2-subnav-pill{% if current_nav == 'account' %} is-active{% endif %}"{% if current_nav == 'account' %} aria-current="page"{% endif %} data-i18n="header.account">{{ t('header.account') }}</a>
             </nav>

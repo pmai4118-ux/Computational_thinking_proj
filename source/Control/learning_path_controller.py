@@ -407,6 +407,7 @@ def build_learning_path_router(
     *,
     learning_path_repo: LearningPathRepository | None = None,
     jd_seed_resolver: Callable[[str, str], dict[str, Any] | None] | None = None,
+    badge_refresh: Callable[[str | None], None] | None = None,
 ) -> APIRouter:
     controller = LearningPathController(
         service,
@@ -449,7 +450,10 @@ def build_learning_path_router(
         token, created = ensure_owner_cookie_token(request.cookies.get(OWNER_COOKIE_NAME))
         if created:
             apply_owner_cookie(response, token)
-        return controller.update_progress(payload, owner_token=token)
+        result = controller.update_progress(payload, owner_token=token)
+        if badge_refresh and getattr(request.state, "account_id", None):
+            badge_refresh(token)
+        return result
 
     @router.post("/plan")
     def plan(
@@ -464,11 +468,14 @@ def build_learning_path_router(
             if created:
                 apply_owner_cookie(response, token)
             raw_cookie = token
-        return controller.create_plan(
+        result = controller.create_plan(
             payload,
             owner_token=raw_cookie,
             language=language,
         )
+        if badge_refresh and getattr(request.state, "account_id", None):
+            badge_refresh(raw_cookie)
+        return result
 
     return router
 

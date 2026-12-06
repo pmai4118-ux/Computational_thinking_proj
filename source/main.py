@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 
 from source.config import Settings, load_settings
 from source.Control.auth_controller import AuthController
+from source.Control.badge_controller import BadgeController
 from source.Control.notification_controller import NotificationController
 from source.Control.adaptive_probe_controller import (
     AdaptiveProbeController,
@@ -70,6 +71,11 @@ from source.Model.repositories.account_repository import (
     MemoryAccountRepository,
     SQLiteAccountRepository,
 )
+from source.Model.repositories.badge_repository import (
+    BadgeStore,
+    InMemoryBadgeRepository,
+    SQLiteBadgeRepository,
+)
 from source.Model.repositories.notification_repository import (
     MemoryNotificationRepository,
     NotificationRepository,
@@ -100,6 +106,7 @@ from source.service.session_report_service import SessionReportService
 from source.service.learning_path_service import LearningPathService
 from source.service.hint_service import HintService
 from source.service.auth_service import AuthService
+from source.service.badge_service import BadgeService
 from source.service.notification_service import NotificationService
 from source.service.providers.factory import (
     create_evidence_interpreter,
@@ -193,6 +200,9 @@ class AppContainer:
     question_controller: QuestionController
     dashboard_service: DashboardService
     dashboard_controller: DashboardController
+    badge_repo: BadgeStore
+    badge_service: BadgeService
+    badge_controller: BadgeController
     auth_controller: AuthController
     notification_repo: NotificationStore
     notification_service: NotificationService
@@ -282,6 +292,11 @@ def create_app(
         evaluation_repo=resolved_eval_repo, profile_repo=resolved_profile_repo,
     )
     profile_controller = CompetencyProfileController(profile_service, resolved_content_repo)
+    badge_repo: BadgeStore = (
+        SQLiteBadgeRepository(resolved_settings.database_path)
+        if default_store is not None
+        else InMemoryBadgeRepository()
+    )
     notification_repo: NotificationStore = (
         NotificationRepository(resolved_settings.database_path)
         if default_store is not None
@@ -437,6 +452,16 @@ def create_app(
         demo_mode_label=resolved_settings.demo_label,
     )
     dashboard_controller = DashboardController(dashboard_service)
+    badge_service = BadgeService(
+        badge_repository=badge_repo,
+        content_repository=resolved_content_repo,
+        session_repository=resolved_session_repo,
+        evaluation_repository=resolved_eval_repo,
+        learning_path_repository=resolved_learning_path_repo,
+        competency_profile_service=profile_service,
+        notification_service=notification_service,
+    )
+    badge_controller = BadgeController(badge_service)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -444,6 +469,7 @@ def create_app(
             yield
         finally:
             evaluation_queue.shutdown()
+            badge_controller.close()
             decision_replay_service.shutdown()
 
     app = FastAPI(
@@ -802,6 +828,9 @@ def create_app(
         question_controller=question_controller,
         dashboard_service=dashboard_service,
         dashboard_controller=dashboard_controller,
+        badge_repo=badge_repo,
+        badge_service=badge_service,
+        badge_controller=badge_controller,
         auth_controller=auth_controller,
         notification_repo=notification_repo,
         notification_service=notification_service,
@@ -810,8 +839,18 @@ def create_app(
 
     register_api_exception_handlers(app)
     app.mount("/static", _RevalidatingStaticFiles(directory=str(STATIC_DIR)), name="static")
-    app.include_router(build_interview_router(interview_controller))
-    app.include_router(build_saved_evaluation_router(saved_evaluation_controller))
+    app.include_router(
+        build_interview_router(
+            interview_controller,
+            badge_session_award=badge_controller.award_completed_session,
+        )
+    )
+    app.include_router(
+        build_saved_evaluation_router(
+            saved_evaluation_controller,
+            badge_refresh=badge_controller.refresh_after_activity,
+        )
+    )
     app.include_router(build_exercise_router(exercise_controller))
     app.include_router(build_session_summary_router(session_summary_controller))
     app.include_router(build_competency_profile_router(profile_controller))
@@ -819,7 +858,13 @@ def create_app(
     app.include_router(build_job_analysis_router(job_analysis_controller))
     app.include_router(build_adaptive_probe_router(adaptive_probe_controller))
     app.include_router(build_decision_replay_router(decision_replay_controller))
-    app.include_router(build_learning_path_router(learning_path_service, profile_service))
+    app.include_router(
+        build_learning_path_router(
+            learning_path_service,
+            profile_service,
+            badge_refresh=badge_controller.refresh_after_activity,
+        )
+    )
     app.include_router(build_learning_pages_router(demo_mode_label=resolved_settings.demo_label))
     app.include_router(build_question_router(question_controller))
     app.include_router(build_auth_pages_router(auth_controller))
@@ -834,6 +879,7 @@ def create_app(
             question_controller=question_controller,
             dashboard_controller=dashboard_controller,
             auth_controller=auth_controller,
+            badge_controller=badge_controller,
         )
     )
 
@@ -845,7 +891,12 @@ def create_app(
             "demo_mode_label": resolved_settings.demo_label,
         }
 
-    app.include_router(build_evaluation_router(saved_evaluation_controller))
+    app.include_router(
+        build_evaluation_router(
+            saved_evaluation_controller,
+            badge_refresh=badge_controller.refresh_after_activity,
+        )
+    )
     return app
 
 

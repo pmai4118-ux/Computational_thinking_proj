@@ -47,7 +47,7 @@ class NotificationRepository:
                         id TEXT PRIMARY KEY,
                         owner_token_hash TEXT NOT NULL,
                         event_key TEXT NOT NULL,
-                        category TEXT NOT NULL CHECK (category IN ('interview', 'assessment', 'account')),
+                        category TEXT NOT NULL CHECK (category IN ('interview', 'assessment', 'account', 'badge')),
                         title TEXT NOT NULL,
                         message TEXT NOT NULL,
                         target_url TEXT NOT NULL,
@@ -56,6 +56,35 @@ class NotificationRepository:
                         UNIQUE (owner_token_hash, event_key)
                     )"""
                 )
+                table_row = connection.execute(
+                    "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'notifications'"
+                ).fetchone()
+                if table_row is not None and "'badge'" not in (table_row["sql"] or ""):
+                    connection.execute(
+                        """CREATE TABLE notifications__migrated (
+                            id TEXT PRIMARY KEY,
+                            owner_token_hash TEXT NOT NULL,
+                            event_key TEXT NOT NULL,
+                            category TEXT NOT NULL CHECK (category IN ('interview', 'assessment', 'account', 'badge')),
+                            title TEXT NOT NULL,
+                            message TEXT NOT NULL,
+                            target_url TEXT NOT NULL,
+                            created_at TEXT NOT NULL,
+                            read_at TEXT,
+                            UNIQUE (owner_token_hash, event_key)
+                        )"""
+                    )
+                    connection.execute(
+                        """INSERT INTO notifications__migrated (
+                            id, owner_token_hash, event_key, category, title, message,
+                            target_url, created_at, read_at
+                        )
+                        SELECT id, owner_token_hash, event_key, category, title, message,
+                               target_url, created_at, read_at
+                        FROM notifications"""
+                    )
+                    connection.execute("DROP TABLE notifications")
+                    connection.execute("ALTER TABLE notifications__migrated RENAME TO notifications")
                 connection.execute(
                     "CREATE INDEX IF NOT EXISTS idx_notifications_owner_created "
                     "ON notifications (owner_token_hash, created_at DESC)"

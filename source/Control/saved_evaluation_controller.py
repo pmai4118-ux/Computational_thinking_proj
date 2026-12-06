@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from fastapi import APIRouter, Path as ApiPath, Request, status
 
 from source.Control.interview_controller import (
@@ -217,7 +219,11 @@ class SavedEvaluationController:
         )
 
 
-def build_saved_evaluation_router(controller: SavedEvaluationController) -> APIRouter:
+def build_saved_evaluation_router(
+    controller: SavedEvaluationController,
+    *,
+    badge_refresh: Callable[[str | None], None] | None = None,
+) -> APIRouter:
     """Expose a deliberate POST for scoring and a read-only GET for saved results."""
     router = APIRouter(prefix="/api/sessions", tags=["evaluations"])
 
@@ -229,11 +235,14 @@ def build_saved_evaluation_router(controller: SavedEvaluationController) -> APIR
     def evaluate_endpoint(
         session_id: str, answer_id: str, payload: EvaluateAnswerRequest, request: Request,
     ) -> EvaluationResponseDTO:
-        return controller.evaluate(
+        result = controller.evaluate(
             SessionId(session_id),
             AnswerRevisionRef(AnswerId(answer_id), payload.answer_revision),
             request.cookies.get(OWNER_COOKIE_NAME),
         )
+        if badge_refresh and getattr(request.state, "account_id", None):
+            badge_refresh(request.cookies.get(OWNER_COOKIE_NAME))
+        return result
 
     @router.get(
         "/{session_id}/answers/{answer_id}/evaluations/{revision}",

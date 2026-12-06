@@ -9,6 +9,7 @@ class NotificationCategory(StrEnum):
     INTERVIEW = "interview"
     ASSESSMENT = "assessment"
     ACCOUNT = "account"
+    BADGE = "badge"
 
 
 @dataclass(frozen=True, slots=True)

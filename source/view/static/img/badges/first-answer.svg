@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="148" height="164" viewBox="0 0 132 148" fill="none">
+  <polygon points="66,4 124,37 124,111 66,144 8,111 8,37" fill="#FFFFFF" stroke="#0F766E" stroke-width="2.8"></polygon>
+  <polygon points="66,11 117,40 117,108 66,137 15,108 15,40" fill="#E0F7FA"></polygon>
+  <polygon points="15,40 66,11 117,40 15,96" fill="#CCFBF1"></polygon>
+  <polygon points="15,96 117,40 117,108 66,137" fill="#A7F3D0" opacity="0.55"></polygon>
+  <!-- Circuit Traces & Tech Nodes -->
+  <path d="M22 66H34L40 60M110 74H98L92 80" stroke="#34D399" stroke-width="2" stroke-linecap="round"></path>
+  <circle cx="22" cy="66" r="2.5" fill="#10B981"></circle>
+  <circle cx="110" cy="74" r="2.5" fill="#0EA5E9"></circle>
+  <path d="M36 32L38 37L43 39L38 41L36 46L34 41L29 39L34 37Z" fill="#F59E0B"></path>
+  <!-- Focal Subject: Terminal Window & Launching Code Rocket -->
+  <g>
+    <rect x="30" y="42" width="60" height="44" rx="6" fill="#0F172A" stroke="#0F766E" stroke-width="2"></rect>
+    <rect x="30" y="42" width="60" height="11" rx="4" fill="#1E293B"></rect>
+    <circle cx="38" cy="47.5" r="2" fill="#FB7185"></circle>
+    <circle cx="45" cy="47.5" r="2" fill="#FBBF24"></circle>
+    <circle cx="52" cy="47.5" r="2" fill="#34D399"></circle>
+    <!-- >_ Prompt -->
+    <path d="M39 62L45 67L39 72" stroke="#34D399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+    <path d="M49 72H59" stroke="#38BDF8" stroke-width="2.5" stroke-linecap="round"></path>
+    <!-- Launching Packet -->
+    <path d="M106 32L76 68L70 57L58 51L106 32Z" fill="#0EA5E9" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round"></path>
+    <path d="M106 32L70 57L58 51L106 32Z" fill="#FEF08A"></path>
+    <path d="M70 57L69 69L76 68Z" fill="#FB7185"></path>
+  </g>
+</svg>

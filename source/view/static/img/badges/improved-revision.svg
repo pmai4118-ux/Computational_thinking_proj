@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="148" height="164" viewBox="0 0 132 148" fill="none">
+  <polygon points="66,4 124,37 124,111 66,144 8,111 8,37" fill="#F9FAF8" stroke="#9AA8A5" stroke-width="2"></polygon>
+  <polygon points="66,11 117,40 117,108 66,137 15,108 15,40" fill="#EFF3F1"></polygon>
+  <polygon points="15,40 66,11 117,40 15,96" fill="#E3ECE9" opacity="0.9"></polygon>
+  <path d="M36 32L38 36L42 38L38 40L36 44L34 40L30 38L34 36Z" fill="#D4B483"></path>
+  <!-- Focal Subject: Code Diff (- / +) Refactoring Editor -->
+  <g>
+    <rect x="32" y="40" width="56" height="54" rx="6" fill="#FFFFFF" stroke="#647471" stroke-width="2"></rect>
+    <!-- Removed Line (-) -->
+    <rect x="38" y="49" width="44" height="10" rx="2" fill="#F5DFDB"></rect>
+    <path d="M42 54h5" stroke="#C48F84" stroke-width="2" stroke-linecap="round"></path>
+    <rect x="51" y="52.5" width="22" height="3.5" rx="1.5" fill="#C48F84"></rect>
+    <!-- Added Line (+) -->
+    <rect x="38" y="63" width="44" height="10" rx="2" fill="#DCEEE8"></rect>
+    <path d="M42 68h5M44.5 65.5v5" stroke="#6F9E91" stroke-width="1.8" stroke-linecap="round"></path>
+    <rect x="51" y="66.5" width="26" height="3.5" rx="1.5" fill="#6F9E91"></rect>
+    <!-- Neutral Line -->
+    <rect x="42" y="79" width="30" height="3.5" rx="1.5" fill="#CBD5E1"></rect>
+    <!-- Stylus Pen -->
+    <g transform="rotate(-38 86 64)">
+      <rect x="78" y="36" width="11" height="42" rx="2" fill="#D4B483" stroke="#FFFFFF" stroke-width="1.8"></rect>
+      <polygon points="78,78 89,78 83.5,89" fill="#EFE7DA" stroke="#647471" stroke-width="1.5"></polygon>
+    </g>
+  </g>
+</svg>

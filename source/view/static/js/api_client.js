@@ -364,8 +364,11 @@
       const query = level ? `?level=${encode(level)}` : "";
       return request(`/questions/${encode(questionId)}/hints${query}`);
     },
-    getDashboard() {
-      return request("/dashboard");
+    getDashboard(year) {
+      const query = year !== null && year !== undefined && String(year).trim() !== ""
+        ? `?year=${encode(year)}`
+        : "";
+      return request(`/dashboard${query}`);
     },
     generateHint(questionId, level, currentAnswer) {
       return request(`/questions/${encode(questionId)}/hints`, {

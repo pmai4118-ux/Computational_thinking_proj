@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from source.Control.interview_controller import OWNER_COOKIE_NAME, hash_owner_token
@@ -74,6 +74,24 @@ class DashboardHeatmapDTO(BaseModel):
     days: tuple[HeatmapDayDTO, ...] = ()
     total_active_days_52w: int = Field(default=0, ge=0)
     total_active_days_90d: int = Field(default=0, ge=0)
+    selected_year: int | None = None
+    available_years: tuple[int, ...] = ()
+
+
+class DashboardActivityEventDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    date: str
+    timestamp: str
+    event_type: str
+    session_id: str
+    title: str
+    kind_label: str
+    track_label: str
+    state: SchemaSessionState
+    action_url: str
+    answers_count: int = Field(ge=0)
+    total_questions: int = Field(ge=1)
 
 
 class DashboardSessionItemDTO(BaseModel):
@@ -104,6 +122,7 @@ class DashboardResponseDTO(BaseModel):
     heatmap: DashboardHeatmapDTO
     recent_sessions: tuple[DashboardSessionItemDTO, ...] = ()
     history_total: int = Field(ge=0)
+    activity_events: tuple[DashboardActivityEventDTO, ...] = ()
 
 
 def _to_dto(summary: DashboardSummary) -> DashboardResponseDTO:
@@ -153,6 +172,8 @@ def _to_dto(summary: DashboardSummary) -> DashboardResponseDTO:
             total_activities_90d=summary.heatmap.total_activities_90d,
             total_active_days_52w=summary.heatmap.total_active_days_52w,
             total_active_days_90d=summary.heatmap.total_active_days_90d,
+            selected_year=summary.heatmap.selected_year,
+            available_years=summary.heatmap.available_years,
             days=tuple(
                 HeatmapDayDTO(
                     date=day.date_iso,
@@ -185,6 +206,22 @@ def _to_dto(summary: DashboardSummary) -> DashboardResponseDTO:
             for item in summary.recent_sessions
         ),
         history_total=summary.history_total,
+        activity_events=tuple(
+            DashboardActivityEventDTO(
+                date=ev.date_iso,
+                timestamp=ev.timestamp_iso,
+                event_type=ev.event_type,
+                session_id=str(ev.session_id),
+                title=ev.title,
+                kind_label=ev.kind_label,
+                track_label=ev.track_label,
+                state=SchemaSessionState(ev.state.value),
+                action_url=ev.action_url,
+                answers_count=ev.answers_count,
+                total_questions=ev.total_questions,
+            )
+            for ev in summary.activity_events
+        ),
     )
 
 
@@ -199,13 +236,14 @@ class DashboardController:
         owner_token: str | None,
         *,
         locale: str | None = None,
+        year: int | None = None,
     ) -> DashboardResponseDTO:
         owner_hash = (
             hash_owner_token(owner_token.strip())
             if owner_token and owner_token.strip()
             else None
         )
-        summary = self._service.build(owner_token_hash=owner_hash)
+        summary = self._service.build(owner_token_hash=owner_hash, year=year)
         dto = _to_dto(summary)
         normalized_locale = (locale or "").strip().casefold()
         if normalized_locale in ("vi", "en"):
@@ -224,15 +262,24 @@ def build_dashboard_router(controller: DashboardController) -> APIRouter:
     router = APIRouter(prefix="/api", tags=["dashboard"])
 
     @router.get("/dashboard", response_model=DashboardResponseDTO)
-    def read_dashboard(request: Request, response: Response) -> DashboardResponseDTO:
+    def read_dashboard(
+        request: Request,
+        response: Response,
+        year: int | None = Query(default=None, ge=2000, le=2100),
+    ) -> DashboardResponseDTO:
         response.headers["Cache-Control"] = "no-store"
         locale = (request.headers.get("x-display-locale") or "").strip().casefold() or None
-        return controller.read(request.cookies.get(OWNER_COOKIE_NAME), locale=locale)
+        return controller.read(
+            request.cookies.get(OWNER_COOKIE_NAME),
+            locale=locale,
+            year=year,
+        )
 
     return router
 
 
 __all__ = [
+    "DashboardActivityEventDTO",
     "DashboardController",
     "DashboardHeatmapDTO",
     "DashboardKpisDTO",

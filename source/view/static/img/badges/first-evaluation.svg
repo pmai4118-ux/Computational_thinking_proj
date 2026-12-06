@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="148" height="164" viewBox="0 0 132 148" fill="none">
+  <polygon points="66,4 124,37 124,111 66,144 8,111 8,37" fill="#FFFFFF" stroke="#0F766E" stroke-width="2.8"></polygon>
+  <polygon points="66,11 117,40 117,108 66,137 15,108 15,40" fill="#FEF9C3"></polygon>
+  <polygon points="15,40 66,11 117,40 15,96" fill="#D1FAE5"></polygon>
+  <polygon points="15,96 117,40 117,108 66,137" fill="#99F6E4" opacity="0.65"></polygon>
+  <!-- Circuit Traces -->
+  <path d="M22 82H34L38 76M108 50H96L92 56" stroke="#10B981" stroke-width="2" stroke-linecap="round"></path>
+  <circle cx="22" cy="82" r="2.5" fill="#F59E0B"></circle>
+  <circle cx="108" cy="50" r="2.5" fill="#0EA5E9"></circle>
+  <path d="M98 30L100 34L104 36L100 38L98 42L96 38L92 36L96 34Z" fill="#F59E0B"></path>
+  <!-- Focal Subject: Automated Code Review & Test Pass -->
+  <g>
+    <rect x="34" y="34" width="54" height="60" rx="6" fill="#0F172A" stroke="#0F766E" stroke-width="2"></rect>
+    <!-- Syntax Highlighted Code Lines -->
+    <rect x="42" y="44" width="22" height="4.5" rx="2" fill="#38BDF8"></rect>
+    <rect x="67" y="44" width="12" height="4.5" rx="2" fill="#FBBF24"></rect>
+    <rect x="46" y="54" width="28" height="4.5" rx="2" fill="#34D399"></rect>
+    <rect x="46" y="64" width="18" height="4.5" rx="2" fill="#F472B6"></rect>
+    <rect x="42" y="74" width="14" height="4.5" rx="2" fill="#A78BFA"></rect>
+    <!-- Test Passed Check Seal -->
+    <circle cx="84" cy="76" r="15.5" fill="#10B981" stroke="#FFFFFF" stroke-width="2.5"></circle>
+    <path d="M77 76l4.5 4.5 9-9" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"></path>
+  </g>
+</svg>
