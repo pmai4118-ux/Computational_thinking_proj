@@ -987,11 +987,11 @@ def test_public_guest_flow_dark_mode_no_purple_and_word_boundary_fixture_quotes(
     """Verify guest discovery on / and /question-bank, 0% purple tokens, HTML hygiene, and word-safe quotes."""
     app = _make_sqlite_app(tmp_path, "guest-flow-v2.sqlite3")
     with TestClient(app) as client:
-        # 1. Unauthenticated home Hero secondary CTA opens /question-bank directly without login wall
+        # 1. Unauthenticated home keeps the practice CTA and omits the removed question-bank CTA.
         home_guest = client.get("/")
         assert home_guest.status_code == 200
-        assert 'class="btn btn--secondary v2-home-cta-secondary" href="/question-bank"' in home_guest.text
-        assert "Xem kho câu hỏi" in home_guest.text
+        assert 'class="btn btn--primary v2-home-cta-primary" href="/auth/login?next=%2Fsetup"' in home_guest.text
+        assert 'class="btn btn--secondary v2-home-cta-secondary"' not in home_guest.text
 
         # 2. Unauthenticated /question-bank hides auth-gated Sidebar & Mobile Tabbar items
         qb_guest = client.get("/question-bank")
