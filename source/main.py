@@ -304,6 +304,16 @@ def create_app(
     )
     notification_service = NotificationService(notification_repo)
     notification_controller = NotificationController(notification_service)
+    badge_service = BadgeService(
+        badge_repository=badge_repo,
+        content_repository=resolved_content_repo,
+        session_repository=resolved_session_repo,
+        evaluation_repository=resolved_eval_repo,
+        learning_path_repository=resolved_learning_path_repo,
+        competency_profile_service=profile_service,
+        notification_service=notification_service,
+    )
+    badge_controller = BadgeController(badge_service)
 
     ja_kwargs: dict[str, object] = {
         "content_repo": resolved_content_repo,
@@ -329,6 +339,7 @@ def create_app(
         evaluation_repo=resolved_eval_repo,
         profile_service=profile_service,
         notification_service=notification_service,
+        badge_service=badge_service,
         diagnostic_service=diagnostic_service,
         job_repo=resolved_job_repo,
         jd_seed_resolver=job_analysis_service.get_session_seed,
@@ -338,6 +349,7 @@ def create_app(
         content_repo=resolved_content_repo, interpreter=resolved_interpreter,
         profile_service=profile_service,
         notification_service=notification_service,
+        badge_service=badge_service,
     )
     evaluation_queue = EvaluationQueue(evaluation_service, resolved_session_repo)
     interview_controller = InterviewController(
@@ -452,16 +464,6 @@ def create_app(
         demo_mode_label=resolved_settings.demo_label,
     )
     dashboard_controller = DashboardController(dashboard_service)
-    badge_service = BadgeService(
-        badge_repository=badge_repo,
-        content_repository=resolved_content_repo,
-        session_repository=resolved_session_repo,
-        evaluation_repository=resolved_eval_repo,
-        learning_path_repository=resolved_learning_path_repo,
-        competency_profile_service=profile_service,
-        notification_service=notification_service,
-    )
-    badge_controller = BadgeController(badge_service)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -469,7 +471,7 @@ def create_app(
             yield
         finally:
             evaluation_queue.shutdown()
-            badge_controller.close()
+            badge_service.close()
             decision_replay_service.shutdown()
 
     app = FastAPI(
@@ -839,18 +841,8 @@ def create_app(
 
     register_api_exception_handlers(app)
     app.mount("/static", _RevalidatingStaticFiles(directory=str(STATIC_DIR)), name="static")
-    app.include_router(
-        build_interview_router(
-            interview_controller,
-            badge_session_award=badge_controller.award_completed_session,
-        )
-    )
-    app.include_router(
-        build_saved_evaluation_router(
-            saved_evaluation_controller,
-            badge_refresh=badge_controller.refresh_after_activity,
-        )
-    )
+    app.include_router(build_interview_router(interview_controller))
+    app.include_router(build_saved_evaluation_router(saved_evaluation_controller))
     app.include_router(build_exercise_router(exercise_controller))
     app.include_router(build_session_summary_router(session_summary_controller))
     app.include_router(build_competency_profile_router(profile_controller))
@@ -891,12 +883,7 @@ def create_app(
             "demo_mode_label": resolved_settings.demo_label,
         }
 
-    app.include_router(
-        build_evaluation_router(
-            saved_evaluation_controller,
-            badge_refresh=badge_controller.refresh_after_activity,
-        )
-    )
+    app.include_router(build_evaluation_router(saved_evaluation_controller))
     return app
 
 

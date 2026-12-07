@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta, timezone
 import logging
+from threading import Lock
 
 from source.Model.badge import (
     BADGE_CATALOG,
@@ -15,7 +17,7 @@ from source.Model.badge import (
     BadgeProgress,
 )
 from source.Model.evaluation import AnswerRevisionRef, CriterionStatus, EvaluationResult, EvaluationStatus
-from source.Model.interview import Answer
+from source.Model.interview import Answer, SessionState
 from source.Model.repositories.badge_repository import BadgeStore
 from source.Model.repositories.interfaces import (
     ContentRepository,
@@ -23,7 +25,6 @@ from source.Model.repositories.interfaces import (
     SessionRepository,
 )
 from source.Model.repositories.learning_path_repository import LearningPathRepository
-from source.Model.interview import SessionState
 from source.service.competency_profile_service import CompetencyProfileService
 from source.service.notification_service import NotificationService
 
@@ -58,11 +59,50 @@ class BadgeService:
         self._learning_path_repository = learning_path_repository
         self._competency_profile_service = competency_profile_service
         self._notification_service = notification_service
+        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="badge-progress")
+        self._refresh_lock = Lock()
+        self._pending_refreshes: set[str] = set()
+        self._dirty_refreshes: set[str] = set()
+
+    def refresh_after_activity(self, owner_token_hash: str) -> None:
+        """Queue reconciliation after a learner action has been saved."""
+        self._validate_owner(owner_token_hash)
+        with self._refresh_lock:
+            if owner_token_hash in self._pending_refreshes:
+                self._dirty_refreshes.add(owner_token_hash)
+                return
+            self._pending_refreshes.add(owner_token_hash)
+            try:
+                self._executor.submit(self._reconcile_until_current, owner_token_hash)
+            except RuntimeError:
+                self._pending_refreshes.discard(owner_token_hash)
+                logger.exception("Badge progress refresh could not be queued.")
+
+    def _reconcile_until_current(self, owner_token_hash: str) -> None:
+        while True:
+            try:
+                self.read(owner_token_hash)
+            except Exception:
+                logger.exception("Badge progress refresh failed after saved learner activity.")
+            with self._refresh_lock:
+                if owner_token_hash in self._dirty_refreshes:
+                    self._dirty_refreshes.discard(owner_token_hash)
+                    continue
+                self._pending_refreshes.discard(owner_token_hash)
+                return
+
+    def close(self) -> None:
+        """Wait for queued award reconciliation before application teardown."""
+        self._executor.shutdown(wait=True, cancel_futures=False)
+
+    @staticmethod
+    def _validate_owner(owner_token_hash: str) -> None:
+        if not isinstance(owner_token_hash, str) or not owner_token_hash.strip():
+            raise ValueError("owner_token_hash must be a non-empty string.")
 
     def read(self, owner_token_hash: str) -> BadgeCollection:
         """Reconcile awards against authoritative records, then build the view model."""
-        if not isinstance(owner_token_hash, str) or not owner_token_hash.strip():
-            raise ValueError("owner_token_hash must be a non-empty string.")
+        self._validate_owner(owner_token_hash)
         signals = self._collect_progress(owner_token_hash)
         stored_awards = {
             award.badge_id: award
@@ -119,8 +159,7 @@ class BadgeService:
 
     def award_completed_session(self, owner_token_hash: str) -> None:
         """Persist the first-session award from the completed session state alone."""
-        if not isinstance(owner_token_hash, str) or not owner_token_hash.strip():
-            raise ValueError("owner_token_hash must be a non-empty string.")
+        self._validate_owner(owner_token_hash)
         if not any(
             session.state is SessionState.COMPLETED
             for session in self._session_repository.list_sessions_by_owner(owner_token_hash)
@@ -146,8 +185,9 @@ class BadgeService:
 
     def _collect_progress(self, owner_token_hash: str) -> dict[str, int]:
         sessions = self._session_repository.list_sessions_by_owner(owner_token_hash)
-        all_answers = []
-        latest_answer_rows = []
+        has_submitted_answer = False
+        finished_answers: list[Answer] = []
+        latest_answer_rows: list[Answer] = []
         active_dates: set[date] = set()
         completed_session = False
 
@@ -157,7 +197,10 @@ class BadgeService:
             completed_session = completed_session or session.state is SessionState.COMPLETED
 
             answers = self._session_repository.list_answers_for_session(session.id)
-            all_answers.extend(answers)
+            has_submitted_answer = has_submitted_answer or bool(answers)
+            # Per-question grading can finish before the learner can see results.
+            if session.state in {SessionState.COMPLETED, SessionState.ENDED_EARLY}:
+                finished_answers.extend(answers)
             latest_by_question = {}
             for answer in answers:
                 current = latest_by_question.get(answer.question_ref)
@@ -169,7 +212,7 @@ class BadgeService:
 
         evaluations = {
             answer.ref: evaluation
-            for answer in all_answers
+            for answer in finished_answers
             if (
                 evaluation := self._evaluation_repository.get_completed_evaluation_for_answer(
                     answer.ref
@@ -180,10 +223,10 @@ class BadgeService:
 
         valid_citation = any(
             self._has_valid_citation(answer, evaluation)
-            for answer in all_answers
+            for answer in finished_answers
             if (evaluation := evaluations.get(answer.ref)) is not None
         )
-        improved_revision = self._has_improved_revision(all_answers, evaluations)
+        improved_revision = self._has_improved_revision(finished_answers, evaluations)
 
         categories: set[str] = set()
         question_cache = {}
@@ -213,7 +256,7 @@ class BadgeService:
 
         skill_progress = self._skill_progress(owner_token_hash)
         return {
-            "first-answer": int(bool(all_answers)),
+            "first-answer": int(has_submitted_answer),
             "first-evaluation": int(bool(evaluations)),
             "first-session": int(completed_session),
             "weekly-rhythm": best_week_days,

@@ -33,6 +33,8 @@ class SQLiteBadgeRepository:
         if self._path != ":memory:":
             Path(self._path).parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as connection, connection:
+            # Lock before inspecting the schema and include DDL in the transaction.
+            connection.execute("BEGIN IMMEDIATE")
             connection.execute(
                 """CREATE TABLE IF NOT EXISTS badge_awards (
                     owner_token_hash TEXT NOT NULL,
@@ -43,6 +45,7 @@ class SQLiteBadgeRepository:
             )
             columns = {row[1] for row in connection.execute("PRAGMA table_info(badge_awards)")}
             if "xp_reward" in columns:
+                connection.execute("DROP TABLE IF EXISTS badge_awards__migrated")
                 connection.execute(
                     """CREATE TABLE badge_awards__migrated (
                         owner_token_hash TEXT NOT NULL,

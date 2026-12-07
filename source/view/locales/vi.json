@@ -1822,10 +1822,10 @@
   "dash.activity_answer_count_many": "{n} câu trả lời",
   "dash.activity_show_more": "Xem thêm hoạt động",
   "dash.activity_toggle_group": "Thu gọn hoặc mở rộng nhóm hoạt động",
-  "dash.activity_completed_interviews_one": "Hoàn thành 1 phiên phỏng vấn",
-  "dash.activity_completed_interviews": "Hoàn thành {count} phiên phỏng vấn",
-  "dash.activity_completed_practice_one": "Hoàn thành 1 lượt luyện bổ trợ",
-  "dash.activity_completed_practice": "Hoàn thành {count} lượt luyện bổ trợ",
-  "dash.activity_unfinished_one": "Đã lưu 1 hoạt động chưa hoàn thành",
-  "dash.activity_unfinished": "Đã lưu {count} hoạt động chưa hoàn thành"
+  "dash.activity_completed_interviews_one": "1 phiên phỏng vấn · Hiện đã hoàn thành",
+  "dash.activity_completed_interviews": "{count} phiên phỏng vấn · Hiện đã hoàn thành",
+  "dash.activity_completed_practice_one": "1 lượt luyện bổ trợ · Hiện đã hoàn thành",
+  "dash.activity_completed_practice": "{count} lượt luyện bổ trợ · Hiện đã hoàn thành",
+  "dash.activity_unfinished_one": "1 hoạt động · Hiện chưa hoàn thành",
+  "dash.activity_unfinished": "{count} hoạt động · Hiện chưa hoàn thành"
 }

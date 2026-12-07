@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from calendar import monthrange
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta, timezone
 from functools import lru_cache
@@ -19,8 +20,7 @@ from source.Model.repositories.interfaces import (
 )
 
 VIETNAM_TZ = timezone(timedelta(hours=7))
-HEATMAP_WEEKS = 52
-HEATMAP_RECENT_WEEKS = 13
+HEATMAP_RECENT_DAYS = 90
 DIFFICULTY_ORDER = ("foundational", "applied", "intermediate", "advanced")
 TRACK_LABELS = {
     "java_backend": "Java Backend",
@@ -75,7 +75,7 @@ class DashboardKpis:
 
 @dataclass(frozen=True, slots=True)
 class HeatmapDay:
-    """Single day cell in the Monday-aligned 52-week activity heatmap."""
+    """Single calendar day in the activity heatmap."""
 
     date_iso: str
     weekday_index: int  # 0=Mon (T2) .. 6=Sun (CN)
@@ -540,60 +540,41 @@ class DashboardService:
         total_window = 0
         total_90d = 0
 
+        recent_cutoff: date | None = None
         if selected_year is not None:
             window_start = date(selected_year, 1, 1)
-            window_end = date(selected_year, 12, 31)
-            total_days = (window_end - window_start).days + 1
-            for offset in range(total_days):
-                day = window_start + timedelta(days=offset)
-                is_future = day > today_vn
-                a_cnt = 0 if is_future else answers_by_day.get(day, 0)
-                s_cnt = 0 if is_future else sessions_by_day.get(day, 0)
-                total_cnt = a_cnt + s_cnt
-                if not is_future:
-                    total_window += total_cnt
-                heatmap_days.append(
-                    HeatmapDay(
-                        date_iso=day.isoformat(),
-                        weekday_index=day.weekday(),
-                        count=total_cnt,
-                        answers_count=a_cnt,
-                        sessions_count=s_cnt,
-                        level=0 if is_future else _activity_level(total_cnt),
-                        is_today=(day == today_vn),
-                        is_future=is_future,
-                    )
-                )
+            window_end = grid_end = date(selected_year, 12, 31)
         else:
-            # Build Monday-aligned 52-week rolling past-year calendar ending on the current week's Sunday.
-            current_week_monday = today_vn - timedelta(days=today_vn.weekday())
-            window_start = current_week_monday - timedelta(weeks=HEATMAP_WEEKS - 1)
+            # Exclude the anniversary itself and clamp Feb 29 to Feb 28 in a non-leap year.
+            prior_year = today_vn.year - 1
+            anniversary_day = min(today_vn.day, monthrange(prior_year, today_vn.month)[1])
+            anniversary = today_vn.replace(year=prior_year, day=anniversary_day)
+            window_start = anniversary + timedelta(days=1)
             window_end = today_vn
-            total_days = HEATMAP_WEEKS * 7
-            recent_cutoff = today_vn - timedelta(days=HEATMAP_RECENT_WEEKS * 7 - 1)
+            grid_end = today_vn + timedelta(days=6 - today_vn.weekday())
+            recent_cutoff = today_vn - timedelta(days=HEATMAP_RECENT_DAYS - 1)
 
-            for offset in range(total_days):
-                day = window_start + timedelta(days=offset)
-                is_future = day > today_vn
-                a_cnt = 0 if is_future else answers_by_day.get(day, 0)
-                s_cnt = 0 if is_future else sessions_by_day.get(day, 0)
-                total_cnt = a_cnt + s_cnt
-                if not is_future:
-                    total_window += total_cnt
-                    if day >= recent_cutoff:
-                        total_90d += total_cnt
-                heatmap_days.append(
-                    HeatmapDay(
-                        date_iso=day.isoformat(),
-                        weekday_index=day.weekday(),
-                        count=total_cnt,
-                        answers_count=a_cnt,
-                        sessions_count=s_cnt,
-                        level=0 if is_future else _activity_level(total_cnt),
-                        is_today=(day == today_vn),
-                        is_future=is_future,
-                    )
+        for offset in range((grid_end - window_start).days + 1):
+            day = window_start + timedelta(days=offset)
+            is_future = day > window_end
+            a_cnt = 0 if is_future else answers_by_day.get(day, 0)
+            s_cnt = 0 if is_future else sessions_by_day.get(day, 0)
+            total_cnt = a_cnt + s_cnt
+            total_window += total_cnt
+            if recent_cutoff is not None and recent_cutoff <= day <= window_end:
+                total_90d += total_cnt
+            heatmap_days.append(
+                HeatmapDay(
+                    date_iso=day.isoformat(),
+                    weekday_index=day.weekday(),
+                    count=total_cnt,
+                    answers_count=a_cnt,
+                    sessions_count=s_cnt,
+                    level=_activity_level(total_cnt),
+                    is_today=(day == today_vn),
+                    is_future=is_future,
                 )
+            )
 
         window_start_iso = window_start.isoformat()
         window_end_iso = window_end.isoformat()

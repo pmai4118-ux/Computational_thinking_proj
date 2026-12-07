@@ -8,7 +8,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
-from typing import Any, Callable
+from typing import Any
 
 from fastapi import APIRouter, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -225,11 +225,7 @@ class EvaluationController:
                 Path(temp_name).unlink(missing_ok=True)
 
 
-def build_evaluation_router(
-    controller: SavedEvaluationController,
-    *,
-    badge_refresh: Callable[[str | None], None] | None = None,
-) -> APIRouter:
+def build_evaluation_router(controller: SavedEvaluationController) -> APIRouter:
     """Expose the P04 answer routes while sharing E09 ownership and presentation logic."""
     router = APIRouter(prefix="/api/answers", tags=["evaluations"])
 
@@ -240,12 +236,9 @@ def build_evaluation_router(
     ) -> EvaluationResultDTO:
         answer_ref = AnswerRevisionRef(AnswerId(answer_id), payload.answer_revision)
         session_id = controller.session_for_answer(answer_ref)
-        result = controller.evaluate(
+        return controller.evaluate(
             session_id, answer_ref, request.cookies.get(OWNER_COOKIE_NAME)
         ).result
-        if badge_refresh and getattr(request.state, "account_id", None):
-            badge_refresh(request.cookies.get(OWNER_COOKIE_NAME))
-        return result
 
     @router.get("/{answer_id}/evaluation", response_model=EvaluationResultDTO,
                 status_code=status.HTTP_200_OK)

@@ -8,6 +8,7 @@ from unittest.mock import Mock
 
 from fastapi.testclient import TestClient
 
+from source.Model.identity import hash_owner_token
 from source.config import load_settings
 from source.main import create_app
 from source.service.providers.fixture_provider import FixtureProvider
@@ -17,6 +18,44 @@ from test.fixtures.session_flow import (
     ensure_authenticated_client,
     wait_for_evaluation_queue,
 )
+
+
+def test_web_completion_awards_badges_without_opening_badge_catalog(tmp_path: Path) -> None:
+    app = create_app(
+        settings=load_settings({
+            "EVALUATION_PROVIDER": "fixture", "DATABASE_PATH": str(tmp_path / "web-badges.sqlite3"),
+        }),
+        interpreter=FixtureProvider(),
+    )
+    with TestClient(app) as client:
+        owner_hash = hash_owner_token(ensure_authenticated_client(client))
+        response = client.post("/api/sessions", json={})
+        assert response.status_code == 201
+        session = response.json()
+        session_id = session["session_id"]
+        for index in range(session["progress"]["total_questions"]):
+            question = session["current_question"]
+            submitted = client.post(
+                f"/sessions/{session_id}/answers",
+                data={
+                    "question_id": question["id"],
+                    "question_version": question["version"],
+                    "client_submission_id": f"web-badge-{index}",
+                    "text": f"Synthetic answer for question {index}.",
+                },
+                follow_redirects=False,
+            )
+            assert submitted.status_code == 303
+            session = client.get(f"/api/sessions/{session_id}").json()
+        assert session["state"] == "completed"
+        assert "first-session" in {
+            award.badge_id for award in app.state.container.badge_repo.list_awards(owner_hash)
+        }
+        wait_for_evaluation_queue(app)
+
+    assert {"first-session", "first-evaluation"} <= {
+        award.badge_id for award in app.state.container.badge_repo.list_awards(owner_hash)
+    }
 
 
 def test_deferred_four_question_flow_and_three_part_report(tmp_path: Path) -> None:

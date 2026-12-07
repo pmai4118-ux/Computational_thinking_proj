@@ -43,7 +43,6 @@ from source.Control.job_analysis_controller import (
 from source.Control.schemas import CreateSessionRequest, NextQuestionRequest, SaveDraftRequest, SubmitAnswerRequest
 from source.Control.saved_evaluation_controller import SavedEvaluationController
 from source.Model.evaluation import AnswerRevisionRef
-from source.Model.badge import BADGE_CATALOG
 from source.Model.ids import AnswerId
 from source.Model.ids import SessionId
 from source.view.i18n import asset_v, get_current_lang, t, tr, ui_catalogs, ui_error

@@ -42,6 +42,8 @@ class NotificationRepository:
             if str(self.database_path) != ":memory:":
                 connection.execute("PRAGMA journal_mode = WAL;")
             with connection:
+                # Lock before inspecting the schema and include DDL in the transaction.
+                connection.execute("BEGIN IMMEDIATE")
                 connection.execute(
                     """CREATE TABLE IF NOT EXISTS notifications (
                         id TEXT PRIMARY KEY,
@@ -60,6 +62,7 @@ class NotificationRepository:
                     "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'notifications'"
                 ).fetchone()
                 if table_row is not None and "'badge'" not in (table_row["sql"] or ""):
+                    connection.execute("DROP TABLE IF EXISTS notifications__migrated")
                     connection.execute(
                         """CREATE TABLE notifications__migrated (
                             id TEXT PRIMARY KEY,

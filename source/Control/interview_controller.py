@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 import logging
 import secrets
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, FastAPI, Request, Response, status
@@ -722,11 +722,7 @@ def register_api_exception_handlers(app: FastAPI) -> None:
         )
 
 
-def build_interview_router(
-    controller: InterviewController,
-    *,
-    badge_session_award: Callable[[str | None], None] | None = None,
-) -> APIRouter:
+def build_interview_router(controller: InterviewController) -> APIRouter:
     """Create the `/api/sessions` router bound to `controller`."""
     router = APIRouter(prefix="/api/sessions", tags=["sessions"])
 
@@ -795,18 +791,11 @@ def build_interview_router(
         payload: NextQuestionRequest,
         request: Request,
     ) -> SessionViewDTO:
-        result = controller.next_question(
+        return controller.next_question(
             SessionId(session_id),
             payload,
             owner_token=request.cookies.get(OWNER_COOKIE_NAME),
         )
-        if (
-            badge_session_award
-            and result.state is SchemaSessionState.COMPLETED
-            and getattr(request.state, "account_id", None)
-        ):
-            badge_session_award(request.cookies.get(OWNER_COOKIE_NAME))
-        return result
 
     return router
 

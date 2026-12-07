@@ -184,7 +184,7 @@
                     <a class="v2-nav-link{% if current_nav == 'badges' %} is-active{% endif %}"
                        href="/badges"{% if current_nav == 'badges' %} aria-current="page"{% endif %}>
                       {{ icon('award', 18, 'v2-nav-icon') }}
-                      <span>{{ t('badges.nav') }}</span>
+                      <span data-i18n="badges.nav">{{ t('badges.nav') }}</span>
                     </a>
                   </li>
                   <li>
@@ -386,7 +386,7 @@
           {% elif mobile_group == 'profile' %}
             <nav class="v2-mobile-subnav" aria-label="{{ 'Hồ sơ' | tr }}" data-i18n-aria-label-phrase="{{ 'Hồ sơ' }}">
               <a href="/profile" class="v2-subnav-pill{% if current_nav == 'profile' %} is-active{% endif %}"{% if current_nav == 'profile' %} aria-current="page"{% endif %} data-i18n-phrase="{{ 'Năng lực' }}">{{ 'Năng lực' | tr }}</a>
-              <a href="/badges" class="v2-subnav-pill{% if current_nav == 'badges' %} is-active{% endif %}"{% if current_nav == 'badges' %} aria-current="page"{% endif %}>{{ t('badges.nav') }}</a>
+              <a href="/badges" class="v2-subnav-pill{% if current_nav == 'badges' %} is-active{% endif %}"{% if current_nav == 'badges' %} aria-current="page"{% endif %} data-i18n="badges.nav">{{ t('badges.nav') }}</a>
               <a href="/history" class="v2-subnav-pill{% if current_nav == 'history' %} is-active{% endif %}"{% if current_nav == 'history' %} aria-current="page"{% endif %} data-i18n-phrase="{{ 'Lịch sử' }}">{{ 'Lịch sử' | tr }}</a>
               <a href="/auth/account" class="v2-subnav-pill{% if current_nav == 'account' %} is-active{% endif %}"{% if current_nav == 'account' %} aria-current="page"{% endif %} data-i18n="header.account">{{ t('header.account') }}</a>
             </nav>

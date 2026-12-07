@@ -30,6 +30,7 @@ from source.Model.repositories.interfaces import (
     JobPostingRepository,
     SessionRepository,
 )
+from source.service.badge_service import BadgeService
 from source.service.competency_profile_service import CompetencyProfileService
 from source.service.coverage import missing_coverage, missing_slot_coverage
 from source.service.diagnostic_selection_service import (
@@ -187,6 +188,7 @@ class InterviewService:
         evaluation_repo: EvaluationRepository | None = None,
         profile_service: CompetencyProfileService | None = None,
         notification_service: NotificationService | None = None,
+        badge_service: BadgeService | None = None,
         diagnostic_service: DiagnosticSelectionService | None = None,
         job_repo: JobPostingRepository | None = None,
         jd_seed_resolver: JDSeedResolver | None = None,
@@ -197,6 +199,7 @@ class InterviewService:
         self._evaluation_repo = evaluation_repo
         self._profile_service = profile_service
         self._notification_service = notification_service
+        self._badge_service = badge_service
         if self._notification_service is not None:
             self._notification_service.bind_assessment_repos(
                 session_repo=session_repo,
@@ -689,7 +692,7 @@ class InterviewService:
             if all(ref in answered for ref in session.question_refs):
                 session = self._session_repo.advance_session(session.id, session.current_index)
                 if session.state is SessionState.COMPLETED:
-                    self._refresh_profile_after_finish(session)
+                    self._after_session_finished(session)
         return self._build_snapshot(session)
 
     def list_owner_sessions(self, *, owner_token_hash: str) -> tuple[Session, ...]:
@@ -834,7 +837,7 @@ class InterviewService:
             except AnswerLockedError as error:
                 raise InvalidSessionStateError(str(error)) from error
             if advanced.state is SessionState.COMPLETED:
-                self._refresh_profile_after_finish(advanced)
+                self._after_session_finished(advanced)
             return self._build_snapshot(advanced)
         if session.state is SessionState.COMPLETED and from_question_index == len(session.question_refs) - 1:
             return self._build_snapshot(session)
@@ -873,7 +876,7 @@ class InterviewService:
         )
         stored = self._session_repo.update_session(updated)
         if next_state is SessionState.COMPLETED:
-            self._refresh_profile_after_finish(stored)
+            self._after_session_finished(stored)
         return self._build_snapshot(stored)
 
     def end_session(
@@ -906,10 +909,10 @@ class InterviewService:
             updated_at=datetime.now(UTC),
         )
         stored = self._session_repo.update_session(updated)
-        self._refresh_profile_after_finish(stored)
+        self._after_session_finished(stored)
         return stored
 
-    def _refresh_profile_after_finish(self, session: Session) -> None:
+    def _after_session_finished(self, session: Session) -> None:
         if self._notification_service is not None:
             try:
                 self._notification_service.record_session_finished(session)
@@ -938,6 +941,17 @@ class InterviewService:
                 self._profile_service.refresh(session.owner_token_hash)
             except Exception:
                 logger.exception("Could not refresh profile for finished session %s", session.id)
+        if self._badge_service is None:
+            return
+        if session.state is SessionState.COMPLETED:
+            try:
+                self._badge_service.award_completed_session(session.owner_token_hash)
+            except Exception:
+                logger.exception("Could not award the first-session badge for %s", session.id)
+        try:
+            self._badge_service.refresh_after_activity(session.owner_token_hash)
+        except Exception:
+            logger.exception("Could not refresh badges for finished session %s", session.id)
 
     def _build_snapshot(self, session: Session) -> SessionSnapshot:
         all_answers = self._session_repo.list_answers_for_session(session.id)

@@ -1822,10 +1822,10 @@
   "dash.activity_answer_count_many": "{n} answers",
   "dash.activity_show_more": "Show more activity",
   "dash.activity_toggle_group": "Collapse or expand activity group",
-  "dash.activity_completed_interviews_one": "Completed 1 interview session",
-  "dash.activity_completed_interviews": "Completed {count} interview sessions",
-  "dash.activity_completed_practice_one": "Completed 1 targeted practice",
-  "dash.activity_completed_practice": "Completed {count} targeted practice",
-  "dash.activity_unfinished_one": "Saved 1 unfinished activity",
-  "dash.activity_unfinished": "Saved {count} unfinished activities"
+  "dash.activity_completed_interviews_one": "1 interview session · Now complete",
+  "dash.activity_completed_interviews": "{count} interview sessions · Now complete",
+  "dash.activity_completed_practice_one": "1 targeted practice session · Now complete",
+  "dash.activity_completed_practice": "{count} targeted practice sessions · Now complete",
+  "dash.activity_unfinished_one": "1 activity · Still incomplete",
+  "dash.activity_unfinished": "{count} activities · Still incomplete"
 }

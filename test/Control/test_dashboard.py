@@ -125,7 +125,9 @@ def test_dashboard_empty_state_top_navigation_and_three_card_layout(tmp_path: Pa
         assert payload["kpis"]["rubric_average_percent"] is None
         assert payload["kpis"]["current_streak_days"] == 0
         assert payload["kpis"]["longest_streak_days"] == 0
-        assert len(payload["heatmap"]["days"]) == 52 * 7
+        heatmap_days = payload["heatmap"]["days"]
+        assert sum(not day["is_future"] for day in heatmap_days) in (365, 366)
+        assert heatmap_days[-1]["weekday_index"] == 6
         assert payload["heatmap"]["total_activities_52w"] == 0
         assert payload["heatmap"]["total_active_days_52w"] == 0
         assert payload["heatmap"]["selected_year"] is None
@@ -577,7 +579,7 @@ def test_dashboard_api_display_locale_en_has_no_vietnamese_leaks(
             level="intern_fresher",
             language="vi",
         )[:4]
-        now = datetime(2026, 12, 5, 7, 0, tzinfo=UTC)
+        now = datetime.now(UTC)
 
         # 1. Dateless expired single-question session -> "Xem trạng thái" & "(1 câu hỏi)"
         expired_single = Session(
@@ -784,6 +786,68 @@ def test_dashboard_deduplicates_bilingual_family_progress_and_falls_back_for_syn
         assert sum(item["total"] for item in by_diff.values()) == 97
         assert sum(item["family_total"] for item in by_diff.values()) == 49
         assert sum(item["family_solved"] for item in by_diff.values()) == 2
+
+
+@pytest.mark.parametrize(
+    ("now", "expected_start"),
+    [
+        (datetime(2026, 12, 7, 7, tzinfo=UTC), datetime(2025, 12, 8, 7, tzinfo=UTC)),
+        (datetime(2024, 2, 29, 7, tzinfo=UTC), datetime(2023, 3, 1, 7, tzinfo=UTC)),
+    ],
+)
+def test_dashboard_past_year_includes_full_calendar_window(
+    now: datetime, expected_start: datetime,
+) -> None:
+    store = InMemoryRepositoryStore()
+    owner_hash = "owner-hash-date-boundaries"
+    dates = {
+        "outside-year": expected_start - timedelta(days=1),
+        "first-day-in-year": expected_start,
+        "outside-90-days": now - timedelta(days=90),
+        "first-day-in-90-days": now - timedelta(days=89),
+        "future": now + timedelta(days=1),
+    }
+    for name, created_at in dates.items():
+        store.create_session(
+            Session(
+                id=SessionId(f"session.dash.{name}"),
+                owner_token_hash=owner_hash,
+                role="backend_developer",
+                level="intern_fresher",
+                language="vi",
+                state=SessionState.IN_PROGRESS,
+                question_refs=(VersionedRef(QuestionId("question.dash.boundary"), 1),),
+                created_at=created_at,
+            )
+        )
+    service = DashboardService(
+        content_repo=store, session_repo=store, evaluation_repo=store,
+    )
+
+    summary = service.build(owner_token_hash=owner_hash, now=now)
+
+    assert summary.heatmap.days[0].date_iso == expected_start.date().isoformat()
+    assert summary.heatmap.total_activities_52w == 3
+    assert summary.heatmap.total_activities_90d == 1
+    assert summary.heatmap.days[-1].weekday_index == 6
+    assert [str(event.session_id) for event in summary.activity_events] == [
+        "session.dash.first-day-in-90-days",
+        "session.dash.outside-90-days",
+        "session.dash.first-day-in-year",
+    ]
+
+    prior_year = expected_start.year
+    historical = service.build(owner_token_hash=owner_hash, now=now, year=prior_year)
+    prior_session_ids = {
+        f"session.dash.{name}" for name, created_at in dates.items()
+        if created_at.year == prior_year
+    }
+
+    assert historical.heatmap.days[0].date_iso == f"{prior_year}-01-01"
+    assert historical.heatmap.days[-1].date_iso == f"{prior_year}-12-31"
+    assert historical.heatmap.total_activities_52w == len(prior_session_ids)
+    assert historical.heatmap.total_activities_90d == 0
+    assert {str(event.session_id) for event in historical.activity_events} == prior_session_ids
 
 
 def test_dashboard_year_filter_and_activity_events_for_prior_years(

@@ -957,12 +957,14 @@ test("question_bank.js blocks stray '/' input within 60ms of '/' shortcut and Es
   assert.equal(activeElement, openerBtn);
 });
 
-test("dashboard.js renders 48-family ring/tiers with Upcoming empty rows and Escape dismisses both info popover and cell tooltip", () => {
+function dashboardBrowser() {
   const dashScript = fs.readFileSync(
     path.join(__dirname, "../../source/view/static/js/dashboard.js"), "utf8"
   );
   let activeElement = null;
   const docHandlers = new Map();
+  const windowHandlers = new Map();
+  const requests = [];
   const makeNode = (tagName = "DIV", className = "") => {
     const listeners = new Map();
     const attrs = new Map();
@@ -971,7 +973,7 @@ test("dashboard.js renders 48-family ring/tiers with Upcoming empty rows and Esc
       className,
       hidden: false,
       disabled: false,
-      value: "52w",
+      value: "",
       textContent: "",
       dataset: {},
       style: { setProperty() {} },
@@ -1013,9 +1015,14 @@ test("dashboard.js renders 48-family ring/tiers with Upcoming empty rows and Esc
 
   const qSolved = makeNode("STRONG");
   const qTotal = makeNode("SPAN");
-  const attLabel = makeNode("SPAN");
+  const ring = makeNode("BUTTON");
   const diffList = makeNode("DIV");
   const hmGrid = makeNode("DIV");
+  const hmCount = makeNode("STRONG");
+  const hmScroll = makeNode("DIV");
+  Object.assign(hmScroll, { scrollWidth: 1200, clientWidth: 600, scrollLeft: 0 });
+  const rangeSelect = makeNode("SELECT");
+  const activityHost = makeNode("DIV");
   const hmStage = makeNode("DIV", "dash-hm-stage");
   hmStage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 600, height: 140 });
   const hmTooltip = makeNode("DIV", "dash-hm-tooltip");
@@ -1033,6 +1040,15 @@ test("dashboard.js renders 48-family ring/tiers with Upcoming empty rows and Esc
     has_pending_evaluations: false,
     history_total: 0,
     recent_sessions: [],
+    activity_events: [{
+      date: "2026-12-05",
+      session_id: "session.1",
+      state: "completed",
+      kind_label: "Phiên luyện phỏng vấn",
+      title: "Phiên luyện phỏng vấn #1",
+      track_label: "Python Backend",
+      action_url: "/sessions/session.1/summary",
+    }],
     kpis: {
       answered_questions_total: 2,
       unique_questions_solved: 2,
@@ -1056,6 +1072,8 @@ test("dashboard.js renders 48-family ring/tiers with Upcoming empty rows and Esc
     },
     heatmap: {
       year: 2026,
+      available_years: [2025, 2024],
+      selected_year: null,
       total_activities_52w: 1,
       total_activities_90d: 1,
       total_active_days_52w: 1,
@@ -1078,27 +1096,35 @@ test("dashboard.js renders 48-family ring/tiers with Upcoming empty rows and Esc
   const selectors = {
     "[data-dash-q-solved]": qSolved,
     "[data-dash-q-total]": qTotal,
-    "[data-dash-attempting-label]": attLabel,
+    "[data-dash-ring-trigger]": ring,
     "[data-dash-diff-list]": diffList,
     "[data-dash-heatmap-grid]": hmGrid,
+    "[data-dash-heatmap-scroll]": hmScroll,
+    "[data-dash-hm-count]": hmCount,
+    "[data-dash-range-select]": rangeSelect,
+    "[data-dash-activity-host]": activityHost,
     "[data-dash-hm-tooltip]": hmTooltip,
     "[data-dash-hm-info-btn]": hmInfoBtn,
     "[data-dash-hm-info-panel]": hmInfoPanel,
     "[data-dash-hm-info-wrap]": hmInfoWrap,
   };
 
-  let allCells = [];
+  const heatmapCells = () => hmGrid.children
+    .flatMap((month) => month.children[0].children)
+    .filter((node) => node.className.split(" ").includes("dash-cell") && !node.disabled);
   const root = {
     querySelector: (sel) => selectors[sel] || null,
-    querySelectorAll: (sel) => (sel === ".dash-cell.is-selected" ? allCells.filter((c) => c.className.includes("is-selected")) : []),
+    querySelectorAll: (sel) => sel === ".dash-cell:not(:disabled)" ? heatmapCells() : [],
   };
 
   const sandbox = {
     window: {
-      InterviewApi: {},
+      InterviewApi: {
+        getDashboard: (year) => new Promise((resolve, reject) => requests.push({ year, resolve, reject })),
+      },
       setTimeout: () => 1,
       clearTimeout() {},
-      addEventListener() {},
+      addEventListener(name, cb) { windowHandlers.set(name, cb); },
     },
     document: {
       hidden: false,
@@ -1107,11 +1133,7 @@ test("dashboard.js renders 48-family ring/tiers with Upcoming empty rows and Esc
       getElementById: (id) => (id === "dashboard-initial-data" ? { textContent: JSON.stringify(initialPayload) } : null),
       querySelector: (sel) => (sel === "[data-dashboard-root]" ? root : null),
       addEventListener(name, cb) { docHandlers.set(name, cb); },
-      createElement: (tag) => {
-        const n = makeNode(tag.toUpperCase());
-        if (tag === "button") allCells.push(n);
-        return n;
-      },
+      createElement: (tag) => makeNode(tag.toUpperCase()),
       createTextNode: (t) => ({ textContent: t }),
       createDocumentFragment: () => {
         const f = makeNode("FRAG");
@@ -1133,11 +1155,25 @@ test("dashboard.js renders 48-family ring/tiers with Upcoming empty rows and Esc
   };
 
   vm.runInNewContext(dashScript, sandbox);
+  return {
+    qSolved, qTotal, ring, diffList, hmTooltip, hmInfoBtn, hmInfoPanel, heatmapCells,
+    initialPayload, hmCount, hmScroll, rangeSelect, activityHost, requests, docHandlers,
+    get activeElement() { return activeElement; },
+    refresh: () => windowHandlers.get("focus")(),
+    selectYear(year) {
+      rangeSelect.value = String(year);
+      rangeSelect.emit("change");
+    },
+  };
+}
 
-  // 1. Visible ring and difficulty rows show 1 / 48, 12, 36, and "Chưa mở" for 0-total tiers!
+test("dashboard renders progress accessibly and Escape dismisses heatmap overlays", () => {
+  const dashboard = dashboardBrowser();
+  const { qSolved, qTotal, ring, diffList, hmTooltip, hmInfoBtn, hmInfoPanel, heatmapCells, docHandlers } = dashboard;
+
   assert.equal(qSolved.textContent, "1");
   assert.equal(qTotal.textContent, "48");
-  assert.equal(attLabel.textContent, "2 Đang làm");
+  assert.match(ring.getAttribute("aria-label"), /2 đang làm/);
   assert.equal(diffList.children.length, 4);
   assert.equal(diffList.children[2].children[1].textContent, "Chưa mở");
   assert.equal(diffList.children[3].children[1].textContent, "Chưa mở");
@@ -1148,13 +1184,14 @@ test("dashboard.js renders 48-family ring/tiers with Upcoming empty rows and Esc
   assert.equal(hmInfoPanel.hidden, false);
   assert.equal(hmInfoBtn.getAttribute("aria-expanded"), "true");
 
-  assert.equal(allCells.length, 1);
-  const todayCell = allCells[0];
+  assert.equal(heatmapCells().length, 1);
+  const [todayCell] = heatmapCells();
   todayCell.focus();
   todayCell.emit("focus");
   todayCell.emit("click");
   assert.equal(hmTooltip.hidden, false);
-  assert.equal(activeElement, todayCell);
+  assert.equal(todayCell.getAttribute("aria-pressed"), "true");
+  assert.equal(dashboard.activeElement, todayCell);
 
   // 3. Pressing Escape while focus remains on .dash-cell hides BOTH #dash-hm-info-panel and [data-dash-hm-tooltip]!
   let escPrevented = false;
@@ -1166,5 +1203,73 @@ test("dashboard.js renders 48-family ring/tiers with Upcoming empty rows and Esc
   assert.equal(hmInfoPanel.hidden, true);
   assert.equal(hmInfoBtn.getAttribute("aria-expanded"), "false");
   assert.equal(hmTooltip.hidden, true);
-  assert.equal(activeElement, todayCell);
+  assert.equal(todayCell.getAttribute("aria-pressed"), "false");
+  assert.equal(dashboard.activeElement, todayCell);
+});
+
+test("dashboard honors the latest year after a pending poll and restores the prior year on failure", async () => {
+  const dashboard = dashboardBrowser();
+  const { initialPayload, requests, hmCount, rangeSelect } = dashboard;
+  dashboard.refresh();
+  dashboard.selectYear(2025);
+  dashboard.selectYear(2024);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].year, null);
+
+  requests[0].resolve({ ...initialPayload, heatmap: { ...initialPayload.heatmap, total_activities_52w: 99 } });
+  await new Promise(setImmediate);
+  assert.equal(hmCount.textContent, "1");
+  assert.equal(rangeSelect.value, "2024");
+  assert.equal(requests[1].year, 2024);
+
+  requests[1].resolve({
+    ...initialPayload,
+    heatmap: { ...initialPayload.heatmap, selected_year: 2024, total_activities_52w: 3, days: [] },
+  });
+  await new Promise(setImmediate);
+  assert.equal(hmCount.textContent, "3");
+
+  dashboard.selectYear(2025);
+  assert.equal(requests[2].year, 2025);
+  requests[2].reject(new Error("offline"));
+  await new Promise(setImmediate);
+  assert.equal(rangeSelect.value, "2024");
+  assert.equal(hmCount.textContent, "3");
+});
+
+test("dashboard refresh keeps heatmap focus and scroll, and preserves collapsed activity groups", async () => {
+  const dashboard = dashboardBrowser();
+  const { initialPayload, requests, heatmapCells, hmScroll, activityHost } = dashboard;
+  const activityGroup = () => activityHost.children[0].children[1].children[0];
+  const groupToggle = () => activityGroup().children[1].children[1];
+  const groupList = () => activityGroup().children[2];
+  assert.equal(activityGroup().children[1].children[0].textContent, "1 phiên phỏng vấn · Hiện đã hoàn thành");
+  const [cell] = heatmapCells();
+  cell.focus();
+  hmScroll.scrollLeft = 300;
+  groupToggle().emit("click");
+  assert.equal(groupList().hidden, true);
+
+  dashboard.refresh();
+  requests[0].resolve({ ...initialPayload, generated_at: "2026-12-05T08:00:30Z" });
+  await new Promise(setImmediate);
+  assert.equal(heatmapCells()[0], cell);
+  assert.equal(dashboard.activeElement, cell);
+  assert.equal(hmScroll.scrollLeft, 300);
+  assert.equal(groupList().hidden, true);
+
+  dashboard.refresh();
+  requests[1].resolve({
+    ...initialPayload,
+    heatmap: {
+      ...initialPayload.heatmap,
+      total_activities_52w: 2,
+      days: [{ ...initialPayload.heatmap.days[0], count: 2, answers_count: 2 }],
+    },
+    activity_events: [{ ...initialPayload.activity_events[0], answers_count: 2 }],
+  });
+  await new Promise(setImmediate);
+  assert.equal(dashboard.activeElement, heatmapCells()[0]);
+  assert.equal(hmScroll.scrollLeft, 300);
+  assert.equal(groupList().hidden, true);
 });

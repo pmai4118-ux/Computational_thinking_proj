@@ -63,6 +63,12 @@ def test_sidebar_footer_exposes_notifications_language_theme_toggle_and_account_
     assert 'href="/auth/account"' in rendered
 
 
+def test_badge_navigation_is_included_in_in_place_language_switching() -> None:
+    env = create_template_environment()
+    rendered = env.get_template("base.html").render(account_authenticated=True, nav_active="profile")
+    assert rendered.count('data-i18n="badges.nav"') == 2
+
+
 def test_u01_base_template_renders_semantic_vietnamese_landmarks_skip_link_and_demo_badge() -> None:
     env = create_template_environment()
     child = env.from_string(

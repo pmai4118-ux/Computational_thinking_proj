@@ -28,6 +28,12 @@
   let ringHoverPreview = false;
   let pollTimer = null;
   let isFetching = false;
+  let rangeRevision = 0;
+  let queuedManualRefresh = false;
+  let renderedHeatmapKey = null;
+  let renderedHeatmapYear;
+  let renderedActivityKey = null;
+  const collapsedActivityGroups = new Set();
 
   const DIFFICULTY_ORDER = ["foundational", "applied", "intermediate", "advanced"];
 
@@ -479,7 +485,6 @@
     const decidableCount = Math.max(0, Number(kpis.decidable_evaluations_count ?? 0));
     const unresolvedCount = Math.max(0, Number(kpis.unresolved_evaluations_count ?? 0));
     const pendingCount = Math.max(0, Number(kpis.pending_evaluations_count ?? 0));
-    const totalSubs = Math.max(0, Number(kpis.answered_questions_total ?? 0));
     const hasAvg = kpis.rubric_average_percent !== null && kpis.rubric_average_percent !== undefined;
 
     // Center Solved View
@@ -753,9 +758,7 @@
     const select = $("[data-dash-range-select]");
     if (!select) return;
     const years = Array.isArray(heatmap.available_years) ? heatmap.available_years : [];
-    const activeVal = heatmap.selected_year !== null && heatmap.selected_year !== undefined
-      ? String(heatmap.selected_year)
-      : "";
+    const activeVal = selectedYear === null ? "" : String(selectedYear);
     const frag = document.createDocumentFragment();
     const pastOpt = document.createElement("option");
     pastOpt.value = "";
@@ -780,6 +783,13 @@
     const phraseEl = $("[data-dash-hm-phrase]");
     if (!gridHost || !heatmap) return;
 
+    const renderKey = JSON.stringify([isEn, heatmap]);
+    if (renderedHeatmapKey === renderKey) return;
+    const focusedDate = document.activeElement?.dataset?.date;
+    const heatmapYear = heatmap.selected_year ?? null;
+    const rangeChanged = renderedHeatmapYear !== heatmapYear;
+    renderedHeatmapKey = renderKey;
+    renderedHeatmapYear = heatmapYear;
     syncWeekdayAxisLabels();
     syncYearOptions(heatmap);
     gridHost.setAttribute("role", "group");
@@ -869,6 +879,7 @@
           btn.setAttribute("tabindex", "-1");
           btn.setAttribute("aria-disabled", "true");
         } else {
+          btn.setAttribute("aria-pressed", String(selectedDate === day.date));
           const entryIdx = enabledEntries.length;
           enabledEntries.push({ day, btn, summaryText, tooltipText });
 
@@ -883,9 +894,8 @@
             setRovingTabindex(entryIdx);
             selectedDate = selectedDate === day.date ? null : day.date;
             visibleMonthLimit = 2;
-            enabledEntries.forEach((e) => e.btn.classList.remove("is-selected"));
+            syncSelectedCells();
             if (selectedDate === day.date) {
-              btn.classList.add("is-selected");
               onInspect();
             } else {
               hideTooltip();
@@ -922,9 +932,12 @@
     }
 
     // Roving tabindex: ONLY ONE enabled cell has tabindex="0"
-    let rovingIdx = -1;
+    const focusedIdx = focusedDate
+      ? enabledEntries.findIndex((entry) => entry.day.date === focusedDate)
+      : -1;
+    let rovingIdx = focusedIdx;
     if (enabledEntries.length > 0) {
-      if (selectedDate) {
+      if (rovingIdx < 0 && selectedDate) {
         rovingIdx = enabledEntries.findIndex((e) => e.day.date === selectedDate);
       }
       if (rovingIdx < 0) {
@@ -954,8 +967,7 @@
       const target = enabledEntries[rovingIdx];
       selectedDate = target.day.date;
       visibleMonthLimit = 2;
-      enabledEntries.forEach((e) => e.btn.classList.remove("is-selected"));
-      target.btn.classList.add("is-selected");
+      syncSelectedCells();
       target.btn.focus?.();
       target.btn.scrollIntoView?.({ block: "nearest", inline: "nearest" });
       showTooltipForCell(target.btn, target.tooltipText);
@@ -965,7 +977,11 @@
     gridHost.replaceChildren(frag);
     hideTooltip();
 
-    if (scrollEl) {
+    if (focusedIdx >= 0) {
+      enabledEntries[focusedIdx].btn.focus?.({ preventScroll: true });
+    }
+
+    if (scrollEl && rangeChanged && focusedIdx < 0) {
       const scrollRight = () => {
         if (scrollEl.scrollWidth > scrollEl.clientWidth) {
           scrollEl.scrollLeft = scrollEl.scrollWidth;
@@ -977,6 +993,14 @@
         scrollRight();
       }
     }
+  }
+
+  function syncSelectedCells() {
+    $$(".dash-cell:not(:disabled)").forEach((cell) => {
+      const isSelected = cell.dataset.date === selectedDate;
+      cell.classList.toggle("is-selected", isSelected);
+      cell.setAttribute("aria-pressed", String(isSelected));
+    });
   }
 
   /* ---- 5. Practice Activities Timeline ---- */
@@ -1027,7 +1051,9 @@
       : "dash-act-track-dot dash-act-track-dot--python";
   }
 
-  function buildActivityCategoryGroup(iconKind, groupLabel, items) {
+  function buildActivityCategoryGroup(monthKey, iconKind, groupLabel, items) {
+    const groupKey = `${monthKey}-${iconKind}`;
+    const isExpanded = !collapsedActivityGroups.has(groupKey);
     const group = el("div", "dash-act-group");
     const iconWrap = el("span", "dash-act-node-icon");
     iconWrap.append(activityIconSvg(iconKind));
@@ -1035,7 +1061,8 @@
     const head = el("div", "dash-act-group-head");
     const toggleBtn = el("button", "dash-act-group-toggle");
     toggleBtn.type = "button";
-    toggleBtn.setAttribute("aria-expanded", "true");
+    toggleBtn.setAttribute("aria-expanded", String(isExpanded));
+    toggleBtn.setAttribute("aria-controls", `dash-activity-${groupKey}`);
     toggleBtn.setAttribute(
       "aria-label",
       ui("dash.activity_toggle_group", isEn ? "Collapse or expand activity group" : "Thu gọn hoặc mở rộng nhóm hoạt động"),
@@ -1045,6 +1072,8 @@
     head.append(el("p", "dash-act-group-title", groupLabel), toggleBtn);
 
     const sublist = el("ul", "dash-act-sublist");
+    sublist.id = `dash-activity-${groupKey}`;
+    sublist.hidden = !isExpanded;
     for (const ev of items) {
       const li = el("li", "dash-act-session-row");
       const left = el("div", "dash-act-session-row__left");
@@ -1068,6 +1097,8 @@
 
     toggleBtn.addEventListener("click", () => {
       const open = toggleBtn.getAttribute("aria-expanded") !== "true";
+      if (open) collapsedActivityGroups.delete(groupKey);
+      else collapsedActivityGroups.add(groupKey);
       toggleBtn.setAttribute("aria-expanded", String(open));
       sublist.hidden = !open;
     });
@@ -1097,37 +1128,37 @@
     if (completedInterviews.length > 0) {
       const n = completedInterviews.length;
       const label = n === 1
-        ? ui("dash.activity_completed_interviews_one", isEn ? "Completed 1 interview session" : "Hoàn thành 1 phiên phỏng vấn")
+        ? ui("dash.activity_completed_interviews_one", isEn ? "1 interview session · Now complete" : "1 phiên phỏng vấn · Hiện đã hoàn thành")
         : ui(
             "dash.activity_completed_interviews",
-            isEn ? `Completed ${n} interview sessions` : `Hoàn thành ${n} phiên phỏng vấn`,
+            isEn ? `${n} interview sessions · Now complete` : `${n} phiên phỏng vấn · Hiện đã hoàn thành`,
             { count: n },
           );
-      rail.append(buildActivityCategoryGroup("completed_interview", label, completedInterviews));
+      rail.append(buildActivityCategoryGroup(monthKey, "completed_interview", label, completedInterviews));
     }
 
     if (completedPractice.length > 0) {
       const n = completedPractice.length;
       const label = n === 1
-        ? ui("dash.activity_completed_practice_one", isEn ? "Completed 1 targeted practice" : "Hoàn thành 1 lượt luyện bổ trợ")
+        ? ui("dash.activity_completed_practice_one", isEn ? "1 targeted practice session · Now complete" : "1 lượt luyện bổ trợ · Hiện đã hoàn thành")
         : ui(
             "dash.activity_completed_practice",
-            isEn ? `Completed ${n} targeted practice` : `Hoàn thành ${n} lượt luyện bổ trợ`,
+            isEn ? `${n} targeted practice sessions · Now complete` : `${n} lượt luyện bổ trợ · Hiện đã hoàn thành`,
             { count: n },
           );
-      rail.append(buildActivityCategoryGroup("completed_practice", label, completedPractice));
+      rail.append(buildActivityCategoryGroup(monthKey, "completed_practice", label, completedPractice));
     }
 
     if (unfinishedActivities.length > 0) {
       const n = unfinishedActivities.length;
       const label = n === 1
-        ? ui("dash.activity_unfinished_one", isEn ? "Saved 1 unfinished activity" : "Đã lưu 1 hoạt động chưa hoàn thành")
+        ? ui("dash.activity_unfinished_one", isEn ? "1 activity · Still incomplete" : "1 hoạt động · Hiện chưa hoàn thành")
         : ui(
             "dash.activity_unfinished",
-            isEn ? `Saved ${n} unfinished activities` : `Đã lưu ${n} hoạt động chưa hoàn thành`,
+            isEn ? `${n} activities · Still incomplete` : `${n} hoạt động · Hiện chưa hoàn thành`,
             { count: n },
           );
-      rail.append(buildActivityCategoryGroup("unfinished", label, unfinishedActivities));
+      rail.append(buildActivityCategoryGroup(monthKey, "unfinished", label, unfinishedActivities));
     }
 
     period.append(rail);
@@ -1142,6 +1173,9 @@
     if (!host) return;
 
     const allEvents = Array.isArray(data?.activity_events) ? data.activity_events : [];
+    const renderKey = JSON.stringify([isEn, selectedDate, selectedDate && accountName, visibleMonthLimit, allEvents]);
+    if (renderedActivityKey === renderKey) return;
+    renderedActivityKey = renderKey;
 
     // Update selected-date filter chip
     if (filterPill && filterLabel) {
@@ -1301,8 +1335,13 @@
   }
 
   async function refreshLive(isManual = false) {
-    if (isFetching || !api || typeof api.getDashboard !== "function") return;
+    if (!api || typeof api.getDashboard !== "function") return;
+    if (isFetching) {
+      queuedManualRefresh = queuedManualRefresh || isManual;
+      return;
+    }
     isFetching = true;
+    const requestedRevision = rangeRevision;
     const refreshBtn = $("[data-dash-refresh]");
     if (refreshBtn) {
       refreshBtn.classList.add("is-loading");
@@ -1311,9 +1350,19 @@
 
     try {
       const fresh = await api.getDashboard(selectedYear);
+      if (requestedRevision !== rangeRevision) return;
+      selectedYear = fresh.heatmap?.selected_year ?? null;
+      if (rangeSelect) rangeSelect.value = selectedYear === null ? "" : String(selectedYear);
+      if (selectedYear !== (state?.heatmap?.selected_year ?? null)) {
+        selectedDate = null;
+        visibleMonthLimit = 2;
+      }
       renderAll(fresh);
       if (isManual) void loadAccountAndGaps();
     } catch (_error) {
+      if (requestedRevision !== rangeRevision) return;
+      selectedYear = state?.heatmap?.selected_year ?? null;
+      if (rangeSelect) rangeSelect.value = selectedYear === null ? "" : String(selectedYear);
       const syncText = $("[data-dash-sync-text]");
       if (syncText) {
         syncText.classList.add("is-error");
@@ -1325,6 +1374,11 @@
       if (refreshBtn) {
         refreshBtn.classList.remove("is-loading");
         refreshBtn.disabled = false;
+      }
+      if (requestedRevision !== rangeRevision || queuedManualRefresh) {
+        const nextIsManual = queuedManualRefresh;
+        queuedManualRefresh = false;
+        void refreshLive(nextIsManual);
       }
     }
   }
@@ -1412,7 +1466,7 @@
     if (selectedDate) {
       selectedDate = null;
       visibleMonthLimit = 2;
-      $$(".dash-cell.is-selected").forEach((cell) => cell.classList.remove("is-selected"));
+      syncSelectedCells();
       if (state) renderContributionActivity(state);
       dismissed = true;
     }
@@ -1428,8 +1482,7 @@
       const nextYear = rawVal ? Number(rawVal) : null;
       if (nextYear === selectedYear) return;
       selectedYear = Number.isFinite(nextYear) ? nextYear : null;
-      selectedDate = null;
-      visibleMonthLimit = 2;
+      rangeRevision += 1;
       void refreshLive(false);
     });
   }
@@ -1437,7 +1490,7 @@
   $("[data-dash-activity-clear]")?.addEventListener("click", () => {
     selectedDate = null;
     visibleMonthLimit = 2;
-    $$(".dash-cell.is-selected").forEach((cell) => cell.classList.remove("is-selected"));
+    syncSelectedCells();
     hideTooltip();
     if (state) renderContributionActivity(state);
   });
@@ -1481,6 +1534,7 @@
   if (initialScript && initialScript.textContent) {
     try {
       const initialData = JSON.parse(initialScript.textContent);
+      selectedYear = initialData.heatmap?.selected_year ?? null;
       renderAll(initialData);
     } catch (_parseErr) {
       void refreshLive(false);
