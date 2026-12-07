@@ -108,6 +108,10 @@ Argon2id. Tài khoản demo không được tạo trong chế độ live. Mỗi 
 database riêng trong `.local/`, nên không có hồ sơ hoặc thông tin đăng nhập nào được
 đẩy lên GitHub.
 
+Để tạo sẵn dữ liệu cho buổi demo (10 phiên, lịch sử luyện tập và achievement), xem
+hướng dẫn [Demo showcase](docs/DEMO_SHOWCASE.md). Database showcase được tạo riêng
+trong `.local/` và không được commit.
+
 ---
 
 ## 4. Running the Application (Live vs. Offline Modes)
