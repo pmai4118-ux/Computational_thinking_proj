@@ -636,6 +636,50 @@ def test_deterministic_blind_spot_extraction_covers_all_canonical_tags(tmp_path:
     assert BlindSpotKind.LOCK_HELD_ACROSS_SLOW_IO in {t.code for t in pool_tags}
 
 
+def test_dual_write_phrase_does_not_override_met_transaction_rubric():
+    answer_ref = AnswerRevisionRef(AnswerId("ans.transaction"), 1)
+    evaluation = EvaluationResult(
+        id=EvaluationId("eval.transaction"),
+        version=1,
+        status=EvaluationStatus.COMPLETED,
+        answer_ref=answer_ref,
+        question_ref=VersionedRef(QuestionId("case.inventory.transaction"), 1),
+        rubric_ref=VersionedRef(RubricId("rubric.transaction"), 1),
+        criterion_checks=(
+            CriterionCheck(
+                CriterionId("c.transaction.invariant"),
+                CriterionStatus.MET,
+                2,
+                (),
+                "Business and outbox writes share a transaction.",
+            ),
+            CriterionCheck(
+                CriterionId("c.transaction.tests"),
+                CriterionStatus.UNMET,
+                1,
+                (),
+                "Rollback test is missing.",
+            ),
+        ),
+        total_score=3,
+        maximum_score=4,
+        evaluated_at=datetime.now(UTC),
+    )
+
+    tags = derive_replay_blind_spots(
+        question_id=QuestionId("case.inventory.transaction"),
+        nodes=(),
+        answer_text=(
+            "Avoid dual-write: insert the business record and outbox entry "
+            "in one database transaction."
+        ),
+        evaluation=evaluation,
+        linked_answer_present=True,
+    )
+
+    assert BlindSpotKind.SPLIT_TRANSACTION_BOUNDARY not in {tag.code for tag in tags}
+
+
 def test_standalone_replay_and_html_studio_page_render_cleanly(tmp_path: Path) -> None:
     app = _app(tmp_path, "replay-standalone.sqlite3")
     with TestClient(app) as client:

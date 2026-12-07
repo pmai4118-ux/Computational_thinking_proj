@@ -348,7 +348,10 @@ def derive_replay_blind_spots(
             "commit trước rồi",
             "dual-write",
         )
-    ) or any("n_split" in n.id or "pitfall" in n.id for n in matched_nodes)
+    )
+    has_matched_split_tx_branch = any(
+        "n_split" in node.id or "pitfall" in node.id for node in matched_nodes
+    )
     has_slow_io_cue = (
         "pool_exhaustion" in qid_str
         or "async_job_queue" in qid_str
@@ -395,10 +398,16 @@ def derive_replay_blind_spots(
 
     # 5. SPLIT_TRANSACTION_BOUNDARY
     inv_unmet = unmet_by_type.get("invariant_preservation")
-    if has_split_tx_cue or (
+    has_rubric_evidence_for_split = inv_unmet is not None and has_split_tx_cue
+    has_case_invariant_failure = (
         inv_unmet is not None
         and any(k in qid_str for k in ("inventory", "webhook", "outbox", "transfer"))
         and (inv_unmet[1] == 1 or "rollback" not in lower_ans)
+    )
+    if (
+        has_matched_split_tx_branch
+        or has_rubric_evidence_for_split
+        or has_case_invariant_failure
     ):
         cid = inv_unmet[0] if inv_unmet is not None else None
         _emit(

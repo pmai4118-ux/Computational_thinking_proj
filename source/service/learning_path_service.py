@@ -1266,7 +1266,9 @@ class LearningPathService:
         lessons = self.python_lessons if is_python else self.lessons
 
         keys_set = {k.strip() for k in completed_item_keys if k and k.strip()}
-        completed_lessons = set(updated.get("completed_lesson_ids", ()))
+        # Repository progress keys are the source of truth: users can uncheck a
+        # lesson, so carrying forward the old projection would keep it completed.
+        completed_lessons: set[str] = set()
         for k in keys_set:
             if k.startswith("lesson:") and k.removeprefix("lesson:") in lessons:
                 completed_lessons.add(k.removeprefix("lesson:"))

@@ -369,6 +369,45 @@ def test_clarification_validation_and_determinism(service):
     assert service.plan(request()) == service.plan(request())
 
 
+def test_refresh_saved_progress_removes_unchecked_completed_lesson(service):
+    plan_payload = {
+        "language": "java",
+        "completed_lesson_ids": ["JB01"],
+        "completed_item_keys": ["lesson:JB01"],
+        "ordered_lessons": [{"lesson_id": "JB02"}],
+        "daily_tasks": [
+            {
+                "lesson_id": "JB02",
+                "item_key": "lesson:JB02",
+                "kind": "reading",
+                "stage_number": 1,
+                "estimated_minutes": 20,
+                "action_url": "/learning-path/lessons/JB02",
+                "completed": False,
+            }
+        ],
+        "stages": [
+            {
+                "lessons": [{"lesson_id": "JB01"}],
+                "catalog_lesson_ids": ["JB01"],
+                "status": "completed",
+                "completed_count": 1,
+                "total_count": 1,
+            }
+        ],
+    }
+
+    refreshed = service.refresh_saved_plan_progress(
+        plan_payload=plan_payload,
+        completed_item_keys=(),
+    )
+
+    assert refreshed["completed_lesson_ids"] == []
+    assert refreshed["completed_item_keys"] == []
+    assert refreshed["stages"][0]["status"] == "in_progress"
+    assert refreshed["stages"][0]["completed_count"] == 0
+
+
 def test_markdown_and_machine_catalog_stay_aligned(service):
     md = catalog_markdown(service.catalog)
     for lesson in service.catalog.lessons:
