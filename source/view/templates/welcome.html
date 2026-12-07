@@ -29,12 +29,6 @@
         <a class="v2-public-nav__primary-link" href="/question-bank" data-i18n="nav.question_bank">{{ t('nav.question_bank') }}</a>
         <a href="/learning-path" data-i18n="nav.learning_path">{{ t('nav.learning_path') }}</a>
       </nav>
-    {% else %}
-      <nav class="v2-public-nav" aria-label="{{ 'Điều hướng trang chủ' | tr }}" data-i18n-aria-label-phrase="Điều hướng trang chủ">
-        <a class="v2-public-nav__anchor" href="#how-it-works" data-i18n-phrase="Cách hoạt động">{{ 'Cách hoạt động' | tr }}</a>
-        <a class="v2-public-nav__primary-link" href="/question-bank" data-i18n-phrase="Kho câu hỏi">{{ 'Kho câu hỏi' | tr }}</a>
-        <a class="v2-public-nav__anchor" href="#public-footer" data-i18n-phrase="Nguồn & Giấy phép">{{ 'Nguồn & Giấy phép' | tr }}</a>
-      </nav>
     {% endif %}
 
     <div class="v2-public-header__actions">
@@ -73,13 +67,11 @@
             {{ icon('arrow-right', 16) }}
             <span data-i18n-phrase="Bắt đầu luyện tập">{{ 'Bắt đầu luyện tập' | tr }}</span>
           </a>
-          <a class="btn btn--secondary v2-home-cta-secondary" href="/question-bank" data-i18n-phrase="Xem kho câu hỏi">{{ 'Xem kho câu hỏi' | tr }}</a>
         {% else %}
           <a class="btn btn--primary v2-home-cta-primary" href="/auth/login?next=%2Fsetup">
             {{ icon('arrow-right', 16) }}
             <span data-i18n-phrase="Bắt đầu luyện tập">{{ 'Bắt đầu luyện tập' | tr }}</span>
           </a>
-          <a class="btn btn--secondary v2-home-cta-secondary" href="/question-bank" data-i18n-phrase="Xem kho câu hỏi">{{ 'Xem kho câu hỏi' | tr }}</a>
         {% endif %}
       </div>
 
