@@ -3234,6 +3234,18 @@
       "target_lesson_ids": [
         "JB15"
       ],
+      "criterion_type_map": {
+        "failure_analysis": [
+          "JB15"
+        ],
+        "invariant_preservation": [
+          "JB15"
+        ],
+        "test_design": [
+          "JB15",
+          "JB17"
+        ]
+      },
       "note": "Transferable database gap only; does not prove Java/Spring mastery."
     },
     {
@@ -3241,7 +3253,88 @@
       "target_lesson_ids": [
         "JB06"
       ],
+      "criterion_type_map": {
+        "correctness_argument": [
+          "JB06"
+        ],
+        "complexity_analysis": [
+          "JB06"
+        ],
+        "test_design": [
+          "JB06",
+          "JB07"
+        ]
+      },
       "note": "Transferable complexity reasoning only; no inferred knowledge of Java syntax."
+    },
+    {
+      "source_skill_id": "skill.engineering.code_review_and_verification",
+      "target_lesson_ids": [
+        "JB16",
+        "JB17"
+      ],
+      "criterion_type_map": {
+        "failure_analysis": [
+          "JB16"
+        ],
+        "contract_preservation": [
+          "JB13",
+          "JB16"
+        ],
+        "invariant_preservation": [
+          "JB16"
+        ],
+        "test_design": [
+          "JB07",
+          "JB17"
+        ]
+      },
+      "note": "Transferable backend API contract, parameterized query security, and test design."
     }
-  ]
+  ],
+  "topic_bridges": {
+    "topic.java.jvm_oop_collections": [
+      "JB03",
+      "JB05",
+      "JB08"
+    ],
+    "topic.java.spring_boot_jpa": [
+      "JB12",
+      "JB13",
+      "JB14"
+    ],
+    "topic.api.rest_fastapi_pagination": [
+      "JB09",
+      "JB13"
+    ],
+    "topic.db.transactions_concurrency_locks": [
+      "JB15"
+    ],
+    "topic.db.orm_query_perf_pooling": [
+      "JB10",
+      "JB11",
+      "JB14"
+    ],
+    "topic.caching.redis_rate_limiting": [
+      "JB19"
+    ],
+    "topic.messaging.queues_webhooks_outbox": [
+      "JB18",
+      "JB20"
+    ],
+    "topic.security.auth_jwt_owasp": [
+      "JB16"
+    ],
+    "topic.testing.pytest_verification": [
+      "JB07",
+      "JB17"
+    ],
+    "topic.algorithms.ds_complexity": [
+      "JB05",
+      "JB06"
+    ],
+    "topic.devops.docker_ci_deployment": [
+      "JB21"
+    ]
+  }
 }

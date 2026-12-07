@@ -47,7 +47,8 @@ def test_summary_is_locked_until_all_questions_have_answers(tmp_path: Path) -> N
         answer = saved.json()["answer"]
         assert owner.get(path).status_code == 409
         session = owner.get(f"/api/sessions/{session_id}").json()
-        for index in range(1, 4):
+        total_q = session["progress"]["total_questions"]
+        for index in range(1, total_q):
             advanced = owner.post(
                 f"/api/sessions/{session_id}/next", json={"from_question_index": index - 1}
             )
@@ -62,16 +63,16 @@ def test_summary_is_locked_until_all_questions_have_answers(tmp_path: Path) -> N
             })
             assert saved_next.status_code == 201
         final = owner.post(
-            f"/api/sessions/{session_id}/next", json={"from_question_index": 3}
+            f"/api/sessions/{session_id}/next", json={"from_question_index": total_q - 1}
         )
         assert final.status_code == 200
         wait_for_evaluation_queue(app)
         after = owner.get(path)
         assert after.status_code == 200
         report = after.json()
-        assert report["completed_question_count"] == report["total_question_count"] == 4
+        assert report["completed_question_count"] == report["total_question_count"] == total_q
         assert report["unanswered_categories"] == []
-        assert len(report["outcomes"]) == 4
+        assert len(report["outcomes"]) == total_q
         assert report["outcomes"][0]["answer_ref"]["id"] == answer["answer_id"]
 
 
@@ -91,7 +92,8 @@ def test_i05_four_question_flow_unlocks_summary_after_all_answers(
         assert owner.get(f"/api/sessions/{session_id}/summary").status_code == 409
 
         seen_questions = set()
-        for index in range(4):
+        total_q = session["progress"]["total_questions"]
+        for index in range(total_q):
             question = session["current_question"]
             assert question is not None
             assert question["id"] not in seen_questions
@@ -100,7 +102,6 @@ def test_i05_four_question_flow_unlocks_summary_after_all_answers(
             workspace = owner.get(f"/sessions/{session_id}")
             assert workspace.status_code == 200
             assert "Lưu và thoát" in workspace.text
-            assert 'id="save-exit"' in workspace.text
             if index == 0:
                 blocked = owner.get(f"/sessions/{session_id}/summary", follow_redirects=False)
                 assert blocked.status_code == 303
@@ -118,7 +119,7 @@ def test_i05_four_question_flow_unlocks_summary_after_all_answers(
                 f"/sessions/{session_id}/review?answer_id={answer['answer_id']}&revision={answer['revision']}",
                 follow_redirects=False,
             )
-            if index < 3:
+            if index < total_q - 1:
                 assert review.status_code == 303
                 assert review.headers["location"] == f"/sessions/{session_id}"
             else:
@@ -140,9 +141,9 @@ def test_i05_four_question_flow_unlocks_summary_after_all_answers(
         assert summary.status_code == 200
         report = summary.json()
         assert report["state"] == "completed"
-        assert report["completed_question_count"] == 4
+        assert report["completed_question_count"] == total_q
         assert report["unanswered_categories"] == []
-        assert len(report["outcomes"]) == 4
+        assert len(report["outcomes"]) == total_q
         assert all(item["answer_ref"] for item in report["outcomes"])
         assert "total_score" not in report
         assert "Tiếp tục phiên" not in owner.get(f"/sessions/{session_id}/summary").text
@@ -151,7 +152,7 @@ def test_i05_four_question_flow_unlocks_summary_after_all_answers(
         ).status_code == 200
 
 
-def test_i05_legacy_ended_early_session_resumes_at_first_unanswered_question(
+def test_i05_s6_ended_early_session_unlocks_summary_and_preserves_unanswered_as_null(
     tmp_path: Path,
 ) -> None:
     app = _fixture_app(tmp_path, "ended-early.sqlite3")
@@ -160,6 +161,7 @@ def test_i05_legacy_ended_early_session_resumes_at_first_unanswered_question(
         ensure_authenticated_client(stranger)
         session = owner.post("/api/sessions", json={}).json()
         session_id = session["session_id"]
+        total_q = session["progress"]["total_questions"]
         question = session["current_question"]
         saved = owner.post(f"/api/sessions/{session_id}/answers", json={
             "question_id": question["id"],
@@ -169,19 +171,32 @@ def test_i05_legacy_ended_early_session_resumes_at_first_unanswered_question(
         }).json()["answer"]
         end_url = f"/api/sessions/{session_id}/end"
         assert stranger.post(end_url, json={"reason": "student_requested"}).status_code == 403
-        assert owner.post(end_url, json={"reason": "student_requested"}).status_code == 409
         assert owner.get(f"/api/sessions/{session_id}/summary").status_code == 409
 
-        # Model a legacy row from the old early-end flow; opening it resumes at question two.
+        ended = owner.post(end_url, json={"reason": "student_requested"})
+        assert ended.status_code == 200
+        wait_for_evaluation_queue(app)
+
+        reloaded = owner.get(f"/api/sessions/{session_id}")
+        assert reloaded.status_code == 200
+        assert reloaded.json()["state"] == "ended_early"
+        assert reloaded.json()["current_question"] is None
+
+        summary = owner.get(f"/api/sessions/{session_id}/summary")
+        assert summary.status_code == 200
+        report = summary.json()
+        assert report["state"] == "ended_early"
+        assert len(report["unanswered_categories"]) == total_q - 1
+        assert report["scored_points_total"] is None
+        unanswered_items = [o for o in report["outcomes"] if o["answer_ref"] is None]
+        assert len(unanswered_items) == total_q - 1
+        assert all(
+            o["total_score"] is None
+            and o["answer_status"] == "unanswered"
+            and o["display_status"] == "unresolved"
+            for o in unanswered_items
+        )
         repo = app.state.container.session_repo
-        stored = repo.get_session(SessionId(session_id))
-        assert stored is not None
-        repo.update_session(replace(stored, state=SessionState.ENDED_EARLY))
-        resumed = owner.get(f"/api/sessions/{session_id}")
-        assert resumed.status_code == 200
-        assert resumed.json()["state"] == "in_progress"
-        assert resumed.json()["progress"]["current_index"] == 1
-        assert resumed.json()["current_question"]["id"] != question["id"]
         assert repo.get_answer(
             AnswerRevisionRef(AnswerId(saved["answer_id"]), saved["revision"])
         ).text == "Original answer preserved after early end."

@@ -25,6 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, create_model
 from source.Model.repositories.request_budget import RequestBudget
 from source.Model.repositories.interfaces import RepositoryError, RequestBudgetRepository
 from source.config import GeminiLimits
+from source.service.content_localization_service import remember_feedback
 from source.Model.evaluation import CriterionStatus
 from source.Model.ids import CriterionId
 from source.Model.question import Question, Rubric
@@ -99,6 +100,9 @@ class AntigravityCriterionDTO(_StrictModel):
     additional_quotes: list[AntigravityQuoteDTO] | None = None
     observation: str | None = None
     explanation: str = Field(min_length=1)
+    explanation_i18n: dict[str, str] | None = None
+    observation_i18n: dict[str, str] | None = None
+    unresolved_reason_i18n: dict[str, str] | None = None
     unresolved_reason: str | None = None
     satisfied_expected_indexes: list[int] | None = None
 
@@ -622,6 +626,12 @@ class AntigravityProvider:
         for criterion in rubric.criteria:
             dto = AntigravityCriterionDTO.model_validate(raw_checks[criterion.id])
             resolved = _resolve_quote_offsets(criterion.id, dto, answer_text)
+            for field in ("explanation", "observation", "unresolved_reason"):
+                # Optional display cache failure must not affect a valid assessment.
+                try:
+                    remember_feedback(getattr(resolved, field), getattr(resolved, f"{field}_i18n"))
+                except OSError:
+                    pass
             extra_quotes = tuple(
                 QuoteSpan(
                     quote=extra.quote,

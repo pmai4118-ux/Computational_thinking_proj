@@ -349,7 +349,7 @@ def test_q02_concurrent_evaluation_and_timeout_retry(tmp_path: Path) -> None:
         assert done.status_code == 200
         assert done.json()["result"]["status"] == "completed"
         assert same_owner.post(eval_url, json={"answer_revision": 1}).json() == done.json()
-        assert blocking_provider.calls == 4
+        assert blocking_provider.calls == len(answers)
 
     flaky_provider = FlakyInterpreter(
         ProviderFailureError(ProviderErrorKind.TIMEOUT, "Simulated provider timeout", retryable=True)
@@ -375,7 +375,7 @@ def test_q02_concurrent_evaluation_and_timeout_retry(tmp_path: Path) -> None:
         retried = owner.get(read_url).json()["result"]
         assert retried["status"] == "completed"
         assert retried["answer_text"] == "Verbatim text that must remain intact despite timeout."
-        assert flaky_provider.calls == 5
+        assert flaky_provider.calls == len(answers) + 1
 
 
 # =============================================================================
@@ -396,7 +396,8 @@ def test_q02_full_four_question_interview_flow_to_exercise_practice(tmp_path: Pa
         assert create_resp.status_code == 201
         session = SessionViewDTO.model_validate(create_resp.json())
         session_id = session.session_id
-        assert session.progress.total_questions == 4
+        total_q = session.progress.total_questions
+        assert total_q == 6
         assert session.progress.current_index == 0
         assert session.state.value == "in_progress"
 
@@ -404,8 +405,8 @@ def test_q02_full_four_question_interview_flow_to_exercise_practice(tmp_path: Pa
         saved_answers: list[dict[str, object]] = []
         answer_texts: list[str] = []
 
-        # Step 2: Loop through questions 0 to 3
-        for index in range(4):
+        # Step 2: Loop through all session questions
+        for index in range(total_q):
             curr_q = session.current_question
             assert curr_q is not None
             assert curr_q.id not in seen_questions
@@ -448,7 +449,7 @@ def test_q02_full_four_question_interview_flow_to_exercise_practice(tmp_path: Pa
         # Step 3: Session is completed
         assert session.state.value == "completed"
         assert session.current_question is None
-        assert session.progress.current_index == 4
+        assert session.progress.current_index == total_q
 
         wait_for_evaluation_queue(app)
         for answer, answer_text in zip(saved_answers, answer_texts, strict=True):
@@ -469,13 +470,15 @@ def test_q02_full_four_question_interview_flow_to_exercise_practice(tmp_path: Pa
         assert summary_resp.status_code == 200
         summary = SessionSummaryDTO.model_validate(summary_resp.json())
         assert summary.state.value == "completed"
-        assert summary.completed_question_count == 4
-        assert summary.total_question_count == 4
+        assert summary.completed_question_count == total_q
+        assert summary.total_question_count == total_q
         assert len(summary.unanswered_categories) == 0
-        assert len(summary.outcomes) == 4
+        assert len(summary.outcomes) == total_q
         for outcome in summary.outcomes:
             assert outcome.evaluation_status.value == "completed"
             assert outcome.answer_ref is not None
+            assert outcome.answer_status == "answered"
+            assert outcome.display_status in {"met", "partial", "unmet", "unresolved"}
             assert outcome.evaluation_id is not None
         # Verify no fabricated aggregate score in top-level summary
         assert "total_score" not in summary_resp.json()
@@ -515,13 +518,14 @@ def test_q02_full_four_question_interview_flow_to_exercise_practice(tmp_path: Pa
 def test_q02_early_session_termination_preserves_records_and_disables_advancing(
     tmp_path: Path,
 ) -> None:
-    """Verify partial progress stays resumable and cannot expose a partial summary."""
+    """Verify S6 early termination preserves answered records, marks unanswered as null score, and disables advancing."""
     app = _build_test_app(tmp_path, "early_end.sqlite3")
 
     with TestClient(app) as client:
         ensure_authenticated_client(client)
         session = client.post("/api/sessions", json={}).json()
         session_id = session["session_id"]
+        total_q = session["progress"]["total_questions"]
         question = session["current_question"]
 
         # Save the first answer.
@@ -534,17 +538,32 @@ def test_q02_early_session_termination_preserves_records_and_disables_advancing(
                 "text": "Answer for the single completed question before ending early.",
             },
         ).json()["answer"]
-        end_url = f"/api/sessions/{session_id}/end"
-        assert client.post(end_url, json={"reason": "student_requested"}).status_code == 409
+        # Summary remains blocked while session is still in_progress.
         assert client.get(f"/api/sessions/{session_id}/summary").status_code == 409
 
-        advanced = client.post(
-            f"/api/sessions/{session_id}/next",
-            json={"from_question_index": 0},
+        # S6: Ending early transitions to ended_early and exposes summary with unanswered != 0.
+        end_url = f"/api/sessions/{session_id}/end"
+        end_resp = client.post(end_url, json={"reason": "student_requested"})
+        assert end_resp.status_code == 200
+        summary = SessionSummaryDTO.model_validate(end_resp.json())
+        assert summary.state.value == "ended_early"
+        assert summary.total_question_count == total_q
+        assert len(summary.unanswered_categories) == total_q - 1
+        assert summary.scored_points_total is None
+
+        unanswered = [o for o in summary.outcomes if o.answer_ref is None]
+        assert len(unanswered) == total_q - 1
+        assert all(o.total_score is None and o.answer_status == "unanswered" for o in unanswered)
+
+        # Cannot advance or submit new answers after ending early.
+        assert (
+            client.post(
+                f"/api/sessions/{session_id}/next",
+                json={"from_question_index": 0},
+            ).status_code
+            == 409
         )
-        assert advanced.status_code == 200
-        assert advanced.json()["progress"]["current_index"] == 1
-        assert advanced.json()["progress"]["answered_count"] == 1
+        wait_for_evaluation_queue(app)
         persisted = app.state.container.session_repo.get_answer(
             AnswerRevisionRef(AnswerId(saved["answer_id"]), saved["revision"])
         )

@@ -40,20 +40,20 @@ def test_normal_app_import_is_reviewed_and_idempotent(tmp_path: Path) -> None:
     )) == 48
     assert len(store.list_approved_questions(
         role="backend_developer", level="intern_fresher", language="en"
-    )) == 40
+    )) == 48
     assert len(store.list_approved_exercises()) == 5
     report = QuestionBankService().import_seed(store)
     assert report.blocked is False
     assert report.issues == ()
     assert report.accepted == {
-        "skills": 4, "sources": 11, "rubrics": 88, "questions": 88, "exercises": 5,
+        "skills": 4, "sources": 11, "rubrics": 96, "questions": 96, "exercises": 5,
     }
     assert all(count == 0 for count in report.imported.values())
     with TestClient(app) as client:
         ensure_authenticated_client(client)
         started = client.post("/api/sessions", json={})
         assert started.status_code == 201
-        assert started.json()["progress"]["total_questions"] == 4
+        assert started.json()["progress"]["total_questions"] == 6
 
 
 def test_bad_unreviewed_record_is_reported_and_not_imported(tmp_path: Path) -> None:
@@ -71,11 +71,11 @@ def test_bad_unreviewed_record_is_reported_and_not_imported(tmp_path: Path) -> N
     store = SQLiteRepositoryStore(tmp_path / "partial.sqlite3")
     report = QuestionBankService().import_seed(store, seed)
     assert report.blocked is False
-    assert report.imported["questions"] == 88
-    assert report.imported["rubrics"] == 88
+    assert report.imported["questions"] == 96
+    assert report.imported["rubrics"] == 96
     assert any(issue.code == "INVALID_QUESTION"
                and issue.file == "questions/programming.json"
-               and issue.index == 22
+               and issue.index == 24
                and issue.record_id == "prog.c02.unreviewed.v1"
                for issue in report.issues)
     assert len(store.list_approved_questions(
@@ -107,11 +107,11 @@ def test_extra_question_with_unverified_source_is_excluded(tmp_path: Path) -> No
     report = QuestionBankService().import_seed(store, seed)
     assert report.blocked is False
     assert report.imported["sources"] == 11
-    assert report.imported["questions"] == 88
+    assert report.imported["questions"] == 96
     assert report.to_dict()["excluded"]["sources"] == 1
     assert report.to_dict()["excluded"]["questions"] == 1
     assert {(issue.code, issue.index) for issue in report.issues} == {
-        ("INVALID_SOURCE", 11), ("INVALID_QUESTION", 22),
+        ("INVALID_SOURCE", 11), ("INVALID_QUESTION", 24),
     }
     assert len(store.list_approved_questions(
         role="backend_developer", level="intern_fresher", language="vi"
@@ -143,7 +143,7 @@ def test_bad_rubric_and_prerequisite_have_record_locations(tmp_path: Path) -> No
     )
     assert report.blocked is False
     assert {(issue.code, issue.file, issue.index, issue.record_id) for issue in report.issues} == {
-        ("INVALID_QUESTION", "questions/programming.json", 22, "prog.c02.bad_rubric.v1"),
+        ("INVALID_QUESTION", "questions/programming.json", 24, "prog.c02.bad_rubric.v1"),
         ("INVALID_PREREQUISITE", "exercises.json", 5, "exercise.bad_prerequisite"),
     }
 
@@ -170,11 +170,11 @@ def test_unknown_skill_bad_version_and_example_are_reported(tmp_path: Path) -> N
 
     _edit(question_path, add_invalid)
     catalog, issues = QuestionBankService().validate(seed)
-    assert len(catalog.questions) == 88
+    assert len(catalog.questions) == 96
     assert [(issue.code, issue.index, issue.record_id) for issue in issues] == [
-        ("INVALID_QUESTION", 22, "case.c03.unknown_skill.v1"),
-        ("INVALID_QUESTION", 23, "case.c03.bad_version.v1"),
-        ("EXAMPLE_ONLY", 24, "example.c03.illustration"),
+        ("INVALID_QUESTION", 24, "case.c03.unknown_skill.v1"),
+        ("INVALID_QUESTION", 25, "case.c03.bad_version.v1"),
+        ("EXAMPLE_ONLY", 26, "example.c03.illustration"),
     ]
     assert "unknown" in issues[0].message
     assert "version" in issues[1].message
@@ -273,8 +273,8 @@ def test_non_object_seed_records_are_rejected_without_aborting_validation(tmp_pa
     assert report.imported == {
         "skills": 4,
         "sources": 11,
-        "rubrics": 88,
-        "questions": 88,
+        "rubrics": 96,
+        "questions": 96,
         "exercises": 5,
     }
     assert {(issue.code, issue.file, issue.index, issue.record_id) for issue in report.issues} == {
@@ -282,8 +282,8 @@ def test_non_object_seed_records_are_rejected_without_aborting_validation(tmp_pa
         ("INVALID_SKILL", "skills.json", 5, None),
         ("INVALID_SOURCE", "source_registry.json", 11, None),
         ("INVALID_EXERCISE", "exercises.json", 5, None),
-        ("INVALID_QUESTION", "questions/programming.json", 22, None),
-        ("INVALID_QUESTION", "questions/programming.json", 23, "prog.c02.null_criterion.v1"),
+        ("INVALID_QUESTION", "questions/programming.json", 24, None),
+        ("INVALID_QUESTION", "questions/programming.json", 25, "prog.c02.null_criterion.v1"),
     }
 
 
@@ -312,7 +312,7 @@ def test_pool_import_enforces_coding_config_and_technical_case_replay_grounding(
     store = SQLiteRepositoryStore(tmp_path / "metadata_rules.sqlite3")
     report = QuestionBankService().import_seed(store, seed)
     assert report.blocked is False
-    assert report.imported["questions"] == 88
+    assert report.imported["questions"] == 96
     assert any(
         issue.code == "INVALID_QUESTION"
         and issue.record_id == "prog.c02.missing_coding.v1"

@@ -7,6 +7,11 @@ from source.Model.decision_replay import ReplayRun
 from source.Model.evaluation import AnswerRevisionRef
 from source.Model.ids import SessionId
 from source.Model.job_posting import JobAnalysisRecord
+from source.Model.repositories.jd_repository_codec import (
+    decode_job_analysis_columns,
+    encode_job_analysis_columns,
+)
+from source.Model.repositories.learning_path_repository import InMemoryLearningPathRepository
 
 
 class MemoryJobPostingRepository:
@@ -14,8 +19,21 @@ class MemoryJobPostingRepository:
         self._records: dict[str, JobAnalysisRecord] = {}
 
     def save_job_analysis(self, record: JobAnalysisRecord) -> JobAnalysisRecord:
-        self._records[record.posting.id] = record
-        return record
+        encoded = encode_job_analysis_columns(record)
+        round_tripped = decode_job_analysis_columns(
+            posting=record.posting,
+            matched_skills_json=encoded.matched_skills_json,
+            unmatched_terms_json=encoded.unmatched_terms_json,
+            detected_meta_json=encoded.detected_meta_json,
+            topics_json=encoded.topics_json,
+            ai_prep_json=encoded.ai_prep_json,
+            ai_prep_status=encoded.ai_prep_status,
+            ai_failure_code=encoded.ai_failure_code,
+            ai_failure_message=encoded.ai_failure_message,
+            ai_retryable=record.ai_retryable,
+        )
+        self._records[record.posting.id] = round_tripped
+        return round_tripped
 
     def get_job_analysis(self, analysis_id: str) -> JobAnalysisRecord | None:
         return self._records.get(analysis_id)
@@ -68,8 +86,12 @@ class MemoryDecisionReplayRepository:
         return tuple(items)
 
 
+MemoryLearningPathRepository = InMemoryLearningPathRepository
+
 __all__ = [
+    "InMemoryLearningPathRepository",
     "MemoryDecisionReplayRepository",
     "MemoryFollowUpProbeRepository",
     "MemoryJobPostingRepository",
+    "MemoryLearningPathRepository",
 ]

@@ -1,6 +1,7 @@
 {% macro brand_symbol(class_name='brand-symbol', size=40) -%}
+{% set _v = (asset_v() if asset_v is callable else asset_v) if asset_v is defined else ui_catalogs().get('asset_v', 'v3') -%}
 <span class="{{ class_name }}" data-brand-symbol style="--brand-symbol-size: {{ size }}px" aria-hidden="true">
-  <img class="brand-symbol__light" src="/static/img/interviewus-symbol.svg?v=20261130" width="{{ size }}" height="{{ size }}" alt="" decoding="async">
-  <img class="brand-symbol__dark" src="/static/img/interviewus-symbol-inverse.svg?v=20261130" width="{{ size }}" height="{{ size }}" alt="" decoding="async">
+  <img class="brand-symbol__light" src="/static/img/interviewus-symbol.svg?v={{ _v }}" width="{{ size }}" height="{{ size }}" alt="" decoding="async">
+  <img class="brand-symbol__dark" src="/static/img/interviewus-symbol-inverse.svg?v={{ _v }}" width="{{ size }}" height="{{ size }}" alt="" decoding="async">
 </span>
 {%- endmacro %}

@@ -1,4 +1,4 @@
-"""Multi-branch AI-assisted Decision Replay service with strict 4/4 gating and caching."""
+"""Multi-branch Decision Replay service with EvaluationQueue sync, S6 unlock, and blind spots."""
 
 from __future__ import annotations
 
@@ -11,12 +11,19 @@ from threading import Lock
 from uuid import uuid4
 
 from source.Model.decision_replay import (
+    BlindSpotKind,
+    ReplayBlindSpotTag,
     ReplayCaseCatalogItem,
     ReplayRun,
     ReplayTreeNode,
 )
-from source.Model.evaluation import AnswerRevisionRef, EvaluationStatus
-from source.Model.ids import QuestionId, SessionId, VersionedRef
+from source.Model.evaluation import (
+    AnswerRevisionRef,
+    CriterionStatus,
+    EvaluationResult,
+    EvaluationStatus,
+)
+from source.Model.ids import QuestionId, SessionId, SkillId, VersionedRef
 from source.Model.question import Question
 from source.Model.repositories.interfaces import (
     ContentRepository,
@@ -25,6 +32,10 @@ from source.Model.repositories.interfaces import (
     SessionRepository,
 )
 from source.service.interview_service import InterviewService
+from source.service.prompts.replay_prompt import (
+    REPLAY_PROMPT_VERSION,
+    UNSCORED_REPLAY_PROMPT_VERSION,
+)
 from source.service.providers.replay_provider import (
     FixtureReplaySimulator,
     ReplaySimulator,
@@ -33,10 +44,15 @@ from source.service.providers.replay_provider import (
 logger = logging.getLogger(__name__)
 MAX_CUSTOM_BRANCHES_PER_RUN = 2
 MAX_CUSTOM_PROPOSAL_LENGTH = 1000
+_FINISHED_SESSION_STATES = frozenset({"completed", "ended_early"})
 
 
 class DecisionReplayError(ValueError):
     """Base error for Decision Replay workflows."""
+
+
+class ReplayEvaluationInProgressError(DecisionReplayError):
+    """Raised when an answer's rubric evaluation is still PENDING or PROCESSING."""
 
 
 class ScenarioNotFoundError(DecisionReplayError):
@@ -111,24 +127,328 @@ def _clean_markdown_preview(text: str, *, limit: int = 160) -> str:
     cleaned = re.sub(r"(?m)^\s*#{1,6}\s+", "", cleaned)
     cleaned = re.sub(r"(?m)^\s*[-*+]\s+", "", cleaned)
     cleaned = cleaned.replace("**", "").replace("__", "").replace("~~", "").replace("`", "")
+    cleaned = cleaned.replace("\u2192", " sang ").replace("\u2194", " và ")
     cleaned = " ".join(cleaned.split())
     if len(cleaned) > limit:
         return f"{cleaned[: limit - 3].rstrip()}..."
     return cleaned
 
 
+_CASE_TITLES_VI: dict[str, str] = {
+    "case.c03.inventory_race": "Tranh chấp tồn kho khi chỉ còn 1 sản phẩm",
+    "case.c03.transfer_deadlock": "Phòng tránh Deadlock khi chuyển ví hai chiều",
+    "case.bt.idempotent_payment_webhook": "Xử lý Idempotent cho Webhook thanh toán trùng lặp",
+    "case.bt.cache_aside_invalidation": "Redis Cache-Aside, xóa cache và chống Cache Stampede",
+    "case.bt.rate_limiter_api_gateway": "Giới hạn tần suất (Rate Limiter) phân tán tại API Gateway",
+    "case.bt.url_shortener_collision": "Chống đụng độ mã rút gọn (Short Code Collision)",
+    "case.bt.n_plus_one_orm_query": "Tối ưu truy vấn ORM N+1 trên API danh sách phân trang",
+    "case.bt.optimistic_vs_pessimistic_lock": "Đặt chỗ ngồi sự kiện: Optimistic vs Pessimistic Lock",
+    "case.bt.outbox_pattern_consistency": "Transactional Outbox đồng bộ DB và Message Broker",
+    "case.bt.db_connection_pool_exhaustion": "Chống cạn kiệt DB Connection Pool khi gọi API chậm",
+    "case.bt.cursor_vs_offset_pagination": "Phân trang Cursor (Keyset) khi dữ liệu chèn đồng thời",
+    "case.bt.async_job_queue_retry": "Hàng đợi tác vụ nền, giới hạn Retry và Dead-Letter Queue",
+}
+
+_CASE_TITLES_EN: dict[str, str] = {
+    "case.c03.inventory_race": "Inventory race condition with 1 item remaining",
+    "case.c03.transfer_deadlock": "Preventing deadlocks in two-way wallet transfers",
+    "case.bt.idempotent_payment_webhook": "Idempotent handling for duplicate payment webhooks",
+    "case.bt.cache_aside_invalidation": "Redis Cache-Aside invalidation and stampede protection",
+    "case.bt.rate_limiter_api_gateway": "Distributed API Gateway rate limiting",
+    "case.bt.url_shortener_collision": "Preventing short-code collisions in a URL shortener",
+    "case.bt.n_plus_one_orm_query": "Eliminating ORM N+1 queries on paginated list APIs",
+    "case.bt.optimistic_vs_pessimistic_lock": "Event seat booking: Optimistic vs Pessimistic locking",
+    "case.bt.outbox_pattern_consistency": "Transactional Outbox between database and message broker",
+    "case.bt.db_connection_pool_exhaustion": "Preventing DB connection pool exhaustion on slow APIs",
+    "case.bt.cursor_vs_offset_pagination": "Cursor (keyset) pagination under concurrent inserts",
+    "case.bt.async_job_queue_retry": "Background job queues, bounded retries, and Dead-Letter Queue",
+}
+
+
 def _short_question_title(question: Question) -> str:
     qid = str(question.id)
-    if qid.startswith("case.c03.inventory_race"):
-        return "Tranh chấp tồn kho khi chỉ còn 1 sản phẩm"
-    if qid.startswith("case.c03.transfer_deadlock"):
-        return "Phòng tránh Deadlock khi chuyển ví hai chiều"
-    prompt = question.prompt.strip()
-    return prompt if len(prompt) <= 84 else f"{prompt[:81]}..."
+    is_en = question.language == "en"
+    title_map = _CASE_TITLES_EN if is_en else _CASE_TITLES_VI
+    for prefix, label in title_map.items():
+        if qid.startswith(prefix):
+            return label
+    prompt = " ".join(question.prompt.strip().replace("\u2192", " to " if is_en else " sang ").split())
+    prompt = re.sub(r"\bcase\.[a-zA-Z0-9._-]+\b", "", prompt).strip()
+    if len(prompt) <= 84:
+        return prompt
+    cut = prompt[:81]
+    if not prompt[81].isspace():
+        ws = cut.rfind(" ")
+        if ws >= 30:
+            cut = cut[:ws]
+    return f"{cut.rstrip(' ,;:-')}..."
+
+
+def _topics_for_case_question(question_id: str) -> tuple[str, ...]:
+    qid = question_id.lower()
+    if any(k in qid for k in ("cache_aside", "rate_limiter")):
+        return ("topic.caching.redis_rate_limiting", "topic.db.transactions_concurrency_locks")
+    if any(k in qid for k in ("webhook", "outbox", "async_job_queue")):
+        return ("topic.messaging.queues_webhooks_outbox", "topic.db.transactions_concurrency_locks")
+    if any(k in qid for k in ("n_plus_one", "pool_exhaustion", "cursor_vs_offset")):
+        return ("topic.db.orm_query_perf_pooling", "topic.api.rest_fastapi_pagination")
+    return ("topic.db.transactions_concurrency_locks",)
+
+
+def derive_replay_blind_spots(
+    *,
+    question_id: QuestionId,
+    nodes: tuple[ReplayTreeNode, ...],
+    question: Question | None = None,
+    rubric: object | None = None,
+    answer_text: str | None = None,
+    evaluation: EvaluationResult | None = None,
+    linked_answer_present: bool = False,
+) -> tuple[ReplayBlindSpotTag, ...]:
+    """Deterministically extract ReplayBlindSpotTag items in Python from rubric checks + tree."""
+    if not linked_answer_present and answer_text is None and evaluation is None:
+        return ()
+
+    qid_str = str(question_id)
+    base_skills: tuple[SkillId, ...] = (
+        question.skill_ids
+        if question is not None and question.skill_ids
+        else (SkillId("skill.backend.data_consistency"),)
+    )
+    case_topics = _topics_for_case_question(qid_str)
+
+    # Map rubric criterion_id -> criterion_type and max_score when rubric is available.
+    crit_type_by_id: dict[str, str] = {}
+    crit_max_by_id: dict[str, int] = {}
+    resolved_rubric = rubric or (getattr(question, "rubric", None) if question is not None else None)
+    if resolved_rubric is not None:
+        for crit in getattr(resolved_rubric, "criteria", ()):
+            cid = str(crit.id)
+            crit_type_by_id[cid] = str(crit.criterion_type)
+            levels = getattr(crit, "levels", ())
+            crit_max_by_id[cid] = max((int(lv.score) for lv in levels), default=2)
+
+    tags: list[ReplayBlindSpotTag] = []
+    seen_codes: set[BlindSpotKind] = set()
+
+    def _emit(
+        code: BlindSpotKind,
+        label_vi: str,
+        evidence_summary: str,
+        *,
+        criterion_id: str | None = None,
+        skills: tuple[SkillId, ...] | None = None,
+        topics: tuple[str, ...] | None = None,
+    ) -> None:
+        if code in seen_codes:
+            return
+        seen_codes.add(code)
+        tags.append(
+            ReplayBlindSpotTag(
+                code=code,
+                label_vi=label_vi,
+                evidence_summary=evidence_summary.replace("\u2192", " sang "),
+                question_id=question_id,
+                criterion_id=criterion_id,
+                target_skill_ids=skills if skills is not None else base_skills,
+                suggested_topic_ids=topics if topics is not None else case_topics,
+            )
+        )
+
+    lower_ans = (answer_text or "").lower()
+    matched_nodes = [
+        n for n in nodes if n.answer_alignment in ("matched_from_answer", "partial_from_answer")
+    ]
+    broken_invariants = [
+        inv
+        for n in matched_nodes
+        for inv in n.invariants
+        if inv.status in ("broken", "warning")
+    ]
+
+    completed_eval = (
+        evaluation
+        if evaluation is not None and evaluation.status is EvaluationStatus.COMPLETED
+        else None
+    )
+
+    # If completed evaluation achieved full marks across all criteria with zero broken matched invariants, no blind spots.
+    if (
+        completed_eval is not None
+        and completed_eval.total_score is not None
+        and completed_eval.maximum_score is not None
+        and completed_eval.total_score >= completed_eval.maximum_score
+        and not any(c.status is CriterionStatus.INSUFFICIENT_EVIDENCE for c in completed_eval.criterion_checks)
+        and not any(inv.status == "broken" for inv in broken_invariants)
+    ):
+        return ()
+
+    # 1. INSUFFICIENT_DECISION_EVIDENCE — strictly distinct from wrong/zero-score errors!
+    if completed_eval is not None:
+        for check in completed_eval.criterion_checks:
+            if check.status is CriterionStatus.INSUFFICIENT_EVIDENCE or check.score is None:
+                _emit(
+                    BlindSpotKind.INSUFFICIENT_DECISION_EVIDENCE,
+                    "Chưa đủ bằng chứng tường minh cho quyết định kỹ thuật trong bài làm",
+                    (
+                        check.unresolved_reason
+                        or check.explanation
+                        or "Tiêu chí chưa đủ căn cứ trong bài trả lời gốc (không tính là điểm 0)."
+                    ),
+                    criterion_id=str(check.criterion_id),
+                )
+                break
+    else:
+        root_node = next((n for n in nodes if n.depth == 0), None)
+        if root_node is not None and root_node.answer_alignment == "unspecified" and not matched_nodes:
+            _emit(
+                BlindSpotKind.INSUFFICIENT_DECISION_EVIDENCE,
+                "Chưa đủ bằng chứng tường minh cho quyết định kỹ thuật trong bài làm",
+                "Bài trả lời gốc chưa nêu rõ cơ chế bảo vệ nguyên tử hoặc đang chờ chấm điểm rubric.",
+                criterion_id=root_node.criterion_id,
+            )
+
+    # Identify unmet / partial rubric checks (excluding INSUFFICIENT_EVIDENCE!).
+    unmet_by_type: dict[str, tuple[str, int, str]] = {}
+    if completed_eval is not None:
+        for check in completed_eval.criterion_checks:
+            if check.status is CriterionStatus.INSUFFICIENT_EVIDENCE or check.score is None:
+                continue
+            cid = str(check.criterion_id)
+            ctype = crit_type_by_id.get(cid)
+            if ctype is None:
+                if "test" in cid:
+                    ctype = "test_design"
+                elif any(k in cid for k in ("race", "deadlock_cycle", ".c1")):
+                    ctype = "failure_analysis"
+                else:
+                    ctype = "invariant_preservation"
+            max_s = crit_max_by_id.get(cid, 2)
+            if check.status is CriterionStatus.UNMET or check.score < max_s:
+                unmet_by_type[ctype] = (cid, check.score, check.explanation)
+
+    has_local_lock_cue = any(
+        cue in lower_ans
+        for cue in (
+            "khóa cục bộ",
+            "threading.lock",
+            "asyncio.lock",
+            "synchronized",
+            "lock trong ram",
+            "biến đếm trong ram",
+            "local memory",
+            "trong python rồi trừ",
+        )
+    )
+    has_split_tx_cue = any(
+        cue in lower_ans
+        for cue in (
+            "tách 2 transaction",
+            "hai transaction riêng",
+            "commit trước rồi",
+            "dual-write",
+        )
+    )
+    has_matched_split_tx_branch = any(
+        "n_split" in node.id or "pitfall" in node.id for node in matched_nodes
+    )
+    has_slow_io_cue = (
+        "pool_exhaustion" in qid_str
+        or "async_job_queue" in qid_str
+        or any(
+            cue in lower_ans
+            for cue in ("gọi http trong transaction", "giữ lock khi gọi", "gọi api ngoài trong transaction")
+        )
+        or any(inv.category == "operational" and inv.status == "broken" and "pool" in inv.detail.lower() for inv in broken_invariants)
+    )
+
+    # 2. SINGLE_INSTANCE_ASSUMPTION
+    if has_local_lock_cue and (completed_eval is None or "failure_analysis" in unmet_by_type or "invariant_preservation" in unmet_by_type):
+        cid = (unmet_by_type.get("invariant_preservation") or unmet_by_type.get("failure_analysis") or (None,))[0]
+        _emit(
+            BlindSpotKind.SINGLE_INSTANCE_ASSUMPTION,
+            "Giả định khóa cục bộ một tiến trình cho hệ thống đa instance",
+            "Khóa trong bộ nhớ RAM của từng tiến trình không chia sẻ giữa nhiều container/worker dùng chung CSDL.",
+            criterion_id=cid,
+        )
+
+    # 3. LOCK_ORDER_INVERSION
+    if "deadlock" in qid_str and ("failure_analysis" in unmet_by_type or "invariant_preservation" in unmet_by_type or any("deadlock" in inv.name.lower() and inv.status == "broken" for inv in broken_invariants)):
+        if not any(k in lower_ans for k in ("order by", "tăng dần", "min(")) or "invariant_preservation" in unmet_by_type:
+            cid = (unmet_by_type.get("invariant_preservation") or unmet_by_type.get("failure_analysis") or (None,))[0]
+            _emit(
+                BlindSpotKind.LOCK_ORDER_INVERSION,
+                "Khóa nhiều bản ghi không theo thứ tự toàn cục gây vòng chờ Deadlock",
+                "Hai giao dịch khóa chéo hai bản ghi theo chiều ngược nhau tạo vòng chờ khóa cấp dòng trên PostgreSQL.",
+                criterion_id=cid,
+                topics=("topic.db.transactions_concurrency_locks",),
+            )
+
+    # 4. LOCK_HELD_ACROSS_SLOW_IO
+    if has_slow_io_cue and (completed_eval is None or "failure_analysis" in unmet_by_type or "invariant_preservation" in unmet_by_type or any(inv.category == "operational" and inv.status in ("broken", "warning") for inv in broken_invariants)):
+        if completed_eval is None or bool(unmet_by_type):
+            cid = (unmet_by_type.get("invariant_preservation") or unmet_by_type.get("failure_analysis") or (None,))[0]
+            _emit(
+                BlindSpotKind.LOCK_HELD_ACROSS_SLOW_IO,
+                "Giữ kết nối hoặc khóa cơ sở dữ liệu xuyên qua tác vụ mạng chậm",
+                "Ngâm kết nối hoặc khóa dòng trong lúc chờ HTTP/tác vụ bên ngoài làm cạn kiệt connection pool.",
+                criterion_id=cid,
+                topics=("topic.db.orm_query_perf_pooling", "topic.messaging.queues_webhooks_outbox"),
+            )
+
+    # 5. SPLIT_TRANSACTION_BOUNDARY
+    inv_unmet = unmet_by_type.get("invariant_preservation")
+    has_rubric_evidence_for_split = inv_unmet is not None and has_split_tx_cue
+    has_case_invariant_failure = (
+        inv_unmet is not None
+        and any(k in qid_str for k in ("inventory", "webhook", "outbox", "transfer"))
+        and (inv_unmet[1] == 1 or "rollback" not in lower_ans)
+    )
+    if (
+        has_matched_split_tx_branch
+        or has_rubric_evidence_for_split
+        or has_case_invariant_failure
+    ):
+        cid = inv_unmet[0] if inv_unmet is not None else None
+        _emit(
+            BlindSpotKind.SPLIT_TRANSACTION_BOUNDARY,
+            "Tách rời ranh giới giao dịch khiến lỗi giữa chừng không thể rollback toàn vẹn",
+            "Các bước ghi có phụ thuộc nghiệp vụ không nằm chung một DB transaction nên gây lệch dữ liệu khi bước sau thất bại.",
+            criterion_id=cid,
+        )
+
+    # 6. CHECK_THEN_ACT_RACE
+    if (
+        ("failure_analysis" in unmet_by_type or "invariant_preservation" in unmet_by_type)
+        and "deadlock" not in qid_str
+        and "pool_exhaustion" not in qid_str
+        and "n_plus_one" not in qid_str
+    ) or any("n_app_race" in n.id or "n_naive_leaf" in n.id for n in matched_nodes):
+        cid = (unmet_by_type.get("failure_analysis") or unmet_by_type.get("invariant_preservation") or (None,))[0]
+        _emit(
+            BlindSpotKind.CHECK_THEN_ACT_RACE,
+            "Kiểm tra điều kiện ở ứng dụng tách rời bước ghi dữ liệu (Check-Then-Act)",
+            "Đọc kiểm tra trước rồi mới gửi lệnh cập nhật tách rời để lộ khoảng tranh chấp giữa các request đồng thời.",
+            criterion_id=cid,
+        )
+
+    # 7. SEQUENTIAL_MOCK_TEST_BLINDSPOT
+    if "test_design" in unmet_by_type:
+        cid, _score, expl = unmet_by_type["test_design"]
+        _emit(
+            BlindSpotKind.SEQUENTIAL_MOCK_TEST_BLINDSPOT,
+            "Thiếu kiểm thử tranh chấp đồng thời và kiểm thử chèn lỗi rollback",
+            expl or "Cần bổ sung kịch bản bắn request song song và giả lập lỗi giữa chừng để kiểm chứng bất biến.",
+            criterion_id=cid,
+            skills=(SkillId("skill.engineering.code_review_and_verification"), *base_skills),
+            topics=("topic.testing.pytest_verification", *case_topics),
+        )
+
+    return tuple(tags)
 
 
 class DecisionReplayService:
-    """Multi-branch Decision Replay restricted to technical_case after 4/4 completion."""
+    """Multi-branch Decision Replay for technical_case questions after session completion or S6 early end."""
 
     def __init__(
         self,
@@ -151,9 +471,47 @@ class DecisionReplayService:
         self._executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="replay-gen")
         self._gen_lock = Lock()
         self._scheduled_runs: set[str] = set()
+        self._synced_eval_by_run: dict[str, str] = {}
 
     def shutdown(self) -> None:
         self._executor.shutdown(wait=False)
+
+    def _is_session_finished(self, session_state_value: str) -> bool:
+        return session_state_value in _FINISHED_SESSION_STATES
+
+    def _resolve_owned_session_state(
+        self,
+        *,
+        session_id: SessionId,
+        owner_token_hash: str,
+    ) -> tuple[str, int, int]:
+        """Validate session ownership/expiry and return (state_value, answered_count, total_questions)."""
+        pre_state: str | None = None
+        if self._session_repo is not None:
+            raw_session = self._session_repo.get_session(session_id)
+            if raw_session is not None:
+                pre_state = str(raw_session.state.value)
+        if self._interview_service is not None:
+            snapshot = self._interview_service.get_owned_session(
+                session_id=session_id, owner_token_hash=owner_token_hash
+            )
+            effective_state = (
+                "ended_early"
+                if pre_state == "ended_early"
+                else str(snapshot.session.state.value)
+            )
+            return (
+                effective_state,
+                snapshot.answered_count,
+                len(snapshot.session.question_refs),
+            )
+        if self._session_repo is not None:
+            stored = self._session_repo.get_session(session_id)
+            if stored is not None:
+                answers = self._session_repo.list_answers_for_session(session_id)
+                answered = len({a.question_ref.id for a in answers})
+                return str(stored.state.value), answered, len(stored.question_refs)
+        return "completed", 0, 0
 
     def _build_pending_run(
         self,
@@ -162,14 +520,26 @@ class DecisionReplayService:
         owner_token_hash: str,
         linked_session_id: SessionId | None,
         linked_answer_ref: AnswerRevisionRef | None,
+        linked_evaluation_id: str | None = None,
     ) -> ReplayRun:
         now = datetime.now(UTC)
+        is_en = question.language == "en"
+        arrow_rep = " to " if is_en else " sang "
         assumptions = (
-            question.replay_grounding.environment_assumptions
+            tuple(a.replace("\u2192", arrow_rep) for a in question.replay_grounding.environment_assumptions)
             if question.replay_grounding is not None
             else ()
         )
-        root_label = "Xuất phát từ bài làm" if linked_answer_ref is not None else "Điểm xuất phát"
+        if is_en:
+            root_label = "From your answer" if linked_answer_ref is not None else "Starting point"
+            pending_situation = (
+                "Analyzing the scenario and building initial decision branches…"
+            )
+        else:
+            root_label = "Xuất phát từ bài làm" if linked_answer_ref is not None else "Điểm xuất phát"
+            pending_situation = (
+                "Đang phân tích tình huống và khởi tạo các nhánh quyết định ban đầu…"
+            )
         placeholder_root = ReplayTreeNode(
             id="root",
             parent_id=None,
@@ -178,10 +548,11 @@ class DecisionReplayService:
             origin="answer_start",
             answer_alignment="unspecified",
             title=root_label,
-            situation="Đang phân tích tình huống và khởi tạo các nhánh quyết định ban đầu…",
+            situation=pending_situation,
             consequence_summary="",
             system_impact="",
             tradeoff_note="",
+            decision_stage="diagnosis",
             assumptions_used=assumptions,
             state_delta="",
             trace_steps=(),
@@ -190,6 +561,11 @@ class DecisionReplayService:
             comparison_note=None,
             options=(),
             created_at=now,
+        )
+        prompt_ver = (
+            REPLAY_PROMPT_VERSION
+            if (linked_evaluation_id is not None or linked_answer_ref is None)
+            else UNSCORED_REPLAY_PROMPT_VERSION
         )
         return ReplayRun(
             id=f"replayrun.{uuid4().hex[:12]}",
@@ -201,12 +577,14 @@ class DecisionReplayService:
             visited_node_ids=("root",),
             nodes=(placeholder_root,),
             title=f"Decision Replay: {_short_question_title(question)}",
-            summary=question.prompt,
+            summary=question.prompt.replace("\u2192", arrow_rep),
             linked_session_id=linked_session_id,
             linked_answer_ref=linked_answer_ref,
+            linked_evaluation_id=linked_evaluation_id,
+            blind_spots=(),
             custom_branches_used=0,
             custom_branch_limit=self._custom_branch_limit,
-            prompt_version="decision_replay/v1",
+            prompt_version=prompt_ver,
             model_id=None,
             demo_mode_label=None,
             generation_status="generating",
@@ -222,6 +600,7 @@ class DecisionReplayService:
         question: Question,
         answer_text: str | None,
         evaluation_notes: tuple[str, ...],
+        evaluation: EvaluationResult | None = None,
     ) -> None:
         with self._gen_lock:
             if run_id in self._scheduled_runs:
@@ -234,6 +613,7 @@ class DecisionReplayService:
                     question,
                     answer_text,
                     evaluation_notes,
+                    evaluation,
                 )
             except RuntimeError:
                 self._scheduled_runs.discard(run_id)
@@ -245,6 +625,7 @@ class DecisionReplayService:
         question: Question,
         answer_text: str | None,
         evaluation_notes: tuple[str, ...],
+        evaluation: EvaluationResult | None = None,
     ) -> None:
         try:
             generated = self._simulator.generate_initial_tree(
@@ -255,6 +636,26 @@ class DecisionReplayService:
             current = self._replay_repo.get_replay_run(run_id)
             if current is None:
                 return
+            completed_eval = (
+                evaluation
+                if evaluation is not None and evaluation.status is EvaluationStatus.COMPLETED
+                else None
+            )
+            linked_eval_id = str(completed_eval.id) if completed_eval is not None else None
+            prompt_ver = (
+                generated.prompt_version
+                if (completed_eval is not None or current.linked_answer_ref is None)
+                else UNSCORED_REPLAY_PROMPT_VERSION
+            )
+            blind_spots = derive_replay_blind_spots(
+                question_id=question.id,
+                nodes=generated.nodes,
+                question=question,
+                rubric=self._resolve_rubric(question),
+                answer_text=answer_text,
+                evaluation=completed_eval,
+                linked_answer_present=current.linked_answer_ref is not None,
+            )
             updated = replace(
                 current,
                 root_node_id=generated.root_node_id,
@@ -263,7 +664,9 @@ class DecisionReplayService:
                 nodes=generated.nodes,
                 title=generated.title,
                 summary=generated.summary,
-                prompt_version=generated.prompt_version,
+                linked_evaluation_id=linked_eval_id,
+                blind_spots=blind_spots,
+                prompt_version=prompt_ver,
                 model_id=generated.model_id,
                 demo_mode_label=generated.demo_mode_label,
                 generation_status="ready",
@@ -271,6 +674,8 @@ class DecisionReplayService:
                 updated_at=datetime.now(UTC),
             )
             self._replay_repo.save_replay_run(updated)
+            if linked_eval_id is not None:
+                self._synced_eval_by_run[run_id] = linked_eval_id
         except Exception as err:
             logger.warning("Background Decision Replay generation failed for %s: %s", run_id, err)
             current = self._replay_repo.get_replay_run(run_id)
@@ -289,36 +694,53 @@ class DecisionReplayService:
             with self._gen_lock:
                 self._scheduled_runs.discard(run_id)
 
-    def list_catalog_cases(self) -> tuple[ReplayCaseCatalogItem, ...]:
-        """List all approved technical_case questions from ContentRepository."""
+    def list_catalog_cases(
+        self, *, language: str | None = None
+    ) -> tuple[ReplayCaseCatalogItem, ...]:
+        """List approved technical_case questions (all 24 when language is None, or 12 for vi/en)."""
         if self._content_repo is None:
             return ()
-        questions = (
-            *self._content_repo.list_approved_questions(
+        if language is None:
+            questions = (
+                *self._content_repo.list_approved_questions(
+                    role="backend_developer",
+                    level="intern_fresher",
+                    language="vi",
+                ),
+                *self._content_repo.list_approved_questions(
+                    role="backend_developer",
+                    level="intern_fresher",
+                    language="en",
+                ),
+            )
+        else:
+            lang = "en" if language == "en" else "vi"
+            questions = self._content_repo.list_approved_questions(
                 role="backend_developer",
                 level="intern_fresher",
-                language="vi",
-            ),
-            *self._content_repo.list_approved_questions(
-                role="backend_developer",
-                level="intern_fresher",
-                language="en",
-            ),
-        )
+                language=lang,
+            )
+            if not questions and lang != "vi":
+                questions = self._content_repo.list_approved_questions(
+                    role="backend_developer",
+                    level="intern_fresher",
+                    language="vi",
+                )
         items: list[ReplayCaseCatalogItem] = []
         for q in questions:
             if q.category != "technical_case":
                 continue
             grounding = q.replay_grounding
+            rep = " to " if q.language == "en" else " sang "
             items.append(
                 ReplayCaseCatalogItem(
                     question_id=q.id,
                     question_version=q.version,
                     title=_short_question_title(q),
-                    summary=q.prompt,
+                    summary=q.prompt.replace("\u2192", rep),
                     related_skill_ids=q.skill_ids,
-                    assumptions=grounding.environment_assumptions if grounding else (),
-                    core_invariants=grounding.core_invariants if grounding else (),
+                    assumptions=tuple(a.replace("\u2192", rep) for a in grounding.environment_assumptions) if grounding else (),
+                    core_invariants=tuple(i.replace("\u2192", rep) for i in grounding.core_invariants) if grounding else (),
                     source_id=q.source_id,
                 )
             )
@@ -331,31 +753,35 @@ class DecisionReplayService:
             found = self._content_repo.get_question(VersionedRef(QuestionId(question_id), version))
             if found is not None and found.category == "technical_case":
                 return found
-        approved = (
-            *self._content_repo.list_approved_questions(
+        for lang in ("vi", "en"):
+            approved = self._content_repo.list_approved_questions(
                 role="backend_developer",
                 level="intern_fresher",
-                language="vi",
-            ),
-            *self._content_repo.list_approved_questions(
-                role="backend_developer",
-                level="intern_fresher",
-                language="en",
-            ),
-        )
-        for q in approved:
-            if str(q.id) == question_id and q.category == "technical_case":
-                return q
+                language=lang,
+            )
+            for q in approved:
+                if str(q.id) == question_id and q.category == "technical_case":
+                    return q
         raise ScenarioNotFoundError(
             f"Không tìm thấy câu hỏi Tình huống kỹ thuật '{question_id}' hỗ trợ Decision Replay."
         )
 
     def list_eligible_answers_for_owner(
-        self, *, owner_token_hash: str
+        self, *, owner_token_hash: str, language: str = "vi"
     ) -> tuple[EligibleAnswerReplay, ...]:
-        """Collect all technical_case answers from the browser owner's sessions for /replays hub."""
+        """Collect all submitted technical_case answers across 4..7Q sessions for /replays hub."""
         if not owner_token_hash or self._session_repo is None or self._content_repo is None:
             return ()
+        lang = "en" if language == "en" else "vi"
+        localized_titles_by_source: dict[str, str] = {}
+        if lang == "en":
+            for localized_q in self._content_repo.list_approved_questions(
+                role="backend_developer",
+                level="intern_fresher",
+                language="en",
+            ):
+                if localized_q.category == "technical_case":
+                    localized_titles_by_source[str(localized_q.source_id)] = _short_question_title(localized_q)
         sessions = self._session_repo.list_sessions_by_owner(owner_token_hash)
         existing_runs = self._replay_repo.list_replay_runs_by_owner(owner_token_hash)
         runs_by_key: dict[tuple[SessionId, AnswerRevisionRef], ReplayRun] = {}
@@ -370,33 +796,66 @@ class DecisionReplayService:
             total_q = len(session.question_refs)
             answers = self._session_repo.list_answers_for_session(session.id)
             answered_count = len({a.question_ref.id for a in answers})
-            session_completed = answered_count >= total_q and total_q > 0
+            session_finished = self._is_session_finished(str(session.state.value))
             for answer in answers:
+                if not answer.text or not answer.text.strip():
+                    continue
                 question = self._content_repo.get_question(answer.question_ref)
                 if question is None or question.category != "technical_case":
                     continue
+                # Never leak background scores while session is still IN_PROGRESS.
                 evaluation = (
                     self._evaluation_repo.get_latest_evaluation_for_answer(answer.ref)
-                    if session_completed and self._evaluation_repo is not None
+                    if session_finished and self._evaluation_repo is not None
                     else None
                 )
-                eval_status = evaluation.status.value if evaluation is not None else "pending"
-                completed_eval = (
-                    evaluation
-                    if evaluation is not None and evaluation.status is EvaluationStatus.COMPLETED
-                    else None
-                )
-                existing_run = runs_by_key.get((session.id, answer.ref))
-                if not session_completed:
+                if not session_finished:
+                    eval_status = "pending"
+                    completed_eval = None
                     eligible = False
-                    lock_reason = (
-                        f"Cần hoàn tất toàn bộ {total_q}/{total_q} câu của phiên "
-                        f"(hiện đã nộp {answered_count}/{total_q} câu) mới mở được Decision Replay."
-                    )
+                    if lang == "en":
+                        lock_reason = (
+                            f"Session in progress ({answered_count}/{total_q} questions submitted). "
+                            "Complete the session or choose End early to unlock Decision Replay."
+                        )
+                    else:
+                        lock_reason = (
+                            f"Phiên đang diễn ra ({answered_count}/{total_q} câu đã nộp). "
+                            "Hãy hoàn tất phiên hoặc chọn Kết thúc sớm để mở Decision Replay."
+                        )
+                elif evaluation is not None and evaluation.status in (
+                    EvaluationStatus.PENDING,
+                    EvaluationStatus.PROCESSING,
+                ):
+                    eval_status = evaluation.status.value
+                    completed_eval = None
+                    eligible = False
+                    if lang == "en":
+                        lock_reason = (
+                            "Rubric evaluation is still running; please wait for grading to finish before opening Decision Replay."
+                        )
+                    else:
+                        lock_reason = (
+                            "Hệ thống đang đối chiếu câu trả lời với rubric; vui lòng đợi chấm xong để mở Decision Replay."
+                        )
                 else:
+                    eval_status = (
+                        evaluation.status.value if evaluation is not None else "unscored"
+                    )
+                    completed_eval = (
+                        evaluation
+                        if evaluation is not None and evaluation.status is EvaluationStatus.COMPLETED
+                        else None
+                    )
                     eligible = True
                     lock_reason = None
 
+                existing_run = runs_by_key.get((session.id, answer.ref))
+                display_title = (
+                    localized_titles_by_source.get(str(question.source_id))
+                    if lang == "en" and question.language != "en"
+                    else None
+                ) or _short_question_title(question)
                 excerpt = _clean_markdown_preview(answer.text, limit=160)
                 entries.append(
                     EligibleAnswerReplay(
@@ -404,13 +863,13 @@ class DecisionReplayService:
                         session_state=session.state.value,
                         answered_count=answered_count,
                         total_questions=total_q,
-                        session_completed=session_completed,
+                        session_completed=session_finished,
                         eligible=eligible,
                         lock_reason=lock_reason,
                         answer_ref=answer.ref,
                         question_id=question.id,
                         question_version=question.version,
-                        question_title=_short_question_title(question),
+                        question_title=display_title,
                         answer_excerpt=excerpt,
                         evaluation_status=eval_status,
                         total_score=completed_eval.total_score if completed_eval else None,
@@ -431,11 +890,9 @@ class DecisionReplayService:
         answer_ref: AnswerRevisionRef,
         owner_token_hash: str,
     ) -> AnswerReplayAvailability:
-        snapshot = None
-        if self._interview_service is not None:
-            snapshot = self._interview_service.get_owned_session(
-                session_id=session_id, owner_token_hash=owner_token_hash
-            )
+        session_state, answered_count, total_q = self._resolve_owned_session_state(
+            session_id=session_id, owner_token_hash=owner_token_hash
+        )
         if self._session_repo is None or self._content_repo is None:
             return AnswerReplayAvailability(
                 available=False,
@@ -446,8 +903,15 @@ class DecisionReplayService:
                 reason="Chưa cấu hình kho dữ liệu cho Decision Replay.",
             )
         answer = self._session_repo.get_answer(answer_ref)
-        if answer is None or answer.session_id != session_id:
-            raise ScenarioNotFoundError("Không tìm thấy câu trả lời đã lưu trong phiên này.")
+        if answer is None or answer.session_id != session_id or not answer.text.strip():
+            return AnswerReplayAvailability(
+                available=False,
+                eligible_now=False,
+                question_id=None,
+                question_title=None,
+                existing_run_id=None,
+                reason="Câu hỏi tình huống này chưa có câu trả lời đã lưu trong phiên.",
+            )
         question = self._content_repo.get_question(answer.question_ref)
         if question is None or question.category != "technical_case":
             return AnswerReplayAvailability(
@@ -458,21 +922,63 @@ class DecisionReplayService:
                 existing_run_id=None,
                 reason="Decision Replay chỉ áp dụng cho câu hỏi Tình huống kỹ thuật (Technical Case).",
             )
-        total_q = len(snapshot.session.question_refs) if snapshot is not None else 0
-        session_done = snapshot is None or snapshot.answered_count >= total_q
+
         existing = self._find_latest_run_for_answer(owner_token_hash, session_id, answer_ref)
+        if not self._is_session_finished(session_state):
+            return AnswerReplayAvailability(
+                available=True,
+                eligible_now=False,
+                question_id=question.id,
+                question_title=_short_question_title(question),
+                existing_run_id=existing.id if existing is not None else None,
+                reason=(
+                    f"Phiên đang diễn ra ({answered_count}/{total_q} câu đã nộp). "
+                    "Hãy hoàn tất phiên hoặc chọn Kết thúc sớm trước khi mở Decision Replay."
+                ),
+            )
+
+        evaluation = (
+            self._evaluation_repo.get_latest_evaluation_for_answer(answer_ref)
+            if self._evaluation_repo is not None
+            else None
+        )
+        if evaluation is not None and evaluation.status in (
+            EvaluationStatus.PENDING,
+            EvaluationStatus.PROCESSING,
+        ):
+            return AnswerReplayAvailability(
+                available=True,
+                eligible_now=False,
+                question_id=question.id,
+                question_title=_short_question_title(question),
+                existing_run_id=existing.id if existing is not None else None,
+                reason="Hệ thống đang đối chiếu câu trả lời với rubric; vui lòng đợi chấm xong để mở Decision Replay.",
+            )
+
         return AnswerReplayAvailability(
             available=True,
-            eligible_now=session_done,
+            eligible_now=True,
             question_id=question.id,
             question_title=_short_question_title(question),
             existing_run_id=existing.id if existing is not None else None,
-            reason=(
-                None
-                if session_done
-                else f"Hoàn tất toàn bộ {total_q}/{total_q} câu của phiên mới mở được Decision Replay."
-            ),
+            reason=None,
         )
+
+    def _needs_completed_eval_refresh(
+        self,
+        existing: ReplayRun,
+        completed_eval: EvaluationResult | None,
+    ) -> bool:
+        if completed_eval is None:
+            return False
+        eval_id = str(completed_eval.id)
+        if existing.linked_evaluation_id == eval_id:
+            return False
+        if self._synced_eval_by_run.get(existing.id) == eval_id:
+            return False
+        if existing.linked_evaluation_id is not None and existing.linked_evaluation_id != eval_id:
+            return True
+        return existing.prompt_version != REPLAY_PROMPT_VERSION
 
     def start_run_for_answer(
         self,
@@ -483,26 +989,49 @@ class DecisionReplayService:
         reuse_existing: bool = True,
         async_generate: bool = False,
     ) -> ReplayRunContext:
-        """Open (or reuse cached) multi-branch Replay tree for a completed 4/4 technical_case answer."""
-        if self._interview_service is not None:
-            snapshot = self._interview_service.get_owned_session(
-                session_id=session_id, owner_token_hash=owner_token_hash
+        """Open (or reuse/refresh cached) multi-branch Replay tree for a COMPLETED or ENDED_EARLY session."""
+        session_state, answered_count, total_q = self._resolve_owned_session_state(
+            session_id=session_id, owner_token_hash=owner_token_hash
+        )
+        if not self._is_session_finished(session_state):
+            raise DecisionReplayError(
+                f"Phiên phỏng vấn đang diễn ra ({answered_count}/{total_q} câu đã nộp); "
+                "hãy hoàn tất phiên hoặc chọn Kết thúc sớm trước khi mở Decision Replay."
             )
-            if snapshot.answered_count < len(snapshot.session.question_refs):
-                raise DecisionReplayError(
-                    "Hãy hoàn tất toàn bộ câu hỏi của phiên trước khi mở Decision Replay."
-                )
         if self._session_repo is None or self._content_repo is None:
             raise DecisionReplayError("Chưa cấu hình kho phiên/câu hỏi cho Decision Replay.")
 
         answer = self._session_repo.get_answer(answer_ref)
-        if answer is None or answer.session_id != session_id:
-            raise ScenarioNotFoundError("Không tìm thấy câu trả lời đã lưu trong phiên này.")
+        if answer is None or answer.session_id != session_id or not answer.text.strip():
+            raise DecisionReplayError(
+                "Câu hỏi tình huống này chưa có câu trả lời đã lưu trong phiên để mở Decision Replay."
+            )
         question = self._content_repo.get_question(answer.question_ref)
         if question is None or question.category != "technical_case":
             raise ScenarioNotFoundError(
                 "Decision Replay chỉ áp dụng cho các câu hỏi Tình huống kỹ thuật (Technical Case)."
             )
+
+        evaluation = (
+            self._evaluation_repo.get_latest_evaluation_for_answer(answer_ref)
+            if self._evaluation_repo is not None
+            else None
+        )
+        if evaluation is not None and evaluation.status in (
+            EvaluationStatus.PENDING,
+            EvaluationStatus.PROCESSING,
+        ):
+            raise ReplayEvaluationInProgressError(
+                "Hệ thống đang đối chiếu câu trả lời với rubric; vui lòng đợi chấm xong rồi mở Decision Replay."
+            )
+
+        completed_eval = (
+            evaluation
+            if evaluation is not None and evaluation.status is EvaluationStatus.COMPLETED
+            else None
+        )
+        eval_notes = self._collect_readonly_eval_notes(answer_ref, question=question)
+        linked_eval_id = str(completed_eval.id) if completed_eval is not None else None
 
         if reuse_existing:
             existing = self._find_latest_run_for_answer(owner_token_hash, session_id, answer_ref)
@@ -513,22 +1042,61 @@ class DecisionReplayService:
                         owner_token_hash=owner_token_hash,
                     )
                 if existing.generation_status == "generating":
-                    eval_notes = self._collect_readonly_eval_notes(answer_ref)
                     self._enqueue_generation(
                         run_id=existing.id,
                         question=question,
                         answer_text=answer.text,
                         evaluation_notes=eval_notes,
+                        evaluation=completed_eval,
                     )
+                    return self.build_run_context(existing, question=question)
+
+                if self._needs_completed_eval_refresh(existing, completed_eval):
+                    generated = self._simulator.generate_initial_tree(
+                        question=question,
+                        answer_text=answer.text,
+                        evaluation_notes=eval_notes,
+                    )
+                    blind_spots = derive_replay_blind_spots(
+                        question_id=question.id,
+                        nodes=generated.nodes,
+                        question=question,
+                        rubric=self._resolve_rubric(question),
+                        answer_text=answer.text,
+                        evaluation=completed_eval,
+                        linked_answer_present=True,
+                    )
+                    refreshed = replace(
+                        existing,
+                        root_node_id=generated.root_node_id,
+                        active_node_id=generated.root_node_id,
+                        visited_node_ids=(generated.root_node_id,),
+                        nodes=generated.nodes,
+                        title=generated.title,
+                        summary=generated.summary,
+                        linked_evaluation_id=linked_eval_id,
+                        blind_spots=blind_spots,
+                        prompt_version=REPLAY_PROMPT_VERSION,
+                        model_id=generated.model_id,
+                        demo_mode_label=generated.demo_mode_label,
+                        generation_status="ready",
+                        generation_error=None,
+                        updated_at=datetime.now(UTC),
+                    )
+                    saved_refresh = self._replay_repo.save_replay_run(refreshed)
+                    if linked_eval_id is not None:
+                        self._synced_eval_by_run[saved_refresh.id] = linked_eval_id
+                    return self.build_run_context(saved_refresh, question=question)
+
                 return self.build_run_context(existing, question=question)
 
-        eval_notes = self._collect_readonly_eval_notes(answer_ref)
         if async_generate:
             pending = self._build_pending_run(
                 question=question,
                 owner_token_hash=owner_token_hash,
                 linked_session_id=session_id,
                 linked_answer_ref=answer_ref,
+                linked_evaluation_id=linked_eval_id,
             )
             saved = self._replay_repo.save_replay_run(pending)
             self._enqueue_generation(
@@ -536,6 +1104,7 @@ class DecisionReplayService:
                 question=question,
                 answer_text=answer.text,
                 evaluation_notes=eval_notes,
+                evaluation=completed_eval,
             )
             return self.build_run_context(saved, question=question)
 
@@ -543,6 +1112,20 @@ class DecisionReplayService:
             question=question,
             answer_text=answer.text,
             evaluation_notes=eval_notes,
+        )
+        blind_spots = derive_replay_blind_spots(
+            question_id=question.id,
+            nodes=generated.nodes,
+            question=question,
+            rubric=self._resolve_rubric(question),
+            answer_text=answer.text,
+            evaluation=completed_eval,
+            linked_answer_present=True,
+        )
+        prompt_ver = (
+            generated.prompt_version
+            if completed_eval is not None
+            else UNSCORED_REPLAY_PROMPT_VERSION
         )
         now = datetime.now(UTC)
         run = ReplayRun(
@@ -558,9 +1141,11 @@ class DecisionReplayService:
             summary=generated.summary,
             linked_session_id=session_id,
             linked_answer_ref=answer_ref,
+            linked_evaluation_id=linked_eval_id,
+            blind_spots=blind_spots,
             custom_branches_used=0,
             custom_branch_limit=self._custom_branch_limit,
-            prompt_version=generated.prompt_version,
+            prompt_version=prompt_ver,
             model_id=generated.model_id,
             demo_mode_label=generated.demo_mode_label,
             generation_status="ready",
@@ -569,6 +1154,8 @@ class DecisionReplayService:
             updated_at=now,
         )
         saved = self._replay_repo.save_replay_run(run)
+        if linked_eval_id is not None:
+            self._synced_eval_by_run[saved.id] = linked_eval_id
         return self.build_run_context(saved, question=question)
 
     def start_standalone_run(
@@ -617,6 +1204,8 @@ class DecisionReplayService:
             summary=generated.summary,
             linked_session_id=None,
             linked_answer_ref=None,
+            linked_evaluation_id=None,
+            blind_spots=(),
             custom_branches_used=0,
             custom_branch_limit=self._custom_branch_limit,
             prompt_version=generated.prompt_version,
@@ -644,8 +1233,18 @@ class DecisionReplayService:
         question = ctx.question or self._find_case_question(
             str(run.question_id), run.question_version
         )
+        evaluation = (
+            self._evaluation_repo.get_latest_evaluation_for_answer(run.linked_answer_ref)
+            if self._evaluation_repo is not None and run.linked_answer_ref is not None
+            else None
+        )
+        completed_eval = (
+            evaluation
+            if evaluation is not None and evaluation.status is EvaluationStatus.COMPLETED
+            else None
+        )
         eval_notes = (
-            self._collect_readonly_eval_notes(run.linked_answer_ref)
+            self._collect_readonly_eval_notes(run.linked_answer_ref, question=question)
             if run.linked_answer_ref is not None
             else ()
         )
@@ -661,6 +1260,7 @@ class DecisionReplayService:
             question=question,
             answer_text=ctx.linked_answer_text,
             evaluation_notes=eval_notes,
+            evaluation=completed_eval,
         )
         return self.build_run_context(saved, question=question)
 
@@ -671,13 +1271,22 @@ class DecisionReplayService:
         if run.owner_token_hash != owner_token_hash:
             raise ReplayRunForbiddenError("Lượt Decision Replay này thuộc trình duyệt khác.")
         ctx = self.build_run_context(run)
-        # Resume orphaned "generating" run cleanly if server restarted before worker finished.
         if run.generation_status == "generating":
             with self._gen_lock:
                 in_flight = run.id in self._scheduled_runs
             if not in_flight and ctx.question is not None:
+                evaluation = (
+                    self._evaluation_repo.get_latest_evaluation_for_answer(run.linked_answer_ref)
+                    if self._evaluation_repo is not None and run.linked_answer_ref is not None
+                    else None
+                )
+                completed_eval = (
+                    evaluation
+                    if evaluation is not None and evaluation.status is EvaluationStatus.COMPLETED
+                    else None
+                )
                 eval_notes = (
-                    self._collect_readonly_eval_notes(run.linked_answer_ref)
+                    self._collect_readonly_eval_notes(run.linked_answer_ref, question=ctx.question)
                     if run.linked_answer_ref is not None
                     else ()
                 )
@@ -686,6 +1295,7 @@ class DecisionReplayService:
                     question=ctx.question,
                     answer_text=ctx.linked_answer_text,
                     evaluation_notes=eval_notes,
+                    evaluation=completed_eval,
                 )
         return ctx
 
@@ -808,7 +1418,7 @@ class DecisionReplayService:
             raise InvalidReplayChoiceError(f"Không tìm thấy điểm rẽ '{parent_node_id}'.")
         if parent.is_terminal:
             raise InvalidReplayChoiceError(
-                "Đang ở kết cục cuối nhánh; hãy tua lại một điểm rẽ phía trên để thử phương án khác."
+                "Đang ở kết cục cuối nhánh; hãy quay lại một điểm rẽ phía trên để thử phương án khác."
             )
 
         question = ctx.question or self._find_case_question(
@@ -860,6 +1470,20 @@ class DecisionReplayService:
         runs = self._replay_repo.list_replay_runs_by_owner(owner_token_hash)
         return tuple(self.build_run_context(run) for run in runs)
 
+    def list_owner_blind_spots(self, *, owner_token_hash: str) -> tuple[ReplayBlindSpotTag, ...]:
+        """Return deduplicated blind spots across the owner's linked ReplayRuns for D10."""
+        if not owner_token_hash:
+            return ()
+        collected: list[ReplayBlindSpotTag] = []
+        seen: set[tuple[str, str]] = set()
+        for ctx in self.list_owner_runs(owner_token_hash=owner_token_hash):
+            for tag in ctx.run.blind_spots:
+                key = (str(tag.question_id), str(tag.code.value))
+                if key not in seen:
+                    seen.add(key)
+                    collected.append(tag)
+        return tuple(collected)
+
     def build_run_context(
         self, run: ReplayRun, *, question: Question | None = None
     ) -> ReplayRunContext:
@@ -884,6 +1508,40 @@ class DecisionReplayService:
             if evaluation is not None and evaluation.status is EvaluationStatus.COMPLETED
             else None
         )
+        # Re-hydrate linked_evaluation_id & blind_spots deterministically when loaded from v2 SQLite JSON.
+        linked_eval_id = repaired_run.linked_evaluation_id
+        if linked_eval_id is None and completed_eval is not None and repaired_run.prompt_version == REPLAY_PROMPT_VERSION:
+            linked_eval_id = str(completed_eval.id)
+        blind_spots = repaired_run.blind_spots
+        if (
+            not blind_spots
+            and repaired_run.linked_answer_ref is not None
+            and repaired_run.generation_status == "ready"
+        ):
+            blind_spots = derive_replay_blind_spots(
+                question_id=repaired_run.question_id,
+                nodes=repaired_run.nodes,
+                question=resolved_question,
+                rubric=self._resolve_rubric(resolved_question),
+                answer_text=answer.text if answer is not None else None,
+                evaluation=completed_eval,
+                linked_answer_present=True,
+            )
+        clean_title = repaired_run.title
+        if resolved_question is not None and re.search(r"\bcase\.[a-zA-Z0-9._-]+\b", clean_title):
+            clean_title = f"Decision Replay: {_short_question_title(resolved_question)}"
+        if (
+            linked_eval_id != repaired_run.linked_evaluation_id
+            or blind_spots != repaired_run.blind_spots
+            or clean_title != repaired_run.title
+        ):
+            repaired_run = replace(
+                repaired_run,
+                title=clean_title,
+                linked_evaluation_id=linked_eval_id,
+                blind_spots=blind_spots,
+            )
+
         path_ids = self._path_to_node(repaired_run.node_map(), repaired_run.active_node_id)
         return ReplayRunContext(
             run=repaired_run,
@@ -932,7 +1590,6 @@ class DecisionReplayService:
         if not changed:
             return run
         visited = list(run.visited_node_ids)
-        # Ensure all ancestors along active_node_id are also present in visited_node_ids.
         repaired_map = {n.id: n for n in repaired_nodes}
         active_path = DecisionReplayService._path_to_node(repaired_map, run.active_node_id)
         for pid in active_path:
@@ -944,16 +1601,50 @@ class DecisionReplayService:
             visited_node_ids=tuple(visited),
         )
 
-    def _collect_readonly_eval_notes(self, answer_ref: AnswerRevisionRef) -> tuple[str, ...]:
+    def _resolve_rubric(self, question: Question | None) -> object | None:
+        if question is None or self._content_repo is None:
+            return None
+        try:
+            return self._content_repo.get_rubric(question.rubric_ref)
+        except Exception:
+            return None
+
+    def _collect_readonly_eval_notes(
+        self,
+        answer_ref: AnswerRevisionRef,
+        *,
+        question: Question | None = None,
+    ) -> tuple[str, ...]:
         if self._evaluation_repo is None:
             return ()
         evaluation = self._evaluation_repo.get_latest_evaluation_for_answer(answer_ref)
         if evaluation is None or evaluation.status is not EvaluationStatus.COMPLETED:
             return ()
+        crit_meta: dict[str, tuple[str, int]] = {}
+        rubric = self._resolve_rubric(question)
+        if rubric is not None:
+            for crit in getattr(rubric, "criteria", ()):
+                max_s = max((int(lv.score) for lv in getattr(crit, "levels", ())), default=2)
+                crit_meta[str(crit.id)] = (str(crit.criterion_type), max_s)
         notes: list[str] = []
         for check in evaluation.criterion_checks:
+            cid = str(check.criterion_id)
+            ctype, max_s = crit_meta.get(cid, ("criterion", 2))
+            quotes = "; ".join(f'"{ev.quote}"' for ev in check.evidence[:2]) if check.evidence else "none"
+            score_repr = (
+                "unresolved (score=null, not zero)"
+                if check.score is None
+                else f"{check.score}/{max_s}"
+            )
+            extra = (
+                f" unresolved_reason={check.unresolved_reason};"
+                if check.unresolved_reason
+                else ""
+            )
+            detail = (check.explanation or "").replace("\u2192", " sang ")
             notes.append(
-                f"{check.criterion_id}: status={check.status.value}; {check.explanation}"
+                f"{cid} ({ctype}): status={check.status.value}; score={score_repr};{extra} "
+                f"evidence={quotes}; note={detail}"
             )
         return tuple(notes)
 
@@ -992,8 +1683,10 @@ __all__ = [
     "InvalidReplayChoiceError",
     "MAX_CUSTOM_BRANCHES_PER_RUN",
     "MAX_CUSTOM_PROPOSAL_LENGTH",
+    "ReplayEvaluationInProgressError",
     "ReplayRunContext",
     "ReplayRunForbiddenError",
     "ReplayRunNotFoundError",
     "ScenarioNotFoundError",
+    "derive_replay_blind_spots",
 ]

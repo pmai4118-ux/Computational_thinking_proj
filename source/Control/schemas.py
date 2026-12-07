@@ -4,11 +4,20 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from source.Model.competency_profile import (
+    CompetencyState,
+    CompetencyTrend,
+    CriterionDisplayStatus,
+    EvidenceConfidence,
+    SkillGapTier,
+    SkillSummaryState,
+    compute_criterion_display_status,
+)
 from source.Model.evaluation import CriterionStatus, EvaluationStatus
-from source.Model.competency_profile import CompetencyState, CompetencyTrend, EvidenceConfidence
 from source.Model.ids import (
     AnswerId,
     CriterionId,
@@ -20,7 +29,7 @@ from source.Model.ids import (
     SkillId,
     SourceId,
 )
-from source.Model.interview import EvaluationTiming
+from source.Model.interview import EvaluationTiming, SessionKind
 
 
 class SessionState(StrEnum):
@@ -105,10 +114,55 @@ class CompetencyProfileEntryDTO(BaseModel):
     recent_scored: tuple[RecentCriterionScoreDTO, ...] = ()
 
 
+class SkillSessionObservationDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    session_id: SessionId
+    evaluated_at: datetime
+    display_status: CriterionDisplayStatus
+    observed_count: int = Field(ge=1)
+    met_count: int = Field(ge=0)
+    partial_count: int = Field(ge=0)
+    unmet_count: int = Field(ge=0)
+    unresolved_count: int = Field(ge=0)
+
+
+class SkillProgressionSummaryDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    skill_id: SkillId
+    skill_label: str
+    state: SkillSummaryState
+    insufficient_data: bool
+    gap_tier: SkillGapTier = SkillGapTier.NONE
+    needs_clarification_probe: bool = False
+    session_history: tuple[SkillSessionObservationDTO, ...] = ()
+    summary_label: str
+    observed_session_count: int = Field(ge=0)
+    decidable_session_count: int = Field(ge=0)
+    observed_criterion_count: int = Field(ge=0)
+    period_start: datetime | None = None
+    period_end: datetime | None = None
+
+
+class CompetencyProgressionReportDTO(BaseModel):
+    """Session-by-session skill progression for D12 with zero overall competency percentage."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    skills: tuple[SkillProgressionSummaryDTO, ...] = ()
+    insufficient_data: bool = False
+    sample_session_count: int = Field(default=0, ge=0)
+    period_start: datetime | None = None
+    period_end: datetime | None = None
+    scope_note: str = ""
+
+
 class CompetencyProfileResponseDTO(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     entries: tuple[CompetencyProfileEntryDTO, ...] = ()
+    progression: CompetencyProgressionReportDTO | None = None
     message: str | None = None
 
 
@@ -172,7 +226,12 @@ class CreateSessionRequest(BaseModel):
     role: str = Field(default="backend_developer", min_length=1)
     level: str = Field(default="intern_fresher", min_length=1)
     language: str = Field(default="vi", min_length=1)
+    track: Literal["python_backend", "java_backend"] | None = None
     evaluation_timing: EvaluationTiming = EvaluationTiming.PER_QUESTION
+    session_kind: SessionKind | None = None
+    target_question_count: int | None = Field(default=None, ge=6, le=7)
+    jd_analysis_id: str | None = None
+    blueprint_id: str | None = None
 
 
 class SavedAnswerDTO(BaseModel):
@@ -195,6 +254,12 @@ class SessionViewDTO(BaseModel):
     role: str = Field(min_length=1)
     level: str = Field(min_length=1)
     language: str = Field(min_length=1)
+    track: str = Field(default="python_backend", min_length=1)
+    session_kind: SessionKind = SessionKind.STANDARD
+    blueprint_id: str | None = None
+    jd_analysis_id: str | None = None
+    selection_notice: str | None = None
+    slot_categories: tuple[str, ...] = ()
     evaluation_timing: EvaluationTiming = EvaluationTiming.PER_QUESTION
     demo_mode_label: str | None = None
     progress: SessionProgressDTO
@@ -278,11 +343,15 @@ class EvidenceItemDTO(BaseModel):
         )
         has_observation = self.observation is not None and bool(self.observation.strip())
         if has_quote and has_observation:
-            raise ValueError("Evidence must contain either a quote with offsets or an observation, not both.")
+            raise ValueError(
+                "Evidence must contain either a quote with offsets or an observation, not both."
+            )
         if has_partial_quote and not has_quote:
             raise ValueError("Quote evidence requires quote, start_offset, and end_offset.")
         if not has_quote and not has_observation:
-            raise ValueError("Evidence requires either a quote with offsets or a non-empty observation.")
+            raise ValueError(
+                "Evidence requires either a quote with offsets or a non-empty observation."
+            )
         if has_quote and self.end_offset is not None and self.start_offset is not None:
             if self.end_offset <= self.start_offset:
                 raise ValueError("end_offset must be greater than start_offset.")
@@ -299,6 +368,7 @@ class CriterionCheckDTO(BaseModel):
     status: CriterionStatus
     score: int | None = Field(default=None, ge=0)
     max_score: int = Field(ge=1)
+    display_status: CriterionDisplayStatus = "unresolved"
     evidence: tuple[EvidenceItemDTO, ...] = ()
     explanation: str = Field(min_length=1)
     unresolved_reason: str | None = None
@@ -309,12 +379,16 @@ class CriterionCheckDTO(BaseModel):
             if self.score is not None:
                 raise ValueError("insufficient_evidence criterion check must have score=null.")
             if not self.unresolved_reason or not self.unresolved_reason.strip():
-                raise ValueError("insufficient_evidence criterion check requires unresolved_reason.")
+                raise ValueError(
+                    "insufficient_evidence criterion check requires unresolved_reason."
+                )
         else:
             if self.score is None:
                 raise ValueError("Decidable criterion check (met/unmet) requires an integer score.")
             if self.score > self.max_score:
                 raise ValueError("Criterion score cannot exceed max_score.")
+        computed = compute_criterion_display_status(self.score, self.max_score)
+        object.__setattr__(self, "display_status", computed)
         return self
 
 
@@ -422,12 +496,24 @@ class QuestionOutcomeSummaryDTO(BaseModel):
     failure_message: str | None = None
     retryable: bool = False
     answer_ref: AnswerRevisionRefDTO | None = None
+    answer_status: Literal["answered", "unanswered"] = "answered"
     evaluation_id: EvaluationId | None = None
     evaluation_status: EvaluationStatus | None = None
     total_score: int | None = Field(default=None, ge=0)
     maximum_score: int | None = Field(default=None, ge=1)
+    display_status: CriterionDisplayStatus = "unresolved"
     unresolved_criteria_count: int = Field(default=0, ge=0)
     confirmed_gap_criterion_ids: tuple[CriterionId, ...] = ()
+
+    @model_validator(mode="after")
+    def _compute_outcome_statuses(self) -> QuestionOutcomeSummaryDTO:
+        ans_state: Literal["answered", "unanswered"] = (
+            "unanswered" if self.answer_ref is None else "answered"
+        )
+        disp = compute_criterion_display_status(self.total_score, self.maximum_score)
+        object.__setattr__(self, "answer_status", ans_state)
+        object.__setattr__(self, "display_status", disp)
+        return self
 
 
 class ObservedGapDTO(BaseModel):
@@ -456,10 +542,20 @@ class ReportFindingDTO(BaseModel):
     status: CriterionStatus
     score: int | None
     maximum_score: int
+    display_status: CriterionDisplayStatus = "unresolved"
     explanation: str
     unresolved_reason: str | None
     target_description: str
     evidence: tuple[EvidenceItemDTO, ...] = ()
+
+    @model_validator(mode="after")
+    def _compute_finding_display_status(self) -> ReportFindingDTO:
+        object.__setattr__(
+            self,
+            "display_status",
+            compute_criterion_display_status(self.score, self.maximum_score),
+        )
+        return self
 
 
 class CompetencyAxisDTO(BaseModel):
@@ -482,12 +578,28 @@ class ReportQuestionDetailDTO(BaseModel):
     skill_ids: tuple[SkillId, ...]
     answer_ref: AnswerRevisionRefDTO | None
     answer_text: str | None
-    evaluation_status: EvaluationStatus
+    answer_status: Literal["answered", "unanswered"] = "answered"
+    evaluation_status: EvaluationStatus | None = None
     total_score: int | None
     maximum_score: int | None
+    display_status: CriterionDisplayStatus = "unresolved"
     failure_code: str | None = None
     retryable: bool = False
     findings: tuple[ReportFindingDTO, ...] = ()
+
+    @model_validator(mode="after")
+    def _compute_detail_statuses(self) -> ReportQuestionDetailDTO:
+        object.__setattr__(
+            self,
+            "answer_status",
+            "unanswered" if self.answer_ref is None else "answered",
+        )
+        object.__setattr__(
+            self,
+            "display_status",
+            compute_criterion_display_status(self.total_score, self.maximum_score),
+        )
+        return self
 
 
 class ImprovementProposalDTO(BaseModel):
@@ -613,34 +725,45 @@ class ApiErrorResponse(BaseModel):
 
 __all__ = [
     "AnswerRevisionRefDTO",
+    "ApiErrorResponse",
+    "CodingConfigDTO",
+    "CompetencyAxisDTO",
     "CompetencyProfileEntryDTO",
     "CompetencyProfileResponseDTO",
-    "RecentCriterionScoreDTO",
-    "ApiErrorResponse",
+    "CompetencyProgressionReportDTO",
     "CreateSessionRequest",
     "CriterionCheckDTO",
     "CriterionFeedbackDTO",
     "EndSessionRequest",
     "ErrorCode",
     "EvaluateAnswerRequest",
-    "EvaluationResultDTO",
     "EvaluationResponseDTO",
+    "EvaluationResultDTO",
     "EvidenceItemDTO",
+    "ExerciseDetailDTO",
     "ExerciseRecommendationDTO",
     "ExerciseRecommendationsResponse",
-    "ExerciseDetailDTO",
+    "ImprovementProposalDTO",
     "NextQuestionRequest",
     "ObservedGapDTO",
     "QuestionOutcomeSummaryDTO",
     "QuestionPromptDTO",
+    "RecentCriterionScoreDTO",
+    "ReportFindingDTO",
+    "ReportQuestionDetailDTO",
+    "SaveDraftRequest",
+    "SaveDraftResponse",
     "SavedAnswerDTO",
+    "SessionOverviewDTO",
     "SessionProgressDTO",
-    "SessionState",
-    "StartPracticeRequest",
-    "SessionSummaryDTO",
     "SessionReportDTO",
+    "SessionState",
+    "SessionSummaryDTO",
     "SessionViewDTO",
+    "SkillProgressionSummaryDTO",
+    "SkillSessionObservationDTO",
     "SourceAttributionDTO",
+    "StartPracticeRequest",
     "SubmitAnswerRequest",
     "SubmitAnswerResponse",
     "VersionedRefDTO",

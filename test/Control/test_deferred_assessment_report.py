@@ -8,6 +8,7 @@ from unittest.mock import Mock
 
 from fastapi.testclient import TestClient
 
+from source.Model.identity import hash_owner_token
 from source.config import load_settings
 from source.main import create_app
 from source.service.providers.fixture_provider import FixtureProvider
@@ -17,6 +18,44 @@ from test.fixtures.session_flow import (
     ensure_authenticated_client,
     wait_for_evaluation_queue,
 )
+
+
+def test_web_completion_awards_badges_without_opening_badge_catalog(tmp_path: Path) -> None:
+    app = create_app(
+        settings=load_settings({
+            "EVALUATION_PROVIDER": "fixture", "DATABASE_PATH": str(tmp_path / "web-badges.sqlite3"),
+        }),
+        interpreter=FixtureProvider(),
+    )
+    with TestClient(app) as client:
+        owner_hash = hash_owner_token(ensure_authenticated_client(client))
+        response = client.post("/api/sessions", json={})
+        assert response.status_code == 201
+        session = response.json()
+        session_id = session["session_id"]
+        for index in range(session["progress"]["total_questions"]):
+            question = session["current_question"]
+            submitted = client.post(
+                f"/sessions/{session_id}/answers",
+                data={
+                    "question_id": question["id"],
+                    "question_version": question["version"],
+                    "client_submission_id": f"web-badge-{index}",
+                    "text": f"Synthetic answer for question {index}.",
+                },
+                follow_redirects=False,
+            )
+            assert submitted.status_code == 303
+            session = client.get(f"/api/sessions/{session_id}").json()
+        assert session["state"] == "completed"
+        assert "first-session" in {
+            award.badge_id for award in app.state.container.badge_repo.list_awards(owner_hash)
+        }
+        wait_for_evaluation_queue(app)
+
+    assert {"first-session", "first-evaluation"} <= {
+        award.badge_id for award in app.state.container.badge_repo.list_awards(owner_hash)
+    }
 
 
 def test_deferred_four_question_flow_and_three_part_report(tmp_path: Path) -> None:
@@ -43,9 +82,10 @@ def test_deferred_four_question_flow_and_three_part_report(tmp_path: Path) -> No
         try:
             created = client.post("/api/sessions", json={}).json()
             session_id = created["session_id"]
+            total_q = created["progress"]["total_questions"]
             session = created
             answers = []
-            for index in range(4):
+            for index in range(total_q):
                 question = session["current_question"]
                 saved = client.post(f"/api/sessions/{session_id}/answers", json={
                     "question_id": question["id"],
@@ -56,7 +96,7 @@ def test_deferred_four_question_flow_and_three_part_report(tmp_path: Path) -> No
                 assert saved.status_code == 201
                 answer = saved.json()["answer"]
                 answers.append(answer)
-                if index < 3:
+                if index < total_q - 1:
                     premature = client.post(
                         f"/api/sessions/{session_id}/answers/{answer['answer_id']}/evaluate",
                         json={"answer_revision": answer["revision"]},
@@ -70,12 +110,12 @@ def test_deferred_four_question_flow_and_three_part_report(tmp_path: Path) -> No
             assert started.wait(timeout=5)
             before = client.get(f"/api/sessions/{session_id}/summary").json()
             assert before["report"]["status"] == "assessing"
-            assert before["report"]["overview"]["evaluated_count"] < 4
+            assert before["report"]["overview"]["evaluated_count"] < total_q
         finally:
             release.set()
             wait_for_evaluation_queue(app)
 
-        assert provider.call_count == 4
+        assert provider.call_count == total_q
         for answer in answers:
             path = f"/api/sessions/{session_id}/answers/{answer['answer_id']}/evaluate"
             first = client.post(path, json={"answer_revision": answer["revision"]})
@@ -83,12 +123,12 @@ def test_deferred_four_question_flow_and_three_part_report(tmp_path: Path) -> No
             replay = client.post(path, json={"answer_revision": answer["revision"]})
             assert replay.status_code == 200
             assert replay.json()["result"]["evaluation_id"] == first.json()["result"]["evaluation_id"]
-        assert provider.call_count == 4
+        assert provider.call_count == total_q
 
         report = client.get(f"/api/sessions/{session_id}/summary").json()["report"]
         assert report["status"] == "complete"
         assert set(report) == {"session_id", "status", "overview", "details", "proposals", "message"}
-        assert len(report["details"]) == 4
+        assert len(report["details"]) == total_q
         assert [axis["id"] for axis in report["overview"]["axes"]] == [
             "knowledge", "problem_analysis", "solution", "verification",
         ]
@@ -103,7 +143,7 @@ def test_deferred_four_question_flow_and_three_part_report(tmp_path: Path) -> No
         assert "total_score" not in report["overview"]
 
 
-def test_early_end_is_rejected_until_all_four_questions_are_answered(tmp_path: Path) -> None:
+def test_s6_early_end_unlocks_summary_with_unanswered_questions_kept_null(tmp_path: Path) -> None:
     app = create_app(
         settings=load_settings({
             "EVALUATION_PROVIDER": "fixture", "DATABASE_PATH": str(tmp_path / "early.sqlite3"),
@@ -114,16 +154,24 @@ def test_early_end_is_rejected_until_all_four_questions_are_answered(tmp_path: P
         ensure_authenticated_client(client)
         session = client.post("/api/sessions", json={}).json()
         session_id = session["session_id"]
+        total_q = session["progress"]["total_questions"]
         question = session["current_question"]
         saved = client.post(f"/api/sessions/{session_id}/answers", json={
             "question_id": question["id"], "question_version": question["version"],
             "client_submission_id": "early-end", "text": "Em chưa biết đủ để giải thích.",
         })
         assert saved.status_code == 201
-        ended = client.post(f"/api/sessions/{session_id}/end", json={"reason": "student_requested"})
-        assert ended.status_code == 409
         assert client.get(f"/api/sessions/{session_id}/summary").status_code == 409
+        ended = client.post(f"/api/sessions/{session_id}/end", json={"reason": "student_requested"})
+        assert ended.status_code == 200
         wait_for_evaluation_queue(app)
+        summary = client.get(f"/api/sessions/{session_id}/summary").json()
+        assert summary["state"] == "ended_early"
+        assert summary["report"]["overview"]["answered_count"] == 1
+        assert summary["report"]["overview"]["total_questions"] == total_q
+        unanswered_details = [d for d in summary["report"]["details"] if d["answer_ref"] is None]
+        assert len(unanswered_details) == total_q - 1
+        assert all(d["total_score"] is None and d["answer_status"] == "unanswered" for d in unanswered_details)
 
 
 def test_timeout_keeps_report_partial_until_saved_answer_retry(tmp_path: Path) -> None:
@@ -162,7 +210,7 @@ def test_timeout_keeps_report_partial_until_saved_answer_retry(tmp_path: Path) -
         retry = client.post(path, json={"answer_revision": 1})
         assert retry.status_code == 200
         wait_for_evaluation_queue(app)
-        assert attempts == 5
+        assert attempts == len(answers) + 1
 
         complete = client.get(f"/api/sessions/{session_id}/summary").json()["report"]
         assert complete["status"] == "complete"

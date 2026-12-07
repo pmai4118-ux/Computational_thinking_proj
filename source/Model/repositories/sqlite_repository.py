@@ -14,6 +14,7 @@ from uuid import uuid4
 from source.Model.adaptive_probe import FollowUpProbe, ProbeStatus, ProbeTriggerKind
 from source.Model.competency_profile import CompetencyProfileEntry, RecentCriterionScore
 from source.Model.decision_replay import (
+    ReplayBlindSpotTag,
     ReplayInvariantCheck,
     ReplayOptionBranch,
     ReplayRun,
@@ -23,8 +24,10 @@ from source.Model.decision_replay import (
 from source.Model.job_posting import (
     JobAnalysisRecord,
     JobPosting,
-    JobSkillEvidence,
-    UnmatchedJobTerm,
+)
+from source.Model.repositories.jd_repository_codec import (
+    decode_job_analysis_columns,
+    encode_job_analysis_columns,
 )
 from source.Model.evaluation import (
     AnswerRevisionRef,
@@ -47,7 +50,7 @@ from source.Model.ids import (
     SourceId,
     VersionedRef,
 )
-from source.Model.interview import Answer, EvaluationTiming, Session, SessionState
+from source.Model.interview import Answer, EvaluationTiming, Session, SessionKind, SessionState
 from source.Model.question import (
     CodingConfig,
     Criterion,
@@ -73,7 +76,7 @@ from source.Model.repositories.interfaces import (
     RETRYABLE_EVALUATION_FAILURES,
 )
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 SCHEMA_PATH = Path(__file__).with_name("schema.sql")
 EVALUATION_LEASE = timedelta(minutes=15)
 
@@ -193,9 +196,10 @@ class SQLiteRepositoryStore:
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
-        conn = sqlite3.connect(self.database_path)
+        conn = sqlite3.connect(self.database_path, timeout=15.0)
         conn.row_factory = sqlite3.Row
         try:
+            conn.execute("PRAGMA busy_timeout = 15000;")
             conn.execute("PRAGMA foreign_keys = ON;")
             yield conn
         finally:
@@ -204,6 +208,8 @@ class SQLiteRepositoryStore:
     def initialize_schema(self) -> None:
         ddl = SCHEMA_PATH.read_text(encoding="utf-8")
         with self._connect() as conn:
+            if str(self.database_path) != ":memory:":
+                conn.execute("PRAGMA journal_mode = WAL;")
             with conn:
                 conn.executescript(ddl)
                 conn.execute("PRAGMA foreign_keys = ON;")
@@ -212,6 +218,38 @@ class SQLiteRepositoryStore:
                     conn.execute(
                         "ALTER TABLE sessions ADD COLUMN evaluation_timing TEXT NOT NULL DEFAULT 'per_question';"
                     )
+                if "session_kind" not in columns:
+                    conn.execute(
+                        "ALTER TABLE sessions ADD COLUMN session_kind TEXT NOT NULL DEFAULT 'standard';"
+                    )
+                if "track" not in columns:
+                    conn.execute(
+                        "ALTER TABLE sessions ADD COLUMN track TEXT NOT NULL DEFAULT 'python_backend';"
+                    )
+                if "blueprint_id" not in columns:
+                    conn.execute("ALTER TABLE sessions ADD COLUMN blueprint_id TEXT;")
+                if "jd_analysis_id" not in columns:
+                    conn.execute("ALTER TABLE sessions ADD COLUMN jd_analysis_id TEXT;")
+                if "selection_notice" not in columns:
+                    conn.execute("ALTER TABLE sessions ADD COLUMN selection_notice TEXT;")
+
+                job_cols = {row[1] for row in conn.execute("PRAGMA table_info(job_analyses);")}
+                if "detected_meta_json" not in job_cols:
+                    conn.execute("ALTER TABLE job_analyses ADD COLUMN detected_meta_json TEXT;")
+                if "topics_json" not in job_cols:
+                    conn.execute(
+                        "ALTER TABLE job_analyses ADD COLUMN topics_json TEXT NOT NULL DEFAULT '[]';"
+                    )
+                if "ai_prep_json" not in job_cols:
+                    conn.execute("ALTER TABLE job_analyses ADD COLUMN ai_prep_json TEXT;")
+                if "ai_prep_status" not in job_cols:
+                    conn.execute(
+                        "ALTER TABLE job_analyses ADD COLUMN ai_prep_status TEXT NOT NULL DEFAULT 'pending';"
+                    )
+                if "ai_failure_code" not in job_cols:
+                    conn.execute("ALTER TABLE job_analyses ADD COLUMN ai_failure_code TEXT;")
+                if "ai_failure_message" not in job_cols:
+                    conn.execute("ALTER TABLE job_analyses ADD COLUMN ai_failure_message TEXT;")
                 question_cols = {row[1] for row in conn.execute("PRAGMA table_info(questions);")}
                 if "coding_config_json" not in question_cols:
                     conn.execute("ALTER TABLE questions ADD COLUMN coding_config_json TEXT;")
@@ -713,6 +751,7 @@ class SQLiteRepositoryStore:
     # SessionRepository
     @staticmethod
     def _row_to_session(row: sqlite3.Row) -> Session:
+        keys = set(row.keys())
         q_refs = tuple(
             VersionedRef(QuestionId(item["id"]), int(item["version"]))
             for item in json.loads(row["question_refs_json"])
@@ -721,6 +760,8 @@ class SQLiteRepositoryStore:
             AnswerRevisionRef(AnswerId(item["id"]), int(item["revision"]))
             for item in json.loads(row["answer_refs_json"])
         )
+        raw_kind = row["session_kind"] if "session_kind" in keys and row["session_kind"] else SessionKind.STANDARD.value
+        raw_track = row["track"] if "track" in keys and row["track"] else "python_backend"
         return Session(
             id=SessionId(row["id"]),
             owner_token_hash=row["owner_token_hash"],
@@ -734,6 +775,11 @@ class SQLiteRepositoryStore:
             created_at=_iso_to_dt(row["created_at"]),
             updated_at=_iso_to_dt(row["updated_at"]),
             evaluation_timing=EvaluationTiming(row["evaluation_timing"]),
+            session_kind=SessionKind(raw_kind),
+            track=str(raw_track),
+            blueprint_id=row["blueprint_id"] if "blueprint_id" in keys else None,
+            jd_analysis_id=row["jd_analysis_id"] if "jd_analysis_id" in keys else None,
+            selection_notice=row["selection_notice"] if "selection_notice" in keys else None,
         )
 
     def create_session(self, session: Session) -> Session:
@@ -752,8 +798,9 @@ class SQLiteRepositoryStore:
                     INSERT INTO sessions (
                         id, owner_token_hash, role, level, language, state,
                         question_refs_json, current_index, answer_refs_json,
-                        created_at, updated_at, evaluation_timing
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                        created_at, updated_at, evaluation_timing,
+                        session_kind, track, blueprint_id, jd_analysis_id, selection_notice
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
                     """,
                     (
                         session.id,
@@ -768,6 +815,11 @@ class SQLiteRepositoryStore:
                         _dt_to_iso(session.created_at),
                         _dt_to_iso(session.updated_at),
                         session.evaluation_timing.value,
+                        session.session_kind.value,
+                        session.track,
+                        session.blueprint_id,
+                        session.jd_analysis_id,
+                        session.selection_notice,
                     ),
                 )
         except sqlite3.IntegrityError as error:
@@ -811,7 +863,12 @@ class SQLiteRepositoryStore:
                     current_index = ?,
                     answer_refs_json = ?,
                     updated_at = ?,
-                    evaluation_timing = ?
+                    evaluation_timing = ?,
+                    session_kind = ?,
+                    track = ?,
+                    blueprint_id = ?,
+                    jd_analysis_id = ?,
+                    selection_notice = ?
                 WHERE id = ?;
                 """,
                 (
@@ -825,6 +882,11 @@ class SQLiteRepositoryStore:
                     a_json,
                     _dt_to_iso(session.updated_at),
                     session.evaluation_timing.value,
+                    session.session_kind.value,
+                    session.track,
+                    session.blueprint_id,
+                    session.jd_analysis_id,
+                    session.selection_notice,
                     session.id,
                 ),
             )
@@ -1480,32 +1542,7 @@ class SQLiteRepositoryStore:
 
     def save_job_analysis(self, record: JobAnalysisRecord) -> JobAnalysisRecord:
         posting = record.posting
-        matched_json = json.dumps(
-            [
-                {
-                    "skill_id": str(item.skill_id),
-                    "matched_term": item.matched_term,
-                    "quote": item.quote,
-                    "start_offset": item.start_offset,
-                    "end_offset": item.end_offset,
-                }
-                for item in record.matched_skills
-            ],
-            ensure_ascii=False,
-        )
-        unmatched_json = json.dumps(
-            [
-                {
-                    "term_label": item.term_label,
-                    "quote": item.quote,
-                    "start_offset": item.start_offset,
-                    "end_offset": item.end_offset,
-                    "reason": item.reason,
-                }
-                for item in record.unmatched_terms
-            ],
-            ensure_ascii=False,
-        )
+        encoded = encode_job_analysis_columns(record)
         try:
             with self._connect() as conn, conn:
                 conn.execute(
@@ -1513,8 +1550,10 @@ class SQLiteRepositoryStore:
                     INSERT OR REPLACE INTO job_analyses (
                         id, owner_token_hash, title, company, raw_text, source_url,
                         published_at, collected_at, normalization_version,
-                        matched_skills_json, unmatched_terms_json
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                        matched_skills_json, unmatched_terms_json,
+                        detected_meta_json, topics_json, ai_prep_json,
+                        ai_prep_status, ai_failure_code, ai_failure_message
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
                     """,
                     (
                         posting.id,
@@ -1526,8 +1565,14 @@ class SQLiteRepositoryStore:
                         posting.published_at,
                         _dt_to_iso(posting.collected_at),
                         posting.normalization_version,
-                        matched_json,
-                        unmatched_json,
+                        encoded.matched_skills_json,
+                        encoded.unmatched_terms_json,
+                        encoded.detected_meta_json,
+                        encoded.topics_json,
+                        encoded.ai_prep_json,
+                        encoded.ai_prep_status,
+                        encoded.ai_failure_code,
+                        encoded.ai_failure_message,
                     ),
                 )
         except sqlite3.IntegrityError as error:
@@ -1536,6 +1581,7 @@ class SQLiteRepositoryStore:
 
     @staticmethod
     def _row_to_job_analysis(row: sqlite3.Row) -> JobAnalysisRecord:
+        keys = set(row.keys())
         collected_at = _iso_to_dt(row["collected_at"])
         assert collected_at is not None
         posting = JobPosting(
@@ -1549,30 +1595,16 @@ class SQLiteRepositoryStore:
             collected_at=collected_at,
             normalization_version=row["normalization_version"],
         )
-        matched = tuple(
-            JobSkillEvidence(
-                skill_id=SkillId(item["skill_id"]),
-                matched_term=item["matched_term"],
-                quote=item["quote"],
-                start_offset=int(item["start_offset"]),
-                end_offset=int(item["end_offset"]),
-            )
-            for item in json.loads(row["matched_skills_json"])
-        )
-        unmatched = tuple(
-            UnmatchedJobTerm(
-                term_label=item["term_label"],
-                quote=item["quote"],
-                start_offset=int(item["start_offset"]),
-                end_offset=int(item["end_offset"]),
-                reason=item["reason"],
-            )
-            for item in json.loads(row["unmatched_terms_json"])
-        )
-        return JobAnalysisRecord(
+        return decode_job_analysis_columns(
             posting=posting,
-            matched_skills=matched,
-            unmatched_terms=unmatched,
+            matched_skills_json=row["matched_skills_json"],
+            unmatched_terms_json=row["unmatched_terms_json"],
+            detected_meta_json=row["detected_meta_json"] if "detected_meta_json" in keys else None,
+            topics_json=row["topics_json"] if "topics_json" in keys else None,
+            ai_prep_json=row["ai_prep_json"] if "ai_prep_json" in keys else None,
+            ai_prep_status=row["ai_prep_status"] if "ai_prep_status" in keys else None,
+            ai_failure_code=row["ai_failure_code"] if "ai_failure_code" in keys else None,
+            ai_failure_message=row["ai_failure_message"] if "ai_failure_message" in keys else None,
         )
 
     def get_job_analysis(self, analysis_id: str) -> JobAnalysisRecord | None:
@@ -1701,6 +1733,8 @@ class SQLiteRepositoryStore:
             "demo_mode_label": run.demo_mode_label,
             "generation_status": run.generation_status,
             "generation_error": run.generation_error,
+            "linked_evaluation_id": run.linked_evaluation_id,
+            "blind_spots": [tag.to_dict() for tag in run.blind_spots],
             "nodes": [
                 {
                     "id": node.id,
@@ -1717,6 +1751,8 @@ class SQLiteRepositoryStore:
                     "answer_quote": node.answer_quote,
                     "answer_quote_start": node.answer_quote_start,
                     "answer_quote_end": node.answer_quote_end,
+                    "decision_stage": node.decision_stage,
+                    "criterion_id": node.criterion_id,
                     "assumptions_used": list(node.assumptions_used),
                     "state_delta": node.state_delta,
                     "trace_steps": [
@@ -1815,6 +1851,8 @@ class SQLiteRepositoryStore:
                 answer_quote=n.get("answer_quote"),
                 answer_quote_start=n.get("answer_quote_start"),
                 answer_quote_end=n.get("answer_quote_end"),
+                decision_stage=n.get("decision_stage"),
+                criterion_id=n.get("criterion_id"),
                 assumptions_used=tuple(str(x) for x in n.get("assumptions_used", ())),
                 state_delta=str(n.get("state_delta", "")),
                 trace_steps=tuple(
@@ -1872,6 +1910,12 @@ class SQLiteRepositoryStore:
             summary=str(payload.get("summary", "")),
             linked_session_id=SessionId(row["linked_session_id"]) if row["linked_session_id"] else None,
             linked_answer_ref=linked_answer_ref,
+            linked_evaluation_id=payload.get("linked_evaluation_id"),
+            blind_spots=tuple(
+                ReplayBlindSpotTag.from_dict(item)
+                for item in payload.get("blind_spots", ())
+                if isinstance(item, dict)
+            ),
             custom_branches_used=int(payload.get("custom_branches_used", 0)),
             custom_branch_limit=int(payload.get("custom_branch_limit", 2)),
             prompt_version=str(payload.get("prompt_version", "decision_replay/v1")),

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="148" height="164" viewBox="0 0 132 148" fill="none">
+  <polygon points="66,4 124,37 124,111 66,144 8,111 8,37" fill="#F9FAF8" stroke="#9AA8A5" stroke-width="2"></polygon>
+  <polygon points="66,11 117,40 117,108 66,137 15,108 15,40" fill="#EAF1F4"></polygon>
+  <polygon points="15,40 66,11 117,40 15,96" fill="#E3ECE9" opacity="0.9"></polygon>
+  <circle cx="100" cy="40" r="2.5" fill="#C48F84"></circle>
+  <!-- Focal Subject: 3 Microservice / Tech-Stack Architecture Layers -->
+  <g>
+    <polygon points="66,68 98,82 66,96 34,82" fill="#89A9C2" stroke="#FFFFFF" stroke-width="1.5"></polygon>
+    <polygon points="66,53 98,67 66,81 34,67" fill="#9BBFB5" stroke="#FFFFFF" stroke-width="1.5"></polygon>
+    <polygon points="66,38 98,52 66,66 34,52" fill="#FFFFFF" stroke="#647471" stroke-width="2"></polygon>
+    <text x="66" y="55" fill="#475569" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" text-anchor="middle">&lt;/&gt;</text>
+  </g>
+</svg>

@@ -5,9 +5,38 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
+from typing import Literal
 
 from source.Model.evaluation import AnswerRevisionRef, CriterionStatus
 from source.Model.ids import CriterionId, EvaluationId, SessionId, SkillId
+
+CriterionDisplayStatus = Literal["met", "partial", "unmet", "unresolved"]
+SkillSummaryState = Literal[
+    "observed_strength",
+    "needs_practice",
+    "insufficient_evidence",
+    "unobserved",
+]
+
+
+def compute_criterion_display_status(
+    score: int | None,
+    max_score: int | None,
+) -> CriterionDisplayStatus:
+    """Map decidable/unresolved scores to Figma V2's 4 display states.
+
+    - score == max_score -> "met"
+    - 0 < score < max_score -> "partial"
+    - score == 0 -> "unmet"
+    - score is None (or max_score is None) -> "unresolved"
+    """
+    if score is None or max_score is None or max_score <= 0:
+        return "unresolved"
+    if score >= max_score:
+        return "met"
+    if score > 0:
+        return "partial"
+    return "unmet"
 
 
 class CompetencyState(StrEnum):
@@ -30,6 +59,15 @@ class EvidenceConfidence(StrEnum):
     LIMITED = "limited"
     MIXED = "mixed"
     REPEATED = "repeated"
+
+
+class SkillGapTier(StrEnum):
+    """Diagnostic difficulty tier where a confirmed gap was observed."""
+
+    NONE = "none"
+    FOUNDATION = "foundation"
+    APPLIED = "applied"
+    UNRESOLVED = "unresolved"
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,7 +149,61 @@ class CompetencyProfileEntry:
         ) / sum(weights)
 
 
+@dataclass(frozen=True, slots=True)
+class SkillSessionObservation:
+    """Aggregated status for one skill within one finished session (oldest first)."""
+
+    session_id: SessionId
+    evaluated_at: datetime
+    display_status: CriterionDisplayStatus
+    observed_count: int
+    met_count: int
+    partial_count: int
+    unmet_count: int
+    unresolved_count: int
+
+
+@dataclass(frozen=True, slots=True)
+class SkillProgressionSummary:
+    """Session-by-session skill progression for D12 without any overall percentage score."""
+
+    skill_id: SkillId
+    skill_label: str
+    state: SkillSummaryState
+    insufficient_data: bool
+    gap_tier: SkillGapTier
+    needs_clarification_probe: bool
+    session_history: tuple[SkillSessionObservation, ...]
+    summary_label: str
+    observed_session_count: int
+    decidable_session_count: int
+    observed_criterion_count: int
+    period_start: datetime | None = None
+    period_end: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class CompetencyProgressionReport:
+    """Complete D12 progression report with sample metadata and zero aggregate score."""
+
+    skills: tuple[SkillProgressionSummary, ...]
+    sample_session_count: int
+    period_start: datetime | None
+    period_end: datetime | None
+    scope_note: str
+
+
 __all__ = [
-    "CompetencyProfileEntry", "CompetencyState", "CompetencyTrend", "EvidenceConfidence",
+    "CompetencyProfileEntry",
+    "CompetencyProgressionReport",
+    "CompetencyState",
+    "CompetencyTrend",
+    "CriterionDisplayStatus",
+    "EvidenceConfidence",
     "RecentCriterionScore",
+    "SkillGapTier",
+    "SkillProgressionSummary",
+    "SkillSessionObservation",
+    "SkillSummaryState",
+    "compute_criterion_display_status",
 ]

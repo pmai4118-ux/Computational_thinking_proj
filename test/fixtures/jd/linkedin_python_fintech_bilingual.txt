@@ -1,0 +1,29 @@
+Python Backend Developer (Intern / Fresher)
+FinPay VN · Thành phố Hồ Chí Minh, Việt Nam
+Đăng 2 ngày trước · Over 100 applicants
+Promoted
+Easy Apply
+Ứng tuyển nhanh
+
+Về công ty:
+FinPay VN là công ty công nghệ tài chính đa nền tảng (có các đội Mobile Flutter, React Frontend và Cloud AWS riêng biệt).
+
+Mô tả công việc:
+• Thiết kế và phát triển RESTful APIs hiệu năng cao bằng Python/FastAPI phục vụ cổng thanh toán.
+• Xây dựng luồng xử lý Webhook đối soát giao dịch đảm bảo Idempotency và chống ghi trùng.
+• Tối ưu truy vấn cơ sở dữ liệu PostgreSQL, quản lý giao dịch ACID và xử lý cache trên Redis.
+
+Yêu cầu ứng viên:
+• Nắm vững Python,Python, Python, Python, OOP, Type Hints, Pydantic và async/await (asyncio).
+• Hiểu sâu PostgreSQL, SQLAlchemy ORM, xử lý race condition, deadlock và tối ưu lỗi N+1.
+• Nắm vững xác thực bảo mật JWT, phân quyền API và phòng chống lỗ hổng OWASP (SQL Injection).
+• Có thói quen viết unit test bằng pytest, phân tích độ phức tạp Big-O và thực hiện code review.
+• Có nền tảng C# hoặc tư duy thuật toán cấu trúc dữ liệu tốt.
+
+Điểm cộng:
+• Đã từng đóng gói ứng dụng với Docker và thiết lập quy trình CI/CD cơ bản.
+• Ưu tiên ứng viên biết thêm Kafka hoặc RabbitMQ cho hàng đợi sự kiện, và biết khái niệm Kubernetes (K8s).
+
+Quyền lợi & Phúc lợi:
+• Đóng BHXH, BHYT đầy đủ theo luật lao động, lương tháng 13 và thưởng hiệu suất.
+• Khám sức khỏe định kỳ, trà chiều happy hour và du lịch hàng năm.

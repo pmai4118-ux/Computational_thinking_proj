@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from source.Model.interview import SessionState
+from source.Model.interview import SessionKind, SessionState
 from source.service.interview_service import (
     InsufficientQuestionBankError,
     InterviewService,
@@ -26,33 +26,35 @@ def _make_seeded_service() -> tuple[InMemoryRepositoryStore, InterviewService]:
     return store, service
 
 
-def test_i01_open_session_covers_four_blueprint_categories_and_rotates_unseen_variants() -> None:
-    _, service = _make_seeded_service()
+def test_i01_open_session_covers_blueprint_categories_and_rotates_unseen_variants() -> None:
+    store, service = _make_seeded_service()
 
     first = service.open_session(owner_token_hash="owner-hash-a")
     assert first.session.state is SessionState.IN_PROGRESS
-    assert len(first.session.question_refs) == 4
+    assert first.session.session_kind is SessionKind.DIAGNOSTIC
+    assert len(first.session.question_refs) == 6
     assert first.current_question is not None
 
-    # Open a second session for the same owner: since each category has 2 approved questions
-    # in C02-C05, none of the 4 questions in session 2 should repeat session 1!
+    categories_first = {store.get_question(ref).category for ref in first.session.question_refs}
+    assert categories_first == {
+        "programming_knowledge",
+        "technical_case",
+        "algorithm_explanation",
+        "ai_code_review",
+    }
+
+    # Open a second session for the same owner: none of the 6 questions should repeat session 1!
     second = service.open_session(owner_token_hash="owner-hash-a")
     first_ids = {ref.id for ref in first.session.question_refs}
     second_ids = {ref.id for ref in second.session.question_refs}
     assert first_ids.isdisjoint(second_ids)
 
-    expected_categories = [
-        "programming_knowledge",
-        "technical_case",
-        "algorithm_explanation",
-        "ai_code_review",
-    ]
-    actual_categories = [
-        service.get_owned_session(
-            session_id=first.session.id, owner_token_hash="owner-hash-a"
-        ).current_question.category  # slot 0
-    ]
-    assert actual_categories[0] == expected_categories[0]
+    # Explicit fixed_four blueprint remains backward-compatible for legacy 4-slot tests.
+    legacy = service.open_session(
+        owner_token_hash="owner-hash-legacy",
+        blueprint_id="blueprint.backend_intern_fresher.fixed_four",
+    )
+    assert len(legacy.session.question_refs) == 4
 
 
 def test_i01_reports_contextual_error_when_question_bank_is_empty_or_missing_slot() -> None:
@@ -81,6 +83,8 @@ def test_session_advances_in_order_after_each_saved_answer_without_waiting_for_e
     _store, service = _make_seeded_service()
     snap = service.open_session(owner_token_hash="owner-hash-1")
     session_id = snap.session.id
+    total_q = len(snap.session.question_refs)
+    assert total_q == 6
 
     # Cannot skip ahead or advance before answering.
     with pytest.raises(InvalidSessionStateError, match="Submit an answer"):
@@ -97,8 +101,8 @@ def test_session_advances_in_order_after_each_saved_answer_without_waiting_for_e
             from_question_index=2,
         )
 
-    # Walk all four questions without creating any evaluations.
-    for expected_idx in range(4):
+    # Walk all session questions without creating any evaluations.
+    for expected_idx in range(total_q):
         current = service.get_owned_session(
             session_id=session_id,
             owner_token_hash="owner-hash-1",
@@ -134,7 +138,7 @@ def test_session_advances_in_order_after_each_saved_answer_without_waiting_for_e
     )
     assert final_snap.session.state is SessionState.COMPLETED
     assert final_snap.current_question is None
-    assert final_snap.answered_count == 4
+    assert final_snap.answered_count == total_q
     assert final_snap.evaluated_count == 0
 
 

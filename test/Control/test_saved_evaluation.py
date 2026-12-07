@@ -69,7 +69,7 @@ def test_saved_answer_api_validates_scores_persists_and_replays(tmp_path: Path) 
         assert first.result.status.value == "completed"
         assert owner.post(f"{base}/evaluate", json={}).json()["result"]["status"] == "completed"
         assert stranger.get(read_url).status_code == 403
-        assert provider.interpret.call_count == 4
+        assert provider.interpret.call_count == 6
         owner_cookie = owner.cookies.get(OWNER_COOKIE_NAME)
 
     reopened_provider = Mock(wraps=FixtureProvider())

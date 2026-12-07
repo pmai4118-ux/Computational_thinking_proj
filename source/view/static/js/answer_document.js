@@ -24,7 +24,7 @@
     const inline = (parent, start, end, depth = 0) => {
       const source = points.slice(start, end).join("");
       if (depth > 3) { append(parent, start, end); return; }
-      const pattern = /(`+)([^`\n]+?)\1|\*\*(.+?)\*\*|__(.+?)__|\*([^*\n]+)\*|_([^_\n]+)_/g;
+      const pattern = /(`+)([^`\n]+?)\1|(?<!\*)\*\*(?=\S)(.+?)(?<=\S)\*\*(?!\*)|(?<![\p{L}\p{N}_.])__(?![a-z][a-z0-9_]*__(?![\p{L}\p{N}_]))(?=[^\s_])(.+?)(?<=[^\s_])__(?![\p{L}\p{N}_(])|(?<![\p{L}\p{N}*])\*([^\s*](?:[^*\n]*?[^\s*])?)\*(?![\p{L}\p{N}*])|(?<![\p{L}\p{N}_])_([^\s_](?:[^_\n]*?[^\s_])?)_(?![\p{L}\p{N}_])/gu;
       let cursor = start;
       for (const match of source.matchAll(pattern)) {
         const from = start + Array.from(source.slice(0, match.index)).length;
@@ -51,7 +51,7 @@
       start = next;
     }
     const fence = line => /^\s*(`{3,}|~{3,})([\w+-]*)\s*$/.exec(line.text);
-    const heading = line => /^(#{1,6}\s+)|^(?=(?:Phân tích vấn đề|Phương án và đánh đổi|Cách xác minh|Giả định|Kết luận):\s*$)/i.exec(line.text);
+    const heading = line => /^(#{1,6}\s+)(?=\S)|^(?=(?:Phân tích vấn đề|Phương án và đánh đổi|Cách xác minh|Giả định|Kết luận):\s*$)/i.exec(line.text);
     const item = line => /^(\s*(?:[-+*]|\d+[.)])\s+)/.exec(line.text);
     let index = 0;
     while (index < lines.length) {

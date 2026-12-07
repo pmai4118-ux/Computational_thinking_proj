@@ -88,7 +88,12 @@ CREATE TABLE IF NOT EXISTS sessions (
     answer_refs_json TEXT NOT NULL,
     created_at TEXT,
     updated_at TEXT,
-    evaluation_timing TEXT NOT NULL DEFAULT 'per_question'
+    evaluation_timing TEXT NOT NULL DEFAULT 'per_question',
+    session_kind TEXT NOT NULL DEFAULT 'standard',
+    track TEXT NOT NULL DEFAULT 'python_backend',
+    blueprint_id TEXT,
+    jd_analysis_id TEXT,
+    selection_notice TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_sessions_owner ON sessions (owner_token_hash);
@@ -197,7 +202,13 @@ CREATE TABLE IF NOT EXISTS job_analyses (
     collected_at TEXT NOT NULL,
     normalization_version TEXT NOT NULL,
     matched_skills_json TEXT NOT NULL,
-    unmatched_terms_json TEXT NOT NULL
+    unmatched_terms_json TEXT NOT NULL,
+    detected_meta_json TEXT,
+    topics_json TEXT NOT NULL DEFAULT '[]',
+    ai_prep_json TEXT,
+    ai_prep_status TEXT NOT NULL DEFAULT 'pending',
+    ai_failure_code TEXT,
+    ai_failure_message TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_job_analyses_owner ON job_analyses (owner_token_hash);
@@ -250,3 +261,28 @@ CREATE TABLE IF NOT EXISTS decision_replay_runs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_decision_replay_runs_owner ON decision_replay_runs (owner_token_hash);
+
+CREATE TABLE IF NOT EXISTS learning_plans (
+    id TEXT PRIMARY KEY,
+    owner_token_hash TEXT NOT NULL,
+    language TEXT NOT NULL,
+    catalog_version TEXT NOT NULL,
+    jd_analysis_id TEXT,
+    request_json TEXT NOT NULL,
+    plan_json TEXT NOT NULL,
+    is_active INTEGER NOT NULL CHECK (is_active IN (0, 1)),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_learning_plans_owner_active
+    ON learning_plans (owner_token_hash, language, is_active);
+
+CREATE TABLE IF NOT EXISTS learning_progress (
+    owner_token_hash TEXT NOT NULL,
+    language TEXT NOT NULL,
+    catalog_version TEXT NOT NULL,
+    item_key TEXT NOT NULL,
+    completed_at TEXT NOT NULL,
+    PRIMARY KEY (owner_token_hash, language, catalog_version, item_key)
+);

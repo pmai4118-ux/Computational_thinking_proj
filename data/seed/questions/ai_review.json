@@ -3088,5 +3088,291 @@
       },
       "notes": "Bilingual (EN) Big Tech interview normalization for Stripe / OWASP; provenance source.owasp.query_parameterization."
     }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "review.c05.binary_search_precheck.en.v1",
+    "version": 1,
+    "category": "ai_code_review",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.thealgorithms.python.binary_search_fn",
+    "prompt": "An index-lookup endpoint receives `sorted_collection`, guaranteed by storage to be sorted in ascending order and potentially containing millions of elements. Review the `binary_search` implementation below: each lookup must take `O(log n)`, return the first (leftmost) occurrence of `item`, or `-1` if absent. Identify why the code violates its performance contract despite returning correct results, propose a fix preserving leftmost lookup, and describe independent tests.",
+    "code": "from itertools import pairwise\n\ndef binary_search(sorted_collection: list[int], item: int) -> int:\n    if any(a > b for a, b in pairwise(sorted_collection)):\n        raise ValueError(\"sorted_collection must be sorted in ascending order\")\n    left = 0\n    right = len(sorted_collection) - 1\n    result = -1\n    while left <= right:\n        midpoint = left + (right - left) // 2\n        current_item = sorted_collection[midpoint]\n        if current_item == item:\n            result = midpoint\n            right = midpoint - 1\n        elif item < current_item:\n            right = midpoint - 1\n        else:\n            left = midpoint + 1\n    return result",
+    "code_language": "python",
+    "constraints": [
+      "The caller guarantees that `sorted_collection` is sorted in nondecreasing order once at ingestion; repeated hot-path lookups must each take `O(log n)`.",
+      "This code is quoted from `binary_search` in the open-source TheAlgorithms/Python project, not fabricated as AI-generated code. The review scenario tests checking proposed code against system constraints."
+    ],
+    "coding_config": {
+      "mode": "required",
+      "language": "python",
+      "starter_code": "def binary_search(sorted_collection: list[int], item: int) -> int:\n    # Fix the function to preserve O(log n) and return the leftmost index or -1\n    pass\n",
+      "placeholder": "Write the fixed Python binary_search implementation and test cases..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_code_for_review",
+      "summary": "English edition using the verbatim `binary_search` function with `pairwise` precheck from TheAlgorithms/Python (`searches/binary_search.py` @ 30507bbe41397065728167fb09aa820f9fce8dc7, MIT license) framed as a hot-path `O(log n)` code-review task on pre-sorted data, transparently attributing the open-source origin.",
+      "translator_id": "nguyentrg"
+    },
+    "rubric": {
+      "id": "rubric.c05.binary_search_precheck.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "c05.q1.performance_defect.en",
+          "criterion_type": "failure_analysis",
+          "label": "Identify the linear scan that breaks O(log n)",
+          "expected_evidence": [
+            "`any(a > b for a, b in pairwise(sorted_collection))` must traverse the entire valid, nondecreasing input.",
+            "Consequently every call on valid input takes `O(n)` instead of the required `O(log n)`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Claims the function already takes `O(log n)` or alleges an incorrect bug in the otherwise-correct binary-search loop."
+            },
+            {
+              "score": 1,
+              "description": "Recognizes that `pairwise` costs time but does not explain that `any(...)` scans all valid, already-sorted input, making the function `O(n)`."
+            },
+            {
+              "score": 2,
+              "description": "Identifies that `any(... pairwise ...)` scans all `n - 1` valid pairs, making every lookup `O(n)` and violating `O(log n)`."
+            }
+          ],
+          "equivalent_answers": "Accept an equivalent explanation that a full-array precheck is linear and more expensive than the binary search itself."
+        },
+        {
+          "id": "c05.q1.contract_fix.en",
+          "criterion_type": "contract_preservation",
+          "label": "Restore the performance contract while preserving leftmost lookup",
+          "expected_evidence": [
+            "Remove the `pairwise` scan from each hot-path lookup, move validation/sorting to one-time index ingestion, or use a debug/precondition check outside the hot path.",
+            "Preserve `result = midpoint; right = midpoint - 1`, or an equality-checked `bisect_left`, to return the leftmost `item` or `-1`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Retains a full scan per call or changes the loop to return an incorrect duplicate position or an error instead of `-1`."
+            },
+            {
+              "score": 1,
+              "description": "Removes `O(n)` scanning but changes `result = midpoint; right = midpoint - 1` to an immediate `return midpoint`, losing the leftmost guarantee."
+            },
+            {
+              "score": 2,
+              "description": "Removes linear scanning to achieve `O(log n)` while preserving leftmost matches and `-1` for absence."
+            }
+          ],
+          "equivalent_answers": "Accept the original loop without `pairwise`, or `bisect_left` with bounds and equality checks at the returned index."
+        },
+        {
+          "id": "c05.q1.independent_tests.en",
+          "criterion_type": "test_design",
+          "label": "Design independent correctness and performance tests",
+          "expected_evidence": [
+            "Independent functional tests: `[1, 2, 2, 2, 5]` searching for `2` returns `1`; empty `[]` or absent elements return `-1`; include first/last positions.",
+            "Verify removal of linear scanning, for example with a lazy/counting sequence requiring `<= ceil(log2(n)) + 2` accesses on a large array."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "No independent tests, or incorrect expected results."
+            },
+            {
+              "score": 1,
+              "description": "Correct duplicate/absence tests without checking that the function no longer reads the entire array, or vice versa."
+            },
+            {
+              "score": 2,
+              "description": "Covers leftmost duplicates and empty/absent cases, plus access-count or performance verification of `O(log n)`."
+            }
+          ],
+          "equivalent_answers": "Accept counting `__getitem__` calls on a fake sequence or benchmarks comparing doubled input sizes `n`."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign unmet (score = 0) if a mandatory requirement is omitted; assign insufficient_evidence (score = null) if the answer cites external files not present in the task.",
+        "provider_failure": "processing_error, do not assign a score",
+        "equivalent_answers": "Accept the original loop without its precheck or a contract-correct bisect_left implementation."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nguyentrg",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-04T15:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) edition of review.c05.binary_search_precheck.v1; source TheAlgorithms/Python searches/binary_search.py (MIT) @ 30507bbe41397065728167fb09aa820f9fce8dc7."
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "review.c05.sql_query_parameterization.en.v1",
+    "version": 1,
+    "category": "ai_code_review",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "foundational",
+    "skill_ids": [
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.owasp.query_parameterization",
+    "prompt": "Review the proposed `get_account_balance(conn, username)` implementation using a SQLite DB-API 2.0 connection (`sqlite3`). `username` is untrusted text directly from an HTTP request. Return the matching account's balance as `int`, or `None` if the user does not exist. Identify security and result-handling bugs, provide a contract-preserving fix, and design independent tests.",
+    "code": "import sqlite3\n\ndef get_account_balance(conn: sqlite3.Connection, username: str) -> int | None:\n    cursor = conn.cursor()\n    query = f\"SELECT account_balance FROM user_data WHERE user_name = '{username}'\"\n    cursor.execute(query)\n    return cursor.fetchone()[0]",
+    "code_language": "python",
+    "constraints": [
+      "Table `user_data(user_name TEXT PRIMARY KEY, account_balance INTEGER NOT NULL)` already exists in SQLite connection `conn`.",
+      "Provenance: the safe query pattern comes from OWASP Query Parameterization Cheat Sheet (CC-BY-SA-4.0). The exercise authors deliberately introduced the f-string concatenation and unchecked `fetchone()[0]` bugs for review; these are not OWASP documentation bugs or claimed outputs of an actual AI model."
+    ],
+    "coding_config": {
+      "mode": "required",
+      "language": "python",
+      "starter_code": "import sqlite3\n\ndef get_account_balance(conn: sqlite3.Connection, username: str) -> int | None:\n    # Parameterize the SQL query and handle missing rows\n    pass\n",
+      "placeholder": "Write the safe get_account_balance fix and SQLite tests..."
+    },
+    "adaptation": {
+      "kind": "seeded_defect_review_from_open_source_guideline",
+      "summary": "English edition based on the `SELECT account_balance FROM user_data WHERE user_name = ?` example in OWASP Query Parameterization Cheat Sheet (`cheatsheets/Query_Parameterization_Cheat_Sheet.md` @ 7af0ef1b745f1a38ce905c00c5a592d5b3a515a9, CC-BY-SA-4.0), ported to Python `sqlite3` with two intentionally seeded defects (f-string SQL injection and unchecked `cursor.fetchone()[0]` raising `TypeError` on missing rows) to test independent code review.",
+      "translator_id": "nguyentrg"
+    },
+    "rubric": {
+      "id": "rubric.c05.sql_query_parameterization.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "c05.q2.defects.en",
+          "criterion_type": "failure_analysis",
+          "label": "Identify SQL injection and empty-result access bugs",
+          "expected_evidence": [
+            "Interpolating `username` into SQL with an f-string enables SQL injection or syntax errors for single quotes `'`.",
+            "`cursor.fetchone()` returns `None` for an absent user, so `fetchone()[0]` raises `TypeError` instead of returning `None`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Claims the function is correct or misexplains both bugs."
+            },
+            {
+              "score": 1,
+              "description": "Identifies SQL injection but misses `fetchone()[0]` on an absent `username`, or vice versa."
+            },
+            {
+              "score": 2,
+              "description": "Clearly identifies both string-interpolation SQL injection and `TypeError` when `fetchone()` returns `None`."
+            }
+          ],
+          "equivalent_answers": "Accept concrete demonstrations such as `username = \"' OR '1'='1\"` and `username = 'missing_user'`."
+        },
+        {
+          "id": "c05.q2.safe_fix.en",
+          "criterion_type": "contract_preservation",
+          "label": "Parameterize SQL and handle absent rows safely",
+          "expected_evidence": [
+            "Use `sqlite3` placeholders (`WHERE user_name = ?` or `:username`) and pass data separately to `cursor.execute(query, (username,))`.",
+            "Store `row = cursor.fetchone()`; return `None` if `row is None`, otherwise `int(row[0])` / `row[0]`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Still builds SQL manually, even with `replace(\"'\", \"''\")`, and still fails on empty results."
+            },
+            {
+              "score": 1,
+              "description": "Correct `?` parameterization with single-element `(username,)` but missing `row is None`, or incorrectly passes a string instead of a tuple/mapping."
+            },
+            {
+              "score": 2,
+              "description": "Correct DB-API parameterization (`?` with `(username,)` or `:name` with a dict) and `row is None` handling that returns `None`."
+            }
+          ],
+          "equivalent_answers": "Accept `conn.execute(\"SELECT ... WHERE user_name = ?\", (username,)).fetchone()` with a conditional `None` return."
+        },
+        {
+          "id": "c05.q2.independent_tests.en",
+          "criterion_type": "test_design",
+          "label": "Independently verify normal, absent and malicious inputs",
+          "expected_evidence": [
+            "In-memory SQLite tests: an existing user, including balance `0`, returns the correct integer `0`; an absent user returns `None`.",
+            "A single quote / SQL injection payload such as `\"alice' OR '1'='1\"` returns `None`, without leaking another balance or damaging the table."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "No independent tests or incorrect expected results."
+            },
+            {
+              "score": 1,
+              "description": "Only tests a valid match, or omits quote/injection or absent-user cases."
+            },
+            {
+              "score": 2,
+              "description": "Covers all three independent groups: a match including balance `0`, absence (`None`), and quotes/injection payloads."
+            }
+          ],
+          "equivalent_answers": "Accept equivalent payloads such as `\"' OR 1=1 --\"`, or valid quoted names such as `\"O'Reilly\"`."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable",
+        "insufficient_evidence": {
+          "score": null,
+          "reason_required": true,
+          "total_score": null
+        },
+        "missing_required_content": "Assign unmet (score = 0) if a mandatory requirement is omitted; assign insufficient_evidence (score = null) if the answer cites external files not present in the task.",
+        "provider_failure": "processing_error, do not assign a score",
+        "equivalent_answers": "Accept sqlite3 positional `?` or named `:username` parameters."
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "nguyentrg",
+      "reviewer_id": "Tin",
+      "reviewed_at": "2026-12-04T15:00:00Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      },
+      "notes": "Bilingual (EN) edition of review.c05.sql_query_parameterization.v1; source OWASP Query Parameterization Cheat Sheet (CC-BY-SA-4.0) @ 7af0ef1b745f1a38ce905c00c5a592d5b3a515a9."
+    }
   }
 ]

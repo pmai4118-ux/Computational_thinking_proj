@@ -1,280 +1,183 @@
 {% extends "base.html" %}
 {% set nav_active = "home" %}
-{% block title %}Trang chủ — interviewUS{% endblock %}
-{% block body_class %}homepage-shell{% endblock %}
-{% block extra_head %}
-  <link rel="stylesheet" href="/static/css/homepage.colors.css?v=20261202-topnav">
-  <link rel="stylesheet" href="/static/css/homepage.utilities.css?v=20261202-topnav">
-  <link rel="stylesheet" href="/static/css/homepage.css?v=20261202-topnav">
-{% endblock %}
-{% block content %}
-<div class="homepage-content" aria-labelledby="welcome-heading">
-  <div class="home-flow">
-    <!-- Section 1: Hero & Honest Us-Bot Preview -->
-    <section class="home-section home-hero">
-      <div class="home-hero__grid">
-        <div class="home-hero__copy">
-          <div class="home-hero-badge">
-            <span class="material-symbols-outlined home-hero-badge__icon" aria-hidden="true">verified</span>
-            <span>Nền tảng luyện phỏng vấn kỹ thuật cho sinh viên &amp; Fresher</span>
-          </div>
+{% set public_shell = true %}
+{% set active_lang = lang | default(current_lang()) %}
+{% block title %}{{ 'Trang chủ — interviewUS' | tr }}{% endblock %}
+{% block body_class %}home-page{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/homepage.css?v={{ asset_v | default('20261204-v3') }}">{% endblock %}
 
-          <h1 id="welcome-heading" class="home-hero__title">
-            Luyện từng câu,<br>
-            <span class="home-hero__accent">vững từng bước.</span>
-          </h1>
+{% block public_header %}
+<header class="v2-public-header">
+  <div class="v2-public-header__inner">
+    <div class="v2-public-header__left">
+      <a class="v2-home-brand" href="/" aria-label="{{ t('brand.home_aria') }}" data-i18n-aria-label="brand.home_aria">
+        {{ brand_symbol('v2-home-brand__mark', 30) }}
+        <span class="v2-home-brand__copy">
+          <span class="v2-home-brand__name">interviewUS</span>
+          <span class="v2-home-brand__sub" data-i18n-phrase="Sổ tay phỏng vấn">{{ 'Sổ tay phỏng vấn' | tr }}</span>
+        </span>
+      </a>
+      {% if demo_mode_label %}
+        <span class="v2-demo-chip" data-i18n-phrase="{{ demo_mode_label }}">{{ demo_mode_label | tr }}</span>
+      {% endif %}
+    </div>
 
-          <p class="home-hero__lead">
-            {% if account_authenticated %}
-            Luyện trả lời tự luận kỹ thuật cùng <strong>Trợ lý Us-Bot AI</strong>, mô phỏng tình huống Backend và theo dõi tiến độ học tập trong tài khoản của bạn.
-            {% else %}
-            Xem câu hỏi phỏng vấn kỹ thuật miễn phí. Đăng nhập để mở bài luyện, nhận đánh giá theo Rubric và lưu tiến độ cá nhân.
-            {% endif %}
-          </p>
+    {% if account_authenticated %}
+      <nav class="v2-public-nav" aria-label="{{ 'Điều hướng nhanh' | tr }}" data-i18n-aria-label-phrase="Điều hướng nhanh" id="app-navigation">
+        <a href="/dashboard" data-i18n-phrase="Hôm nay · Tổng quan">{{ 'Hôm nay · Tổng quan' | tr }}</a>
+        <a href="/interview" data-i18n-phrase="Phỏng vấn thử">{{ 'Phỏng vấn thử' | tr }}</a>
+        <a class="v2-public-nav__primary-link" href="/question-bank" data-i18n="nav.question_bank">{{ t('nav.question_bank') }}</a>
+        <a href="/learning-path" data-i18n="nav.learning_path">{{ t('nav.learning_path') }}</a>
+      </nav>
+    {% endif %}
 
-          <div class="home-hero__actions">
-            {% if account_authenticated %}
-            <a class="home-btn home-btn--primary" href="/setup">
-              <span class="material-symbols-outlined" aria-hidden="true">play_circle</span>
-              <span>Bắt đầu luyện tập</span>
-            </a>
-            <a class="home-btn home-btn--secondary" href="/interview">
-              <span class="material-symbols-outlined" aria-hidden="true">forum</span>
-              <span>Khám phá phỏng vấn ảo</span>
-            </a>
-            {% else %}
-            <a class="home-btn home-btn--primary" href="/question-bank">
-              <span class="material-symbols-outlined" aria-hidden="true">quiz</span>
-              <span>Xem kho câu hỏi</span>
-            </a>
-            <a class="home-btn home-btn--secondary" href="/auth/login?next=%2Fsetup">
-              <span class="material-symbols-outlined" aria-hidden="true">login</span>
-              <span>Đăng nhập để luyện</span>
-            </a>
-            {% endif %}
-          </div>
-
-          <ul class="home-trust-strip" aria-label="Nguyên tắc luyện tập">
-            <li class="home-trust-chip">
-              <span class="material-symbols-outlined" aria-hidden="true">fact_check</span>
-              <span>Chấm theo tiêu chí Rubric rõ ràng</span>
-            </li>
-            <li class="home-trust-chip">
-              <span class="material-symbols-outlined" aria-hidden="true">format_quote</span>
-              <span>Trích dẫn nguyên văn từ bài làm</span>
-            </li>
-            <li class="home-trust-chip">
-              <span class="material-symbols-outlined" aria-hidden="true">shield_person</span>
-              <span>Dữ liệu cá nhân được bảo vệ bằng tài khoản</span>
-            </li>
-          </ul>
-        </div>
-
-        <div class="home-console-wrap">
-          <div class="home-console" aria-label="Minh họa luồng luyện tập cùng Us-Bot AI">
-            <div class="home-console__head">
-              <div class="home-console__brand">
-                <div class="home-console__avatar" aria-hidden="true">
-                  <span class="material-symbols-outlined">smart_toy</span>
-                </div>
-                <div class="home-console__identity">
-                  <span class="home-console__name">Us-Bot AI Interviewer</span>
-                  <span class="home-console__role">Trợ lý luyện phỏng vấn tự luận</span>
-                </div>
-              </div>
-              <span class="home-console__demo-tag">MINH HỌA</span>
-            </div>
-
-            <div class="home-console__prompt-box">
-              <div class="home-console__prompt-meta">
-                <span class="home-console__eyebrow">Quy trình luyện phỏng vấn</span>
-                <span class="home-console__pill">Tự luận kỹ thuật</span>
-              </div>
-              <p class="home-console__prompt-text">
-                Đọc câu hỏi, trình bày lập luận của bạn và nhận phản hồi dựa trên bằng chứng ngay trong bài làm.
-              </p>
-            </div>
-
-            <div class="home-console__check-row">
-              <div class="home-console__check-title">
-                <span class="material-symbols-outlined" aria-hidden="true">data_object</span>
-                <span>Đối chiếu câu trả lời theo rubric</span>
-              </div>
-              <span class="home-console__status-pill">Có căn cứ</span>
-            </div>
-
-            <div class="home-console__feedback-box">
-              <div class="home-console__feedback-main">
-                <div class="home-console__ai-badge" aria-hidden="true">AI</div>
-                <div class="home-console__feedback-copy">
-                  <strong>Phản hồi theo từng tiêu chí</strong>
-                  <span>Bằng chứng · nhận xét · gợi ý ôn tập</span>
-                </div>
-              </div>
-              <span class="material-symbols-outlined home-console__verified" aria-hidden="true">verified</span>
-            </div>
-
-            <ol class="home-console__steps" aria-label="3 bước trong phiên luyện tập">
-              <li><span>1. Trình bày</span></li>
-              <li><span>2. Đối chiếu</span></li>
-              <li><span>3. Ôn đúng lỗ hổng</span></li>
-            </ol>
-          </div>
-        </div>
+    <div class="v2-public-header__actions">
+      <button type="button" class="v2-theme-cycle-btn" data-theme-toggle aria-label="{{ t('settings.theme_toggle_aria') }}" data-i18n-aria-label="settings.theme_toggle_aria" title="{{ t('settings.theme_toggle_aria') }}" data-i18n-title="settings.theme_toggle_aria">
+        <span class="v2-theme-cycle-icon v2-theme-cycle-icon--sun" aria-hidden="true">{{ icon('sun', 17) }}</span>
+        <span class="v2-theme-cycle-icon v2-theme-cycle-icon--moon" aria-hidden="true">{{ icon('moon', 17) }}</span>
+      </button>
+      <div class="v2-lang-toggle v2-lang-toggle--compact" role="group" aria-label="{{ t('header.lang_aria') }}" data-i18n-aria-label="header.lang_aria">
+        <button type="button" class="v2-lang-btn{% if active_lang == 'vi' %} is-active{% endif %}" data-lang-mode="vi" aria-pressed="{{ 'true' if active_lang == 'vi' else 'false' }}" title="{{ t('header.lang_switch_to_vi') }}" data-i18n-title="header.lang_switch_to_vi">VI</button>
+        <button type="button" class="v2-lang-btn{% if active_lang == 'en' %} is-active{% endif %}" data-lang-mode="en" aria-pressed="{{ 'true' if active_lang == 'en' else 'false' }}" title="{{ t('header.lang_switch_to_en') }}" data-i18n-title="header.lang_switch_to_en">EN</button>
       </div>
-    </section>
-
-    <!-- Section 2: Unified 4-Card Ecosystem Grid -->
-    <section class="home-section home-eco-section" aria-labelledby="ecosystem-heading">
-      <div class="home-section__head">
-        <span class="home-section__eyebrow">Hệ sinh thái interviewUS</span>
-        <h2 id="ecosystem-heading" class="home-section__title">Hệ sinh thái luyện tập toàn diện</h2>
-        <p class="home-section__lead">
-          Kết nối liền mạch từ phòng phỏng vấn tự luận, rẽ nhánh tình huống thực tế đến phân tích tin tuyển dụng và lộ trình Java Backend.
-        </p>
-      </div>
-
-      <div class="home-eco-grid">
-        <article class="home-eco-card home-eco-card--featured">
-          <div class="home-eco-card__top">
-            <div class="home-eco-card__icon home-eco-card__icon--solid" aria-hidden="true">
-              <span class="material-symbols-outlined">forum</span>
-            </div>
-            <span class="home-eco-card__badge">Trọng tâm</span>
-          </div>
-          <div class="home-eco-card__body">
-            <span class="home-eco-card__kicker">Thực hành phỏng vấn</span>
-            <h3 class="home-eco-card__title">Phỏng vấn ảo Us-Bot AI</h3>
-            <p class="home-eco-card__desc">
-              Hoàn thành phiên 4 câu tự luận kỹ thuật Backend, đối chiếu bằng chứng nguyên văn theo rubric và luyện thêm câu hỏi đào sâu khi còn thiếu ý.
-            </p>
-            <div class="home-eco-chips">
-              <span class="home-eco-chip">Phản hồi từng câu</span>
-              <span class="home-eco-chip">Tổng kết cuối phiên</span>
-            </div>
-          </div>
-          <div class="home-eco-card__foot">
-            <a class="home-eco-cta home-eco-cta--solid" href="/interview">
-              <span>Vào phỏng vấn ảo</span>
-              <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
-            </a>
-          </div>
-        </article>
-
-        <article class="home-eco-card">
-          <div class="home-eco-card__top">
-            <div class="home-eco-card__icon" aria-hidden="true">
-              <span class="material-symbols-outlined">route</span>
-            </div>
-          </div>
-          <div class="home-eco-card__body">
-            <span class="home-eco-card__kicker">Học theo mục tiêu</span>
-            <h3 class="home-eco-card__title">Lộ trình Java Backend</h3>
-            <p class="home-eco-card__desc">
-              Thiết kế kế hoạch học Java theo vị trí Intern/Fresher, số tuần và quỹ giờ rảnh — đi kèm bài đọc chính thống, thực hành có nguồn và lịch học mỗi ngày.
-            </p>
-            <div class="home-eco-chips">
-              <span class="home-eco-chip">Theo chặng rõ ràng</span>
-              <span class="home-eco-chip">Nguồn mở xác minh</span>
-            </div>
-          </div>
-          <div class="home-eco-card__foot">
-            <a class="home-eco-link" href="/learning-path">
-              <span>Thiết kế lộ trình của bạn</span>
-              <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
-            </a>
-          </div>
-        </article>
-
-        <article class="home-eco-card">
-          <div class="home-eco-card__top">
-            <div class="home-eco-card__icon" aria-hidden="true">
-              <span class="material-symbols-outlined">description</span>
-            </div>
-          </div>
-          <div class="home-eco-card__body">
-            <span class="home-eco-card__kicker">Định hướng thị trường</span>
-            <h3 class="home-eco-card__title">Phân tích JD &amp; Hồ sơ năng lực</h3>
-            <p class="home-eco-card__desc">
-              Dán tin tuyển dụng thực tế để phát hiện nhanh kỹ năng cần bù đắp, đồng thời theo dõi các tiêu chí đã vững và cần luyện qua từng phiên phỏng vấn.
-            </p>
-            <div class="home-eco-chips">
-              <span class="home-eco-chip">Đối chiếu JD thực tế</span>
-              <span class="home-eco-chip">Tích lũy năng lực</span>
-            </div>
-          </div>
-          <div class="home-eco-card__foot home-eco-card__foot--split">
-            <a class="home-eco-link" href="/jd">
-              <span>Phân tích JD</span>
-              <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
-            </a>
-            <a class="home-eco-link home-eco-link--muted" href="/profile">
-              <span>Hồ sơ năng lực</span>
-              <span class="material-symbols-outlined" aria-hidden="true">analytics</span>
-            </a>
-          </div>
-        </article>
-
-        <article class="home-eco-card">
-          <div class="home-eco-card__top">
-            <div class="home-eco-card__icon" aria-hidden="true">
-              <span class="material-symbols-outlined">account_tree</span>
-            </div>
-          </div>
-          <div class="home-eco-card__body">
-            <span class="home-eco-card__kicker">Phòng thí nghiệm rẽ nhánh</span>
-            <h3 class="home-eco-card__title">Mô phỏng tình huống Replay</h3>
-            <p class="home-eco-card__desc">
-              Thử nghiệm các phương án xử lý khác nhau từ chính bài tình huống Backend bạn đã nộp để đối chiếu an toàn dữ liệu và hiệu năng vận hành.
-            </p>
-            <div class="home-eco-chips">
-              <span class="home-eco-chip">Cây quyết định tương tác</span>
-              <span class="home-eco-chip">Không đổi điểm gốc</span>
-            </div>
-          </div>
-          <div class="home-eco-card__foot">
-            <a class="home-eco-link" href="/replays">
-              <span>Mở mô phỏng tình huống</span>
-              <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
-            </a>
-          </div>
-        </article>
-      </div>
-    </section>
-
-    <!-- Section 3: Final Action Banner -->
-    <section class="home-section home-final-section">
-      <div class="home-final-banner">
-        <div class="home-final-banner__copy">
-          <span class="home-final-banner__eyebrow">Sẵn sàng bắt đầu luyện tập?</span>
-          <h2 class="home-final-banner__title">Bắt đầu phiên phỏng vấn thử đầu tiên ngay hôm nay.</h2>
-          <p class="home-final-banner__desc">
-            Chọn chế độ đánh giá phù hợp, trình bày lập luận kỹ thuật của bạn và nhận phản hồi minh bạch dựa trên rubric.
-          </p>
-        </div>
-        <div class="home-final-banner__actions">
-          {% if account_authenticated %}
-          <a class="home-banner-btn home-banner-btn--light" href="/interview">
-            <span>Bắt đầu phỏng vấn</span>
-            <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
-          </a>
-          <a class="home-banner-btn home-banner-btn--outline" href="/history">
-            <span class="material-symbols-outlined" aria-hidden="true">history</span>
-            <span>Lịch sử phiên</span>
-          </a>
-          {% else %}
-          <a class="home-banner-btn home-banner-btn--light" href="/question-bank">
-            <span>Xem kho câu hỏi</span>
-            <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
-          </a>
-          <a class="home-banner-btn home-banner-btn--outline" href="/auth/login?next=%2Fsetup">
-            <span class="material-symbols-outlined" aria-hidden="true">login</span>
-            <span>Đăng nhập để luyện</span>
-          </a>
-          {% endif %}
-        </div>
-      </div>
-    </section>
+      {% if account_authenticated %}
+        <a class="btn btn--secondary v2-home-header-btn" href="/dashboard" data-i18n-phrase="Vào Sổ tay hôm nay">{{ 'Vào Sổ tay hôm nay' | tr }}</a>
+      {% else %}
+        <a class="btn btn--secondary v2-home-header-btn" href="/auth/login?next=%2Fsetup" data-i18n="header.login">{{ t('header.login') }}</a>
+      {% endif %}
+    </div>
   </div>
+</header>
+{% endblock %}
+
+{% block content %}
+<div class="v2-home" aria-labelledby="welcome-heading" data-locale-in-place>
+  <!-- Section 1: D00 Asymmetric Editorial Hero + Evidence Lens Specimen -->
+  <section class="v2-home-hero">
+    <div class="v2-home-hero__copy">
+      <span class="v2-home-eyebrow-chip" data-i18n-phrase="Luyện tự luận phỏng vấn Backend · Tiếng Việt">{{ 'Luyện tự luận phỏng vấn Backend · Tiếng Việt' | tr }}</span>
+
+      <h1 id="welcome-heading" class="v2-home-hero__title" data-i18n-phrase="Luyện trả lời kỹ thuật có căn cứ từ chính bài làm của bạn.">{{ 'Luyện trả lời kỹ thuật có căn cứ từ chính bài làm của bạn.' | tr }}</h1>
+
+      <p class="v2-home-hero__lead" data-i18n-phrase="Trả lời tình huống Backend bằng tiếng Việt. Mỗi tiêu chí rubric được đối chiếu với đúng câu chữ bạn viết, nên bạn biết vì sao mình được điểm và cần bổ sung gì.">{{ 'Trả lời tình huống Backend bằng tiếng Việt. Mỗi tiêu chí rubric được đối chiếu với đúng câu chữ bạn viết, nên bạn biết vì sao mình được điểm và cần bổ sung gì.' | tr }}</p>
+
+      <div class="v2-home-hero__actions">
+        {% if account_authenticated %}
+          <a class="btn btn--primary v2-home-cta-primary" href="/setup">
+            {{ icon('arrow-right', 16) }}
+            <span data-i18n-phrase="Bắt đầu luyện tập">{{ 'Bắt đầu luyện tập' | tr }}</span>
+          </a>
+        {% else %}
+          <a class="btn btn--primary v2-home-cta-primary" href="/auth/login?next=%2Fsetup">
+            {{ icon('arrow-right', 16) }}
+            <span data-i18n-phrase="Bắt đầu luyện tập">{{ 'Bắt đầu luyện tập' | tr }}</span>
+          </a>
+        {% endif %}
+      </div>
+
+      <p class="v2-home-hero__trust" data-i18n-phrase="Miễn phí · Chỉ cần email để lưu bài · Câu hỏi từ nguồn mở đã kiểm duyệt.">{{ 'Miễn phí · Chỉ cần email để lưu bài · Câu hỏi từ nguồn mở đã kiểm duyệt.' | tr }}</p>
+    </div>
+
+    <figure class="v2-home-specimen-figure">
+      <div class="v2-home-specimen-card" aria-label="{{ 'Ví dụ đối chiếu bằng chứng nguyên văn' | tr }}" data-i18n-aria-label-phrase="Ví dụ đối chiếu bằng chứng nguyên văn">
+        <div class="v2-home-specimen-card__top">
+          <span class="v2-type-chip v2-type-chip--case" data-i18n-phrase="Tình huống kỹ thuật · Tranh chấp tồn kho">{{ 'Tình huống kỹ thuật · Tranh chấp tồn kho' | tr }}</span>
+        </div>
+
+        <div class="v2-home-specimen-card__excerpt">
+          <span class="v2-home-specimen-card__label" data-i18n-phrase="Trích bài làm mẫu">{{ 'Trích bài làm mẫu' | tr }}</span>
+          <blockquote class="v2-home-specimen-quote">
+            <p>
+              “<span data-i18n-phrase="Em gói thao tác trừ kho và tạo đơn vào chung một transaction với">{{ 'Em gói thao tác trừ kho và tạo đơn vào chung một transaction với' | tr }}</span>
+              <mark class="v2-home-marker">SELECT ... FOR UPDATE</mark>
+              <span data-i18n-phrase="trên dòng sản phẩm.">{{ 'trên dòng sản phẩm.' | tr }}</span>”
+            </p>
+          </blockquote>
+        </div>
+
+        <div class="v2-home-specimen-crits">
+          <div class="v2-home-crit-box v2-home-crit-box--active">
+            <span class="v2-home-crit-chip v2-home-crit-chip--met">
+              {{ icon('check-circle', 14) }}
+              <span data-i18n-phrase="Đạt · 2/2">{{ 'Đạt · 2/2' | tr }}</span>
+            </span>
+            <strong class="v2-home-crit-box__title" data-i18n-phrase="Giữ bất biến tại dữ liệu chia sẻ">{{ 'Giữ bất biến tại dữ liệu chia sẻ' | tr }}</strong>
+            <span class="v2-home-crit-box__sub" data-i18n-phrase="Trích từ bài làm">{{ 'Trích từ bài làm' | tr }}</span>
+          </div>
+
+          <div class="v2-home-crit-box v2-home-crit-box--unresolved">
+            <span class="v2-home-crit-chip v2-home-crit-chip--unresolved" data-i18n-phrase="Chưa đủ bằng chứng">{{ 'Chưa đủ bằng chứng' | tr }}</span>
+            <strong class="v2-home-crit-box__title" data-i18n-phrase="Kiểm thử rollback khi tạo đơn lỗi">{{ 'Kiểm thử rollback khi tạo đơn lỗi' | tr }}</strong>
+            <span class="v2-home-crit-box__sub" data-i18n-phrase="Chưa tính điểm · cần thêm căn cứ">{{ 'Chưa tính điểm · cần thêm căn cứ' | tr }}</span>
+          </div>
+        </div>
+      </div>
+      <figcaption class="v2-home-specimen-caption" data-i18n-phrase="Ví dụ minh họa · Câu tình huống Java Backend với bài làm mẫu, không phải dữ liệu người dùng thật">{{ 'Ví dụ minh họa · Câu tình huống Java Backend với bài làm mẫu, không phải dữ liệu người dùng thật' | tr }}</figcaption>
+    </figure>
+  </section>
+
+  <!-- Section 2: 3-Step Session Workflow -->
+  <section id="how-it-works" class="v2-home-section" aria-labelledby="how-it-works-heading">
+    <h2 id="how-it-works-heading" class="v2-home-section__title" data-i18n-phrase="Cách hoạt động trong một phiên 4 câu">{{ 'Cách hoạt động trong một phiên 4 câu' | tr }}</h2>
+    <ol class="v2-home-steps-grid">
+      <li class="v2-home-step-card">
+        <span class="v2-home-step-card__num" data-i18n-phrase="Bước 01">{{ 'Bước 01' | tr }}</span>
+        <h3 data-i18n-phrase="Trả lời tự luận trong Focus Mode">{{ 'Trả lời tự luận trong Focus Mode' | tr }}</h3>
+        <p data-i18n-phrase="4 câu đại diện 4 nhóm: Kiến thức, Tình huống, Thuật toán và Phản biện code AI. Bài lưu an toàn từng câu.">{{ '4 câu đại diện 4 nhóm: Kiến thức, Tình huống, Thuật toán và Phản biện code AI. Bài lưu an toàn từng câu.' | tr }}</p>
+      </li>
+      <li class="v2-home-step-card">
+        <span class="v2-home-step-card__num" data-i18n-phrase="Bước 02">{{ 'Bước 02' | tr }}</span>
+        <h3 data-i18n-phrase="Đối chiếu bút dạ trên Evidence Lens">{{ 'Đối chiếu bút dạ trên Evidence Lens' | tr }}</h3>
+        <p data-i18n-phrase="Mọi điểm tiêu chí dẫn thẳng tới câu chữ bạn viết. Chỗ còn thiếu căn cứ được đánh dấu riêng để bạn bổ sung.">{{ 'Mọi điểm tiêu chí dẫn thẳng tới câu chữ bạn viết. Chỗ còn thiếu căn cứ được đánh dấu riêng để bạn bổ sung.' | tr }}</p>
+      </li>
+      <li class="v2-home-step-card">
+        <span class="v2-home-step-card__num" data-i18n-phrase="Bước 03">{{ 'Bước 03' | tr }}</span>
+        <h3 data-i18n-phrase="Ôn đúng điểm thiếu & rẽ nhánh Replay">{{ 'Ôn đúng điểm thiếu & rẽ nhánh Replay' | tr }}</h3>
+        <p data-i18n-phrase="Mở bài ôn tập có nguồn mở, thử rẽ nhánh quyết định ở câu Tình huống hoặc thêm vào lộ trình tuần.">{{ 'Mở bài ôn tập có nguồn mở, thử rẽ nhánh quyết định ở câu Tình huống hoặc thêm vào lộ trình tuần.' | tr }}</p>
+      </li>
+    </ol>
+  </section>
+
+  <!-- Section 3: 4 Equal-Height Toolkit Cards -->
+  <section class="v2-home-section" aria-labelledby="ecosystem-heading">
+    <h2 id="ecosystem-heading" class="v2-home-section__title" data-i18n-phrase="Bộ công cụ luyện tập kỹ thuật">{{ 'Bộ công cụ luyện tập kỹ thuật' | tr }}</h2>
+    <div class="v2-home-tools-grid">
+      <article class="v2-home-tool-card">
+        <span class="v2-home-tool-card__icon">{{ icon('interview', 22) }}</span>
+        <h3><a class="v2-home-tool-card__link" href="/interview" data-i18n-phrase="Phỏng vấn thử 4 câu">{{ 'Phỏng vấn thử 4 câu' | tr }}</a></h3>
+        <p data-i18n-phrase="Luồng chính: Java/Python Backend, chấm rubric có căn cứ trích dẫn.">{{ 'Luồng chính: Java/Python Backend, chấm rubric có căn cứ trích dẫn.' | tr }}</p>
+      </article>
+
+      <article class="v2-home-tool-card">
+        <span class="v2-home-tool-card__icon">{{ icon('book', 22) }}</span>
+        <h3><a class="v2-home-tool-card__link" href="/question-bank" data-i18n-phrase="Kho câu hỏi đã duyệt">{{ 'Kho câu hỏi đã duyệt' | tr }}</a></h3>
+        <p data-i18n-phrase="Tìm kiếm không dấu, lọc 4 dạng câu, đọc đề kèm nguồn & giấy phép.">{{ 'Tìm kiếm không dấu, lọc 4 dạng câu, đọc đề kèm nguồn & giấy phép.' | tr }}</p>
+      </article>
+
+      <article class="v2-home-tool-card">
+        <span class="v2-home-tool-card__icon">{{ icon('replays', 22) }}</span>
+        <h3><a class="v2-home-tool-card__link" href="/replays" data-i18n-phrase="Mô phỏng tình huống (Replay)">{{ 'Mô phỏng tình huống (Replay)' | tr }}</a></h3>
+        <p data-i18n-phrase="Thử các phương án thiết kế trên cây quyết định để luyện lập luận.">{{ 'Thử các phương án thiết kế trên cây quyết định để luyện lập luận.' | tr }}</p>
+      </article>
+
+      <article class="v2-home-tool-card">
+        <span class="v2-home-tool-card__icon">{{ icon('route', 22) }}</span>
+        <h3><a class="v2-home-tool-card__link" href="/learning-path" data-i18n-phrase="Lộ trình & Phân tích JD">{{ 'Lộ trình & Phân tích JD' | tr }}</a></h3>
+        <p data-i18n-phrase="Đối chiếu kỹ năng JD với hồ sơ và lập kế hoạch ôn tập theo tuần.">{{ 'Đối chiếu kỹ năng JD với hồ sơ và lập kế hoạch ôn tập theo tuần.' | tr }}</p>
+      </article>
+    </div>
+  </section>
 </div>
+{% endblock %}
+
+{% block public_footer %}
+<footer id="public-footer" class="v2-public-footer">
+  <div class="v2-public-footer__inner">
+    <div class="v2-public-footer__brand">
+      {{ brand_symbol('v2-home-brand__mark', 24) }}
+      <span><strong>interviewUS</strong> · <span data-i18n="footer.copyright">{{ t('footer.copyright') }}</span></span>
+    </div>
+    <p class="v2-public-footer__license" data-i18n-phrase="Ngân hàng câu hỏi và bài tập từ nguồn mở có giấy phép đã xác minh (MIT, CC BY-NC-SA, PostgreSQL).">{{ 'Ngân hàng câu hỏi và bài tập từ nguồn mở có giấy phép đã xác minh (MIT, CC BY-NC-SA, PostgreSQL).' | tr }}</p>
+  </div>
+</footer>
 {% endblock %}

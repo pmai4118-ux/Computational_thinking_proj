@@ -34,6 +34,7 @@ from source.service.providers.interfaces import (
 from source.service.scoring_service import RubricScoringService, ScoringError
 from source.service.competency_profile_service import CompetencyProfileService
 from source.service.notification_service import NotificationService
+from source.service.badge_service import BadgeService
 
 
 logger = logging.getLogger(__name__)
@@ -256,7 +257,13 @@ def build_feedback(result: EvaluationResult, rubric: Rubric) -> EvaluationFeedba
             level = next((level for level in criterion.levels if level.score == check.score), None)
             if level is None:
                 raise ValueError(f"Unknown score level for {criterion.id}: {check.score}")
-            message = f"{check.score}/{criterion.max_score} điểm. {level.description} {check.explanation}"
+            if result.demo_mode_label and check.status is CriterionStatus.UNMET and check.score == 0:
+                level_summary = (
+                    "Bài trả lời hiện tại chưa nêu đủ cơ chế hoặc bằng chứng kỹ thuật cần thiết cho tiêu chí này."
+                )
+            else:
+                level_summary = level.description
+            message = f"{check.score}/{criterion.max_score} điểm. {level_summary} {check.explanation}"
             if check.status is CriterionStatus.UNMET and check.evidence:
                 target = max(criterion.levels, key=lambda item: item.score)
                 suggestion = (
@@ -283,6 +290,7 @@ class EvaluationService:
         scorer: RubricScoringService | None = None,
         profile_service: CompetencyProfileService | None = None,
         notification_service: NotificationService | None = None,
+        badge_service: BadgeService | None = None,
     ) -> None:
         self._evaluation_repo = evaluation_repo
         self._session_repo = session_repo
@@ -290,6 +298,7 @@ class EvaluationService:
         self._interpreter = interpreter
         self._profile_service = profile_service
         self._notification_service = notification_service
+        self._badge_service = badge_service
         self.validator = validator or EvidenceValidator()
         self.scorer = scorer or RubricScoringService()
 
@@ -358,6 +367,7 @@ class EvaluationService:
             feedback = build_feedback(result, rubric)
             committed = self._evaluation_repo.complete_evaluation(claim, result)
             self._refresh_profile_after_completion(answer, committed)
+            self._refresh_badges_after_completion(answer, committed)
             return committed, feedback
         except ProviderFailureError as error:
             try:
@@ -405,6 +415,7 @@ class EvaluationService:
         if self._evaluation_repo is not None:
             saved = self._evaluation_repo.save_evaluation(result)
             self._refresh_profile_after_completion(answer, saved)
+            self._refresh_badges_after_completion(answer, saved)
             return saved
         return result
 
@@ -435,6 +446,23 @@ class EvaluationService:
         except Exception:
             # Assessment state is authoritative; a notification is a recoverable side effect.
             logger.exception("Could not record notification for evaluation %s", result.id)
+
+    def _refresh_badges_after_completion(self, answer: Answer, result: EvaluationResult) -> None:
+        if (
+            self._badge_service is None
+            or self._session_repo is None
+            or result.status is not EvaluationStatus.COMPLETED
+        ):
+            return
+        try:
+            session = self._session_repo.get_session(answer.session_id)
+            if session is not None and session.state in {
+                SessionState.COMPLETED,
+                SessionState.ENDED_EARLY,
+            }:
+                self._badge_service.refresh_after_activity(session.owner_token_hash)
+        except Exception:
+            logger.exception("Could not refresh badges for completed evaluation %s", result.id)
 
     def _record_latest_failure_notification(
         self, answer_ref: AnswerRevisionRef, answer: Answer

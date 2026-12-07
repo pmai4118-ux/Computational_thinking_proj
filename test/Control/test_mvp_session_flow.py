@@ -1,4 +1,4 @@
-"""MVP session ordering, persistent drafts and result gate regressions."""
+"""MVP session ordering, persistent drafts and S6 early-end regressions."""
 
 from dataclasses import replace
 from pathlib import Path
@@ -39,8 +39,8 @@ def test_draft_survives_restart_and_answer_is_locked(tmp_path: Path) -> None:
         assert store.get_draft(SessionId(session_id), store.get_session(SessionId(session_id)).question_refs[0]) is None
 
 
-def test_gate_and_resuming_early_ended_session(tmp_path: Path) -> None:
-    app, store = _build_sqlite_app(tmp_path / "legacy.sqlite3")
+def test_s6_early_ended_session_stays_ended_early_without_auto_revert(tmp_path: Path) -> None:
+    app, store = _build_sqlite_app(tmp_path / "early-end.sqlite3")
     with TestClient(app) as client:
         session = client.post("/api/sessions", json={}).json()
         session_id = session["session_id"]
@@ -49,11 +49,10 @@ def test_gate_and_resuming_early_ended_session(tmp_path: Path) -> None:
         assert client.post(f"/api/sessions/{session_id}/answers", json=payload).status_code == 201
         stored = store.get_session(SessionId(session_id))
         store.update_session(replace(stored, state=SessionState.ENDED_EARLY))
-        resumed = client.get(f"/api/sessions/{session_id}").json()
-        assert resumed["state"] == "in_progress"
-        assert resumed["progress"]["current_index"] == 1
-        assert resumed["progress"]["answered_count"] == 1
-        assert resumed["current_question"]["id"] != question["id"]
+        reloaded = client.get(f"/api/sessions/{session_id}").json()
+        assert reloaded["state"] == "ended_early"
+        assert reloaded["progress"]["answered_count"] == 1
+        assert reloaded["current_question"] is None
 
 
 def test_reopening_after_last_saved_answer_finalizes_session(tmp_path: Path) -> None:
@@ -61,16 +60,17 @@ def test_reopening_after_last_saved_answer_finalizes_session(tmp_path: Path) -> 
     with TestClient(app) as client:
         session = client.post("/api/sessions", json={}).json()
         session_id = session["session_id"]
-        for index in range(4):
+        total_q = session["progress"]["total_questions"]
+        for index in range(total_q):
             question = session["current_question"]
             payload = {"question_id": question["id"], "question_version": question["version"],
                        "text": f"Đáp án {index}", "client_submission_id": f"submission-{index}"}
             assert client.post(f"/api/sessions/{session_id}/answers", json=payload).status_code == 201
-            if index < 3:
+            if index < total_q - 1:
                 session = client.post(f"/api/sessions/{session_id}/next", json={"from_question_index": index}).json()
         assert store.get_session(SessionId(session_id)).state is SessionState.IN_PROGRESS
         resumed = client.get(f"/api/sessions/{session_id}").json()
         assert resumed["state"] == "completed"
-        assert resumed["progress"]["answered_count"] == 4
+        assert resumed["progress"]["answered_count"] == total_q
         assert resumed["current_question"] is None
-        assert client.post(f"/api/sessions/{session_id}/next", json={"from_question_index": 3}).status_code == 200
+        assert client.post(f"/api/sessions/{session_id}/next", json={"from_question_index": total_q - 1}).status_code == 200

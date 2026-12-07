@@ -1,5 +1,7 @@
 (() => {
   "use strict";
+  const ui = (key, fallback) => window.__I18N__?.t(key) ?? fallback;
+  const localeText = (text) => window.__I18N__?.tr?.(text) ?? text;
 
   const page = document.querySelector("[data-exercise-page]");
   if (!page) return;
@@ -12,6 +14,7 @@
   const content = document.querySelector("#exercise-content");
   const message = document.querySelector("#exercise-message");
   const list = document.querySelector("#exercise-list");
+  const footerCta = document.querySelector("#exercise-footer-cta");
   const empty = document.querySelector("#exercise-empty");
   const emptyReason = document.querySelector("#exercise-empty-reason");
   const activity = window.InterviewActivity?.mount("exercise-activity", statusBox);
@@ -22,6 +25,13 @@
     "skill.algorithms.correctness_and_complexity": "Tính đúng đắn & độ phức tạp thuật toán",
     "skill.engineering.code_review_and_verification": "Đánh giá mã nguồn & kiểm chứng",
   };
+  const exerciseTitles = {
+    "exercise.programming.mutable_defaults_and_binding": "Tách trạng thái mặc định & biến tự do trong closure",
+    "exercise.backend.atomic_transaction_locking": "Khóa giao dịch nguyên tử cấp dòng trong CSDL",
+    "exercise.backend.rollback_invariant_test": "Kiểm thử bảo toàn bất biến khi rollback đồng thời",
+    "exercise.algorithms.loop_invariant_and_complexity": "Chứng minh bất biến vòng lặp & độ phức tạp",
+    "exercise.engineering.security_and_boundary_review": "Phản biện tham số hóa SQL & kiểm thử biên",
+  };
 
   function node(tag, className, text) {
     const item = document.createElement(tag);
@@ -31,7 +41,14 @@
   }
 
   function formatSkillLabel(id) {
-    return skillLabels[id] || id;
+    if (!id) return "Kỹ năng kỹ thuật";
+    if (skillLabels[id]) return skillLabels[id];
+    if (String(id).startsWith("skill.")) return "Kỹ năng Backend liên quan";
+    return id;
+  }
+
+  function formatPrereqLabel(id) {
+    return exerciseTitles[id] || id;
   }
 
   function safeExternalUrl(value) {
@@ -43,22 +60,20 @@
     }
   }
 
-  function appendSection(card, title, values, emptyText) {
+  function buildPrereqSection(values, emptyText) {
     const section = node("section", "exercise-card__section");
-    section.append(node("h3", "", title));
+    section.append(node("h3", "", `${localeText("Kiến thức cần xem trước")}:`));
     const listNode = node("ul", "exercise-prereq-list");
     if (values && values.length) {
       for (const value of values) {
-        const entry = node("li", "exercise-prereq-chip");
-        entry.append(document.createTextNode("Mã bài: "));
-        entry.append(node("code", "", value));
+        const entry = node("li", "exercise-prereq-chip", formatPrereqLabel(value));
         listNode.append(entry);
       }
     } else {
-      listNode.append(node("li", "exercise-prereq-empty", emptyText));
+      listNode.append(node("li", "exercise-prereq-empty text-muted", emptyText));
     }
     section.append(listNode);
-    card.append(section);
+    return section;
   }
 
   function ensureFilterResetLink(container) {
@@ -69,6 +84,28 @@
     resetLink.href = `/sessions/${encodeURIComponent(sessionId)}/exercises`;
     resetLink.setAttribute("data-reset-exercise-filter", "true");
     container.append(resetLink);
+  }
+
+  function renderNumberedInstructions(container, rawText) {
+    const lines = String(rawText || "")
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const numberedLines = lines.filter((line) => /^\d+[.)]\s+/.test(line));
+    if (numberedLines.length >= 2 && numberedLines.length === lines.length) {
+      const ol = node("ol", "v2-exercise-steps");
+      for (const line of numberedLines) {
+        const cleaned = line.replace(/^\d+[.)]\s+/, "");
+        const stepItem = node("li", "", cleaned);
+        if (window.InterviewMarkdown) window.InterviewMarkdown.formatInline(stepItem, cleaned);
+        ol.append(stepItem);
+      }
+      container.append(ol);
+      return;
+    }
+    const instrPara = node("p", "", rawText);
+    if (window.InterviewMarkdown) window.InterviewMarkdown.formatRichText(instrPara, rawText);
+    container.append(instrPara);
   }
 
   async function loadExerciseDetail(item, button, detail) {
@@ -82,11 +119,13 @@
         throw new Error("Nội dung bài tập không khớp phiên bản đã đề xuất.");
       }
       detail.replaceChildren();
-      detail.append(node("h3", "", "Hướng dẫn thực hiện"));
-      detail.append(node("p", "", data.instructions));
+      detail.append(node("h3", "v2-mini-heading", localeText("Hướng dẫn thực hiện từng bước")));
+      renderNumberedInstructions(detail, data.instructions);
       if (data.observable_outcome) {
-        detail.append(node("h3", "", "Kết quả cần đạt"));
-        detail.append(node("p", "", data.observable_outcome));
+        detail.append(node("h3", "v2-mini-heading", localeText("Kết quả cần tự kiểm chứng")));
+        const outPara = node("p", "", data.observable_outcome);
+        if (window.InterviewMarkdown) window.InterviewMarkdown.formatRichText(outPara, data.observable_outcome);
+        detail.append(outPara);
       }
       detail.hidden = false;
       button.hidden = true;
@@ -133,66 +172,89 @@
     return Array.from(groups.values());
   }
 
-  function renderExercise(group) {
+  function renderExercise(group, groupIndex) {
     const item = group.primary;
-    const card = node("article", "exercise-card");
+    const cardClass = groupIndex === 0
+      ? "card exercise-card v2-exercise-card v2-exercise-card--featured"
+      : "card exercise-card v2-exercise-card";
+    const card = node("article", cardClass);
 
+    // 1. Reason box AT THE TOP of each exercise card (Figma D07)
+    const gapSection = node("section", "exercise-card__reason v2-reason-box");
+    const reasonHeading = group.reasons.length > 1
+      ? `Vì sao bài này phù hợp (gom ${group.reasons.length} tiêu chí còn thiếu trong phiên):`
+      : "Vì sao bài này phù hợp với điểm thiếu đã quan sát:";
+    gapSection.append(node("h3", "v2-reason-heading", reasonHeading));
+    const reasonList = node("ul", "exercise-card__reasons");
+    const reasonItems = group.reasons.length
+      ? group.reasons
+      : ["Liên quan tới tiêu chí chưa đạt trong phiên."];
+    for (const reasonText of reasonItems) {
+      reasonList.append(node("li", "", reasonText));
+    }
+    gapSection.append(reasonList);
+    card.append(gapSection);
+
+    // 2. Top metadata row: Skill chips + Estimated duration on left, License source on right
+    const source = item.source || {};
+    const sourceTitle = source.title || source.source_id || "Tài liệu tham khảo đã kiểm duyệt";
     const topMeta = node("div", "exercise-meta exercise-card__top");
     const skillBadges = node("div", "exercise-card__badges");
     for (const skill of group.skillIds) {
-      skillBadges.append(node("span", "badge exercise-skill-badge", formatSkillLabel(skill)));
+      skillBadges.append(node("span", "exercise-skill-badge", formatSkillLabel(skill)));
     }
+    skillBadges.append(node(
+      "span",
+      "exercise-duration-chip",
+      item.estimated_duration_minutes == null
+        ? "Thời lượng ước tính: chưa ghi nhận"
+        : `~${item.estimated_duration_minutes} phút (ước tính)`
+    ));
     topMeta.append(skillBadges);
     topMeta.append(node(
       "span",
-      "badge exercise-duration-chip",
-      `Thời lượng ước tính: ${item.estimated_duration_minutes == null ? "chưa có" : `${item.estimated_duration_minutes} phút`}`
+      "v2-source-inline",
+      `Nguồn: ${sourceTitle}${source.license_spdx ? ` · ${source.license_spdx}` : ""}`
     ));
     card.append(topMeta);
 
+    // 3. Exercise Title & Summary / Steps
     card.append(node("h2", "exercise-card__title", item.title));
-    card.append(node("p", "exercise-card__summary", item.summary));
+    const summaryBlock = node("p", "exercise-card__summary", item.summary);
+    if (window.InterviewMarkdown) window.InterviewMarkdown.formatRichText(summaryBlock, item.summary);
+    card.append(summaryBlock);
 
-    const gapSection = node("section", "exercise-card__reason");
-    gapSection.append(node("h3", "", "Vì sao bài này phù hợp"));
-    if (group.reasons.length > 1) {
-      const reasonList = node("ul", "exercise-card__reasons");
-      for (const reasonText of group.reasons) {
-        reasonList.append(node("li", "", reasonText));
-      }
-      gapSection.append(reasonList);
-    } else {
-      gapSection.append(node("p", "", group.reasons[0] || "Liên quan tới tiêu chí chưa đạt trong phiên."));
-    }
-    card.append(gapSection);
-
-    appendSection(card, "Bài cần học trước", item.prerequisite_ids, "Không yêu cầu bài tiên quyết.");
-
-    const detailSection = node("section", "exercise-card__section");
-    const detailButton = node("button", "btn btn--secondary", "Xem hướng dẫn bài tập");
-    detailButton.type = "button";
     const detail = node("div", "exercise-card__detail");
     detail.hidden = true;
-    detailButton.addEventListener("click", () => loadExerciseDetail(item, detailButton, detail));
-    detailSection.append(detailButton, detail);
-    card.append(detailSection);
+    card.append(detail);
 
-    const source = item.source || {};
-    const sourceSection = node("section", "exercise-card__section exercise-card__source");
-    sourceSection.append(node("h3", "", "Nguồn nội dung"));
+    // 4. Footer: Prerequisites on left, secondary actions on right
+    const foot = node("div", "v2-exercise-foot");
+    foot.append(buildPrereqSection(item.prerequisite_ids, "Không yêu cầu bài tiên quyết."));
+
+    const actionsRow = node("div", "action-row v2-exercise-actions");
+    const detailButton = node("button", "btn btn--secondary", "Xem hướng dẫn thực hiện");
+    detailButton.type = "button";
+    detailButton.addEventListener("click", () => loadExerciseDetail(item, detailButton, detail));
+    actionsRow.append(detailButton);
+
     const sourceUrl = source.url ? safeExternalUrl(source.url) : null;
     if (sourceUrl) {
-      const link = node("a", "", source.title || source.source_id || "Mở nguồn tham khảo");
+      const link = node("a", "btn btn--secondary", "Mở tài liệu nguồn");
       link.href = sourceUrl;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
-      sourceSection.append(link);
-    } else {
-      sourceSection.append(node("p", "", source.title || source.source_id || "Chưa có nguồn tham khảo đi kèm."));
+      actionsRow.append(link);
     }
-    if (source.license_spdx) sourceSection.append(node("p", "form-hint", `Giấy phép: ${source.license_spdx}`));
-    if (source.required_notice) sourceSection.append(node("p", "form-hint", source.required_notice));
-    card.append(sourceSection);
+
+    foot.append(actionsRow);
+    card.append(foot);
+
+    if (source.required_notice) {
+      const sourceSection = node("footer", "exercise-card__source");
+      sourceSection.append(node("p", "form-hint", source.required_notice));
+      card.append(sourceSection);
+    }
 
     return card;
   }
@@ -205,10 +267,11 @@
     if (skillId) recommendations = recommendations.filter((item) => (item.related_skill_ids || []).includes(skillId));
 
     const grouped = groupRecommendations(recommendations);
-    for (const group of grouped) list.append(renderExercise(group));
+    grouped.forEach((group, idx) => list.append(renderExercise(group, idx)));
     const noMatches = grouped.length === 0;
     empty.hidden = !noMatches;
     list.hidden = noMatches;
+    if (footerCta) footerCta.hidden = noMatches;
     message.hidden = noMatches || !data.message;
     if (noMatches && data.unmatched_skill_ids && data.unmatched_skill_ids.length) {
       emptyReason.textContent = `Chưa tìm thấy bài đã duyệt cho kỹ năng: ${data.unmatched_skill_ids.map(formatSkillLabel).join(", ")}. Không tạo bài thay thế tự động.`;
@@ -229,7 +292,7 @@
   async function loadRecommendations() {
     activity?.start({ kind: "loading", title: "Đang chuẩn bị hướng dẫn ôn tập", description: "Tìm học liệu có nguồn gắn với điểm thiếu đã được xác nhận trong phiên." });
     statusBox.hidden = false;
-    statusBox.textContent = "Đang tải đề xuất từ phiên…";
+    statusBox.textContent = ui("phrase.134374f6e6a4", "Đang tải đề xuất từ phiên…");
     errorBox.hidden = true;
     content.hidden = true;
     try {

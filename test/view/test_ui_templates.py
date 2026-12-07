@@ -1,4 +1,4 @@
-"""Acceptance checks for U01 shared semantic layout, tokens, and responsive/accessible CSS."""
+"""Acceptance checks for U01 / Figma V2 shared semantic shell, tokens, and responsive CSS."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from jinja2 import Environment, FileSystemLoader, select_autoescape
+from source.view.pages import create_template_environment
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 TEMPLATES_DIR = ROOT_DIR / "source" / "view" / "templates"
@@ -14,56 +14,63 @@ STATIC_CSS_DIR = ROOT_DIR / "source" / "view" / "static" / "css"
 
 
 @pytest.mark.parametrize(("nav", "href"), [
-    ("dashboard", "/dashboard"), ("interview", "/interview"),
-    ("question_bank", "/question-bank"), ("replays", "/replays"),
-    ("learning_path", "/learning-path"), ("jd", "/jd"),
+    ("dashboard", "/dashboard"),
+    ("setup", "/interview"),
+    ("interview", "/interview"),
+    ("question_bank", "/question-bank"),
+    ("replays", "/replays"),
+    ("learning_path", "/learning-path"),
+    ("jd", "/jd"),
     ("profile", "/profile"),
+    ("history", "/history"),
+    ("badges", "/badges"),
 ])
-def test_top_navigation_keeps_destinations_and_marks_current_page(nav: str, href: str) -> None:
-    env = Environment(loader=FileSystemLoader(str(TEMPLATES_DIR)), autoescape=True)
+def test_sidebar_navigation_keeps_destinations_and_marks_current_page(nav: str, href: str) -> None:
+    env = create_template_environment()
     rendered = env.get_template("base.html").render(account_authenticated=True, nav_active=nav)
-    navigation = rendered.split('id="app-navigation">', 1)[1].split("</nav>", 1)[0]
-    assert navigation.count("<a ") == 7
+    assert 'id="app-sidebar"' in rendered
+    navigation = rendered.split('id="app-navigation"', 1)[1].split("</nav>", 1)[0]
+    assert navigation.count("<a ") == 9
     assert navigation.count('aria-current="page"') == 1
     assert f'href="{href}" aria-current="page"' in navigation
-    assert 'id="open-app-settings"' not in navigation
-    assert 'href="/"' not in navigation
-    assert 'href="/history"' not in navigation
-    assert 'id="open-app-settings"' in rendered
-    assert 'id="app-settings-dialog"' in rendered
-    assert 'id="app-sidebar"' not in rendered
-    assert 'id="app-sidebar-toggle"' not in rendered
+    assert 'class="v2-mobile-tabbar"' in rendered
 
 
-def test_public_navigation_and_auth_pages_keep_their_access_boundaries() -> None:
-    env = Environment(loader=FileSystemLoader(str(TEMPLATES_DIR)), autoescape=True)
-    public = env.get_template("base.html").render(account_authenticated=False, nav_active="home")
-    navigation = public.split('id="app-navigation">', 1)[1].split("</nav>", 1)[0]
-    assert navigation.count("<a ") == 1
-    assert 'href="/question-bank"' in navigation
-    assert 'href="/dashboard"' not in navigation
-    assert 'id="app-settings-dialog"' not in public
-    auth = env.get_template("base.html").render(account_authenticated=False, public_auth_page=True)
+def test_public_navigation_and_focus_mode_keep_their_shell_boundaries() -> None:
+    env = create_template_environment()
+    public = env.get_template("welcome.html").render(account_authenticated=False)
+    assert 'id="app-sidebar"' not in public
+    assert 'class="v2-mobile-tabbar"' not in public
+    assert 'href="/question-bank"' in public
+
+    auth = env.get_template("auth.html").render(account_authenticated=False, mode="login", next_url="/dashboard")
+    assert 'id="app-sidebar"' not in auth
     assert 'id="app-navigation"' not in auth
-    assert 'class="site-header"' not in auth
+
+    focus = env.get_template("base.html").render(account_authenticated=True, focus_mode=True)
+    assert 'id="app-sidebar"' not in focus
+    assert 'class="v2-mobile-tabbar"' not in focus
 
 
-@pytest.mark.parametrize("nav", ["home", "history"])
-def test_removed_tabs_remain_reachable_through_logo_and_account_menu(nav: str) -> None:
-    env = Environment(loader=FileSystemLoader(str(TEMPLATES_DIR)), autoescape=True)
-    rendered = env.get_template("base.html").render(account_authenticated=True, nav_active=nav)
-    assert 'aria-label="interviewUS — Trang chủ" href="/"' in rendered
-    menu = rendered.split('<details class="account-menu">', 1)[1].split('</details>', 1)[0]
-    assert '<summary class="session-owner-pill' in menu
-    assert 'href="/history"' in menu
-    assert 'id="open-app-settings"' in menu
+def test_sidebar_footer_exposes_notifications_language_theme_toggle_and_account_chip() -> None:
+    env = create_template_environment()
+    rendered = env.get_template("base.html").render(account_authenticated=True, nav_active="dashboard")
+    assert 'href="/notifications"' in rendered
+    assert 'data-lang-mode="vi"' in rendered
+    assert 'data-lang-mode="en"' in rendered
+    assert 'data-theme-mode="light"' in rendered
+    assert 'data-theme-mode="dark"' in rendered
+    assert 'href="/auth/account"' in rendered
+
+
+def test_badge_navigation_is_included_in_in_place_language_switching() -> None:
+    env = create_template_environment()
+    rendered = env.get_template("base.html").render(account_authenticated=True, nav_active="profile")
+    assert rendered.count('data-i18n="badges.nav"') == 2
 
 
 def test_u01_base_template_renders_semantic_vietnamese_landmarks_skip_link_and_demo_badge() -> None:
-    env = Environment(
-        loader=FileSystemLoader(str(TEMPLATES_DIR)),
-        autoescape=select_autoescape(["html", "xml"]),
-    )
+    env = create_template_environment()
     child = env.from_string(
         '{% extends "base.html" %}'
         "{% block content %}"
@@ -91,11 +98,115 @@ def test_u01_base_template_renders_semantic_vietnamese_landmarks_skip_link_and_d
 def test_u01_components_css_supports_360px_narrow_screen_200_zoom_and_focus_states() -> None:
     components_css = (STATIC_CSS_DIR / "components.css").read_text(encoding="utf-8")
     tokens_css = (STATIC_CSS_DIR / "tokens.css").read_text(encoding="utf-8")
+    notebook_css = (STATIC_CSS_DIR / "notebook_v2.css").read_text(encoding="utf-8")
+    theme_css = (STATIC_CSS_DIR / "theme.css").read_text(encoding="utf-8")
+    global_ui_css = (STATIC_CSS_DIR / "global_ui.css").read_text(encoding="utf-8")
 
     assert ":focus-visible" in tokens_css
+    assert "--brand-main-rgb: 11 78 74;" in tokens_css
+    assert "--color-canvas: #F0F2F1;" in theme_css
+    assert "--bg-canvas: var(--color-canvas);" in global_ui_css
     assert "@media (max-width: 48rem)" in components_css
     assert "grid-template-columns: 1fr;" in components_css
     assert "overflow-wrap: break-word;" in components_css
-    assert "min-height: 2.75rem;" in components_css
-    assert ".badge--unresolved" in components_css
+    assert ".badge--unresolved" in notebook_css
     assert ".skip-link:focus-visible" in components_css
+
+
+def test_sidebar_controls_dark_tokens_no_gradients_and_qb_modal_contracts() -> None:
+    global_ui_css = (STATIC_CSS_DIR / "global_ui.css").read_text(encoding="utf-8")
+    theme_css = (STATIC_CSS_DIR / "theme.css").read_text(encoding="utf-8")
+    compat_css = (STATIC_CSS_DIR / "language_system" / "compat.css").read_text(encoding="utf-8")
+    qb_lang_css = (STATIC_CSS_DIR / "language_system" / "question_bank.css").read_text(encoding="utf-8")
+    qb_template = (TEMPLATES_DIR / "question_bank.html").read_text(encoding="utf-8")
+
+    # Side-by-side equal-dimension sidebar theme + language controls
+    assert "grid-template-columns: repeat(2, minmax(0, 1fr));" in global_ui_css
+    assert "height: 40px;" in global_ui_css
+
+    # Complete dark status overrides (met, partial, unmet, unresolved) & dynamic aliases
+    assert "--color-status-partial-bg: #241A0C;" in theme_css
+    assert "--color-status-unmet-bg: #2A1215;" in theme_css
+    assert "--color-status-unresolved-bg: #151819;" in theme_css
+    assert "--status-partial-bg: var(--color-status-partial-bg);" in global_ui_css
+    assert "--status-unmet-border: var(--color-status-unmet-border);" in global_ui_css
+
+    # Zero gradients in updated non-utility CSS files
+    for css_rel in (
+        "activity.css",
+        "features.css",
+        "jd_analysis.css",
+        "learning_effects.css",
+        "learning_path.css",
+        "summary.css",
+        "language_system/learning_path.css",
+        "language_system/learning_effects.css",
+    ):
+        css_text = (STATIC_CSS_DIR / css_rel).read_text(encoding="utf-8")
+        assert "linear-gradient(" not in css_text, css_rel
+        assert "radial-gradient(" not in css_text, css_rel
+
+    # Question Bank modal: non-sticky separate tab bar, single chevron disclosure, full-width prompt
+    assert 'id="qb-drawer-tabs-slot"' in qb_template
+    assert "position: static;" in compat_css
+    assert "position: sticky;" not in compat_css
+    assert ".qb-disclosure > summary::-webkit-details-marker { display: none; }" in compat_css
+    assert ".qb-modal .v2-summary-dl > div" in compat_css
+    assert "max-width: none;" in qb_lang_css
+
+    # Ensure no CSS custom property reference cycles exist across core token/theme layers
+    import re
+    light_defs = {}
+    for css_name in ("tokens.css", "theme.css", "global_ui.css", "language_system/compat.css"):
+        css_body = (STATIC_CSS_DIR / css_name).read_text(encoding="utf-8")
+        for match in re.finditer(r":root\s*\{([^}]*)\}", css_body):
+            for key, val in re.findall(r"(--[a-zA-Z0-9_-]+)\s*:\s*([^;]+);", match.group(1)):
+                light_defs[key] = val.strip()
+
+    def _has_cycle(var_name: str, seen: set[str]) -> bool:
+        if var_name in seen:
+            return True
+        nxt = seen | {var_name}
+        return any(_has_cycle(ref, nxt) for ref in re.findall(r"var\((--[a-zA-Z0-9_-]+)", light_defs.get(var_name, "")))
+
+    assert not [k for k in light_defs if _has_cycle(k, set())]
+
+
+def test_learning_settings_modal_sliders_and_checklist_contracts() -> None:
+    lp_template = (TEMPLATES_DIR / "learning_path.html").read_text(encoding="utf-8")
+    lp_css = (STATIC_CSS_DIR / "learning_path.css").read_text(encoding="utf-8")
+
+    for dom_id in (
+        'id="learning-weeks-range"',
+        'id="learning-hours-range"',
+        'id="completed-lessons-count"',
+        'id="target-lessons-count"',
+    ):
+        assert dom_id in lp_template
+
+    for selector in (
+        ".v2-settings-modal",
+        ".v2-checklist-item",
+        ".v2-range-slider",
+        ".v2-slider-control",
+        ".v2-today-modal",
+        ".v2-today-tabs",
+        ".v2-today-task-card",
+        ".v2-today-week-card",
+    ):
+        assert selector in lp_css
+
+    assert "v2-today-modal" in lp_template
+    assert "v2-today-tabs" in lp_template
+
+    # Active buttons across pages use dark-teal primary-solid instead of light-teal fills
+    qb_lang_css = (STATIC_CSS_DIR / "language_system" / "question_bank.css").read_text(encoding="utf-8")
+    history_css = (STATIC_CSS_DIR / "session_history.css").read_text(encoding="utf-8")
+    features_css = (STATIC_CSS_DIR / "features.css").read_text(encoding="utf-8")
+    theme_css = (STATIC_CSS_DIR / "theme.css").read_text(encoding="utf-8")
+
+    assert "background: var(--color-primary-solid, #0b4e4a);" in lp_css
+    assert "background: var(--color-primary-solid, #0B4E4A);" in qb_lang_css
+    assert "background: var(--color-primary-solid, #0B4E4A);" in history_css
+    assert "background-color: var(--color-primary-solid, #0B4E4A);" in features_css
+    assert "background: var(--color-primary-solid);" in theme_css

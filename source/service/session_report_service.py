@@ -8,15 +8,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from source.Model.evaluation import AnswerRevisionRef, CriterionStatus, Evidence, EvaluationStatus
+from source.Model.evaluation import AnswerRevisionRef, CriterionStatus, EvaluationStatus, Evidence
 from source.Model.ids import CriterionId, EvaluationId, QuestionId, SessionId, SkillId, VersionedRef
 from source.Model.interview import SessionState
 from source.Model.repositories.interfaces import (
-    ContentRepository, EvaluationRepository, RETRYABLE_EVALUATION_FAILURES, SessionRepository,
+    ContentRepository,
+    EvaluationRepository,
+    RETRYABLE_EVALUATION_FAILURES,
+    SessionRepository,
 )
 from source.service.interview_service import InterviewService
 from source.service.recommendation_service import RecommendationService
-
 
 AXES = (
     ("knowledge", "Kiến thức"),
@@ -71,7 +73,7 @@ class QuestionDetail:
     skill_ids: tuple[SkillId, ...]
     answer_ref: AnswerRevisionRef | None
     answer_text: str | None
-    evaluation_status: EvaluationStatus
+    evaluation_status: EvaluationStatus | None
     total_score: int | None
     maximum_score: int | None
     failure_code: str | None
@@ -134,6 +136,8 @@ class SessionReportService:
         readable_results = session.state is not SessionState.IN_PROGRESS
         latest_answers = {}
         for answer in self._session_repo.list_answers_for_session(session.id):
+            if answer.question_ref not in session.question_refs:
+                continue
             previous = latest_answers.get(answer.question_ref)
             if previous is None or answer.revision > previous.revision:
                 latest_answers[answer.question_ref] = answer
@@ -148,7 +152,8 @@ class SessionReportService:
             answer = latest_answers.get(question_ref)
             result = (
                 self._evaluation_repo.get_latest_evaluation_for_answer(answer.ref)
-                if readable_results and answer is not None else None
+                if readable_results and answer is not None
+                else None
             )
             question_findings: list[CriterionFinding] = []
             if result is not None and result.status is EvaluationStatus.COMPLETED:
@@ -158,50 +163,79 @@ class SessionReportService:
                 criteria = {criterion.id: criterion for criterion in rubric.criteria}
                 for check in result.criterion_checks:
                     criterion = criteria[check.criterion_id]
-                    question_findings.append(CriterionFinding(
-                        question_ref=question_ref,
-                        answer_ref=answer.ref,
-                        evaluation_id=result.id,
-                        criterion_id=criterion.id,
-                        criterion_label=criterion.label,
-                        criterion_type=criterion.criterion_type,
-                        axis_id=CRITERION_AXIS.get(criterion.criterion_type),
-                        status=check.status,
-                        score=check.score,
-                        maximum_score=criterion.max_score,
-                        explanation=check.explanation,
-                        unresolved_reason=check.unresolved_reason,
-                        target_description=max(criterion.levels, key=lambda level: level.score).description,
-                        evidence=check.evidence,
-                    ))
+                    question_findings.append(
+                        CriterionFinding(
+                            question_ref=question_ref,
+                            answer_ref=answer.ref,
+                            evaluation_id=result.id,
+                            criterion_id=criterion.id,
+                            criterion_label=criterion.label,
+                            criterion_type=criterion.criterion_type,
+                            axis_id=CRITERION_AXIS.get(criterion.criterion_type),
+                            status=check.status,
+                            score=check.score,
+                            maximum_score=criterion.max_score,
+                            explanation=check.explanation,
+                            unresolved_reason=check.unresolved_reason,
+                            target_description=max(
+                                criterion.levels, key=lambda level: level.score
+                            ).description,
+                            evidence=check.evidence,
+                        )
+                    )
                 evaluated_count += 1
                 findings.extend(question_findings)
-            details.append(QuestionDetail(
-                question_ref=question_ref,
-                prompt=question.prompt,
-                category=question.category,
-                skill_ids=question.skill_ids,
-                answer_ref=answer.ref if answer is not None else None,
-                answer_text=answer.text if answer is not None else None,
-                evaluation_status=result.status if result is not None else EvaluationStatus.PENDING,
-                total_score=result.total_score if result is not None else None,
-                maximum_score=result.maximum_score if result is not None else None,
-                failure_code=result.failure_code if result is not None else None,
-                retryable=(result.failure_code in RETRYABLE_EVALUATION_FAILURES if result is not None else False),
-                findings=tuple(question_findings),
-            ))
 
-        axes = tuple(AxisObservation(
-            id=axis_id,
-            label=label,
-            observed_count=sum(item.axis_id == axis_id for item in findings),
-            met_count=sum(item.axis_id == axis_id and item.status is CriterionStatus.MET for item in findings),
-            gap_count=sum(item.axis_id == axis_id and item.status is CriterionStatus.UNMET for item in findings),
-            unresolved_count=sum(
-                item.axis_id == axis_id and item.status is CriterionStatus.INSUFFICIENT_EVIDENCE
-                for item in findings
-            ),
-        ) for axis_id, label in AXES)
+            eval_status: EvaluationStatus | None
+            if answer is None:
+                eval_status = None
+            elif result is not None:
+                eval_status = result.status
+            else:
+                eval_status = EvaluationStatus.PENDING
+
+            details.append(
+                QuestionDetail(
+                    question_ref=question_ref,
+                    prompt=question.prompt,
+                    category=question.category,
+                    skill_ids=question.skill_ids,
+                    answer_ref=answer.ref if answer is not None else None,
+                    answer_text=answer.text if answer is not None else None,
+                    evaluation_status=eval_status,
+                    total_score=result.total_score if result is not None else None,
+                    maximum_score=result.maximum_score if result is not None else None,
+                    failure_code=result.failure_code if result is not None else None,
+                    retryable=(
+                        result.failure_code in RETRYABLE_EVALUATION_FAILURES
+                        if result is not None
+                        else False
+                    ),
+                    findings=tuple(question_findings),
+                )
+            )
+
+        axes = tuple(
+            AxisObservation(
+                id=axis_id,
+                label=label,
+                observed_count=sum(item.axis_id == axis_id for item in findings),
+                met_count=sum(
+                    item.axis_id == axis_id and item.status is CriterionStatus.MET
+                    for item in findings
+                ),
+                gap_count=sum(
+                    item.axis_id == axis_id and item.status is CriterionStatus.UNMET
+                    for item in findings
+                ),
+                unresolved_count=sum(
+                    item.axis_id == axis_id
+                    and item.status is CriterionStatus.INSUFFICIENT_EVIDENCE
+                    for item in findings
+                ),
+            )
+            for axis_id, label in AXES
+        )
         strengths = tuple(item for item in findings if item.status is CriterionStatus.MET)
         gaps = tuple(item for item in findings if item.status is CriterionStatus.UNMET)
 
@@ -211,15 +245,17 @@ class SessionReportService:
                 session_id=session_id, owner_token_hash=owner_token_hash
             )
             axis_order = {axis_id: index for index, (axis_id, _) in enumerate(AXES)}
-            ranked = sorted(gaps, key=lambda item: (
-                item.score / item.maximum_score if item.score is not None else 1.0,
-                axis_order.get(item.axis_id, len(AXES)),
-                item.question_ref.id,
-                item.criterion_id,
-            ))
+            ranked = sorted(
+                gaps,
+                key=lambda item: (
+                    item.score / item.maximum_score if item.score is not None else 1.0,
+                    axis_order.get(item.axis_id, len(AXES)),
+                    item.question_ref.id,
+                    item.criterion_id,
+                ),
+            )
             selected: list[CriterionFinding] = []
             selected_axes: set[str | None] = set()
-            # Keep the short plan varied across observed axes when possible.
             for finding in ranked:
                 if finding.axis_id not in selected_axes and len(selected) < 3:
                     selected.append(finding)
@@ -230,36 +266,51 @@ class SessionReportService:
                 if finding not in selected:
                     selected.append(finding)
             for priority, finding in enumerate(selected, start=1):
-                matches = [item for item in recommended.suggestions if (
-                    item.gap.answer_ref == finding.answer_ref
-                    and item.gap.criterion_id == finding.criterion_id
-                )]
-                proposals.append(ImprovementProposal(
-                    priority=priority,
-                    finding=finding,
-                    priority_reason=(
-                        "Ưu tiên vì mức đáp ứng tiêu chí còn thấp; chọn tối đa ba điểm thiếu ở các nhóm đã quan sát."
-                    ),
-                    goal=finding.target_description,
-                    exercise_ids=tuple(item.exercise.id for item in matches),
-                    exercise_titles=tuple(item.exercise.title for item in matches),
-                    estimated_minutes=(
-                        sum(item.exercise.estimated_duration_minutes for item in matches)
-                        if matches and all(item.exercise.estimated_duration_minutes is not None for item in matches)
-                        else None
-                    ),
-                    alternate_question_available=False,
-                    note=(
-                        "Đọc hướng dẫn theo thứ tự tiên quyết và đối chiếu lại bài làm đã lưu."
-                        if matches else "Chưa có bài tập đã duyệt khớp tiêu chí này."
-                    ),
-                ))
+                matches = [
+                    item
+                    for item in recommended.suggestions
+                    if (
+                        item.gap.answer_ref == finding.answer_ref
+                        and item.gap.criterion_id == finding.criterion_id
+                    )
+                ]
+                proposals.append(
+                    ImprovementProposal(
+                        priority=priority,
+                        finding=finding,
+                        priority_reason=(
+                            "Ưu tiên vì mức đáp ứng tiêu chí còn thấp; chọn tối đa ba điểm thiếu ở các nhóm đã quan sát."
+                        ),
+                        goal=finding.target_description,
+                        exercise_ids=tuple(item.exercise.id for item in matches),
+                        exercise_titles=tuple(item.exercise.title for item in matches),
+                        estimated_minutes=(
+                            sum(item.exercise.estimated_duration_minutes for item in matches)
+                            if matches
+                            and all(
+                                item.exercise.estimated_duration_minutes is not None
+                                for item in matches
+                            )
+                            else None
+                        ),
+                        alternate_question_available=False,
+                        note=(
+                            "Đọc hướng dẫn theo thứ tự tiên quyết và đối chiếu lại bài làm đã lưu."
+                            if matches
+                            else "Chưa có bài tập đã duyệt khớp tiêu chí này."
+                        ),
+                    )
+                )
 
         if session.state is SessionState.EXPIRED:
-            status = "expired_partial" if any(
-                item.answer_ref and item.evaluation_status is not EvaluationStatus.COMPLETED
-                for item in details
-            ) else "complete"
+            status = (
+                "expired_partial"
+                if any(
+                    item.answer_ref and item.evaluation_status is not EvaluationStatus.COMPLETED
+                    for item in details
+                )
+                else "complete"
+            )
             message = "Phiên đã hết hạn; các kết quả đã lưu vẫn đọc được nhưng không bắt đầu chấm mới."
         elif not finished:
             status = "interview_in_progress"
@@ -267,7 +318,10 @@ class SessionReportService:
         elif any(item.evaluation_status is EvaluationStatus.FAILED for item in details):
             status = "partial_failure"
             message = "Một số câu chưa chấm được; có thể thử lại từ câu trả lời đã lưu."
-        elif any(item.answer_ref and item.evaluation_status is not EvaluationStatus.COMPLETED for item in details):
+        elif any(
+            item.answer_ref and item.evaluation_status is not EvaluationStatus.COMPLETED
+            for item in details
+        ):
             status = "assessing"
             message = "AI đang đánh giá các câu đã lưu; chưa suy diễn điểm cho câu còn chờ."
         else:

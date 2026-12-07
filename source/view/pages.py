@@ -2,17 +2,22 @@
 
 from __future__ import annotations
 
+import inspect
 from datetime import datetime, timedelta, timezone
+import json
 from pathlib import Path
+import re
 from secrets import token_urlsafe
 from urllib.parse import parse_qs
 
 from fastapi import APIRouter, Query, Request, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
-from jinja2 import Environment, FileSystemLoader, select_autoescape
+from jinja2 import Environment, FileSystemLoader, select_autoescape, pass_context
 from pydantic import ValidationError
 
+from source.Control.auth_controller import AuthController
+from source.Control.badge_controller import BadgeController
 from source.Control.competency_profile_controller import CompetencyProfileController
 from source.Control.question_controller import QuestionController
 from source.Control.dashboard_controller import DashboardController
@@ -40,13 +45,46 @@ from source.Control.saved_evaluation_controller import SavedEvaluationController
 from source.Model.evaluation import AnswerRevisionRef
 from source.Model.ids import AnswerId
 from source.Model.ids import SessionId
+from source.view.i18n import asset_v, get_current_lang, t, tr, ui_catalogs, ui_error
+from source.Control.localization_controller import localized_bank, present
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 MAX_SETUP_FORM_BODY_BYTES = 8 * 1024
 MAX_SETUP_FORM_FIELDS = 8
 MAX_ANSWER_FORM_BODY_BYTES = 256 * 1024
+MAX_JD_FORM_BODY_BYTES = 512 * 1024
 MAX_ANSWER_FORM_FIELDS = 8
 VIETNAM_TZ = timezone(timedelta(hours=7))
+
+TRACK_LABELS = {
+    "java_backend": "Java Backend",
+    "python_backend": "Python Backend",
+}
+LEVEL_LABELS = {
+    "intern": "Intern",
+    "fresher": "Fresher",
+    "intern_fresher": "Intern / Fresher",
+}
+
+
+def _session_state_value(session_dto) -> str:
+    raw = getattr(session_dto, "state", "")
+    return str(getattr(raw, "value", raw) or "").lower()
+
+
+def _session_can_open_results(session_dto) -> bool:
+    state_val = _session_state_value(session_dto)
+    if state_val in ("completed", "ended_early"):
+        return True
+    return session_dto.progress.answered_count >= session_dto.progress.total_questions
+
+
+def _supports_split_session_levels() -> bool:
+    try:
+        CreateSessionRequest(level="fresher")
+        return True
+    except ValidationError:
+        return False
 
 
 def _format_session_display(
@@ -55,13 +93,25 @@ def _format_session_display(
     created_at: datetime | None,
     index: int | None = None,
 ) -> dict[str, str]:
-    """Build learner-friendly Vietnamese labels while keeping technical IDs secondary."""
+    """Build learner-friendly labels while keeping technical IDs secondary."""
+    is_en = get_current_lang() == "en"
     is_practice = (
         str(session_dto.session_id).startswith("session.practice.")
         or session_dto.progress.total_questions == 1
     )
-    kind_label = "Lượt luyện bổ trợ" if is_practice else "Phiên luyện phỏng vấn"
+    raw_track = str(getattr(session_dto, "track", "") or "python_backend")
+    raw_level = str(getattr(session_dto, "level", "") or "intern_fresher")
+    track_label = TRACK_LABELS.get(raw_track, "Backend")
+    level_label = LEVEL_LABELS.get(raw_level, "Intern / Fresher")
+    if is_en:
+        kind_label = "Targeted practice" if is_practice else "Mock interview session"
+        subtitle = "Single question · Question Bank" if is_practice else f"{track_label} · {level_label}"
+    else:
+        kind_label = "Lượt luyện bổ trợ" if is_practice else "Phiên luyện phỏng vấn"
+        subtitle = "Câu hỏi đơn · Kho câu hỏi" if is_practice else f"{track_label} · {level_label}"
     ordinal = f" #{index}" if index is not None else ""
+    short_title = f"{kind_label}{ordinal}"
+    role_meta = "" if is_practice else f" · {track_label} ({level_label})"
     created_label = ""
     if created_at is not None:
         aware = (
@@ -70,12 +120,17 @@ def _format_session_display(
             else created_at
         )
         created_label = aware.astimezone(VIETNAM_TZ).strftime("%d/%m/%Y %H:%M")
-        title = f"{kind_label}{ordinal} · {created_label}"
+        title = f"{kind_label}{ordinal}{role_meta} · {created_label}"
     else:
-        title = f"{kind_label}{ordinal} ({session_dto.progress.total_questions} câu)"
+        unit = "questions" if is_en else "câu"
+        title = f"{kind_label}{ordinal}{role_meta} ({session_dto.progress.total_questions} {unit})"
     return {
         "title": title,
+        "short_title": short_title,
+        "subtitle": subtitle,
         "kind_label": kind_label,
+        "track_label": track_label,
+        "level_label": level_label,
         "created_label": created_label,
     }
 
@@ -101,10 +156,22 @@ def _build_session_labels(
 
 
 def create_template_environment() -> Environment:
-    return Environment(
+    env = Environment(
         loader=FileSystemLoader(str(TEMPLATES_DIR)),
         autoescape=select_autoescape(["html", "xml"]),
     )
+    env.globals["t"] = t
+    env.globals["tr"] = tr
+    # A locale-dependent filter must not be constant-folded into cached templates.
+    @pass_context
+    def translate_for_request(context, text):
+        return tr(text)
+    env.filters["tr"] = translate_for_request
+    env.globals["current_lang"] = get_current_lang
+    env.globals["ui_catalogs"] = ui_catalogs
+    env.globals["ui_error"] = ui_error
+    env.globals["asset_v"] = asset_v
+    return env
 
 
 def _first_form_value(parsed: dict[str, list[str]], key: str, default: str) -> str:
@@ -118,8 +185,11 @@ def _setup_payload_too_large(controller: InterviewController) -> HTMLResponse:
     html = create_template_environment().get_template("setup.html").render(
         demo_mode_label=controller.demo_mode_label,
         selected_role="backend_developer",
+        selected_track="python_backend",
         selected_level="intern_fresher",
-        selected_language="vi",
+        selected_language=get_current_lang(),
+        selected_timing="after_session",
+        jd_analysis_id="",
         field_errors={},
         error_message="Yêu cầu thiết lập quá lớn hoặc có quá nhiều trường.",
         recovery_action="Vui lòng tải lại trang và chỉ gửi các lựa chọn trên biểu mẫu.",
@@ -151,29 +221,229 @@ async def _read_setup_body_with_limit(request: Request) -> bytes | None:
     return await _read_body_with_limit(request, max_bytes=MAX_SETUP_FORM_BODY_BYTES)
 
 
+_JD_TRIM_EDGE_CHARS = " \t\r\n,;:.\"'“”‘’"
+_JD_OPEN_BRACKETS = "([{"
+_JD_CLOSE_BRACKETS = ")]}"
+_JD_BRACKET_PAIRS = {"(": ")", "[": "]", "{": "}"}
+
+
+def _trim_jd_span(raw: str, start: int, end: int) -> tuple[int, int]:
+    """Trim leading/trailing whitespace, punctuation, and unmatched parentheses from a highlight span."""
+    s = max(0, start)
+    e = min(len(raw), end)
+    while s < e and raw[s] in _JD_TRIM_EDGE_CHARS:
+        s += 1
+    while e > s and raw[e - 1] in _JD_TRIM_EDGE_CHARS:
+        e -= 1
+
+    changed = True
+    while changed and s < e:
+        changed = False
+        # Strip wrapping bracket pairs like "( Big-O )" or "(Big-O)"
+        if raw[s] in _JD_BRACKET_PAIRS and raw[e - 1] == _JD_BRACKET_PAIRS[raw[s]]:
+            inner = raw[s + 1 : e - 1]
+            # Only unwrap if inner brackets remain balanced
+            depth = 0
+            balanced = True
+            open_ch, close_ch = raw[s], raw[e - 1]
+            for ch in inner:
+                if ch == open_ch:
+                    depth += 1
+                elif ch == close_ch:
+                    depth -= 1
+                    if depth < 0:
+                        balanced = False
+                        break
+            if balanced and depth == 0:
+                s += 1
+                e -= 1
+                changed = True
+        # Strip unmatched leading open bracket like "(PostgreSQL"
+        if s < e and raw[s] in _JD_OPEN_BRACKETS:
+            open_ch = raw[s]
+            close_ch = _JD_BRACKET_PAIRS[open_ch]
+            if raw[s:e].count(open_ch) > raw[s:e].count(close_ch):
+                s += 1
+                changed = True
+        # Strip unmatched trailing close bracket like "PostgreSQL)"
+        if s < e and raw[e - 1] in _JD_CLOSE_BRACKETS:
+            close_ch = raw[e - 1]
+            open_ch = next(k for k, v in _JD_BRACKET_PAIRS.items() if v == close_ch)
+            if raw[s:e].count(close_ch) > raw[s:e].count(open_ch):
+                e -= 1
+                changed = True
+        while s < e and raw[s] in _JD_TRIM_EDGE_CHARS:
+            s += 1
+            changed = True
+        while e > s and raw[e - 1] in _JD_TRIM_EDGE_CHARS:
+            e -= 1
+            changed = True
+    return s, e
+
+
+def _compute_jd_out_of_scope_summary(detail: JobAnalysisDetailDTO) -> tuple[int, str]:
+    """Synchronize header summary_note out-of-scope count with Section 3's rendered items."""
+    prep = getattr(detail, "preparation_pack", None)
+    out_items = list(getattr(prep, "out_of_scope_items", None) or ()) if prep else []
+    out_labels = {
+        str(getattr(term, "term_label", "") or getattr(term, "topic_label", "") or getattr(term, "label", ""))
+        for term in out_items
+    }
+    extra_unmatched = [
+        ut for ut in (getattr(detail, "unmatched_terms", None) or ())
+        if getattr(ut, "term_label", "") not in out_labels
+    ]
+    total_out_count = len(out_items) + len(extra_unmatched)
+    note = str(getattr(detail, "summary_note", "") or "")
+    if prep is not None and total_out_count != len(out_items):
+        note = re.sub(
+            r"và \d+ chủ đề ngoài phạm vi bộ câu hỏi hiện tại\.",
+            f"và {total_out_count} chủ đề ngoài phạm vi bộ câu hỏi hiện tại.",
+            note,
+        )
+    return total_out_count, note
+
+
 def _build_jd_highlight_segments(detail: JobAnalysisDetailDTO) -> list[dict[str, object]]:
     """Slice raw JD text into non-overlapping highlighted and plain segments for safe rendering."""
     raw = detail.raw_text
-    spans: list[tuple[int, int, str]] = []
-    for gap in detail.skill_gaps:
-        for ev in gap.evidence:
-            spans.append((ev.start_offset, ev.end_offset, gap.skill_label))
-    for term in detail.unmatched_terms:
-        spans.append((term.start_offset, term.end_offset, f"{term.term_label} (ngoài MVP)"))
+    prep = getattr(detail, "preparation_pack", None)
+    out_ranges: list[tuple[int, int, str]] = []
+    if prep is not None:
+        for item in getattr(prep, "out_of_scope_items", None) or ():
+            lbl = str(getattr(item, "topic_label", "") or getattr(item, "label", "") or tr("Ngoài phạm vi"))
+            for ev in getattr(item, "evidence", None) or ():
+                s, e = _trim_jd_span(raw, ev.start_offset, ev.end_offset)
+                if s < e:
+                    out_ranges.append((s, e, f"{lbl} ({tr('ngoài phạm vi')})"))
+    for term in getattr(detail, "unmatched_terms", None) or ():
+        s, e = _trim_jd_span(raw, term.start_offset, term.end_offset)
+        if s < e:
+            out_ranges.append((s, e, f"{term.term_label} ({tr('ngoài phạm vi')})"))
+
+    def _overlaps_out_of_scope(s: int, e: int) -> str | None:
+        for os_start, os_end, os_label in out_ranges:
+            if s < os_end and e > os_start:
+                return os_label
+        return None
+
+    spans: list[tuple[int, int, str, str]] = []
+    explicit_spans = getattr(detail, "highlight_spans", None)
+    if explicit_spans:
+        for sp in explicit_spans:
+            s, e = _trim_jd_span(raw, sp.start_offset, sp.end_offset)
+            if s >= e:
+                continue
+            kind = str(getattr(sp, "highlight_kind", "in_scope") or "in_scope")
+            topic = str(getattr(sp, "topic_label", "") or getattr(sp, "label", "") or tr("Kỹ năng trích xuất"))
+            os_lbl = _overlaps_out_of_scope(s, e)
+            if os_lbl is not None:
+                kind = "out_of_scope"
+                topic = os_lbl
+            spans.append((s, e, topic, kind))
+        for os_start, os_end, os_label in out_ranges:
+            if not any(s < os_end and e > os_start for s, e, _, _ in spans):
+                spans.append((os_start, os_end, os_label, "out_of_scope"))
+    else:
+        for gap in detail.skill_gaps:
+            for ev in gap.evidence:
+                s, e = _trim_jd_span(raw, ev.start_offset, ev.end_offset)
+                if s < e:
+                    os_lbl = _overlaps_out_of_scope(s, e)
+                    spans.append(
+                        (s, e, os_lbl or gap.skill_label, "out_of_scope" if os_lbl else "in_scope")
+                    )
+        for os_start, os_end, os_label in out_ranges:
+            if not any(s < os_end and e > os_start for s, e, _, _ in spans):
+                spans.append((os_start, os_end, os_label, "out_of_scope"))
     spans.sort(key=lambda item: (item[0], -(item[1] - item[0])))
 
     segments: list[dict[str, object]] = []
     cursor = 0
-    for start, end, label in spans:
+    for start, end, label, kind in spans:
         if start < cursor or end > len(raw) or start >= end:
             continue
         if start > cursor:
-            segments.append({"text": raw[cursor:start], "highlighted": False, "label": ""})
-        segments.append({"text": raw[start:end], "highlighted": True, "label": label})
+            segments.append({"text": raw[cursor:start], "highlighted": False, "label": "", "kind": ""})
+        segments.append({"text": raw[start:end], "highlighted": True, "label": label, "kind": kind})
         cursor = end
     if cursor < len(raw):
-        segments.append({"text": raw[cursor:], "highlighted": False, "label": ""})
+        segments.append({"text": raw[cursor:], "highlighted": False, "label": "", "kind": ""})
     return segments
+
+
+def _get_jd_detail_localized(
+    ja_controller: JobAnalysisController,
+    analysis_id: str,
+    *,
+    owner_token: str | None,
+    preferred_language: str | None = None,
+) -> JobAnalysisDetailDTO:
+    lang = preferred_language or ("en" if get_current_lang() == "en" else "vi")
+    get_kwargs: dict[str, object] = {"owner_token": owner_token}
+    try:
+        sig_params = inspect.signature(ja_controller.get).parameters
+        accepts_var_kw = any(
+            p.kind == inspect.Parameter.VAR_KEYWORD for p in sig_params.values()
+        )
+    except (TypeError, ValueError):
+        sig_params = {}
+        accepts_var_kw = False
+    if "preferred_language" in sig_params or accepts_var_kw:
+        get_kwargs["preferred_language"] = lang
+    return ja_controller.get(analysis_id, **get_kwargs)
+
+
+def _extract_jd_setup_context(detail: JobAnalysisDetailDTO) -> dict[str, object]:
+    is_en = get_current_lang() == "en"
+    meta = detail.detected_metadata
+    pack = detail.preparation_pack
+    display_title = (
+        detail.title
+        or (meta.inferred_title if meta is not None else None)
+        or ("Job Description" if is_en else "Bản mô tả công việc (JD)")
+    ).strip()
+    display_company = (
+        detail.company
+        or (meta.inferred_company if meta is not None else None)
+        or ""
+    ).strip()
+    if pack is not None and pack.recommended_track in ("java_backend", "python_backend"):
+        rec_track = pack.recommended_track
+    elif meta is not None and meta.primary_stack == "java":
+        rec_track = "java_backend"
+    else:
+        rec_track = "python_backend"
+
+    raw_seniority = (
+        pack.session_seed.detected_seniority
+        if pack is not None and pack.session_seed is not None
+        else (meta.detected_seniority if meta is not None else "unspecified")
+    ) or "unspecified"
+
+    priority_skills: list[str] = []
+    if pack is not None and pack.needs_training_items:
+        priority_skills = [
+            str(item.topic_label)
+            for item in pack.needs_training_items[:5]
+            if getattr(item, "topic_label", "")
+        ]
+    if not priority_skills and detail.skill_gaps:
+        non_strength = [
+            str(gap.skill_label)
+            for gap in detail.skill_gaps
+            if gap.profile_state != "observed_strength" and gap.skill_label
+        ]
+        priority_skills = (non_strength or [str(gap.skill_label) for gap in detail.skill_gaps if gap.skill_label])[:5]
+
+    return {
+        "analysis_id": detail.analysis_id,
+        "display_title": display_title,
+        "display_company": display_company,
+        "recommended_track": rec_track,
+        "detected_seniority": raw_seniority,
+        "priority_skills": tuple(priority_skills),
+    }
 
 
 def build_pages_router(
@@ -184,6 +454,8 @@ def build_pages_router(
     decision_replay_controller: DecisionReplayController | None = None,
     question_controller: QuestionController | None = None,
     dashboard_controller: DashboardController | None = None,
+    auth_controller: AuthController | None = None,
+    badge_controller: BadgeController | None = None,
 ) -> APIRouter:
     """Mount practice pages and retained server-rendered evaluation routes."""
     router = APIRouter(tags=["pages"])
@@ -196,6 +468,9 @@ def build_pages_router(
             self._name = name
 
         def render(self, **context: object) -> str:
+            for key in ("session", "sessions", "report", "rows", "summary", "history", "grouped_entries", "dashboard"):
+                if key in context:
+                    context[key] = present(context[key], get_current_lang())
             return self._env.get_template(self._name).render(**context)
 
     welcome_template = _LiveTemplate(env, "welcome.html")
@@ -212,9 +487,10 @@ def build_pages_router(
     jd_template = _LiveTemplate(env, "jd_analysis.html")
     replay_template = _LiveTemplate(env, "decision_replay.html")
     question_bank_template = _LiveTemplate(env, "question_bank.html")
+    badges_template = _LiveTemplate(env, "badges.html")
 
     criterion_type_labels = {
-        "behavior_explanation": "Giải thích hành vi mã",
+        "behavior_explanation": "Giải thích hành vi của mã",
         "contract_preservation": "Giữ hợp đồng & hành vi bên gọi",
         "test_design": "Thiết kế ca kiểm thử",
         "failure_analysis": "Phân tích lỗi & tranh chấp",
@@ -261,6 +537,7 @@ def build_pages_router(
             if question_controller is not None
             else {"total": 0, "questions": [], "categories": []}
         )
+        questions_data = localized_bank(questions_data, get_current_lang())
         return HTMLResponse(
             question_bank_template.render(
                 demo_mode_label=controller.demo_mode_label,
@@ -282,7 +559,7 @@ def build_pages_router(
         html = dashboard_template.render(
             demo_mode_label=controller.demo_mode_label,
             dashboard=dashboard_dto,
-            initial_dashboard_json=_safe_inline_json(dashboard_dto.model_dump_json()),
+            initial_dashboard_json=_safe_inline_json(json.dumps(present(dashboard_dto.model_dump(mode="json"), get_current_lang()), ensure_ascii=False)),
         )
         response = HTMLResponse(content=html)
         response.headers["Cache-Control"] = "no-store"
@@ -290,8 +567,17 @@ def build_pages_router(
 
     @router.get("/interview", response_class=HTMLResponse)
     def interview_intro_page(request: Request) -> HTMLResponse:
+        owner_token = request.cookies.get(OWNER_COOKIE_NAME)
+        adaptive_counts = {"strength": 0, "practice": 0}
+        if profile_controller is not None:
+            profile_dto = profile_controller.read(owner_token)
+            adaptive_counts = {
+                "strength": sum(1 for e in profile_dto.entries if e.state.value == "observed_strength"),
+                "practice": sum(1 for e in profile_dto.entries if e.state.value == "needs_practice"),
+            }
         return HTMLResponse(interview_intro_template.render(
             demo_mode_label=controller.demo_mode_label,
+            adaptive_counts=adaptive_counts,
             **history_context(request, recent_only=True),
         ))
 
@@ -343,13 +629,108 @@ def build_pages_router(
         )
         return HTMLResponse(content=html)
 
+    @router.get("/badges", response_class=HTMLResponse)
+    def badges_page(request: Request) -> HTMLResponse:
+        if badge_controller is None:
+            return HTMLResponse(
+                "Trang huy hiệu chưa được cấu hình.",
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        badge_collection = badge_controller.read(
+            request.cookies.get(OWNER_COOKIE_NAME)
+        )
+        return HTMLResponse(
+            badges_template.render(
+                demo_mode_label=controller.demo_mode_label,
+                badge_collection=badge_collection,
+                badges=badge_collection.badges,
+            )
+        )
+
+    def _resolve_candidate_profile(request: Request, owner_token: str | None):
+        resolved_auth = auth_controller or getattr(
+            getattr(request.app.state, "container", None), "auth_controller", None
+        )
+        if resolved_auth is None or not owner_token:
+            return None
+        account = resolved_auth.account_for_owner_token(owner_token)
+        if account is None:
+            return None
+        return resolved_auth.candidate_profile(account.account_id)
+
+    def _load_owned_jd_setup_context(
+        raw_jd_id: str | None, owner_token: str | None
+    ) -> tuple[str, dict[str, object] | None]:
+        clean_id = (raw_jd_id or "").strip()
+        if not clean_id or job_analysis_controller is None:
+            return "", None
+        try:
+            detail = _get_jd_detail_localized(
+                job_analysis_controller,
+                clean_id,
+                owner_token=owner_token,
+                preferred_language=get_current_lang(),
+            )
+        except ApiControllerError:
+            return "", None
+        return detail.analysis_id, _extract_jd_setup_context(detail)
+
     @router.get("/setup", response_class=HTMLResponse)
-    def setup_page(mode: str | None = Query(None)) -> HTMLResponse:
+    def setup_page(
+        request: Request,
+        mode: str | None = Query(None),
+        track: str | None = Query(None),
+        level: str | None = Query(None),
+        jd_analysis_id: str | None = Query(None),
+    ) -> HTMLResponse:
+        owner_token = request.cookies.get(OWNER_COOKIE_NAME)
+        cand_profile = _resolve_candidate_profile(request, owner_token)
+        resolved_jd_id, jd_context = _load_owned_jd_setup_context(jd_analysis_id, owner_token)
+
+        if track in ("java_backend", "python_backend"):
+            chosen_track = track
+        elif jd_context is not None:
+            chosen_track = str(jd_context["recommended_track"])
+        elif cand_profile is not None:
+            target_text = (
+                f"{getattr(cand_profile, 'target_position', '')} "
+                f"{getattr(cand_profile, 'target_role', '')}"
+            ).casefold()
+            if re.search(r"\bjava\b", target_text) and "python" not in target_text:
+                chosen_track = "java_backend"
+            else:
+                chosen_track = "python_backend"
+        else:
+            chosen_track = "python_backend"
+
+        if level in ("intern", "fresher", "intern_fresher"):
+            chosen_level = level
+        elif jd_context is not None:
+            sen = str(jd_context["detected_seniority"]).casefold()
+            if "intern" in sen and "fresher" not in sen and "junior" not in sen:
+                chosen_level = "intern"
+            elif any(tok in sen for tok in ("fresher", "junior", "entry")):
+                chosen_level = "fresher"
+            elif cand_profile is not None and cand_profile.career_stage == "intern":
+                chosen_level = "intern"
+            else:
+                chosen_level = "fresher"
+        elif cand_profile is not None and cand_profile.career_stage == "intern":
+            chosen_level = "intern"
+        elif cand_profile is not None and cand_profile.career_stage in ("fresher", "junior"):
+            chosen_level = "fresher"
+        else:
+            chosen_level = "intern_fresher"
+
         html = setup_template.render(
             demo_mode_label=controller.demo_mode_label,
             selected_role="backend_developer",
-            selected_level="intern_fresher",
-            selected_language="vi",
+            selected_track=chosen_track,
+            selected_level=chosen_level,
+            selected_language=get_current_lang(),
+            selected_timing="after_session",
+            jd_analysis_id=resolved_jd_id,
+            jd_context=jd_context,
             field_errors={},
             is_diagnostic=(mode == "diagnostic"),
         )
@@ -369,28 +750,59 @@ def build_pages_router(
         except ValueError:
             return _setup_payload_too_large(controller)
         role = _first_form_value(parsed, "role", "backend_developer")
-        level = _first_form_value(parsed, "level", "intern_fresher")
+        track = _first_form_value(parsed, "track", "python_backend")
+        raw_level = _first_form_value(parsed, "level", "intern_fresher")
         language = _first_form_value(parsed, "language", "vi")
         evaluation_timing = _first_form_value(parsed, "evaluation_timing", "after_session")
+        session_kind = _first_form_value(parsed, "session_kind", "standard")
+        jd_analysis_id = _first_form_value(parsed, "jd_analysis_id", "")
+
+        effective_level = raw_level
+        if raw_level in ("intern", "fresher") and not _supports_split_session_levels():
+            effective_level = "intern_fresher"
 
         token, created_new = ensure_owner_cookie_token(
             request.cookies.get(OWNER_COOKIE_NAME)
         )
+        form_kwargs: dict[str, object] = {
+            "role": role,
+            "level": effective_level,
+            "language": language,
+            "owner_token": token,
+            "evaluation_timing": evaluation_timing,
+        }
+        try:
+            sig_params = inspect.signature(controller.create_session_from_form).parameters
+            accepts_var_kw = any(
+                p.kind == inspect.Parameter.VAR_KEYWORD for p in sig_params.values()
+            )
+        except (TypeError, ValueError):
+            sig_params = {}
+            accepts_var_kw = False
+        if "track" in sig_params or accepts_var_kw:
+            form_kwargs["track"] = track
+        if "session_kind" in sig_params or accepts_var_kw:
+            form_kwargs["session_kind"] = session_kind
+        if jd_analysis_id and ("jd_analysis_id" in sig_params or accepts_var_kw):
+            form_kwargs["jd_analysis_id"] = jd_analysis_id
+
         try:
             created = await run_in_threadpool(
                 controller.create_session_from_form,
-                role=role,
-                level=level,
-                language=language,
-                owner_token=token,
-                evaluation_timing=evaluation_timing,
+                **form_kwargs,
             )
         except ApiControllerError as error:
+            _, err_jd_context = _load_owned_jd_setup_context(jd_analysis_id, token)
             html = setup_template.render(
                 demo_mode_label=controller.demo_mode_label,
                 selected_role=role,
-                selected_level=level,
+                selected_track=track,
+                selected_level=raw_level,
                 selected_language=language,
+                selected_timing=evaluation_timing,
+                jd_analysis_id=jd_analysis_id,
+                jd_context=err_jd_context,
+                is_diagnostic=(session_kind == "diagnostic"),
                 field_errors=error.payload.field_errors,
                 error_message=error.payload.message,
                 recovery_action=error.payload.recovery_action,
@@ -430,11 +842,16 @@ def build_pages_router(
         session_dto, error_response = _get_owned_session_page_data(session_id, request)
         if error_response is not None:
             return error_response
-        if session_dto.progress.answered_count == session_dto.progress.total_questions:
+        if _session_can_open_results(session_dto) and _session_state_value(session_dto) != "expired":
             return RedirectResponse(url=f"/sessions/{session_id}/summary", status_code=303)
+        if session_dto.progress.answered_count >= session_dto.progress.total_questions:
+            return RedirectResponse(url=f"/sessions/{session_id}/summary", status_code=303)
+        owner_token = request.cookies.get(OWNER_COOKIE_NAME)
+        created_at = controller.get_session_created_at(SessionId(session_id), owner_token=owner_token)
         html = workspace_template.render(
             demo_mode_label=controller.demo_mode_label,
             session=session_dto,
+            session_display=_format_session_display(session_dto, created_at=created_at),
             submission_id=token_urlsafe(16),
             answer_text=session_dto.current_draft or "",
         )
@@ -568,7 +985,7 @@ def build_pages_router(
         session_dto, error_response = _get_owned_session_page_data(session_id, request)
         if error_response is not None:
             return error_response
-        if session_dto.progress.answered_count < session_dto.progress.total_questions:
+        if not _session_can_open_results(session_dto):
             return RedirectResponse(url=f"/sessions/{session_id}", status_code=303)
         if evaluation_controller is None:
             return HTMLResponse(status_code=status.HTTP_503_SERVICE_UNAVAILABLE)
@@ -609,7 +1026,7 @@ def build_pages_router(
         session_dto, error_response = _get_owned_session_page_data(session_id, request)
         if error_response is not None:
             return error_response
-        if session_dto.progress.answered_count < session_dto.progress.total_questions:
+        if not _session_can_open_results(session_dto):
             return RedirectResponse(url=f"/sessions/{session_id}", status_code=303)
         if evaluation_controller is None:
             return HTMLResponse(status_code=status.HTTP_503_SERVICE_UNAVAILABLE)
@@ -641,7 +1058,7 @@ def build_pages_router(
         session_dto, error_response = _get_owned_session_page_data(session_id, request)
         if error_response is not None:
             return error_response
-        if session_dto.progress.answered_count < session_dto.progress.total_questions:
+        if not _session_can_open_results(session_dto):
             return RedirectResponse(url=f"/sessions/{session_id}", status_code=303)
         answer_id = request.query_params.get("answer_id")
         answer_revision = request.query_params.get("revision")
@@ -664,7 +1081,7 @@ def build_pages_router(
         session_dto, error_response = _get_owned_session_page_data(session_id, request)
         if error_response is not None:
             return error_response
-        if session_dto.progress.answered_count < session_dto.progress.total_questions:
+        if not _session_can_open_results(session_dto):
             return RedirectResponse(url=f"/sessions/{session_id}", status_code=303)
         owner_token = request.cookies.get(OWNER_COOKIE_NAME)
         created_at = controller.get_session_created_at(
@@ -686,7 +1103,7 @@ def build_pages_router(
         session_dto, error_response = _get_owned_session_page_data(session_id, request)
         if error_response is not None:
             return error_response
-        if session_dto.progress.answered_count < session_dto.progress.total_questions:
+        if not _session_can_open_results(session_dto):
             return RedirectResponse(url=f"/sessions/{session_id}", status_code=303)
         html = exercise_template.render(
             demo_mode_label=controller.demo_mode_label,
@@ -717,7 +1134,7 @@ def build_pages_router(
     async def submit_jd_page(request: Request) -> Response:
         if job_analysis_controller is None:
             return HTMLResponse("Tính năng phân tích JD chưa được cấu hình.", status_code=503)
-        body = await _read_body_with_limit(request, max_bytes=MAX_ANSWER_FORM_BODY_BYTES)
+        body = await _read_body_with_limit(request, max_bytes=MAX_JD_FORM_BODY_BYTES)
         if body is None:
             html = jd_template.render(
                 demo_mode_label=controller.demo_mode_label,
@@ -751,6 +1168,7 @@ def build_pages_router(
                 company=form_values["company"] or None,
                 source_url=form_values["source_url"] or None,
                 published_at=form_values["published_at"] or None,
+                preferred_language="en" if get_current_lang() == "en" else "vi",
             )
             created = await run_in_threadpool(
                 job_analysis_controller.create, payload, owner_token=token
@@ -788,7 +1206,12 @@ def build_pages_router(
         owner_token = request.cookies.get(OWNER_COOKIE_NAME)
         history = job_analysis_controller.list_for_owner(owner_token=owner_token).analyses
         try:
-            detail = job_analysis_controller.get(analysis_id, owner_token=owner_token)
+            detail = _get_jd_detail_localized(
+                job_analysis_controller,
+                analysis_id,
+                owner_token=owner_token,
+                preferred_language=get_current_lang(),
+            )
         except ApiControllerError as error:
             html = jd_template.render(
                 demo_mode_label=controller.demo_mode_label,
@@ -800,10 +1223,13 @@ def build_pages_router(
                 recovery_action=error.payload.recovery_action,
             )
             return HTMLResponse(content=html, status_code=error.status_code)
+        total_out_count, synced_summary_note = _compute_jd_out_of_scope_summary(detail)
         html = jd_template.render(
             demo_mode_label=controller.demo_mode_label,
             history=history,
             detail=detail,
+            jd_summary_note=present(synced_summary_note, get_current_lang()),
+            jd_total_out_count=total_out_count,
             highlighted_segments=_build_jd_highlight_segments(detail),
             form_values={},
         )
@@ -822,7 +1248,10 @@ def build_pages_router(
     def replays_index_page(request: Request) -> HTMLResponse:
         owner_token = request.cookies.get(OWNER_COOKIE_NAME)
         hub = (
-            decision_replay_controller.get_hub(owner_token=owner_token)
+            decision_replay_controller.get_hub(
+                owner_token=owner_token,
+                language=get_current_lang(),
+            )
             if decision_replay_controller is not None
             else None
         )
@@ -850,7 +1279,10 @@ def build_pages_router(
                 async_generate=True,
             )
         except ApiControllerError as error:
-            hub = decision_replay_controller.get_hub(owner_token=token)
+            hub = decision_replay_controller.get_hub(
+                owner_token=token,
+                language=get_current_lang(),
+            )
             html = replay_template.render(
                 demo_mode_label=controller.demo_mode_label,
                 eligible_answers=hub.eligible_answers,
@@ -877,7 +1309,10 @@ def build_pages_router(
         try:
             active_run = decision_replay_controller.get_run(run_id, owner_token=owner_token)
         except ApiControllerError as error:
-            hub = decision_replay_controller.get_hub(owner_token=owner_token)
+            hub = decision_replay_controller.get_hub(
+                owner_token=owner_token,
+                language=get_current_lang(),
+            )
             html = replay_template.render(
                 demo_mode_label=controller.demo_mode_label,
                 eligible_answers=hub.eligible_answers,
@@ -920,7 +1355,10 @@ def build_pages_router(
                 async_generate=True,
             )
         except ApiControllerError as error:
-            hub = decision_replay_controller.get_hub(owner_token=owner_token)
+            hub = decision_replay_controller.get_hub(
+                owner_token=owner_token,
+                language=get_current_lang(),
+            )
             html = replay_template.render(
                 demo_mode_label=controller.demo_mode_label,
                 eligible_answers=hub.eligible_answers,
@@ -966,7 +1404,7 @@ def build_pages_router(
                 active_run = decision_replay_controller.get_run(run_id, owner_token=owner_token)
             except ApiControllerError:
                 active_run = None
-            hub = decision_replay_controller.get_hub(owner_token=owner_token) if active_run is None else None
+            hub = decision_replay_controller.get_hub(owner_token=owner_token, language=get_current_lang()) if active_run is None else None
             html = replay_template.render(
                 demo_mode_label=controller.demo_mode_label,
                 eligible_answers=hub.eligible_answers if hub else (),
@@ -1014,7 +1452,7 @@ def build_pages_router(
                 active_run = decision_replay_controller.get_run(run_id, owner_token=owner_token)
             except ApiControllerError:
                 active_run = None
-            hub = decision_replay_controller.get_hub(owner_token=owner_token) if active_run is None else None
+            hub = decision_replay_controller.get_hub(owner_token=owner_token, language=get_current_lang()) if active_run is None else None
             html = replay_template.render(
                 demo_mode_label=controller.demo_mode_label,
                 eligible_answers=hub.eligible_answers if hub else (),
@@ -1075,7 +1513,7 @@ def build_pages_router(
                 active_run = decision_replay_controller.get_run(run_id, owner_token=owner_token)
             except ApiControllerError:
                 active_run = None
-            hub = decision_replay_controller.get_hub(owner_token=owner_token) if active_run is None else None
+            hub = decision_replay_controller.get_hub(owner_token=owner_token, language=get_current_lang()) if active_run is None else None
             html = replay_template.render(
                 demo_mode_label=controller.demo_mode_label,
                 eligible_answers=hub.eligible_answers if hub else (),

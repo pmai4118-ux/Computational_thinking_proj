@@ -6,6 +6,7 @@ from datetime import datetime
 import logging
 import secrets
 from typing import TYPE_CHECKING
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, FastAPI, Request, Response, status
 from fastapi.exceptions import RequestValidationError
@@ -31,8 +32,8 @@ from source.Control.schemas import (
     SubmitAnswerResponse,
     VersionedRefDTO,
 )
-from source.Model.ids import QuestionId, SessionId, VersionedRef
 from source.Model.identity import hash_owner_token
+from source.Model.ids import QuestionId, SessionId, VersionedRef
 from source.Model.interview import Answer, EvaluationTiming
 from source.Model.question import Question, SourceMetadata
 from source.Model.repositories.interfaces import DuplicateSubmissionConflictError
@@ -51,7 +52,30 @@ if TYPE_CHECKING:
     from source.service.evaluation_queue import EvaluationQueue
 
 OWNER_COOKIE_NAME = "interview_owner_id"
+OWNER_COOKIE_MAX_AGE = 60 * 60 * 24 * 30
 logger = logging.getLogger(__name__)
+
+
+def port_owner_cookie_name(request: Request) -> str | None:
+    """Return a port-scoped owner cookie name for non-standard HTTP(S) ports, or None."""
+    try:
+        port = request.url.port
+    except ValueError:
+        port = None
+    if port is None:
+        host_header = (
+            request.headers.get("x-forwarded-host")
+            or request.headers.get("host")
+            or ""
+        ).split(",", 1)[0].strip()
+        if host_header:
+            try:
+                port = urlsplit(f"//{host_header}").port
+            except ValueError:
+                port = None
+    if port is not None and port not in (80, 443):
+        return f"{OWNER_COOKIE_NAME}_{port}"
+    return None
 
 
 class ApiControllerError(Exception):
@@ -72,7 +96,7 @@ def ensure_owner_cookie_token(existing_cookie: str | None) -> tuple[str, bool]:
 
 def apply_owner_cookie(response: Response, token: str) -> None:
     """Attach the HttpOnly owner binding cookie to an HTTP response."""
-    max_age = 60 * 60 * 24 * 30 if token.startswith("account_") else None
+    max_age = OWNER_COOKIE_MAX_AGE if token.startswith("account_") else None
     response.set_cookie(
         key=OWNER_COOKIE_NAME,
         value=token,
@@ -173,6 +197,11 @@ class InterviewController:
                 role=request_dto.role,
                 level=request_dto.level,
                 language=request_dto.language,
+                track=request_dto.track,
+                session_kind=request_dto.session_kind,
+                target_question_count=request_dto.target_question_count,
+                jd_analysis_id=request_dto.jd_analysis_id,
+                blueprint_id=request_dto.blueprint_id,
                 evaluation_timing=request_dto.evaluation_timing,
             )
         except UnsupportedBlueprintError as error:
@@ -209,6 +238,10 @@ class InterviewController:
         language: str,
         owner_token: str,
         evaluation_timing: str = EvaluationTiming.AFTER_SESSION.value,
+        track: str | None = None,
+        session_kind: str | None = None,
+        target_question_count: int | None = None,
+        jd_analysis_id: str | None = None,
     ) -> SessionViewDTO:
         """Validate setup form values, then coordinate session creation."""
         try:
@@ -216,7 +249,11 @@ class InterviewController:
                 role=role,
                 level=level,
                 language=language,
+                track=track if track and track.strip() else None,
                 evaluation_timing=evaluation_timing,
+                session_kind=session_kind if session_kind and session_kind.strip() else None,
+                target_question_count=target_question_count,
+                jd_analysis_id=jd_analysis_id if jd_analysis_id and jd_analysis_id.strip() else None,
             )
         except ValidationError as error:
             field_errors = {
@@ -301,31 +338,49 @@ class InterviewController:
         return self._snapshot_to_dto(snapshot)
 
     def require_complete(self, session_id: SessionId, *, owner_token: str | None) -> SessionViewDTO:
-        """Authorize access to results only after every session question has an answer."""
+        """Authorize access to summary/review only after session is finished (COMPLETED or ENDED_EARLY)."""
         session = self.get_session(session_id, owner_token=owner_token)
-        if session.progress.answered_count < session.progress.total_questions:
+        is_finished = session.state in {
+            SchemaSessionState.COMPLETED,
+            SchemaSessionState.ENDED_EARLY,
+        } or (
+            session.state is SchemaSessionState.EXPIRED
+            and session.progress.answered_count >= session.progress.total_questions
+        )
+        if not is_finished:
             raise ApiControllerError(
                 status.HTTP_409_CONFLICT,
                 ApiErrorResponse(
                     error_code=ErrorCode.INVALID_STATE_TRANSITION,
-                    message="Hãy trả lời tất cả câu hỏi trước khi xem kết quả.",
-                    retryable=False, session_id=session_id,
-                    recovery_action="Tiếp tục trả lời câu hỏi hiện tại.",
+                    message="Hãy hoàn tất hoặc kết thúc sớm phiên trước khi xem kết quả.",
+                    retryable=False,
+                    session_id=session_id,
+                    recovery_action="Tiếp tục trả lời câu hỏi hiện tại hoặc kết thúc sớm phiên.",
                 ),
             )
         return session
 
-    def save_draft(self, session_id: SessionId, payload: SaveDraftRequest, *, owner_token: str | None) -> SaveDraftResponse:
+    require_finished = require_complete
+
+    def save_draft(
+        self, session_id: SessionId, payload: SaveDraftRequest, *, owner_token: str | None
+    ) -> SaveDraftResponse:
         owner_hash = hash_owner_token(owner_token) if owner_token else ""
         try:
             self._service.save_draft(
                 session_id=session_id,
                 owner_token_hash=owner_hash,
-                question_ref=VersionedRef(QuestionId(payload.question_id), payload.question_version),
+                question_ref=VersionedRef(
+                    QuestionId(payload.question_id), payload.question_version
+                ),
                 text=payload.text,
             )
-        except (SessionNotFoundError, SessionForbiddenError, SessionExpiredError,
-                InvalidSessionStateError) as error:
+        except (
+            SessionNotFoundError,
+            SessionForbiddenError,
+            SessionExpiredError,
+            InvalidSessionStateError,
+        ) as error:
             raise self._session_action_error(error, session_id) from error
         return SaveDraftResponse(text=payload.text)
 
@@ -393,8 +448,12 @@ class InterviewController:
                 owner_token_hash=owner_hash,
                 from_question_index=request_dto.from_question_index,
             )
-        except (SessionNotFoundError, SessionForbiddenError, SessionExpiredError,
-                InvalidSessionStateError) as error:
+        except (
+            SessionNotFoundError,
+            SessionForbiddenError,
+            SessionExpiredError,
+            InvalidSessionStateError,
+        ) as error:
             raise self._session_action_error(error, session_id) from error
         return self._snapshot_to_dto(snapshot)
 
@@ -423,9 +482,18 @@ class InterviewController:
                 session_id=session_id,
                 owner_token_hash=owner_hash,
             )
-        except (SessionNotFoundError, SessionForbiddenError, SessionExpiredError,
-                InvalidSessionStateError) as error:
+        except (
+            SessionNotFoundError,
+            SessionForbiddenError,
+            SessionExpiredError,
+            InvalidSessionStateError,
+        ) as error:
             raise self._session_action_error(error, session_id) from error
+        if self._evaluation_queue is not None:
+            try:
+                self._evaluation_queue.resume_session(session_id)
+            except Exception:
+                logger.exception("Could not resume evaluation jobs after ending session early.")
 
     @staticmethod
     def _session_action_error(error: Exception, session_id: SessionId) -> ApiControllerError:
@@ -592,6 +660,12 @@ class InterviewController:
             role=session.role,
             level=session.level,
             language=session.language,
+            track=session.track,
+            session_kind=session.session_kind,
+            blueprint_id=session.blueprint_id,
+            jd_analysis_id=session.jd_analysis_id,
+            selection_notice=session.selection_notice,
+            slot_categories=snapshot.slot_categories,
             evaluation_timing=session.evaluation_timing,
             demo_mode_label=self._demo_mode_label,
             progress=SessionProgressDTO(
@@ -704,7 +778,9 @@ def build_interview_router(controller: InterviewController) -> APIRouter:
         return result
 
     @router.put("/{session_id}/draft", response_model=SaveDraftResponse)
-    def save_draft_endpoint(session_id: str, payload: SaveDraftRequest, request: Request) -> SaveDraftResponse:
+    def save_draft_endpoint(
+        session_id: str, payload: SaveDraftRequest, request: Request
+    ) -> SaveDraftResponse:
         return controller.save_draft(
             SessionId(session_id), payload, owner_token=request.cookies.get(OWNER_COOKIE_NAME)
         )
@@ -716,7 +792,8 @@ def build_interview_router(controller: InterviewController) -> APIRouter:
         request: Request,
     ) -> SessionViewDTO:
         return controller.next_question(
-            SessionId(session_id), payload,
+            SessionId(session_id),
+            payload,
             owner_token=request.cookies.get(OWNER_COOKIE_NAME),
         )
 
@@ -726,10 +803,12 @@ def build_interview_router(controller: InterviewController) -> APIRouter:
 __all__ = [
     "ApiControllerError",
     "InterviewController",
+    "OWNER_COOKIE_MAX_AGE",
     "OWNER_COOKIE_NAME",
     "apply_owner_cookie",
     "build_interview_router",
     "ensure_owner_cookie_token",
     "hash_owner_token",
+    "port_owner_cookie_name",
     "register_api_exception_handlers",
 ]

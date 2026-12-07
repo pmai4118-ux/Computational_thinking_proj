@@ -1,12 +1,70 @@
-"""Domain models for multi-branch AI-assisted Decision Replay (X02/X03 redesign)."""
+"""Domain models for multi-branch AI-assisted Decision Replay (X02/X03 & Figma D09 v2)."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
+from typing import Any, Literal
 
 from source.Model.evaluation import AnswerRevisionRef
 from source.Model.ids import QuestionId, SessionId, SkillId, SourceId
+
+ReplayDecisionStage = Literal["diagnosis", "mechanism", "verification"]
+ReplayAnswerAlignment = Literal[
+    "matched_from_answer",
+    "partial_from_answer",
+    "unspecified",
+    "what_if_branch",
+]
+
+
+class BlindSpotKind(StrEnum):
+    """Canonical engineering blind-spot tags derived deterministically from Replay + Rubric."""
+
+    SINGLE_INSTANCE_ASSUMPTION = "SINGLE_INSTANCE_ASSUMPTION"
+    CHECK_THEN_ACT_RACE = "CHECK_THEN_ACT_RACE"
+    SPLIT_TRANSACTION_BOUNDARY = "SPLIT_TRANSACTION_BOUNDARY"
+    LOCK_ORDER_INVERSION = "LOCK_ORDER_INVERSION"
+    LOCK_HELD_ACROSS_SLOW_IO = "LOCK_HELD_ACROSS_SLOW_IO"
+    SEQUENTIAL_MOCK_TEST_BLINDSPOT = "SEQUENTIAL_MOCK_TEST_BLINDSPOT"
+    INSUFFICIENT_DECISION_EVIDENCE = "INSUFFICIENT_DECISION_EVIDENCE"
+
+
+@dataclass(frozen=True, slots=True)
+class ReplayBlindSpotTag:
+    """One deterministic cognitive/architectural blind spot persisted on a ReplayRun."""
+
+    code: BlindSpotKind
+    label_vi: str
+    evidence_summary: str
+    question_id: QuestionId
+    criterion_id: str | None = None
+    target_skill_ids: tuple[SkillId, ...] = ()
+    suggested_topic_ids: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "code": str(self.code.value),
+            "label_vi": self.label_vi,
+            "evidence_summary": self.evidence_summary,
+            "question_id": str(self.question_id),
+            "criterion_id": self.criterion_id,
+            "target_skill_ids": [str(s) for s in self.target_skill_ids],
+            "suggested_topic_ids": list(self.suggested_topic_ids),
+        }
+
+    @classmethod
+    def from_dict(cls, raw: dict[str, Any]) -> ReplayBlindSpotTag:
+        return cls(
+            code=BlindSpotKind(str(raw["code"])),
+            label_vi=str(raw.get("label_vi", "")),
+            evidence_summary=str(raw.get("evidence_summary", "")),
+            question_id=QuestionId(str(raw["question_id"])),
+            criterion_id=str(raw["criterion_id"]) if raw.get("criterion_id") else None,
+            target_skill_ids=tuple(SkillId(str(s)) for s in raw.get("target_skill_ids", ())),
+            suggested_topic_ids=tuple(str(t) for t in raw.get("suggested_topic_ids", ())),
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,7 +79,7 @@ class ReplayTraceStep:
 
 @dataclass(frozen=True, slots=True)
 class ReplayInvariantCheck:
-    """Non-scored outcome shown at a terminal Replay node (Safety vs Operational)."""
+    """Non-scored outcome shown at a terminal Replay node (Safety 'Dữ liệu:' vs Operational 'Vận hành:')."""
 
     name: str
     status: str  # "preserved" | "warning" | "broken" | "uncertain"
@@ -48,7 +106,7 @@ class ReplayTreeNode:
     branch_label: str
     depth: int
     origin: str  # "answer_start" | "prebuilt_branch" | "custom_user_branch"
-    answer_alignment: str  # "matched_from_answer" | "unspecified" | "what_if_branch"
+    answer_alignment: str  # "matched_from_answer" | "partial_from_answer" | "unspecified" | "what_if_branch"
     title: str
     situation: str
     consequence_summary: str
@@ -57,6 +115,8 @@ class ReplayTreeNode:
     answer_quote: str | None = None
     answer_quote_start: int | None = None
     answer_quote_end: int | None = None
+    decision_stage: ReplayDecisionStage | None = None
+    criterion_id: str | None = None
     assumptions_used: tuple[str, ...] = ()
     state_delta: str = ""
     trace_steps: tuple[ReplayTraceStep, ...] = ()
@@ -104,6 +164,8 @@ class ReplayRun:
     summary: str = ""
     linked_session_id: SessionId | None = None
     linked_answer_ref: AnswerRevisionRef | None = None
+    linked_evaluation_id: str | None = None
+    blind_spots: tuple[ReplayBlindSpotTag, ...] = ()
     custom_branches_used: int = 0
     custom_branch_limit: int = 2
     prompt_version: str = "decision_replay/v1"
@@ -124,7 +186,11 @@ class ReplayRun:
 
 
 __all__ = [
+    "BlindSpotKind",
+    "ReplayAnswerAlignment",
+    "ReplayBlindSpotTag",
     "ReplayCaseCatalogItem",
+    "ReplayDecisionStage",
     "ReplayInvariantCheck",
     "ReplayOptionBranch",
     "ReplayRun",

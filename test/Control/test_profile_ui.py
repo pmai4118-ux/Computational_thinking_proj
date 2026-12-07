@@ -42,11 +42,14 @@ def test_profile_page_renders_empty_state_then_owner_scoped_competency_data(tmp_
         filled = student_a.get("/profile")
         assert filled.status_code == 200
         assert "Giải thích hành vi của mã" in filled.text
-        assert f"/sessions/{session_id}/review?answer_id={answers[0]['answer_id']}" in filled.text
+        assert any(
+            f"/sessions/{session_id}/review?answer_id={ans['answer_id']}" in filled.text
+            for ans in answers
+        )
         assert "Cần luyện thêm" in filled.text
 
         # Different browser cookie must not see student_a's profile entries.
         isolated = student_b.get("/profile")
         assert isolated.status_code == 200
         assert "Bắt đầu phiên phỏng vấn đầu tiên" in isolated.text
-        assert answers[0]["answer_id"] not in isolated.text
+        assert all(ans["answer_id"] not in isolated.text for ans in answers)

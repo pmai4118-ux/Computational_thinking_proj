@@ -16,9 +16,9 @@ from source.Control.schemas import (
     EndSessionRequest,
     ObservedGapDTO,
     QuestionOutcomeSummaryDTO,
-    SessionSummaryDTO,
     SessionOverviewDTO,
     SessionReportDTO,
+    SessionSummaryDTO,
     VersionedRefDTO,
 )
 from source.Model.ids import SessionId
@@ -41,22 +41,33 @@ class SessionSummaryController:
         self._report_service = report_service
 
     def get_summary(self, session_id: SessionId, *, owner_token: str | None) -> SessionSummaryDTO:
-        # Delegate missing, foreign, and expired session checks to InterviewController.
+        # Delegate missing, foreign, and unfinished session checks to InterviewController.
         view = self._interview_controller.require_complete(session_id, owner_token=owner_token)
         owner_hash = hash_owner_token(owner_token) if owner_token else ""
         report = self._recommendation_service.summarize_session(
             session_id=session_id,
             owner_token_hash=owner_hash,
         )
-        three_part = asdict(self._report_service.build(
-            session_id=session_id, owner_token_hash=owner_hash,
-        ))
-        overview = SessionOverviewDTO.model_validate({
-            key: three_part[key] for key in (
-                "scope_note", "answered_count", "evaluated_count", "total_questions",
-                "axes", "strengths", "gaps",
+        three_part = asdict(
+            self._report_service.build(
+                session_id=session_id,
+                owner_token_hash=owner_hash,
             )
-        })
+        )
+        overview = SessionOverviewDTO.model_validate(
+            {
+                key: three_part[key]
+                for key in (
+                    "scope_note",
+                    "answered_count",
+                    "evaluated_count",
+                    "total_questions",
+                    "axes",
+                    "strengths",
+                    "gaps",
+                )
+            }
+        )
         return SessionSummaryDTO(
             session_id=report.session_id,
             state=view.state,
@@ -79,7 +90,9 @@ class SessionSummaryController:
                     failure_message=item.failure_message,
                     retryable=item.retryable,
                     answer_ref=(
-                        AnswerRevisionRefDTO(id=item.answer_ref.id, revision=item.answer_ref.revision)
+                        AnswerRevisionRefDTO(
+                            id=item.answer_ref.id, revision=item.answer_ref.revision
+                        )
                         if item.answer_ref is not None
                         else None
                     ),
@@ -124,7 +137,7 @@ class SessionSummaryController:
     def end_and_summarize(
         self, session_id: SessionId, *, owner_token: str | None, reason: str
     ) -> SessionSummaryDTO:
-        self._interview_controller.require_complete(session_id, owner_token=owner_token)
+        """Transition session to ENDED_EARLY (S6) and return its summary."""
         self._interview_controller.end_session(
             session_id, owner_token=owner_token, reason=reason
         )

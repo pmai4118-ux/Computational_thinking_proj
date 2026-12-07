@@ -1,73 +1,155 @@
 {% extends "base.html" %}
+{% set nav_active = "setup" %}
+{% set is_retryable_fail = (report and report.result.status.value == "failed" and report.result.retryable) or (not report and can_retry) %}
 
-{% block title %}Kết quả đánh giá — interviewUS{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/results.css?v=20261202-reader">{% endblock %}
+{% block title %}{{ t('page.result_title') }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/results.css?v={{ asset_v | default('20261204-v3') }}">{% endblock %}
 
+{% block global_alerts %}{% endblock %}
 {% block content %}
-<section class="results-page stack" aria-labelledby="result-heading">
-  <div class="app-page-header app-page-header__copy">
-    {{ page_meta('review') }}
-    <h1 id="result-heading">Kết quả đánh giá câu trả lời</h1>
-    {% if report and report.result.status.value == "completed" %}
-      {% if report.result.total_score is not none %}
-        <p><strong>Tổng điểm: {{ report.result.total_score }}/{{ report.result.maximum_score }}</strong></p>
-      {% else %}
-        <p><strong>Chưa thể tính tổng điểm:</strong> có tiêu chí chưa đủ căn cứ.</p>
+<section class="results-page v2-evidence-page" data-locale-reload aria-labelledby="result-heading">
+  <header class="v2-evidence-header app-page-header">
+    <div class="v2-evidence-header__main app-page-header__copy">
+      <nav class="v2-breadcrumb" aria-label="{{ 'Đường dẫn' | tr }}">
+        <a href="/sessions/{{ session_id }}/summary">{{ icon('arrow-left', 14) }} <span>{{ 'Tổng kết phiên' | tr }}</span></a>
+        <span aria-hidden="true">/</span>
+        <span>{{ 'Kết quả câu trả lời' | tr }}</span>
+      </nav>
+      <h1 id="result-heading">{{ 'Kết quả đánh giá câu trả lời' | tr }}</h1>
+      {% if report and report.result.status.value == "completed" %}
+        <details class="tech-meta">
+          <summary>{{ 'Thông tin đánh giá' | tr }}</summary>
+          <p class="text-secondary">{{ 'Mô hình:' | tr }} {{ report.result.model_id }} · {{ 'Phiên bản prompt:' | tr }} {{ report.result.prompt_version }}</p>
+        </details>
       {% endif %}
-      {% if report.result.demo_mode_label %}<p class="badge badge--demo">{{ report.result.demo_mode_label }}</p>{% endif %}
-      <details class="tech-meta"><summary>Thông tin đánh giá</summary><p class="text-secondary">Mô hình: {{ report.result.model_id }} · Phiên bản prompt: {{ report.result.prompt_version }}</p></details>
-    {% elif report and report.result.status.value == "pending" %}
-      <p>Câu trả lời đang chờ đánh giá nền. Câu trả lời gốc đã được lưu.</p>
-      <a class="btn btn--secondary" href="/sessions/{{ session_id }}/answers/{{ answer_id }}/result?revision={{ revision }}">Tải lại trạng thái</a>
-    {% elif report and report.result.status.value == "processing" %}
-      <p>Đánh giá đang được xử lý. Câu trả lời gốc đã được lưu.</p>
-      <a class="btn btn--secondary" href="/sessions/{{ session_id }}/answers/{{ answer_id }}/result?revision={{ revision }}">Tải lại trạng thái</a>
-    {% elif report and report.result.status.value == "failed" %}
-      <p>Đánh giá chưa hoàn tất. Câu trả lời gốc vẫn được lưu.</p>
-      <p><strong>Mã lỗi:</strong> {{ report.result.failure_code }}</p>
-      {% if report.result.failure_message %}<p>{{ report.result.failure_message }}</p>{% endif %}
+    </div>
+
+    {% if report and report.result.status.value == "completed" %}
+      <div class="v2-evidence-score-box">
+        {% if report.result.total_score is not none %}
+          <div class="v2-evidence-score-row">
+            <span class="badge badge--met">{{ icon('check-circle', 14) }} {{ 'Đã đánh giá' | tr }}</span>
+            <strong class="v2-evidence-score-total">{{ report.result.total_score }} / {{ report.result.maximum_score }}</strong>
+          </div>
+          <span class="sr-only">{{ 'Tổng điểm:' | tr }} {{ report.result.total_score }}/{{ report.result.maximum_score }}</span>
+        {% else %}
+          <div class="v2-evidence-score-row">
+            <span class="badge badge--unresolved">{{ icon('help-circle', 14) }} {{ 'Chưa đủ bằng chứng' | tr }}</span>
+            <strong class="v2-evidence-score-total" data-score-state="unresolved">{{ 'Chưa tính tổng điểm' | tr }}</strong>
+          </div>
+          <span class="v2-evidence-score-sub text-muted">{{ 'Chưa thể tính tổng điểm:' | tr }} {{ 'có tiêu chí chưa đủ căn cứ.' | tr }}</span>
+        {% endif %}
+        {% if report.result.demo_mode_label %}
+          <span class="v2-demo-chip v2-demo-chip--compact">{{ report.result.demo_mode_label | tr }}</span>
+        {% endif %}
+      </div>
+    {% endif %}
+  </header>
+
+  {% if report and report.result.status.value == "pending" %}
+    <div class="alert alert--status" role="status">
+      <p style="margin: 0 0 10px;">{{ 'Câu trả lời đang chờ đánh giá nền. Câu trả lời gốc đã được lưu.' | tr }}</p>
+      <a class="btn btn--secondary btn--sm" href="/sessions/{{ session_id }}/answers/{{ answer_id }}/result?revision={{ revision }}">{{ 'Tải lại trạng thái' | tr }}</a>
+    </div>
+  {% elif report and report.result.status.value == "processing" %}
+    <div class="alert alert--status" role="status">
+      <p style="margin: 0 0 10px;">{{ 'Đánh giá đang được xử lý. Câu trả lời gốc đã được lưu.' | tr }}</p>
+      <a class="btn btn--secondary btn--sm" href="/sessions/{{ session_id }}/answers/{{ answer_id }}/result?revision={{ revision }}">{{ 'Tải lại trạng thái' | tr }}</a>
+    </div>
+  {% elif report and report.result.status.value == "failed" %}
+    <div class="alert alert--error stack" role="alert">
+      <div>
+        <p style="margin: 0 0 6px;"><strong>{{ 'Đánh giá chưa hoàn tất. Câu trả lời gốc vẫn được lưu.' | tr }}</strong></p>
+        {% if report.result.failure_message %}<p style="margin: 0;">{{ report.result.failure_message }}</p>{% endif %}
+        {% if report.result.failure_code %}<p class="form-hint" style="margin: 4px 0 0;">{{ 'Mã lỗi:' | tr }} <code>{{ report.result.failure_code }}</code></p>{% endif %}
+      </div>
       {% if report.result.retryable %}
         <form method="post" action="/sessions/{{ session_id }}/answers/{{ answer_id }}/evaluate?revision={{ revision }}">
-          <button type="submit" class="btn btn--primary">Thử đánh giá lại</button>
+          <button type="submit" class="btn btn--primary">{{ icon('refresh', 15) }} <span>{{ 'Thử đánh giá lại' | tr }}</span></button>
         </form>
       {% else %}
-        <p class="form-hint">Lượt gửi này không thể chấm lại trực tiếp. Hãy quay lại phiên để chỉnh sửa và gửi bản trả lời mới sau khi khắc phục lỗi, hoặc kết thúc sớm phiên.</p>
+        <p class="form-hint" style="margin: 0;">{{ 'Lượt gửi này không thể chấm lại trực tiếp. Hãy quay lại phiên để chỉnh sửa và gửi bản trả lời mới sau khi khắc phục lỗi, hoặc kết thúc sớm phiên.' | tr }}</p>
       {% endif %}
+    </div>
+  {% elif not report %}
+    <p>{{ 'Chưa có kết quả đánh giá hoàn tất cho bài này. Bài gốc vẫn được lưu.' | tr }}</p>
+    {% if error_message %}<div class="alert alert--error" role="alert">{{ error_message }} {% if recovery_action %}{{ recovery_action }}{% endif %}</div>{% endif %}
+    {% if can_retry %}
+      <form method="post" action="/sessions/{{ session_id }}/answers/{{ answer_id }}/evaluate?revision={{ revision }}">
+        <button type="submit" class="btn btn--primary">{{ icon('refresh', 15) }} <span>{{ 'Thử đánh giá lại' | tr }}</span></button>
+      </form>
     {% else %}
-      <p>Chưa có kết quả đánh giá hoàn tất cho bài này. Bài gốc vẫn được lưu.</p>
-      {% if can_retry %}
-        <form method="post" action="/sessions/{{ session_id }}/answers/{{ answer_id }}/evaluate?revision={{ revision }}">
-          <button type="submit" class="btn btn--primary">Thử đánh giá lại</button>
-        </form>
-      {% else %}
-        <p class="form-hint">Hãy quay lại phiên để chỉnh sửa và gửi bản trả lời mới sau khi khắc phục lỗi, hoặc kết thúc sớm phiên.</p>
-      {% endif %}
+      <p class="form-hint">{{ 'Hãy quay lại phiên để chỉnh sửa và gửi bản trả lời mới sau khi khắc phục lỗi, hoặc kết thúc sớm phiên.' | tr }}</p>
     {% endif %}
-  </div>
+  {% endif %}
 
-  {% if report %}
-    <section class="stack" aria-labelledby="answer-heading">
-      <h2 id="answer-heading">Câu trả lời gốc</h2>
-      <div class="answer-source answer-document" data-answer-document>{{ report.result.answer_text }}</div>
-    </section>
-  {% endif %}
   {% if report and report.result.status.value == "completed" %}
-    <section class="stack" aria-labelledby="criteria-heading">
-      <h2 id="criteria-heading">Điểm và căn cứ theo tiêu chí</h2>
-      {% for check, feedback in rows %}
-        <article class="card card--subtle stack">
-          <h3>{{ check.criterion_label }}</h3>
-          <p>Trạng thái: {% if check.status.value == "met" %}Đạt{% elif check.status.value == "unmet" %}Chưa đạt{% elif check.status.value == "insufficient_evidence" %}Chưa đủ bằng chứng{% else %}{{ check.status.value }}{% endif %} · Điểm: {% if check.score is not none %}{{ check.score }}/{{ check.max_score }}{% else %}chưa đủ căn cứ{% endif %}</p>
-          <p>{{ feedback.message }}</p>
-          {% if feedback.suggestion %}<p>{{ feedback.suggestion }}</p>{% endif %}
-          {% for item in check.evidence %}
-            {% if item.quote %}<blockquote>“{{ item.quote }}”</blockquote>
-            {% elif item.observation %}<p>Căn cứ quan sát: {{ item.observation }}</p>{% endif %}
+    <div class="v2-lens-grid">
+      <section class="card v2-lens-answer-card" aria-labelledby="answer-heading">
+        <div class="v2-lens-answer-head">
+          <div class="v2-lens-answer-head__title">
+            <h2 id="answer-heading">{{ 'Câu trả lời gốc' | tr }}</h2>
+            <span class="v2-locked-pill">{{ 'Bản nộp đã khóa' | tr }}</span>
+          </div>
+        </div>
+        <div class="answer-source answer-document v2-lens-answer-body" data-answer-document>{{ report.result.answer_text }}</div>
+      </section>
+
+      <section class="v2-lens-criteria-col" aria-labelledby="criteria-heading">
+        <h2 id="criteria-heading" class="v2-static-criteria-heading">{{ 'Điểm và căn cứ theo tiêu chí' | tr }}</h2>
+        <div class="v2-criterion-list">
+          {% for check, feedback in rows %}
+            {% set is_unresolved = check.score is none or check.status.value == "insufficient_evidence" %}
+            <article class="criterion-card{% if is_unresolved %} criterion-card--unresolved{% endif %} v2-criterion-static-card">
+              <div class="criterion-button__top">
+                {% if is_unresolved %}
+                  <span class="badge badge--unresolved">{{ icon('help-circle', 14) }} {{ 'Chưa đủ bằng chứng' | tr }}</span>
+                  <span class="v2-unresolved-score-note">{{ 'Chưa tính điểm' | tr }}</span>
+                {% elif check.score > 0 and check.max_score > 0 and check.score < check.max_score %}
+                  <span class="badge badge--partial">{{ icon('partial-circle', 14) }} {{ 'Cần bổ sung' | tr }} · {{ check.score }}/{{ check.max_score }}</span>
+                {% elif check.status.value == "met" %}
+                  <span class="badge badge--met">{{ icon('check-circle', 14) }} {{ 'Đạt' | tr }} · {{ check.score }}/{{ check.max_score }}</span>
+                {% else %}
+                  <span class="badge badge--unmet">{{ icon('x-circle', 14) }} {{ 'Chưa đạt' | tr }} · {{ check.score }}/{{ check.max_score }}</span>
+                {% endif %}
+              </div>
+              <h3 class="criterion-button__title">{{ check.criterion_label }}</h3>
+              {% for item in check.evidence %}
+                {% if item.quote %}<blockquote class="evidence-quote">“{{ item.quote }}”</blockquote>
+                {% elif item.observation %}<p class="form-hint">{{ 'Căn cứ quan sát:' | tr }} {{ item.observation }}</p>{% endif %}
+                {% if item.translation_originals %}
+                  <details class="feedback-original"><summary>{{ t('content.original') }}</summary>{% for original in item.translation_originals.values() %}<p>{{ original }}</p>{% endfor %}</details>
+                {% endif %}
+              {% endfor %}
+              <p class="v2-criterion-static-msg">{{ feedback.message }}</p>
+              {% for record in [check, feedback] %}{% if record.translation_originals %}
+                <details class="feedback-original"><summary>{{ t('content.original') }}</summary>{% for original in record.translation_originals.values() %}<p>{{ original }}</p>{% endfor %}</details>
+              {% endif %}{% endfor %}
+              {% if feedback.suggestion %}<p class="text-secondary v2-criterion-static-msg">{{ feedback.suggestion }}</p>{% endif %}
+            </article>
           {% endfor %}
-        </article>
-      {% endfor %}
+        </div>
+      </section>
+    </div>
+  {% elif report %}
+    <section class="card v2-lens-answer-card" style="position: static; max-height: none;" aria-labelledby="answer-heading">
+      <div class="v2-lens-answer-head">
+        <div class="v2-lens-answer-head__title">
+          <h2 id="answer-heading">{{ 'Câu trả lời gốc' | tr }}</h2>
+          <span class="v2-locked-pill">{{ 'Bản nộp đã khóa' | tr }}</span>
+        </div>
+      </div>
+      <div class="answer-source answer-document v2-lens-answer-body" data-answer-document>{{ report.result.answer_text }}</div>
     </section>
   {% endif %}
-  <div class="action-row"><a class="btn btn--secondary" href="/sessions/{{ session_id }}/summary">Về tổng kết phiên</a><a class="btn btn--secondary" href="/sessions/{{ session_id }}/review?answer_id={{ answer_id }}&amp;revision={{ revision }}">Đối chiếu căn cứ</a></div>
+
+  <footer class="card v2-evidence-footer">
+    <div class="action-row">
+      <a class="btn btn--secondary" href="/sessions/{{ session_id }}/review?answer_id={{ answer_id }}&amp;revision={{ revision }}">{{ 'Đối chiếu căn cứ' | tr }}</a>
+    </div>
+    <div class="action-row">
+      <a class="btn {{ 'btn--secondary' if is_retryable_fail else 'btn--primary' }}" href="/sessions/{{ session_id }}/summary">{{ 'Về tổng kết phiên' | tr }}</a>
+    </div>
+  </footer>
 </section>
 {% endblock %}

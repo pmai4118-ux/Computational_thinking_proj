@@ -1,205 +1,475 @@
 {% from "partials/icons.html" import icon -%}
-{% from "partials/page_meta.html" import page_meta -%}
 {% from "partials/brand.html" import brand_symbol -%}
-{% set current_nav = nav_active | default("interview") -%}
-{% set is_public_auth_page = public_auth_page | default(false) -%}
-{% set has_account_session = account_authenticated | default(true) -%}
-<!DOCTYPE html>
-<html lang="vi">
+{% from "partials/page_meta.html" import page_meta -%}
+{% set active_lang = lang | default(current_lang()) -%}
+{% set ui_boot = ui_catalogs() -%}
+{% set asset_v = (asset_v() if asset_v is callable else asset_v) if asset_v is defined else ui_boot.get('asset_v', 'v3') -%}
+{% set is_language_screen = language_system_ui | default(false) %}
+<!doctype html>
+<html lang="{{ active_lang }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <script src="/static/js/theme.js?v=20261202-nav-trim"></script>
-  <title>{% block title %}Luyện phỏng vấn kỹ thuật Backend — interviewUS{% endblock %}</title>
-  <meta name="description" content="Luyện trả lời phỏng vấn kỹ thuật Backend bằng tiếng Việt. Xem phản hồi theo tiêu chí, bằng chứng từ bài làm và học liệu có nguồn.">
-  <meta name="theme-color" content="#0B4E4A">
-  <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg?v=20261130">
-  <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32.png?v=20261130">
-  <link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-icon.png?v=20261130">
-  <link rel="manifest" href="/static/site.webmanifest?v=20261130">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400..700,0..1,-50..200" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/tokens.css?v=20261202-topnav">
-  <link rel="stylesheet" href="/static/css/components.css?v=20261202-one-row-final">
-  <link rel="stylesheet" href="/static/css/stitch.css?v=20261202-topnav">
-  <link rel="stylesheet" href="/static/css/activity.css?v=20261202-topnav">
-  <link rel="stylesheet" href="/static/css/session_history.css?v=20261202-topnav">
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem('interviewus.theme') || localStorage.getItem('interviewus.home-theme');
+        document.documentElement.dataset.theme = (saved === 'dark' || saved === 'light') ? saved : 'light';
+        if (localStorage.getItem('interviewus.sidebar-collapsed') === 'true') {
+          document.documentElement.dataset.sidebarCollapsed = 'true';
+        }
+      } catch (_) {
+        document.documentElement.dataset.theme = 'light';
+      }
+    })();
+  </script>
+  <script id="ui-i18n" type="application/json">{{ ui_boot | tojson }}</script>
+  <script src="/static/js/i18n.js?v={{ asset_v }}"></script>
+  <script src="/static/js/theme.js?v={{ asset_v }}" defer></script>
+  <title>{% block title %}{{ t('page.default_title') }}{% endblock %}</title>
+  <meta name="description" content="{{ t('meta.description') }}" data-i18n-content="meta.description">
+  <link rel="icon" href="/static/img/favicon.svg?v={{ asset_v }}" type="image/svg+xml" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32.png?v={{ asset_v }}">
+  <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png?v={{ asset_v }}">
+  <link rel="manifest" href="/static/site.webmanifest?v={{ asset_v }}">
+  <link rel="stylesheet" href="/static/css/tokens.css?v={{ asset_v }}">
+  <link rel="stylesheet" href="/static/css/components.css?v={{ asset_v }}">
+  <link rel="stylesheet" href="/static/css/stitch.css?v={{ asset_v }}">
+  <link rel="stylesheet" href="/static/css/design_system.css?v={{ asset_v }}">
+  <link rel="stylesheet" href="/static/css/activity.css?v={{ asset_v }}">
+  {% if is_language_screen %}
+  <link rel="stylesheet" href="/static/css/session_history.css?v={{ asset_v }}">
+  {% endif %}
   {% block extra_head %}{% endblock %}
-  <link rel="stylesheet" href="/static/css/design_system.css?v=20261202-topnav">
-  <link rel="stylesheet" href="/static/css/theme.css?v=20261202-topnav">
+  <link rel="stylesheet" href="/static/css/notebook_v2.css?v={{ asset_v }}">
+  <link rel="stylesheet" href="/static/css/theme.css?v={{ asset_v }}">
+  <link rel="stylesheet" href="/static/css/global_ui.css?v={{ asset_v }}">
+  {% if is_language_screen %}
+  <link rel="stylesheet" href="/static/css/language_system/compat.css?v={{ asset_v }}">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400..700,0..1,-50..200">
+  {% endif %}
 </head>
-<body class="{% block body_class %}{% endblock %}">
-  <a class="skip-link" href="#main-content">Chuyển tới nội dung chính</a>
+{% set current_nav = active_nav | default(nav_active | default('')) %}
+{% set is_focus_mode = focus_mode | default(false) %}
+{% set is_public_shell = public_shell | default(public_auth_page | default(false)) %}
+{% set is_auth_page = current_nav == 'auth' or (public_auth_page | default(false)) %}
+{% set show_auth_controls = (account_authenticated | default(true)) and not is_auth_page %}
+{% set hide_shell_demo_chip = current_nav in ('dashboard', 'account', 'auth', 'question_bank', 'history', 'notifications', 'badges') %}
+{% set demo_tooltip_vi = 'Tài khoản, phiên luyện tập và bài trả lời của bạn được lưu thật vào cơ sở dữ liệu; riêng các bước chấm/gợi ý AI đang dùng bộ dữ liệu mẫu ngoại tuyến (fixture).' %}
+{% set demo_tooltip_en = 'Your account, sessions, and submitted answers are saved to the real database; AI evaluation and hint steps use offline fixture data.' %}
+{% set demo_tooltip = demo_tooltip_en if active_lang == 'en' else demo_tooltip_vi %}
+{% if current_nav in ('setup', 'interview', 'question_bank', 'replays') %}
+  {% set mobile_group = 'practice' %}
+{% elif current_nav in ('learning_path', 'jd') %}
+  {% set mobile_group = 'study' %}
+{% elif current_nav in ('profile', 'history', 'account', 'notifications', 'badges') %}
+  {% set mobile_group = 'profile' %}
+{% else %}
+  {% set mobile_group = 'today' %}
+{% endif %}
+<body{% if is_language_screen %} data-language-system-ui{% endif %} class="{% if is_focus_mode %}v2-focus-body{% elif is_public_shell %}v2-public-body{% else %}v2-app-body{% endif %} {% block body_class %}{% endblock %}">
+  <p id="locale-status" class="locale-status" role="status" aria-live="polite" hidden></p>
+  <noscript><p><span data-i18n="language.no_js">{{ t("language.no_js") }}</span></p><a href="?lang=vi">Tiếng Việt</a> · <a href="?lang=en">English</a></noscript>
+  <a class="skip-link" href="#main-content" data-i18n="skip_to_content">{{ t('skip_to_content') }}</a>
 
-  {% if not is_public_auth_page %}
-  <header class="site-header">
-    <div class="site-header__inner">
-      <div class="site-header__left">
-        <div class="site-brand">
-          <a class="site-brand__link" aria-label="interviewUS — Trang chủ" href="/"{% if current_nav == "home" %} aria-current="page"{% endif %}>
-            {{ brand_symbol('site-brand__mark') }}
-            <span class="site-brand__text-wrap">
-              <span class="site-brand__text">interview<span class="site-brand__text-accent">US</span></span>
-              <span class="site-brand__subtitle">Luyện phỏng vấn kỹ thuật</span>
+  {% if is_focus_mode %}
+    <div class="v2-focus-shell">
+      <main id="main-content" class="v2-focus-main" tabindex="-1">
+        {% block focus_content %}{{ self.content() }}{% endblock %}
+      </main>
+    </div>
+  {% elif is_public_shell %}
+    <div class="v2-public-shell">
+      {% block public_header %}{% endblock %}
+      <main id="main-content" class="v2-public-main" tabindex="-1">
+        {{ self.content() }}
+      </main>
+      {% block public_footer %}{% endblock %}
+    </div>
+  {% else %}
+    <div class="v2-shell-grid{% if not show_auth_controls %} v2-shell-grid--guest{% endif %}">
+      <!-- Desktop 248px Left Sidebar (D02–D15) -->
+      <aside id="app-sidebar" class="v2-sidebar" aria-label="{{ 'Thanh bên ứng dụng' | tr }}" data-i18n-aria-label-phrase="{{ 'Thanh bên ứng dụng' }}">
+        <div class="v2-sidebar__top">
+          <div class="v2-sidebar__brand">
+            <a class="v2-brand-link"
+               aria-label="{{ t('brand.home_aria') }}" data-i18n-aria-label="brand.home_aria" href="/">
+              {{ brand_symbol('site-brand__mark', 28) }}
+              <span class="v2-brand-copy">
+                <span class="v2-brand-title">interviewUS</span>
+                <span class="v2-brand-subtitle" data-i18n-phrase="{{ 'Sổ tay phỏng vấn' }}">{{ 'Sổ tay phỏng vấn' | tr }}</span>
+              </span>
+            </a>
+            <button type="button"
+                    class="v2-sidebar-collapse-btn"
+                    data-sidebar-collapse
+                    aria-expanded="true"
+                    aria-label="{{ t('settings.sidebar_collapse') }}"
+                    data-i18n-aria-label="settings.sidebar_collapse"
+                    title="{{ t('settings.sidebar_collapse') }}"
+                    data-i18n-title="settings.sidebar_collapse">
+              <span class="v2-sidebar-collapse-icon v2-sidebar-collapse-icon--collapse" aria-hidden="true">{{ icon('chevron-left', 16) }}</span>
+              <span class="v2-sidebar-collapse-icon v2-sidebar-collapse-icon--expand" aria-hidden="true">{{ icon('chevron-right', 16) }}</span>
+            </button>
+          </div>
+
+          <nav id="app-navigation" class="v2-sidebar__nav" aria-label="{{ t('nav.aria') }}" data-i18n-aria-label="nav.aria">
+            {% if show_auth_controls %}
+              <div class="v2-nav-group v2-nav-group--top">
+                <a class="v2-nav-link{% if current_nav == 'dashboard' %} is-active{% endif %}"
+                   href="/dashboard"{% if current_nav == 'dashboard' %} aria-current="page"{% endif %}>
+                  {{ icon('home', 18, 'v2-nav-icon') }}
+                  <span data-i18n-phrase="{{ 'Hôm nay' }}">{{ 'Hôm nay' | tr }}</span>
+                </a>
+              </div>
+
+              <div class="v2-nav-group">
+                <p class="v2-nav-heading" id="nav-group-practice" data-i18n-phrase="{{ 'LUYỆN TẬP' }}">{{ 'LUYỆN TẬP' | tr }}</p>
+                <ul class="v2-nav-list" aria-labelledby="nav-group-practice">
+                  <li>
+                    <a class="v2-nav-link{% if current_nav in ('setup', 'interview') %} is-active{% endif %}"
+                       href="/interview"{% if current_nav in ('setup', 'interview') %} aria-current="page"{% endif %}>
+                      {{ icon('mic', 18, 'v2-nav-icon') }}
+                      <span data-i18n="sidebar.nav_mock_interview">{{ t('sidebar.nav_mock_interview') }}</span>
+                    </a>
+                  </li>
+                  <li>
+                    <a class="v2-nav-link{% if current_nav == 'question_bank' %} is-active{% endif %}"
+                       href="/question-bank"{% if current_nav == 'question_bank' %} aria-current="page"{% endif %}>
+                      {{ icon('book-closed', 18, 'v2-nav-icon') }}
+                      <span data-i18n="nav.question_bank">{{ t('nav.question_bank') }}</span>
+                    </a>
+                  </li>
+                  <li>
+                    <a class="v2-nav-link{% if current_nav == 'replays' %} is-active{% endif %}"
+                       href="/replays"{% if current_nav == 'replays' %} aria-current="page"{% endif %}>
+                      {{ icon('replays', 18, 'v2-nav-icon') }}
+                      <span data-i18n="sidebar.nav_replays">{{ t('sidebar.nav_replays') }}</span>
+                    </a>
+                  </li>
+                </ul>
+              </div>
+
+              <div class="v2-nav-group">
+                <p class="v2-nav-heading" id="nav-group-study" data-i18n-phrase="{{ 'HỌC TẬP' }}">{{ 'HỌC TẬP' | tr }}</p>
+                <ul class="v2-nav-list" aria-labelledby="nav-group-study">
+                  <li>
+                    <a class="v2-nav-link{% if current_nav == 'learning_path' %} is-active{% endif %}"
+                       href="/learning-path"{% if current_nav == 'learning_path' %} aria-current="page"{% endif %}>
+                      {{ icon('map', 18, 'v2-nav-icon') }}
+                      <span data-i18n="nav.learning_path">{{ t('nav.learning_path') }}</span>
+                    </a>
+                  </li>
+                  <li>
+                    <a class="v2-nav-link{% if current_nav == 'jd' %} is-active{% endif %}"
+                       href="/jd"{% if current_nav == 'jd' %} aria-current="page"{% endif %}>
+                      {{ icon('jd', 18, 'v2-nav-icon') }}
+                      <span data-i18n="nav.jd">{{ t('nav.jd') }}</span>
+                    </a>
+                  </li>
+                </ul>
+              </div>
+
+              <div class="v2-nav-group">
+                <p class="v2-nav-heading" id="nav-group-profile" data-i18n-phrase="{{ 'HỒ SƠ' }}">{{ 'HỒ SƠ' | tr }}</p>
+                <ul class="v2-nav-list" aria-labelledby="nav-group-profile">
+                  <li>
+                    <a class="v2-nav-link{% if current_nav == 'profile' %} is-active{% endif %}"
+                       href="/profile"{% if current_nav == 'profile' %} aria-current="page"{% endif %}>
+                      {{ icon('bar-chart', 18, 'v2-nav-icon') }}
+                      <span data-i18n-phrase="{{ 'Năng lực của tôi' }}">{{ 'Năng lực của tôi' | tr }}</span>
+                    </a>
+                  </li>
+                  <li>
+                    <a class="v2-nav-link{% if current_nav == 'badges' %} is-active{% endif %}"
+                       href="/badges"{% if current_nav == 'badges' %} aria-current="page"{% endif %}>
+                      {{ icon('award', 18, 'v2-nav-icon') }}
+                      <span data-i18n="badges.nav">{{ t('badges.nav') }}</span>
+                    </a>
+                  </li>
+                  <li>
+                    <a class="v2-nav-link{% if current_nav == 'history' %} is-active{% endif %}"
+                       href="/history"{% if current_nav == 'history' %} aria-current="page"{% endif %}>
+                      {{ icon('clock', 18, 'v2-nav-icon') }}
+                      <span data-i18n="header.history">{{ t('header.history') }}</span>
+                    </a>
+                  </li>
+                </ul>
+              </div>
+            {% else %}
+              <div class="v2-nav-group v2-nav-group--top">
+                <a class="v2-nav-link{% if current_nav == 'home' %} is-active{% endif %}"
+                   href="/"{% if current_nav == 'home' %} aria-current="page"{% endif %}>
+                  {{ icon('home', 18, 'v2-nav-icon') }}
+                  <span data-i18n-phrase="{{ 'Trang chủ' }}">{{ 'Trang chủ' | tr }}</span>
+                </a>
+                <a class="v2-nav-link{% if current_nav == 'question_bank' %} is-active{% endif %}"
+                   href="/question-bank"{% if current_nav == 'question_bank' %} aria-current="page"{% endif %}>
+                  {{ icon('book-closed', 18, 'v2-nav-icon') }}
+                  <span data-i18n="nav.question_bank">{{ t('nav.question_bank') }}</span>
+                </a>
+              </div>
+            {% endif %}
+          </nav>
+        </div>
+
+        <div class="v2-sidebar__footer">
+          {% if show_auth_controls %}
+            <a class="v2-nav-link v2-sidebar__notif{% if current_nav == 'notifications' %} is-active{% endif %}"
+               href="/notifications"
+               data-notification-link
+               aria-label="{{ t('header.notifications') }}"
+               data-i18n-aria-label="header.notifications"
+               {% if current_nav == 'notifications' %}aria-current="page"{% endif %}>
+              {{ icon('bell', 18, 'v2-nav-icon') }}
+              <span data-i18n="header.notifications">{{ t('header.notifications') }}</span>
+              <span class="notification-count-badge" data-notification-count aria-live="polite" hidden>0</span>
+            </a>
+          {% endif %}
+
+          <div class="v2-quick-settings" data-quick-settings>
+            <button type="button"
+                    class="v2-nav-link v2-quick-settings__trigger"
+                    data-quick-settings-toggle
+                    aria-expanded="false"
+                    aria-controls="quick-settings-popover"
+                    aria-label="{{ t('settings.quick_title') }}"
+                    data-i18n-aria-label="settings.quick_title">
+              {{ icon('settings', 18, 'v2-nav-icon') }}
+              <span data-i18n="settings.quick_title">{{ t('settings.quick_title') }}</span>
+              <span class="v2-quick-settings__dots" aria-hidden="true">{{ icon('more', 16) }}</span>
+            </button>
+
+            <div id="quick-settings-popover"
+                 class="v2-quick-settings__popover"
+                 role="dialog"
+                 aria-label="{{ t('settings.quick_title') }}"
+                 data-i18n-aria-label="settings.quick_title"
+                 hidden>
+              <p class="v2-quick-settings__title" data-i18n="settings.quick_title">{{ t('settings.quick_title') }}</p>
+
+              <div class="v2-quick-settings__row">
+                <span class="v2-quick-settings__label" data-i18n="settings.quick_theme">{{ t('settings.quick_theme') }}</span>
+                <div class="v2-theme-toggle v2-quick-seg" role="group" aria-label="{{ t('settings.theme_group_aria') }}" data-i18n-aria-label="settings.theme_group_aria">
+                  <button type="button" class="theme-switch__button v2-theme-btn v2-quick-seg__btn" data-theme-mode="light" aria-pressed="true">
+                    <span data-i18n="settings.theme_light">{{ t('settings.theme_light') }}</span>
+                    {{ icon('sun', 14) }}
+                  </button>
+                  <button type="button" class="theme-switch__button v2-theme-btn v2-quick-seg__btn" data-theme-mode="dark" aria-pressed="false">
+                    <span data-i18n="settings.theme_dark">{{ t('settings.theme_dark') }}</span>
+                    {{ icon('moon', 14) }}
+                  </button>
+                </div>
+              </div>
+
+              <div class="v2-quick-settings__row">
+                <span class="v2-quick-settings__label">
+                  {{ icon('globe', 16, 'v2-quick-settings__row-icon') }}
+                  <span data-i18n="settings.quick_lang">{{ t('settings.quick_lang') }}</span>
+                </span>
+                <div class="v2-lang-toggle v2-quick-seg" role="group" aria-label="{{ t('header.lang_aria') }}" data-i18n-aria-label="header.lang_aria">
+                  <button type="button" class="v2-lang-btn v2-quick-seg__btn{% if active_lang == 'vi' %} is-active{% endif %}" data-lang-mode="vi" aria-pressed="{{ 'true' if active_lang == 'vi' else 'false' }}" title="{{ t('header.lang_switch_to_vi') }}" data-i18n-title="header.lang_switch_to_vi">VI</button>
+                  <button type="button" class="v2-lang-btn v2-quick-seg__btn{% if active_lang == 'en' %} is-active{% endif %}" data-lang-mode="en" aria-pressed="{{ 'true' if active_lang == 'en' else 'false' }}" title="{{ t('header.lang_switch_to_en') }}" data-i18n-title="header.lang_switch_to_en">EN</button>
+                </div>
+              </div>
+
+              <div class="v2-quick-settings__row">
+                <span class="v2-quick-settings__label">
+                  {{ icon('volume-on', 16, 'v2-quick-settings__row-icon') }}
+                  <span data-i18n="settings.quick_sound">{{ t('settings.quick_sound') }}</span>
+                </span>
+                <button type="button"
+                        class="v2-switch"
+                        role="switch"
+                        data-sound-toggle
+                        data-sound-state="on"
+                        aria-checked="true"
+                        aria-label="{{ t('settings.sound_toggle_to_off') }}"
+                        data-i18n-aria-label="settings.sound_toggle_to_off"
+                        title="{{ t('settings.sound_toggle_to_off') }}"
+                        data-i18n-title="settings.sound_toggle_to_off">
+                  <span class="v2-switch__thumb" aria-hidden="true"></span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {% if show_auth_controls %}
+            <a href="/auth/account"
+               class="session-owner-pill v2-account-chip{% if current_nav in ('account', 'auth') %} is-active{% endif %}"
+               data-session-owner-pill
+               aria-label="{{ t('header.account') }}"
+               {% if current_nav in ('account', 'auth') %}aria-current="page"{% endif %}>
+              <span class="session-owner-pill__avatar" data-session-owner-avatar aria-hidden="true">{{ icon('user', 16) }}</span>
+              <span class="session-owner-pill__meta">
+                <span class="session-owner-pill__title" data-session-owner-title>{{ display_name | default(t('header.account'), true) }}</span>
+                <span class="v2-account-chip__sub" data-i18n-phrase="{{ 'Cài đặt & mục tiêu' }}">{{ 'Cài đặt & mục tiêu' | tr }}</span>
+              </span>
+            </a>
+          {% elif not is_auth_page %}
+            {% set guest_next = (request.url.path if request is defined else '/question-bank') | urlencode %}
+            <div class="v2-sidebar__guest-actions">
+              <a class="btn btn--secondary v2-sidebar__login" href="/auth/login?next={{ guest_next }}">
+                {{ icon('login', 16) }}
+                <span data-i18n="header.login">{{ t('header.login') }}</span>
+              </a>
+              <a class="btn btn--ghost v2-sidebar__register" href="/auth/register?next={{ guest_next }}" data-i18n="header.register">{{ t('header.register') }}</a>
+            </div>
+          {% endif %}
+        </div>
+      </aside>
+
+      <!-- Main Workspace Column -->
+      <div class="v2-main-column v2-main">
+        <!-- Mobile Compact 56px Top Bar (< 900px, M01–M05) -->
+        <header class="v2-mobile-topbar">
+          <a class="v2-brand-link" href="/" aria-label="{{ t('brand.home_aria') }}" data-i18n-aria-label="brand.home_aria">
+            {{ brand_symbol('site-brand__mark', 28) }}
+            <span class="v2-brand-copy">
+              <span class="v2-brand-title">interviewUS</span>
+              <span class="v2-brand-subtitle" data-i18n-phrase="{{ 'Sổ tay phỏng vấn' }}">{{ 'Sổ tay phỏng vấn' | tr }}</span>
             </span>
           </a>
-        </div>
-      </div>
 
-    <nav class="site-nav" aria-label="Điều hướng chính" id="app-navigation">
-      {% set navigation_items = [('dashboard', '/dashboard', 'Tổng quan'), ('interview', '/interview', 'Phỏng vấn'), ('question_bank', '/question-bank', 'Kho câu hỏi'), ('replays', '/replays', 'Mô phỏng'), ('learning_path', '/learning-path', 'Lộ trình học'), ('jd', '/jd', 'Phân tích JD'), ('profile', '/profile', 'Hồ sơ')] %}
-      {% for key, href, label in navigation_items %}
-        {% if has_account_session or key == 'question_bank' %}
-        <a class="site-nav__link{% if current_nav == key %} site-nav__link--active{% endif %}" href="{{ href }}"{% if current_nav == key %} aria-current="page"{% endif %}>{{ label }}</a>
-        {% endif %}
-      {% endfor %}
-    </nav>
-      <div class="site-header__right">
-        {% if demo_mode_label %}
-          <span class="badge badge--demo" role="status" title="{{ demo_mode_label }}" aria-label="Chế độ dữ liệu: {{ demo_mode_label }}">
-            <span class="header-mode-full">{{ demo_mode_label }}</span><span class="header-mode-short" aria-hidden="true">Mẫu</span>
-          </span>
-        {% endif %}
-        {% if has_account_session %}
-        <a class="notification-nav-link" href="/notifications"{% if current_nav == 'notifications' %} aria-current="page"{% endif %} data-notification-link aria-label="Thông báo" title="Thông báo">
-          <span class="material-symbols-outlined" aria-hidden="true">notifications_none</span>
-          <span class="notification-count-badge" data-notification-count hidden></span>
-        </a>
-        <details class="account-menu">
-          <summary class="session-owner-pill{% if current_nav in ['auth', 'account'] %} is-active{% endif %}" data-session-owner-pill title="Tài khoản của bạn" aria-label="Tài khoản">
-            <span class="session-owner-pill__avatar" data-session-owner-avatar aria-hidden="true">
-              <span class="material-symbols-outlined">account_circle</span>
-            </span>
-            <span class="session-owner-pill__meta">
-              <span class="session-owner-pill__title" data-session-owner-title>Tài khoản</span>
-            </span>
-          </summary>
-          <div class="account-menu__dropdown" role="group" aria-label="Tùy chọn tài khoản">
-            <a class="account-menu__item account-menu__notifications" href="/notifications">Thông báo</a>
-            <a class="account-menu__item" href="/auth/account"{% if current_nav in ['auth', 'account'] %} aria-current="page"{% endif %}>Tài khoản</a>
-            <a class="account-menu__item" href="/history"{% if current_nav == 'history' %} aria-current="page"{% endif %}>Lịch sử phiên</a>
-            <button type="button" class="account-menu__item" id="open-app-settings" aria-haspopup="dialog" aria-controls="app-settings-dialog">Cài đặt hiển thị</button>
-            <form method="post" action="/auth/logout">
-              <button class="account-menu__item" type="submit"><span class="material-symbols-outlined" aria-hidden="true">logout</span><span>Đăng xuất</span></button>
-            </form>
-          </div>
-        </details>
-        {% else %}
-        <a class="btn btn--secondary" href="/auth/login?next=%2Fsetup" aria-label="Đăng nhập"><span class="material-symbols-outlined" aria-hidden="true">login</span><span>Đăng nhập</span></a>
-        <a class="btn btn--primary" href="/auth/register?next=%2Fsetup"><span class="material-symbols-outlined" aria-hidden="true">person_add</span><span>Tạo tài khoản</span></a>
-        {% endif %}
-      </div>
-    </div>
-  </header>
-  {% endif %}
-
-  <div class="app-shell" id="app-shell">
-    {% if has_account_session and not is_public_auth_page %}
-    <dialog class="stitch-modal app-settings-dialog" id="app-settings-dialog" aria-labelledby="app-settings-title">
-      <div class="modal-accent-bar" aria-hidden="true"></div>
-      <header class="modal-header">
-        <div>
-          <span class="stitch-eyebrow">Tùy chỉnh giao diện</span>
-          <h2 id="app-settings-title">Cài đặt hiển thị</h2>
-          <p>Điều chỉnh giao diện và truy cập nhanh hồ sơ, tiến độ được lưu cho tài khoản của bạn.</p>
-        </div>
-        <button type="button" class="icon-button" id="close-app-settings" aria-label="Đóng cài đặt hiển thị" title="Đóng cài đặt hiển thị">
-          <span class="material-symbols-outlined" aria-hidden="true">close</span>
-        </button>
-      </header>
-      <div class="modal-content app-settings-body">
-        <div class="app-settings-row">
-          <div class="app-settings-row__copy">
-            <strong>Chế độ giao diện</strong>
-            <p class="muted">Chọn giao diện phù hợp với không gian học của bạn.</p>
-          </div>
-          <div class="theme-switch" role="group" aria-label="Chọn giao diện sáng tối">
-            <button type="button" class="theme-switch__button" data-theme-mode="light" aria-pressed="true">
-              <span class="material-symbols-outlined" aria-hidden="true">light_mode</span><span>Sáng</span>
-            </button>
-            <button type="button" class="theme-switch__button" data-theme-mode="dark" aria-pressed="false">
-              <span class="material-symbols-outlined" aria-hidden="true">dark_mode</span><span>Tối</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="app-settings-row">
-          <div class="app-settings-row__copy">
-            <strong>Hồ sơ và tiến độ tài khoản</strong>
-            <p class="muted">Phiên luyện, kết quả và thông báo được bảo vệ bằng tài khoản đang đăng nhập.</p>
-          </div>
-          <div class="app-settings-row__actions">
-            <a class="btn btn--secondary" href="/profile">Hồ sơ năng lực</a>
-            <a class="btn btn--secondary" href="/history">Lịch sử phiên</a>
-          </div>
-        </div>
-
-        <div class="app-settings-row">
-          <div class="app-settings-row__copy">
-            <strong>Đặt lại tùy chọn hiển thị</strong>
-            <p class="muted">Khôi phục giao diện sáng trên trình duyệt; các phiên luyện tập vẫn được giữ nguyên.</p>
-          </div>
-          <button type="button" class="btn btn--ghost" id="app-reset-preferences">Đặt lại tùy chọn hiển thị</button>
-        </div>
-
-        <p id="app-reset-status" class="app-settings-status" role="status" aria-live="polite" hidden></p>
-      </div>
-      <footer class="modal-footer">
-        <span class="muted">interviewUS · Không gian học cá nhân</span>
-        <button type="button" class="btn btn--primary" id="done-app-settings">Đóng</button>
-      </footer>
-    </dialog>
-    {% endif %}
-
-    <div class="app-workspace">
-      <main id="main-content" class="page-shell" tabindex="-1">
-        {% if error_message %}
-          <section class="alert alert--error" role="alert" aria-live="assertive">
-            <p class="alert__title">{{ error_message }}</p>
-            {% if recovery_action %}
-              <p class="alert__hint">{{ recovery_action }}</p>
+          <div class="v2-mobile-topbar__actions">
+            {% if demo_mode_label and not hide_shell_demo_chip %}
+              <span class="v2-demo-chip v2-demo-chip--compact" title="{{ demo_tooltip }}" data-demo-tooltip-vi="{{ demo_tooltip_vi }}" data-demo-tooltip-en="{{ demo_tooltip_en }}" data-i18n-phrase="{{ demo_mode_label }}">{{ demo_mode_label | tr }}</span>
             {% endif %}
-          </section>
-        {% endif %}
-
-        {% if status_message %}
-          <section class="alert alert--status" role="status" aria-live="polite">
-            <p class="alert__title">{{ status_message }}</p>
-          </section>
-        {% endif %}
-
-        {% block content %}{% endblock %}
-      </main>
-
-      {% block site_footer %}
-      {% if not is_public_auth_page %}
-      <footer class="site-footer">
-        <div class="site-footer__inner">
-          <div class="site-footer__brand">
-            {{ brand_symbol('site-footer__brand-icon', 24) }}
-            <span>interviewUS</span>
-            <span aria-hidden="true">•</span>
-            <span>© 2026 Nền tảng tự luận kỹ thuật IT.</span>
+            <button type="button" class="v2-theme-cycle-btn" data-theme-toggle aria-label="{{ t('settings.theme_toggle_aria') }}" data-i18n-aria-label="settings.theme_toggle_aria" title="{{ t('settings.theme_toggle_aria') }}" data-i18n-title="settings.theme_toggle_aria">
+              <span class="v2-theme-cycle-icon v2-theme-cycle-icon--sun" aria-hidden="true">{{ icon('sun', 17) }}</span>
+              <span class="v2-theme-cycle-icon v2-theme-cycle-icon--moon" aria-hidden="true">{{ icon('moon', 17) }}</span>
+            </button>
+            <button type="button" class="v2-sound-toggle-btn v2-sound-toggle-btn--compact" data-sound-toggle data-sound-state="on" aria-pressed="true" aria-label="{{ t('settings.sound_toggle_to_off') }}" data-i18n-aria-label="settings.sound_toggle_to_off" title="{{ t('settings.sound_toggle_to_off') }}" data-i18n-title="settings.sound_toggle_to_off">
+              <span class="v2-sound-icon v2-sound-icon--on" aria-hidden="true">{{ icon('volume-on', 16) }}</span>
+              <span class="v2-sound-icon v2-sound-icon--off" aria-hidden="true">{{ icon('volume-off', 16) }}</span>
+            </button>
+            <div class="v2-lang-toggle v2-lang-toggle--compact" role="group" aria-label="{{ t('header.lang_aria') }}" data-i18n-aria-label="header.lang_aria">
+              <button type="button" class="v2-lang-btn{% if active_lang == 'vi' %} is-active{% endif %}" data-lang-mode="vi" aria-pressed="{{ 'true' if active_lang == 'vi' else 'false' }}" title="{{ t('header.lang_switch_to_vi') }}" data-i18n-title="header.lang_switch_to_vi">VI</button>
+              <button type="button" class="v2-lang-btn{% if active_lang == 'en' %} is-active{% endif %}" data-lang-mode="en" aria-pressed="{{ 'true' if active_lang == 'en' else 'false' }}" title="{{ t('header.lang_switch_to_en') }}" data-i18n-title="header.lang_switch_to_en">EN</button>
+            </div>
+            {% if show_auth_controls %}
+              <a class="v2-mobile-icon-btn{% if current_nav == 'notifications' %} is-active{% endif %}"
+                 href="/notifications"
+                 data-notification-link
+                 aria-label="{{ t('header.notifications') }}"
+                 data-i18n-aria-label="header.notifications"
+                 {% if current_nav == 'notifications' %}aria-current="page"{% endif %}>
+                {{ icon('bell', 20) }}
+                <span class="notification-count-badge" data-notification-count aria-live="polite" hidden>0</span>
+              </a>
+              <a class="v2-mobile-icon-btn v2-mobile-avatar{% if current_nav == 'account' %} is-active{% endif %}"
+                 href="/auth/account"
+                 data-session-owner-pill
+                 aria-label="{{ t('header.account') }}"
+                 {% if current_nav == 'account' %}aria-current="page"{% endif %}>
+                <span class="session-owner-pill__avatar" data-session-owner-avatar aria-hidden="true">{{ icon('user', 16) }}</span>
+              </a>
+            {% elif not is_auth_page %}
+              <a class="btn btn--secondary btn--sm" href="/auth/login?next={{ (request.url.path if request is defined else '/setup') | urlencode }}" data-i18n="header.login">{{ t('header.login') }}</a>
+            {% endif %}
           </div>
-          <p class="site-footer__note">
-            Ngân hàng câu hỏi và bài tập từ nguồn mở có giấy phép đã xác minh. Điểm số tính bằng quy tắc Rubric trên trích dẫn nguyên văn.
-          </p>
-        </div>
-      </footer>
-      {% endif %}
-      {% endblock %}
-    </div>
-  </div>
+        </header>
 
-  {% if has_account_session and not is_public_auth_page %}
-  <script src="/static/js/api_client.js?v=20261129-ui7" defer></script>
-  <script src="/static/js/activity.js?v=20261129-ui1" defer></script>
-  <script src="/static/js/notifications.js?v=20261202-account-menu" defer></script>
+        <!-- Mobile Grouped Sub-Segment Pills (< 900px) -->
+        {% if show_auth_controls %}
+          {% if mobile_group == 'practice' %}
+            <nav class="v2-mobile-subnav" aria-label="{{ 'Luyện tập' | tr }}" data-i18n-aria-label-phrase="{{ 'Luyện tập' }}">
+              <a href="/interview" class="v2-subnav-pill{% if current_nav in ('setup', 'interview') %} is-active{% endif %}"{% if current_nav in ('setup', 'interview') %} aria-current="page"{% endif %} data-i18n="sidebar.nav_mock_interview">{{ t('sidebar.nav_mock_interview') }}</a>
+              <a href="/question-bank" class="v2-subnav-pill{% if current_nav == 'question_bank' %} is-active{% endif %}"{% if current_nav == 'question_bank' %} aria-current="page"{% endif %} data-i18n="nav.question_bank">{{ t('nav.question_bank') }}</a>
+              <a href="/replays" class="v2-subnav-pill{% if current_nav == 'replays' %} is-active{% endif %}"{% if current_nav == 'replays' %} aria-current="page"{% endif %} data-i18n="sidebar.nav_replays">{{ t('sidebar.nav_replays') }}</a>
+            </nav>
+          {% elif mobile_group == 'study' %}
+            <nav class="v2-mobile-subnav" aria-label="{{ 'Học tập' | tr }}" data-i18n-aria-label-phrase="{{ 'Học tập' }}">
+              <a href="/learning-path" class="v2-subnav-pill{% if current_nav == 'learning_path' %} is-active{% endif %}"{% if current_nav == 'learning_path' %} aria-current="page"{% endif %} data-i18n="nav.learning_path">{{ t('nav.learning_path') }}</a>
+              <a href="/jd" class="v2-subnav-pill{% if current_nav == 'jd' %} is-active{% endif %}"{% if current_nav == 'jd' %} aria-current="page"{% endif %} data-i18n="nav.jd">{{ t('nav.jd') }}</a>
+            </nav>
+          {% elif mobile_group == 'profile' %}
+            <nav class="v2-mobile-subnav" aria-label="{{ 'Hồ sơ' | tr }}" data-i18n-aria-label-phrase="{{ 'Hồ sơ' }}">
+              <a href="/profile" class="v2-subnav-pill{% if current_nav == 'profile' %} is-active{% endif %}"{% if current_nav == 'profile' %} aria-current="page"{% endif %} data-i18n-phrase="{{ 'Năng lực' }}">{{ 'Năng lực' | tr }}</a>
+              <a href="/badges" class="v2-subnav-pill{% if current_nav == 'badges' %} is-active{% endif %}"{% if current_nav == 'badges' %} aria-current="page"{% endif %} data-i18n="badges.nav">{{ t('badges.nav') }}</a>
+              <a href="/history" class="v2-subnav-pill{% if current_nav == 'history' %} is-active{% endif %}"{% if current_nav == 'history' %} aria-current="page"{% endif %} data-i18n-phrase="{{ 'Lịch sử' }}">{{ 'Lịch sử' | tr }}</a>
+              <a href="/auth/account" class="v2-subnav-pill{% if current_nav == 'account' %} is-active{% endif %}"{% if current_nav == 'account' %} aria-current="page"{% endif %} data-i18n="header.account">{{ t('header.account') }}</a>
+            </nav>
+          {% endif %}
+        {% endif %}
+
+        <div class="app-workspace v2-container">
+          {% if demo_mode_label and not hide_shell_demo_chip %}
+            {% set demo_label_text = demo_mode_label | tr %}
+            <div class="v2-top-demo-row">
+              <span class="v2-demo-chip" title="{{ demo_tooltip }}" data-demo-tooltip-vi="{{ demo_tooltip_vi }}" data-demo-tooltip-en="{{ demo_tooltip_en }}" data-i18n-phrase="{{ demo_mode_label }}">{{ demo_label_text }}</span>
+            </div>
+          {% endif %}
+          <main id="main-content" class="page-shell" tabindex="-1">
+            {% block global_alerts %}
+              {% if error_message %}
+                <div class="alert alert--error" role="alert" style="margin-bottom: 16px;">
+                  <strong>{{ error_message }}</strong>
+                  {% if recovery_action %}<span> {{ recovery_action }}</span>{% endif %}
+                </div>
+              {% endif %}
+              {% if status_message %}
+                <div class="alert alert--status" role="status" style="margin-bottom: 16px;">
+                  <span>{{ status_message }}</span>
+                </div>
+              {% endif %}
+            {% endblock %}
+            {% block content %}{% endblock %}
+          </main>
+
+          {% block site_footer %}
+          <footer class="site-footer">
+            <div class="site-footer__inner">
+              <p class="site-footer__note">
+                <strong>interviewUS</strong> · <span data-i18n="footer.note">{{ t('footer.note') }}</span>
+              </p>
+            </div>
+          </footer>
+          {% endblock %}
+        </div>
+      </div>
+
+      <!-- Mobile 64px Fixed 4-Tab Bottom Bar (< 900px, M01–M05) -->
+      {% if show_auth_controls %}
+        <nav class="v2-mobile-tabbar" aria-label="{{ 'Điều hướng di động' | tr }}" data-i18n-aria-label-phrase="{{ 'Điều hướng di động' }}">
+          <a href="/dashboard"
+             class="v2-tabbar-item{% if mobile_group == 'today' and current_nav == 'dashboard' %} is-active{% endif %}"
+             {% if current_nav == 'dashboard' %}aria-current="page"{% endif %}>
+            {{ icon('today', 20) }}
+            <span data-i18n-phrase="{{ 'Hôm nay' }}">{{ 'Hôm nay' | tr }}</span>
+          </a>
+          <a href="/interview"
+             class="v2-tabbar-item{% if mobile_group == 'practice' %} is-active{% endif %}"
+             {% if current_nav in ('setup', 'interview') %}aria-current="page"{% endif %}>
+            {{ icon('interview', 20) }}
+            <span data-i18n-phrase="{{ 'Luyện tập' }}">{{ 'Luyện tập' | tr }}</span>
+          </a>
+          <a href="/learning-path"
+             class="v2-tabbar-item{% if mobile_group == 'study' %} is-active{% endif %}"
+             {% if current_nav == 'learning_path' %}aria-current="page"{% endif %}>
+            {{ icon('route', 20) }}
+            <span data-i18n-phrase="{{ 'Học tập' }}">{{ 'Học tập' | tr }}</span>
+          </a>
+          <a href="/profile"
+             class="v2-tabbar-item{% if mobile_group == 'profile' %} is-active{% endif %}"
+             {% if current_nav == 'profile' %}aria-current="page"{% endif %}>
+            {{ icon('profile', 20) }}
+            <span data-i18n-phrase="{{ 'Hồ sơ' }}">{{ 'Hồ sơ' | tr }}</span>
+          </a>
+        </nav>
+      {% endif %}
+    </div>
   {% endif %}
-  <script src="/static/js/answer_document.js?v=20261202-reader" defer></script>
+
+  <script src="/static/js/api_client.js?v={{ asset_v }}" defer></script>
+  <script src="/static/js/activity.js?v={{ asset_v }}" defer></script>
+  <script src="/static/js/markdown.js?v={{ asset_v }}" defer></script>
+  <script src="/static/js/answer_document.js?v={{ asset_v }}" defer></script>
+  <script src="/static/js/sound_fx.js?v={{ asset_v }}" defer></script>
+  <script src="/static/js/ux.js?v={{ asset_v }}" defer></script>
+  {% if show_auth_controls and not is_focus_mode %}
+  <script src="/static/js/notifications.js?v={{ asset_v }}" defer></script>
+  {% endif %}
   {% block extra_scripts %}{% endblock %}
-  <script src="/static/js/ux.js?v=20261130" defer></script>
 </body>
 </html>

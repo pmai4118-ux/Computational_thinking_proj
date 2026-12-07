@@ -14,13 +14,45 @@
     else if (valid(legacy)) theme = legacy;
   } catch { /* Storage may be unavailable; controls still work for this page. */ }
 
+  const syncToggleLabels = (mode) => {
+    const key = mode === 'dark' ? 'sidebar.theme_toggle_to_light' : 'sidebar.theme_toggle_to_dark';
+    const fallback = mode === 'dark'
+      ? (root.lang === 'en' ? 'Switch to light theme' : 'Chuyển sang giao diện sáng')
+      : (root.lang === 'en' ? 'Switch to dark theme' : 'Chuyển sang giao diện tối');
+    const translated = window.__I18N__?.t?.(key);
+    const label = translated && translated !== key ? translated : fallback;
+    document.querySelectorAll('[data-theme-toggle]').forEach(button => {
+      button.dataset.currentTheme = mode;
+      button.setAttribute('data-i18n-aria-label', key);
+      button.setAttribute('data-i18n-title', key);
+      button.setAttribute('aria-label', label);
+      button.setAttribute('title', label);
+    });
+  };
+
   const apply = (mode, persist = false) => {
     if (!valid(mode)) return;
+    const changed = root.dataset?.theme !== mode;
+    if (changed && typeof root.setAttribute === 'function') {
+      root.setAttribute('data-theme-switching', '');
+    }
     theme = mode;
     root.dataset.theme = mode;
     document.querySelectorAll('[data-theme-mode]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.themeMode === mode));
     });
+    document.querySelectorAll('[data-theme-option]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.themeOption === mode));
+    });
+    syncToggleLabels(mode);
+    if (changed && typeof root.removeAttribute === 'function') {
+      void root.offsetHeight;
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => root.removeAttribute('data-theme-switching'));
+      } else {
+        root.removeAttribute('data-theme-switching');
+      }
+    }
     if (persist) {
       try { localStorage.setItem(THEME_KEY, mode); } catch { /* Optional preference. */ }
     }
@@ -33,7 +65,16 @@
     document.querySelectorAll('[data-theme-mode]').forEach(button => {
       button.addEventListener('click', () => apply(button.dataset.themeMode, true));
     });
-
+    document.querySelectorAll('[data-theme-option]').forEach(button => {
+      button.addEventListener('click', () => apply(button.dataset.themeOption, true));
+    });
+    document.querySelectorAll('[data-theme-toggle]').forEach(button => {
+      button.addEventListener('click', () => {
+        const nextMode = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        apply(nextMode, true);
+      });
+    });
+    document.addEventListener('ui:locale-changed', () => syncToggleLabels(theme));
     const header = document.querySelector('.site-header');
     const nav = document.getElementById('app-navigation');
     const alignNavigation = () => {
@@ -73,6 +114,7 @@
 
     if (settingsBtn && settingsDialog) {
       settingsBtn.addEventListener('click', () => {
+        if (accountMenu) accountMenu.open = false;
         if (resetStatus) {
           resetStatus.hidden = true;
           resetStatus.textContent = '';
@@ -96,7 +138,9 @@
         } catch { /* Storage may be unavailable; still reset current view. */ }
         apply('light', false);
         if (resetStatus) {
-          resetStatus.textContent = 'Đã đặt lại giao diện sáng. Các phiên luyện tập vẫn được giữ nguyên.';
+          resetStatus.textContent = root.lang === 'en'
+            ? 'Light theme restored. Your practice sessions remain intact.'
+            : 'Đã đặt lại giao diện sáng. Các phiên luyện tập vẫn được giữ nguyên.';
           resetStatus.hidden = false;
         }
       });

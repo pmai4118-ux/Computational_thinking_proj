@@ -1,37 +1,47 @@
 {% extends "base.html" %}
+{% set category_labels = {
+  'programming_knowledge': t('qb.cat.programming_knowledge'),
+  'technical_case': t('qb.cat.technical_case'),
+  'algorithm_explanation': t('qb.cat.algorithm_explanation'),
+  'ai_code_review': t('qb.cat.ai_code_review')
+} %}
 
-{% block title %}Phiên {{ session.session_id }} — interviewUS{% endblock %}
+{% block title %}{{ 'Không gian trả lời — interviewUS' | tr }}{% endblock %}
 
 {% block content %}
-<section class="card">
+<section class="card" data-session-id="{{ session.session_id }}">
   <div class="stack">
     <div class="session-item">
       <div>
-        <strong>Phiên {{ session.session_id }}</strong>
+        <strong>{{ 'Phiên luyện tập' | tr }}</strong>
         {% if session.state.value == "in_progress" %}
           <span class="badge badge--unresolved">
-            Câu {{ session.progress.current_index + 1 }} / {{ session.progress.total_questions }}
+            {{ t('legacy.progress', index=session.progress.current_index + 1, total=session.progress.total_questions) }}
           </span>
+        {% elif session.state.value == "ended_early" %}
+          <span class="badge badge--neutral">{{ 'Kết thúc sớm' | tr }}</span>
         {% else %}
-          <span class="badge badge--met">{{ session.state.value }}</span>
+          <span class="badge badge--met">{{ 'Hoàn tất' | tr }}</span>
         {% endif %}
       </div>
       <div class="action-row">
-        <a class="btn btn--secondary" href="/">Về danh sách phiên</a>
+        <a class="btn btn--secondary" href="/">{{ 'Về danh sách phiên' | tr }}</a>
       </div>
     </div>
 
     {% if session.current_question %}
-      <article class="stack reading-measure" aria-labelledby="question-heading">
+      {% set src = session.current_question.source %}
+      {% set src_title = src.title if (src and src.title and not src.title.startswith('source.')) else ('Kho câu hỏi đã duyệt' | tr) %}
+      <article class="stack reading-measure" aria-labelledby="question-heading" data-question-id="{{ session.current_question.id }}">
         <header class="app-page-header app-page-header__copy">
         <div>
-          <span class="badge">{{ session.current_question.category }}</span>
-          {% if session.current_question.source.license_spdx %}
-            <span class="badge">Nguồn mở: {{ session.current_question.source.license_spdx }}</span>
+          <span class="badge" data-category="{{ session.current_question.category }}">{{ category_labels.get(session.current_question.category, 'Câu hỏi kỹ thuật' | tr) }}</span>
+          {% if src and src.license_spdx %}
+            <span class="badge">{{ 'Nguồn mở:' | tr }} {{ src.license_spdx }}</span>
           {% endif %}
         </div>
 
-        <h1 id="question-heading">Câu {{ session.progress.current_index + 1 }}: Đề bài</h1>
+        <h1 id="question-heading">{{ t('legacy.question_heading', index=session.progress.current_index + 1) }}</h1>
         </header>
         <p>{{ session.current_question.prompt }}</p>
 
@@ -41,7 +51,7 @@
 
         {% if session.current_question.constraints %}
           <div>
-            <h2>Ràng buộc</h2>
+            <h2>{{ 'Ràng buộc' | tr }}</h2>
             <ul>
               {% for item in session.current_question.constraints %}
                 <li>{{ item }}</li>
@@ -50,11 +60,11 @@
           </div>
         {% endif %}
 
-        {% if session.current_question.source.url %}
-          <p class="form-hint">
-            Nguồn tham chiếu đã xác minh:
-            <a href="{{ session.current_question.source.url }}" rel="noopener noreferrer" target="_blank">
-              {{ session.current_question.source.source_id }}
+        {% if src and src.url %}
+          <p class="form-hint" data-source-id="{{ src.source_id }}">
+            {{ 'Nguồn tham chiếu đã xác minh:' | tr }}
+            <a href="{{ src.url }}" rel="noopener noreferrer" target="_blank">
+              {{ src_title }}
             </a>
           </p>
         {% endif %}
@@ -65,16 +75,16 @@
         <input type="hidden" name="question_version" value="{{ session.current_question.version }}">
         <input type="hidden" name="client_submission_id" value="{{ submission_id }}">
         <div class="form-field">
-          <label class="form-label" for="answer-text">Câu trả lời của bạn</label>
+          <label class="form-label" for="answer-text">{{ 'Câu trả lời của bạn' | tr }}</label>
           <textarea id="answer-text" name="text" class="form-textarea" rows="9" maxlength="20000" required>{{ answer_text }}</textarea>
-          <p class="form-hint">Bài gốc được lưu trước khi đánh giá. Kết quả minh họa được ghi nhãn rõ khi dùng chế độ fixture.</p>
+          <p class="form-hint">{{ 'Bài gốc được lưu trước khi đánh giá. Kết quả minh họa được ghi nhãn rõ khi dùng chế độ fixture.' | tr }}</p>
         </div>
         <div class="action-row">
-          <button type="submit" class="btn btn--primary">Lưu bài và đánh giá</button>
+          <button type="submit" class="btn btn--primary">{{ 'Lưu bài và đánh giá' | tr }}</button>
         </div>
       </form>
     {% else %}
-      <p>Phiên luyện tập này đã kết thúc ({{ session.progress.answered_count }}/{{ session.progress.total_questions }} câu đã lưu).</p>
+      <p>{{ t('legacy.ended', count=session.progress.answered_count, total=session.progress.total_questions) }}</p>
     {% endif %}
   </div>
 </section>

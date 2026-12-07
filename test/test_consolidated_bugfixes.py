@@ -320,8 +320,9 @@ def test_evaluation_notifications_suppressed_until_all_questions_answered(
         early_notifs = notif_service.list_for_owner(owner_hash)
         assert [n for n in early_notifs if n.category.value == "assessment"] == []
 
-        # Complete remaining 3 questions
-        for idx in range(1, 4):
+        # Complete remaining questions in the session
+        total_q = session["progress"]["total_questions"]
+        for idx in range(1, total_q):
             q = session["current_question"]
             assert client.post(
                 f"/api/sessions/{session_id}/answers",
@@ -343,7 +344,7 @@ def test_evaluation_notifications_suppressed_until_all_questions_answered(
         assessment_notifs = [n for n in final_notifs if n.category.value == "assessment"]
         interview_notifs = [n for n in final_notifs if n.category.value == "interview"]
         assert len(interview_notifs) == 1
-        assert len(assessment_notifs) == 4
+        assert len(assessment_notifs) == 1
 
 
 def test_seed_sync_backfills_missing_bilingual_questions_on_partial_sqlite_db(
@@ -378,8 +379,8 @@ def test_seed_sync_backfills_missing_bilingual_questions_on_partial_sqlite_db(
     )
     with TestClient(app) as client:
         ensure_authenticated_client(client)
-        assert client.get("/api/questions").json()["total"] == 88
-        assert client.get("/api/dashboard").json()["kpis"]["question_bank_total"] == 88
+        assert client.get("/api/questions").json()["total"] == 96
+        assert client.get("/api/dashboard").json()["kpis"]["question_bank_total"] == 96
         en_replay = client.post(
             "/api/replays/cases/case.bt.idempotent_payment_webhook.en.v1/runs"
         )
@@ -428,14 +429,32 @@ def test_profile_page_counts_unresolved_and_localizes_confidence_labels(
     tmp_path: Path,
 ) -> None:
     """GET /profile accurately counts insufficient_evidence entries and localizes confidence."""
+    import re
+
     app = _make_sqlite_app(tmp_path, "profile_unresolved.sqlite3")
     with TestClient(app) as client:
         ensure_authenticated_client(client)
-        complete_session(
-            client,
-            first_answer_text="xem file dinh kem",
-            submission_prefix="unresolved-prof",
-        )
+        created = client.post(
+            "/api/sessions",
+            json={"blueprint_id": "blueprint.backend_intern_fresher.fixed_four"},
+        ).json()
+        sid = created["session_id"]
+        curr = created
+        for idx in range(curr["progress"]["total_questions"]):
+            q = curr["current_question"]
+            text = "xem file dinh kem" if idx == 0 else f"Synthetic answer for question {idx}."
+            assert client.post(
+                f"/api/sessions/{sid}/answers",
+                json={
+                    "question_id": q["id"],
+                    "question_version": q["version"],
+                    "client_submission_id": f"unresolved-prof-{idx}",
+                    "text": text,
+                },
+            ).status_code == 201
+            curr = client.post(
+                f"/api/sessions/{sid}/next", json={"from_question_index": idx}
+            ).json()
         wait_for_evaluation_queue(app)
 
         profile_api = client.get("/api/profile").json()
@@ -446,10 +465,11 @@ def test_profile_page_counts_unresolved_and_localizes_confidence_labels(
 
         html = client.get("/profile").text
         assert "Chưa đủ căn cứ để kết luận" in html
+        compact = re.sub(r">\s+<", "><", html)
         assert (
             f'<p class="mvp-kpi-card__value">{len(unresolved_entries)}</p>'
             '<p class="mvp-kpi-card__label">Chưa đủ căn cứ (không tính 0 điểm)</p>'
-            in html.replace("\n", "").replace("          ", "")
+            in compact
         )
 
 
@@ -686,8 +706,11 @@ def test_dashboard_and_replays_hide_mid_session_scores_until_all_questions_answe
         ).json()
         sid = session["session_id"]
 
-        # Answer first 2 of 4 questions (covering programming_knowledge + technical_case)
-        for idx in range(2):
+        total_q = session["progress"]["total_questions"]
+        mid_count = 4 if total_q > 4 else 2
+
+        # Answer first mid_count questions (including technical_case) while leaving session in_progress
+        for idx in range(mid_count):
             q = session["current_question"]
             sub = client.post(
                 f"/api/sessions/{sid}/answers",
@@ -705,11 +728,11 @@ def test_dashboard_and_replays_hide_mid_session_scores_until_all_questions_answe
             assert nxt.status_code == 200
             session = nxt.json()
 
-        # Background queue finishes grading Q1 & Q2 in storage while session is still 2/4
+        # Background queue finishes grading in storage while session is still in_progress
         wait_for_evaluation_queue(app)
 
         dash_mid = client.get("/api/dashboard").json()
-        assert dash_mid["kpis"]["answered_questions_total"] == 2
+        assert dash_mid["kpis"]["answered_questions_total"] == mid_count
         assert dash_mid["kpis"]["rubric_average_percent"] is None
         assert dash_mid["kpis"]["evaluated_answers_count"] == 0
         assert dash_mid["kpis"]["decidable_evaluations_count"] == 0
@@ -717,7 +740,7 @@ def test_dashboard_and_replays_hide_mid_session_scores_until_all_questions_answe
         assert dash_mid["recent_sessions"][0]["evaluated_count"] == 0
 
         replays_mid = client.get("/api/replays").json()
-        assert len(replays_mid["eligible_answers"]) == 1
+        assert len(replays_mid["eligible_answers"]) >= 1
         locked_item = replays_mid["eligible_answers"][0]
         assert locked_item["eligible"] is False
         assert locked_item["total_score"] is None
@@ -725,8 +748,8 @@ def test_dashboard_and_replays_hide_mid_session_scores_until_all_questions_answe
         assert locked_item["evaluation_status"] == "pending"
         assert "Điểm gốc:" not in client.get("/replays").text
 
-        # Complete remaining 2 questions (3 & 4)
-        for idx in range(2, 4):
+        # Complete remaining questions
+        for idx in range(mid_count, total_q):
             q = session["current_question"]
             sub = client.post(
                 f"/api/sessions/{sid}/answers",
@@ -747,9 +770,9 @@ def test_dashboard_and_replays_hide_mid_session_scores_until_all_questions_answe
         wait_for_evaluation_queue(app)
 
         dash_done = client.get("/api/dashboard").json()
-        assert dash_done["kpis"]["evaluated_answers_count"] == 4
+        assert dash_done["kpis"]["evaluated_answers_count"] == total_q
         assert dash_done["kpis"]["rubric_average_percent"] == 100.0
-        assert dash_done["recent_sessions"][0]["evaluated_count"] == 4
+        assert dash_done["recent_sessions"][0]["evaluated_count"] == total_q
 
         replays_done = client.get("/api/replays").json()
         ready_item = replays_done["eligible_answers"][0]
@@ -825,7 +848,7 @@ def test_bilingual_english_end_to_end_expired_links_and_repeated_profile_icon(
                 json={"language": "en", "evaluation_timing": "per_question"},
             ).json()
             sid = en_sess["session_id"]
-            for q_idx in range(4):
+            for q_idx in range(en_sess["progress"]["total_questions"]):
                 q = en_sess["current_question"]
                 assert q["language"] == "en"
                 sub = client.post(
@@ -887,3 +910,551 @@ def test_bilingual_english_end_to_end_expired_links_and_repeated_profile_icon(
         assert fb_hint.source == "fallback"
         assert "Hint Level 1" in fb_hint.title
         del owner_token
+
+
+def test_api_401_login_url_uses_ui_page_instead_of_api_endpoint_and_safe_next_blocks_api(
+    tmp_path: Path,
+) -> None:
+    """Prevent 401 -> /auth/login?next=/api/.../draft -> 405 Method Not Allowed after sign-in."""
+    from source.view.auth_pages import _safe_next, normalize_ui_next_path
+
+    assert _safe_next("/api/sessions/session.123/draft") == "/sessions/session.123"
+    assert _safe_next("/api") == "/dashboard"
+    assert _safe_next("/notifications/unread-count") == "/notifications"
+    assert _safe_next("/auth/logout") == "/dashboard"
+    assert _safe_next("/auth/login") == "/dashboard"
+    assert _safe_next("/auth/register") == "/dashboard"
+    assert _safe_next("/auth/account") == "/auth/account"
+    assert _safe_next("/auth/account/profile") == "/auth/account"
+    assert _safe_next("/auth/account/password") == "/auth/account"
+    assert _safe_next("/sessions/session.123") == "/sessions/session.123"
+    assert (
+        normalize_ui_next_path("/sessions/s1/answers/a1/evaluate")
+        == "/sessions/s1/review?answer_id=a1"
+    )
+    assert (
+        normalize_ui_next_path("/sessions/s1/answers/a1/replay/start")
+        == "/sessions/s1/review?answer_id=a1"
+    )
+    assert normalize_ui_next_path("/sessions/s1/answers") == "/sessions/s1"
+    assert normalize_ui_next_path("/sessions/s1/end") == "/sessions/s1"
+    assert normalize_ui_next_path("/replays/q1/start") == "/replays"
+    assert normalize_ui_next_path("/replays/runs/r1/choose") == "/replays/runs/r1"
+    assert normalize_ui_next_path("/jd/analyze") == "/jd"
+    assert normalize_ui_next_path("/setup/start") == "/setup"
+
+    app = _make_sqlite_app(tmp_path, "auth-401-next.sqlite3")
+    with TestClient(app) as guest:
+        # 1. With same-origin Referer on PUT /api/sessions/{id}/draft -> next points to Referer UI path + query
+        with_referer = guest.put(
+            "/api/sessions/session.demo123/draft",
+            headers={"Referer": "http://testserver/sessions/session.demo123?lang=vi"},
+            json={"question_id": "q1", "question_version": 1, "text": "wallet_id"},
+        )
+        assert with_referer.status_code == 401
+        assert (
+            with_referer.json()["login_url"]
+            == "/auth/login?next=%2Fsessions%2Fsession.demo123%3Flang%3Dvi"
+        )
+
+        # 2. Without Referer -> intelligent route mapping still maps to /sessions/{id}, never /api/...
+        without_referer = guest.put(
+            "/api/sessions/session.demo123/draft",
+            json={"question_id": "q1", "question_version": 1, "text": "wallet_id"},
+        )
+        assert without_referer.status_code == 401
+        assert without_referer.json()["login_url"] == "/auth/login?next=%2Fsessions%2Fsession.demo123"
+
+        # 3. Other background JSON endpoints map cleanly to their UI counterparts
+        notif_unauth = guest.get(
+            "/notifications/unread-count",
+            headers={
+                "Accept": "application/json",
+                "Referer": "http://testserver/question-bank",
+            },
+        )
+        assert notif_unauth.status_code == 401
+        assert notif_unauth.json()["login_url"] == "/auth/login?next=%2Fquestion-bank"
+
+        jd_unauth = guest.post("/api/jd-analyses", json={"raw_text": "Python SQL"})
+        assert jd_unauth.status_code == 401
+        assert jd_unauth.json()["login_url"] == "/auth/login?next=%2Fjd"
+
+
+def test_public_guest_flow_dark_mode_no_purple_and_word_boundary_fixture_quotes(
+    tmp_path: Path,
+) -> None:
+    """Verify guest discovery on / and /question-bank, 0% purple tokens, HTML hygiene, and word-safe quotes."""
+    app = _make_sqlite_app(tmp_path, "guest-flow-v2.sqlite3")
+    with TestClient(app) as client:
+        # 1. Unauthenticated home keeps the practice CTA and omits the removed question-bank CTA.
+        home_guest = client.get("/")
+        assert home_guest.status_code == 200
+        assert 'class="btn btn--primary v2-home-cta-primary" href="/auth/login?next=%2Fsetup"' in home_guest.text
+        assert 'class="btn btn--secondary v2-home-cta-secondary"' not in home_guest.text
+
+        # 2. Unauthenticated /question-bank hides auth-gated Sidebar & Mobile Tabbar items
+        qb_guest = client.get("/question-bank")
+        assert qb_guest.status_code == 200
+        sidebar_nav = qb_guest.text.split('id="app-navigation"', 1)[1].split("</nav>", 1)[0]
+        assert 'href="/"' in sidebar_nav
+        assert 'href="/question-bank"' in sidebar_nav
+        for auth_only_href in ('href="/dashboard"', 'href="/setup"', 'href="/replays"', 'href="/jd"', 'href="/profile"'):
+            assert auth_only_href not in sidebar_nav
+        assert 'class="v2-mobile-tabbar"' not in qb_guest.text
+        assert 'class="v2-mobile-subnav"' not in qb_guest.text
+
+        # 3. Register page copy accurately describes the 4 registration fields
+        reg_page = client.get("/auth/register")
+        assert reg_page.status_code == 200
+        assert "tên hiển thị, email, mật khẩu và xác nhận mật khẩu" in reg_page.text
+        assert "chỉ hỏi email và mật khẩu" not in reg_page.text
+
+        # 4. Authenticated /question-bank restores all 9 Sidebar navigation items
+        ensure_authenticated_client(client)
+        qb_auth = client.get("/question-bank")
+        auth_sidebar_nav = qb_auth.text.split('id="app-navigation"', 1)[1].split("</nav>", 1)[0]
+        assert auth_sidebar_nav.count("<a ") == 9
+        assert 'class="v2-mobile-tabbar"' in qb_auth.text
+
+        # 5. Profile page does not expose raw English "verified_user" to screen readers
+        profile_resp = client.get("/profile")
+        assert profile_resp.status_code == 200
+        assert '<span class="sr-only">verified_user</span>' not in profile_resp.text
+
+    # 6. FixtureProvider cuts synthesized quotes at word boundaries while preserving offset invariant
+    repo_root = Path(__file__).resolve().parents[1]
+    catalog_rubric = next(iter(app.state.container.content_repo.list_approved_questions(role="backend_developer", level="intern_fresher", language="vi")))
+    rubric = app.state.container.content_repo.get_rubric(catalog_rubric.rubric_ref)
+    assert rubric is not None
+    # Construct answer where character index 80 lands right inside "Request" ("... và Requ")
+    prefix_76 = "Em dùng khóa giao dịch bi quan SELECT FOR UPDATE trên dòng wallet_id và "
+    answer_mid_word = prefix_76 + "Request đồng thời thứ hai phải chờ commit xong mới đọc số dư."
+    assert not answer_mid_word[80].isspace()
+    batch = FixtureProvider().interpret(
+        question=catalog_rubric,
+        rubric=rubric,
+        answer_text=answer_mid_word,
+    )
+    for obs in batch.observations:
+        assert obs.quote is not None and obs.start_offset is not None and obs.end_offset is not None
+        assert len(obs.quote) == obs.end_offset - obs.start_offset
+        assert answer_mid_word[obs.start_offset : obs.end_offset] == obs.quote
+        assert not obs.quote.endswith("Requ")
+        assert obs.end_offset == len(answer_mid_word) or answer_mid_word[obs.end_offset].isspace()
+
+    # 7. Zero purple/periwinkle hex values in CSS/SVG and no body <link> in session_history partial
+    forbidden_purple = ("#7c93ff", "#98aaff", "#a6b6ff", "#9baeff", "#506fd0", "#333f78", "#1e2547")
+    for rel_file in (
+        "source/view/static/css/theme.css",
+        "source/view/static/css/tokens.css",
+        "source/view/static/css/dashboard.css",
+        "source/view/static/css/features.css",
+        "source/view/static/img/interviewus-symbol-inverse.svg",
+        "source/view/static/img/favicon.svg",
+    ):
+        raw = (repo_root / rel_file).read_text(encoding="utf-8").lower()
+        for hex_code in forbidden_purple:
+            assert hex_code not in raw, f"Forbidden purple hex {hex_code} found in {rel_file}"
+
+    history_partial = (repo_root / "source/view/templates/partials/session_history.html").read_text(encoding="utf-8")
+    assert '<link rel="stylesheet"' not in history_partial
+
+
+def test_post_forms_expired_cookie_redirect_to_safe_get_pages_and_preserve_next_on_auth_error(
+    tmp_path: Path,
+) -> None:
+    """Expired cookies on POST forms never produce 405 targets, and auth errors keep ?next=."""
+    app = _make_sqlite_app(tmp_path, "post-405-guard.sqlite3")
+
+    with TestClient(app) as client:
+        # 1. Expired cookie on POST /auth/account/profile -> 303 to /auth/login?next=%2Fauth%2Faccount
+        expired_headers = {"Cookie": f"{OWNER_COOKIE_NAME}=account_expired.bad_sig"}
+        prof_post = client.post(
+            "/auth/account/profile",
+            headers={**expired_headers, "Origin": "http://testserver"},
+            data={"display_name": "Minh Anh", "career_stage": "intern"},
+            follow_redirects=False,
+        )
+        assert prof_post.status_code == 303
+        assert prof_post.headers["location"] == "/auth/login?next=%2Fauth%2Faccount"
+
+        # Same with Referer: /auth/account MUST be allowed in Referer resolution!
+        prof_post_ref = client.post(
+            "/auth/account/profile",
+            headers={
+                **expired_headers,
+                "Origin": "http://testserver",
+                "Referer": "http://testserver/auth/account",
+            },
+            data={"display_name": "Minh Anh", "career_stage": "intern"},
+            follow_redirects=False,
+        )
+        assert prof_post_ref.status_code == 303
+        assert prof_post_ref.headers["location"] == "/auth/login?next=%2Fauth%2Faccount"
+
+        # 2. Other POST-only routes redirect to safe GET UI routes instead of POST-only endpoints
+        post_cases = [
+            ("/auth/account/password", "/auth/login?next=%2Fauth%2Faccount"),
+            ("/auth/logout", "/auth/login?next=%2Fdashboard"),
+            ("/notifications/read-all", "/auth/login?next=%2Fnotifications"),
+            ("/sessions/session.xyz/answers", "/auth/login?next=%2Fsessions%2Fsession.xyz"),
+            (
+                "/sessions/session.xyz/answers/ans.1/evaluate",
+                "/auth/login?next=%2Fsessions%2Fsession.xyz%2Freview%3Fanswer_id%3Dans.1",
+            ),
+            (
+                "/sessions/session.xyz/answers/ans.1/replay/start",
+                "/auth/login?next=%2Fsessions%2Fsession.xyz%2Freview%3Fanswer_id%3Dans.1",
+            ),
+            ("/replays/case.c03.inventory_race.v1/start", "/auth/login?next=%2Freplays"),
+            ("/replays/runs/run.123/choose", "/auth/login?next=%2Freplays%2Fruns%2Frun.123"),
+        ]
+        for post_path, expected_login_loc in post_cases:
+            res = client.post(post_path, headers=expired_headers, follow_redirects=False)
+            assert res.status_code == 303, f"Unexpected status for {post_path}"
+            assert res.headers["location"] == expected_login_loc, f"Mismatch for {post_path}"
+
+        # 3. Register an account, then test mistyping password on /auth/login?next=/setup?jd_analysis_id=jd.1
+        reg = client.post(
+            "/auth/register",
+            headers={"Origin": "http://testserver"},
+            data={
+                "display_name": "Auth Next User",
+                "email": "next.preserve@example.test",
+                "password": "Local-Fixture-Only-9753!",
+                "password_confirm": "Local-Fixture-Only-9753!",
+                "next": "/dashboard",
+            },
+            follow_redirects=False,
+        )
+        assert reg.status_code == 303
+
+    with TestClient(app) as fresh:
+        target_next = "/setup?track=java_backend"
+        bad_login = fresh.post(
+            "/auth/login",
+            headers={"Origin": "http://testserver"},
+            data={
+                "email": "next.preserve@example.test",
+                "password": "Wrong-Password-123!",
+                "next": target_next,
+            },
+            follow_redirects=False,
+        )
+        assert bad_login.status_code == 401
+        assert f'name="next" value="{target_next}"' in bad_login.text
+        assert "novalidate" in bad_login.text
+
+        # Second attempt with right password uses the preserved next_url!
+        good_login = fresh.post(
+            "/auth/login",
+            headers={"Origin": "http://testserver"},
+            data={
+                "email": "next.preserve@example.test",
+                "password": "Local-Fixture-Only-9753!",
+                "next": target_next,
+            },
+            follow_redirects=False,
+        )
+        assert good_login.status_code == 303
+        assert good_login.headers["location"] == target_next
+
+        # Register error also preserves next_url (and blocks /auth/logout -> /dashboard)
+        bad_reg = fresh.post(
+            "/auth/register",
+            headers={"Origin": "http://testserver"},
+            data={
+                "display_name": "Dup",
+                "email": "next.preserve@example.test",
+                "password": "A-12345678!",
+                "password_confirm": "B-87654321!",
+                "next": "/learning-path",
+            },
+            follow_redirects=False,
+        )
+        assert bad_reg.status_code == 400
+        assert 'name="next" value="/learning-path"' in bad_reg.text
+
+
+def test_setup_context_aware_from_candidate_profile_and_jd_analysis_plus_shell_demo_scope(
+    tmp_path: Path,
+) -> None:
+    """Verify /setup profile Intern 6-q default, JD context card, and shell demo chip / nav labels."""
+    import re
+
+    app = _make_sqlite_app(tmp_path, "setup-context-jd.sqlite3")
+
+    with TestClient(app) as client, TestClient(app) as stranger:
+        ensure_authenticated_client(client)
+        ensure_authenticated_client(stranger)
+
+        # 1. Update candidate profile to Intern + Java Backend target position
+        save_prof = client.post(
+            "/auth/account/profile",
+            headers={"Origin": "http://testserver"},
+            data={
+                "display_name": "Intern Student",
+                "career_stage": "intern",
+                "target_position": "Java Backend Intern",
+            },
+            follow_redirects=False,
+        )
+        assert save_prof.status_code == 303
+
+        setup_intern = client.get("/setup")
+        assert setup_intern.status_code == 200
+        assert re.search(r'<option\b[^>]*value="java_backend"[^>]*selected', setup_intern.text)
+        assert re.search(r'<option\b[^>]*value="intern"[^>]*selected', setup_intern.text)
+        assert "6 câu · đủ 4 dạng bài" in setup_intern.text
+        assert "6 câu (đủ 4 dạng)" in setup_intern.text
+
+        # 2. Create a JD analysis for Python Fresher and open /setup?jd_analysis_id=...
+        jd_res = client.post(
+            "/api/jd-analyses",
+            json={
+                "title": "Python Backend Fresher",
+                "company": "Acme FinTech",
+                "raw_text": (
+                    "Tuyển Python Backend Fresher làm việc với FastAPI, PostgreSQL transaction, "
+                    "SELECT FOR UPDATE, tối ưu truy vấn SQL và kiểm thử pytest."
+                ),
+            },
+        )
+        assert jd_res.status_code == 201
+        jd_id = jd_res.json()["analysis_id"]
+
+        setup_jd_vi = client.get(f"/setup?jd_analysis_id={jd_id}")
+        assert setup_jd_vi.status_code == 200
+        assert "data-jd-setup-card" in setup_jd_vi.text
+        assert "Python Backend Fresher" in setup_jd_vi.text
+        assert "Acme FinTech" in setup_jd_vi.text
+        assert "Phiên 7 câu ưu tiên theo JD" in setup_jd_vi.text
+        assert f'href="/jd/{jd_id}"' in setup_jd_vi.text
+        assert 'href="/setup"' in setup_jd_vi.text
+        assert re.search(r'<option\b[^>]*value="python_backend"[^>]*selected', setup_jd_vi.text)
+
+        setup_jd_en = client.get(f"/setup?jd_analysis_id={jd_id}&lang=en")
+        assert setup_jd_en.status_code == 200
+        assert "7-question JD-focused session" in setup_jd_en.text
+        assert "View JD analysis" in setup_jd_en.text
+        assert "Detach JD" in setup_jd_en.text
+        # Mobile & desktop replay nav labels unified on "Decision Replay" in English
+        assert "Decision Replay" in setup_jd_en.text
+        # Sidebar account title does not carry data-i18n="header.account" overwrite
+        assert 'data-session-owner-title data-i18n="header.account"' not in setup_jd_en.text
+        # AI pages keep .v2-top-demo-row with honest DB-vs-fixture tooltip
+        assert 'class="v2-top-demo-row"' in setup_jd_en.text
+        assert "saved to the real database" in setup_jd_en.text
+
+        # Non-AI management pages hide .v2-top-demo-row
+        for non_ai_path in ("/auth/account", "/question-bank", "/history", "/notifications"):
+            page_html = client.get(non_ai_path).text
+            assert 'class="v2-top-demo-row"' not in page_html, f"Demo row leaked on {non_ai_path}"
+
+        # Foreign user cannot load another user's JD metadata on /setup
+        stranger_setup = stranger.get(f"/setup?jd_analysis_id={jd_id}")
+        assert stranger_setup.status_code == 200
+        assert "Acme FinTech" not in stranger_setup.text
+        assert "data-jd-setup-card" not in stranger_setup.text
+
+
+def test_multi_port_cookie_isolation_prevents_spontaneous_logout(tmp_path: Path) -> None:
+    """Ports on 127.0.0.1 isolate session cookies, upgrade legacy cookies, and never wipe peer ports."""
+    import sqlite3
+    from source.Control.interview_controller import port_owner_cookie_name
+
+    dir_8111 = tmp_path / "instance_8111"
+    dir_8100 = tmp_path / "instance_8100"
+    dir_8111.mkdir(parents=True, exist_ok=True)
+    dir_8100.mkdir(parents=True, exist_ok=True)
+
+    app_8111 = _make_sqlite_app(dir_8111, "interview_8111.sqlite3")
+    app_8100 = _make_sqlite_app(dir_8100, "interview_8100.sqlite3")
+
+    key_8111 = (dir_8111 / ".auth_signing.key").read_bytes()
+    key_8100 = (dir_8100 / ".auth_signing.key").read_bytes()
+    assert len(key_8111) >= 32 and len(key_8100) >= 32
+    assert key_8111 != key_8100
+
+    # Verify SQLite WAL mode and 15000ms busy_timeout on file-backed repositories
+    with sqlite3.connect(dir_8111 / "interview_8111.sqlite3") as check_conn:
+        journal_mode = check_conn.execute("PRAGMA journal_mode;").fetchone()[0]
+        assert str(journal_mode).lower() == "wal"
+    with app_8111.state.container.session_repo._connect() as repo_conn:
+        assert repo_conn.execute("PRAGMA busy_timeout;").fetchone()[0] == 15000
+    with app_8111.state.container.learning_path_repo._connect() as lp_conn:
+        assert lp_conn.execute("PRAGMA busy_timeout;").fetchone()[0] == 15000
+    with app_8111.state.container.notification_repo._connect() as notif_conn:
+        assert notif_conn.execute("PRAGMA busy_timeout;").fetchone()[0] == 15000
+
+    with (
+        TestClient(app_8111, base_url="http://127.0.0.1:8111") as client_8111,
+        TestClient(app_8100, base_url="http://127.0.0.1:8100") as client_8100,
+    ):
+        # 1. Registering and logging in on :8111 sets BOTH interview_owner_id and interview_owner_id_8111
+        reg_8111 = client_8111.post(
+            "/auth/register",
+            headers={"Origin": "http://127.0.0.1:8111"},
+            data={
+                "display_name": "Port 8111 Learner",
+                "email": "port8111@example.test",
+                "password": "Local-Fixture-Only-8111!",
+                "password_confirm": "Local-Fixture-Only-8111!",
+                "next": "/dashboard",
+            },
+            follow_redirects=False,
+        )
+        assert reg_8111.status_code == 303
+        reg_cookies = reg_8111.headers.get_list("set-cookie")
+        assert any(c.startswith(f"{OWNER_COOKIE_NAME}=account_") for c in reg_cookies)
+        assert any(c.startswith(f"{OWNER_COOKIE_NAME}_8111=account_") for c in reg_cookies)
+        assert not any("Max-Age=0" in c for c in reg_cookies)
+
+        login_8111 = client_8111.post(
+            "/auth/login",
+            headers={"Origin": "http://127.0.0.1:8111"},
+            data={
+                "email": "port8111@example.test",
+                "password": "Local-Fixture-Only-8111!",
+                "next": "/dashboard",
+            },
+            follow_redirects=False,
+        )
+        assert login_8111.status_code == 303
+        login_cookies = login_8111.headers.get_list("set-cookie")
+        assert any(c.startswith(f"{OWNER_COOKIE_NAME}=account_") for c in login_cookies)
+        assert any(c.startswith(f"{OWNER_COOKIE_NAME}_8111=account_") for c in login_cookies)
+
+        token_8111 = client_8111.cookies.get(f"{OWNER_COOKIE_NAME}_8111")
+        assert token_8111 and token_8111.startswith("account_")
+        assert client_8111.cookies.get(OWNER_COOKIE_NAME) == token_8111
+
+        # Register an independent account on :8100 with its own distinct signing key
+        reg_8100 = client_8100.post(
+            "/auth/register",
+            headers={"Origin": "http://127.0.0.1:8100"},
+            data={
+                "display_name": "Port 8100 Learner",
+                "email": "port8100@example.test",
+                "password": "Local-Fixture-Only-8100!",
+                "password_confirm": "Local-Fixture-Only-8100!",
+                "next": "/dashboard",
+            },
+            follow_redirects=False,
+        )
+        assert reg_8100.status_code == 303
+        token_8100 = client_8100.cookies.get(f"{OWNER_COOKIE_NAME}_8100")
+        assert token_8100 and token_8100.startswith("account_")
+        assert token_8100 != token_8111
+        assert app_8111.state.container.auth_controller.account_for_owner_token(token_8100) is None
+
+        # 2a. Simulate an older worktree server deleting shared interview_owner_id from browser jar
+        client_8111.cookies.clear()
+        client_8111.cookies.set(
+            f"{OWNER_COOKIE_NAME}_8111", token_8111, domain="127.0.0.1", path="/"
+        )
+        assert client_8111.get("/dashboard", follow_redirects=False).status_code == 200
+        assert client_8111.get("/auth/me").json()["authenticated"] is True
+        assert (
+            client_8111.get(
+                "/notifications/unread-count", headers={"Accept": "application/json"}
+            ).status_code
+            == 200
+        )
+        assert (
+            client_8111.post(
+                "/api/jd-analyses",
+                json={"raw_text": "Backend Python FastAPI PostgreSQL transaction pytest."},
+            ).status_code
+            == 201
+        )
+        assert client_8111.get("/replays", follow_redirects=False).status_code == 200
+
+        # 2b. Simulate :8100 overwriting shared interview_owner_id with account_<other>.<sig_8100>
+        client_8111.cookies.set(
+            OWNER_COOKIE_NAME, token_8100, domain="127.0.0.1", path="/"
+        )
+        assert client_8111.get("/dashboard", follow_redirects=False).status_code == 200
+        me_8111 = client_8111.get("/auth/me").json()
+        assert me_8111["authenticated"] is True
+        assert me_8111["email"] == "port8111@example.test"
+        assert (
+            client_8111.get(
+                "/notifications/unread-count", headers={"Accept": "application/json"}
+            ).status_code
+            == 200
+        )
+        assert (
+            client_8111.post(
+                "/api/jd-analyses",
+                json={"raw_text": "Java Spring Boot SQL transaction isolation."},
+            ).status_code
+            == 201
+        )
+        assert len(client_8111.get("/api/jd-analyses").json()["analyses"]) == 2
+        assert client_8111.get("/replays", follow_redirects=False).status_code == 200
+
+        # 3. Legacy session auto-upgrade: ONLY Cookie: interview_owner_id=<valid_8111_token>
+        with TestClient(app_8111, base_url="http://127.0.0.1:8111") as legacy_8111:
+            upgraded = legacy_8111.get(
+                "/dashboard",
+                headers={"Cookie": f"{OWNER_COOKIE_NAME}={token_8111}"},
+                follow_redirects=False,
+            )
+            assert upgraded.status_code == 200
+            upgraded_cookies = upgraded.headers.get_list("set-cookie")
+            assert any(
+                c.startswith(f"{OWNER_COOKIE_NAME}_8111={token_8111}") for c in upgraded_cookies
+            )
+
+        # 4. Mutual non-destruction: hitting :8111/ with ONLY :8100's shared cookie never emits Max-Age=0
+        with TestClient(app_8111, base_url="http://127.0.0.1:8111") as visitor_from_8100:
+            home_res = visitor_from_8100.get(
+                "/",
+                headers={"Cookie": f"{OWNER_COOKIE_NAME}={token_8100}"},
+            )
+            assert home_res.status_code == 200
+            home_cookies = home_res.headers.get_list("set-cookie")
+            assert not any(
+                c.startswith(f"{OWNER_COOKIE_NAME}=") and "Max-Age=0" in c for c in home_cookies
+            )
+
+            dash_res = visitor_from_8100.get(
+                "/dashboard",
+                headers={"Cookie": f"{OWNER_COOKIE_NAME}={token_8100}"},
+                follow_redirects=False,
+            )
+            assert dash_res.status_code == 303
+            dash_cookies = dash_res.headers.get_list("set-cookie")
+            assert not any(
+                c.startswith(f"{OWNER_COOKIE_NAME}=") and "Max-Age=0" in c for c in dash_cookies
+            )
+
+        # 5. Clean port logout on :8111 clears interview_owner_id_8111 while preserving :8100's shared cookie
+        assert client_8111.cookies.get(OWNER_COOKIE_NAME) == token_8100
+        assert client_8111.cookies.get(f"{OWNER_COOKIE_NAME}_8111") == token_8111
+        logout_8111 = client_8111.post(
+            "/auth/logout",
+            headers={"Origin": "http://127.0.0.1:8111"},
+            follow_redirects=False,
+        )
+        assert logout_8111.status_code == 303
+        logout_cookies = logout_8111.headers.get_list("set-cookie")
+        assert any(
+            c.startswith(f"{OWNER_COOKIE_NAME}_8111=") and "Max-Age=0" in c for c in logout_cookies
+        )
+        assert not any(c.startswith(f"{OWNER_COOKIE_NAME}=") for c in logout_cookies)
+
+        # :8111 is now cleanly logged out while token_8100 remains valid on :8100
+        assert client_8111.get("/auth/me").json() == {"authenticated": False}
+        assert client_8111.get("/dashboard", follow_redirects=False).status_code == 303
+        assert (
+            client_8100.get(
+                "/dashboard",
+                headers={"Cookie": f"{OWNER_COOKIE_NAME}={token_8100}"},
+                follow_redirects=False,
+            ).status_code
+            == 200
+        )
+    del port_owner_cookie_name

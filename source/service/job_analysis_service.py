@@ -1,27 +1,63 @@
-"""Deterministic JD skill extraction and profile skill-gap analysis (X06/X07)."""
+"""Hybrid LinkedIn JD analysis, 3-group D11 preparation pack, and cross-feature seeds."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections import OrderedDict
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+import inspect
 import re
+from typing import Any, Literal
 from urllib.parse import urlparse
 from uuid import uuid4
 
-from source.Model.competency_profile import CompetencyProfileEntry, CompetencyState
+from source.Model.competency_profile import (
+    CompetencyProfileEntry,
+    CompetencyState,
+    compute_criterion_display_status,
+)
+from source.Model.evaluation import CriterionStatus, EvaluationStatus
 from source.Model.exercise import Exercise
-from source.Model.ids import SkillId
+from source.Model.ids import ExerciseId, QuestionId, SkillId
+from source.Model.interview import Answer, Session
 from source.Model.job_posting import (
+    AIEnrichmentStatus,
+    JDAITopicGuidance,
+    JDDetectedMetadata,
+    JDSectionKind,
+    JDTopicEvidenceSpan,
+    JDTopicExtraction,
+    JDWorkflowItem,
     JobAnalysisRecord,
     JobPosting,
     JobSkillEvidence,
+    RequirementTier,
     UnmatchedJobTerm,
 )
-from source.Model.repositories.interfaces import ContentRepository, JobPostingRepository
+from source.Model.question import Question
+from source.Model.repositories.interfaces import (
+    ContentRepository,
+    EvaluationRepository,
+    JobPostingRepository,
+    SessionRepository,
+)
 from source.service.competency_profile_service import CompetencyProfileService
+from source.service.content_localization_service import translate as translate_content
+from source.service.jd_preprocessor import PreprocessedJD, preprocess_linkedin_jd
+from source.service.jd_taxonomy import (
+    JDTopicSpec,
+    LESSON_CATALOG_METADATA,
+    LessonCatalogEntry,
+    PYTHON_RUNTIME_SPECIFIC_QUESTION_IDS,
+    TOPIC_SPECS_BY_ID,
+    extract_jd_taxonomy,
+)
+from source.service.providers.interfaces import ProviderErrorKind, ProviderFailureError
+from source.service.providers.jd_provider import FixtureJDPrepAdvisor, JDPrepAdvisor
 
-NORMALIZATION_VERSION = "jd_rules/v1"
+NORMALIZATION_VERSION = "jd_hybrid/v2"
 MAX_JD_TEXT_LENGTH = 30_000
+_MAX_IN_PROCESS_RECORD_CACHE = 128
 
 _CRITERION_TYPE_LABELS: dict[str, str] = {
     "behavior_explanation": "Giải thích hành vi mã",
@@ -33,6 +69,133 @@ _CRITERION_TYPE_LABELS: dict[str, str] = {
     "complexity_analysis": "Phân tích độ phức tạp",
 }
 
+_CRITERION_TYPE_LABELS_EN: dict[str, str] = {
+    "behavior_explanation": "Code behavior explanation",
+    "contract_preservation": "Caller & API contract preservation",
+    "test_design": "Test case design",
+    "failure_analysis": "Failure & concurrency analysis",
+    "invariant_preservation": "Data invariant preservation",
+    "correctness_argument": "Correctness reasoning",
+    "complexity_analysis": "Complexity analysis",
+}
+
+_REQUIREMENT_TIER_LABELS: dict[str, str] = {
+    "must_have": "Bắt buộc",
+    "nice_to_have": "Điểm cộng",
+    "context_only": "Ngữ cảnh tham khảo",
+}
+
+_REQUIREMENT_TIER_LABELS_EN: dict[str, str] = {
+    "must_have": "Core requirement",
+    "nice_to_have": "Nice-to-have",
+    "context_only": "Reference context",
+}
+
+_PROFILE_STATE_LABELS: dict[str, str] = {
+    "observed_strength": "Đã vững trong hồ sơ",
+    "needs_practice": "Cần luyện thêm",
+    "unresolved": "Chưa đủ bằng chứng",
+    "unobserved": "Chưa kiểm tra",
+}
+
+_PROFILE_STATE_LABELS_EN: dict[str, str] = {
+    "observed_strength": "Grounded in profile",
+    "needs_practice": "Needs practice",
+    "unresolved": "Insufficient evidence",
+    "unobserved": "Untested",
+}
+
+_SKILL_LABELS_EN: dict[str, str] = {
+    "skill.programming.code_semantics": "Explaining Code Behavior & Semantics",
+    "skill.backend.data_consistency": "Maintaining Backend Data Consistency",
+    "skill.algorithms.correctness_and_complexity": "Algorithmic Correctness & Complexity",
+    "skill.engineering.code_review_and_verification": "Code Review & Edge-Case Verification",
+}
+
+_EXERCISE_TRANSLATIONS_EN: dict[str, tuple[str, str]] = {
+    "exercise.programming.mutable_defaults_and_binding": (
+        "Isolating Mutable Defaults and Late-Bound Closure Variables in Python",
+        "Practice distinguishing definition-time vs call-time binding in Python while preserving caller parameter contracts (~25 min est.).",
+    ),
+    "exercise.backend.atomic_transaction_locking": (
+        "Preserving Data Invariants with Atomic Updates and Canonical Row Locking",
+        "Analyze check-then-act race windows and multi-row lock cycles across DB connections, then implement atomic updates preserving balance/stock invariants (~30 min est.).",
+    ),
+    "exercise.backend.rollback_invariant_test": (
+        "Writing Concurrency and Rollback Invariant Tests for Inventory Deductions",
+        "Design two independent verification tests: (1) concurrent requests competing for the last unit in stock and (2) injected failure proving full rollback (~25 min est.).",
+    ),
+    "exercise.algorithms.loop_invariant_and_bounds": (
+        "Loop Invariants, Complexity Bounds, and Array/Stack Edge-Case Matrices",
+        "Write a 3-step correctness argument (initialization, maintenance, termination), analyze time/space bounds, and verify boundary inputs (~30 min est.).",
+    ),
+    "exercise.engineering.contract_and_security_review": (
+        "Independent Review of Suggested Code: Output Contracts, Complexity & SQL Parameterization",
+        "Audit suggested code against function contracts (empty-input behavior, Big-O guarantees, parameterized SQL) and write counterexample tests (~25 min est.).",
+    ),
+}
+
+_LEGACY_QUESTION_TITLES: dict[str, tuple[str, str]] = {
+    "algo.c04.balanced_brackets_stack.v1": (
+        "Kiểm tra dấu ngoặc bằng ngăn xếp",
+        "Validate brackets using a stack",
+    ),
+    "algo.c04.bisect_left_bounds.v1": (
+        "Tìm vị trí chèn bằng tìm kiếm nhị phân",
+        "Find insertion index with binary search",
+    ),
+    "case.c03.inventory_race.v1": (
+        "Hai yêu cầu, một sản phẩm cuối cùng",
+        "Two concurrent requests, one last item in stock",
+    ),
+    "case.c03.transfer_deadlock.v1": (
+        "Tránh deadlock khi chuyển tiền",
+        "Prevent deadlocks during wallet transfers",
+    ),
+    "prog.c02.closure_late_binding.v1": (
+        "Closure và thời điểm gắn giá trị",
+        "Closures and late variable binding",
+    ),
+    "prog.c02.mutable_default_arg.v1": (
+        "Tham số mặc định có thể thay đổi",
+        "Mutable default arguments in Python",
+    ),
+    "review.c05.binary_search_precheck.v1": (
+        "Điều kiện trước khi tìm kiếm nhị phân",
+        "Preconditions before binary search",
+    ),
+    "review.c05.sql_query_parameterization.v1": (
+        "Truy vấn SQL với tham số an toàn",
+        "Safe parameterized SQL queries",
+    ),
+}
+
+_QUESTION_VARIANT_RE = re.compile(r"\.(?:vi|en)\.(v\d+)$")
+_VI_DIACRITIC_RE = re.compile(
+    r"[àáạảãăắằặẳẵâấầậẩẫèéẹẻẽêếềệểễìíịỉĩòóọỏõôốồộổỗơớờợởỡùúụủũưứừựửữỳýỵỷỹđ]",
+    re.I,
+)
+
+
+def _question_family_stem(qid: QuestionId | str) -> str:
+    return _QUESTION_VARIANT_RE.sub(r".\1", str(qid))
+
+
+@dataclass(frozen=True, slots=True)
+class _TopicQuestionEval:
+    """Latest completed question evaluation for an owner, preserving session track & family stem."""
+
+    question_id: QuestionId
+    question_stem: str
+    session_track: str
+    evaluated_at: datetime
+    met_count: int
+    partial_count: int
+    unmet_count: int
+    unresolved_count: int
+    weak_criterion_types: tuple[str, ...]
+    gap_ratio: float
+
 
 class JobAnalysisError(ValueError):
     """Base error for JD import and skill-gap workflows."""
@@ -43,58 +206,17 @@ class JobAnalysisNotFoundError(JobAnalysisError):
 
 
 class JobAnalysisForbiddenError(JobAnalysisError):
-    """Raised when a job analysis belongs to a different anonymous browser owner."""
+    """Raised when a job analysis belongs to a different browser/account owner."""
 
 
-# Deterministic bilingual patterns mapped strictly to the four canonical MVP SkillIds.
-_CATALOG_SKILL_PATTERNS: tuple[tuple[SkillId, str, str], ...] = (
-    (
-        SkillId("skill.programming.code_semantics"),
-        "Python / ngôn ngữ lập trình & ngữ nghĩa mã",
-        r"\b(?:python|java|golang|go\b|node\.?js|c#|oop|object[- ]oriented|closure|mutable|scope|"
-        r"clean code|exception handling|type hint|async/await|rest(?:ful)?\s+api)\b|"
-        r"ngôn ngữ lập trình|hướng đối tượng|ngữ nghĩa(?: của)? mã|xử lý ngoại lệ|lập trình backend",
-    ),
-    (
-        SkillId("skill.backend.data_consistency"),
-        "Cơ sở dữ liệu, giao dịch & tính nhất quán",
-        r"\b(?:postgresql|postgres|mysql|sql|relational database|rdbms|transaction|acid|mvcc|"
-        r"isolation level|row[- ]level lock|for update|deadlock|race condition|idempoten\w*|"
-        r"concurrency|data consistency|rollback)\b|"
-        r"cơ sở dữ liệu|giao dịch|nhất quán dữ liệu|khóa dữ liệu|tranh chấp dữ liệu|tồn kho",
-    ),
-    (
-        SkillId("skill.algorithms.correctness_and_complexity"),
-        "Cấu trúc dữ liệu, thuật toán & độ phức tạp",
-        r"\b(?:algorithm\w*|data structure\w*|big[- ]?o|time complexity|space complexity|"
-        r"binary search|hash ?map|hash ?table|sorting|tree|graph|dynamic programming|two pointer\w*)\b|"
-        r"thuật toán|cấu trúc dữ liệu|độ phức tạp|tối ưu hiệu năng|tìm kiếm nhị phân",
-    ),
-    (
-        SkillId("skill.engineering.code_review_and_verification"),
-        "Kiểm thử, đánh giá mã & xử lý biên",
-        r"\b(?:unit test\w*|integration test\w*|pytest|junit|tdd|code review|debugging|"
-        r"edge case\w*|verification|automated test\w*|static analysis|test coverage)\b|"
-        r"kiểm thử|đánh giá mã|review code|ca biên|trường hợp biên|gỡ lỗi|kiểm chứng",
-    ),
-)
-
-# Recognized backend terms outside the current 4-skill MVP catalog (reported transparently).
-_OUTSIDE_CATALOG_PATTERNS: tuple[tuple[str, str], ...] = (
-    ("Docker / Container", r"\b(?:docker|container\w*)\b"),
-    ("Kubernetes / Orchestration", r"\b(?:kubernetes|k8s)\b"),
-    ("Redis / Caching", r"\b(?:redis|memcached|caching|cache)\b"),
-    ("Message Queue (Kafka / RabbitMQ)", r"\b(?:kafka|rabbitmq|message queue|sqs)\b"),
-    ("Cloud (AWS / GCP / Azure)", r"\b(?:aws|amazon web services|gcp|google cloud|azure)\b"),
-    ("CI/CD & DevOps", r"\b(?:ci/cd|github actions|jenkins|gitlab ci|terraform)\b"),
-    ("GraphQL / gRPC", r"\b(?:graphql|grpc)\b"),
-    ("Microservices", r"\b(?:microservice\w*)\b"),
-    ("Frontend (React / Vue / TypeScript)", r"\b(?:react|vue\.?js|angular|typescript)\b"),
-)
+class JobAnalysisConflictError(JobAnalysisError):
+    """Raised when AI preparation enrichment is already in progress for the JD."""
 
 
 @dataclass(frozen=True, slots=True)
 class SkillGapItem:
+    """Legacy 4-skill gap item preserved for full API backward compatibility."""
+
     skill_id: SkillId
     skill_label: str
     profile_state: str  # "observed_strength" | "needs_practice" | "unresolved" | "unobserved"
@@ -105,7 +227,154 @@ class SkillGapItem:
 
 
 @dataclass(frozen=True, slots=True)
+class JDHighlightSpan:
+    """Non-overlapping highlight span for Figma `D11` left-pane JD reader."""
+
+    start_offset: int
+    end_offset: int
+    quote: str
+    highlight_kind: Literal["in_scope", "out_of_scope"]
+    topic_id: str
+    topic_label: str
+    requirement_tier: str
+
+
+@dataclass(frozen=True, slots=True)
+class JDRecommendedQuestion:
+    """Approved bank question mapped deterministically to a JD topic (no answer leaked)."""
+
+    question_id: QuestionId
+    version: int
+    category: str
+    difficulty: str
+    language: str
+    prompt_excerpt: str
+    rubric_criteria_labels: tuple[str, ...]
+    has_decision_replay: bool
+    title: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class JDStrengthTopicItem:
+    """Group 1 (`Đã có căn cứ trong hồ sơ`) item on Figma `D11`."""
+
+    topic_id: str
+    topic_label: str
+    related_skill_ids: tuple[SkillId, ...]
+    profile_state: Literal["observed_strength"]
+    status_label: str
+    requirement_tier: Literal["must_have", "nice_to_have"]
+    requirement_label: str
+    evidence: tuple[JDTopicEvidenceSpan, ...]
+    explanation: str
+
+
+@dataclass(frozen=True, slots=True)
+class JDNeedsTrainingTopicItem:
+    """Group 2 (`Cần luyện thêm`) actionable preparation item ordered by deterministic `P(t)`."""
+
+    topic_id: str
+    topic_label: str
+    coverage_kind: Literal["assessed_in_bank", "roadmap_and_checklist"]
+    related_skill_ids: tuple[SkillId, ...]
+    profile_state: Literal["needs_practice", "unresolved", "unobserved"]
+    status_label: str
+    score: None
+    weak_criterion_types: tuple[str, ...]
+    priority_score: float
+    requirement_tier: Literal["must_have", "nice_to_have"]
+    requirement_label: str
+    evidence: tuple[JDTopicEvidenceSpan, ...]
+    jd_role_usage: str
+    subtopics_to_review: tuple[str, ...]
+    likely_interview_angles: tuple[str, ...]
+    practical_mini_task: str | None
+    recommended_questions: tuple[JDRecommendedQuestion, ...]
+    recommended_exercises: tuple[Exercise, ...]
+    recommended_lessons: tuple[LessonCatalogEntry, ...]
+    explanation: str
+
+
+@dataclass(frozen=True, slots=True)
+class JDOutOfScopeTopicItem:
+    """Group 3 (`Ngoài phạm vi bộ câu hỏi hiện tại`) transparent dashed-box item on `D11`."""
+
+    topic_id: str
+    topic_label: str
+    requirement_tier: Literal["must_have", "nice_to_have", "context_only"]
+    requirement_label: str
+    evidence: tuple[JDTopicEvidenceSpan, ...]
+    orientation_note: str
+
+
+@dataclass(frozen=True, slots=True)
+class JDSessionSeed:
+    """Cross-feature handoff seed from JD analysis into `D03` 6-7 question sessions / diagnostic."""
+
+    analysis_id: str
+    recommended_track: Literal["python_backend", "java_backend"]
+    detected_seniority: str
+    skill_weights: dict[SkillId, float]
+    must_have_skill_ids: tuple[SkillId, ...]
+    priority_criterion_types: tuple[str, ...]
+    candidate_question_ids: tuple[QuestionId, ...]
+    topic_ids: tuple[str, ...]
+    topic_weights: dict[str, float]
+
+    @property
+    def must_have_skills(self) -> tuple[SkillId, ...]:
+        return self.must_have_skill_ids
+
+
+@dataclass(frozen=True, slots=True)
+class JDLearningSeed:
+    """Cross-feature handoff seed from JD analysis into `D10` 5-stage personalized learning path."""
+
+    analysis_id: str
+    recommended_language: Literal["python", "java"]
+    recommended_technology: Literal["python", "java"]
+    recommended_track: Literal["python_backend", "java_backend"]
+    target_lesson_ids: tuple[str, ...]
+    lesson_priorities: dict[str, float]
+    lesson_reasons: dict[str, tuple[str, ...]]
+    topic_ids: tuple[str, ...]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "analysis_id": self.analysis_id,
+            "recommended_language": self.recommended_language,
+            "recommended_technology": self.recommended_technology,
+            "recommended_track": self.recommended_track,
+            "target_lesson_ids": self.target_lesson_ids,
+            "lesson_priorities": dict(self.lesson_priorities),
+            "lesson_reasons": {k: tuple(v) for k, v in self.lesson_reasons.items()},
+            "topic_ids": self.topic_ids,
+        }
+
+    def get(self, key: str, default: Any = None) -> Any:
+        return self.to_dict().get(key, default)
+
+
+@dataclass(frozen=True, slots=True)
+class JDPreparationPack:
+    """Complete structured preparation payload powering Figma `D11` 3 comparison groups."""
+
+    role_summary: str
+    seniority_note: str | None
+    recommended_track: Literal["python_backend", "java_backend"]
+    recommended_language: Literal["python", "java"]
+    workflows: tuple[JDWorkflowItem, ...]
+    grounded_strengths: tuple[JDStrengthTopicItem, ...]
+    needs_training_items: tuple[JDNeedsTrainingTopicItem, ...]
+    out_of_scope_items: tuple[JDOutOfScopeTopicItem, ...]
+    session_seed: JDSessionSeed
+    learning_seed: JDLearningSeed
+
+
+@dataclass(frozen=True, slots=True)
 class JobGapReport:
+    """Complete JD gap & preparation report returned by `JobAnalysisService`."""
+
     record: JobAnalysisRecord
     skill_gaps: tuple[SkillGapItem, ...]
     matched_catalog_skill_count: int
@@ -115,6 +384,8 @@ class JobGapReport:
     unresolved_count: int
     unmatched_term_count: int
     summary_note: str
+    highlight_spans: tuple[JDHighlightSpan, ...] = ()
+    preparation_pack: JDPreparationPack | None = None
 
 
 def _clean_optional(value: str | None, *, max_length: int) -> str | None:
@@ -138,8 +409,78 @@ def _validate_source_url(raw_url: str | None) -> str | None:
     return cleaned
 
 
+def _order_exercises_with_prerequisites(
+    target_ids: tuple[ExerciseId, ...],
+    exercises_by_id: dict[ExerciseId, Exercise],
+) -> tuple[Exercise, ...]:
+    """Return exercises in deterministic prerequisite-first topological order."""
+    ordered: list[Exercise] = []
+    visited: set[ExerciseId] = set()
+    visiting: set[ExerciseId] = set()
+
+    def visit(ex_id: ExerciseId) -> None:
+        if ex_id in visited or ex_id in visiting:
+            return
+        ex = exercises_by_id.get(ex_id)
+        if ex is None:
+            return
+        visiting.add(ex_id)
+        for prereq_id in ex.prerequisite_ids:
+            visit(prereq_id)
+        visiting.remove(ex_id)
+        visited.add(ex_id)
+        ordered.append(ex)
+
+    for tid in target_ids:
+        visit(tid)
+    return tuple(ordered)
+
+
+def compute_topic_priority_score(
+    *,
+    requirement_tier: RequirementTier,
+    profile_state: str,
+    coverage_kind: str,
+    max_selection_priority: float,
+    in_workflow: bool,
+) -> float:
+    """Compute deterministic priority score `P(t)` in `[0, 100]` (never invented by LLM)."""
+    w_tier = {
+        RequirementTier.MUST_HAVE: 1.0,
+        RequirementTier.NICE_TO_HAVE: 0.55,
+        RequirementTier.CONTEXT_ONLY: 0.25,
+    }.get(requirement_tier, 0.55)
+
+    if profile_state == "needs_practice":
+        clamped_sel = max(0.0, min(1.0, max_selection_priority))
+        w_gap = 0.75 + 0.25 * clamped_sel
+    elif profile_state == "unresolved":
+        # Distinct from needs_practice (0 score) and unobserved; requires verification without penalty.
+        w_gap = 0.70
+    elif profile_state == "unobserved":
+        w_gap = 0.65 if coverage_kind == "assessed_in_bank" else 0.50
+    else:
+        w_gap = 0.15
+
+    w_workflow = 1.0 if in_workflow else 0.30
+    return round(100.0 * (0.45 * w_tier + 0.40 * w_gap + 0.15 * w_workflow), 2)
+
+
+def _prompt_excerpt(prompt: str, max_chars: int = 160) -> str:
+    single_line = " ".join(prompt.split())
+    if len(single_line) <= max_chars:
+        return single_line
+    limit = max(1, max_chars - 1)
+    cut = single_line[:limit]
+    if not single_line[limit].isspace():
+        ws = cut.rfind(" ")
+        if ws >= max(16, limit // 2):
+            cut = cut[:ws]
+    return cut.rstrip(" ,;:-") + "…"
+
+
 class JobAnalysisService:
-    """Import raw JD text, extract evidence-backed skills, and compute deterministic gaps."""
+    """Import raw JD text, extract 2-tier topics, enrich safely via AI, and compute D11 prep pack."""
 
     def __init__(
         self,
@@ -147,10 +488,121 @@ class JobAnalysisService:
         content_repo: ContentRepository,
         job_repo: JobPostingRepository,
         profile_service: CompetencyProfileService,
+        jd_advisor: JDPrepAdvisor | None = None,
+        session_repo: SessionRepository | None = None,
+        evaluation_repo: EvaluationRepository | None = None,
     ) -> None:
         self._content_repo = content_repo
         self._job_repo = job_repo
         self._profile_service = profile_service
+        self._jd_advisor = jd_advisor
+        self._session_repo = session_repo
+        self._evaluation_repo = evaluation_repo
+        self._recent_records: OrderedDict[str, JobAnalysisRecord] = OrderedDict()
+
+    @staticmethod
+    def _call_advisor(
+        advisor: JDPrepAdvisor,
+        *,
+        posting: JobPosting,
+        preprocessed: PreprocessedJD,
+        topic_extractions: tuple[JDTopicExtraction, ...],
+        preferred_language: str = "vi",
+    ) -> Any:
+        try:
+            params = inspect.signature(advisor.advise).parameters
+        except (TypeError, ValueError):
+            params = {}
+        if "preferred_language" in params:
+            return advisor.advise(
+                posting=posting,
+                preprocessed=preprocessed,
+                topic_extractions=topic_extractions,
+                preferred_language=preferred_language,
+            )
+        return advisor.advise(
+            posting=posting,
+            preprocessed=preprocessed,
+            topic_extractions=topic_extractions,
+        )
+
+    def _remember_record(self, record: JobAnalysisRecord) -> None:
+        pid = record.posting.id
+        self._recent_records[pid] = record
+        self._recent_records.move_to_end(pid)
+        while len(self._recent_records) > _MAX_IN_PROCESS_RECORD_CACHE:
+            self._recent_records.popitem(last=False)
+
+    def _hydrate_record(self, record: JobAnalysisRecord) -> tuple[JobAnalysisRecord, PreprocessedJD]:
+        """Ensure legacy or partially-persisted rows carry full v2 metadata & topic extractions."""
+        cached = self._recent_records.get(record.posting.id)
+        if (
+            cached is not None
+            and cached.posting.owner_token_hash == record.posting.owner_token_hash
+            and record.detected_metadata is None
+            and not record.topic_extractions
+            and record.ai_enrichment is None
+            and record.ai_prep_status is AIEnrichmentStatus.PENDING
+        ):
+            record = cached
+
+        preprocessed = preprocess_linkedin_jd(record.posting.raw_text)
+        if record.detected_metadata is not None and record.topic_extractions:
+            topic_ids = {ext.topic_id for ext in record.topic_extractions}
+            if "topic.devops.docker_ci_deployment" in topic_ids and any(
+                ut.term_label == "Docker / Container" for ut in record.unmatched_terms
+            ):
+                cleaned_unmatched = tuple(
+                    ut for ut in record.unmatched_terms if ut.term_label != "Docker / Container"
+                )
+                record = replace(record, unmatched_terms=cleaned_unmatched)
+            return record, preprocessed
+
+        known_skill_ids = {skill.id for skill in self._content_repo.list_skills()}
+        tax = extract_jd_taxonomy(preprocessed, known_skill_ids=known_skill_ids)
+        hydrated = JobAnalysisRecord(
+            posting=record.posting,
+            matched_skills=record.matched_skills or tax.matched_skills,
+            unmatched_terms=record.unmatched_terms or tax.unmatched_terms,
+            detected_metadata=record.detected_metadata or preprocessed.metadata,
+            topic_extractions=record.topic_extractions or tax.topic_extractions,
+            ai_enrichment=record.ai_enrichment,
+            ai_prep_status=record.ai_prep_status,
+            ai_failure_code=record.ai_failure_code,
+            ai_failure_message=record.ai_failure_message,
+            ai_retryable=record.ai_retryable,
+        )
+        return hydrated, preprocessed
+
+    @staticmethod
+    def _project_matched_skills_from_topics(
+        topic_extractions: tuple[JDTopicExtraction, ...],
+        known_skill_ids: set[SkillId],
+        existing_skills: tuple[JobSkillEvidence, ...],
+    ) -> tuple[JobSkillEvidence, ...]:
+        by_key: dict[tuple[SkillId, int, int], JobSkillEvidence] = {
+            (ev.skill_id, ev.start_offset, ev.end_offset): ev for ev in existing_skills
+        }
+        for ext in topic_extractions:
+            if ext.requirement_tier is RequirementTier.CONTEXT_ONLY:
+                continue
+            spec = TOPIC_SPECS_BY_ID.get(ext.topic_id)
+            if spec is None:
+                continue
+            for skill_id in spec.related_skill_ids:
+                if known_skill_ids and skill_id not in known_skill_ids:
+                    continue
+                for sp in ext.evidence_spans:
+                    key = (skill_id, sp.start_offset, sp.end_offset)
+                    if key not in by_key:
+                        by_key[key] = JobSkillEvidence(
+                            skill_id=skill_id,
+                            matched_term=spec.label_vi,
+                            quote=sp.quote,
+                            start_offset=sp.start_offset,
+                            end_offset=sp.end_offset,
+                        )
+        return tuple(sorted(by_key.values(), key=lambda ev: (str(ev.skill_id), ev.start_offset, ev.end_offset)))
 
     def analyze_jd(
         self,
@@ -161,9 +613,11 @@ class JobAnalysisService:
         company: str | None = None,
         source_url: str | None = None,
         published_at: str | None = None,
+        ai_mode: Literal["inline", "deterministic_only"] = "inline",
+        preferred_language: Literal["vi", "en"] = "vi",
     ) -> JobGapReport:
         if not owner_token_hash or not owner_token_hash.strip():
-            raise JobAnalysisError("Thiếu định danh chủ trình duyệt để lưu phân tích JD.")
+            raise JobAnalysisError("Thiếu định danh tài khoản để lưu phân tích JD.")
         if not isinstance(raw_text, str) or not raw_text.strip():
             raise JobAnalysisError("Vui lòng dán nội dung mô tả công việc (JD) trước khi phân tích.")
         if len(raw_text) > MAX_JD_TEXT_LENGTH:
@@ -177,9 +631,10 @@ class JobAnalysisService:
         clean_published = _clean_optional(published_at, max_length=64)
 
         known_skill_ids = {skill.id for skill in self._content_repo.list_skills()}
-        matched_skills = self._extract_catalog_skills(raw_text, known_skill_ids)
-        unmatched_terms = self._extract_outside_terms(raw_text)
+        preprocessed = preprocess_linkedin_jd(raw_text)
+        tax_result = extract_jd_taxonomy(preprocessed, known_skill_ids=known_skill_ids)
 
+        # Keep JobPosting.raw_text 100% immutable and title/company None when omitted by caller!
         posting = JobPosting(
             id=f"jd.{uuid4().hex[:12]}",
             owner_token_hash=owner_token_hash,
@@ -191,126 +646,1108 @@ class JobAnalysisService:
             source_url=clean_url,
             published_at=clean_published,
         )
-        record = JobAnalysisRecord(
-            posting=posting,
-            matched_skills=matched_skills,
-            unmatched_terms=unmatched_terms,
-        )
-        saved = self._job_repo.save_job_analysis(record)
-        return self._build_gap_report(saved, owner_token_hash)
 
-    def get_owned_report(self, *, analysis_id: str, owner_token_hash: str) -> JobGapReport:
-        record = self._job_repo.get_job_analysis(analysis_id)
-        if record is None:
+        run_ai = self._jd_advisor is not None and ai_mode == "inline"
+        initial_record = JobAnalysisRecord(
+            posting=posting,
+            matched_skills=tax_result.matched_skills,
+            unmatched_terms=tax_result.unmatched_terms,
+            detected_metadata=preprocessed.metadata,
+            topic_extractions=tax_result.topic_extractions,
+            ai_enrichment=None,
+            ai_prep_status=AIEnrichmentStatus.GENERATING if run_ai else AIEnrichmentStatus.PENDING,
+        )
+        # Save deterministic extraction first so a subsequent AI failure/timeout never loses the JD!
+        saved = self._job_repo.save_job_analysis(initial_record)
+        self._remember_record(saved)
+
+        if run_ai and self._jd_advisor is not None:
+            try:
+                adv_result = self._call_advisor(
+                    self._jd_advisor,
+                    posting=posting,
+                    preprocessed=preprocessed,
+                    topic_extractions=tax_result.topic_extractions,
+                    preferred_language=preferred_language,
+                )
+                merged_skills = self._project_matched_skills_from_topics(
+                    adv_result.topic_extractions,
+                    known_skill_ids,
+                    tax_result.matched_skills,
+                )
+                enriched_record = JobAnalysisRecord(
+                    posting=posting,
+                    matched_skills=merged_skills,
+                    unmatched_terms=tax_result.unmatched_terms,
+                    detected_metadata=preprocessed.metadata,
+                    topic_extractions=adv_result.topic_extractions,
+                    ai_enrichment=adv_result.enrichment,
+                    ai_prep_status=AIEnrichmentStatus.COMPLETED,
+                    ai_failure_code=None,
+                    ai_failure_message=None,
+                    ai_retryable=False,
+                )
+                saved = self._job_repo.save_job_analysis(enriched_record)
+                self._remember_record(saved)
+            except ProviderFailureError as error:
+                failed_record = JobAnalysisRecord(
+                    posting=posting,
+                    matched_skills=tax_result.matched_skills,
+                    unmatched_terms=tax_result.unmatched_terms,
+                    detected_metadata=preprocessed.metadata,
+                    topic_extractions=tax_result.topic_extractions,
+                    ai_enrichment=None,
+                    ai_prep_status=AIEnrichmentStatus.FAILED,
+                    ai_failure_code=error.code,
+                    ai_failure_message=error.message,
+                    ai_retryable=error.retryable,
+                )
+                saved = self._job_repo.save_job_analysis(failed_record)
+                self._remember_record(saved)
+
+        return self._build_gap_report(
+            saved,
+            owner_token_hash,
+            preferred_language=preferred_language,
+            preprocessed_override=preprocessed,
+        )
+
+    def retry_ai_enrichment(
+        self,
+        *,
+        analysis_id: str,
+        owner_token_hash: str,
+        preferred_language: Literal["vi", "en"] = "vi",
+    ) -> JobGapReport:
+        """Re-run AI enrichment over a saved JD record without requiring the user to re-paste text."""
+        raw_record = self._job_repo.get_job_analysis(analysis_id)
+        if raw_record is None:
             raise JobAnalysisNotFoundError(f"Không tìm thấy bản phân tích JD '{analysis_id}'.")
-        if record.posting.owner_token_hash != owner_token_hash:
+        if raw_record.posting.owner_token_hash != owner_token_hash:
+            raise JobAnalysisForbiddenError("Bản phân tích JD này thuộc tài khoản khác.")
+
+        record, preprocessed = self._hydrate_record(raw_record)
+        if record.ai_prep_status is AIEnrichmentStatus.GENERATING:
+            raise JobAnalysisConflictError(
+                "Bản phân tích JD này đang trong quá trình xử lý AI; vui lòng đợi hoàn tất."
+            )
+        if self._jd_advisor is None:
+            raise ProviderFailureError(
+                ProviderErrorKind.CONFIG,
+                "Chưa cấu hình bộ cố vấn AI cho tính năng phân tích sâu JD.",
+                retryable=False,
+            )
+
+        generating_record = JobAnalysisRecord(
+            posting=record.posting,
+            matched_skills=record.matched_skills,
+            unmatched_terms=record.unmatched_terms,
+            detected_metadata=record.detected_metadata,
+            topic_extractions=record.topic_extractions,
+            ai_enrichment=record.ai_enrichment,
+            ai_prep_status=AIEnrichmentStatus.GENERATING,
+            ai_failure_code=None,
+            ai_failure_message=None,
+            ai_retryable=False,
+        )
+        self._job_repo.save_job_analysis(generating_record)
+        self._remember_record(generating_record)
+
+        known_skill_ids = {skill.id for skill in self._content_repo.list_skills()}
+        try:
+            adv_result = self._call_advisor(
+                self._jd_advisor,
+                posting=record.posting,
+                preprocessed=preprocessed,
+                topic_extractions=record.topic_extractions,
+                preferred_language=preferred_language,
+            )
+        except ProviderFailureError as error:
+            failed_record = JobAnalysisRecord(
+                posting=record.posting,
+                matched_skills=record.matched_skills,
+                unmatched_terms=record.unmatched_terms,
+                detected_metadata=record.detected_metadata,
+                topic_extractions=record.topic_extractions,
+                ai_enrichment=None,
+                ai_prep_status=AIEnrichmentStatus.FAILED,
+                ai_failure_code=error.code,
+                ai_failure_message=error.message,
+                ai_retryable=error.retryable,
+            )
+            self._job_repo.save_job_analysis(failed_record)
+            self._remember_record(failed_record)
+            raise
+
+        merged_skills = self._project_matched_skills_from_topics(
+            adv_result.topic_extractions,
+            known_skill_ids,
+            record.matched_skills,
+        )
+        completed_record = JobAnalysisRecord(
+            posting=record.posting,
+            matched_skills=merged_skills,
+            unmatched_terms=record.unmatched_terms,
+            detected_metadata=record.detected_metadata,
+            topic_extractions=adv_result.topic_extractions,
+            ai_enrichment=adv_result.enrichment,
+            ai_prep_status=AIEnrichmentStatus.COMPLETED,
+            ai_failure_code=None,
+            ai_failure_message=None,
+            ai_retryable=False,
+        )
+        saved = self._job_repo.save_job_analysis(completed_record)
+        self._remember_record(saved)
+        return self._build_gap_report(
+            saved,
+            owner_token_hash,
+            preferred_language=preferred_language,
+            preprocessed_override=preprocessed,
+        )
+
+    def get_owned_report(
+        self,
+        *,
+        analysis_id: str,
+        owner_token_hash: str,
+        preferred_language: Literal["vi", "en"] = "vi",
+    ) -> JobGapReport:
+        raw_record = self._job_repo.get_job_analysis(analysis_id)
+        if raw_record is None:
+            raise JobAnalysisNotFoundError(f"Không tìm thấy bản phân tích JD '{analysis_id}'.")
+        if raw_record.posting.owner_token_hash != owner_token_hash:
             raise JobAnalysisForbiddenError("Bản phân tích JD này thuộc trình duyệt khác.")
-        return self._build_gap_report(record, owner_token_hash)
+        hydrated, preprocessed = self._hydrate_record(raw_record)
+        return self._build_gap_report(
+            hydrated,
+            owner_token_hash,
+            preferred_language=preferred_language,
+            preprocessed_override=preprocessed,
+        )
 
     def list_owner_analyses(self, *, owner_token_hash: str) -> tuple[JobAnalysisRecord, ...]:
         if not owner_token_hash:
             return ()
-        return self._job_repo.list_job_analyses_by_owner(owner_token_hash)
+        records = self._job_repo.list_job_analyses_by_owner(owner_token_hash)
+        return tuple(self._hydrate_record(rec)[0] for rec in records)
+
+    def get_session_seed(self, analysis_id: str, owner_token_hash: str) -> JDSessionSeed:
+        """Return deterministic session-selection weights and candidate approved QuestionIds for `D03`."""
+        report = self.get_owned_report(analysis_id=analysis_id, owner_token_hash=owner_token_hash)
+        assert report.preparation_pack is not None
+        return report.preparation_pack.session_seed
+
+    def get_learning_seed(self, analysis_id: str, owner_token_hash: str) -> JDLearningSeed:
+        """Return deterministic target roadmap lessons and JD evidence reasons for `D10`."""
+        report = self.get_owned_report(analysis_id=analysis_id, owner_token_hash=owner_token_hash)
+        assert report.preparation_pack is not None
+        return report.preparation_pack.learning_seed
+
+    def _load_approved_questions_by_id(self) -> dict[QuestionId, Question]:
+        by_id: dict[QuestionId, Question] = {}
+        for lang in ("vi", "en"):
+            for question in self._content_repo.list_approved_questions(
+                role="backend_developer",
+                level="intern_fresher",
+                language=lang,
+            ):
+                by_id[question.id] = question
+        return by_id
 
     @staticmethod
-    def _extract_catalog_skills(
+    def _build_highlight_spans(
         raw_text: str,
-        known_skill_ids: set[SkillId],
-    ) -> tuple[JobSkillEvidence, ...]:
-        evidence: list[JobSkillEvidence] = []
-        for skill_id, matched_term, pattern in _CATALOG_SKILL_PATTERNS:
-            if known_skill_ids and skill_id not in known_skill_ids:
+        topic_extractions: tuple[JDTopicExtraction, ...],
+        *,
+        preferred_language: Literal["vi", "en"] = "vi",
+    ) -> tuple[JDHighlightSpan, ...]:
+        is_en = preferred_language == "en"
+        candidates: list[JDHighlightSpan] = []
+        for ext in topic_extractions:
+            spec = TOPIC_SPECS_BY_ID.get(ext.topic_id)
+            if spec is None:
                 continue
-            seen_spans: set[tuple[int, int]] = set()
-            for match in re.finditer(pattern, raw_text, flags=re.IGNORECASE):
-                start, end = match.span()
-                if (start, end) in seen_spans:
-                    continue
-                seen_spans.add((start, end))
-                quote = raw_text[start:end]
-                evidence.append(
-                    JobSkillEvidence(
-                        skill_id=skill_id,
-                        matched_term=matched_term,
-                        quote=quote,
-                        start_offset=start,
-                        end_offset=end,
+            label = spec.label_en if is_en else spec.label_vi
+            for sp in ext.evidence_spans:
+                if 0 <= sp.start_offset < sp.end_offset <= len(raw_text) and raw_text[sp.start_offset : sp.end_offset] == sp.quote:
+                    candidates.append(
+                        JDHighlightSpan(
+                            start_offset=sp.start_offset,
+                            end_offset=sp.end_offset,
+                            quote=sp.quote,
+                            highlight_kind=spec.highlight_kind,
+                            topic_id=spec.topic_id,
+                            topic_label=label,
+                            requirement_tier=ext.requirement_tier.value,
+                        )
                     )
+        # Prefer in_scope over out_of_scope, then longer span, then earlier offset; strip overlaps cleanly.
+        candidates.sort(
+            key=lambda item: (
+                0 if item.highlight_kind == "in_scope" else 1,
+                -(item.end_offset - item.start_offset),
+                item.start_offset,
+                item.topic_id,
+            )
+        )
+        chosen: list[JDHighlightSpan] = []
+        for cand in candidates:
+            if any(not (cand.end_offset <= existing.start_offset or cand.start_offset >= existing.end_offset) for existing in chosen):
+                continue
+            chosen.append(cand)
+        chosen.sort(key=lambda item: (item.start_offset, item.end_offset))
+        return tuple(chosen)
+
+    def _collect_owner_question_evaluations(
+        self, owner_token_hash: str
+    ) -> tuple[_TopicQuestionEval, ...]:
+        """Collect latest completed evaluations per `(track, question_stem)` for strict JD grounding."""
+        if self._session_repo is None or self._evaluation_repo is None or not owner_token_hash:
+            return ()
+
+        def _utc_ts(val: datetime | None) -> datetime:
+            if val is None:
+                return datetime.min.replace(tzinfo=UTC)
+            return val.replace(tzinfo=UTC) if val.tzinfo is None else val.astimezone(UTC)
+
+        sessions: list[Session] = sorted(
+            self._session_repo.list_sessions_by_owner(owner_token_hash),
+            key=lambda s: (_utc_ts(s.created_at), str(s.id)),
+        )
+        latest_by_track_stem: dict[tuple[str, str], _TopicQuestionEval] = {}
+
+        for session in sessions:
+            latest_answers: dict[object, Answer] = {}
+            for answer in self._session_repo.list_answers_for_session(session.id):
+                if answer.question_ref not in session.question_refs:
+                    continue
+                prev = latest_answers.get(answer.question_ref)
+                if prev is None or answer.revision > prev.revision:
+                    latest_answers[answer.question_ref] = answer
+
+            track_norm = (session.track or "python_backend").strip().lower()
+            for answer in latest_answers.values():
+                evaluation = self._evaluation_repo.get_completed_evaluation_for_answer(answer.ref)
+                if evaluation is None or evaluation.status is not EvaluationStatus.COMPLETED:
+                    continue
+                if evaluation.question_ref != answer.question_ref or evaluation.rubric_ref != answer.rubric_ref:
+                    continue
+                rubric = self._content_repo.get_rubric(answer.rubric_ref)
+                criteria_by_id = (
+                    {crit.id: crit for crit in rubric.criteria} if rubric is not None else {}
                 )
-                if len(seen_spans) >= 4:
-                    break
-        return tuple(evidence)
+
+                met_c = 0
+                partial_c = 0
+                unmet_c = 0
+                unresolved_c = 0
+                earned_pts = 0
+                max_pts = 0
+                weak_types: list[str] = []
+
+                for check in evaluation.criterion_checks:
+                    crit = criteria_by_id.get(check.criterion_id)
+                    ctype = crit.criterion_type if (crit is not None and crit.criterion_type) else ""
+                    if crit is not None and crit.max_score > 0:
+                        disp = compute_criterion_display_status(check.score, crit.max_score)
+                        if check.score is not None:
+                            earned_pts += max(0, min(crit.max_score, check.score))
+                            max_pts += crit.max_score
+                    else:
+                        if check.status is CriterionStatus.MET:
+                            disp = "met"
+                        elif check.status is CriterionStatus.UNMET:
+                            disp = "unmet"
+                        else:
+                            disp = "unresolved"
+
+                    if disp == "met":
+                        met_c += 1
+                    elif disp == "partial":
+                        partial_c += 1
+                        if ctype and ctype not in weak_types:
+                            weak_types.append(ctype)
+                    elif disp == "unmet":
+                        unmet_c += 1
+                        if ctype and ctype not in weak_types:
+                            weak_types.append(ctype)
+                    else:
+                        unresolved_c += 1
+
+                if met_c + partial_c + unmet_c + unresolved_c == 0:
+                    continue
+
+                gap_ratio = (
+                    max(0.0, min(1.0, 1.0 - (earned_pts / max_pts)))
+                    if max_pts > 0 and (unmet_c + partial_c > 0)
+                    else (0.75 if (unmet_c + partial_c > 0) else 0.0)
+                )
+                q_stem = _question_family_stem(answer.question_ref.id)
+                eval_ts = _utc_ts(evaluation.evaluated_at or answer.submitted_at)
+                key = (track_norm, q_stem)
+                existing = latest_by_track_stem.get(key)
+                if existing is None or eval_ts >= existing.evaluated_at:
+                    latest_by_track_stem[key] = _TopicQuestionEval(
+                        question_id=answer.question_ref.id,
+                        question_stem=q_stem,
+                        session_track=track_norm,
+                        evaluated_at=eval_ts,
+                        met_count=met_c,
+                        partial_count=partial_c,
+                        unmet_count=unmet_c,
+                        unresolved_count=unresolved_c,
+                        weak_criterion_types=tuple(weak_types),
+                        gap_ratio=gap_ratio,
+                    )
+
+        return tuple(
+            sorted(
+                latest_by_track_stem.values(),
+                key=lambda item: (item.evaluated_at, item.session_track, item.question_stem),
+            )
+        )
 
     @staticmethod
-    def _extract_outside_terms(raw_text: str) -> tuple[UnmatchedJobTerm, ...]:
-        found: list[UnmatchedJobTerm] = []
-        for label, pattern in _OUTSIDE_CATALOG_PATTERNS:
-            match = re.search(pattern, raw_text, flags=re.IGNORECASE)
-            if match is None:
+    def _evaluate_topic_from_question_evals(
+        spec: JDTopicSpec,
+        owner_evals: tuple[_TopicQuestionEval, ...],
+        *,
+        primary_stack: str,
+        is_en: bool = False,
+    ) -> tuple[str, tuple[str, ...], float, str]:
+        """Strict topic-level grounding requiring >= 1 matching question-family + track evaluation."""
+        if spec.coverage_kind != "assessed_in_bank" or not spec.related_skill_ids:
+            return (
+                "unobserved",
+                (),
+                0.0,
+                (
+                    "This topic does not yet have direct rubric-scored essay questions in the bank; review the linked roadmap lessons and subtopic checklist below."
+                    if is_en
+                    else "Chủ đề này chưa có câu hỏi tự luận chấm điểm trực tiếp trong kho hiện tại; nên ôn theo lộ trình bài học và danh sách khái niệm bên dưới."
+                ),
+            )
+
+        spec_stems = {
+            _question_family_stem(qid)
+            for qid in (*spec.question_ids_vi, *spec.question_ids_en)
+        }
+        matching: list[_TopicQuestionEval] = []
+        for ev in owner_evals:
+            if ev.question_stem not in spec_stems:
                 continue
-            start, end = match.span()
-            found.append(
-                UnmatchedJobTerm(
-                    term_label=label,
-                    quote=raw_text[start:end],
-                    start_offset=start,
-                    end_offset=end,
-                    reason=(
-                        "Kỹ năng này nằm ngoài bộ 4 kỹ năng cốt lõi của ngân hàng câu hỏi MVP hiện tại; "
-                        "không suy diễn điểm hay độ sẵn sàng."
+            if spec.topic_id.startswith("topic.java.") and ev.session_track != "java_backend":
+                continue
+            if spec.topic_id.startswith("topic.python.") and ev.session_track != "python_backend":
+                continue
+            if primary_stack == "java" and ev.question_id in PYTHON_RUNTIME_SPECIFIC_QUESTION_IDS:
+                continue
+            matching.append(ev)
+
+        if not matching:
+            if spec.topic_id.startswith("topic.java."):
+                return (
+                    "unobserved",
+                    (),
+                    0.0,
+                    (
+                        "JD requires this Java topic, and you have no completed Java Backend session answers covering its question family yet."
+                        if is_en
+                        else "JD yêu cầu chủ đề Java này nhưng bạn chưa có bài làm đã chấm thuộc nhánh Java Backend cho nhóm câu hỏi tương ứng."
                     ),
                 )
+            return (
+                "unobserved",
+                (),
+                0.0,
+                (
+                    "JD requires this topic, which has not yet been tested in your completed interview answers."
+                    if is_en
+                    else "JD yêu cầu chủ đề này nhưng bạn chưa có bài làm đã chấm thuộc nhóm câu hỏi tương ứng."
+                ),
             )
-        return tuple(found)
 
-    def _build_gap_report(self, record: JobAnalysisRecord, owner_token_hash: str) -> JobGapReport:
+        if any(ev.unmet_count > 0 or ev.partial_count > 0 for ev in matching):
+            weak_types = tuple(
+                dict.fromkeys(
+                    ct
+                    for ev in matching
+                    if (ev.unmet_count > 0 or ev.partial_count > 0)
+                    for ct in ev.weak_criterion_types
+                    if ct
+                )
+            )
+            label_map = _CRITERION_TYPE_LABELS_EN if is_en else _CRITERION_TYPE_LABELS
+            weak_labels = tuple(label_map.get(ct, ct) for ct in weak_types)
+            max_sel_prio = max(
+                (ev.gap_ratio for ev in matching if ev.unmet_count + ev.partial_count > 0),
+                default=0.5,
+            )
+            if weak_labels:
+                expl = (
+                    f"Recent evaluated answers on this topic need improvement in: {', '.join(weak_labels)}."
+                    if is_en
+                    else f"Hồ sơ hiện ghi nhận cần luyện thêm ở tiêu chí: {', '.join(weak_labels)}."
+                )
+            else:
+                expl = (
+                    "Recent evaluated answers on this topic still have unmet or partial rubric criteria."
+                    if is_en
+                    else "Bài làm gần nhất thuộc chủ đề này vẫn còn tiêu chí chưa đạt trọn vẹn."
+                )
+            return ("needs_practice", weak_types, max_sel_prio, expl)
+
+        if any(ev.unresolved_count > 0 for ev in matching) or sum(ev.met_count for ev in matching) == 0:
+            return (
+                "unresolved",
+                (),
+                0.0,
+                (
+                    "Recent evaluations on this topic remain at insufficient evidence (score = None, never counted as 0); practice further to confirm readiness."
+                    if is_en
+                    else "Các lượt chấm gần nhất còn ở trạng thái chưa đủ bằng chứng (score = None, không quy thành 0 điểm); nên luyện thêm để xác nhận năng lực."
+                ),
+            )
+
+        if spec.topic_id == "topic.backend.polyglot_runtime":
+            return (
+                "unobserved",
+                (),
+                0.25,
+                (
+                    "You have solid transferable backend reasoning, but the current question bank does not directly evaluate C#, Go, or Node.js runtime specifics."
+                    if is_en
+                    else "Bạn có nền tảng tư duy Backend tốt, nhưng kho câu hỏi hiện chưa chấm trực tiếp đặc thù runtime C# / Golang / Node.js nên giữ trạng thái chưa kiểm tra."
+                ),
+            )
+
+        return (
+            "observed_strength",
+            (),
+            0.0,
+            (
+                f"Grounded by {len(matching)} evaluated interview {'answer' if len(matching) == 1 else 'answers'} on this topic with all rubric criteria met."
+                if is_en
+                else f"Đã có căn cứ từ {len(matching)} bài làm đã chấm thuộc đúng nhóm câu hỏi này với toàn bộ tiêu chí đạt yêu cầu."
+            ),
+        )
+
+    @staticmethod
+    def _evaluate_topic_profile_state(
+        spec: JDTopicSpec,
+        profile_by_skill: dict[SkillId, list[CompetencyProfileEntry]],
+        *,
+        primary_stack: str,
+        is_en: bool = False,
+    ) -> tuple[str, tuple[str, ...], float, str]:
+        """Classify topic against `CompetencyProfileEntry` keeping `unresolved` (`score=None`) != `0`."""
+        if spec.coverage_kind != "assessed_in_bank" or not spec.related_skill_ids:
+            return (
+                "unobserved",
+                (),
+                0.0,
+                (
+                    "This topic does not yet have direct rubric-scored essay questions in the bank; review the linked roadmap lessons and subtopic checklist below."
+                    if is_en
+                    else "Chủ đề này chưa có câu hỏi tự luận chấm điểm trực tiếp trong kho hiện tại; nên ôn theo lộ trình bài học và danh sách khái niệm bên dưới."
+                ),
+            )
+
+        all_skill_entries: list[CompetencyProfileEntry] = []
+        for sid in spec.related_skill_ids:
+            all_skill_entries.extend(profile_by_skill.get(sid, ()))
+
+        if not all_skill_entries:
+            return (
+                "unobserved",
+                (),
+                0.0,
+                (
+                    "JD requires this topic, but you have no completed interview sessions measuring the corresponding skill group yet."
+                    if is_en
+                    else "JD yêu cầu chủ đề này nhưng bạn chưa có lượt phỏng vấn hoàn tất nào đo nhóm kỹ năng tương ứng."
+                ),
+            )
+
+        targeted_entries = [
+            entry
+            for entry in all_skill_entries
+            if not spec.target_criterion_types or entry.criterion_type in spec.target_criterion_types
+        ]
+        entries = targeted_entries if targeted_entries else all_skill_entries
+        max_sel_priority = max((entry.selection_priority for entry in entries), default=0.0)
+
+        if any(entry.state is CompetencyState.NEEDS_PRACTICE for entry in entries):
+            weak_types = tuple(
+                dict.fromkeys(
+                    entry.criterion_type
+                    for entry in entries
+                    if entry.state is CompetencyState.NEEDS_PRACTICE
+                )
+            )
+            label_map = _CRITERION_TYPE_LABELS_EN if is_en else _CRITERION_TYPE_LABELS
+            weak_labels = tuple(label_map.get(ct, ct) for ct in weak_types)
+            return (
+                "needs_practice",
+                weak_types,
+                max_sel_priority,
+                (
+                    f"Your profile currently records gaps in: {', '.join(weak_labels)}."
+                    if is_en
+                    else f"Hồ sơ hiện ghi nhận cần luyện thêm ở tiêu chí: {', '.join(weak_labels)}."
+                ),
+            )
+
+        if any(entry.state is CompetencyState.OBSERVED_STRENGTH for entry in entries):
+            # Never claim cross-language or polyglot runtime mastery from generic/Python profile entries!
+            if spec.topic_id == "topic.backend.polyglot_runtime":
+                return (
+                    "unobserved",
+                    (),
+                    0.30,
+                    (
+                        "Transferable backend fundamentals look solid, but C#, Go, or Node.js runtime specifics are not directly scored here."
+                        if is_en
+                        else "Bạn có nền tảng tư duy Backend tốt, nhưng kho câu hỏi hiện chưa chấm trực tiếp đặc thù runtime C# / Golang / Node.js."
+                    ),
+                )
+            if spec.topic_id.startswith("topic.java."):
+                return (
+                    "unobserved",
+                    (),
+                    0.35,
+                    (
+                        "You have solid backend/algorithmic foundations, but JVM/Spring specifics have not been directly verified in a Java session yet."
+                        if is_en
+                        else "Bạn đã có nền tảng tư duy Backend/thuật toán tốt, nhưng kho câu hỏi hiện chưa xác nhận trực tiếp phiên Java/Spring nên cần tự ôn kỹ phần đặc thù JVM."
+                    ),
+                )
+            if primary_stack == "java" and spec.topic_id.startswith("topic.python."):
+                return (
+                    "unobserved",
+                    (),
+                    0.35,
+                    (
+                        "Python runtime specifics have not been directly verified for this profile."
+                        if is_en
+                        else "Phần đặc thù Python runtime chưa được xác nhận trực tiếp trên hồ sơ hiện tại."
+                    ),
+                )
+            return (
+                "observed_strength",
+                (),
+                max_sel_priority,
+                (
+                    "Recent evaluated criteria linked to this skill in your profile meet expectations."
+                    if is_en
+                    else "Các tiêu chí đánh giá liên quan gần nhất trong hồ sơ của bạn đang đạt yêu cầu."
+                ),
+            )
+
+        return (
+            "unresolved",
+            (),
+            max_sel_priority,
+            (
+                "Recent evaluations remain at insufficient evidence (score = None, never counted as 0); practice further to confirm readiness."
+                if is_en
+                else "Các lượt chấm gần nhất còn ở trạng thái chưa đủ bằng chứng (score = None, không quy thành 0 điểm); nên luyện thêm để xác nhận năng lực."
+            ),
+        )
+
+    @staticmethod
+    def _resolve_question_for_language(
+        qid: QuestionId,
+        approved_questions: dict[QuestionId, Question],
+        preferred_language: Literal["vi", "en"],
+    ) -> Question | None:
+        direct = approved_questions.get(qid)
+        if direct is not None and direct.language == preferred_language:
+            return direct
+        raw_str = str(qid)
+        if preferred_language == "en":
+            en_cand = QuestionId(re.sub(r"\.(?:vi\.)?(v\d+)$", r".en.\1", raw_str))
+            if en_cand in approved_questions:
+                return approved_questions[en_cand]
+        else:
+            for vi_cand in (
+                QuestionId(re.sub(r"\.en\.(v\d+)$", r".vi.\1", raw_str)),
+                QuestionId(re.sub(r"\.en\.(v\d+)$", r".\1", raw_str)),
+            ):
+                if vi_cand in approved_questions:
+                    return approved_questions[vi_cand]
+        return direct
+
+    @staticmethod
+    def _localize_exercises(
+        exercises: tuple[Exercise, ...], *, is_en: bool
+    ) -> tuple[Exercise, ...]:
+        if not is_en:
+            return exercises
+        localized: list[Exercise] = []
+        for ex in exercises:
+            mapped = _EXERCISE_TRANSLATIONS_EN.get(str(ex.id))
+            if mapped is not None:
+                localized.append(replace(ex, title=mapped[0], summary=mapped[1]))
+            else:
+                localized.append(
+                    replace(
+                        ex,
+                        title=translate_content(ex.title, "en", assessment=False),
+                        summary=translate_content(ex.summary, "en", assessment=False),
+                    )
+                )
+        return tuple(localized)
+
+    def _build_gap_report(
+        self,
+        record: JobAnalysisRecord,
+        owner_token_hash: str,
+        *,
+        preferred_language: Literal["vi", "en"] = "vi",
+        preprocessed_override: PreprocessedJD | None = None,
+    ) -> JobGapReport:
+        is_en = preferred_language == "en"
+        tier_labels = _REQUIREMENT_TIER_LABELS_EN if is_en else _REQUIREMENT_TIER_LABELS
+        state_labels = _PROFILE_STATE_LABELS_EN if is_en else _PROFILE_STATE_LABELS
+        criterion_labels = _CRITERION_TYPE_LABELS_EN if is_en else _CRITERION_TYPE_LABELS
+
+        preprocessed = preprocessed_override or preprocess_linkedin_jd(record.posting.raw_text)
+        metadata: JDDetectedMetadata = record.detected_metadata or preprocessed.metadata
+
         skill_map = {skill.id: skill.label for skill in self._content_repo.list_skills()}
         profile_entries = self._profile_service.refresh(owner_token_hash)
         profile_by_skill: dict[SkillId, list[CompetencyProfileEntry]] = {}
         for entry in profile_entries:
             profile_by_skill.setdefault(entry.skill_id, []).append(entry)
 
+        strict_session_grounding = (
+            self._session_repo is not None and self._evaluation_repo is not None
+        )
+        owner_question_evals = (
+            self._collect_owner_question_evaluations(owner_token_hash)
+            if strict_session_grounding
+            else ()
+        )
+
         all_exercises = list(self._content_repo.list_approved_exercises())
+        exercises_by_id: dict[ExerciseId, Exercise] = {ex.id: ex for ex in all_exercises}
+        approved_questions = self._load_approved_questions_by_id()
+
+        # Regenerate localized FixtureJDPrepAdvisor guidance on the fly when fixture model was cached!
+        active_enrichment = record.ai_enrichment
+        if active_enrichment is not None and (
+            active_enrichment.model_id == "fixture"
+            or active_enrichment.model_id.startswith("fixture")
+        ):
+            active_enrichment = (
+                FixtureJDPrepAdvisor()
+                .advise(
+                    posting=record.posting,
+                    preprocessed=preprocessed,
+                    topic_extractions=record.topic_extractions,
+                    preferred_language=preferred_language,
+                )
+                .enrichment
+            )
+
+        # Build Figma `D11` 3 Comparison Groups & Seeds first so strict topic grounding also informs legacy skill gaps.
+        recommended_language: Literal["python", "java"] = (
+            "java" if metadata.primary_stack == "java" else "python"
+        )
+        recommended_track: Literal["python_backend", "java_backend"] = (
+            "java_backend" if recommended_language == "java" else "python_backend"
+        )
+
+        ai_guidance_by_topic: dict[str, JDAITopicGuidance] = {}
+        workflows: tuple[JDWorkflowItem, ...] = ()
+        if active_enrichment is not None:
+            if not (
+                is_en
+                and any(_VI_DIACRITIC_RE.search(wf.task_title) for wf in active_enrichment.workflows)
+            ):
+                workflows = active_enrichment.workflows
+            for tg in active_enrichment.topic_guidance:
+                ai_guidance_by_topic[tg.topic_id] = tg
+
+        workflow_topic_ids: set[str] = {
+            tid for wf in workflows for tid in wf.related_topic_ids
+        }
+
+        in_scope_extractions = [
+            ext
+            for ext in record.topic_extractions
+            if ext.topic_id in TOPIC_SPECS_BY_ID
+            and TOPIC_SPECS_BY_ID[ext.topic_id].highlight_kind == "in_scope"
+        ]
+        has_non_context_in_scope = any(
+            ext.requirement_tier is not RequirementTier.CONTEXT_ONLY for ext in in_scope_extractions
+        )
+
+        grounded_strengths: list[JDStrengthTopicItem] = []
+        needs_training_with_sort: list[tuple[tuple[float, int, int, str], JDNeedsTrainingTopicItem]] = []
+        out_of_scope_items: list[JDOutOfScopeTopicItem] = []
+
+        topic_priority_map: dict[str, float] = {}
+
+        for ext in record.topic_extractions:
+            spec = TOPIC_SPECS_BY_ID.get(ext.topic_id)
+            if spec is None:
+                continue
+            spec_label = spec.label_en if is_en else spec.label_vi
+
+            if spec.highlight_kind == "out_of_scope":
+                tier_str: Literal["must_have", "nice_to_have", "context_only"] = (
+                    "must_have"
+                    if ext.requirement_tier is RequirementTier.MUST_HAVE
+                    else (
+                        "nice_to_have"
+                        if ext.requirement_tier is RequirementTier.NICE_TO_HAVE
+                        else "context_only"
+                    )
+                )
+                oos_note = (
+                    (spec.out_of_scope_note_en or spec.out_of_scope_note)
+                    if is_en
+                    else spec.out_of_scope_note
+                )
+                out_of_scope_items.append(
+                    JDOutOfScopeTopicItem(
+                        topic_id=spec.topic_id,
+                        topic_label=spec_label,
+                        requirement_tier=tier_str,
+                        requirement_label=tier_labels[tier_str],
+                        evidence=ext.evidence_spans,
+                        orientation_note=oos_note,
+                    )
+                )
+                continue
+
+            # Downweight pure `about_company` mentions when real requirement sections exist.
+            if ext.requirement_tier is RequirementTier.CONTEXT_ONLY and has_non_context_in_scope:
+                continue
+
+            effective_tier: Literal["must_have", "nice_to_have"] = (
+                "must_have" if ext.requirement_tier is RequirementTier.MUST_HAVE else "nice_to_have"
+            )
+            if strict_session_grounding:
+                profile_state, weak_criterions, max_sel_prio, explanation = (
+                    self._evaluate_topic_from_question_evals(
+                        spec,
+                        owner_question_evals,
+                        primary_stack=metadata.primary_stack,
+                        is_en=is_en,
+                    )
+                )
+            else:
+                profile_state, weak_criterions, max_sel_prio, explanation = (
+                    self._evaluate_topic_profile_state(
+                        spec,
+                        profile_by_skill,
+                        primary_stack=metadata.primary_stack,
+                        is_en=is_en,
+                    )
+                )
+            in_workflow = (
+                ext.topic_id in workflow_topic_ids
+                or any(sp.section_kind is JDSectionKind.RESPONSIBILITIES for sp in ext.evidence_spans)
+            )
+            p_score = compute_topic_priority_score(
+                requirement_tier=(
+                    RequirementTier.MUST_HAVE
+                    if effective_tier == "must_have"
+                    else RequirementTier.NICE_TO_HAVE
+                ),
+                profile_state=profile_state,
+                coverage_kind=spec.coverage_kind,
+                max_selection_priority=max_sel_prio,
+                in_workflow=in_workflow,
+            )
+            topic_priority_map[spec.topic_id] = p_score
+
+            if profile_state == "observed_strength":
+                grounded_strengths.append(
+                    JDStrengthTopicItem(
+                        topic_id=spec.topic_id,
+                        topic_label=spec_label,
+                        related_skill_ids=spec.related_skill_ids,
+                        profile_state="observed_strength",
+                        status_label=state_labels["observed_strength"],
+                        requirement_tier=effective_tier,
+                        requirement_label=tier_labels[effective_tier],
+                        evidence=ext.evidence_spans,
+                        explanation=explanation,
+                    )
+                )
+                continue
+
+            # Assemble actionable D11 training item (`needs_practice` | `unresolved` | `unobserved`).
+            ai_guide = ai_guidance_by_topic.get(spec.topic_id)
+            if (
+                is_en
+                and ai_guide is not None
+                and _VI_DIACRITIC_RE.search(ai_guide.role_usage_in_jd)
+            ):
+                ai_guide = None
+
+            lead_quote = ext.evidence_spans[0].quote
+            if is_en:
+                tier_desc = "core requirement" if effective_tier == "must_have" else "nice-to-have"
+                default_role = spec.default_role_usage_en or spec.default_role_usage
+                jd_role_usage = (
+                    ai_guide.role_usage_in_jd
+                    if ai_guide is not None and ai_guide.role_usage_in_jd
+                    else f"JD mentions '{lead_quote}' ({tier_desc}): {default_role}"
+                )
+                subtopics = (
+                    ai_guide.subtopics_to_review
+                    if ai_guide is not None and len(ai_guide.subtopics_to_review) >= 2
+                    else (spec.default_subtopics_to_review_en or spec.default_subtopics_to_review)
+                )
+                angles = (
+                    ai_guide.likely_interview_angles
+                    if ai_guide is not None and ai_guide.likely_interview_angles
+                    else (spec.default_interview_angles_en or spec.default_interview_angles)
+                )
+                mini_task = (
+                    ai_guide.practical_mini_task
+                    if ai_guide is not None and ai_guide.practical_mini_task
+                    else (spec.default_mini_task_en or spec.default_mini_task)
+                )
+            else:
+                tier_vn = "yêu cầu bắt buộc" if effective_tier == "must_have" else "điểm cộng"
+                jd_role_usage = (
+                    ai_guide.role_usage_in_jd
+                    if ai_guide is not None and ai_guide.role_usage_in_jd
+                    else f"JD đề cập '{lead_quote}' ({tier_vn}): {spec.default_role_usage}"
+                )
+                subtopics = (
+                    ai_guide.subtopics_to_review
+                    if ai_guide is not None and len(ai_guide.subtopics_to_review) >= 2
+                    else spec.default_subtopics_to_review
+                )
+                angles = (
+                    ai_guide.likely_interview_angles
+                    if ai_guide is not None and ai_guide.likely_interview_angles
+                    else spec.default_interview_angles
+                )
+                mini_task = (
+                    ai_guide.practical_mini_task
+                    if ai_guide is not None and ai_guide.practical_mini_task
+                    else spec.default_mini_task
+                )
+
+            # Map approved bank questions (filtering Python-runtime internals when Java track is active).
+            raw_qids = (
+                (*spec.question_ids_en, *spec.question_ids_vi)
+                if is_en
+                else (*spec.question_ids_vi, *spec.question_ids_en)
+            )
+            rec_questions: list[JDRecommendedQuestion] = []
+            seen_stems: set[str] = set()
+            for qid in raw_qids:
+                if recommended_track == "java_backend" and qid in PYTHON_RUNTIME_SPECIFIC_QUESTION_IDS:
+                    continue
+                q_obj = self._resolve_question_for_language(
+                    qid, approved_questions, preferred_language
+                )
+                if q_obj is None:
+                    continue
+                if recommended_track == "java_backend" and q_obj.id in PYTHON_RUNTIME_SPECIFIC_QUESTION_IDS:
+                    continue
+                stem = _question_family_stem(q_obj.id)
+                if stem in seen_stems:
+                    continue
+                seen_stems.add(stem)
+
+                rubric = self._content_repo.get_rubric(q_obj.rubric_ref)
+                criteria_labels = (
+                    tuple(
+                        translate_content(crit.label, preferred_language, assessment=False)
+                        for crit in rubric.criteria
+                    )
+                    if rubric is not None
+                    else ()
+                )
+                localized_prompt = translate_content(
+                    q_obj.prompt, preferred_language, assessment=False
+                )
+                legacy_title = _LEGACY_QUESTION_TITLES.get(stem)
+                if legacy_title is not None:
+                    q_title = legacy_title[1] if is_en else legacy_title[0]
+                else:
+                    q_title = _prompt_excerpt(localized_prompt, max_chars=72)
+
+                rec_questions.append(
+                    JDRecommendedQuestion(
+                        question_id=q_obj.id,
+                        version=q_obj.version,
+                        category=q_obj.category,
+                        difficulty=q_obj.difficulty,
+                        language=q_obj.language,
+                        prompt_excerpt=_prompt_excerpt(localized_prompt),
+                        rubric_criteria_labels=criteria_labels,
+                        has_decision_replay=(
+                            q_obj.category == "technical_case" and q_obj.replay_grounding is not None
+                        ),
+                        title=q_title,
+                    )
+                )
+                if len(rec_questions) >= 3:
+                    break
+
+            rec_exercises = self._localize_exercises(
+                _order_exercises_with_prerequisites(spec.exercise_ids, exercises_by_id),
+                is_en=is_en,
+            )
+
+            lesson_ids_for_stack = (
+                spec.java_lesson_ids or spec.python_lesson_ids
+                if recommended_language == "java"
+                else spec.python_lesson_ids or spec.java_lesson_ids
+            )
+            rec_lessons = tuple(
+                (
+                    replace(LESSON_CATALOG_METADATA[lid], title=LESSON_CATALOG_METADATA[lid].title_en)
+                    if (is_en and LESSON_CATALOG_METADATA[lid].title_en)
+                    else LESSON_CATALOG_METADATA[lid]
+                )
+                for lid in lesson_ids_for_stack
+                if lid in LESSON_CATALOG_METADATA
+            )
+
+            cov_kind: Literal["assessed_in_bank", "roadmap_and_checklist"] = (
+                "assessed_in_bank"
+                if spec.coverage_kind == "assessed_in_bank"
+                else "roadmap_and_checklist"
+            )
+            narrowed_state: Literal["needs_practice", "unresolved", "unobserved"] = (
+                "needs_practice"
+                if profile_state == "needs_practice"
+                else ("unresolved" if profile_state == "unresolved" else "unobserved")
+            )
+            item_obj = JDNeedsTrainingTopicItem(
+                topic_id=spec.topic_id,
+                topic_label=spec_label,
+                coverage_kind=cov_kind,
+                related_skill_ids=spec.related_skill_ids,
+                profile_state=narrowed_state,
+                status_label=state_labels[narrowed_state],
+                score=None,
+                weak_criterion_types=weak_criterions,
+                priority_score=p_score,
+                requirement_tier=effective_tier,
+                requirement_label=tier_labels[effective_tier],
+                evidence=ext.evidence_spans,
+                jd_role_usage=jd_role_usage,
+                subtopics_to_review=subtopics,
+                likely_interview_angles=angles,
+                practical_mini_task=mini_task,
+                recommended_questions=tuple(rec_questions),
+                recommended_exercises=rec_exercises,
+                recommended_lessons=rec_lessons,
+                explanation=explanation,
+            )
+            sort_key = (
+                -p_score,
+                0 if effective_tier == "must_have" else 1,
+                ext.evidence_spans[0].start_offset,
+                spec.topic_id,
+            )
+            needs_training_with_sort.append((sort_key, item_obj))
+
+        grounded_strengths.sort(
+            key=lambda item: (
+                0 if item.requirement_tier == "must_have" else 1,
+                item.evidence[0].start_offset,
+                item.topic_id,
+            )
+        )
+        needs_training_with_sort.sort(key=lambda pair: pair[0])
+        needs_training_items = tuple(pair[1] for pair in needs_training_with_sort)
+        out_of_scope_items.sort(
+            key=lambda item: (
+                0 if item.requirement_tier == "must_have" else 1,
+                item.evidence[0].start_offset,
+                item.topic_id,
+            )
+        )
+
+        # Legacy 4-Skill Gap Items (100% backward-compatible & aligned with strict grounding).
+        grounded_skill_ids_from_topics = {
+            sid for s_item in grounded_strengths for sid in s_item.related_skill_ids
+        }
         evidence_by_skill: dict[SkillId, list[JobSkillEvidence]] = {}
         for ev in record.matched_skills:
             evidence_by_skill.setdefault(ev.skill_id, []).append(ev)
 
         gaps: list[SkillGapItem] = []
         for skill_id, ev_list in evidence_by_skill.items():
-            label = skill_map.get(skill_id, str(skill_id))
+            raw_label = skill_map.get(skill_id, str(skill_id))
+            label = (
+                _SKILL_LABELS_EN.get(
+                    str(skill_id),
+                    translate_content(raw_label, "en", assessment=False),
+                )
+                if is_en
+                else raw_label
+            )
             entries = profile_by_skill.get(skill_id, [])
-            related_exercises = tuple(
-                ex for ex in all_exercises if skill_id in ex.related_skill_ids
+            related_ex_ids = tuple(
+                ex.id for ex in all_exercises if skill_id in ex.related_skill_ids
+            )
+            related_exercises = self._localize_exercises(
+                _order_exercises_with_prerequisites(related_ex_ids, exercises_by_id),
+                is_en=is_en,
             )
             if not entries:
                 state = "unobserved"
                 weak_types: tuple[str, ...] = ()
                 explanation = (
-                    "JD có yêu cầu kỹ năng này nhưng bạn chưa có lượt phỏng vấn hoàn tất nào đo kỹ năng này."
+                    "JD requires this skill, which has not yet been measured in completed sessions."
+                    if is_en
+                    else "JD có yêu cầu kỹ năng này nhưng bạn chưa có lượt phỏng vấn hoàn tất nào đo kỹ năng này."
                 )
             elif any(e.state is CompetencyState.NEEDS_PRACTICE for e in entries):
                 state = "needs_practice"
                 weak_types = tuple(
-                    e.criterion_type for e in entries if e.state is CompetencyState.NEEDS_PRACTICE
+                    dict.fromkeys(
+                        e.criterion_type for e in entries if e.state is CompetencyState.NEEDS_PRACTICE
+                    )
                 )
                 weak_labels = tuple(
-                    _CRITERION_TYPE_LABELS.get(criterion_type, criterion_type)
+                    criterion_labels.get(criterion_type, criterion_type)
                     for criterion_type in weak_types
                 )
                 explanation = (
-                    f"Hồ sơ hiện ghi nhận điểm cần luyện ở nhóm tiêu chí: {', '.join(weak_labels)}."
+                    f"Profile currently records practice areas in: {', '.join(weak_labels)}."
+                    if is_en
+                    else f"Hồ sơ hiện ghi nhận điểm cần luyện ở nhóm tiêu chí: {', '.join(weak_labels)}."
                 )
             elif any(e.state is CompetencyState.OBSERVED_STRENGTH for e in entries):
-                state = "observed_strength"
-                weak_types = ()
-                explanation = (
-                    "Các tiêu chí đã quan sát gần nhất của kỹ năng này trong hồ sơ đang đạt yêu cầu."
-                )
+                if strict_session_grounding and skill_id not in grounded_skill_ids_from_topics:
+                    state = "unobserved"
+                    weak_types = ()
+                    explanation = (
+                        "You have answered other questions in this skill group, but none directly matching the JD's specific topics and track yet."
+                        if is_en
+                        else "Bạn đã có bài làm ở câu hỏi khác cùng nhóm kỹ năng, nhưng chưa kiểm tra trực tiếp chủ đề/nhánh ngôn ngữ mà JD này yêu cầu."
+                    )
+                else:
+                    state = "observed_strength"
+                    weak_types = ()
+                    explanation = (
+                        "Most recent evaluated criteria for this skill in your profile meet expectations."
+                        if is_en
+                        else "Các tiêu chí đã quan sát gần nhất của kỹ năng này trong hồ sơ đang đạt yêu cầu."
+                    )
             else:
                 state = "unresolved"
                 weak_types = ()
                 explanation = (
-                    "Các lượt chấm gần nhất còn ở trạng thái chưa đủ căn cứ (không tính là 0 điểm); nên luyện thêm để xác nhận."
+                    "Recent evaluations remain at insufficient evidence (never counted as 0); practice further to confirm."
+                    if is_en
+                    else "Các lượt chấm gần nhất còn ở trạng thái chưa đủ căn cứ (không tính là 0 điểm); nên luyện thêm để xác nhận."
                 )
 
             gaps.append(
@@ -330,20 +1767,213 @@ class JobAnalysisService:
         unobserved_count = sum(1 for item in gaps if item.profile_state == "unobserved")
         unresolved_count = sum(1 for item in gaps if item.profile_state == "unresolved")
 
-        if not gaps and not record.unmatched_terms:
-            summary_note = (
-                "Chưa tìm thấy từ khóa kỹ thuật khớp với từ điển chuẩn hóa hiện tại trong đoạn JD này."
+        # 3. Build deterministic `session_seed` & `learning_seed`.
+        ordered_topic_ids = tuple(item.topic_id for item in needs_training_items) + tuple(
+            item.topic_id for item in grounded_strengths
+        )
+
+        raw_skill_weights: dict[SkillId, float] = {}
+        must_have_skills_list: list[SkillId] = []
+        prio_criterions_list: list[str] = []
+        candidate_qids_list: list[QuestionId] = []
+
+        for item in needs_training_items:
+            spec = TOPIC_SPECS_BY_ID[item.topic_id]
+            for sid in item.related_skill_ids:
+                raw_skill_weights[sid] = raw_skill_weights.get(sid, 0.0) + item.priority_score
+                if item.requirement_tier == "must_have" and sid not in must_have_skills_list:
+                    must_have_skills_list.append(sid)
+            for ct in spec.target_criterion_types:
+                if ct not in prio_criterions_list:
+                    prio_criterions_list.append(ct)
+            for q_rec in item.recommended_questions:
+                if q_rec.question_id not in candidate_qids_list:
+                    candidate_qids_list.append(q_rec.question_id)
+
+        for s_item in grounded_strengths:
+            p_val = topic_priority_map.get(s_item.topic_id, 20.0)
+            spec = TOPIC_SPECS_BY_ID[s_item.topic_id]
+            for sid in s_item.related_skill_ids:
+                raw_skill_weights[sid] = raw_skill_weights.get(sid, 0.0) + p_val * 0.4
+                if s_item.requirement_tier == "must_have" and sid not in must_have_skills_list:
+                    must_have_skills_list.append(sid)
+            for qid in (
+                spec.question_ids_en if is_en else spec.question_ids_vi
+            ):
+                if recommended_track == "java_backend" and qid in PYTHON_RUNTIME_SPECIFIC_QUESTION_IDS:
+                    continue
+                resolved_q = self._resolve_question_for_language(
+                    qid, approved_questions, preferred_language
+                )
+                if resolved_q is not None and resolved_q.id not in candidate_qids_list:
+                    if recommended_track == "java_backend" and resolved_q.id in PYTHON_RUNTIME_SPECIFIC_QUESTION_IDS:
+                        continue
+                    candidate_qids_list.append(resolved_q.id)
+
+        total_sw = sum(raw_skill_weights.values())
+        normalized_skill_weights = (
+            {sid: round(val / total_sw, 4) for sid, val in raw_skill_weights.items()}
+            if total_sw > 0.0
+            else {}
+        )
+        total_tw = sum(topic_priority_map.values())
+        normalized_topic_weights = (
+            {tid: round(val / total_tw, 4) for tid, val in topic_priority_map.items()}
+            if total_tw > 0.0
+            else {}
+        )
+
+        session_seed = JDSessionSeed(
+            analysis_id=record.posting.id,
+            recommended_track=recommended_track,
+            detected_seniority=metadata.detected_seniority,
+            skill_weights=normalized_skill_weights,
+            must_have_skill_ids=tuple(must_have_skills_list),
+            priority_criterion_types=tuple(prio_criterions_list),
+            candidate_question_ids=tuple(candidate_qids_list),
+            topic_ids=ordered_topic_ids,
+            topic_weights=normalized_topic_weights,
+        )
+
+        # Build `learning_seed` ordered by lesson ID stage sequence while tracking priority & verbatim JD reasons.
+        lesson_priorities: dict[str, float] = {}
+        lesson_reasons_acc: dict[str, list[str]] = {}
+        for item in needs_training_items:
+            for lesson in item.recommended_lessons:
+                if lesson.language != recommended_language:
+                    continue
+                norm_p = round(min(1.0, item.priority_score / 100.0), 4)
+                if norm_p > lesson_priorities.get(lesson.lesson_id, 0.0):
+                    lesson_priorities[lesson.lesson_id] = norm_p
+                quote_snippet = item.evidence[0].quote
+                if is_en:
+                    reason_str = (
+                        f"JD mentions '{quote_snippet}' ({item.requirement_label.lower()}, "
+                        f"profile status: {item.status_label.lower()})."
+                    )
+                else:
+                    reason_str = (
+                        f"JD yêu cầu '{quote_snippet}' ({item.requirement_label.lower()}, "
+                        f"trạng thái hồ sơ: {item.status_label.lower()})."
+                    )
+                bucket = lesson_reasons_acc.setdefault(lesson.lesson_id, [])
+                if reason_str not in bucket:
+                    bucket.append(reason_str)
+
+        target_lesson_ids = tuple(
+            sorted(
+                lesson_priorities.keys(),
+                key=lambda lid: (-lesson_priorities[lid], lid),
             )
-        elif not gaps:
+        )
+        learning_seed = JDLearningSeed(
+            analysis_id=record.posting.id,
+            recommended_language=recommended_language,
+            recommended_technology=recommended_language,
+            recommended_track=recommended_track,
+            target_lesson_ids=target_lesson_ids,
+            lesson_priorities=lesson_priorities,
+            lesson_reasons={lid: tuple(reasons) for lid, reasons in lesson_reasons_acc.items()},
+            topic_ids=ordered_topic_ids,
+        )
+
+        # Deterministic role_summary fallback when AI enrichment has not run, failed, or had wrong locale.
+        use_ai_summary = (
+            active_enrichment is not None
+            and bool(active_enrichment.role_summary)
+            and not (is_en and _VI_DIACRITIC_RE.search(active_enrichment.role_summary))
+        )
+        if use_ai_summary and active_enrichment is not None:
+            role_summary = active_enrichment.role_summary
+            seniority_note = (
+                None
+                if (
+                    is_en
+                    and active_enrichment.seniority_note
+                    and _VI_DIACRITIC_RE.search(active_enrichment.seniority_note)
+                )
+                else active_enrichment.seniority_note
+            )
+        else:
+            display_title = record.posting.title or metadata.inferred_title or "Backend Developer"
+            stack_name = "Java Backend" if recommended_language == "java" else "Python Backend"
+            focus_labels = [
+                item.topic_label
+                for item in (*needs_training_items[:3], *grounded_strengths[:2])
+            ][:3]
+            if is_en:
+                if focus_labels:
+                    role_summary = (
+                        f"{display_title} ({stack_name}) role focusing on {', '.join(focus_labels)}."
+                    )
+                else:
+                    role_summary = f"Technical requirement breakdown for {display_title} ({stack_name})."
+                seniority_note = (
+                    f"Seniority excerpt in JD: '{metadata.seniority_quote}'."
+                    if metadata.seniority_quote
+                    else None
+                )
+            else:
+                if focus_labels:
+                    role_summary = (
+                        f"Vị trí {display_title} ({stack_name}) tập trung vào {', '.join(focus_labels)}."
+                    )
+                else:
+                    role_summary = f"Phân tích yêu cầu kỹ thuật cho vị trí {display_title} ({stack_name})."
+                seniority_note = (
+                    f"Trích dẫn cấp độ trong JD: '{metadata.seniority_quote}'."
+                    if metadata.seniority_quote
+                    else None
+                )
+
+        preparation_pack = JDPreparationPack(
+            role_summary=role_summary,
+            seniority_note=seniority_note,
+            recommended_track=recommended_track,
+            recommended_language=recommended_language,
+            workflows=workflows,
+            grounded_strengths=tuple(grounded_strengths),
+            needs_training_items=needs_training_items,
+            out_of_scope_items=tuple(out_of_scope_items),
+            session_seed=session_seed,
+            learning_seed=learning_seed,
+        )
+
+        highlight_spans = self._build_highlight_spans(
+            record.posting.raw_text,
+            record.topic_extractions,
+            preferred_language=preferred_language,
+        )
+
+        confirmed_gap_topics = sum(
+            1 for item in needs_training_items if item.profile_state == "needs_practice"
+        )
+        untested_topics = len(needs_training_items) - confirmed_gap_topics
+
+        if not gaps and not needs_training_items and not out_of_scope_items:
             summary_note = (
-                "Các yêu cầu tìm thấy đều nằm ngoài bộ 4 kỹ năng MVP hiện tại; hệ thống không suy diễn mức độ phù hợp."
+                "No technical keywords matching the canonical backend catalog were detected in this JD."
+                if is_en
+                else "Chưa tìm thấy từ khóa kỹ thuật khớp với từ điển chuẩn hóa hiện tại trong đoạn JD này."
+            )
+        elif not gaps and not needs_training_items:
+            summary_note = (
+                "All detected requirements lie outside the current question bank; no readiness score is inferred."
+                if is_en
+                else "Các yêu cầu tìm thấy đều nằm ngoài bộ câu hỏi hiện tại; hệ thống không suy diễn mức độ phù hợp."
+            )
+        elif is_en:
+            summary_note = (
+                f"Matched {len(grounded_strengths) + len(needs_training_items)} in-scope technical groups "
+                f"({len(grounded_strengths)} grounded in profile, {confirmed_gap_topics} needing practice, "
+                f"{untested_topics} untested) and {len(out_of_scope_items)} groups outside the current question bank."
             )
         else:
             summary_note = (
-                f"Trích xuất được {len(gaps)} kỹ năng khớp danh mục MVP "
-                f"({strength_count} đã vững, {needs_practice_count} cần luyện thêm, "
-                f"{unobserved_count} chưa kiểm tra, {unresolved_count} chưa đủ căn cứ) "
-                f"và {len(record.unmatched_terms)} nhóm yêu cầu ngoài danh mục hiện tại."
+                f"Phân tích được {len(grounded_strengths) + len(needs_training_items)} chủ đề kỹ thuật trong phạm vi "
+                f"({len(grounded_strengths)} đã có căn cứ trong hồ sơ, {confirmed_gap_topics} cần luyện thêm, "
+                f"{untested_topics} chưa kiểm tra) "
+                f"và {len(out_of_scope_items)} chủ đề ngoài phạm vi bộ câu hỏi hiện tại."
             )
 
         return JobGapReport(
@@ -356,10 +1986,21 @@ class JobAnalysisService:
             unresolved_count=unresolved_count,
             unmatched_term_count=len(record.unmatched_terms),
             summary_note=summary_note,
+            highlight_spans=highlight_spans,
+            preparation_pack=preparation_pack,
         )
 
 
 __all__ = [
+    "JDHighlightSpan",
+    "JDLearningSeed",
+    "JDNeedsTrainingTopicItem",
+    "JDOutOfScopeTopicItem",
+    "JDPreparationPack",
+    "JDRecommendedQuestion",
+    "JDSessionSeed",
+    "JDStrengthTopicItem",
+    "JobAnalysisConflictError",
     "JobAnalysisError",
     "JobAnalysisForbiddenError",
     "JobAnalysisNotFoundError",
@@ -368,4 +2009,5 @@ __all__ = [
     "MAX_JD_TEXT_LENGTH",
     "NORMALIZATION_VERSION",
     "SkillGapItem",
+    "compute_topic_priority_score",
 ]

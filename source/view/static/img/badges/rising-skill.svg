@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="148" height="164" viewBox="0 0 132 148" fill="none">
+  <polygon points="66,4 124,37 124,111 66,144 8,111 8,37" fill="#F9FAF8" stroke="#9AA8A5" stroke-width="2"></polygon>
+  <polygon points="66,11 117,40 117,108 66,137 15,108 15,40" fill="#EFF3F1"></polygon>
+  <polygon points="15,40 66,11 117,40 15,96" fill="#E3ECE9" opacity="0.9"></polygon>
+  <path d="M26 52L28 56L32 58L28 60L26 64L24 60L20 58L24 56Z" fill="#D4B483"></path>
+  <!-- Focal Subject: Telemetry Monitor & Performance Benchmark -->
+  <g>
+    <rect x="30" y="38" width="72" height="52" rx="6" fill="#FFFFFF" stroke="#647471" stroke-width="2"></rect>
+    <rect x="38" y="66" width="12" height="16" rx="2" fill="#9BBFB5"></rect>
+    <rect x="54" y="56" width="12" height="26" rx="2" fill="#89A9C2"></rect>
+    <rect x="70" y="46" width="12" height="36" rx="2" fill="#D4B483"></rect>
+    <path d="M36 60L58 46L68 51L92 34" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path>
+    <path d="M36 60L58 46L68 51L92 34" stroke="#C48F84" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path>
+    <polygon points="94,32 85,33 92,41" fill="#C48F84"></polygon>
+  </g>
+</svg>

@@ -318,10 +318,16 @@ equally even when rubric maxima differ (for example, 6 and 8). A real zero is
 included; pending, failed and insufficient-evidence results are excluded. No
 decidable results means null, displayed as “— %”, never a synthetic zero.
 
-The weekly attendance strip uses the last seven `heatmap.days` (Monday through
-Sunday in Vietnam time). A non-future day is active when `count > 0`, meaning
-the owner opened a session or submitted an answer. Opening the website alone
-does not count. The 52-week/90-day display toggle does not change this week.
+The dashboard heatmap and activity list use calendar dates in Vietnam time.
+The default window includes today and starts the day after the same date in the
+previous year (February 28 for a February 29 anniversary). The heatmap adds
+blank future cells through the current Sunday. A selected past year covers
+January 1 through December 31 of that year.
+
+`heatmap.total_activities_52w` keeps its existing name and counts session starts
+and submitted answers in the displayed window. Opening the website alone does
+not count. `heatmap.total_activities_90d` counts today and the preceding 89 days
+in the default view. It is zero in a historical year view.
 
 The workspace hides hint controls and displays a lock for multi-question
 `after_session` mock interviews. `per_question` guided sessions and single-question

@@ -59,9 +59,27 @@ def test_i02_create_and_read_session_sets_anonymous_cookie_and_omits_rubric_answ
         created = SessionViewDTO.model_validate(create_resp.json())
         assert created.demo_mode_label == "Dữ liệu minh họa"
         assert created.progress.current_index == 0
-        assert created.progress.total_questions == 4
+        assert created.progress.total_questions == 6
+        assert created.session_kind.value == "diagnostic"
+        assert created.track == "python_backend"
         assert created.current_question is not None
         assert "expected_evidence" not in create_resp.text
+
+        fresher_resp = client.post(
+            "/api/sessions",
+            json={
+                "role": "backend_developer",
+                "level": "fresher",
+                "language": "vi",
+                "track": "java_backend",
+            },
+        )
+        assert fresher_resp.status_code == 201
+        fresher_dto = SessionViewDTO.model_validate(fresher_resp.json())
+        assert fresher_dto.progress.total_questions == 7
+        assert fresher_dto.level == "fresher"
+        assert fresher_dto.track == "java_backend"
+        assert fresher_dto.selection_notice is not None
 
         get_resp = client.get(f"/api/sessions/{created.session_id}")
         assert get_resp.status_code == 200

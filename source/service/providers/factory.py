@@ -1,4 +1,4 @@
-"""Select an evidence interpreter from validated application settings."""
+"""Select evidence, replay, and JD preparation providers from validated application settings."""
 
 from __future__ import annotations
 
@@ -6,6 +6,11 @@ from source.config import ProviderMode, Settings
 from source.service.providers.antigravity_provider import AntigravityProvider
 from source.service.providers.fixture_provider import FixtureProvider
 from source.service.providers.interfaces import EvidenceInterpreter
+from source.service.providers.jd_provider import (
+    AntigravityJDPrepAdvisor,
+    FixtureJDPrepAdvisor,
+    JDPrepAdvisor,
+)
 from source.service.providers.replay_provider import (
     AntigravityReplaySimulator,
     FixtureReplaySimulator,
@@ -35,4 +40,20 @@ def create_replay_simulator(settings: Settings) -> ReplaySimulator:
     raise ValueError(f"Unsupported replay provider: {settings.provider}")
 
 
-__all__ = ["create_evidence_interpreter", "create_replay_simulator"]
+def create_jd_prep_advisor(settings: Settings) -> JDPrepAdvisor:
+    """Create the configured JD preparation advisor matching the active provider mode.
+
+    Never falls back to `FixtureJDPrepAdvisor` when `settings.provider` is `ANTIGRAVITY`.
+    """
+    if settings.provider is ProviderMode.ANTIGRAVITY:
+        return AntigravityJDPrepAdvisor.from_settings(settings)
+    if settings.provider is ProviderMode.FIXTURE:
+        return FixtureJDPrepAdvisor()
+    raise ValueError(f"Unsupported JD prep provider: {settings.provider}")
+
+
+__all__ = [
+    "create_evidence_interpreter",
+    "create_jd_prep_advisor",
+    "create_replay_simulator",
+]

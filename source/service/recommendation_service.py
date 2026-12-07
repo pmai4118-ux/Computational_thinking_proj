@@ -20,8 +20,8 @@ from source.Model.question import LicenseStatus, ReviewStatus, SourceMetadata
 from source.Model.repositories.interfaces import (
     ContentRepository,
     EvaluationRepository,
-    SessionRepository,
     RETRYABLE_EVALUATION_FAILURES,
+    SessionRepository,
 )
 from source.service.interview_service import InterviewService, SessionExpiredError
 
@@ -62,12 +62,12 @@ class QuestionOutcomeRecord:
     question_ref: VersionedRef[QuestionId]
     question_prompt: str
     question_code: str | None
-    answer_text: str
+    answer_text: str | None
     failure_message: str | None
     retryable: bool
     answer_ref: AnswerRevisionRef | None
     evaluation_id: EvaluationId | None
-    evaluation_status: EvaluationStatus
+    evaluation_status: EvaluationStatus | None
     total_score: int | None
     maximum_score: int | None
     unresolved_criteria_count: int
@@ -110,7 +110,8 @@ class RecommendationService:
         if version is None:
             candidates = sorted(
                 (
-                    item for item in self._content_repo.list_approved_exercises()
+                    item
+                    for item in self._content_repo.list_approved_exercises()
                     if item.id == exercise_id
                 ),
                 key=lambda item: item.version,
@@ -128,13 +129,10 @@ class RecommendationService:
         return None
 
     def confirmed_gaps(self, session: Session) -> tuple[ConfirmedGap, ...]:
+        """Extract confirmed rubric gaps across all answered session questions without dict[category] collapse."""
         skill_labels = {skill.id: skill.label for skill in self._content_repo.list_skills()}
-        blueprint = self._interview_service.find_blueprint(
-            role=session.role, level=session.level, language=session.language
-        )
-        slots = {slot.category: slot for slot in blueprint.slots}
         answers = self._session_repo.list_answers_for_session(session.id)
-        latest_by_question = {}
+        latest_by_question: dict[VersionedRef[QuestionId], object] = {}
         for answer in answers:
             if answer.session_id != session.id or answer.question_ref not in session.question_refs:
                 continue
@@ -161,11 +159,8 @@ class RecommendationService:
             rubric = self._content_repo.get_rubric(answer.rubric_ref)
             if rubric is None or rubric.review.status is not ReviewStatus.APPROVED:
                 continue
-            slot = slots.get(question.category)
-            if slot is None:
-                continue
-            skill_id = slot.skill_id
-            if skill_id not in question.skill_ids or skill_id not in skill_labels:
+            valid_skills = [sid for sid in dict.fromkeys(question.skill_ids) if sid in skill_labels]
+            if not valid_skills:
                 continue
             criteria = {criterion.id: criterion for criterion in rubric.criteria}
             for check in result.criterion_checks:
@@ -173,25 +168,25 @@ class RecommendationService:
                 if (
                     criterion is None
                     or not criterion.criterion_type
-                    or criterion.criterion_type not in slot.eligible_criterion_types
                     or check.status is not CriterionStatus.UNMET
                     or check.score is None
                     or check.score >= criterion.max_score
                 ):
                     continue
-                gaps.append(
-                    ConfirmedGap(
-                        skill_id=skill_id,
-                        skill_label=skill_labels[skill_id],
-                        question_ref=question_ref,
-                        evaluation_id=result.id,
-                        criterion_id=criterion.id,
-                        criterion_label=criterion.label,
-                        criterion_type=criterion.criterion_type,
-                        reason=check.explanation,
-                        answer_ref=answer.ref,
+                for skill_id in valid_skills:
+                    gaps.append(
+                        ConfirmedGap(
+                            skill_id=skill_id,
+                            skill_label=skill_labels[skill_id],
+                            question_ref=question_ref,
+                            evaluation_id=result.id,
+                            criterion_id=criterion.id,
+                            criterion_label=criterion.label,
+                            criterion_type=criterion.criterion_type,
+                            reason=check.explanation,
+                            answer_ref=answer.ref,
+                        )
                     )
-                )
         return tuple(gaps)
 
     @staticmethod
@@ -240,7 +235,8 @@ class RecommendationService:
         for gap in gaps:
             matches = sorted(
                 (
-                    item for item in catalog.values()
+                    item
+                    for item in catalog.values()
                     if gap.skill_id in item.related_skill_ids
                     and gap.criterion_type in item.target_criterion_types
                 ),
@@ -290,10 +286,6 @@ class RecommendationService:
             session_id=session_id, owner_token_hash=owner_token_hash
         )
         session = snapshot.session
-        blueprint = self._interview_service.find_blueprint(
-            role=session.role, level=session.level, language=session.language
-        )
-        skills_by_category = {slot.category: slot.skill_id for slot in blueprint.slots}
         latest_answers = {}
         for answer in self._session_repo.list_answers_for_session(session.id):
             if answer.session_id != session.id:
@@ -315,9 +307,31 @@ class RecommendationService:
             question = self._content_repo.get_question(question_ref)
             if question is None:
                 raise RuntimeError(f"Saved session references missing question {question_ref}.")
+            primary_skill = question.skill_ids[0]
             answer = latest_answers.get(question_ref)
             if answer is None:
                 unanswered_categories.append(question.category)
+                # Preserve unanswered slots explicitly with score=None (never 0!).
+                outcomes.append(
+                    QuestionOutcomeRecord(
+                        slot_index=index,
+                        category=question.category,
+                        skill_id=primary_skill,
+                        question_ref=question_ref,
+                        question_prompt=question.prompt,
+                        question_code=question.code,
+                        answer_text=None,
+                        failure_message=None,
+                        retryable=False,
+                        answer_ref=None,
+                        evaluation_id=None,
+                        evaluation_status=None,
+                        total_score=None,
+                        maximum_score=None,
+                        unresolved_criteria_count=0,
+                        confirmed_gap_criterion_ids=(),
+                    )
+                )
                 continue
             evaluation = self._evaluation_repo.get_latest_evaluation_for_answer(answer.ref)
             if evaluation is not None and evaluation.status is EvaluationStatus.COMPLETED:
@@ -334,13 +348,15 @@ class RecommendationService:
                 QuestionOutcomeRecord(
                     slot_index=index,
                     category=question.category,
-                    skill_id=skills_by_category.get(question.category, question.skill_ids[0]),
+                    skill_id=primary_skill,
                     question_ref=question_ref,
                     question_prompt=question.prompt,
                     question_code=question.code,
                     answer_text=answer.text,
                     failure_message=evaluation.failure_message if evaluation else None,
-                    retryable=bool(evaluation and evaluation.failure_code in RETRYABLE_EVALUATION_FAILURES),
+                    retryable=bool(
+                        evaluation and evaluation.failure_code in RETRYABLE_EVALUATION_FAILURES
+                    ),
                     answer_ref=answer.ref,
                     evaluation_id=evaluation.id if evaluation is not None else None,
                     evaluation_status=(
@@ -356,8 +372,10 @@ class RecommendationService:
         all_scored = (
             len(outcomes) == len(session.question_refs)
             and len(outcomes) > 0
+            and not unanswered_categories
             and all(
-                outcome.evaluation_status is EvaluationStatus.COMPLETED
+                outcome.answer_ref is not None
+                and outcome.evaluation_status is EvaluationStatus.COMPLETED
                 and outcome.total_score is not None
                 and outcome.maximum_score is not None
                 and outcome.unresolved_criteria_count == 0
@@ -387,7 +405,6 @@ class RecommendationService:
             scored_points_total=scored_points_total,
             scored_points_maximum=scored_points_maximum,
         )
-
 
 
 __all__ = [
