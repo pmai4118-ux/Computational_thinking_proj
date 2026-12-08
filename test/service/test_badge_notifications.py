@@ -432,6 +432,26 @@ def test_badge_notification_english_localization() -> None:
     )
 
 
+def test_session_assessment_notification_english_localization() -> None:
+    set_current_lang("en")
+    try:
+        title, message = _localize_notification_text(
+            "Kết quả đánh giá phiên đã sẵn sàng",
+            "Mở tổng kết phiên để xem nhận xét và bằng chứng cho các câu đã nộp.",
+        )
+        early_title, early_message = _localize_notification_text(
+            "Phiên luyện phỏng vấn đã kết thúc sớm",
+            "Các câu chưa nộp được ghi nhận là chưa trả lời. Mở tổng kết để xem các câu đã nộp.",
+        )
+    finally:
+        set_current_lang("vi")
+
+    assert title == "Session evaluation results ready"
+    assert "session summary" in message.lower()
+    assert early_title == "Interview session ended early"
+    assert "unanswered" in early_message.lower()
+
+
 @pytest.mark.parametrize("has_stale_migration", [False, True])
 def test_sqlite_badge_repository_migrates_legacy_xp_reward_column(
     tmp_path: Path, has_stale_migration: bool,
