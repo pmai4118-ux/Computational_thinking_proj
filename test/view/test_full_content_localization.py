@@ -201,3 +201,45 @@ def test_decision_replay_hub_and_standalone_run_localize_in_english(client):
     assert active['origin'] == 'custom_user_branch'
     assert not localization.VI_TEXT.search(active['title'])
     assert not localization.VI_TEXT.search(active['situation'])
+
+
+def test_deterministic_feedback_and_fixture_explanations_localize_to_english_without_placeholder(
+    client,
+):
+    localization._prose_parts.cache_clear()
+    created = client.post('/api/sessions', json={'language': 'en'}).json()
+    sid = created['session_id']
+    total = created['progress']['total_questions']
+    session = created
+    answers = []
+    for idx in range(total):
+        q = session['current_question']
+        text = 'tệp đính kèm' if idx == 0 else 'Short incomplete answer.'
+        saved = client.post(
+            f'/api/sessions/{sid}/answers',
+            json={
+                'question_id': q['id'],
+                'question_version': q['version'],
+                'client_submission_id': f'en-loc-{idx}',
+                'text': text,
+            },
+        ).json()['answer']
+        answers.append(saved)
+        session = client.post(
+            f'/api/sessions/{sid}/next', json={'from_question_index': idx}
+        ).json()
+
+    from test.fixtures.session_flow import wait_for_evaluation_queue
+    wait_for_evaluation_queue(client.app)
+
+    for idx in (0, 1):
+        ev = client.get(
+            f"/api/sessions/{sid}/answers/{answers[idx]['answer_id']}/evaluations/1",
+            headers={'X-Display-Locale': 'en'},
+        ).json()
+        for fb in ev['feedback_items']:
+            assert 'A translation of this feedback is not available yet' not in fb['message']
+            assert not localization.VI_TEXT.search(fb['message'])
+            if fb['suggestion']:
+                assert 'A translation of this feedback is not available yet' not in fb['suggestion']
+                assert not localization.VI_TEXT.search(fb['suggestion'])

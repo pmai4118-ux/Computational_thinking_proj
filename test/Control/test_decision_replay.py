@@ -1052,3 +1052,60 @@ def test_async_replay_generation_enters_page_immediately_and_supports_retry_afte
             time.sleep(0.02)
         assert polled["generation_status"] == "ready"
         assert len(polled["nodes"]) >= 5
+
+
+def test_custom_branch_rejects_negated_or_irrelevant_proposals_as_violated_invariants(
+    tmp_path: Path,
+) -> None:
+    app = _app(tmp_path, "replay-negation-guard.sqlite3")
+    content_repo = app.state.container.content_repo
+    vi_q = content_repo.get_question(VersionedRef(QuestionId("case.c03.inventory_race.v1"), 1))
+    en_q = next(
+        q
+        for q in content_repo.list_approved_questions(
+            role="backend_developer", level="intern_fresher", language="en"
+        )
+        if q.category == "technical_case"
+    )
+    assert vi_q is not None and en_q is not None
+
+    sim = FixtureReplaySimulator()
+    vi_tree = sim.generate_initial_tree(question=vi_q, answer_text="Em trừ kho trực tiếp.")
+    vi_root = next(n for n in vi_tree.nodes if n.id == vi_tree.root_node_id)
+    negated_vi = sim.simulate_custom_branch(
+        question=vi_q,
+        parent_node=vi_root,
+        path_titles=(vi_root.title,),
+        answer_text="Em trừ kho trực tiếp.",
+        user_proposal="Em không cần dùng transaction hay khóa dòng mà chỉ trừ biến toàn cục.",
+        new_node_id="custom_neg_vi",
+        new_option_id="opt_neg_vi",
+    )
+    assert any(inv.status == "broken" for inv in negated_vi.node.invariants)
+    assert all(inv.status != "preserved" for inv in negated_vi.node.invariants)
+
+    negated_vi_unaccented = sim.simulate_custom_branch(
+        question=vi_q,
+        parent_node=vi_root,
+        path_titles=(vi_root.title,),
+        answer_text="Em trừ kho trực tiếp.",
+        user_proposal="Khong can dung transaction hay khoa dong bo gi ca, cu cho ghi truc tiep.",
+        new_node_id="custom_neg_vi_ascii",
+        new_option_id="opt_neg_vi_ascii",
+    )
+    assert any(inv.status == "broken" for inv in negated_vi_unaccented.node.invariants)
+    assert all(inv.status != "preserved" for inv in negated_vi_unaccented.node.invariants)
+
+    en_tree = sim.generate_initial_tree(question=en_q, answer_text="Decrement stock in app memory.")
+    en_root = next(n for n in en_tree.nodes if n.id == en_tree.root_node_id)
+    off_topic_en = sim.simulate_custom_branch(
+        question=en_q,
+        parent_node=en_root,
+        path_titles=(en_root.title,),
+        answer_text="Decrement stock in app memory.",
+        user_proposal="Where should I order lunch today? Maybe a minimum of two sandwiches.",
+        new_node_id="custom_off_en",
+        new_option_id="opt_off_en",
+    )
+    assert all(inv.status != "preserved" for inv in off_topic_en.node.invariants)
+    assert any(inv.status == "uncertain" for inv in off_topic_en.node.invariants)

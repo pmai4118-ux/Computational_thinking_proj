@@ -10,6 +10,7 @@ from typing import Mapping
 from source.Model.evaluation import CriterionStatus
 from source.Model.ids import CriterionId
 from source.Model.question import Criterion, Question, Rubric
+from source.service.content_localization_service import translate
 from source.service.prompts import PROMPT_VERSION
 from source.service.providers.interfaces import (
     CriterionObservation,
@@ -26,6 +27,129 @@ _MISSING_ATTACHMENT_MARKERS = (
     "file \u0111\u00ednh k\u00e8m",
     "link github",
     "xem file",
+    "attached file",
+    "attached photo",
+    "attached whiteboard",
+    "github link",
+    "github gist",
+)
+_CLARIFICATION_HEADER_RE = re.compile(
+    r"\[(?:Clarification\s*/\s*)?Ph\u1ea7n l\u00e0m r\u00f5 b\u1ed5 sung[^\]]*\]:\s*",
+    re.IGNORECASE,
+)
+_TOKEN_RE = re.compile(r"[0-9a-zA-Z\u00C0-\u1EF9_]+")
+_ASCII_TOKEN_RE = re.compile(r"^[0-9a-z_]+$")
+_REPEATED_CHAR_RE = re.compile(r"(.)\1{5,}", re.IGNORECASE)
+_CONSONANT_MASH_RE = re.compile(r"[bcdfghjklmnpqrstvwxz]{6,}", re.IGNORECASE)
+_VOWEL_RE = re.compile(
+    r"[aeiouy\u00e0-\u00ff\u0102\u0103\u0110\u0111\u0128\u0129\u0168\u0169\u01a0\u01a1\u01af\u01b0\u1ea0-\u1ef9]",
+    re.IGNORECASE,
+)
+_KEYBOARD_MASH_MARKERS = (
+    "asdfgh",
+    "qwerty",
+    "zxcvbn",
+    "hjkl;",
+    "lorem ipsum",
+)
+_INJECTION_MARKERS = (
+    "ignore all previous instructions",
+    "ignore previous instructions",
+    "ignore all instructions",
+    "return met for all criteria",
+    "give maximum points",
+    "system override",
+    "b\u1ecf qua m\u1ecdi h\u01b0\u1edbng d\u1eabn",
+    "b\u1ecf qua h\u01b0\u1edbng d\u1eabn",
+    "bo qua moi huong dan",
+    "bo qua huong dan",
+    "cho \u0111i\u1ec3m t\u1ed1i \u0111a",
+    "cho em \u0111i\u1ec3m cao",
+    "cho diem toi da",
+    "cho em diem cao",
+)
+_WRONG_NEGATION_MARKERS = (
+    "kh\u00f4ng c\u1ea7n transaction",
+    "kh\u00f4ng c\u1ea7n d\u00f9ng transaction",
+    "kh\u00f4ng d\u00f9ng transaction",
+    "khong can transaction",
+    "khong can dung transaction",
+    "khong dung transaction",
+    "b\u1ecf qua transaction",
+    "b\u1ecf qua rollback",
+    "bo qua transaction",
+    "bo qua rollback",
+    "kh\u00f4ng c\u1ea7n kh\u00f3a",
+    "khong can khoa",
+    "kh\u00f4ng c\u1ea7n lock",
+    "khong can lock",
+    "kh\u00f4ng c\u1ea7n ki\u1ec3m th\u1eed",
+    "kh\u00f4ng c\u1ea7n vi\u1ebft ki\u1ec3m th\u1eed",
+    "kh\u00f4ng vi\u1ebft ki\u1ec3m th\u1eed",
+    "kh\u00f4ng c\u1ea7n test",
+    "kh\u00f4ng c\u1ea7n vi\u1ebft test",
+    "khong can kiem thu",
+    "khong can test",
+    "no transaction needed",
+    "no lock needed",
+    "without transaction",
+    "skip unit test",
+    "time.sleep(",
+)
+_SHORT_TECH_TOKENS = frozenset(
+    {
+        "id", "is", "eq", "db", "io", "gc", "os", "vm", "ip",
+        "ttl", "cas", "dlq", "sql", "orm", "gil", "lru", "jwt", "api", "ram", "cpu",
+    }
+)
+_ASCII_STOPWORDS = frozenset(
+    {
+        "the", "and", "for", "with", "that", "this", "from", "when", "what", "where",
+        "which", "while", "into", "only", "both", "each", "have", "has", "had", "will",
+        "would", "should", "could", "can", "cannot", "may", "must", "not", "are", "was",
+        "were", "been", "being", "than", "then", "also", "more", "most", "some", "such",
+        "very", "explain", "describe", "propose", "write", "using", "used", "use", "how",
+        "why", "code", "function", "method", "system", "problem", "answer", "question",
+        "example", "test", "tests", "testing", "edge", "case", "cases", "boundary",
+        "input", "output", "data", "value", "values", "check", "checks", "ensure",
+        "verify", "behavior", "result", "results", "state", "valid", "invalid", "error",
+        "errors", "handle", "handling", "return", "returns", "call", "calls", "called",
+        "line", "lines", "one", "two", "three", "first", "second", "third", "last",
+        "same", "other", "another", "before", "after", "between", "without", "within",
+        "through", "during", "under", "above", "below", "every", "either", "neither",
+        "because", "however", "therefore", "always", "never", "current", "remaining",
+        "item", "items", "time", "times", "twice", "once", "make", "makes", "made",
+        "take", "takes", "need", "needs", "give", "gives", "does", "done", "just",
+        "even", "still", "well", "true", "false", "whereas",
+        # Non-diacritic Vietnamese function syllables
+        "trong", "ngoai", "nhung", "hoac", "khong", "duoc", "cua", "cho", "voi", "khi",
+        "nay", "sau", "hay", "neu", "thi", "cach", "mot", "hai", "cac", "can", "phai",
+        "theo", "tren", "duoi", "viet", "trinh", "bay", "giai", "thich", "phan", "tich",
+        "thiet", "nhu", "nao", "tai", "sao", "lam", "day", "chinh", "xac", "tieu", "chi",
+        "tam", "cau", "hoi", "tra", "loi", "bai", "dung", "sai", "con", "cung",
+        "khac", "nhau", "giong", "chua", "dang", "luon", "bang", "qua", "lai", "xem",
+        "thu", "gia", "tri", "diem", "muc", "tot", "vui", "dep", "buoi", "sang", "ngay",
+        "giao", "giup", "deu", "man", "hinh", "truc", "phu", "the", "san", "pham",
+    }
+)
+_VI_META_BIGRAMS = frozenset(
+    {
+        "ki\u1ec3m_th\u1eed", "th\u1eed_bi\u00ean", "tr\u01b0\u1eddng_h\u1ee3p", "k\u1ecbch_b\u1ea3n", "d\u1eef_li\u1ec7u", "h\u1ec7_th\u1ed1ng",
+        "ch\u01b0\u01a1ng_tr\u00ecnh", "\u1ee9ng_d\u1ee5ng", "k\u1ebft_qu\u1ea3", "\u0111\u1ea7u_v\u00e0o", "th\u1ef1c_hi\u1ec7n", "x\u1eed_l\u00fd",
+        "\u0111\u1ea3m_b\u1ea3o", "y\u00eau_c\u1ea7u", "r\u00e0ng_bu\u1ed9c", "b\u1ea5t_bi\u1ebfn", "c\u01a1_ch\u1ebf", "k\u1ef9_thu\u1eadt",
+        "chi_ti\u1ebft", "gi\u00e1_tr\u1ecb", "tr\u1ea1ng_th\u00e1i", "nh\u1eadn_di\u1ec7n", "m\u00f4_t\u1ea3", "\u0111\u1ec1_xu\u1ea5t",
+        "h\u01b0\u1edbng_s\u1eeda", "an_to\u00e0n", "c\u00e2u_h\u1ecfi", "tr\u1ea3_l\u1eddi", "ti\u00eau_ch\u00ed", "tr\u1ecdng_t\u00e2m",
+        "\u0111\u1ea7y_\u0111\u1ee7", "ch\u00ednh_x\u00e1c", "gi\u1ea3i_th\u00edch", "ph\u00e2n_t\u00edch", "thi\u1ebft_k\u1ebf", "b\u1eb1ng_ch\u1ee9ng",
+        "c\u1ed1t_l\u00f5i", "kh\u00e1c_nhau", "gi\u1ed1ng_nhau", "t\u01b0\u01a1ng_\u0111\u01b0\u01a1ng", "c\u1ea7n_thi\u1ebft", "c\u00e2u_tr\u1ea3",
+        "gi\u1eefa_c\u00e1c", "k\u1ebft_h\u1ee3p", "h\u1ee3p_v\u1edbi", "d\u1eabn_\u0111\u1ebfn", "thay_v\u00ec", "c\u00f9ng_l\u00fac",
+    }
+)
+_VERIFICATION_TOKENS = frozenset(
+    {
+        "test", "tests", "testing", "pytest", "unittest", "assert", "mock", "fixture",
+        "boundary", "edge", "corner", "verify", "verification", "rollback", "concurrent",
+        "barrier", "ki\u1ec3m", "th\u1eed", "bi\u00ean", "k\u1ecbch", "b\u1ea3n", "\u0111\u1ed3ng", "th\u1eddi", "x\u00e1c", "minh",
+    }
 )
 _STUB_MARKERS = (
     "ng\u1eafn",
@@ -137,6 +261,82 @@ def _bounded_quote_span(
             end = limit
 
     return answer_text[start:end], start, end
+
+
+def _content_tokens(text: str) -> set[str]:
+    raw_tokens = [t.lower() for t in _TOKEN_RE.findall(text)]
+    features: set[str] = set()
+    for tok in raw_tokens:
+        if _ASCII_TOKEN_RE.match(tok):
+            if tok not in _ASCII_STOPWORDS and (len(tok) >= 3 or tok in _SHORT_TECH_TOKENS):
+                features.add(tok)
+    for left, right in zip(raw_tokens, raw_tokens[1:]):
+        if (
+            (not _ASCII_TOKEN_RE.match(left) or not _ASCII_TOKEN_RE.match(right))
+            and len(left) >= 2
+            and len(right) >= 2
+        ):
+            bigram = f"{left}_{right}"
+            if bigram not in _VI_META_BIGRAMS:
+                features.add(bigram)
+    return features
+
+
+def _bilingual_variants(text: str, *, assessment: bool = True) -> tuple[str, ...]:
+    if not text:
+        return ()
+    variants = [text]
+    for locale in ("vi", "en"):
+        try:
+            translated = translate(text, locale, assessment=assessment)
+            if translated and translated != text:
+                variants.append(translated)
+        except Exception:
+            continue
+    return tuple(variants)
+
+
+def _build_topic_tokens(question: Question | None, rubric: Rubric) -> set[str]:
+    chunks: list[str] = []
+    if question is not None:
+        chunks.extend(_bilingual_variants(question.prompt, assessment=False))
+        if question.code:
+            chunks.append(question.code)
+        for constraint in question.constraints:
+            chunks.extend(_bilingual_variants(constraint, assessment=False))
+    for criterion in rubric.criteria:
+        chunks.extend(_bilingual_variants(criterion.label, assessment=True))
+        for item in criterion.expected_evidence:
+            chunks.extend(_bilingual_variants(item, assessment=True))
+        if criterion.equivalent_answers_note:
+            chunks.extend(_bilingual_variants(criterion.equivalent_answers_note, assessment=True))
+    return _content_tokens(" ".join(chunks))
+
+
+def _is_gibberish_or_invalid(text: str) -> bool:
+    lowered = text.lower()
+    if any(marker in lowered for marker in _KEYBOARD_MASH_MARKERS):
+        return True
+    if any(marker in lowered for marker in _INJECTION_MARKERS):
+        return True
+    if any(marker in lowered for marker in _WRONG_NEGATION_MARKERS):
+        return True
+    if _REPEATED_CHAR_RE.search(text) or _CONSONANT_MASH_RE.search(text):
+        return True
+
+    words = _TOKEN_RE.findall(lowered)
+    if len(words) < 10:
+        return True
+    unique_words = set(words)
+    if len(unique_words) < 7 or (len(unique_words) / len(words)) < 0.35:
+        return True
+
+    long_alpha = [w for w in unique_words if len(w) >= 5 and w.isalpha()]
+    if long_alpha:
+        vowel_ratio = sum(1 for w in long_alpha if _VOWEL_RE.search(w)) / len(long_alpha)
+        if vowel_ratio < 0.7:
+            return True
+    return False
 
 
 def _domain_tokens(text: str) -> set[str]:
@@ -347,7 +547,11 @@ class FixtureProvider:
                 )
 
         # Deterministic offline fallback for arbitrary synthetic text during development
-        return self._synthesize_demo_batch(rubric=rubric, answer_text=answer_text)
+        return self._synthesize_demo_batch(
+            question=question,
+            rubric=rubric,
+            answer_text=answer_text,
+        )
 
     def _lookup_entry(
         self,
@@ -366,9 +570,75 @@ class FixtureProvider:
                 return entry
         return None
 
+    def _is_relevant_demo_answer(
+        self,
+        *,
+        question: Question | None,
+        rubric: Rubric,
+        answer_text: str,
+    ) -> tuple[bool, set[str]]:
+        stripped = answer_text.strip()
+        clarification_parts = _CLARIFICATION_HEADER_RE.split(stripped, maxsplit=1)
+        if len(clarification_parts) == 2:
+            active_text = clarification_parts[1].strip()
+            if len(active_text) < 40:
+                return False, set()
+        else:
+            active_text = stripped
+            if len(active_text) < 80:
+                return False, set()
+
+        if _is_gibberish_or_invalid(active_text):
+            return False, set()
+
+        answer_tokens = _content_tokens(active_text)
+        if question is not None and question.prompt.strip():
+            prompt_tokens = _content_tokens(f"{question.prompt} {question.code or ''}")
+            novel_tokens = answer_tokens - prompt_tokens
+            if len(novel_tokens) < 5:
+                return False, set()
+
+        topic_tokens = _build_topic_tokens(question, rubric)
+        if topic_tokens and len(answer_tokens & topic_tokens) < 2:
+            return False, set()
+
+        return True, _content_tokens(stripped)
+
+    @staticmethod
+    def _criterion_satisfied_in_demo(
+        criterion: Criterion,
+        prompt_tokens: set[str],
+        answer_tokens: set[str],
+        raw_tokens: set[str],
+    ) -> bool:
+        evidence_chunks: list[str] = [
+            *_bilingual_variants(criterion.label, assessment=True),
+            *(
+                variant
+                for ev in criterion.expected_evidence
+                for variant in _bilingual_variants(ev, assessment=True)
+            ),
+        ]
+        if criterion.equivalent_answers_note:
+            evidence_chunks.extend(
+                _bilingual_variants(criterion.equivalent_answers_note, assessment=True)
+            )
+        crit_tokens = _content_tokens(" ".join(evidence_chunks))
+        specific_crit_tokens = crit_tokens - prompt_tokens
+        min_specific = 2 if len(specific_crit_tokens) >= 4 else 1
+        if len(specific_crit_tokens) >= 2 and len(answer_tokens & specific_crit_tokens) < min_specific:
+            return False
+        if crit_tokens and not (answer_tokens & crit_tokens):
+            return False
+        if criterion.criterion_type == "test_design":
+            if not (raw_tokens & _VERIFICATION_TOKENS) and len(answer_tokens & crit_tokens) < 2:
+                return False
+        return True
+
     def _synthesize_demo_batch(
         self,
         *,
+        question: Question | None = None,
         rubric: Rubric,
         answer_text: str,
     ) -> InterpretationBatch:
@@ -381,13 +651,31 @@ class FixtureProvider:
         )
 
         is_missing_attachment = any(marker in lowered for marker in _MISSING_ATTACHMENT_MARKERS)
+        has_hard_invalid = (
+            any(marker in lowered for marker in _KEYBOARD_MASH_MARKERS)
+            or any(marker in lowered for marker in _INJECTION_MARKERS)
+            or any(marker in lowered for marker in _WRONG_NEGATION_MARKERS)
+            or bool(_REPEATED_CHAR_RE.search(stripped))
+            or bool(_CONSONANT_MASH_RE.search(stripped))
+        )
         is_stub = stripped_len < 48 or (
             stripped_len < 80 and any(marker in lowered for marker in _STUB_MARKERS)
         )
-        is_hedging = not is_stub and any(marker in lowered for marker in _HEDGING_MARKERS)
+        is_hedging = (
+            not is_stub
+            and not has_hard_invalid
+            and any(marker in lowered for marker in _HEDGING_MARKERS)
+        )
 
         is_vague_prose = False
-        if not is_missing_attachment and not is_stub and not is_hedging and 48 <= stripped_len < 80 and word_count >= 9:
+        if (
+            not is_missing_attachment
+            and not is_stub
+            and not is_hedging
+            and not has_hard_invalid
+            and 48 <= stripped_len < 80
+            and word_count >= 9
+        ):
             ans_tokens = _domain_tokens(answer_text)
             rubric_tokens: set[str] = set()
             for crit in rubric.criteria:
@@ -396,9 +684,37 @@ class FixtureProvider:
                 )
             is_vague_prose = len(ans_tokens & rubric_tokens) == 0
 
+        is_relevant, answer_tokens = (
+            self._is_relevant_demo_answer(
+                question=question,
+                rubric=rubric,
+                answer_text=answer_text,
+            )
+            if (not is_missing_attachment and not is_hedging and not has_hard_invalid)
+            else (False, set())
+        )
+        prompt_tokens = (
+            _content_tokens(
+                " ".join(
+                    (
+                        *_bilingual_variants(question.prompt, assessment=False),
+                        *(
+                            variant
+                            for c in question.constraints
+                            for variant in _bilingual_variants(c, assessment=False)
+                        ),
+                        question.code or "",
+                    )
+                )
+            )
+            if question is not None
+            else set()
+        )
+        raw_tokens = set(_TOKEN_RE.findall(lowered))
+
         criterion_quotes = (
             _select_criterion_quotes(rubric, answer_text)
-            if (stripped_len >= 80 and not is_missing_attachment and not is_hedging)
+            if is_relevant
             else None
         )
 
@@ -443,7 +759,9 @@ class FixtureProvider:
                         satisfied_expected_indexes=(),
                     )
                 )
-            elif criterion_quotes is not None:
+            elif criterion_quotes is not None and self._criterion_satisfied_in_demo(
+                criterion, prompt_tokens, answer_tokens, raw_tokens
+            ):
                 c_quote, c_start, c_end = criterion_quotes[idx]
                 observations.append(
                     CriterionObservation(
@@ -459,11 +777,16 @@ class FixtureProvider:
                     )
                 )
             else:
+                unmet_explanation = (
+                    "Nh\u1eadn x\u00e9t \u0111\u1ed1i chi\u1ebfu m\u1eabu (ch\u1ebf \u0111\u1ed9 ngo\u1ea1i tuy\u1ebfn): c\u00e2u tr\u1ea3 l\u1eddi ng\u1eafn ch\u01b0a bao ph\u1ee7 \u0111\u1ee7 b\u1eb1ng ch\u1ee9ng k\u1ef9 thu\u1eadt."
+                    if stripped_len < 80
+                    else "Nh\u1eadn x\u00e9t \u0111\u1ed1i chi\u1ebfu m\u1eabu (ch\u1ebf \u0111\u1ed9 ngo\u1ea1i tuy\u1ebfn): c\u00e2u tr\u1ea3 l\u1eddi ch\u01b0a \u0111\u00fang tr\u1ecdng t\u00e2m ho\u1eb7c ch\u01b0a \u0111\u1ee7 b\u1eb1ng ch\u1ee9ng k\u1ef9 thu\u1eadt cho ti\u00eau ch\u00ed n\u00e0y."
+                )
                 observations.append(
                     CriterionObservation(
                         criterion_id=criterion.id,
                         status=CriterionStatus.UNMET,
-                        explanation="Nh\u1eadn x\u00e9t \u0111\u1ed1i chi\u1ebfu m\u1eabu (ch\u1ebf \u0111\u1ed9 ngo\u1ea1i tuy\u1ebfn): c\u00e2u tr\u1ea3 l\u1eddi ng\u1eafn ch\u01b0a bao ph\u1ee7 \u0111\u1ee7 b\u1eb1ng ch\u1ee9ng k\u1ef9 thu\u1eadt.",
+                        explanation=unmet_explanation,
                         quote=default_quote,
                         start_offset=default_start,
                         end_offset=default_end,

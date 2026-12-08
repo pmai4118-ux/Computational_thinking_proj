@@ -259,7 +259,7 @@ class AdaptiveProbeService:
             cleaned_response
             if trigger_kind is ProbeTriggerKind.INSUFFICIENT_EVIDENCE
             else (
-                f"{answer.text}\n\n[Phần làm rõ bổ sung cho tiêu chí {target_criterion.label}]:\n"
+                f"{answer.text}\n\n[Clarification / Phần làm rõ bổ sung]:\n"
                 f"{cleaned_response}"
             )
         )

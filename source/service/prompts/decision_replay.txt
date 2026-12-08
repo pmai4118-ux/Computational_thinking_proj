@@ -42,6 +42,7 @@ STRICT BOUNDED TREE TOPOLOGY:
 
 CUSTOM USER BRANCH MODE (`mode == "simulate_custom_branch"`):
 - Simulate the learner's concrete `user_proposal` as ONE direct terminal branch (`is_terminal = true`, `origin = "custom_user_branch"`, `answer_alignment = "what_if_branch"`, `options = []`).
+- If `user_proposal` is off-topic, nonsensical, or explicitly removes required concurrency/transaction safeguards (e.g., "no transaction", "không cần khóa"), mark affected safety invariants `"broken"` or `"uncertain"` — NEVER `"preserved"`.
 - Include explicit `time_label` on every `trace_steps` item, both `"safety"` and `"operational"` checks in `invariants`, zero `→` arrows, and a fair, non-scored `comparison_note`.
 
 Output ONLY strict JSON matching the provided schema.

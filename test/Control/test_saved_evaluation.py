@@ -41,7 +41,10 @@ def _submit(client: TestClient, answer_text: str) -> tuple[str, str]:
 def test_saved_answer_api_validates_scores_persists_and_replays(tmp_path: Path) -> None:
     provider = Mock(wraps=FixtureProvider())
     app = _app(tmp_path, provider)
-    answer_text = "An atomic transaction checks the current stock before decrementing it. "                   "A concurrent buyer cannot observe the same remaining item twice."
+    answer_text = (
+        "Operator `is` compares object identity (`id(obj)`) whereas `==` invokes `__eq__` for equality. "
+        "Always check `x is None` for the singleton `None`, and write unit tests comparing `L1 == L2` vs `L1 is L2`."
+    )
 
     with TestClient(app) as owner, TestClient(app) as stranger:
         ensure_authenticated_client(stranger)
@@ -120,3 +123,21 @@ def test_provider_failure_does_not_delete_saved_answer(tmp_path: Path) -> None:
     )
     assert saved is not None
     assert saved.text == "A saved answer stays intact after timeout."
+
+
+def test_saved_answer_api_scores_long_off_topic_or_nonsense_answer_zero(tmp_path: Path) -> None:
+    app = _app(tmp_path, FixtureProvider())
+    off_topic_answer = (
+        "An atomic database transaction checks the current warehouse stock before decrementing it "
+        "so two concurrent buyers cannot purchase the last item twice."
+    )
+    with TestClient(app) as client:
+        session_id, answer_id = _submit(client, off_topic_answer)
+        wait_for_evaluation_queue(app)
+        response = client.post(
+            f"/api/sessions/{session_id}/answers/{answer_id}/evaluate", json={}
+        )
+        assert response.status_code == 200
+        result = EvaluationResponseDTO.model_validate(response.json())
+        assert result.result.total_score == 0
+        assert all(check.score == 0 for check in result.result.criterion_checks)

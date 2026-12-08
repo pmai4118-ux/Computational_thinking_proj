@@ -273,6 +273,8 @@ class AntigravityProvider:
         hint_prompt_builder: HintPromptBuilder | None = None,
         prompt_version: str = PROMPT_VERSION,
         runner: Callable[..., subprocess.CompletedProcess[str]] | None = None,
+        quota_retry_delay_seconds: float | None = None,
+        sleep_fn: Callable[[float], None] = time.sleep,
     ) -> None:
         cleaned_model = model_id.strip()
         cleaned_exec = executable.strip()
@@ -304,6 +306,12 @@ class AntigravityProvider:
         self.prompt_version = f"{self._prompt_builder.version}+antigravity/1"
         self.hint_prompt_version = f"{self._hint_prompt_builder.version}+antigravity/1"
         self._runner = runner or self._bounded_runner
+        self.quota_retry_delay_seconds = (
+            float(quota_retry_delay_seconds)
+            if quota_retry_delay_seconds is not None
+            else (5.0 if runner is None else 0.0)
+        )
+        self._sleep = sleep_fn
 
     def __repr__(self) -> str:
         return (
@@ -731,6 +739,8 @@ class AntigravityProvider:
                     raise
                 if error.code is ProviderErrorKind.INVALID_OUTPUT:
                     correction_hint = error.message
+                elif error.code is ProviderErrorKind.QUOTA and self.quota_retry_delay_seconds > 0:
+                    self._sleep(self.quota_retry_delay_seconds * (attempt + 1))
             finally:
                 logging.getLogger(__name__).info(
                     "agy request_id=%s attempt=%d elapsed_ms=%d outcome=%s",
@@ -977,6 +987,8 @@ class AntigravityProvider:
                 if (attempt >= self.limits.max_retries or not error.retryable or
                         error.code not in {ProviderErrorKind.TIMEOUT, ProviderErrorKind.QUOTA}):
                     raise
+                if error.code is ProviderErrorKind.QUOTA and self.quota_retry_delay_seconds > 0:
+                    self._sleep(self.quota_retry_delay_seconds * (attempt + 1))
             finally:
                 logging.getLogger(__name__).info(
                     "agy request_id=%s attempt=%d elapsed_ms=%d outcome=%s",

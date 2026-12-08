@@ -699,6 +699,17 @@ def test_dashboard_and_replays_hide_mid_session_scores_until_all_questions_answe
         "giao dịch nguyên tử tại cơ sở dữ liệu và viết kiểm thử đồng thời xác nhận kết quả."
     )
 
+    from source.Model.ids import VersionedRef
+    content_repo = app.state.container.content_repo
+
+    def _answer_for(q_dto: dict) -> str:
+        q_obj = content_repo.get_question(VersionedRef(QuestionId(q_dto["id"]), int(q_dto["version"])))
+        assert q_obj is not None
+        rubric = content_repo.get_rubric(q_obj.rubric_ref)
+        assert rubric is not None
+        parts = [f"{crit.label}: {' '.join(crit.expected_evidence)}" for crit in rubric.criteria]
+        return " ".join(parts) + " Đồng thời viết unit test pytest kiểm thử biên xác minh kết quả."
+
     with TestClient(app) as client:
         ensure_authenticated_client(client)
         session = client.post(
@@ -718,7 +729,7 @@ def test_dashboard_and_replays_hide_mid_session_scores_until_all_questions_answe
                     "question_id": q["id"],
                     "question_version": q["version"],
                     "client_submission_id": f"leak-check-{idx}",
-                    "text": long_answer,
+                    "text": _answer_for(q),
                 },
             )
             assert sub.status_code == 201
@@ -757,7 +768,7 @@ def test_dashboard_and_replays_hide_mid_session_scores_until_all_questions_answe
                     "question_id": q["id"],
                     "question_version": q["version"],
                     "client_submission_id": f"leak-check-{idx}",
-                    "text": long_answer,
+                    "text": _answer_for(q),
                 },
             )
             assert sub.status_code == 201

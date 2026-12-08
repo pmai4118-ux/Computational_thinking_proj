@@ -676,7 +676,36 @@ class FixtureReplaySimulator:
             )
         )
 
-        if any(k in lower for k in ("redis", "redlock", "distributed lock", "etcd", "zookeeper", "lua")):
+        _negated_vi = any(
+            neg in lower
+            for neg in (
+                "không cần transaction",
+                "không cần dùng transaction",
+                "không dùng transaction",
+                "khong can transaction",
+                "khong can dung transaction",
+                "khong dung transaction",
+                "bỏ transaction",
+                "bỏ qua transaction",
+                "bo transaction",
+                "bo qua transaction",
+                "bỏ rollback",
+                "bỏ qua rollback",
+                "bo rollback",
+                "bo qua rollback",
+                "không cần khóa",
+                "không cần dùng khóa",
+                "khong can khoa",
+                "khong can dung khoa",
+                "không cần lock",
+                "khong can lock",
+                "em không biết",
+                "tôi không biết",
+                "em khong biet",
+                "toi khong biet",
+            )
+        )
+        if not _negated_vi and any(k in lower for k in ("redis", "redlock", "distributed lock", "etcd", "zookeeper", "lua")):
             title = "Thử nhánh tự đề xuất: Đồng bộ qua Redis / Khóa phân tán"
             state_delta = "Khóa hoặc bộ đếm tại Redis có TTL trước khi chạm DB; rủi ro hết TTL nếu tác vụ chậm"
             trace = (
@@ -705,7 +734,7 @@ class FixtureReplaySimulator:
                 ),
             )
             comparison = "Nhánh tự đề xuất khắc phục được khóa RAM cục bộ giữa nhiều instance, nhưng phát sinh rủi ro hết TTL và vẫn cần ranh giới transaction tại DB."
-        elif any(k in lower for k in ("version", "optimistic", "cas", "compare-and-swap")):
+        elif not _negated_vi and any(k in lower for k in ("version", "optimistic", "cas", "compare-and-swap")):
             title = "Thử nhánh tự đề xuất: Optimistic Locking (cột version kèm retry)"
             state_delta = "Req 1 nâng version từ 1 lên 2 (1 dòng); Req 2 kiểm tra version 1 nhận 0 dòng cập nhật"
             trace = (
@@ -734,7 +763,7 @@ class FixtureReplaySimulator:
                 ),
             )
             comparison = "Optimistic Locking là đánh đổi hợp lệ khi tỷ lệ xung đột thấp hoặc trung bình, miễn giữ chung 1 transaction cho các thao tác cần rollback."
-        elif any(k in lower for k in ("order by", "for update", "where stock", "unique", "outbox", "transaction", "rollback", "min(", "lock_timeout", "nowait", "selectinload")):
+        elif not _negated_vi and any(k in lower for k in ("order by", "for update", "where stock", "unique", "outbox", "transaction", "rollback", "min(", "lock_timeout", "nowait", "selectinload")):
             title = "Thử nhánh tự đề xuất: Bảo vệ nguyên tử ngay tại tầng dữ liệu dùng chung"
             state_delta = "PostgreSQL tuần tự hóa hoặc kiểm tra ràng buộc nguyên tử trong cùng 1 transaction ngắn gọn"
             trace = (
@@ -777,8 +806,12 @@ class FixtureReplaySimulator:
                 *(
                     ReplayInvariantCheck(
                         name=f"Dữ liệu: {inv}",
-                        status="uncertain",
-                        detail="Mô tả phương án tự nhập chưa đủ chi tiết về cơ chế nguyên tử và ranh giới rollback để khẳng định bảo toàn bất biến.",
+                        status="broken" if _negated_vi else "uncertain",
+                        detail=(
+                            "Phương án loại bỏ khóa/transaction tại nguồn dữ liệu chung nên làm vỡ bất biến khi chạy đồng thời."
+                            if _negated_vi
+                            else "Mô tả phương án tự nhập chưa đủ chi tiết về cơ chế nguyên tử và ranh giới rollback để khẳng định bảo toàn bất biến."
+                        ),
                         category="safety",
                     )
                     for inv in invariants_src
@@ -864,7 +897,27 @@ class FixtureReplaySimulator:
             )
         )
         clean_proposal = _strip_arrows(proposal, is_en=True)
-        if any(k in lower for k in ("redis", "redlock", "distributed lock", "etcd", "zookeeper", "lua")):
+        _negated_en = any(
+            neg in lower
+            for neg in (
+                "no transaction",
+                "without transaction",
+                "skip transaction",
+                "skip rollback",
+                "no lock",
+                "without lock",
+                "do not know",
+                "don't know",
+                "không cần transaction",
+                "không cần dùng transaction",
+                "khong can transaction",
+                "khong can dung transaction",
+                "không cần khóa",
+                "khong can khoa",
+                "khong can lock",
+            )
+        )
+        if not _negated_en and any(k in lower for k in ("redis", "redlock", "distributed lock", "etcd", "zookeeper", "lua")):
             title = "Custom branch: Distributed Lock (Redis / Redlock)"
             state_delta = "Redis TTL lock before DB update; TTL expiry or DB lock contention risks remain"
             trace = (
@@ -893,7 +946,7 @@ class FixtureReplaySimulator:
                 ),
             )
             comparison = "Solves single-instance memory lock limitations, but still needs DB-level transaction boundaries and atomic predicates."
-        elif any(k in lower for k in ("for update", "where", "optimistic", "version", "lock_timeout", "min", "order", "atomic", "outbox", "idempoten", "keyset", "cursor", "unique", "del", "dlq")):
+        elif not _negated_en and any(k in lower for k in ("for update", "where id", "where stock", "where balance", "optimistic", "version", "lock_timeout", "min(", "order by", "lock order", "atomic", "outbox", "idempoten", "keyset", "cursor", "unique", "redis del", "delete cache", "dlq", "transaction")):
             title = "Custom branch: Database-level synchronization and cohesive boundary"
             state_delta = "Shared DB locking or keyset/atomic predicate preserves core invariants across instances"
             trace = (
@@ -935,8 +988,12 @@ class FixtureReplaySimulator:
                 *(
                     ReplayInvariantCheck(
                         name=f"Data: {inv}",
-                        status="uncertain",
-                        detail="Proposal lacks explicit shared locking and rollback boundaries to verify this invariant.",
+                        status="broken" if _negated_en else "uncertain",
+                        detail=(
+                            "Explicitly omitting shared locks or transaction boundaries breaks this invariant under concurrency."
+                            if _negated_en
+                            else "Proposal lacks explicit shared locking and rollback boundaries to verify this invariant."
+                        ),
                         category="safety",
                     )
                     for inv in invariants_src

@@ -108,6 +108,8 @@ class SavedEvaluationController:
                     recovery_action="Bài gốc vẫn được lưu; hãy khắc phục lỗi dịch vụ.",
                 ),
             ) from error
+        if result.status is EvaluationStatus.PENDING:
+            return self._to_response(result, None, answer, question, rubric)
         saved = self._evaluation_service.get_latest_saved_answer(answer_ref)
         if saved is None:
             return self._to_response(result, None, answer, question, rubric)

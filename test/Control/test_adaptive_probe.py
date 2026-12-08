@@ -51,10 +51,10 @@ def test_adaptive_probe_prioritizes_unresolved_preserves_original_and_enforces_s
         assert plan0_data["session_probe_limit"] == 2
         assert plan0_data["alternate_variant_available"] is True
 
-        # Submit bounded clarification (>80 chars so FixtureProvider marks MET).
+        # Submit bounded clarification matching the active Python identity question.
         clarification = (
-            "Cả hai lambda dùng chung biến step nên sau vòng lặp step=4; "
-            "cần gắn giá trị mặc định lambda s=step: s**2 và viết unit test kiểm tra validators[1]() == 1."
+            "Toán tử `is` so sánh định danh `id(obj)` của đối tượng trong bộ nhớ, còn `==` gọi `__eq__`; "
+            "bắt buộc dùng `x is None` vì singleton và viết unit test kiểm tra `L1 == L2` nhưng `L1 is L2` trả `False`."
         )
         submitted = client.post(
             f"/api/sessions/{session_id}/answers/{answers[0]['answer_id']}/follow-up",
@@ -111,8 +111,8 @@ def test_adaptive_probe_stops_immediately_when_all_criteria_met_and_blocks_expir
     app = _app(tmp_path, "probe-met.sqlite3")
     with TestClient(app) as client:
         long_answer = (
-            "Đây là một câu trả lời đủ dài và chi tiết giải thích đầy đủ cơ chế kỹ thuật, "
-            "ràng buộc bất biến dữ liệu cũng như các ca kiểm thử biên cần thiết."
+            "Toán tử `is` kiểm tra định danh ô nhớ `id(obj)` trong CPython, còn `==` gọi `__eq__` để so sánh bằng nhau; "
+            "luôn dùng `x is None` cho singleton `None` và viết unit test xác minh `L1 == L2` là `True`, `L1 is L2` là `False`."
         )
         session_id, answers = complete_session(
             client,
@@ -138,3 +138,30 @@ def test_adaptive_probe_stops_immediately_when_all_criteria_met_and_blocks_expir
             json={"answer_revision": 1, "response_text": "Cố gửi sau khi hết hạn."},
         )
         assert expired_probe.status_code == 410
+
+
+def test_adaptive_probe_keeps_irrelevant_or_gibberish_clarification_unmet(
+    tmp_path: Path,
+) -> None:
+    app = _app(tmp_path, "probe-irrelevant.sqlite3")
+    with TestClient(app) as client:
+        session_id, answers = complete_session(
+            client,
+            first_answer_text="Em chưa trình bày chi tiết câu trả lời.",
+            submission_prefix="probe-irrelevant",
+        )
+        wait_for_evaluation_queue(app)
+
+        irrelevant_clarification = (
+            "Hôm nay trời nắng đẹp, em đi uống trà sữa và bàn về chiến thuật bóng đá châu Âu "
+            "cùng với cách phối màu CSS Grid cho trang landing page quảng cáo sản phẩm."
+        )
+        submitted = client.post(
+            f"/api/sessions/{session_id}/answers/{answers[0]['answer_id']}/follow-up",
+            json={"answer_revision": 1, "response_text": irrelevant_clarification},
+        )
+        assert submitted.status_code == 201, submitted.text
+        probe = submitted.json()
+        assert probe["status"] == "evaluated"
+        assert probe["outcome_status"] == "unmet"
+        assert probe["outcome_score"] == 0
