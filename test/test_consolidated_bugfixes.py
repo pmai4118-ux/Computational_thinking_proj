@@ -621,6 +621,12 @@ def test_middleware_preserves_anonymous_cookie_and_never_deletes_fresh_auth_cook
             updated_at=now,
         )
     )
+    app.state.container.session_repo.save_draft(
+        SessionId("session.anon.real.flow"),
+        q0.ref,
+        "Saved pre-auth draft",
+        keep_in_history=True,
+    )
 
     with TestClient(app) as client:
         # 1. Stale/invalid account_* cookie IS purged on public GET when not replaced.
