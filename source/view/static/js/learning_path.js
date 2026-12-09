@@ -408,11 +408,19 @@
 
     let remReading = 0;
     (lesson.units || []).forEach((u, idx) => {
-      if (!unitIsChecked(lesson, u, idx)) remReading += unitAlloc[idx] || 0;
+      const uDone =
+        (resources && unitIsChecked(lesson, u, idx)) ||
+        itemChecks.has(`unit:${u.id}`) ||
+        itemChecks.has(u.id);
+      if (!uDone) remReading += unitAlloc[idx] || 0;
     });
     let remPractice = 0;
     (lesson.practices || []).forEach((p, idx) => {
-      if (!itemChecks.has(`${lesson.id}:p:${idx}`)) remPractice += practiceAlloc[idx] || 0;
+      const pDone =
+        itemChecks.has(`${lesson.id}:p:${idx}`) ||
+        itemChecks.has(`practice:${p.id}`) ||
+        itemChecks.has(p.id);
+      if (!pDone) remPractice += practiceAlloc[idx] || 0;
     });
     const remVerify = remReading > 0 || remPractice > 0 ? verifyBase : 0;
     const localRemaining = remReading + remPractice + remVerify;
@@ -1108,6 +1116,9 @@
           item_key: `lesson:${id}`,
           completed: done,
         })
+        .then((res) => {
+          if (res?.active_plan) renderPlan(res.active_plan);
+        })
         .catch(() => {});
     }
   }
@@ -1119,6 +1130,21 @@
     renderTodaySchedule();
     renderProgressCard();
     if (selectedLesson && $("lesson-complete")) $("lesson-complete").checked = completed.has(selectedLesson);
+    if (selectedLesson && reader?.open && $("lesson-dialog-description")) {
+      const openLessonObj = lessons.get(selectedLesson);
+      if (openLessonObj) {
+        const planItemOpen = (lastPlan?.ordered_lessons || []).find((it) => it.lesson_id === selectedLesson) || null;
+        const openDur = computeEffectiveLessonDuration(openLessonObj, planItemOpen);
+        const durNodes = $("lesson-dialog-description").querySelectorAll(".lesson-spec-item");
+        const lastSpec = durNodes[durNodes.length - 1];
+        const textSpan = lastSpec?.querySelectorAll("span")?.[1];
+        if (textSpan) {
+          textSpan.textContent = completed.has(selectedLesson)
+            ? (isEn ? `Completed (~${openLessonObj.estimated_minutes} min base)` : `Đã hoàn thành (~${openLessonObj.estimated_minutes} phút gốc)`)
+            : (isEn ? `${openDur.minutes} min remaining` : `${openDur.minutes} phút ước tính`);
+        }
+      }
+    }
     reader?.querySelectorAll("[data-check-id]").forEach((button) => {
       const checked = itemChecks.has(button.dataset.checkId);
       button.classList.toggle("is-checked", checked);
@@ -1134,7 +1160,7 @@
     });
   }
 
-  function createCheckButton(checkId, label) {
+  function createCheckButton(checkId, label, serverSync = null) {
     const checked = itemChecks.has(checkId);
     const btn = node(
       "button",
@@ -1158,13 +1184,64 @@
       if (next) itemChecks.add(checkId);
       else itemChecks.delete(checkId);
       const lesson = lessons.get(selectedLesson);
+      const wasLessonDone = completed.has(lesson.id);
       const checkIds = lessonCheckIds(lesson);
-      if (checkIds.length && checkIds.every((id) => itemChecks.has(id))) completed.add(lesson.id);
+      const isLessonDoneNow = Boolean(checkIds.length && checkIds.every((id) => itemChecks.has(id)));
+      if (isLessonDoneNow) completed.add(lesson.id);
       else completed.delete(lesson.id);
+
+      let syncItemKey = null;
+      let syncCompleted = next;
+      if (serverSync?.kind === "unit" && serverSync.unit?.id) {
+        syncItemKey = `unit:${serverSync.unit.id}`;
+        syncCompleted = unitIsChecked(lesson, serverSync.unit, serverSync.unitIndex);
+        if (syncCompleted) itemChecks.add(syncItemKey);
+        else itemChecks.delete(syncItemKey);
+      } else if (serverSync?.kind === "practice" && serverSync.practiceId) {
+        syncItemKey = `practice:${serverSync.practiceId}`;
+        syncCompleted = next;
+        if (syncCompleted) itemChecks.add(syncItemKey);
+        else itemChecks.delete(syncItemKey);
+      }
+
       writeStorage(key(), [...completed]);
       writeStorage(itemChecksKey(), [...itemChecks]);
       refreshCompletion();
       if (next) celebrateCompletion(lesson.id, btn);
+
+      if (api && typeof api.updateLearningProgress === "function") {
+        const calls = [];
+        if (syncItemKey) {
+          calls.push(
+            api
+              .updateLearningProgress({
+                language: roadmapLanguage,
+                item_key: syncItemKey,
+                completed: syncCompleted,
+              })
+              .catch(() => null)
+          );
+        }
+        if (isLessonDoneNow !== wasLessonDone) {
+          calls.push(
+            api
+              .updateLearningProgress({
+                language: roadmapLanguage,
+                item_key: `lesson:${lesson.id}`,
+                completed: isLessonDoneNow,
+              })
+              .catch(() => null)
+          );
+        }
+        if (calls.length) {
+          Promise.all(calls).then((results) => {
+            const latestWithPlan = [...results].reverse().find((r) => r?.active_plan);
+            if (latestWithPlan?.active_plan) {
+              renderPlan(latestWithPlan.active_plan);
+            }
+          });
+        }
+      }
     });
     return btn;
   }
@@ -1302,7 +1379,11 @@
         const actions = node('div', null, 'learning-reading__actions');
         actions.append(
           makeExternalButton(r.url, r.title, 'stitch-source-cta'),
-          createCheckButton(`${id}:u:${unit.id || unitIndex}:${r.id || rid}`, isEn ? `Mark ${r.title} as completed` : `Đánh dấu hoàn thành ${r.title}`)
+          createCheckButton(
+            `${id}:u:${unit.id || unitIndex}:${r.id || rid}`,
+            isEn ? `Mark ${r.title} as completed` : `Đánh dấu hoàn thành ${r.title}`,
+            { kind: "unit", unit, unitIndex }
+          )
         );
         block.append(info, actions);
         unitMain.append(block);
@@ -1339,7 +1420,11 @@
       kindPill.append(glyph(kindIcon, 'material-symbols-outlined practice-kind-icon'), node('span', kindText));
       cardHead.append(
         kindPill,
-        createCheckButton(`${id}:p:${pIdx}`, isEn ? `Mark ${practice.title} as completed` : `Đánh dấu hoàn thành ${practice.title}`)
+        createCheckButton(
+          `${id}:p:${pIdx}`,
+          isEn ? `Mark ${practice.title} as completed` : `Đánh dấu hoàn thành ${practice.title}`,
+          { kind: "practice", practiceId: practice.id }
+        )
       );
 
       const copyWrap = node('div', null, 'practice-card-copy');
@@ -2244,18 +2329,38 @@
       updateCatalogSummaryLabels();
       renderProfileBanner(profile);
 
-      const saved = readStorage(key(), readStorage(`interviewus.java-lessons.${catalog.version}`, []));
-      completed = new Set(Array.isArray(saved) ? saved.filter((id) => lessons.has(id)) : []);
-      if (activeServerPlan && Array.isArray(activeServerPlan.completed_lesson_ids)) {
+      const hasAuthoritativeServerState = Boolean(
+        activeServerPlan &&
+        typeof activeServerPlan.catalog_version === "string" &&
+        activeServerPlan.catalog_version === catalog.version
+      );
+      const unwrappedServerPlan =
+        activeServerPlan?.active_plan || (Array.isArray(activeServerPlan?.ordered_lessons) ? activeServerPlan : null);
+
+      if (hasAuthoritativeServerState) {
+        completed = new Set();
+        itemChecks = new Set();
+      } else {
+        const legacyLessons =
+          roadmapLanguage === "java" ? readStorage(`interviewus.java-lessons.${catalog.version}`, []) : [];
+        const saved = readStorage(key(), legacyLessons);
+        completed = new Set(Array.isArray(saved) ? saved.filter((id) => lessons.has(id)) : []);
+        const legacyChecks =
+          roadmapLanguage === "java" ? readStorage(`interviewus.java-item-checks.${catalog.version}`, []) : [];
+        const savedChecks = readStorage(itemChecksKey(), legacyChecks);
+        itemChecks = new Set(Array.isArray(savedChecks) ? savedChecks.filter((x) => typeof x === "string") : []);
+      }
+
+      if (Array.isArray(activeServerPlan?.completed_lesson_ids)) {
         for (const cid of activeServerPlan.completed_lesson_ids) {
           if (lessons.has(cid)) completed.add(cid);
         }
       }
-      const savedChecks = readStorage(
-        itemChecksKey(),
-        readStorage(`interviewus.java-item-checks.${catalog.version}`, [])
-      );
-      itemChecks = new Set(Array.isArray(savedChecks) ? savedChecks.filter((x) => typeof x === "string") : []);
+      if (Array.isArray(unwrappedServerPlan?.completed_lesson_ids)) {
+        for (const cid of unwrappedServerPlan.completed_lesson_ids) {
+          if (lessons.has(cid)) completed.add(cid);
+        }
+      }
       if (activeServerPlan && Array.isArray(activeServerPlan.completed_item_keys)) {
         for (const rawKey of activeServerPlan.completed_item_keys) {
           if (typeof rawKey !== "string") continue;
@@ -2272,18 +2377,39 @@
       for (const id of completed) {
         for (const checkId of lessonCheckIds(lessons.get(id))) itemChecks.add(checkId);
       }
+      // Hydrate modal checkIds from server-persisted unit:* and practice:* keys across browsers/sessions.
+      for (const lesson of catalog.lessons) {
+        dedupLessonUnitsReadings(lesson).forEach(({ unit, unitIndex, readingIds }) => {
+          if (itemChecks.has(`unit:${unit.id}`) || itemChecks.has(unit.id)) {
+            for (const rid of readingIds) {
+              itemChecks.add(`${lesson.id}:u:${unit.id || unitIndex}:${resources.get(rid)?.id || rid}`);
+            }
+          }
+        });
+        (lesson.practices || []).forEach((practice, pIdx) => {
+          if (itemChecks.has(`practice:${practice.id}`) || itemChecks.has(practice.id)) {
+            itemChecks.add(`${lesson.id}:p:${pIdx}`);
+          }
+        });
+      }
+      if (hasAuthoritativeServerState) {
+        writeStorage(key(), [...completed]);
+        writeStorage(itemChecksKey(), [...itemChecks]);
+      }
 
       const firstPendingLesson = catalog.lessons.find((l) => !completed.has(l.id));
       activePhase = firstPendingLesson ? firstPendingLesson.phase : catalog.lessons[0].phase;
       renderChecks();
 
-      const stored = readStorage(planKey(), readStorage(`interviewus.java-plan.${catalog.version}`, null));
-      const unwrappedServerPlan =
-        activeServerPlan?.active_plan || (Array.isArray(activeServerPlan?.ordered_lessons) ? activeServerPlan : null);
+      const legacyPlan =
+        roadmapLanguage === "java" ? readStorage(`interviewus.java-plan.${catalog.version}`, null) : null;
+      const stored = readStorage(planKey(), legacyPlan);
       const candidatePlan =
         unwrappedServerPlan && Array.isArray(unwrappedServerPlan.ordered_lessons)
           ? unwrappedServerPlan
-          : stored?.plan;
+          : hasAuthoritativeServerState
+            ? null
+            : stored?.plan;
 
       if (
         candidatePlan &&

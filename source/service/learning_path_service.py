@@ -1583,6 +1583,9 @@ class LearningPathService:
                 continue
             if lid in completed_lessons:
                 item_copy["estimated_minutes"] = 0
+                item_copy["allocated_minutes"] = 0
+                item_copy["remaining_minutes"] = 0
+                item_copy["status"] = "scheduled"
                 prev_bd = dict(item_copy.get("duration_breakdown") or {})
                 prev_bd.update(
                     {
@@ -1645,19 +1648,92 @@ class LearningPathService:
             refreshed_ordered_lessons.append(item_copy)
 
         if refreshed_ordered_lessons:
+            avail = int(updated.get("available_minutes") or 0)
+            rem_budget = avail
+            for item_copy in refreshed_ordered_lessons:
+                eff_m = int(item_copy.get("estimated_minutes") or 0)
+                alloc_m = min(eff_m, rem_budget)
+                rem_m = max(0, eff_m - alloc_m)
+                rem_budget = max(0, rem_budget - alloc_m)
+                item_copy["allocated_minutes"] = alloc_m
+                item_copy["remaining_minutes"] = rem_m
+                item_copy["status"] = (
+                    "scheduled"
+                    if rem_m == 0
+                    else "partially_scheduled"
+                    if alloc_m > 0
+                    else "deferred"
+                )
             updated["ordered_lessons"] = refreshed_ordered_lessons
             new_total = sum(recomputed_by_lid.values())
-            avail = int(updated.get("available_minutes") or 0)
+            new_shortfall = max(0, new_total - avail)
             updated["total_estimated_minutes"] = new_total
-            updated["shortfall_minutes"] = max(0, new_total - avail)
+            updated["shortfall_minutes"] = new_shortfall
             updated["feasible"] = new_total <= avail
-            if isinstance(updated.get("feasibility"), Mapping):
-                feas_copy = dict(updated["feasibility"])
+            feas_raw = updated.get("feasibility")
+            if isinstance(feas_raw, Mapping):
+                feas_copy = dict(feas_raw)
+                old_s9_msg = str(feas_copy.get("s9_message") or "")
+                goal_chip_text = str(feas_copy.get("goal_chip_label") or "")
+                hpw_match = re.search(r"(\d+)\s*giờ/tuần", goal_chip_text)
+                hpw = int(hpw_match.group(1)) if hpw_match else 0
+                weekly_min = hpw * 60 if hpw > 0 else 0
+                if weekly_min > 0:
+                    updated["estimated_weeks"] = (
+                        (new_total + weekly_min - 1) // weekly_min if new_total > 0 else 0
+                    )
                 feas_copy["remaining_estimated_minutes"] = new_total
-                feas_copy["shortfall_minutes"] = max(0, new_total - avail)
+                feas_copy["shortfall_minutes"] = new_shortfall
+                need_h = _format_hours(new_total)
+                avail_h = _format_hours(avail)
+                deadline_iso = feas_copy.get("target_deadline_date") or updated.get("target_deadline_date")
+                dd_mm: str | None = None
+                if isinstance(deadline_iso, str) and re.match(r"^\d{4}-\d{2}-\d{2}$", deadline_iso):
+                    dd_mm = f"{deadline_iso[8:10]}/{deadline_iso[5:7]}"
+
                 if new_total <= avail:
                     feas_copy["status"] = "feasible"
+                    feas_copy["required_hours_per_week"] = None
+                    feas_copy["minimum_weeks_at_current_pace"] = None
+                    feas_copy["s9_title"] = "Quỹ thời gian đáp ứng lộ trình dự kiến"
+                    feas_copy["s9_message"] = (
+                        f"Phần còn lại cần khoảng {need_h} giờ (ước tính), nằm gọn trong quỹ khoảng {avail_h} giờ đã chọn."
+                    )
+                else:
+                    feas_copy["s9_title"] = "Lịch hiện tại chưa đủ cho toàn bộ lộ trình"
+                    if weekly_min > 0 and avail > 0:
+                        weeks_avail = max(1.0 / 7.0, avail / float(weekly_min))
+                        req_hpw = min(40, max(1, math.ceil((new_total / 60.0) / weeks_avail)))
+                        min_weeks = max(1, math.ceil(new_total / weekly_min))
+                        feas_copy["required_hours_per_week"] = req_hpw
+                        feas_copy["minimum_weeks_at_current_pace"] = min_weeks
+                        if dd_mm is not None:
+                            feas_copy["s9_message"] = (
+                                f"Phần còn lại cần khoảng {need_h} giờ (ước tính); với {hpw} giờ/tuần, "
+                                f"trước {dd_mm} bạn có khoảng {avail_h} giờ (thiếu khoảng {new_shortfall} phút ước tính). "
+                                f"Gợi ý: tăng nhịp học lên khoảng {req_hpw} giờ/tuần hoặc dời Chặng 5 sau buổi phỏng vấn."
+                            )
+                        else:
+                            feas_copy["s9_message"] = (
+                                f"Phần còn lại cần khoảng {need_h} giờ (ước tính), bạn có khoảng {avail_h} giờ "
+                                f"(thiếu khoảng {new_shortfall} phút ước tính). Gợi ý: tăng lên khoảng {req_hpw} giờ/tuần "
+                                f"hoặc kéo dài lên tối thiểu {min_weeks} tuần."
+                            )
+                    else:
+                        feas_copy["s9_message"] = (
+                            f"Phần còn lại cần khoảng {need_h} giờ (ước tính), bạn có khoảng {avail_h} giờ "
+                            f"(thiếu khoảng {new_shortfall} phút ước tính). Gợi ý: tăng giờ học mỗi tuần hoặc kéo dài số tuần."
+                        )
                 updated["feasibility"] = feas_copy
+                if isinstance(updated.get("warnings"), list):
+                    refreshed_warnings = [
+                        w
+                        for w in updated["warnings"]
+                        if w != old_s9_msg and not str(w).startswith("Phần còn lại cần khoảng ")
+                    ]
+                    if new_total > avail and feas_copy.get("s9_message"):
+                        refreshed_warnings.append(str(feas_copy["s9_message"]))
+                    updated["warnings"] = refreshed_warnings
 
         # Refresh stage statuses
         active_assigned = False

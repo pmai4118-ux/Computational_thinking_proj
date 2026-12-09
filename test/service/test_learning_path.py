@@ -408,6 +408,46 @@ def test_refresh_saved_progress_removes_unchecked_completed_lesson(service):
     assert refreshed["stages"][0]["completed_count"] == 0
 
 
+def test_refresh_saved_progress_recomputes_allocation_feasibility_and_warnings(service):
+    initial = service.plan(
+        request(technology="python", track="backend", hours_per_week=6, weeks=4)
+    )
+    assert initial["feasible"] is False
+    py01_before = next(it for it in initial["ordered_lessons"] if it["lesson_id"] == "PY01")
+    assert py01_before["estimated_minutes"] == 180
+    assert py01_before["allocated_minutes"] == 180
+
+    refreshed = service.refresh_saved_plan_progress(
+        plan_payload=initial,
+        completed_item_keys=("unit:PY01-u1", "practice:PY01-p1"),
+        language="python",
+    )
+    py01_after = next(it for it in refreshed["ordered_lessons"] if it["lesson_id"] == "PY01")
+    assert py01_after["estimated_minutes"] == 113
+    assert py01_after["allocated_minutes"] == 113
+    assert py01_after["remaining_minutes"] == 0
+    assert py01_after["status"] == "scheduled"
+    assert refreshed["total_estimated_minutes"] == initial["total_estimated_minutes"] - 67
+    assert refreshed["shortfall_minutes"] == initial["shortfall_minutes"] - 67
+    assert "473 phút" in refreshed["feasibility"]["s9_message"]
+    assert any("473 phút" in w for w in refreshed["warnings"])
+    assert not any("540 phút" in w for w in refreshed["warnings"])
+
+    # Marking enough lessons completed makes the saved plan feasible and clears the shortfall warning.
+    all_py_keys = tuple(f"lesson:{lesson.id}" for lesson in service.python_catalog.lessons)
+    completed_all = service.refresh_saved_plan_progress(
+        plan_payload=initial,
+        completed_item_keys=all_py_keys,
+        language="python",
+    )
+    assert completed_all["feasible"] is True
+    assert completed_all["total_estimated_minutes"] == 0
+    assert completed_all["shortfall_minutes"] == 0
+    assert completed_all["estimated_weeks"] == 0
+    assert completed_all["feasibility"]["status"] == "feasible"
+    assert not any(w.startswith("Phần còn lại cần khoảng ") for w in completed_all["warnings"])
+
+
 def test_markdown_and_machine_catalog_stay_aligned(service):
     md = catalog_markdown(service.catalog)
     for lesson in service.catalog.lessons:
