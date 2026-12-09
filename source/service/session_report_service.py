@@ -18,6 +18,7 @@ from source.Model.repositories.interfaces import (
     SessionRepository,
 )
 from source.service.interview_service import InterviewService
+from source.service.java_track_adapter import adapt_question_for_track, adapt_rubric_for_track
 from source.service.recommendation_service import RecommendationService
 
 AXES = (
@@ -149,6 +150,7 @@ class SessionReportService:
             question = self._content_repo.get_question(question_ref)
             if question is None:
                 raise RuntimeError(f"Saved session references missing question {question_ref}.")
+            question = adapt_question_for_track(question, session.track)
             answer = latest_answers.get(question_ref)
             result = (
                 self._evaluation_repo.get_latest_evaluation_for_answer(answer.ref)
@@ -160,6 +162,7 @@ class SessionReportService:
                 rubric = self._content_repo.get_rubric(answer.rubric_ref)
                 if rubric is None:
                     raise RuntimeError(f"Saved answer references missing rubric {answer.rubric_ref}.")
+                rubric = adapt_rubric_for_track(rubric, session.track, language=question.language)
                 criteria = {criterion.id: criterion for criterion in rubric.criteria}
                 for check in result.criterion_checks:
                     criterion = criteria[check.criterion_id]

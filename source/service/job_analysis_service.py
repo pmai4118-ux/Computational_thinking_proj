@@ -1991,6 +1991,89 @@ class JobAnalysisService:
         )
 
 
+_SENIORITY_TITLE_LABELS: dict[str, str] = {
+    "intern_fresher": "Intern / Fresher",
+    "intern": "Intern",
+    "fresher": "Fresher",
+    "junior": "Junior",
+    "mid_senior": "Senior",
+}
+
+
+def derive_default_jd_title(
+    record: JobAnalysisRecord,
+    *,
+    preferred_language: Literal["vi", "en"] = "vi",
+) -> str:
+    """Derive a descriptive, content-grounded default JD title when `posting.title` is unset."""
+    if record.posting.title and record.posting.title.strip():
+        return record.posting.title.strip()
+
+    meta = record.detected_metadata
+    if meta is not None and meta.inferred_title and meta.inferred_title.strip():
+        return meta.inferred_title.strip()
+
+    is_en = preferred_language == "en"
+    stack = meta.primary_stack if meta is not None else "python"
+    if stack == "java":
+        role_base = "Java Backend Developer" if is_en else "Java Backend"
+    elif stack == "polyglot_backend":
+        role_base = "Backend Developer (Python / Java)" if is_en else "Backend (Python / Java)"
+    elif stack == "other":
+        role_base = "Software / Backend Developer" if is_en else "Kỹ sư Phần mềm / Backend"
+    else:
+        role_base = "Python Backend Developer" if is_en else "Python Backend"
+
+    sen_key = meta.detected_seniority if meta is not None else "unspecified"
+    sen_label = _SENIORITY_TITLE_LABELS.get(sen_key, "")
+    role_part = f"{role_base} ({sen_label})" if sen_label else role_base
+
+    # Collect up to 3 distinct matched technical terms from the pasted JD itself.
+    key_terms: list[str] = []
+    seen_lower: set[str] = set()
+    generic_skip = {"python", "java", "backend", "back-end"}
+
+    ordered_exts = sorted(
+        record.topic_extractions,
+        key=lambda e: (0 if e.requirement_tier.value == "must_have" else 1, e.topic_id),
+    )
+    for ext in ordered_exts:
+        for ev in ext.evidence_spans:
+            term = (ev.matched_term or ev.quote or "").strip()
+            norm = term.lower()
+            if not term or len(term) > 28 or norm in seen_lower or norm in generic_skip:
+                continue
+            seen_lower.add(norm)
+            key_terms.append(term)
+            if len(key_terms) >= 3:
+                break
+        if len(key_terms) >= 3:
+            break
+
+    if not key_terms:
+        for term_rec in record.unmatched_terms:
+            term = (term_rec.quote or term_rec.term_label or "").strip()
+            norm = term.lower()
+            if not term or len(term) > 28 or norm in seen_lower:
+                continue
+            seen_lower.add(norm)
+            key_terms.append(term)
+            if len(key_terms) >= 3:
+                break
+
+    if key_terms:
+        return f"{role_part} — {', '.join(key_terms)}"
+
+    # Last-resort fallback: clean first meaningful line from raw_text so title is still tied to user's JD.
+    for raw_line in record.posting.raw_text.splitlines():
+        cleaned = " ".join(raw_line.strip(" \t•▪◦-*–—#:").split())
+        if len(cleaned) >= 4:
+            snippet = cleaned[:64].rstrip(" ,;:-") + ("…" if len(cleaned) > 64 else "")
+            return f"{role_part} — {snippet}"
+
+    return role_part
+
+
 __all__ = [
     "JDHighlightSpan",
     "JDLearningSeed",
@@ -2010,4 +2093,5 @@ __all__ = [
     "NORMALIZATION_VERSION",
     "SkillGapItem",
     "compute_topic_priority_score",
+    "derive_default_jd_title",
 ]

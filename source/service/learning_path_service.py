@@ -9,7 +9,7 @@ import json
 import math
 from pathlib import Path
 import re
-from typing import Any, Callable, Iterable, Literal, Mapping
+from typing import Any, Callable, Iterable, Literal, Mapping, Sequence
 
 from source.Model.competency_profile import CompetencyProfileEntry, CompetencyState
 from source.Model.decision_replay import BlindSpotKind, ReplayBlindSpotTag
@@ -167,6 +167,67 @@ def _load_seed_bank_fallback() -> tuple[tuple[_SeedExerciseLite, ...], tuple[_Se
     questions.sort(key=lambda q: q.id)
     _SEED_CACHE = (tuple(exercises), tuple(questions))
     return _SEED_CACHE
+
+
+def _apportion_minutes(total_minutes: int, weights: Sequence[float]) -> tuple[int, ...]:
+    """Deterministically partition `total_minutes` across `weights` with zero rounding drift."""
+    if not weights or total_minutes <= 0:
+        return tuple(0 for _ in weights)
+    safe_weights = [max(0.01, float(w)) for w in weights]
+    weight_sum = sum(safe_weights)
+    exact = [(total_minutes * w) / weight_sum for w in safe_weights]
+    floors = [int(math.floor(val)) for val in exact]
+    remainder = total_minutes - sum(floors)
+    ranked_indices = sorted(
+        range(len(weights)),
+        key=lambda idx: (-(exact[idx] - floors[idx]), idx),
+    )
+    for idx in ranked_indices[:remainder]:
+        floors[idx] += 1
+    return tuple(floors)
+
+
+_PRACTICE_KIND_WEIGHTS: dict[str, float] = {
+    "official_assignment": 1.30,
+    "guided_source": 1.20,
+    "project_original": 1.00,
+    "public_reading_exercises": 0.85,
+}
+
+
+def decompose_lesson_base_minutes(lesson: LearningLesson) -> dict[str, Any]:
+    """Decompose `lesson.estimated_minutes` into exact ReadingUnit + Practice + Verification buckets."""
+    base_total = int(lesson.estimated_minutes)
+    verify_base = 15 if base_total >= 60 else max(5, base_total // 6)
+    content_pool = max(0, base_total - verify_base)
+    reading_pool = int(round(content_pool * 0.35))
+    practice_pool = content_pool - reading_pool
+
+    unit_weights = [float(max(1, len(u.reading_ids))) for u in lesson.units]
+    unit_alloc = _apportion_minutes(reading_pool, unit_weights)
+    unit_minutes = {u.id: mins for u, mins in zip(lesson.units, unit_alloc)}
+
+    practice_weights = [
+        _PRACTICE_KIND_WEIGHTS.get(p.kind, 1.0) for p in lesson.practices
+    ]
+    practice_alloc = _apportion_minutes(practice_pool, practice_weights)
+    practice_minutes = {p.id: mins for p, mins in zip(lesson.practices, practice_alloc)}
+
+    return {
+        "catalog_base_minutes": base_total,
+        "reading_base_minutes": reading_pool,
+        "practice_base_minutes": practice_pool,
+        "verification_base_minutes": verify_base,
+        "unit_minutes": unit_minutes,
+        "practice_minutes": practice_minutes,
+    }
+
+
+def _round_to_5_minutes(value: float, *, minimum: int = 15) -> int:
+    if value <= 0:
+        return 0
+    rounded = int(5 * round(value / 5.0))
+    return max(minimum, rounded)
 
 
 def _canonical_skills_for_lesson(lesson: LearningLesson, *, is_python: bool) -> tuple[str, ...]:
@@ -457,6 +518,7 @@ class LearningPathService:
         stage_num = stage_by_phase.get(active_lesson.phase, 1)
 
         # [1] ReadingUnit (with source & license)
+        lesson_decomp = decompose_lesson_base_minutes(active_lesson)
         selected_unit = active_lesson.units[0]
         for unit in active_lesson.units:
             if f"unit:{unit.id}" not in completed_item_keys and unit.id not in completed_item_keys:
@@ -466,6 +528,8 @@ class LearningPathService:
         unit_key = f"unit:{selected_unit.id}"
         unit_done = unit_key in completed_item_keys or selected_unit.id in completed_item_keys
         unit_title_vi = _normalize_catalog_title_vi(selected_unit.title)
+        unit_full_min = int(lesson_decomp["unit_minutes"].get(selected_unit.id, 30))
+        daily_reading_min = min(20, max(15, _round_to_5_minutes(unit_full_min * 0.5, minimum=15)))
         reading_task = DailyTaskItem(
             item_key=unit_key,
             kind="reading",
@@ -473,7 +537,7 @@ class LearningPathService:
             lesson_id=active_lesson.id,
             stage_number=stage_num,
             badge_label=f"Chặng {stage_num} · Đã xong" if unit_done else f"Chặng {stage_num} · Bài đọc gốc",
-            estimated_minutes=15,
+            estimated_minutes=daily_reading_min,
             completed=unit_done,
             action_url=primary_res.url,
             source_provider=primary_res.provider,
@@ -1073,13 +1137,163 @@ class LearningPathService:
 
         ordered = self._ordered(wanted, priorities, lessons)
 
-        def _effective_lesson_minutes(lid: str) -> int:
-            raw_m = lessons[lid].estimated_minutes
-            if fast_track_cap_minutes is not None:
-                return min(fast_track_cap_minutes, raw_m)
-            return raw_m
+        all_exercises, all_questions = self._load_exercises_and_questions()
+        completed_exercise_skills: set[str] = set()
+        completed_exercise_minutes_by_skill: dict[str, int] = defaultdict(int)
+        for ex in all_exercises:
+            if ex.id in completed_keys_set or f"exercise:{ex.id}" in completed_keys_set:
+                for sk in ex.related_skill_ids:
+                    completed_exercise_skills.add(sk)
+                    completed_exercise_minutes_by_skill[sk] = max(
+                        completed_exercise_minutes_by_skill[sk],
+                        min(30, max(15, ex.estimated_duration_minutes)),
+                    )
+        completed_question_skills: set[str] = set()
+        for q_item in all_questions:
+            if q_item.id in completed_keys_set or f"question:{q_item.id}" in completed_keys_set:
+                for sk in q_item.skill_ids:
+                    completed_question_skills.add(sk)
 
-        total = sum(_effective_lesson_minutes(lid) for lid in ordered)
+        has_any_personalization_signal = bool(
+            g_rubric or j_jd or r_replay or u_uncertainty or observed_strength_skills
+        )
+
+        def _compute_lesson_duration(lid: str) -> tuple[int, dict[str, Any]]:
+            lesson_obj = lessons[lid]
+            decomp = decompose_lesson_base_minutes(lesson_obj)
+            base_total = int(decomp["catalog_base_minutes"])
+            unit_mins: dict[str, int] = decomp["unit_minutes"]
+            prac_mins: dict[str, int] = decomp["practice_minutes"]
+            verify_base = int(decomp["verification_base_minutes"])
+
+            rem_reading = sum(
+                mins
+                for uid, mins in unit_mins.items()
+                if uid not in completed_keys_set and f"unit:{uid}" not in completed_keys_set
+            )
+            any_practice_checked = any(
+                pid in completed_keys_set or f"practice:{pid}" in completed_keys_set
+                for pid in prac_mins
+            )
+            rem_practice = sum(
+                mins
+                for pid, mins in prac_mins.items()
+                if pid not in completed_keys_set and f"practice:{pid}" not in completed_keys_set
+            )
+            lesson_skills = set(_canonical_skills_for_lesson(lesson_obj, is_python=is_python))
+            if not any_practice_checked and (lesson_skills & completed_exercise_skills):
+                ex_credit = max(
+                    (completed_exercise_minutes_by_skill[sk] for sk in (lesson_skills & completed_exercise_skills)),
+                    default=0,
+                )
+                rem_practice = max(0, rem_practice - min(rem_practice, ex_credit))
+
+            rem_verify = (
+                0
+                if (lesson_skills & completed_question_skills)
+                else (verify_base if (rem_reading > 0 or rem_practice > 0) else 0)
+            )
+            raw_remaining = rem_reading + rem_practice + rem_verify
+            deducted = max(0, base_total - raw_remaining)
+
+            if raw_remaining == 0:
+                return 0, {
+                    "catalog_base_minutes": base_total,
+                    "reading_minutes": 0,
+                    "practice_minutes": 0,
+                    "verification_minutes": 0,
+                    "completed_deduction_minutes": base_total,
+                    "competency_multiplier": 1.0,
+                    "calibration_mode": "completed",
+                    "unit_minutes": unit_mins,
+                    "practice_item_minutes": prac_mins,
+                    "formula_note_vi": "Đã hoàn thành toàn bộ học phần thành phần của bài học (0 phút còn lại).",
+                }
+
+            if fast_track_cap_minutes is not None:
+                eff = min(fast_track_cap_minutes, raw_remaining)
+                return eff, {
+                    "catalog_base_minutes": base_total,
+                    "reading_minutes": min(15, rem_reading),
+                    "practice_minutes": max(0, eff - min(15, rem_reading) - min(15, rem_verify)),
+                    "verification_minutes": min(15, rem_verify),
+                    "completed_deduction_minutes": deducted,
+                    "competency_multiplier": round(eff / max(1, raw_remaining), 2),
+                    "calibration_mode": "fast_track_cap",
+                    "unit_minutes": unit_mins,
+                    "practice_item_minutes": prac_mins,
+                    "formula_note_vi": (
+                        f"Chế độ ôn tập/kiểm chứng rút gọn: giới hạn tối đa {fast_track_cap_minutes} phút "
+                        f"(từ gốc {base_total} phút)."
+                    ),
+                }
+
+            is_already_strong = (
+                bool(lesson_skills)
+                and lesson_skills <= observed_strength_skills
+                and g_rubric.get(lid, 0.0) == 0.0
+                and r_replay.get(lid, 0.0) == 0.0
+            )
+            rubric_sev = g_rubric.get(lid, 0.0)
+            has_replay_gap = r_replay.get(lid, 0.0) > 0.0
+
+            if is_already_strong:
+                multiplier = 0.50
+                cal_mode = "strength_refresher"
+                eff = _round_to_5_minutes(raw_remaining * multiplier, minimum=15)
+                cal_reason = "Hệ số 0.50x (hồ sơ đã có điểm mạnh ở kỹ năng này, chỉ ôn lướt và kiểm chứng)"
+            elif (rubric_sev >= 0.75 and has_replay_gap) or rubric_sev >= 0.90:
+                multiplier = 1.15
+                cal_mode = "deep_remediation"
+                eff = _round_to_5_minutes(raw_remaining * multiplier, minimum=15)
+                cal_reason = "Hệ số 1.15x (+15% thời lượng thực hành sửa lỗi sâu cho điểm thiếu mức ưu tiên cao)"
+            elif (
+                has_any_personalization_signal
+                and request.mode != "full_track"
+                and lid not in targets
+                and rubric_sev == 0.0
+                and j_jd.get(lid, 0.0) == 0.0
+                and not has_replay_gap
+            ):
+                multiplier = 0.75
+                cal_mode = "prerequisite_focus"
+                eff = _round_to_5_minutes(raw_remaining * multiplier, minimum=15)
+                cal_reason = "Hệ số 0.75x (bài nền tảng tiên quyết mở khóa bài mục tiêu, tập trung phần cốt lõi)"
+            else:
+                multiplier = 1.00
+                cal_mode = "full_study"
+                eff = raw_remaining
+                cal_reason = "Hệ số 1.00x (học đầy đủ lý thuyết, thực hành và câu hỏi kiểm chứng)"
+
+            note_parts = [
+                f"Đọc {len(lesson_obj.units)} mục ({rem_reading}p)",
+                f"Thực hành {len(lesson_obj.practices)} bài ({rem_practice}p)",
+                f"Kiểm chứng ({rem_verify}p)",
+            ]
+            if deducted > 0:
+                note_parts.append(f"Đã trừ {deducted}p mục đã hoàn thành")
+            formula_note = f"{' + '.join(note_parts[:3])}"
+            if deducted > 0:
+                formula_note += f" (đã trừ {deducted}p hoàn thành)"
+            formula_note += f" · {cal_reason} = {eff} phút ước tính."
+
+            return eff, {
+                "catalog_base_minutes": base_total,
+                "reading_minutes": rem_reading,
+                "practice_minutes": rem_practice,
+                "verification_minutes": rem_verify,
+                "completed_deduction_minutes": deducted,
+                "competency_multiplier": multiplier,
+                "calibration_mode": cal_mode,
+                "unit_minutes": unit_mins,
+                "practice_item_minutes": prac_mins,
+                "formula_note_vi": formula_note,
+            }
+
+        duration_by_lid: dict[str, tuple[int, dict[str, Any]]] = {
+            lid: _compute_lesson_duration(lid) for lid in ordered
+        }
+        total = sum(duration_by_lid[lid][0] for lid in ordered)
         weekly = request.hours_per_week * 60
 
         effective_days: int | None = None
@@ -1101,7 +1315,7 @@ class LearningPathService:
 
         for lid in ordered:
             lesson = lessons[lid]
-            eff_minutes = _effective_lesson_minutes(lid)
+            eff_minutes, duration_breakdown = duration_by_lid[lid]
             stage_no = stage_by_phase.get(lesson.phase, 1)
             stage_minutes[stage_no] += eff_minutes
             remaining = eff_minutes
@@ -1129,6 +1343,7 @@ class LearningPathService:
                     "stage_number": stage_no,
                     "estimated_minutes": eff_minutes,
                     "catalog_estimated_minutes": lesson.estimated_minutes,
+                    "duration_breakdown": duration_breakdown,
                     "allocated_minutes": allocated,
                     "remaining_minutes": remaining,
                     "priority": priorities.get(lid, 0.0),
@@ -1234,6 +1449,7 @@ class LearningPathService:
             "confirmed_gap_lesson_ids": sorted(profile_targets),
             "target_lesson_ids": sorted(targets),
             "total_estimated_minutes": total,
+            "duration_calculation_model": "component_decomposition_and_competency_calibration/v1",
             "available_minutes": budget,
             "shortfall_minutes": max(0, total - budget),
             "feasible": total <= budget,
@@ -1342,6 +1558,107 @@ class LearningPathService:
                 completed_item_keys=merged_keys,
             )
 
+        # Recompute per-lesson remaining study minutes as sub-items or whole lessons are checked off!
+        all_exercises, all_questions = self._load_exercises_and_questions()
+        done_ex_skills: dict[str, int] = defaultdict(int)
+        for ex in all_exercises:
+            if ex.id in keys_set or f"exercise:{ex.id}" in keys_set:
+                for sk in ex.related_skill_ids:
+                    done_ex_skills[sk] = max(done_ex_skills[sk], min(30, max(15, ex.estimated_duration_minutes)))
+        done_q_skills: set[str] = {
+            sk
+            for q_item in all_questions
+            if q_item.id in keys_set or f"question:{q_item.id}" in keys_set
+            for sk in q_item.skill_ids
+        }
+
+        refreshed_ordered_lessons: list[dict[str, Any]] = []
+        recomputed_by_lid: dict[str, int] = {}
+        for raw_item in updated.get("ordered_lessons", ()):
+            item_copy = dict(raw_item)
+            lid = str(item_copy.get("lesson_id", ""))
+            lesson_obj = lessons.get(lid)
+            if lesson_obj is None:
+                refreshed_ordered_lessons.append(item_copy)
+                continue
+            if lid in completed_lessons:
+                item_copy["estimated_minutes"] = 0
+                prev_bd = dict(item_copy.get("duration_breakdown") or {})
+                prev_bd.update(
+                    {
+                        "reading_minutes": 0,
+                        "practice_minutes": 0,
+                        "verification_minutes": 0,
+                        "completed_deduction_minutes": lesson_obj.estimated_minutes,
+                        "calibration_mode": "completed",
+                        "formula_note_vi": "Đã đánh dấu hoàn thành bài học (0 phút còn lại).",
+                    }
+                )
+                item_copy["duration_breakdown"] = prev_bd
+                recomputed_by_lid[lid] = 0
+                refreshed_ordered_lessons.append(item_copy)
+                continue
+
+            decomp = decompose_lesson_base_minutes(lesson_obj)
+            u_mins: dict[str, int] = decomp["unit_minutes"]
+            p_mins: dict[str, int] = decomp["practice_minutes"]
+            v_base = int(decomp["verification_base_minutes"])
+            rem_r = sum(
+                m for uid, m in u_mins.items() if uid not in keys_set and f"unit:{uid}" not in keys_set
+            )
+            any_p_done = any(pid in keys_set or f"practice:{pid}" in keys_set for pid in p_mins)
+            rem_p = sum(
+                m for pid, m in p_mins.items() if pid not in keys_set and f"practice:{pid}" not in keys_set
+            )
+            l_skills = set(_canonical_skills_for_lesson(lesson_obj, is_python=is_python))
+            if not any_p_done and (l_skills & set(done_ex_skills)):
+                credit = max((done_ex_skills[sk] for sk in (l_skills & set(done_ex_skills))), default=0)
+                rem_p = max(0, rem_p - min(rem_p, credit))
+            rem_v = 0 if (l_skills & done_q_skills) else (v_base if (rem_r > 0 or rem_p > 0) else 0)
+            raw_rem = rem_r + rem_p + rem_v
+
+            prev_bd = dict(item_copy.get("duration_breakdown") or {})
+            mult = float(prev_bd.get("competency_multiplier", 1.0) or 1.0)
+            cal_mode = str(prev_bd.get("calibration_mode") or "full_study")
+            if raw_rem == 0:
+                next_eff = 0
+            elif cal_mode == "fast_track_cap":
+                next_eff = min(60, raw_rem)
+            elif mult != 1.0:
+                next_eff = _round_to_5_minutes(raw_rem * mult, minimum=15)
+            else:
+                next_eff = raw_rem
+
+            deducted_now = max(0, lesson_obj.estimated_minutes - raw_rem)
+            prev_bd.update(
+                {
+                    "catalog_base_minutes": lesson_obj.estimated_minutes,
+                    "reading_minutes": rem_r,
+                    "practice_minutes": rem_p,
+                    "verification_minutes": rem_v,
+                    "completed_deduction_minutes": deducted_now,
+                }
+            )
+            item_copy["estimated_minutes"] = next_eff
+            item_copy["duration_breakdown"] = prev_bd
+            recomputed_by_lid[lid] = next_eff
+            refreshed_ordered_lessons.append(item_copy)
+
+        if refreshed_ordered_lessons:
+            updated["ordered_lessons"] = refreshed_ordered_lessons
+            new_total = sum(recomputed_by_lid.values())
+            avail = int(updated.get("available_minutes") or 0)
+            updated["total_estimated_minutes"] = new_total
+            updated["shortfall_minutes"] = max(0, new_total - avail)
+            updated["feasible"] = new_total <= avail
+            if isinstance(updated.get("feasibility"), Mapping):
+                feas_copy = dict(updated["feasibility"])
+                feas_copy["remaining_estimated_minutes"] = new_total
+                feas_copy["shortfall_minutes"] = max(0, new_total - avail)
+                if new_total <= avail:
+                    feas_copy["status"] = "feasible"
+                updated["feasibility"] = feas_copy
+
         # Refresh stage statuses
         active_assigned = False
         refreshed_stages: list[dict[str, Any]] = []
@@ -1352,6 +1669,11 @@ class LearningPathService:
                 for item in st.get("lessons", ())
                 if str(item.get("lesson_id")) not in completed_lessons
             ]
+            for st_item in st_lessons:
+                st_lid = str(st_item.get("lesson_id", ""))
+                if st_lid in recomputed_by_lid:
+                    st_item["estimated_minutes"] = recomputed_by_lid[st_lid]
+            st["estimated_minutes"] = sum(int(item.get("estimated_minutes") or 0) for item in st_lessons)
             rel_ids = list(
                 dict.fromkeys(
                     [str(item.get("lesson_id")) for item in raw_st.get("lessons", ())]
@@ -1391,4 +1713,5 @@ __all__ = [
     "CATALOG_PATH",
     "LearningPathService",
     "PYTHON_CATALOG_PATH",
+    "decompose_lesson_base_minutes",
 ]

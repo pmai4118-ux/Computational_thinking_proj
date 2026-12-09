@@ -30,6 +30,7 @@ from source.service.job_analysis_service import (
     JobGapReport,
     MAX_JD_TEXT_LENGTH,
     SkillGapItem,
+    derive_default_jd_title,
 )
 from source.service.jd_taxonomy import JD_TOPIC_SPECS, TOPIC_SPECS_BY_ID
 from source.service.providers.interfaces import ProviderErrorKind, ProviderFailureError
@@ -288,6 +289,7 @@ class JobAnalysisSummaryDTO(BaseModel):
     analysis_id: str
     title: str | None = None
     inferred_title: str | None = None
+    display_title: str = ""
     company: str | None = None
     inferred_company: str | None = None
     source_url: str | None = None
@@ -306,6 +308,7 @@ class JobAnalysisDetailDTO(BaseModel):
 
     analysis_id: str
     title: str | None = None
+    display_title: str = ""
     company: str | None = None
     raw_text: str
     source_url: str | None = None
@@ -597,6 +600,7 @@ class JobAnalysisController:
         return JobAnalysisDetailDTO(
             analysis_id=posting.id,
             title=posting.title,
+            display_title=derive_default_jd_title(rec, preferred_language=preferred_language),
             company=posting.company,
             raw_text=posting.raw_text,
             source_url=posting.source_url,
@@ -794,6 +798,7 @@ class JobAnalysisController:
                         if rec.detected_metadata is not None
                         else None
                     ),
+                    display_title=derive_default_jd_title(rec, preferred_language="vi"),
                     company=rec.posting.company,
                     inferred_company=(
                         rec.detected_metadata.inferred_company

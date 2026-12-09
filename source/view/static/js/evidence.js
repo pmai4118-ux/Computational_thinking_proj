@@ -39,8 +39,15 @@
   const decidableMeta = document.querySelector("#evaluation-decidable-meta");
   const evaluationState = document.querySelector("#evaluation-state");
   const answerSource = document.querySelector("#answer-source");
+  const questionDisclosure = document.querySelector("#review-question-disclosure");
   const questionPrompt = document.querySelector("#review-question-prompt");
   const questionCode = document.querySelector("#review-question-code");
+  const questionConstraintsWrap = document.querySelector("#review-question-constraints-wrap");
+  const questionConstraintsList = document.querySelector("#review-question-constraints");
+  const criteriaColumn = document.querySelector(".v2-lens-criteria-col");
+  const lensGuide = document.querySelector(".v2-lens-guide");
+  const lensBadges = document.querySelector(".v2-lens-badges");
+  const mobilePeek = document.querySelector("#mobile-criterion-peek");
   const detail = document.querySelector("#evidence-detail");
   const explanation = document.querySelector("#selected-criterion-explanation");
 
@@ -804,19 +811,50 @@
       questionCode.textContent = data.question_code || "";
       questionCode.hidden = !data.question_code;
     }
+    if (questionConstraintsWrap && questionConstraintsList) {
+      questionConstraintsList.replaceChildren();
+      const constraints = Array.isArray(data.question_constraints) ? data.question_constraints.filter(Boolean) : [];
+      for (const c of constraints) {
+        const li = element("li", "");
+        setInlineMd(li, c);
+        questionConstraintsList.append(li);
+      }
+      questionConstraintsWrap.hidden = constraints.length === 0;
+    }
     feedbackItems = response.feedback_items || [];
     if (sideBySideLens && activeCriterionPanel && tabPanelOverview && typeof tabPanelOverview.append === "function") {
       tabPanelOverview.append(activeCriterionPanel);
     }
     criteriaList.replaceChildren();
-    answerSource.textContent = data.answer_text;
+    if (window.InterviewAnswerDocument) {
+      window.InterviewAnswerDocument.render(answerSource, data.answer_text || "");
+    } else {
+      answerSource.textContent = data.answer_text || "";
+    }
+    if (detailAnswerMeta) {
+      const words = countWords(data.answer_text || "");
+      detailAnswerMeta.textContent = fmt(
+        "display.words",
+        { n: words.toLocaleString(document.documentElement?.lang === "en" ? "en-US" : "vi-VN") },
+        `${words.toLocaleString("vi-VN")} từ`
+      );
+    }
     highlightedAnswerText = null;
     highlightSegments = [];
+
+    const showAnswerOnlyMode = (isAnswerOnly) => {
+      if (criteriaColumn) criteriaColumn.hidden = isAnswerOnly;
+      if (lensGuide) lensGuide.hidden = isAnswerOnly;
+      if (lensBadges) lensBadges.hidden = isAnswerOnly;
+      if (mobilePeek) mobilePeek.hidden = isAnswerOnly;
+      if (isAnswerOnly && questionDisclosure) questionDisclosure.open = true;
+    };
 
     if (data.status === "failed") {
       stopReviewPolling();
       activity?.stop();
-      content.hidden = true;
+      showAnswerOnlyMode(true);
+      content.hidden = false;
       if (nextButton) nextButton.hidden = true;
       retryButton.hidden = true;
       errorBox.textContent = failureMessageFor(data);
@@ -833,7 +871,8 @@
 
     if (data.status === "processing" || data.status === "pending") {
       activity?.start({ kind: "assessment", title: localeText("AI đang đối chiếu bài làm"), description: localeText("Câu trả lời gốc đã lưu. Kết quả sẽ tự cập nhật khi đối chiếu hoàn tất.") });
-      content.hidden = true;
+      showAnswerOnlyMode(true);
+      content.hidden = false;
       if (nextButton) nextButton.hidden = true;
       errorBox.hidden = true;
       if (retryEvalButton) retryEvalButton.hidden = true;
@@ -843,6 +882,8 @@
       pollSavedResult();
       return;
     }
+
+    showAnswerOnlyMode(false);
 
     stopReviewPolling();
     activity?.stop();

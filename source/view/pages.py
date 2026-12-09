@@ -400,6 +400,7 @@ def _extract_jd_setup_context(detail: JobAnalysisDetailDTO) -> dict[str, object]
     pack = detail.preparation_pack
     display_title = (
         detail.title
+        or detail.display_title
         or (meta.inferred_title if meta is not None else None)
         or ("Job Description" if is_en else "Bản mô tả công việc (JD)")
     ).strip()

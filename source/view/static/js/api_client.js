@@ -360,8 +360,11 @@
       const path = ["/questions", encode(questionId), "practice"].join("/");
       return request(path, { method: "POST" });
     },
-    getHints(questionId, level) {
-      const query = level ? `?level=${encode(level)}` : "";
+    getHints(questionId, level, track = null) {
+      const params = [];
+      if (level) params.push(`level=${encode(level)}`);
+      if (track) params.push(`track=${encode(track)}`);
+      const query = params.length ? `?${params.join("&")}` : "";
       return request(`/questions/${encode(questionId)}/hints${query}`);
     },
     getDashboard(year) {
@@ -370,12 +373,13 @@
         : "";
       return request(`/dashboard${query}`);
     },
-    generateHint(questionId, level, currentAnswer) {
+    generateHint(questionId, level, currentAnswer, track = null) {
       return request(`/questions/${encode(questionId)}/hints`, {
         method: "POST",
         body: {
           level: Number(level) || 1,
           current_answer: currentAnswer ? String(currentAnswer).slice(0, 20000) : null,
+          track: track || null,
         },
       });
     },

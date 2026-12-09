@@ -94,27 +94,33 @@ function loadRenderer() {
   return { render: window.InterviewAnswerDocument.render, FakeElement, FakeTextNode };
 }
 
-test("answer_document preserves snake_case, Python dunders, and math operators without mangling underscores", () => {
+test("answer_document renders the user's verbatim original text without Markdown reformatting", () => {
   const { render, FakeElement } = loadRenderer();
   const host = new FakeElement("div");
   const sample = [
-    "Em khóa hai dòng theo thứ tự wallet_id nhỏ trước giữa from_id và to_id.",
-    "Hàm fetch_data(\"A\") gọi tiếp user_id và biến_đếm_1 + biến_đếm_2.",
-    "Trong Python, def __init__(self): gán self.__dict__ khi __name__ == \"__main__\" với độ phức tạp O(N * M) * K.",
-  ].join("\n\n");
+    "# Phân tích của em:",
+    "- Bước 1: khóa hai dòng theo thứ tự wallet_id nhỏ trước giữa from_id và to_id.",
+    "- Bước 2: dùng `SELECT ... FOR UPDATE` và **ROLLBACK** khi số dư âm.",
+    "```sql",
+    "SELECT balance FROM wallets WHERE id = 1 FOR UPDATE;",
+    "```",
+  ].join("\n");
 
   render(host, sample);
 
   assert.equal(host.textContent, sample);
   assert.equal(host.visibleText(), sample);
+  assert.equal(host.findAll("H3").length, 0);
+  assert.equal(host.findAll("UL").length, 0);
   assert.equal(host.findAll("EM").length, 0);
   assert.equal(host.findAll("STRONG").length, 0);
+  assert.equal(host.findAll("PRE").length, 0);
 });
 
-test("answer_document still formats genuine Markdown emphasis and keeps exact Unicode code-point offsets for <mark>", () => {
+test("answer_document keeps exact Unicode code-point offsets for verbatim <mark> evidence highlighting", () => {
   const { render, FakeElement } = loadRenderer();
   const host = new FakeElement("div");
-  const answer = "Khóa 🚀 _nguyên tử_ trên `wallet_id` và **SELECT FOR UPDATE** cho __Giao dịch chính__.\n###   \n### Kết luận hợp lệ";
+  const answer = "Khóa 🚀 _nguyên tử_ trên `wallet_id` và **SELECT FOR UPDATE**.\n### Kết luận gốc";
   const points = Array.from(answer);
   const quote = "trên `wallet_id` và **SELECT FOR UPDATE**";
   const quoteCharIdx = answer.indexOf(quote);
@@ -143,18 +149,8 @@ test("answer_document still formats genuine Markdown emphasis and keeps exact Un
   });
 
   assert.equal(host.textContent, answer);
-  assert.equal(host.findAll("EM").length, 1);
-  assert.equal(host.findAll("EM")[0].visibleText(), "nguyên tử");
-  assert.equal(host.findAll("CODE").length, 1);
-  assert.equal(host.findAll("CODE")[0].visibleText(), "wallet_id");
-  assert.equal(host.findAll("STRONG").length, 2);
-
+  assert.equal(host.visibleText(), answer);
   const marks = host.findAll("MARK");
   const markedConcat = marks.map((m) => m.textContent).join("");
-  assert.equal(markedConcat, "trên wallet_id và SELECT FOR UPDATE");
-
-  // Empty "###   " line must not produce an empty <h3>
-  const headings = host.findAll("H3");
-  assert.equal(headings.length, 1);
-  assert.equal(headings[0].visibleText().trim(), "Kết luận hợp lệ");
+  assert.equal(markedConcat, quote);
 });

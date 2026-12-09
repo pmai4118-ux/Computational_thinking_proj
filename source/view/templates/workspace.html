@@ -241,7 +241,7 @@
               <div class="v2-hint-buttons">
                 {% for hint_level in [1, 2, 3] %}
                   <div class="v2-hint-row">
-                    <button type="button" class="btn btn--secondary js-load-hint" data-level="{{ hint_level }}" data-question-id="{{ session.current_question.id }}" aria-expanded="false" aria-controls="hint-content-{{ hint_level }}">{{ ('Hint level ' if active_lang == 'en' else 'Gợi ý cấp ') }}{{ hint_level }}</button>
+                    <button type="button" class="btn btn--secondary js-load-hint" data-level="{{ hint_level }}" data-question-id="{{ session.current_question.id }}" data-track="{{ session.track or '' }}" aria-expanded="false" aria-controls="hint-content-{{ hint_level }}">{{ ('Hint level ' if active_lang == 'en' else 'Gợi ý cấp ') }}{{ hint_level }}</button>
                     <p id="hint-content-{{ hint_level }}" class="workspace-hint-content" role="status" hidden></p>
                   </div>
                 {% endfor %}
@@ -298,9 +298,10 @@
                     {% if session.current_answer %}readonly{% endif %}>{% if session.current_answer %}{{ session.current_answer.text }}{% elif answer_text %}{{ answer_text }}{% endif %}</textarea>
         </div>
 
+        {% set default_track_lang = "java" if session.track == "java_backend" else "python" %}
         {% set coding_cfg = session.current_question.coding_config %}
         {% set coding_mode = coding_cfg.mode if coding_cfg else ("optional" if session.current_question.code_language else "optional") %}
-        {% set coding_lang = (coding_cfg.language if coding_cfg and coding_cfg.language else (session.current_question.code_language or "python")) %}
+        {% set coding_lang = (coding_cfg.language if coding_cfg and coding_cfg.language else (session.current_question.code_language or default_track_lang)) %}
         {% if coding_mode != "hidden" %}
           <div class="coding-box"
                data-coding-panel

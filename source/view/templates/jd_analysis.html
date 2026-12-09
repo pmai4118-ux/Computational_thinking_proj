@@ -29,7 +29,7 @@
     <ul class="v2-jd-recent-list">
       {% for item in history %}
         {% set is_curr = detail and item.analysis_id == detail.analysis_id %}
-        {% set item_heading = item.title or (item.inferred_title if item.inferred_title is defined and item.inferred_title else none) %}
+        {% set item_heading = item.title or (item.inferred_title if item.inferred_title is defined and item.inferred_title else none) or (item.display_title if item.display_title is defined and item.display_title else none) %}
         {% set item_org = item.company or (item.inferred_company if item.inferred_company is defined and item.inferred_company else none) %}
         {% set group_count = item.in_scope_topic_count if (item.in_scope_topic_count is defined and item.in_scope_topic_count > 0) else item.matched_skill_count %}
         <li>
@@ -608,7 +608,7 @@
     {% set learning_path_href = detail.learning_path_cta_url if (detail.learning_path_cta_url is defined and detail.learning_path_cta_url) else ('/learning-path?jd_analysis_id=' ~ (detail.analysis_id | urlencode)) %}
 
     {% set inferred_heading = detail.detected_metadata.inferred_title if (detail.detected_metadata is defined and detail.detected_metadata and detail.detected_metadata.inferred_title) else none %}
-    {% set display_title = detail.title or inferred_heading %}
+    {% set display_title = detail.title or inferred_heading or (detail.display_title if detail.display_title is defined and detail.display_title else none) %}
     {% set effective_demo_label = demo_mode_label or (detail.demo_mode_label if detail.demo_mode_label is defined else none) %}
     {% set raw_line_count = (detail.raw_text.splitlines() | length) if detail.raw_text else 0 %}
 

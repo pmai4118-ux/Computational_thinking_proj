@@ -246,12 +246,27 @@
       }
     };
 
+    const defaultTitlePlaceholder = titleField
+      ? titleField.getAttribute("placeholder") || ""
+      : "";
+
     const updateCount = () => {
       if (!field || !counter) return;
       const len = field.value.length;
       counter.textContent = isEn()
         ? `${len.toLocaleString("en-US")} / 30,000 chars`
         : `${len.toLocaleString("vi-VN")} / 30.000 ký tự`;
+      if (titleField && !titleField.value.trim()) {
+        const autoHeading = inferHeadingFromJd(field.value);
+        if (autoHeading) {
+          titleField.setAttribute(
+            "placeholder",
+            isEn() ? `Auto-titled from JD: ${autoHeading}` : `Tự động lấy từ JD: ${autoHeading}`
+          );
+        } else if (defaultTitlePlaceholder) {
+          titleField.setAttribute("placeholder", defaultTitlePlaceholder);
+        }
+      }
     };
 
     if (field) {

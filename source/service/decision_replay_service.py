@@ -32,6 +32,7 @@ from source.Model.repositories.interfaces import (
     SessionRepository,
 )
 from source.service.interview_service import InterviewService
+from source.service.java_track_adapter import adapt_question_for_track
 from source.service.prompts.replay_prompt import (
     REPLAY_PROMPT_VERSION,
     UNSCORED_REPLAY_PROMPT_VERSION,
@@ -1011,6 +1012,10 @@ class DecisionReplayService:
             raise ScenarioNotFoundError(
                 "Decision Replay chỉ áp dụng cho các câu hỏi Tình huống kỹ thuật (Technical Case)."
             )
+        session_rec = self._session_repo.get_session(session_id)
+        question = adapt_question_for_track(
+            question, session_rec.track if session_rec is not None else None
+        )
 
         evaluation = (
             self._evaluation_repo.get_latest_evaluation_for_answer(answer_ref)

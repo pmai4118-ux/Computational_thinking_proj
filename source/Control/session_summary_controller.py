@@ -86,6 +86,8 @@ class SessionSummaryController:
                     ),
                     question_prompt=item.question_prompt,
                     question_code=item.question_code,
+                    question_code_language=item.question_code_language,
+                    question_constraints=item.question_constraints,
                     answer_text=item.answer_text,
                     failure_message=item.failure_message,
                     retryable=item.retryable,

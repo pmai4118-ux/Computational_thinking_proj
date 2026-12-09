@@ -344,7 +344,7 @@
         const l = lessons.get(id);
         unitCount += l.units.length;
         practiceCount += l.practices.length;
-        if (!completed.has(id)) estMinutes += Number(l.estimated_minutes) || 0;
+        estMinutes += computeEffectiveLessonDuration(l).minutes;
       }
       const availMinutes = hours * weeks * 60;
       const baseSummary = isEn
@@ -360,6 +360,87 @@
         $("settings-preview").textContent = baseSummary;
       }
     }
+  }
+
+  const PRACTICE_KIND_WEIGHTS = {
+    official_assignment: 1.3,
+    guided_source: 1.2,
+    project_original: 1.0,
+    public_reading_exercises: 0.85,
+  };
+
+  function apportionMinutesJs(totalMinutes, weights) {
+    if (!weights.length || totalMinutes <= 0) return weights.map(() => 0);
+    const safe = weights.map((w) => Math.max(0.01, Number(w) || 1));
+    const sum = safe.reduce((a, b) => a + b, 0);
+    const exact = safe.map((w) => (totalMinutes * w) / sum);
+    const floors = exact.map((v) => Math.floor(v));
+    let rem = totalMinutes - floors.reduce((a, b) => a + b, 0);
+    const order = weights.map((_, i) => i).sort((a, b) => (exact[b] - floors[b]) - (exact[a] - floors[a]) || a - b);
+    for (let k = 0; k < rem; k += 1) floors[order[k]] += 1;
+    return floors;
+  }
+
+  function computeEffectiveLessonDuration(lesson, planItem = null) {
+    if (!lesson) return { minutes: 0, note: "" };
+    if (completed.has(lesson.id)) {
+      return {
+        minutes: 0,
+        note: isEn
+          ? `Completed (base ~${lesson.estimated_minutes} min)`
+          : `Đã hoàn thành (gốc ~${lesson.estimated_minutes} phút)`,
+      };
+    }
+    const baseTotal = Number(lesson.estimated_minutes) || 60;
+    const verifyBase = baseTotal >= 60 ? 15 : Math.max(5, Math.floor(baseTotal / 6));
+    const contentPool = Math.max(0, baseTotal - verifyBase);
+    const readingPool = Math.round(contentPool * 0.35);
+    const practicePool = contentPool - readingPool;
+
+    const unitAlloc = apportionMinutesJs(
+      readingPool,
+      (lesson.units || []).map((u) => Math.max(1, (u.reading_ids || []).length))
+    );
+    const practiceAlloc = apportionMinutesJs(
+      practicePool,
+      (lesson.practices || []).map((p) => PRACTICE_KIND_WEIGHTS[p.kind] || 1.0)
+    );
+
+    let remReading = 0;
+    (lesson.units || []).forEach((u, idx) => {
+      if (!itemProgress.has(`unit:${u.id}`) && !itemProgress.has(u.id)) remReading += unitAlloc[idx] || 0;
+    });
+    let remPractice = 0;
+    (lesson.practices || []).forEach((p, idx) => {
+      if (!itemProgress.has(`practice:${p.id}`) && !itemProgress.has(p.id)) remPractice += practiceAlloc[idx] || 0;
+    });
+    const remVerify = remReading > 0 || remPractice > 0 ? verifyBase : 0;
+    const localRemaining = remReading + remPractice + remVerify;
+
+    if (planItem && typeof planItem.estimated_minutes === "number") {
+      const bd = planItem.duration_breakdown || {};
+      const mult = Number(bd.competency_multiplier) || 1.0;
+      const serverDeduct = Number(bd.completed_deduction_minutes) || 0;
+      const localDeduct = Math.max(0, baseTotal - localRemaining);
+      let mins = Number(planItem.estimated_minutes);
+      if (localDeduct !== serverDeduct) {
+        if (localRemaining === 0) mins = 0;
+        else if (bd.calibration_mode === "fast_track_cap") mins = Math.min(60, localRemaining);
+        else if (mult !== 1.0) mins = Math.max(15, 5 * Math.round((localRemaining * mult) / 5));
+        else mins = localRemaining;
+      }
+      const note = (!isEn && bd.formula_note_vi)
+        ? bd.formula_note_vi
+        : isEn
+          ? `Reading ${remReading}m + Practice ${remPractice}m + Verification ${remVerify}m${mult !== 1 ? ` × ${mult}x` : ""} = ~${mins} min`
+          : `Đọc ${remReading}p + Thực hành ${remPractice}p + Kiểm chứng ${remVerify}p${mult !== 1 ? ` × ${mult}x` : ""} = ~${mins} phút`;
+      return { minutes: mins, note };
+    }
+
+    const note = isEn
+      ? `Reading ${remReading}m + Practice ${remPractice}m + Verification ${remVerify}m = ~${localRemaining} min`
+      : `Đọc ${remReading}p + Thực hành ${remPractice}p + Kiểm chứng ${remVerify}p = ~${localRemaining} phút`;
+    return { minutes: localRemaining, note };
   }
 
   function renderProfileBanner(profile) {
@@ -707,7 +788,12 @@
 
       const footer = node('div', null, 'lesson-card-footer');
       const duration = node('span', null, 'lesson-duration-tag');
-      duration.append(glyph('schedule'), node('span', isEn ? `${lesson.estimated_minutes} min est.` : `${lesson.estimated_minutes} phút ước tính`));
+      const effDur = computeEffectiveLessonDuration(lesson, item);
+      if (effDur.note) duration.title = effDur.note;
+      const durText = done
+        ? (isEn ? `Done (~${lesson.estimated_minutes} min base)` : `Đã học (~${lesson.estimated_minutes} phút gốc)`)
+        : (isEn ? `${effDur.minutes} min est.` : `${effDur.minutes} phút ước tính`);
+      duration.append(glyph('schedule'), node('span', durText));
       const actions = node('div', null, 'lesson-card-actions');
       const action=node('button',done?(isEn?'Review lesson →':localeText('Xem lại bài học →')):(isEn?'Open lesson →':localeText('Mở bài học →')),current?.id===lesson.id?'btn btn--primary':'lesson-open');action.type='button';action.addEventListener('click',()=>openLesson(lesson.id));
       const completeButton = node('button', null, `btn btn--secondary lesson-complete-toggle${done ? ' is-checked' : ''}`);
@@ -786,8 +872,12 @@
 
     const phases = [...new Set(catalog.lessons.map((x) => x.phase))];
     const phaseIdx = Math.max(0, phases.indexOf(activePhase));
+    const planByIdForPhase = new Map((lastPlan?.ordered_lessons || []).map((it) => [it.lesson_id, it]));
     const group = catalog.lessons.filter((x) => x.phase === activePhase);
-    const groupMinutes = group.reduce((acc, l) => acc + (Number(l.estimated_minutes) || 0), 0);
+    const groupMinutes = group.reduce(
+      (acc, l) => acc + (completed.has(l.id) ? 0 : computeEffectiveLessonDuration(l, planByIdForPhase.get(l.id)).minutes),
+      0
+    );
 
     const milestoneLi = $("stage-milestone-step");
     if (milestoneLi) {
@@ -1112,10 +1202,14 @@
 
     const descHost = $('lesson-dialog-description');
     descHost.replaceChildren();
+    const planItemForModal = (lastPlan?.ordered_lessons || []).find((it) => it.lesson_id === id) || null;
+    const modalDur = computeEffectiveLessonDuration(lesson, planItemForModal);
     const specs = [
       ['auto_stories', isEn ? `${lesson.units.length} sub-lessons` : `${lesson.units.length} bài học nhỏ`],
       ['terminal', isEn ? `${lesson.practices.length} practices` : `${lesson.practices.length} bài thực hành`],
-      ['schedule', isEn ? `${lesson.estimated_minutes} min est.` : `${lesson.estimated_minutes} phút ước tính`],
+      ['schedule', completed.has(id)
+        ? (isEn ? `Completed (~${lesson.estimated_minutes} min base)` : `Đã hoàn thành (~${lesson.estimated_minutes} phút gốc)`)
+        : (isEn ? `${modalDur.minutes} min remaining` : `${modalDur.minutes} phút ước tính`)],
     ];
     specs.forEach(([iconName, text], idx) => {
       const span = node('span', null, 'lesson-spec-item');
@@ -1764,9 +1858,11 @@
     }
 
     const doneCount = checklistRows.filter((r) => r.done).length;
-    const lessonEstMins = focusLesson
-      ? Number(focusLesson.estimated_minutes) || 60
-      : checklistRows.reduce((acc, r) => acc + (r.minutes || 15), 0);
+    const dailyTotalMins = checklistRows.length
+      ? checklistRows.reduce((acc, r) => acc + (r.done ? 0 : (Number(r.minutes) || 15)), 0)
+      : 0;
+    const dailyScheduledMins = checklistRows.reduce((acc, r) => acc + (Number(r.minutes) || 15), 0);
+    const displayDailyMins = dailyTotalMins > 0 ? dailyTotalMins : dailyScheduledMins;
 
     if (stageKicker) {
       stageKicker.textContent = allCompleted
@@ -1784,8 +1880,8 @@
     }
     if (doneCounter) {
       doneCounter.textContent = isEn
-        ? `${checklistRows.length || 3} tasks · ~${lessonEstMins} min (estimated) · ${doneCount}/${checklistRows.length || 3} done`
-        : `${checklistRows.length || 3} việc · khoảng ${lessonEstMins} phút (ước tính) · ${doneCount}/${checklistRows.length || 3} đã xong`;
+        ? `${checklistRows.length || 3} tasks · ~${displayDailyMins} min (estimated) · ${doneCount}/${checklistRows.length || 3} done`
+        : `${checklistRows.length || 3} việc · khoảng ${displayDailyMins} phút (ước tính) · ${doneCount}/${checklistRows.length || 3} đã xong`;
     }
     if (startNextLabel) {
       startNextLabel.textContent = allCompleted

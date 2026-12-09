@@ -130,6 +130,9 @@
           const drawer = card.querySelector(".outcome-details");
           const trigger = card.querySelector(".outcome-expand-btn");
           if (drawer && trigger) setCardDetailsExpanded(drawer, trigger, allDetailsExpanded);
+          for (const disc of card.querySelectorAll("details.outcome-prompt, details.outcome-saved-answer")) {
+            disc.open = allDetailsExpanded;
+          }
         }
       }
       updateToggleAllButton(true);
@@ -294,6 +297,16 @@
       const promptBody = node("p", "", outcome.question_prompt);
       if (window.InterviewMarkdown) window.InterviewMarkdown.formatRichText(promptBody, outcome.question_prompt);
       prompt.append(node("summary", "", localeText("Đọc đề bài")), promptBody);
+      if (Array.isArray(outcome.question_constraints) && outcome.question_constraints.length) {
+        const cBox = node("div", "workspace-constraints-box v2-constraints-callout");
+        cBox.append(node("h4", "", localeText("Ràng buộc cần lưu ý")));
+        const cList = node("ul", "constraint-list");
+        for (const c of outcome.question_constraints) {
+          cList.append(inlineMdNode("li", "", c));
+        }
+        cBox.append(cList);
+        prompt.append(cBox);
+      }
     }
     if (prompt) auxRow.append(prompt);
 

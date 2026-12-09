@@ -21,6 +21,11 @@ from source.Model.interview import EvaluationTiming, Session
 from source.Model.repositories.interfaces import ContentRepository, SessionRepository
 from source.service.hint_service import HintService
 from source.service.interview_service import InterviewService, QuestionNotFoundError
+from source.service.java_track_adapter import (
+    adapt_hint_text_for_track,
+    adapt_question_for_track,
+    adapt_rubric_for_track,
+)
 
 
 class QuestionFilterDTO(BaseModel):
@@ -33,6 +38,7 @@ class QuestionFilterDTO(BaseModel):
 class HintRequestDTO(BaseModel):
     level: int = Field(default=1, ge=1, le=3)
     current_answer: str | None = Field(default=None, max_length=20000)
+    track: str | None = Field(default=None, max_length=64)
 
 
 class QuestionController:
@@ -269,9 +275,22 @@ class QuestionController:
         )
         return {field: detail[field] for field in public_fields}
 
-    def get_hints(self, question_id: str, level: int | None = None) -> list[dict[str, Any]]:
+    def get_hints(
+        self,
+        question_id: str,
+        level: int | None = None,
+        *,
+        track: str | None = None,
+    ) -> list[dict[str, Any]]:
         hints = self._hint_service.get_hints_for_question(question_id, level=level)
-        return [h.to_dict() for h in hints]
+        out: list[dict[str, Any]] = []
+        for h in hints:
+            item = h.to_dict()
+            if track == "java_backend":
+                item["title"] = adapt_hint_text_for_track(str(item.get("title", "")), track)
+                item["content"] = adapt_hint_text_for_track(str(item.get("content", "")), track)
+            out.append(item)
+        return out
 
     def generate_hint(
         self,
@@ -283,6 +302,10 @@ class QuestionController:
         )
         target = next((q for q in all_questions if str(q.id) == question_id), None)
         rubric = self._content_repo.get_rubric(target.rubric_ref) if target is not None else None
+        if target is not None and payload.track == "java_backend":
+            target = adapt_question_for_track(target, payload.track)
+            if rubric is not None:
+                rubric = adapt_rubric_for_track(rubric, payload.track, language=target.language)
         hint = self._hint_service.generate_ai_hint(
             question_id,
             level=payload.level,
@@ -290,7 +313,11 @@ class QuestionController:
             rubric=rubric,
             current_answer=payload.current_answer,
         )
-        return hint.to_dict()
+        item = hint.to_dict()
+        if payload.track == "java_backend":
+            item["title"] = adapt_hint_text_for_track(str(item.get("title", "")), payload.track)
+            item["content"] = adapt_hint_text_for_track(str(item.get("content", "")), payload.track)
+        return item
 
     def create_practice_session(
         self,
@@ -348,8 +375,9 @@ def build_question_router(controller: QuestionController) -> APIRouter:
     def get_hints(
         question_id: str,
         level: int | None = Query(None, ge=1, le=3),
+        track: str | None = Query(None),
     ) -> list[dict[str, Any]]:
-        return controller.get_hints(question_id, level=level)
+        return controller.get_hints(question_id, level=level, track=track)
 
     @router.post("/{question_id}/hints")
     def generate_hint(

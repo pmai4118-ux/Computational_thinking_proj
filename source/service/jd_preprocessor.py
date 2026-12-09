@@ -194,7 +194,13 @@ _MIDLINE_NICE_TO_HAVE_SPLIT_RE = re.compile(
 
 _ROLE_TITLE_HINT_RE = re.compile(
     r"\b(?:backend|back[- ]end|software|developer|engineer|intern|internship|fresher|junior|senior|"
-    r"python|java|golang|node\.?js|fullstack|full[- ]stack|lập\s+trình\s+viên|kỹ\s+sư|thực\s+tập(?:\s+sinh)?)\b",
+    r"python|java|golang|node\.?js|fullstack|full[- ]stack|lập\s+trình\s+viên|kỹ\s+sư|thực\s+tập(?:\s+sinh)?|"
+    r"chuyên\s+viên|phát\s+triển|hệ\s+thống|cntt|công\s+nghệ\s+thông\s+tin|architect|devops|data|cloud|api|web|dev|programmer)\b",
+    re.I,
+)
+
+_EXPLICIT_TITLE_RE = re.compile(
+    r"^(?:vị\s*trí(?:\s+tuyển\s+dụng)?|tuyển\s*dụng(?:\s+vị\s+trí)?|chức\s*danh|job\s*title|position|role)\s*[:\-–]\s*(.+)$",
     re.I,
 )
 
@@ -479,8 +485,29 @@ def preprocess_linkedin_jd(raw_text: str) -> PreprocessedJD:
         starts_as_bullet = bool(re.match(r"^\s*(?:[•▪◦‣➤➢✓✔☑\-*–—+]|\(?[0-9]{1,2}[.)])\s+", clean_line))
 
         # 5. Header metadata detection before the first section heading (non-bullet lines).
+        explicit_title_m = _EXPLICIT_TITLE_RE.match(clean_line) if not starts_as_bullet else None
+        if explicit_title_m is not None and inferred_title is None:
+            candidate_title = explicit_title_m.group(1).strip()
+            if 2 <= len(candidate_title) <= 140:
+                inferred_title = candidate_title
+                header_non_noise_index += 1
+                line_spans.append(
+                    JDSectionSpan(
+                        kind=JDSectionKind.HEADER_META,
+                        start_offset=l_start,
+                        end_offset=l_end,
+                    )
+                )
+                continue
+
         if not seen_any_section_heading and not starts_as_bullet and header_non_noise_index < 3:
-            if header_non_noise_index == 0 and len(clean_line) <= 120 and _ROLE_TITLE_HINT_RE.search(clean_line):
+            has_bullet_sep = " · " in clean_line or " • " in clean_line
+            if (
+                inferred_title is None
+                and not has_bullet_sep
+                and len(clean_line) <= 120
+                and _ROLE_TITLE_HINT_RE.search(clean_line)
+            ):
                 inferred_title = clean_line
                 header_non_noise_index += 1
                 line_spans.append(
@@ -491,6 +518,37 @@ def preprocess_linkedin_jd(raw_text: str) -> PreprocessedJD:
                     )
                 )
                 continue
+            if (
+                header_non_noise_index == 0
+                and inferred_title is None
+                and inferred_company is None
+                and 2 <= len(clean_line) <= 100
+                and not clean_line.endswith((".", ";", ":"))
+                and (has_bullet_sep or len(clean_line.split()) <= 10)
+            ):
+                # Short company-first header line before the actual role title on line 1
+                first_seg = (
+                    clean_line.split(" · ", 1)[0].strip()
+                    if " · " in clean_line
+                    else clean_line.split(" • ", 1)[0].strip()
+                    if " • " in clean_line
+                    else clean_line
+                )
+                if (
+                    1 < len(first_seg) <= 80
+                    and not _is_linkedin_noise_line(first_seg)
+                    and not re.search(r"\b(?:full[- ]time|remote|hybrid|on[- ]site)\b", first_seg, re.I)
+                ):
+                    inferred_company = first_seg
+                    header_non_noise_index += 1
+                    line_spans.append(
+                        JDSectionSpan(
+                            kind=JDSectionKind.HEADER_META,
+                            start_offset=l_start,
+                            end_offset=l_end,
+                        )
+                    )
+                    continue
             if (
                 header_non_noise_index == 1
                 and inferred_title is not None

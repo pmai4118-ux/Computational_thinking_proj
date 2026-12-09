@@ -42,6 +42,7 @@ from source.service.diagnostic_selection_service import (
     coerce_jd_session_seed,
     resolve_target_question_count,
 )
+from source.service.java_track_adapter import adapt_question_for_track
 from source.service.notification_service import NotificationService
 
 DEFAULT_BLUEPRINTS_PATH = (
@@ -983,6 +984,7 @@ class InterviewService:
         if current_q_ref is not None:
             current_question = self._content_repo.get_question(current_q_ref)
             if current_question is not None:
+                current_question = adapt_question_for_track(current_question, session.track)
                 current_source = self._content_repo.get_source(current_question.source_id)
             current_answer = latest_by_q.get(current_q_ref)
             if current_answer is not None and self._evaluation_repo is not None:
