@@ -111,7 +111,7 @@ async function ready() {
     });
     const answer = 'Draft unchanged 🧪 — giữ tiếng Việt and <script>alert(1)</script>.';
     await check('Switching workspace flushes latest input before reload without submitting or evaluating', async () => {
-      await page.locator('#answer-text').fill(answer);
+      await page.locator('#answer-prose').fill(answer);
       await page.locator('.v2-focus-topbar [data-lang-mode="en"]').click();
       await page.waitForFunction(() => document.documentElement.lang === 'en');
       assert.equal(await page.locator('#answer-text').inputValue(), answer);
@@ -120,7 +120,7 @@ async function ready() {
     });
     await check('Failed draft save blocks language navigation and retains editable answer', async () => {
       await page.route('**/api/sessions/*/draft', route => route.abort());
-      await page.locator('#answer-text').fill(answer + ' offline');
+      await page.locator('#answer-prose').fill(answer + ' offline');
       const oldUrl = page.url();
       await page.locator('.v2-focus-topbar [data-lang-mode="vi"]').click();
       await page.waitForFunction(() => document.querySelector('#locale-status')?.getAttribute('role') === 'alert');

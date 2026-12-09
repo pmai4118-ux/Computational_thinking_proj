@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from source.Model.ids import SessionId
+from source.Model.ids import SessionId, QuestionId, VersionedRef
 from source.Model.interview import EvaluationTiming
 from source.Model.repositories.sqlite_repository import SQLiteRepositoryStore
 
@@ -38,3 +38,24 @@ def test_old_session_table_adds_evaluation_timing_without_losing_rows(tmp_path: 
         assert connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='competency_profiles'"
         ).fetchone() == (1,)
+
+def test_old_draft_table_gains_history_flag_without_losing_answer_text(tmp_path: Path) -> None:
+    database = tmp_path / "old-draft.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.execute("""
+            CREATE TABLE answer_drafts (
+                session_id TEXT NOT NULL, question_id TEXT NOT NULL, question_version INTEGER NOT NULL,
+                text TEXT NOT NULL, updated_at TEXT NOT NULL,
+                PRIMARY KEY (session_id, question_id, question_version)
+            );
+        """)
+        connection.execute(
+            "INSERT INTO answer_drafts VALUES (?, ?, ?, ?, ?)",
+            ("session.legacy", "question.legacy", 1, "**Saved bold** với tiếng Việt", "2026-12-01"),
+        )
+    store = SQLiteRepositoryStore(database)
+    assert store.get_draft(SessionId("session.legacy"), VersionedRef(QuestionId("question.legacy"), 1)) == "**Saved bold** với tiếng Việt"
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT keep_in_history FROM answer_drafts").fetchone() == (0,)
+    # Reopening an already migrated database is safe.
+    SQLiteRepositoryStore(database)

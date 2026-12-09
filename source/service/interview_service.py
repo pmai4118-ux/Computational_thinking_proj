@@ -698,7 +698,7 @@ class InterviewService:
 
     def list_owner_sessions(self, *, owner_token_hash: str) -> tuple[Session, ...]:
         """Present newest sessions first, consistently across repository adapters."""
-        sessions = self._session_repo.list_sessions_by_owner(owner_token_hash)
+        sessions = self._session_repo.list_history_sessions_by_owner(owner_token_hash)
 
         def history_order(session: Session) -> tuple[datetime, str]:
             created_at = session.created_at or datetime.min.replace(tzinfo=UTC)
@@ -715,6 +715,7 @@ class InterviewService:
         owner_token_hash: str,
         question_ref: VersionedRef[QuestionId],
         text: str,
+        keep_in_history: bool = False,
     ) -> None:
         session = self._require_owned_session(
             session_id=session_id, owner_token_hash=owner_token_hash
@@ -724,7 +725,7 @@ class InterviewService:
         if len(text) > 20_000:
             raise ValueError("Bản nháp tối đa 20.000 ký tự.")
         try:
-            self._session_repo.save_draft(session_id, question_ref, text)
+            self._session_repo.save_draft(session_id, question_ref, text, keep_in_history=keep_in_history)
         except AnswerLockedError as error:
             raise InvalidSessionStateError(str(error)) from error
 

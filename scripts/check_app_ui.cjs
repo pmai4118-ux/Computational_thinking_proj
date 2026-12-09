@@ -129,7 +129,7 @@ const out = path.resolve('../outputs/app-ui', phase);
       }
       await visit('workspace-form', `/sessions/${pendingSession.session_id}`, 390);
       await page.click('#mode-plain-btn');
-      await page.locator('#answer-text').fill('Nháp cần được giữ nguyên sau khi nâng cấp UI. 🚀');
+      await page.locator('#answer-prose').fill('Nháp cần được giữ nguyên sau khi nâng cấp UI. 🚀');
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.waitForFunction(() => document.querySelector('#answer-text')?.value.includes('Nháp cần được giữ nguyên'));
       interactions.push('workspace draft restored');

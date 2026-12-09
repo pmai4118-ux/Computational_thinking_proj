@@ -4,7 +4,7 @@
 {% set active_lang = lang | default(current_lang()) %}
 
 {% block title %}{{ 'Không gian trả lời — interviewUS' | tr }}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/workspace.css?v={{ asset_v | default('20261204-v3') }}">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/workspace.css?v={{ asset_v | default('20261204-v3') }}&amp;ui=20261209-editor2">{% endblock %}
 
 {% block global_alerts %}{% endblock %}
 {% block content %}
@@ -22,6 +22,7 @@
 
 <section class="workspace-card v2-focus-workspace" aria-labelledby="workspace-heading"
          data-workspace
+         data-started-at="{{ session_started_at | default('') }}"
          data-session-id="{{ session.session_id }}"
          data-evaluation-timing="{{ session.evaluation_timing }}"
          data-question-id="{{ session.current_question.id if session.current_question else '' }}"
@@ -109,6 +110,11 @@
     {% endif %}
 
     <div class="v2-focus-topbar__right workspace-secondary-actions">
+      <div class="workspace-elapsed" aria-label="{{ 'Elapsed time' if active_lang == 'en' else 'Thời gian đã làm' }}">
+        {{ icon('clock', 16) }}
+        <span>{{ 'Elapsed' if active_lang == 'en' else 'Đã làm' }}</span>
+        <time id="workspace-elapsed" role="timer" aria-live="off">00:00</time>
+      </div>
       <span class="v2-save-chip" title="{{ ('Đã lưu câu trả lời' if session.current_answer else ('Đã khôi phục bản nháp' if session.current_draft else 'Bản nháp được lưu để tiếp tục sau')) | tr }}">
         {{ icon('jd', 13) }}
         <span class="v2-save-status" id="draft-label" data-draft-label role="status" aria-live="polite" data-i18n-phrase="{{ ('Đã lưu câu trả lời' if session.current_answer else ('Đã khôi phục bản nháp' if session.current_draft else 'Bản nháp được lưu để tiếp tục sau')) }}">
@@ -267,6 +273,12 @@
 
           {% if not session.current_answer %}
             <div class="v2-composer-toolbar" id="editor-toolbar">
+              <button type="button" class="btn btn--secondary btn--sm v2-tool-btn" id="bold-answer-btn" aria-controls="answer-text"
+                      aria-keyshortcuts="Control+B Meta+B" aria-pressed="false"
+                      title="{{ 'Bold' if active_lang == 'en' else 'In đậm' }} (Ctrl+B / ⌘B)">
+                <strong aria-hidden="true">B</strong>
+                <span>{{ 'Bold' if active_lang == 'en' else 'In đậm' }}</span>
+              </button>
               <button type="button" class="btn btn--secondary btn--sm v2-tool-btn" id="insert-outline-btn" data-insert-outline>
                 {{ icon('plus', 15) }}
                 <span data-i18n-phrase="{{ 'Chèn sườn 3 ý' }}">{{ 'Chèn sườn 3 ý' | tr }}</span>
@@ -319,11 +331,8 @@
                 {% endif %}
               </div>
               <div class="coding-box__actions">
-                {% if not session.current_answer %}
-                  <span class="coding-box__esc-hint" id="coding-esc-hint" data-i18n-phrase="{{ 'Nhấn Esc rồi Tab để rời ô mã' }}">{{ 'Nhấn Esc rồi Tab để rời ô mã' | tr }}</span>
-                {% endif %}
                 {% if coding_mode == "optional" %}
-                  <button class="btn btn--ghost btn--sm coding-box__toggle" id="toggle-coding-box" type="button" aria-expanded="false" data-i18n-phrase="{{ 'Mở khung viết mã' }}">
+                  <button class="btn btn--ghost btn--sm coding-box__toggle" id="toggle-coding-box" aria-controls="coding-box-body" type="button" aria-expanded="false" data-i18n-phrase="{{ 'Mở khung viết mã' }}">
                     {{ 'Mở khung viết mã' | tr }}
                   </button>
                 {% endif %}
@@ -331,27 +340,24 @@
             </div>
 
             <div class="coding-box__body" id="coding-box-body" {% if coding_mode == "optional" %}hidden{% endif %}>
+              {% if not session.current_answer %}
               <div class="coding-box__toolbar">
-                <span class="coding-box__hint" data-i18n-phrase="{{ 'Tab: thụt 4 dấu cách · Shift+Tab: bỏ thụt · Esc + Tab: rời ô mã' }}">{{ 'Tab: thụt 4 dấu cách · Shift+Tab: bỏ thụt · Esc + Tab: rời ô mã' | tr }}</span>
                 <div class="coding-box__toolbar-buttons">
-                  {% if coding_cfg and coding_cfg.starter_code and not session.current_answer %}
+                  {% if coding_cfg and coding_cfg.starter_code %}
                     <button class="btn btn--secondary btn--sm coding-box__tool-btn" id="insert-starter-code" type="button" data-i18n-phrase="{{ 'Chèn khung mẫu' }}">{{ 'Chèn khung mẫu' | tr }}</button>
                   {% endif %}
-                  {% if not session.current_answer %}
-                    <button class="btn btn--ghost btn--sm coding-box__tool-btn" id="clear-code" type="button" data-i18n-phrase="{{ 'Xóa mã' }}">{{ 'Xóa mã' | tr }}</button>
-                  {% endif %}
+                  <button class="btn btn--ghost btn--sm coding-box__tool-btn" id="clear-code" type="button" data-i18n-phrase="{{ 'Xóa mã' }}">{{ 'Xóa mã' | tr }}</button>
+                  <div id="source-import" class="source-import" hidden>
+                    <label for="source-file" class="source-import__picker btn btn--secondary btn--sm">
+                      {{ icon('upload', 14) }}
+                      <span data-i18n-phrase="{{ 'Tải tệp mã nguồn' }}">{{ 'Tải tệp mã nguồn' | tr }}</span>
+                    </label>
+                    <input type="file" class="sr-only" id="source-file" accept=".py,.java,.js,.ts,.go,.rs,.c,.cpp,.cs,.kt,.rb,.php,.swift,.sql,.sh,.txt" aria-describedby="source-file-help source-file-status">
+                    <span class="form-hint" id="source-file-help" data-i18n-phrase="{{ 'UTF-8 · Tối đa 80 KB' }}">{{ 'UTF-8 · Tối đa 80 KB' | tr }}</span>
+                    <p class="form-hint" id="source-file-status" role="status" hidden></p>
+                  </div>
                 </div>
               </div>
-              {% if not session.current_answer %}
-                <div id="source-import" class="source-import" hidden>
-                  <label for="source-file" class="source-import__picker btn btn--secondary btn--sm">
-                    {{ icon('upload', 14) }}
-                    <span data-i18n-phrase="{{ 'Tải tệp mã nguồn' }}">{{ 'Tải tệp mã nguồn' | tr }}</span>
-                  </label>
-                  <input type="file" class="sr-only" id="source-file" accept=".py,.java,.js,.ts,.go,.rs,.c,.cpp,.cs,.kt,.rb,.php,.swift,.sql,.sh,.txt" aria-describedby="source-file-help source-file-status">
-                  <span class="form-hint" id="source-file-help" data-i18n-phrase="{{ 'UTF-8 · Tối đa 80 KB' }}">{{ 'UTF-8 · Tối đa 80 KB' | tr }}</span>
-                  <p class="form-hint" id="source-file-status" role="status" hidden></p>
-                </div>
               {% endif %}
               <textarea id="answer-code"
                         name="code_text"
@@ -365,7 +371,9 @@
                         {% if session.current_answer %}readonly{% endif %}></textarea>
               <div class="coding-box__footer">
                 <span class="form-hint" id="code-line-count">{{ '0 lines' if active_lang == 'en' else '0 dòng mã' }}</span>
-                <span class="form-hint">{{ 'Code is wrapped in ' if active_lang == 'en' else 'Tự động đính kèm thành khối ' }}<code>```{{ coding_lang }}</code></span>
+                {% if not session.current_answer %}
+                  <span class="coding-box__hint" id="coding-esc-hint" data-i18n-phrase="{{ 'Tab: thụt 4 dấu cách · Shift+Tab: bỏ thụt · Esc + Tab: rời ô mã' }}">{{ 'Tab: thụt 4 dấu cách · Shift+Tab: bỏ thụt · Esc + Tab: rời ô mã' | tr }}</span>
+                {% endif %}
               </div>
             </div>
           </div>
@@ -496,6 +504,8 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="/static/js/workspace.js?v={{ asset_v | default('20261204-v3') }}" defer></script>
+<script src="/static/js/workspace_timer.js?v={{ asset_v }}" defer></script>
+<script src="/static/js/answer_editor.js?v={{ asset_v }}" defer></script>
+<script src="/static/js/workspace.js?v={{ asset_v | default('20261204-v3') }}&amp;ui=20261209-editor2" defer></script>
 <script src="/static/js/workspace_hints.js?v={{ asset_v | default('20261204-v3') }}" defer></script>
 {% endblock %}

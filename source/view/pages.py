@@ -853,6 +853,7 @@ def build_pages_router(
             demo_mode_label=controller.demo_mode_label,
             session=session_dto,
             session_display=_format_session_display(session_dto, created_at=created_at),
+            session_started_at=created_at.isoformat() if created_at else "",
             submission_id=token_urlsafe(16),
             answer_text=session_dto.current_draft or "",
         )
@@ -918,7 +919,7 @@ def build_pages_router(
             try:
                 await run_in_threadpool(
                     controller.save_draft, SessionId(session_id),
-                    SaveDraftRequest(question_id=question_id, question_version=int(question_version), text=answer_text),
+                    SaveDraftRequest(question_id=question_id, question_version=int(question_version), text=answer_text, keep_in_history=True),
                     owner_token=owner_token,
                 )
                 return RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)

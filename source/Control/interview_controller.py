@@ -374,6 +374,7 @@ class InterviewController:
                     QuestionId(payload.question_id), payload.question_version
                 ),
                 text=payload.text,
+                keep_in_history=payload.keep_in_history,
             )
         except (
             SessionNotFoundError,

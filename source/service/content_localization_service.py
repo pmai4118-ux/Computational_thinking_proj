@@ -22,7 +22,7 @@ FREE_FIELDS = frozenset({"explanation", "observation", "unresolved_reason", "out
 VI_TEXT = re.compile(r"[àáạảãăắằặẳẵâấầậẩẫèéẹẻẽêếềệểễìíịỉĩòóọỏõôốồộổỗơớờợởỡùúụủũưứừựửữỳýỵỷỹđ]", re.I)
 TEXT_FIELDS = frozenset({
     "prompt", "question_prompt", "question_title", "title", "label", "skill_label",
-    "criterion_label", "description", "constraints", "expected_evidence", "statement",
+    "criterion_label", "description", "constraints", "question_constraints", "expected_evidence", "statement",
     "equivalent_answers", "equivalent_answers_note", "content", "phase", "instructions",
     "cost_note", "completion_note", "note", "notes", "verification_note", "rights_note",
     "date_policy", "scope_note", "review_note", "compatibility_note", "message",

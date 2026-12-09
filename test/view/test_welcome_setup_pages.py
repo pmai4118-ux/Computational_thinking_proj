@@ -79,11 +79,10 @@ def test_u02_welcome_and_setup_flow_creates_session_lists_history_and_collects_n
         assert any(f"Câu 1 / {n}" in session_page.text for n in (4, 6, 7))
         assert "expected_evidence" not in session_page.text
 
-        # 4. Returning to Interview page shows populated session history with "Tiếp tục phiên"
+        # 4. Returning to Interview hides a newly created session until work is explicitly saved.
         welcome_with_history = client.get("/interview")
         assert welcome_with_history.status_code == 200
-        assert "Tiếp tục phiên" in welcome_with_history.text
-        assert location in welcome_with_history.text
+        assert location not in welcome_with_history.text
 
 
 def test_u02_handles_empty_question_bank_invalid_setup_and_foreign_session_with_recovery_paths(

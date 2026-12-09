@@ -243,3 +243,56 @@ def test_deterministic_feedback_and_fixture_explanations_localize_to_english_wit
             if fb['suggestion']:
                 assert 'A translation of this feedback is not available yet' not in fb['suggestion']
                 assert not localization.VI_TEXT.search(fb['suggestion'])
+
+
+def test_question_constraints_follow_display_locale_in_workspace_and_saved_review(client):
+    seed, issues = QuestionBankService().validate()
+    assert not issues
+    original_constraints = (
+        "Xét trình thông dịch chuẩn CPython 3.11.",
+        "Phân biệt rõ tác vụ CPU-bound và I/O-bound cùng cơ chế giải phóng GIL.",
+    )
+    expected_en = [
+        "Assume standard CPython 3.11.",
+        "Contrast CPU-bound vs I/O-bound behavior and GIL release.",
+    ]
+    question = next(item for item in seed.questions if item.constraints == original_constraints)
+    started = client.post(f"/api/questions/{question.id}/practice")
+    assert started.status_code == 200
+    sid = started.json()["session_id"]
+    session = client.get(f"/api/sessions/{sid}").json()
+    current = session["current_question"]
+    assert current["constraints"] == list(original_constraints)
+
+    workspace = client.get(f"/sessions/{sid}?lang=en")
+    assert workspace.status_code == 200
+    for constraint in expected_en:
+        assert constraint in workspace.text
+
+    # User-authored text matching a source constraint remains verbatim.
+    answer_text = "**Bài kiểm thử** " + original_constraints[0]
+    submitted = client.post(f"/api/sessions/{sid}/answers", json={
+        "question_id": current["id"], "question_version": current["version"],
+        "client_submission_id": "constraints-locale-regression", "text": answer_text,
+    })
+    assert submitted.status_code == 201
+    aid = submitted.json()["answer"]["answer_id"]
+    assert client.post(f"/api/sessions/{sid}/next", json={"from_question_index": 0}).status_code == 200
+    assert client.post(f"/api/sessions/{sid}/answers/{aid}/evaluate", json={"answer_revision": 1}).status_code == 200
+
+    path = f"/api/sessions/{sid}/answers/{aid}/evaluations/1"
+    english = client.get(path, headers={"X-Display-Locale": "en"})
+    assert english.status_code == 200
+    assert english.json()["result"]["question_constraints"] == expected_en
+    assert english.json()["result"]["answer_text"] == answer_text
+
+    vietnamese = client.get(path, headers={"X-Display-Locale": "vi"}).json()["result"]
+    assert vietnamese["question_constraints"] == list(original_constraints)
+    canonical = client.get(path).json()["result"]
+    assert canonical["question_constraints"] == list(original_constraints)
+    assert canonical["answer_text"] == answer_text
+
+    result_page = client.get(f"/sessions/{sid}/answers/{aid}/result?lang=en")
+    assert result_page.status_code == 200
+    for constraint in expected_en:
+        assert constraint in result_page.text

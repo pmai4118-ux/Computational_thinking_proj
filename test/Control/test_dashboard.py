@@ -595,7 +595,9 @@ def test_dashboard_api_display_locale_en_has_no_vietnamese_leaks(
             updated_at=None,
             evaluation_timing=EvaluationTiming.AFTER_SESSION,
         )
-        store.create_session(expired_single)
+        store.create_session(replace(expired_single, state=SessionState.IN_PROGRESS))
+        store.save_draft(expired_single.id, expired_single.question_refs[0], "Saved before expiry", keep_in_history=True)
+        store.update_session(expired_single)
 
         # 2. Dateless ended-early 4-question session with 1 evaluated answer -> "Xem tổng kết" & "(4 câu hỏi)"
         ended_dateless = Session(
@@ -667,6 +669,7 @@ def test_dashboard_api_display_locale_en_has_no_vietnamese_leaks(
             evaluation_timing=EvaluationTiming.AFTER_SESSION,
         )
         store.create_session(active_sess)
+        store.save_draft(active_sess.id, active_sess.question_refs[0], "Saved session", keep_in_history=True)
 
         # Verify direct _format_session_title + content_localization_service.present(..., "en")
         title_four, _, _ = _format_session_title(ended_dateless, ordinal=2)
@@ -815,7 +818,7 @@ def test_dashboard_past_year_includes_full_calendar_window(
                 role="backend_developer",
                 level="intern_fresher",
                 language="vi",
-                state=SessionState.IN_PROGRESS,
+                state=SessionState.COMPLETED,
                 question_refs=(VersionedRef(QuestionId("question.dash.boundary"), 1),),
                 created_at=created_at,
             )

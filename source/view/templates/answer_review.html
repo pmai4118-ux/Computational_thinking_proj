@@ -3,7 +3,7 @@
 
 {% block title %}{{ 'Kết quả câu trả lời — interviewUS' | tr }}{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="/static/css/results.css?v={{ asset_v | default('20261204-v3') }}">
+<link rel="stylesheet" href="/static/css/results.css?v={{ asset_v | default('20261204-v3') }}&amp;ui=20261209-probe">
 {% endblock %}
 
 {% block content %}
@@ -194,21 +194,26 @@
         <div class="v2-section-head">
           <div>
             <h2 id="probe-heading" data-i18n-phrase="{{ 'Hỏi đào sâu có giới hạn' }}">{{ 'Hỏi đào sâu có giới hạn' | tr }}</h2>
-            <p id="probe-policy" class="form-hint" style="margin: 2px 0 0;"></p>
+            <p id="probe-policy" class="form-hint"></p>
           </div>
         </div>
-        <p id="probe-reason" class="text-secondary"></p>
-        <p id="probe-prompt" class="editorial-prompt"></p>
+        <div class="v2-probe-content">
+          <div class="v2-probe-context">
+            <p id="probe-reason" class="text-secondary"></p>
+            <p id="probe-prompt" class="v2-probe-prompt"></p>
+          </div>
         <form id="probe-form" class="stack" hidden>
           <div class="form-field">
             <label class="form-label" for="probe-response" data-i18n-phrase="{{ 'Câu trả lời làm rõ (bài gốc vẫn giữ nguyên)' }}">{{ 'Câu trả lời làm rõ (bài gốc vẫn giữ nguyên)' | tr }}</label>
-            <textarea id="probe-response" class="form-textarea" rows="4" maxlength="5000"
+            <textarea id="probe-response" class="form-textarea" rows="5" maxlength="5000"
+                      aria-describedby="probe-prompt"
                       placeholder="{{ 'Bổ sung giải thích trực tiếp bằng văn bản cho tiêu chí đang hỏi đào sâu...' | tr }}" data-i18n-placeholder-phrase="{{ 'Bổ sung giải thích trực tiếp bằng văn bản cho tiêu chí đang hỏi đào sâu...' }}"></textarea>
           </div>
           <div class="action-row">
-            <button id="probe-submit" class="btn btn--secondary" type="submit" data-i18n-phrase="{{ 'Gửi câu trả lời làm rõ' }}">{{ 'Gửi câu trả lời làm rõ' | tr }}</button>
+            <button id="probe-submit" class="btn btn--primary" type="submit" data-i18n-phrase="{{ 'Gửi câu trả lời làm rõ' }}">{{ 'Gửi câu trả lời làm rõ' | tr }}</button>
           </div>
         </form>
+        </div>
         <div id="probe-error" class="alert alert--error" role="alert" hidden></div>
         <div id="probe-results" class="stack"></div>
         <p id="probe-variant-note" class="form-hint"></p>

@@ -408,11 +408,11 @@
 
     let remReading = 0;
     (lesson.units || []).forEach((u, idx) => {
-      if (!itemProgress.has(`unit:${u.id}`) && !itemProgress.has(u.id)) remReading += unitAlloc[idx] || 0;
+      if (!unitIsChecked(lesson, u, idx)) remReading += unitAlloc[idx] || 0;
     });
     let remPractice = 0;
     (lesson.practices || []).forEach((p, idx) => {
-      if (!itemProgress.has(`practice:${p.id}`) && !itemProgress.has(p.id)) remPractice += practiceAlloc[idx] || 0;
+      if (!itemChecks.has(`${lesson.id}:p:${idx}`)) remPractice += practiceAlloc[idx] || 0;
     });
     const remVerify = remReading > 0 || remPractice > 0 ? verifyBase : 0;
     const localRemaining = remReading + remPractice + remVerify;

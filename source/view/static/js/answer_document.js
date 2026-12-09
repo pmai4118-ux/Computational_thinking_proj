@@ -18,9 +18,30 @@
     host.classList.add("answer-document");
     const verbatim = document.createElement("div");
     verbatim.className = "answer-document__verbatim";
-    if (points.length > 0) {
-      appendRange(verbatim, 0, points.length);
+    // Hidden syntax keeps original code-point offsets intact for evidence.
+    const pattern = /```[\s\S]*?(?:```|$)|`[^`\n]+`|\*\*(?=\S)([^\n]+?)(?<=\S)\*\*/gu;
+    let cursor = 0;
+    for (const match of text.matchAll(pattern)) {
+      if (!match[1]) continue;
+      const from = Array.from(text.slice(0, match.index)).length;
+      const to = from + Array.from(match[0]).length;
+      appendRange(verbatim, cursor, from);
+      const strong = document.createElement("strong");
+      for (const part of ["opening", "content", "closing"]) {
+        if (part === "content") {
+          appendRange(strong, from + 2, to - 2);
+        } else {
+          const syntax = document.createElement("span");
+          syntax.hidden = true;
+          syntax.setAttribute("aria-hidden", "true");
+          appendRange(syntax, part === "opening" ? from : to - 2, part === "opening" ? from + 2 : to);
+          strong.append(syntax);
+        }
+      }
+      verbatim.append(strong);
+      cursor = to;
     }
+    appendRange(verbatim, cursor, points.length);
     host.append(verbatim);
   }
 

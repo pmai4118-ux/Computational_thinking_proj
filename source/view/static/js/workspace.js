@@ -17,6 +17,7 @@
   const codingBody = document.querySelector("#coding-box-body");
   const codeField = document.querySelector("#answer-code");
   const toggleCodeBtn = document.querySelector("#toggle-coding-box");
+  const boldButton = document.querySelector("#bold-answer-btn");
   const insertOutlineBtn = document.querySelector("#insert-outline-btn");
   const insertCodeFenceBtn = document.querySelector("#insert-code-fence-btn");
   const starterCodeBtn = document.querySelector("#insert-starter-code");
@@ -120,6 +121,7 @@
   let submissionUncertain = false;
   let busy = false;
   let readingSource = false;
+  let prose = null;
   let leaving = false;
   let codeTabReleased = false;
   let lastEditorFocus = field || ( codeField && typeof codeField.value === "string" ? codeField : null );
@@ -288,6 +290,8 @@
     const locked = value || submissionUncertain || Boolean(page.dataset.answerId);
     if (fileInput) fileInput.disabled = locked;
     if (field) field.readOnly = locked;
+    prose?.lock(locked);
+    if (boldButton) boldButton.disabled = locked;
     if (hasCodeEditor()) codeField.readOnly = locked;
   }
 
@@ -322,8 +326,18 @@
     }
   }
   let savedText = composeAnswerText();
+  if (field) {
+    prose = window.mountAnswerEditor?.(field, boldButton, () => {
+      showError(localeText("Tổng độ dài giải thích và mã nguồn vượt quá 20.000 ký tự."));
+    });
+  }
+  const answerInput = prose?.editor || field;
+  if (prose) lastEditorFocus = answerInput;
+  boldButton?.addEventListener("click", () => {
+    if (!busy && !submissionUncertain) prose?.toggleBold();
+  });
 
-  function saveDraft(text) {
+  function saveDraft(text, keepInHistory = false) {
     if (page.dataset.answerId) return Promise.resolve();
     saveChain = saveChain.catch(() => {}).then(async () => {
       if (leaving || leaveDialog?.open) return;
@@ -333,7 +347,7 @@
       }
       setDraftLabelText(localeText("Đang lưu bản nháp…"));
       try {
-        await api.saveDraft(sessionId, { question_id: questionId, question_version: questionVersion, text });
+        await api.saveDraft(sessionId, { question_id: questionId, question_version: questionVersion, text, ...(keepInHistory ? { keep_in_history: true } : {}) });
       } catch (err) {
         if (err && err.status === 401) preserveDraftBeforeAuthRedirect();
         throw err;
@@ -348,10 +362,10 @@
     return saveChain;
   }
 
-  async function flushDraft() {
+  async function flushDraft(keepInHistory = false) {
     if (typeof window.clearTimeout === "function") window.clearTimeout(timer);
     try { await saveChain; } catch (_) { /* Retry latest text below. */ }
-    if (!page.dataset.answerId) await saveDraft(composeAnswerText());
+    if (!page.dataset.answerId) await saveDraft(composeAnswerText(), keepInHistory);
   }
 
   async function advance() {
@@ -412,7 +426,7 @@
         codeTabReleased = false;
         if (event.shiftKey && field && typeof field.focus === "function") {
           if (typeof event.preventDefault === "function") event.preventDefault();
-          field.focus();
+          answerInput.focus();
         }
         return;
       }
@@ -508,24 +522,30 @@
 
   if (field) {
     if (typeof field.addEventListener === "function") {
-      field.addEventListener("focus", () => { lastEditorFocus = field; });
+      answerInput.addEventListener("focus", () => { lastEditorFocus = answerInput; });
     }
     field.addEventListener("input", () => {
-      lastEditorFocus = field;
+      lastEditorFocus = answerInput;
       if (!field.readOnly) {
         storage.set(draftKey, field.value);
       }
       scheduleDraftSave();
     });
     if (typeof field.addEventListener === "function") {
-      field.addEventListener("keydown", (event) => {
+      answerInput.addEventListener("keydown", (event) => {
         if (!event) return;
-        lastEditorFocus = field;
+        lastEditorFocus = answerInput;
         if (event.isComposing || event.keyCode === 229) return;
+        if (prose && !field.readOnly && !event.altKey && !event.shiftKey &&
+            (event.ctrlKey || event.metaKey) && event.key?.toLowerCase() === "b") {
+          event.preventDefault();
+          if (!event.repeat) prose.toggleBold();
+          return;
+        }
         if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
           event._wsShortcutHandled = true;
           if (typeof event.preventDefault === "function") event.preventDefault();
-          triggerCtrlEnterConfirm(field);
+          triggerCtrlEnterConfirm(answerInput);
         } else if (event.key === "Escape" && ctrlConfirmBox && !ctrlConfirmBox.hidden) {
           event._wsShortcutHandled = true;
           if (typeof event.preventDefault === "function") event.preventDefault();
@@ -564,6 +584,10 @@
       const end = typeof field.selectionEnd === "number" ? field.selectionEnd : current.length;
       const prefix = start > 0 && !current.slice(0, start).endsWith("\n") ? "\n\n" : "";
       const isEnLocale = (window.__I18N__?.getLocale?.() ?? document.documentElement?.lang) === "en";
+      if (prose) {
+        prose.insert((current.trim() ? "\n\n" : "") + (isEnLocale ? OUTLINE_TEMPLATE_EN : OUTLINE_TEMPLATE_VI));
+        return;
+      }
       const insertion = `${prefix}${isEnLocale ? OUTLINE_TEMPLATE_EN : OUTLINE_TEMPLATE_VI}`;
       field.value = `${current.slice(0, start)}${insertion}${current.slice(end)}`;
       if (typeof field.focus === "function") field.focus();
@@ -579,6 +603,10 @@
       } else if (field && !field.readOnly) {
         const current = field.value || "";
         const snippet = `${current.trim() ? "\n\n" : ""}\`\`\`${codingLang}\n\n\`\`\``;
+        if (prose) {
+          prose.insert(snippet);
+          return;
+        }
         field.value = `${current}${snippet}`;
         if (typeof field.focus === "function") field.focus();
         scheduleDraftSave();
@@ -769,7 +797,7 @@
       if (error) error.hidden = true;
       window.InterviewActivity?.buttonBusy(exit, true);
       activity?.start({ kind: "saving", title: localeText("Đang lưu bản nháp"), description: localeText("Lưu nội dung hiện tại lên máy chủ để bạn có thể tiếp tục sau.") });
-      try { await flushDraft(); leaving = true; window.location.assign("/"); }
+      try { await flushDraft(true); leaving = true; window.location.assign("/"); }
       catch (err) {
         if (err && err.status === 401) {
           preserveDraftBeforeAuthRedirect();
@@ -805,12 +833,12 @@
     const text = composeAnswerText();
     if (!text.trim()) {
       showError(localeText("Vui lòng nhập câu trả lời hoặc mã nguồn trước khi gửi."));
-      if (field) field.focus();
+      answerInput?.focus();
       return;
     }
     if (text.length > 20000) {
       showError(localeText("Tổng độ dài giải thích và mã nguồn vượt quá 20.000 ký tự."));
-      if (field) field.focus();
+      answerInput?.focus();
       return;
     }
     setBusy(true);

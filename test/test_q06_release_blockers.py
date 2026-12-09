@@ -200,6 +200,12 @@ def test_q06_expired_session_status_is_localized_in_welcome_and_summary(
         ensure_authenticated_client(client)
         created = client.post("/api/sessions", json={}).json()
         session_id = created["session_id"]
+        question = created["current_question"]
+        saved = client.put(f"/api/sessions/{session_id}/draft", json={
+            "question_id": question["id"], "question_version": question["version"],
+            "text": "Bài đã lưu trước khi phiên hết hạn.", "keep_in_history": True,
+        })
+        assert saved.status_code == 200
         session_repo = app.state.container.session_repo
         stored = session_repo.get_session(SessionId(session_id))
         assert stored is not None

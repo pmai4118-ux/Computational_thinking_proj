@@ -275,6 +275,7 @@ class SaveDraftRequest(BaseModel):
     question_id: QuestionId = Field(min_length=1)
     question_version: int = Field(ge=1)
     text: str = Field(max_length=20000)
+    keep_in_history: bool = False
 
 
 class SaveDraftResponse(BaseModel):

@@ -213,6 +213,9 @@ class SQLiteRepositoryStore:
             with conn:
                 conn.executescript(ddl)
                 conn.execute("PRAGMA foreign_keys = ON;")
+                draft_columns = {row[1] for row in conn.execute("PRAGMA table_info(answer_drafts);")}
+                if "keep_in_history" not in draft_columns:
+                    conn.execute("ALTER TABLE answer_drafts ADD COLUMN keep_in_history INTEGER NOT NULL DEFAULT 0;")
                 columns = {row[1] for row in conn.execute("PRAGMA table_info(sessions);")}
                 if "evaluation_timing" not in columns:
                     conn.execute(
@@ -841,6 +844,17 @@ class SQLiteRepositoryStore:
             ).fetchall()
         return tuple(self._row_to_session(row) for row in rows)
 
+    def list_history_sessions_by_owner(self, owner_token_hash: str) -> tuple[Session, ...]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT s.* FROM sessions s WHERE s.owner_token_hash = ? AND ("
+                "EXISTS (SELECT 1 FROM answers a WHERE a.session_id = s.id) OR "
+                "EXISTS (SELECT 1 FROM answer_drafts d WHERE d.session_id = s.id AND d.keep_in_history = 1) OR "
+                "s.state IN ('completed', 'ended_early')) ORDER BY s.created_at DESC, s.id DESC",
+                (owner_token_hash,),
+            ).fetchall()
+        return tuple(self._row_to_session(row) for row in rows)
+
     def update_session(self, session: Session) -> Session:
         q_json = json.dumps(
             [{"id": r.id, "version": r.version} for r in session.question_refs],
@@ -1098,7 +1112,7 @@ class SQLiteRepositoryStore:
             ).fetchone()
         return None if row is None else str(row["text"])
 
-    def save_draft(self, session_id: SessionId, question_ref: VersionedRef[QuestionId], text: str) -> None:
+    def save_draft(self, session_id: SessionId, question_ref: VersionedRef[QuestionId], text: str, *, keep_in_history: bool = False) -> None:
         with self._connect() as conn, conn:
             conn.execute("BEGIN IMMEDIATE")
             row = conn.execute("SELECT * FROM sessions WHERE id=?", (session_id,)).fetchone()
@@ -1113,10 +1127,11 @@ class SQLiteRepositoryStore:
             ).fetchone():
                 raise AnswerLockedError("The submitted answer is locked.")
             conn.execute(
-                "INSERT INTO answer_drafts (session_id, question_id, question_version, text, updated_at) "
-                "VALUES (?, ?, ?, ?, ?) ON CONFLICT(session_id, question_id, question_version) "
-                "DO UPDATE SET text=excluded.text, updated_at=excluded.updated_at",
-                (session_id, question_ref.id, question_ref.version, text, _dt_to_iso(datetime.now(UTC))),
+                "INSERT INTO answer_drafts (session_id, question_id, question_version, text, updated_at, keep_in_history) "
+                "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(session_id, question_id, question_version) "
+                "DO UPDATE SET text=excluded.text, updated_at=excluded.updated_at, "
+                "keep_in_history=MAX(answer_drafts.keep_in_history, excluded.keep_in_history)",
+                (session_id, question_ref.id, question_ref.version, text, _dt_to_iso(datetime.now(UTC)), int(keep_in_history)),
             )
 
     # EvaluationRepository
