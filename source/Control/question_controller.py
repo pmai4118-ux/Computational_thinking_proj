@@ -22,7 +22,7 @@ from source.Model.repositories.interfaces import ContentRepository, SessionRepos
 from source.service.hint_service import HintService
 from source.service.interview_service import InterviewService, QuestionNotFoundError
 from source.service.java_track_adapter import (
-    adapt_hint_text_for_track,
+    adapt_hint_item_for_track,
     adapt_question_for_track,
     adapt_rubric_for_track,
 )
@@ -283,14 +283,10 @@ class QuestionController:
         track: str | None = None,
     ) -> list[dict[str, Any]]:
         hints = self._hint_service.get_hints_for_question(question_id, level=level)
-        out: list[dict[str, Any]] = []
-        for h in hints:
-            item = h.to_dict()
-            if track == "java_backend":
-                item["title"] = adapt_hint_text_for_track(str(item.get("title", "")), track)
-                item["content"] = adapt_hint_text_for_track(str(item.get("content", "")), track)
-            out.append(item)
-        return out
+        return [
+            adapt_hint_item_for_track(h.to_dict(), track, question_id=question_id)
+            for h in hints
+        ]
 
     def generate_hint(
         self,
@@ -313,11 +309,12 @@ class QuestionController:
             rubric=rubric,
             current_answer=payload.current_answer,
         )
-        item = hint.to_dict()
-        if payload.track == "java_backend":
-            item["title"] = adapt_hint_text_for_track(str(item.get("title", "")), payload.track)
-            item["content"] = adapt_hint_text_for_track(str(item.get("content", "")), payload.track)
-        return item
+        return adapt_hint_item_for_track(
+            hint.to_dict(),
+            payload.track,
+            question_id=question_id,
+            language=target.language if target is not None else None,
+        )
 
     def create_practice_session(
         self,

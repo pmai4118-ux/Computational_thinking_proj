@@ -1475,6 +1475,389 @@ _JAVA_EQUIVALENCE_SUFFIX_EN = (
 )
 
 
+_JAVA_HINT_OVERRIDES: dict[tuple[str, str, int], tuple[str, str]] = {
+    # prog.bt.dict_hashability_contract
+    ("prog.bt.dict_hashability_contract", "vi", 1): (
+        "Quy tắc equals() và hashCode() trong Java",
+        "Trong Java, `HashMap` tìm bucket theo `hashCode()` trước rồi mới so khớp khóa bằng `equals()`. Khi ghi đè `equals()` mà không ghi đè `hashCode()`, hai đối tượng `new ApiKey(\"k1\")` vẫn kế thừa `Object.hashCode()` khác nhau theo địa chỉ ô nhớ nên `cache.get(...)` trả về `null`.",
+    ),
+    ("prog.bt.dict_hashability_contract", "vi", 2): (
+        "Hợp đồng HashMap & Tính bất biến",
+        "Hai đối tượng `a.equals(b)` bắt buộc phải có `a.hashCode() == b.hashCode()`, và các trường tham gia tính hash phải `final` (hoặc dùng Java `record ApiKey(String keyId) {}`) để không đổi bucket khi đang nằm trong `HashMap`/`HashSet`.",
+    ),
+    ("prog.bt.dict_hashability_contract", "vi", 3): (
+        "Kiểm thử tra cứu HashMap",
+        "Viết kiểm thử JUnit 5 tạo hai thực thể độc lập `k1 = new ApiKey(\"k1\")` và `k2 = new ApiKey(\"k1\")`, xác nhận `k1.equals(k2)`, `k1.hashCode() == k2.hashCode()`, và `cache.get(k2)` tìm thấy giá trị đã lưu qua `k1`.",
+    ),
+    ("prog.bt.dict_hashability_contract", "en", 1): (
+        "Java equals() and hashCode() Rule",
+        "In Java, `HashMap` locates the bucket via `hashCode()` before checking equality with `equals()`. Overriding `equals()` without `hashCode()` leaves `Object.hashCode()` returning distinct identity hashes for two `new ApiKey(\"k1\")` instances, so `cache.get(...)` returns `null`.",
+    ),
+    ("prog.bt.dict_hashability_contract", "en", 2): (
+        "Hash Contract & Immutability",
+        "Equal objects (`a.equals(b)`) must share identical `hashCode()` values, and key fields should be `final` (or modeled as a Java `record ApiKey(String keyId) {}`) so mutating a key never strands an entry inside `HashMap`/`HashSet`.",
+    ),
+    ("prog.bt.dict_hashability_contract", "en", 3): (
+        "HashMap Lookup Test",
+        "In JUnit 5, construct two distinct instances `k1` and `k2` with `\"k1\"`, assert `k1.equals(k2)` and identical `hashCode()`, and verify `cache.get(k2)` retrieves the entry inserted with `k1`.",
+    ),
+    # prog.bt.is_vs_equals
+    ("prog.bt.is_vs_equals", "vi", 1): (
+        "Khái niệm == (tham chiếu) và .equals() (giá trị)",
+        "Trong Java, toán tử `==` so sánh địa chỉ tham chiếu đối với kiểu object (trừ kiểu nguyên thủy), còn `.equals()` so sánh bình đẳng theo nội dung giá trị của đối tượng.",
+    ),
+    ("prog.bt.is_vs_equals", "vi", 2): (
+        "Bộ đệm IntegerCache (-128..127)",
+        "JVM lưu sẵn các đối tượng `Integer` trong khoảng `-128..127` (`IntegerCache`), nên boxing `127` dùng chung một instance (`==` là `true`); với `1000` hoặc `new ArrayList<>(...)`, các đối tượng tách biệt nên `==` trả về `false` dù `.equals()` là `true`.",
+    ),
+    ("prog.bt.is_vs_equals", "vi", 3): (
+        "Kiểm tra null và Objects.equals an toàn",
+        "Luôn dùng `x == null` hoặc `status == Status.ACTIVE` với hằng `enum` (an toàn null và nhanh), còn khi so sánh hai object có thể null hãy dùng `Objects.equals(x, y)` để tránh `NullPointerException`.",
+    ),
+    ("prog.bt.is_vs_equals", "en", 1): (
+        "Reference Identity (==) vs Value Equality (.equals)",
+        "In Java, `==` compares object reference addresses (for reference types), whereas `.equals()` compares logical value equality.",
+    ),
+    ("prog.bt.is_vs_equals", "en", 2): (
+        "IntegerCache (-128..127)",
+        "The JVM caches boxed `Integer` values from `-128` to `127` (`IntegerCache`), so `127` shares a single instance (`==` is `true`); values like `1000` or two `List` instances allocate distinct objects (`==` is `false` while `.equals()` is `true`).",
+    ),
+    ("prog.bt.is_vs_equals", "en", 3): (
+        "Null-Safe Equality Checks",
+        "Use `==` for `null` and `enum` comparisons, and prefer `Objects.equals(x, y)` when comparing nullable objects so null references never throw `NullPointerException`.",
+    ),
+    # prog.bt.shallow_vs_deep_copy
+    ("prog.bt.shallow_vs_deep_copy", "vi", 1): (
+        "Chia sẻ tham chiếu khi sao chép nông",
+        "`new HashMap<>(order)` chỉ tạo `Map` ngoài mới nhưng vẫn giữ nguyên tham chiếu tới cùng đối tượng `ArrayList` bên trong; mọi thay đổi qua `shallow.get(\"items\").add(...)` sẽ ảnh hưởng trực tiếp tới `order`.",
+    ),
+    ("prog.bt.shallow_vs_deep_copy", "vi", 2): (
+        "Chiến lược Deep / Defensive Copy",
+        "Muốn cô lập dữ liệu lồng nhau, cần tạo bản sao riêng cho từng collection mutable bên trong (`new ArrayList<>(order.get(\"items\"))` hoặc copy đệ quy / `List.copyOf`) thay vì chỉ copy lớp `Map` ngoài.",
+    ),
+    ("prog.bt.shallow_vs_deep_copy", "vi", 3): (
+        "Kiểm chứng tham chiếu độc lập",
+        "Trong JUnit 5, kiểm tra `shallow.get(\"items\") == order.get(\"items\")` là `true` còn `deepItems != order.get(\"items\")`, đồng thời xác nhận `order.get(\"items\")` chứa `[\"laptop\", \"mouse\"]` và `deepItems` chỉ giữ `[\"laptop\"]`.",
+    ),
+    ("prog.bt.shallow_vs_deep_copy", "en", 1): (
+        "Shared Nested References in Shallow Copy",
+        "`new HashMap<>(order)` allocates a new outer `Map` but copies the same inner `ArrayList` reference, so mutating `shallow.get(\"items\")` mutates `order` too.",
+    ),
+    ("prog.bt.shallow_vs_deep_copy", "en", 2): (
+        "Deep / Defensive Copy Strategy",
+        "To isolate nested mutable state, copy every nested mutable collection explicitly (`new ArrayList<>(order.get(\"items\"))` or `List.copyOf(...)`) instead of relying on a single-level map copy or `Object.clone()`.",
+    ),
+    ("prog.bt.shallow_vs_deep_copy", "en", 3): (
+        "Reference Independence Assertions",
+        "Assert `shallow.get(\"items\") == order.get(\"items\")` while `deepItems != order.get(\"items\")`, verifying `order.get(\"items\")` prints `[laptop, mouse]` and `deepItems` stays `[laptop]`.",
+    ),
+    # prog.c02.mutable_default_arg
+    ("prog.c02.mutable_default_arg", "vi", 1): (
+        "Trạng thái mutable dùng chung qua static field",
+        "Khi overload `appendAuditEvent(action)` ủy quyền sang một `static final List<String> SHARED_BUFFER` dùng chung, mọi lời gọi không truyền list đều ghi nối vào cùng một `ArrayList` tồn tại suốt vòng đời class trong JVM.",
+    ),
+    ("prog.c02.mutable_default_arg", "vi", 2): (
+        "Khởi tạo danh sách mới trong overload mặc định",
+        "Hãy sửa `appendAuditEvent(String action)` thành `return appendAuditEvent(action, new ArrayList<>());` (hoặc nhận tham số `List<String> target` nullable và tạo mới khi `target == null`), để mỗi lượt gọi mặc định có buffer riêng trong khi vẫn cập nhật trực tiếp nếu caller truyền list tường minh.",
+    ),
+    ("prog.c02.mutable_default_arg", "vi", 3): (
+        "Kiểm thử danh tính tham chiếu với list rỗng",
+        "Tránh dùng `if (target == null || target.isEmpty())` vì sẽ bỏ qua một `ArrayList` rỗng do caller chủ động truyền vào; cần kiểm tra riêng `target == null` và viết test JUnit 5 với `List<String> out = new ArrayList<>(); assertSame(out, appendAuditEvent(\"ev\", out))`.",
+    ),
+    ("prog.c02.mutable_default_arg", "en", 1): (
+        "Shared Mutable Static Buffer",
+        "Delegating the no-list overload `appendAuditEvent(action)` to a shared `static final List<String> SHARED_BUFFER` makes consecutive calls append into the exact same JVM-lifetime list.",
+    ),
+    ("prog.c02.mutable_default_arg", "en", 2): (
+        "Allocate Fresh List per Default Call",
+        "Change the default overload to `return appendAuditEvent(action, new ArrayList<>());` (or check `target == null` explicitly) so default calls stay isolated while caller-supplied lists are mutated in place.",
+    ),
+    ("prog.c02.mutable_default_arg", "en", 3): (
+        "Preserve Caller Empty-List Identity",
+        "Never replace `target.isEmpty()` with a fresh list; check `target == null` only, and add a JUnit 5 test passing an empty `ArrayList<>` and asserting `assertSame(supplied, result)`.",
+    ),
+    # prog.c02.closure_late_binding
+    ("prog.c02.closure_late_binding", "vi", 1): (
+        "Đọc chung ô nhớ mutable trong Java Lambda",
+        "Lambda trong Java đòi hỏi biến cục bộ phải là `final` hoặc `effectively final`; khi lách bằng mảng `int[] stepHolder = {0}`, cả 5 `IntSupplier` đều trỏ tới cùng một mảng trên Heap nên sau vòng lặp đều đọc giá trị cuối `5` (kết quả `[25, 25, 25, 25, 25]`).",
+    ),
+    ("prog.c02.closure_late_binding", "vi", 2): (
+        "Chụp biến cục bộ bất biến theo từng vòng lặp",
+        "Gán `final int step = i;` bên trong thân vòng `for` rồi dùng `() -> step * step` để mỗi lambda giữ bản sao giá trị riêng của vòng lặp đó mà không cần dùng mảng mutable `int[]`.",
+    ),
+    ("prog.c02.closure_late_binding", "vi", 3): (
+        "Kiểm thử tính độc lập của danh sách IntSupplier",
+        "Giữ nguyên chữ ký trả về `List<IntSupplier>` không nhận tham số khi gọi `getAsInt()`, và kiểm thử toàn bộ 5 phần tử trả về `[0, 1, 4, 9, 16]` ổn định dù gọi lặp lại nhiều lần.",
+    ),
+    ("prog.c02.closure_late_binding", "en", 1): (
+        "Shared Mutable Array Capture in Java Lambdas",
+        "Bypassing Java's `effectively final` rule with `int[] stepHolder = {0}` causes all 5 `IntSupplier` lambdas to share the same heap array reference, so after the loop every supplier reads `5` and returns `25`.",
+    ),
+    ("prog.c02.closure_late_binding", "en", 2): (
+        "Capture a Per-Iteration Final Local Variable",
+        "Bind `final int step = i;` inside the loop and capture `() -> step * step` so each lambda binds its own iteration value cleanly.",
+    ),
+    ("prog.c02.closure_late_binding", "en", 3): (
+        "Verify Independent IntSupplier Results",
+        "Preserve the zero-argument `IntSupplier::getAsInt` contract and test in JUnit 5 that the 5 suppliers return `[0, 1, 4, 9, 16]` consistently across repeated calls.",
+    ),
+    # prog.bt.gil_multithreading
+    ("prog.bt.gil_multithreading", "vi", 1): (
+        "Lost Update và Java Memory Model",
+        "Phép `count++` trong Java không phải thao tác nguyên tử (gồm 3 bước đọc–cộng–ghi) và thiếu đồng bộ hóa `happens-before` trong Java Memory Model, nên hai luồng chạy song song ghi đè kết quả của nhau khiến tổng nhỏ hơn 2.000.000.",
+    ),
+    ("prog.bt.gil_multithreading", "vi", 2): (
+        "AtomicInteger, synchronized và tách Executor",
+        "Dùng `AtomicInteger.incrementAndGet()` (CAS lock-free) cho bộ đếm đơn giản hoặc khối `synchronized` khi cập nhật nhiều biến liên quan; đồng thời tách `ForkJoinPool` / pool theo số nhân CPU cho tác vụ CPU-bound và pool riêng (hoặc Virtual Threads ở Java 21) cho tác vụ I/O-bound.",
+    ),
+    ("prog.bt.gil_multithreading", "vi", 3): (
+        "Kiểm thử đồng thời & Đo thông lượng",
+        "Dùng `CountDownLatch` đồng bộ thời điểm xuất phát của hai luồng trong JUnit 5 để tái hiện race condition, sau đó xác nhận `AtomicInteger` luôn đạt đúng `2_000_000`.",
+    ),
+    ("prog.bt.gil_multithreading", "en", 1): (
+        "Lost Updates & Java Memory Model Visibility",
+        "`count++` compiles to a non-atomic read-modify-write sequence without a `happens-before` guarantee, causing concurrent threads to overwrite each other's updates and finish below 2,000,000.",
+    ),
+    ("prog.bt.gil_multithreading", "en", 2): (
+        "AtomicInteger, synchronized & Executor Isolation",
+        "Use `AtomicInteger` (CAS) for single counters or `synchronized` / `ReentrantLock` for multi-field invariants, and isolate CPU-bound pools (sized to cores) from blocking I/O pools.",
+    ),
+    ("prog.bt.gil_multithreading", "en", 3): (
+        "Concurrency Reproduction & Verification",
+        "Coordinate both threads with a `CountDownLatch` in JUnit 5 to demonstrate lost updates on plain `int` and prove `AtomicInteger` deterministically reaches `2_000_000`.",
+    ),
+    # prog.bt.legb_nonlocal_global
+    ("prog.bt.legb_nonlocal_global", "vi", 1): (
+        "Quy tắc Effectively Final của Java Lambda",
+        "Biến cục bộ trong phương thức nằm trên stack frame và có thể bị hủy khi phương thức trả về; vì vậy trình biên dịch Java cấm lambda hoặc anonymous class gán lại biến cục bộ (`count++`) trừ khi biến đó là `final` hoặc `effectively final`.",
+    ),
+    ("prog.bt.legb_nonlocal_global", "vi", 2): (
+        "Thiết kế bộ đếm an toàn trong Java",
+        "Thay vì sửa biến cục bộ trực tiếp, hãy đóng gói trạng thái trên Heap qua `AtomicInteger` (hoặc một lớp `Counter` riêng có phương thức đồng bộ) để vừa vượt qua ràng buộc biên dịch vừa an toàn đa luồng.",
+    ),
+    ("prog.bt.legb_nonlocal_global", "en", 1): (
+        "Effectively Final Variable Capture",
+        "Local variables live on a method stack frame that outlives nothing once returned, so `javac` requires any captured local variable in a lambda to be `final` or `effectively final` and rejects `count++`.",
+    ),
+    ("prog.bt.legb_nonlocal_global", "en", 2): (
+        "Heap-Backed Stateful Counter",
+        "Encapsulate mutable counter state on the heap via `AtomicInteger` or a dedicated class field instead of mutating a stack-local primitive inside a lambda.",
+    ),
+    # prog.bt.context_manager_with
+    ("prog.bt.context_manager_with", "vi", 1): (
+        "Cơ chế try-with-resources & AutoCloseable",
+        "Mọi tài nguyên triển khai `AutoCloseable` được khai báo trong `try (...)` đều tự động gọi `close()` theo thứ tự ngược lại khi thoát khối, kể cả khi có ngoại lệ xảy ra.",
+    ),
+    ("prog.bt.context_manager_with", "vi", 2): (
+        "Xử lý Suppressed Exceptions",
+        "Nếu cả khối `try` lẫn `close()` đều ném ngoại lệ, ngoại lệ từ thân `try` là ngoại lệ chính được ném ra ngoài, còn ngoại lệ từ `close()` được gắn vào `primary.getSuppressed()` để không bị nuốt mất.",
+    ),
+    ("prog.bt.context_manager_with", "en", 1): (
+        "try-with-resources & AutoCloseable",
+        "Resources implementing `AutoCloseable` declared inside `try (...)` automatically invoke `close()` in reverse declaration order regardless of normal exit or exceptions.",
+    ),
+    ("prog.bt.context_manager_with", "en", 2): (
+        "Suppressed Exception Preservation",
+        "When both the `try` block and `close()` throw, the `try` exception propagates as primary while the `close()` exception is attached to `primary.getSuppressed()`.",
+    ),
+    # prog.bt.decorators_functools_wraps
+    ("prog.bt.decorators_functools_wraps", "vi", 1): (
+        "Cơ chế Proxy trong Spring AOP",
+        "Spring tạo JDK Dynamic Proxy hoặc CGLIB subclass bọc quanh bean mục tiêu để chặn lời gọi từ bên ngoài và thực thi advice (`@Transactional`, `@Cacheable`, `@Around`) trước/sau phương thức gốc.",
+    ),
+    ("prog.bt.decorators_functools_wraps", "vi", 2): (
+        "Bẫy Self-Invocation (this.method())",
+        "Khi gọi nội bộ `this.targetMethod()`, lời gọi đi thẳng tới instance thật mà không đi qua proxy, khiến `@Transactional` hay `@Around` bị bỏ qua; hãy tách sang bean khác hoặc inject proxy, đồng thời luôn `proceed()` và lan truyền ngoại lệ nguyên bản trong aspect.",
+    ),
+    ("prog.bt.decorators_functools_wraps", "en", 1): (
+        "Spring AOP Proxy Interception",
+        "Spring wraps target beans in JDK Dynamic or CGLIB proxies so external callers hit advice (`@Around`, `@Transactional`, `@Cacheable`) before delegating to the target method.",
+    ),
+    ("prog.bt.decorators_functools_wraps", "en", 2): (
+        "Self-Invocation Pitfall",
+        "Internal `this.targetMethod()` calls bypass the proxy entirely; move the advised method to a separate bean and ensure `@Around` aspects invoke `joinPoint.proceed()` without swallowing exceptions.",
+    ),
+    # review.c05.sql_query_parameterization
+    ("review.c05.sql_query_parameterization", "vi", 1): (
+        "Tham số hóa PreparedStatement và kiểm tra ResultSet",
+        "Tách biệt hoàn toàn cú pháp SQL và dữ liệu người dùng bằng `PreparedStatement` (`?` + `setString`) thay vì cộng chuỗi. Đồng thời lưu ý `ResultSet` ban đầu trỏ trước dòng đầu tiên: phải gọi `if (rs.next())` và trả về `null` nếu không có bản ghi khớp.",
+    ),
+    ("review.c05.sql_query_parameterization", "vi", 2): (
+        "Quản lý tài nguyên JDBC an toàn với try-with-resources",
+        "Bọc cả `PreparedStatement` và `ResultSet` trong `try-with-resources` để tự động đóng cursor khi hoàn tất hoặc gặp lỗi. Dùng cơ sở dữ liệu nhúng H2/SQLite qua JDBC trong JUnit 5 để kiểm thử độc lập 3 kịch bản: tài khoản hợp lệ, không tồn tại (trả `null`), và chuỗi injection.",
+    ),
+    ("review.c05.sql_query_parameterization", "vi", 3): (
+        "Kiểm thử biên SQL Injection & Null",
+        "Bổ sung test truyền chuỗi độc hại như `' OR '1'='1` hoặc `'` vào `getAccountBalance(conn, username)` để xác nhận JDBC xem chuỗi đó như literal thuần túy, trả về `null` an toàn và không rò rỉ dữ liệu hay lỗi cú pháp SQL.",
+    ),
+    ("review.c05.sql_query_parameterization", "en", 1): (
+        "PreparedStatement Parameterization & ResultSet Checks",
+        "Separate SQL syntax from untrusted input with `PreparedStatement` (`?` placeholders and `setString`). Always check `if (rs.next())` before reading columns and return `null` when no row matches.",
+    ),
+    ("review.c05.sql_query_parameterization", "en", 2): (
+        "try-with-resources & Embedded JDBC Testing",
+        "Wrap both `PreparedStatement` and `ResultSet` in `try-with-resources` to prevent cursor leaks, and use an in-memory H2/SQLite JDBC fixture in JUnit 5 to test valid users, missing users (`null`), and injection strings.",
+    ),
+    ("review.c05.sql_query_parameterization", "en", 3): (
+        "SQL Injection & Empty Result Edge Tests",
+        "Assert payloads like `' OR '1'='1` or `'` are bound as literal values by `PreparedStatement`, safely returning `null` without syntax errors or cross-account leaks.",
+    ),
+    # review.bt.mutable_class_attribute_bug
+    ("review.bt.mutable_class_attribute_bug", "vi", 1): (
+        "Lỗi chia sẻ trường static giữa mọi phiên người dùng",
+        "Biến `static List<String> permissions` thuộc về class `UserSession` chứ không thuộc về từng instance, nên mọi đối tượng `new UserSession(...)` đều đọc chung một danh sách quyền trong JVM.",
+    ),
+    ("review.bt.mutable_class_attribute_bug", "vi", 2): (
+        "Chuyển sang trường instance bất biến riêng từng đối tượng",
+        "Bỏ từ khóa `static` và khởi tạo `private final List<String> permissions = new ArrayList<>();` riêng cho mỗi instance (hoặc nhận bản sao phòng thủ trong constructor `UserSession`).",
+    ),
+    ("review.bt.mutable_class_attribute_bug", "vi", 3): (
+        "Kiểm thử cô lập quyền giữa các UserSession",
+        "Trong JUnit 5, cấp quyền `\"ADMIN\"` cho `adminSession` và kiểm tra `userSession.getPermissions().isEmpty()` đồng thời `assertNotSame(adminSession.getPermissions(), userSession.getPermissions())`.",
+    ),
+    ("review.bt.mutable_class_attribute_bug", "en", 1): (
+        "Shared Static Field Across All User Sessions",
+        "Declaring `permissions` as `static` binds a single `List<String>` to the `UserSession` class, causing every user instance to share and mutate the same permission list.",
+    ),
+    ("review.bt.mutable_class_attribute_bug", "en", 2): (
+        "Per-Instance Encapsulated List Fix",
+        "Remove `static` and allocate `private final List<String> permissions = new ArrayList<>();` per instance (returning an unmodifiable view from the getter).",
+    ),
+    ("review.bt.mutable_class_attribute_bug", "en", 3): (
+        "Session Permission Isolation Test",
+        "Grant `\"ADMIN\"` on `u1` and assert `u2.getPermissions().isEmpty()` and `u1.getPermissions() != u2.getPermissions()` in JUnit 5.",
+    ),
+    # review.bt.n_plus_one_loop_query
+    ("review.bt.n_plus_one_loop_query", "vi", 1): (
+        "Hai lỗi nghiêm trọng: N+1 query và NullPointerException",
+        "Gọi `userRepository.findById(...)` bên trong vòng lặp `orders` tạo thêm N truy vấn SQL dư thừa, và `.orElse(null)` không kiểm tra null trước khi gọi `user.getEmail()` sẽ ném `NullPointerException` nếu user đã bị xóa.",
+    ),
+    ("review.bt.n_plus_one_loop_query", "vi", 2): (
+        "Chiến lược JOIN FETCH / @EntityGraph / Batch findAllById",
+        "Dùng `JOIN FETCH` hoặc `@EntityGraph` trên query `Order`, hoặc gom `Set<Long> userIds` gọi một lần `findAllById(userIds)` rồi map thành `Map<Long, User>` kèm xử lý an toàn khi `user == null`.",
+    ),
+    ("review.bt.n_plus_one_loop_query", "vi", 3): (
+        "Kiểm thử số lượng SQL query & dữ liệu khuyết user",
+        "Dùng Hibernate Statistics / SQL counter trong JUnit 5 để chứng minh số câu SQL là hằng số `O(1)` không tăng theo số lượng đơn hàng, và test đơn hàng có `user == null` trả `email = null` thay vì NPE.",
+    ),
+    ("review.bt.n_plus_one_loop_query", "en", 1): (
+        "Two Defects: N+1 SQL Queries and NullPointerException",
+        "Calling `userRepository.findById(...)` inside the `orders` loop fires N extra queries, and `.orElse(null)` followed by `user.getEmail()` throws `NullPointerException` when a user was deleted.",
+    ),
+    ("review.bt.n_plus_one_loop_query", "en", 2): (
+        "JOIN FETCH, @EntityGraph, or Batch findAllById",
+        "Fetch orders with `JOIN FETCH` / `@EntityGraph` or batch-load `findAllById(userIds)` into a `Map<Long, User>` while guarding `user != null ? user.getEmail() : null`.",
+    ),
+    ("review.bt.n_plus_one_loop_query", "en", 3): (
+        "Query Count & Null-User Tests",
+        "Assert constant SQL query count regardless of order volume via Hibernate statistics and test an orphan order (`user == null`) returns `email = null` safely.",
+    ),
+    # review.bt.jwt_none_algorithm_bypass
+    ("review.bt.jwt_none_algorithm_bypass", "vi", 1): (
+        "Lỗi bỏ qua xác minh chữ ký JWT (parseClaimsJwt / alg: none)",
+        "Cắt bỏ phần chữ ký hoặc gọi hàm parse không xác minh chữ ký (`parseClaimsJwt`) cho phép kẻ tấn công sửa payload thành `role=admin` và đặt `\"alg\": \"none\"` mà server vẫn tin cậy.",
+    ),
+    ("review.bt.jwt_none_algorithm_bypass", "vi", 2): (
+        "Xác minh chữ ký & cố định thuật toán theo OWASP",
+        "Dùng `Jwts.parser().verifyWith(secretKey).build().parseSignedClaims(token)` (JJWT) và kiểm tra chặt thuật toán `HS256`, kích hoạt kiểm tra `exp`, không bao giờ chấp nhận `parseClaimsJwt` cho token đầu vào.",
+    ),
+    ("review.bt.jwt_none_algorithm_bypass", "vi", 3): (
+        "Kiểm thử bảo mật JWT độc lập",
+        "Viết JUnit 5 test cho 4 ca: token HS256 hợp lệ, token bị sửa 1 ký tự chữ ký, token giả mạo `alg: none` không chữ ký, và token đã hết hạn `exp`.",
+    ),
+    ("review.bt.jwt_none_algorithm_bypass", "en", 1): (
+        "Unsigned JWT Bypass (parseClaimsJwt / alg: none)",
+        "Stripping the signature or calling `parseClaimsJwt` disables cryptographic verification, letting an attacker forge `role=admin` payloads with `\"alg\": \"none\"`.",
+    ),
+    ("review.bt.jwt_none_algorithm_bypass", "en", 2): (
+        "OWASP Signed Verification & Algorithm Enforcement",
+        "Use `Jwts.parser().verifyWith(hmacSecretKey).build().parseSignedClaims(token)` enforcing `HS256` and `exp` validation so unsigned tokens are rejected.",
+    ),
+    ("review.bt.jwt_none_algorithm_bypass", "en", 3): (
+        "JWT Security Test Matrix",
+        "Test valid HS256 tokens, tampered signatures, `alg: none` unsigned payloads, and expired tokens in JUnit 5.",
+    ),
+    # review.bt.missing_constant_time_hmac
+    ("review.bt.missing_constant_time_hmac", "vi", 2): (
+        "Hàm so sánh thời gian hằng số trong Java",
+        "Chuyển chữ ký nhận được và chữ ký tính toán sang mảng `byte[]` (UTF-8 hoặc đã decode hex) và so sánh bằng `MessageDigest.isEqual(expectedBytes, actualBytes)` của `java.security.MessageDigest`.",
+    ),
+    ("review.bt.missing_constant_time_hmac", "en", 2): (
+        "Constant-Time Comparison in Java",
+        "Replace `equals()` with `MessageDigest.isEqual(expectedBytes, actualBytes)` from `java.security.MessageDigest` so comparison time stays constant regardless of where bytes differ.",
+    ),
+    # review.bt.asyncio_gather_timeout_leak
+    ("review.bt.asyncio_gather_timeout_leak", "vi", 1): (
+        "Rò rỉ luồng khi thiếu future.cancel(true)",
+        "`future.get(2, TimeUnit.SECONDS)` chỉ làm luồng gọi thoát ra với `TimeoutException`, còn tác vụ nền trong `ExecutorService` vẫn tiếp tục chạy ngầm chiếm dụng luồng và kết nối nếu không gọi `future.cancel(true)` trong khối `catch`/`finally`.",
+    ),
+    ("review.bt.asyncio_gather_timeout_leak", "vi", 2): (
+        "Hủy tác vụ nền và xử lý ngắt đúng cách",
+        "Trong khối `catch (TimeoutException ex)` hoặc `finally`, gọi `future.cancel(true)` để gửi tín hiệu `interrupt()` tới tác vụ đang chạy, đồng thời đảm bảo tác vụ phản hồi với `InterruptedException` và giải phóng tài nguyên.",
+    ),
+    ("review.bt.asyncio_gather_timeout_leak", "vi", 3): (
+        "Kiểm thử hủy tác vụ khi hết timeout",
+        "Viết JUnit 5 test với tác vụ chậm (ví dụ `Thread.sleep(5_000)`), xác nhận ngoại lệ timeout trả về đúng hạn và kiểm tra cờ `future.isCancelled()` / `CountDownLatch` chứng minh luồng nền đã dừng.",
+    ),
+    ("review.bt.asyncio_gather_timeout_leak", "en", 1): (
+        "Background Thread Leak Without future.cancel(true)",
+        "`future.get(2, TimeUnit.SECONDS)` unblocks the caller on `TimeoutException`, but the submitted task keeps running on the executor unless `future.cancel(true)` is explicitly called.",
+    ),
+    ("review.bt.asyncio_gather_timeout_leak", "en", 2): (
+        "Cancel & Interrupt Running Future",
+        "Invoke `future.cancel(true)` on `TimeoutException` (and ensure the worker respects `InterruptedException`) so background threads and sockets are released promptly.",
+    ),
+    ("review.bt.asyncio_gather_timeout_leak", "en", 3): (
+        "Timeout Cancellation Test",
+        "Test a slow task in JUnit 5, assert the timeout returns promptly, and verify `future.isCancelled()` and task interruption occur cleanly.",
+    ),
+    # review.bt.bare_except_swallowing_errors
+    ("review.bt.bare_except_swallowing_errors", "vi", 1): (
+        "Tác hại của catch (Throwable t) nuốt lỗi ngầm",
+        "Bắt gộp `Throwable` hoặc `Exception` rồi âm thầm trả `Map.of()` sẽ che giấu cả `OutOfMemoryError`, lỗi cú pháp JSON hỏng, lẫn lỗi phân quyền tệp khiến hệ thống chạy sai cấu hình mà không có log.",
+    ),
+    ("review.bt.bare_except_swallowing_errors", "en", 1): (
+        "Why Catching Broad Throwable Is Dangerous",
+        "Catching `Throwable` / `Exception` and silently returning `Map.of()` hides JVM `Error`s, corrupt JSON (`JsonProcessingException`), and permission errors without any log trail.",
+    ),
+    # algo.c04.balanced_brackets_stack
+    ("algo.c04.balanced_brackets_stack", "en", 2): (
+        "Complexity analysis and a correctness argument",
+        "Relate `push` and `pop` counts on `ArrayDeque<Character>` to string length `n` to explain `O(n)` runtime and worst-case space. Prove rejection for closing with an empty/mismatched stack and for a non-empty stack after traversal. Separate valid nesting, ordinary-character mixtures, and invalid bracket structures in tests.",
+    ),
+    # prog.bt.asyncio_blocking_event_loop
+    ("prog.bt.asyncio_blocking_event_loop", "vi", 1): (
+        "Nghẽn Thread Pool chung / Netty Event Loop",
+        "`CompletableFuture.supplyAsync(...)` mặc định chạy trên `ForkJoinPool.commonPool()` giới hạn theo số nhân CPU (còn WebFlux dùng rất ít event-loop thread); gọi I/O chặn hoặc `Thread.sleep(2000)` sẽ chiếm dụng hết luồng dùng chung.",
+    ),
+    ("prog.bt.asyncio_blocking_event_loop", "vi", 2): (
+        "Tách ExecutorService riêng cho tác vụ I/O chặn",
+        "Truyền một `ExecutorService` riêng (hoặc Virtual Threads ở Java 21 / `Schedulers.boundedElastic()` ở WebFlux) vào tham số thứ hai của `supplyAsync(fn, ioExecutor)` để không làm nghẽn `commonPool` hoặc event loop.",
+    ),
+    ("prog.bt.asyncio_blocking_event_loop", "vi", 3): (
+        "Kiểm thử thực thi đồng thời bằng Completes Within",
+        "Chạy đồng thời 2 tác vụ I/O chậm 2 giây qua `CompletableFuture.allOf(...)` trên executor riêng và đo thời gian tổng ~2 giây thay vì ~4 giây như khi chạy tuần tự/nghẽn pool.",
+    ),
+    ("prog.bt.asyncio_blocking_event_loop", "en", 1): (
+        "Starving ForkJoinPool.commonPool() / Netty Event Loop",
+        "`CompletableFuture.supplyAsync(...)` defaults to `ForkJoinPool.commonPool()` (sized to CPU cores), and WebFlux uses a tiny event-loop pool; blocking I/O or `Thread.sleep(2000)` stalls concurrent requests.",
+    ),
+    ("prog.bt.asyncio_blocking_event_loop", "en", 2): (
+        "Dedicated Blocking I/O Executor",
+        "Supply a dedicated `ExecutorService` to `supplyAsync(fn, ioExecutor)` (or `Schedulers.boundedElastic()` / Java 21 Virtual Threads) so blocking calls never starve shared CPU/event-loop threads.",
+    ),
+    ("prog.bt.asyncio_blocking_event_loop", "en", 3): (
+        "Concurrent Wall-Clock Verification",
+        "Dispatch concurrent 2-second I/O tasks with `CompletableFuture.allOf(...)` on the dedicated executor and assert total elapsed wall time stays near ~2s rather than serializing to ~4s.",
+    ),
+    # case.bt.rate_limiter_api_gateway
+    ("case.bt.rate_limiter_api_gateway", "vi", 1): (
+        "Hạn chế của ConcurrentHashMap nội bộ",
+        "Khi chạy nhiều instance/container Spring Boot sau Load Balancer, mỗi JVM giữ một `ConcurrentHashMap` riêng khiến hạn mức bị nhân lên theo số instance.",
+    ),
+}
+
+
 def _adapt_prose_for_java(text: str) -> str:
     """Replace Python-specific API names in rubric/hint text with Java Backend equivalents."""
     if not text:
@@ -1490,6 +1873,7 @@ def _adapt_prose_for_java(text: str) -> str:
         ("DB-API 2.0", "JDBC"),
         ("decimal.Decimal", "BigDecimal"),
         ("hmac.compare_digest", "MessageDigest.isEqual"),
+        ("from Python's standard `hmac` module", "from Java's `java.security.MessageDigest`"),
         ("OrderedDict", "LinkedHashMap"),
         ("collections.deque", "ArrayDeque"),
         ("heapq", "PriorityQueue"),
@@ -1498,13 +1882,22 @@ def _adapt_prose_for_java(text: str) -> str:
         ("is_relative_to", "startsWith"),
         ("__eq__", "equals()"),
         ("__hash__", "hashCode()"),
+        ("__init__", "constructor"),
+        ("__exit__", "close()"),
         ("copy.deepcopy", "deep copy"),
         ("pytest", "JUnit 5"),
         ("Python 3.11", "Java 17"),
+        ("Python 3", "Java 17"),
         ("CPython 3.11", "Java 17 JVM"),
         ("CPython", "JVM"),
+        ("In-Memory Dict", "In-Memory ConcurrentHashMap"),
+        ("in-memory dict", "in-memory ConcurrentHashMap"),
         ("trong Python", "trong Java"),
+        ("Trong Python", "Trong Java"),
+        ("của Python", "của Java"),
         ("in Python", "in Java"),
+        ("Python's", "Java's"),
+        ("Python", "Java"),
     )
     out = text
     for src, dst in replacements:
@@ -1637,14 +2030,73 @@ def adapt_rubric_for_track(
     return replace(rubric, criteria=tuple(adapted_criteria))
 
 
-def adapt_hint_text_for_track(text: str, track: str | None) -> str:
+def _resolve_hint_override(
+    question_id: str | None,
+    level: int | None,
+    language: str | None,
+) -> tuple[str, str] | None:
+    if not question_id or level is None:
+        return None
+    slug = canonical_question_slug(question_id)
+    lang = language or ("en" if ".en." in str(question_id).lower() else "vi")
+    return _JAVA_HINT_OVERRIDES.get((slug, lang, int(level)))
+
+
+def adapt_hint_text_for_track(
+    text: str,
+    track: str | None,
+    *,
+    question_id: str | None = None,
+    level: int | None = None,
+    language: str | None = None,
+    field: str = "content",
+) -> str:
     """Adapt curated hint prose so Java Backend learners receive Java terminology."""
     if track != "java_backend":
         return text
+    override = _resolve_hint_override(question_id, level, language)
+    if override is not None:
+        return override[0] if field == "title" else override[1]
     return _adapt_prose_for_java(text)
 
 
+def adapt_hint_item_for_track(
+    item: dict[str, object],
+    track: str | None,
+    *,
+    question_id: str | None = None,
+    language: str | None = None,
+) -> dict[str, object]:
+    """Return a copy of a serialized hint dict adapted for `track`."""
+    if track != "java_backend":
+        return item
+    is_ai_generated = item.get("source") == "ai_live"
+    raw_level = item.get("level")
+    level = int(raw_level) if isinstance(raw_level, (int, str)) and str(raw_level).isdigit() else None
+    qid = None if is_ai_generated else (question_id or (str(item["question_id"]) if item.get("question_id") else None))
+    return {
+        **item,
+        "title": adapt_hint_text_for_track(
+            str(item.get("title", "")),
+            track,
+            question_id=qid,
+            level=level,
+            language=language,
+            field="title",
+        ),
+        "content": adapt_hint_text_for_track(
+            str(item.get("content", "")),
+            track,
+            question_id=qid,
+            level=level,
+            language=language,
+            field="content",
+        ),
+    }
+
+
 __all__ = [
+    "adapt_hint_item_for_track",
     "adapt_hint_text_for_track",
     "adapt_question_for_track",
     "adapt_rubric_for_track",

@@ -257,26 +257,42 @@ class SessionReportService:
                     item.criterion_id,
                 ),
             )
+            matches_by_finding: dict[tuple[AnswerRevisionRef, CriterionId], list] = {}
+            for item in recommended.suggestions:
+                key = (item.gap.answer_ref, item.gap.criterion_id)
+                matches_by_finding.setdefault(key, []).append(item)
+
+            def exercise_ids_for(finding: CriterionFinding) -> tuple[str, ...]:
+                matches = matches_by_finding.get((finding.answer_ref, finding.criterion_id), ())
+                return tuple(item.exercise.id for item in matches)
+
             selected: list[CriterionFinding] = []
             selected_axes: set[str | None] = set()
-            for finding in ranked:
-                if finding.axis_id not in selected_axes and len(selected) < 3:
-                    selected.append(finding)
-                    selected_axes.add(finding.axis_id)
+            selected_exercise_sets: set[tuple[str, ...]] = set()
             for finding in ranked:
                 if len(selected) >= 3:
                     break
-                if finding not in selected:
+                exercise_ids = exercise_ids_for(finding)
+                if exercise_ids and exercise_ids in selected_exercise_sets:
+                    continue
+                if finding.axis_id not in selected_axes:
                     selected.append(finding)
+                    selected_axes.add(finding.axis_id)
+                    if exercise_ids:
+                        selected_exercise_sets.add(exercise_ids)
+            for finding in ranked:
+                if len(selected) >= 3:
+                    break
+                if finding in selected:
+                    continue
+                exercise_ids = exercise_ids_for(finding)
+                if exercise_ids and exercise_ids in selected_exercise_sets:
+                    continue
+                selected.append(finding)
+                if exercise_ids:
+                    selected_exercise_sets.add(exercise_ids)
             for priority, finding in enumerate(selected, start=1):
-                matches = [
-                    item
-                    for item in recommended.suggestions
-                    if (
-                        item.gap.answer_ref == finding.answer_ref
-                        and item.gap.criterion_id == finding.criterion_id
-                    )
-                ]
+                matches = matches_by_finding.get((finding.answer_ref, finding.criterion_id), [])
                 proposals.append(
                     ImprovementProposal(
                         priority=priority,
