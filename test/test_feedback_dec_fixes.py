@@ -332,3 +332,34 @@ def test_learning_path_duration_decomposes_components_deducts_subitems_and_calib
     # PY01 is pulled in as prerequisite AND learner has OBSERVED_STRENGTH on code_semantics -> 0.50x refresher (< 180 base)
     assert by_id["PY01"]["duration_breakdown"]["calibration_mode"] == "strength_refresher"
     assert by_id["PY01"]["estimated_minutes"] < by_id["PY01"]["catalog_estimated_minutes"]
+
+
+def test_java_backend_hints_and_learning_path_duration_js_have_no_regressions(
+    tmp_path: Path,
+) -> None:
+    import re
+
+    app = _fixture_app(tmp_path, "java_hints.sqlite3")
+    with TestClient(app) as client:
+        ensure_authenticated_client(client)
+        questions = client.get("/api/questions?language=all").json()["questions"]
+        assert len(questions) >= 96
+        leak_pattern = re.compile(
+            r"python|cpython|fastapi|sqlalchemy|pydantic|\bGIL\b|__eq__|__hash__|"
+            r"__init__|__exit__|\bfetchone\b|sqlite3|\bpytest\b|\bunittest\b|"
+            r"hashCode\(\)\s*=\s*None|@dataclass|\bdict\[|\basyncio\b",
+            re.I,
+        )
+        for q in questions:
+            resp = client.get(f"/api/questions/{q['id']}/hints?track=java_backend")
+            assert resp.status_code == 200
+            for hint in resp.json():
+                combined = f"{hint.get('title', '')}\n{hint.get('content', '')}"
+                assert not leak_pattern.search(combined), (
+                    f"{q['id']} L{hint.get('level')} leaked Python term: {combined}"
+                )
+
+    lp_js = (REPO_ROOT / "source/view/static/js/learning_path.js").read_text(encoding="utf-8")
+    assert "itemProgress" not in lp_js
+    assert "itemChecks.has" in lp_js
+    assert "unitIsChecked" in lp_js
