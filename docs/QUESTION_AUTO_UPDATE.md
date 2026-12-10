@@ -57,7 +57,7 @@ uv run --locked python -m source.service.question_ingestion_service approve --al
 1. Vào **Settings -> Secrets and variables -> Actions -> New repository secret**:
    - Thêm `GEMINI_API_KEY` (khóa API Google AI Studio / Gemini để workflow sinh gói câu hỏi và chạy Layer-4 calibration).
    - *(Tùy chọn)* Thêm `AUTO_PR_TOKEN` (Fine-grained PAT có quyền `Contents: Read and write` và `Pull requests: Read and write` cho repo) nếu bạn là Collaborator và chưa bật được quyền tự mở PR ở mục 2.
-   - *(Tùy chọn)* Thêm repository variable `GEMINI_INGESTION_MODEL` (mặc định `gemini-2.5-flash`).
+   - *(Tùy chọn)* Thêm repository variable `GEMINI_INGESTION_MODEL` (mặc định `gemini-3.5-flash-lite`).
 2. *(Nếu có quyền chủ repo)* Vào **Settings -> Actions -> General -> Workflow permissions**:
    - Bật **Read and write permissions** và tích **Allow GitHub Actions to create and approve pull requests**.
    - Nếu mục 2 chưa bật và chưa có `AUTO_PR_TOKEN`, workflow vẫn tự đẩy nhánh `content/auto-questions-*` thành công và in sẵn link **Compare & pull request** 1-click ngay trong Summary của lượt chạy Actions.

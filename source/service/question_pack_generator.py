@@ -49,7 +49,13 @@ from source.service.providers.antigravity_provider import (
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_GEMINI_API_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_API_MODEL = "gemini-3.5-flash-lite"
+GEMINI_FALLBACK_MODELS: tuple[str, ...] = (
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash",
+    "gemini-3-flash-preview",
+    "gemini-2.5-flash-lite",
+)
 CURATOR_BOT_ID = "auto-ingestion-bot"
 _SLUG_RE = re.compile(r"[^a-z0-9_]+")
 
@@ -728,6 +734,109 @@ def _extract_json_object(raw_text: str) -> Any:
         raise QuestionGenerationError("Model output did not contain a valid JSON object.")
 
 
+def _discover_active_gemini_flash_model(api_key: str, timeout: float) -> str | None:
+    """Query Gemini /v1beta/models to locate an active generateContent Flash model if static defaults 404."""
+    url = f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}"
+    req = Request(url, headers={"Accept": "application/json"}, method="GET")
+    try:
+        with urlopen(req, timeout=min(20.0, timeout)) as resp:
+            payload = json.loads(resp.read().decode("utf-8", errors="replace"))
+    except Exception:
+        return None
+    models = payload.get("models") if isinstance(payload, dict) else None
+    if not isinstance(models, list):
+        return None
+    candidates: list[str] = []
+    for item in models:
+        if not isinstance(item, dict):
+            continue
+        methods = item.get("supportedGenerationMethods") or []
+        if "generateContent" not in methods:
+            continue
+        name = str(item.get("name") or "")
+        slug = name.removeprefix("models/")
+        if slug.startswith("gemini-") and "flash" in slug and "embedding" not in slug and "tts" not in slug and "image" not in slug:
+            candidates.append(slug)
+    if not candidates:
+        return None
+    # Prefer newest version descending, favoring non-experimental stable or flash-lite models
+    candidates.sort(reverse=True)
+    return candidates[0]
+
+
+def gemini_rest_generate_json(
+    *,
+    api_key: str,
+    model_id: str,
+    body: dict[str, Any],
+    timeout: float,
+    post_json_fn: Callable[[str, dict[str, Any], float], dict[str, Any]] | None = None,
+    sleep_fn: Callable[[float], None] = time.sleep,
+) -> tuple[dict[str, Any], str]:
+    """Call Gemini generateContent with automatic 404 model fallback and 429 rate-limit backoff."""
+    models_to_try: list[str] = [model_id]
+    for fallback in GEMINI_FALLBACK_MODELS:
+        if fallback not in models_to_try:
+            models_to_try.append(fallback)
+
+    def _raw_post(url: str, req_body: dict[str, Any], req_timeout: float) -> dict[str, Any]:
+        if post_json_fn is not None:
+            return post_json_fn(url, req_body, req_timeout)
+        encoded = json.dumps(req_body, ensure_ascii=False).encode("utf-8")
+        req = Request(url, data=encoded, headers={"Content-Type": "application/json"}, method="POST")
+        with urlopen(req, timeout=req_timeout) as resp:
+            return json.loads(resp.read().decode("utf-8", errors="replace"))
+
+    discovered_checked = False
+    idx = 0
+    last_error: Exception | None = None
+    while idx < len(models_to_try):
+        active_model = models_to_try[idx]
+        idx += 1
+        url = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{active_model}:generateContent?key={api_key}"
+        )
+        for rate_attempt in range(4):
+            try:
+                return _raw_post(url, body, timeout), active_model
+            except HTTPError as exc:
+                err_body = ""
+                try:
+                    err_body = exc.read().decode("utf-8", errors="replace")[:450]
+                except Exception:
+                    pass
+                if exc.code == 404:
+                    logger.warning(
+                        "Gemini model '%s' returned HTTP 404; trying fallback model.", active_model
+                    )
+                    last_error = QuestionGenerationError(f"Gemini API HTTP 404 ({active_model}): {err_body}")
+                    if not discovered_checked and idx >= len(models_to_try) and post_json_fn is None:
+                        discovered_checked = True
+                        discovered = _discover_active_gemini_flash_model(api_key, timeout)
+                        if discovered and discovered not in models_to_try:
+                            models_to_try.append(discovered)
+                    break
+                if exc.code in (429, 503) and rate_attempt < 3:
+                    delay = 12.0 * (rate_attempt + 1)
+                    logger.warning(
+                        "Gemini API HTTP %d on %s (attempt %d/4); backing off %.0fs...",
+                        exc.code,
+                        active_model,
+                        rate_attempt + 1,
+                        delay,
+                    )
+                    sleep_fn(delay)
+                    continue
+                raise QuestionGenerationError(f"Gemini API HTTP {exc.code}: {err_body}") from exc
+            except (URLError, TimeoutError, OSError, ValueError) as exc:
+                raise QuestionGenerationError(f"Gemini API request failed: {exc}") from exc
+
+    if last_error is not None:
+        raise last_error
+    raise QuestionGenerationError("Gemini API failed with no available model.")
+
+
 class GeminiRestQuestionPackGenerator:
     """Google Gemini REST API generator (zero extra deps; ideal for GitHub Actions weekly cron)."""
 
@@ -746,30 +855,8 @@ class GeminiRestQuestionPackGenerator:
             or DEFAULT_GEMINI_API_MODEL
         )
         self.timeout_seconds = timeout_seconds
-        self._post_json = http_post_json or self._default_post_json
+        self._post_json = http_post_json
         self.model_label = f"gemini:{self.model_id}"
-
-    @staticmethod
-    def _default_post_json(url: str, body: dict[str, Any], timeout: float) -> dict[str, Any]:
-        encoded = json.dumps(body, ensure_ascii=False).encode("utf-8")
-        req = Request(
-            url,
-            data=encoded,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        try:
-            with urlopen(req, timeout=timeout) as resp:
-                return json.loads(resp.read().decode("utf-8", errors="replace"))
-        except HTTPError as exc:
-            err_body = ""
-            try:
-                err_body = exc.read().decode("utf-8", errors="replace")[:400]
-            except Exception:
-                pass
-            raise QuestionGenerationError(f"Gemini API HTTP {exc.code}: {err_body}") from exc
-        except (URLError, TimeoutError, OSError, ValueError) as exc:
-            raise QuestionGenerationError(f"Gemini API request failed: {exc}") from exc
 
     def generate(
         self,
@@ -792,19 +879,23 @@ class GeminiRestQuestionPackGenerator:
             f"{prompt}\n\nJSON SCHEMA TO FOLLOW STRICTLY:\n"
             f"{json.dumps(schema, ensure_ascii=False)}"
         )
-        url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self.model_id}:generateContent?key={self._api_key}"
-        )
         body = {
             "contents": [{"role": "user", "parts": [{"text": prompt_with_schema}]}],
             "generationConfig": {
                 "responseMimeType": "application/json",
                 "temperature": 0.25,
-                "maxOutputTokens": 8192,
+                "maxOutputTokens": 16384,
             },
         }
-        response = self._post_json(url, body, self.timeout_seconds)
+        response, resolved_model = gemini_rest_generate_json(
+            api_key=self._api_key,
+            model_id=self.model_id,
+            body=body,
+            timeout=self.timeout_seconds,
+            post_json_fn=self._post_json,
+        )
+        self.model_id = resolved_model
+        self.model_label = f"gemini:{resolved_model}"
         try:
             candidates = response["candidates"]
             parts = candidates[0]["content"]["parts"]
@@ -1125,10 +1216,12 @@ __all__ = [
     "CategoryTemplateSpec",
     "DEFAULT_GEMINI_API_MODEL",
     "FixtureQuestionPackGenerator",
+    "GEMINI_FALLBACK_MODELS",
     "GeminiRestQuestionPackGenerator",
     "GeneratedQuestionPackDTO",
     "QuestionGenerationError",
     "QuestionPackGenerator",
     "build_generation_prompt",
     "create_question_pack_generator",
+    "gemini_rest_generate_json",
 ]

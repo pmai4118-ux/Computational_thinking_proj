@@ -70,7 +70,12 @@ from source.service.question_bank_service import (
     QuestionBankService,
     SeedImportBlockedError,
 )
-from source.service.question_pack_generator import DEFAULT_GEMINI_API_MODEL, _extract_json_object
+from source.service.question_pack_generator import (
+    DEFAULT_GEMINI_API_MODEL,
+    QuestionGenerationError,
+    _extract_json_object,
+    gemini_rest_generate_json,
+)
 from source.service.scoring_service import RubricScoringService, ScoringError
 
 logger = logging.getLogger(__name__)
@@ -105,28 +110,7 @@ class GeminiRestEvidenceInterpreter:
             or DEFAULT_GEMINI_API_MODEL
         )
         self._timeout = timeout_seconds
-        self._post_json = http_post_json or self._default_post_json
-
-    @staticmethod
-    def _default_post_json(url: str, body: dict[str, Any], timeout: float) -> dict[str, Any]:
-        encoded = json.dumps(body, ensure_ascii=False).encode("utf-8")
-        req = Request(url, data=encoded, headers={"Content-Type": "application/json"}, method="POST")
-        try:
-            with urlopen(req, timeout=timeout) as resp:
-                return json.loads(resp.read().decode("utf-8", errors="replace"))
-        except HTTPError as exc:
-            err_body = ""
-            try:
-                err_body = exc.read().decode("utf-8", errors="replace")[:350]
-            except Exception:
-                pass
-            raise ProviderFailureError(
-                ProviderErrorKind.HTTP, f"Gemini calibration HTTP {exc.code}: {err_body}", retryable=True
-            ) from exc
-        except (URLError, TimeoutError, OSError, ValueError) as exc:
-            raise ProviderFailureError(
-                ProviderErrorKind.NETWORK, f"Gemini calibration request failed: {exc}", retryable=True
-            ) from exc
+        self._post_json = http_post_json
 
     def interpret(
         self,
@@ -159,10 +143,6 @@ class GeminiRestEvidenceInterpreter:
             "- unresolved_reason: non-empty string ONLY when status == 'insufficient_evidence', else null\n"
             "- satisfied_expected_indexes: array of 0-based integer indexes of expected_evidence satisfied (empty [] for unmet/insufficient_evidence, all indexes for met)\n"
         )
-        url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self._model_id}:generateContent?key={self._api_key}"
-        )
         body = {
             "contents": [{"role": "user", "parts": [{"text": instruction}]}],
             "generationConfig": {
@@ -171,7 +151,19 @@ class GeminiRestEvidenceInterpreter:
                 "maxOutputTokens": 4096,
             },
         }
-        response = self._post_json(url, body, self._timeout)
+        try:
+            response, resolved_model = gemini_rest_generate_json(
+                api_key=self._api_key,
+                model_id=self._model_id,
+                body=body,
+                timeout=self._timeout,
+                post_json_fn=self._post_json,
+            )
+            self._model_id = resolved_model
+        except QuestionGenerationError as exc:
+            raise ProviderFailureError(
+                ProviderErrorKind.HTTP, f"Gemini calibration failed: {exc}", retryable=True
+            ) from exc
         try:
             parts = response["candidates"][0]["content"]["parts"]
             raw_text = "".join(str(p.get("text", "")) for p in parts if isinstance(p, dict))

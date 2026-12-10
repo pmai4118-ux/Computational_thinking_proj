@@ -76,7 +76,7 @@ jobs:
         id: generate
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_INGESTION_MODEL: ${{ vars.GEMINI_INGESTION_MODEL || 'gemini-2.5-flash' }}
+          GEMINI_INGESTION_MODEL: ${{ vars.GEMINI_INGESTION_MODEL || 'gemini-3.5-flash-lite' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           COUNT="${{ inputs.count || '3' }}"

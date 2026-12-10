@@ -502,3 +502,29 @@ def test_cli_list_validate_and_approve_roundtrip(
     assert len(app_out["added_question_ids"]) == 2
 
 
+def test_gemini_rest_404_automatic_model_fallback() -> None:
+    from io import BytesIO
+    from urllib.error import HTTPError
+    from source.service.question_pack_generator import gemini_rest_generate_json
+
+    seen_urls: list[str] = []
+
+    def fake_post(url: str, _body: dict[str, Any], _timeout: float) -> dict[str, Any]:
+        seen_urls.append(url)
+        if "gemini-2.5-flash:" in url:
+            raise HTTPError(url, 404, "Not Found", {}, BytesIO(b'{"error":{"code":404}}'))
+        return {"candidates": [{"content": {"parts": [{"text": '{"ok": true}'}]}}]}
+
+    res, resolved = gemini_rest_generate_json(
+        api_key="fake-key",
+        model_id="gemini-2.5-flash",
+        body={"contents": []},
+        timeout=10.0,
+        post_json_fn=fake_post,
+    )
+    assert resolved == "gemini-3.5-flash-lite"
+    assert len(seen_urls) == 2
+    assert res["candidates"]
+
+
+
