@@ -2320,12 +2320,14 @@ def resolve_unique_jd_titles(
     dates_by_base: dict[str, set[str]] = {}
     skills_by_base: dict[str, set[str]] = {}
     workflows_by_base: dict[str, set[str]] = {}
+    raw_texts_by_base: dict[str, set[str]] = {}
     resolved: dict[str, str] = {}
 
     for rec in ordered:
         base = derive_default_jd_title(rec, preferred_language=preferred_language)
         base_key = base.casefold()
         date_tag = rec.posting.collected_at.strftime("%d/%m") if rec.posting.collected_at is not None else ""
+        norm_raw = " ".join(rec.posting.raw_text.split()).casefold()
         rec_skill_list = _extract_jd_title_skills(rec, preferred_language=preferred_language)
         rec_all_skills = {s.casefold() for s in rec_skill_list}
         rec_workflows = (
@@ -2342,10 +2344,12 @@ def resolve_unique_jd_titles(
             dates_by_base.setdefault(base_key, set()).add(date_tag)
             skills_by_base.setdefault(base_key, set()).update(rec_all_skills)
             workflows_by_base.setdefault(base_key, set()).update(rec_workflows)
+            raw_texts_by_base.setdefault(base_key, set()).add(norm_raw)
             resolved[rec.posting.id] = base
             continue
 
         chosen: str | None = None
+        is_exact_duplicate_jd = norm_raw in raw_texts_by_base.get(base_key, set())
         meta = rec.detected_metadata
         company = (
             rec.posting.company
@@ -2353,15 +2357,15 @@ def resolve_unique_jd_titles(
             or ""
         ).strip()
 
-        # Tier 1: differentiate with company name when not already in base title.
-        if company and not _term_already_in_text(company, base):
+        # Tier 1: differentiate with company name when not an exact duplicate JD.
+        if not is_exact_duplicate_jd and company and not _term_already_in_text(company, base):
             cand = f"{base} ({company})"
             if cand.casefold() not in used:
                 chosen = cand
 
         # Tier 2: differentiate with a genuinely NEW analyzed skill not present in earlier
         # sessions that shared this base title (avoids renaming exact duplicate JDs arbitrarily).
-        if chosen is None:
+        if not is_exact_duplicate_jd and chosen is None:
             prior_skills = skills_by_base.get(base_key, set())
             role_part = _extract_jd_role_base(rec, preferred_language=preferred_language)
             for extra in rec_skill_list:
@@ -2374,16 +2378,20 @@ def resolve_unique_jd_titles(
                     chosen = cand
                     break
 
-        # Tier 3: differentiate with a genuinely NEW concise AI workflow title not shared with
-        # earlier sessions having this base title.
-        if chosen is None and rec.ai_enrichment is not None:
+        # Tier 3: differentiate with a genuinely NEW concise AI workflow title (word-boundary safe)
+        # only when the JD text itself differs from earlier sessions sharing this base title.
+        if not is_exact_duplicate_jd and chosen is None and rec.ai_enrichment is not None:
             prior_workflows = workflows_by_base.get(base_key, set())
             role_part = _extract_jd_role_base(rec, preferred_language=preferred_language)
             for wf in rec.ai_enrichment.workflows:
                 wf_title = " ".join(wf.task_title.strip(" \t•▪◦-*–—#:").split())
                 if not wf_title or wf_title.casefold() in prior_workflows:
                     continue
-                short_wf = wf_title[:42].rstrip(" ,;:-") + ("…" if len(wf_title) > 42 else "")
+                if len(wf_title) > 42:
+                    cut = wf_title[:42].rsplit(" ", 1)[0].rstrip(" ,;:-") or wf_title[:42].rstrip(" ,;:-")
+                    short_wf = f"{cut}…"
+                else:
+                    short_wf = wf_title
                 cand = f"{role_part} · {short_wf}"
                 if cand.casefold() not in used:
                     chosen = cand
@@ -2410,6 +2418,7 @@ def resolve_unique_jd_titles(
         dates_by_base.setdefault(base_key, set()).add(date_tag)
         skills_by_base.setdefault(base_key, set()).update(rec_all_skills)
         workflows_by_base.setdefault(base_key, set()).update(rec_workflows)
+        raw_texts_by_base.setdefault(base_key, set()).add(norm_raw)
         resolved[rec.posting.id] = chosen
 
     return resolved

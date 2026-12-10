@@ -326,6 +326,41 @@ def test_jd_sessions_always_receive_distinct_skill_grounded_titles(tmp_path: Pat
     assert t1 in html_dup2
     assert t3 in html_dup2
 
+    # 4. Non-deterministic real-AI workflow wording on an exact duplicate JD must STILL use (#2)
+    from dataclasses import replace as dc_replace
+    from source.Model.job_posting import JDAIEnrichment, JDWorkflowItem
+    from source.service.job_analysis_service import resolve_unique_jd_titles
+
+    owner_recs = list(app.state.container.job_analysis_service.list_owner_analyses(
+        owner_token_hash=app.state.container.job_analysis_service._job_repo.get_job_analysis(
+            r_dup1.json()["analysis_id"]
+        ).posting.owner_token_hash
+    ))
+    dup1_rec = next(r for r in owner_recs if r.posting.id == r_dup1.json()["analysis_id"])
+    dup2_rec = next(r for r in owner_recs if r.posting.id == r_dup2.json()["analysis_id"])
+    assert dup1_rec.ai_enrichment is not None and dup2_rec.ai_enrichment is not None
+    dup2_different_ai = dc_replace(
+        dup2_rec,
+        ai_enrichment=JDAIEnrichment(
+            role_summary=dup2_rec.ai_enrichment.role_summary,
+            seniority_note=dup2_rec.ai_enrichment.seniority_note,
+            workflows=(
+                JDWorkflowItem(
+                    task_title="Xây dựng và kiểm soát dữ liệu API bằng Python cực kỳ chi tiết",
+                    evidence_quote="REST API",
+                    start_offset=0,
+                    end_offset=8,
+                ),
+            ),
+            topic_guidance=dup2_rec.ai_enrichment.topic_guidance,
+            model_id="gemini-4-hydrogen-medium",
+            prompt_version="test",
+            generated_at=dup2_rec.ai_enrichment.generated_at,
+        ),
+    )
+    resolved_nondet = resolve_unique_jd_titles([dup1_rec, dup2_different_ai], preferred_language="vi")
+    assert resolved_nondet[dup2_rec.posting.id] == f"{resolved_nondet[dup1_rec.posting.id]} (#2)"
+
 
 def test_learning_path_duration_decomposes_components_deducts_subitems_and_calibrates_by_competency() -> None:
     svc = LearningPathService()
