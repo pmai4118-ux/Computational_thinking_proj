@@ -188,11 +188,16 @@ def test_submitted_answer_is_verbatim_and_prompt_constraints_render_across_views
         assert "Xem đề bài, ràng buộc" in result_html
         assert "Câu trả lời gốc" in result_html
 
-    # Static check on answer_document.js & evidence.js contracts
+    # Static check on answer_document.js, replay.js, & evidence.js verbatim contracts
     ans_doc_js = (REPO_ROOT / "source/view/static/js/answer_document.js").read_text(encoding="utf-8")
     assert "answer-document__verbatim" in ans_doc_js
     assert 'createElement("h3")' not in ans_doc_js
-    assert "span.hidden = true" not in ans_doc_js
+    assert 'createElement("strong")' not in ans_doc_js
+    assert ".hidden = true" not in ans_doc_js
+
+    replay_js = (REPO_ROOT / "source/view/static/js/replay.js").read_text(encoding="utf-8")
+    assert "answer-document__verbatim" in replay_js
+    assert "replay-answer-code" not in replay_js
 
     evidence_js = (REPO_ROOT / "source/view/static/js/evidence.js").read_text(encoding="utf-8")
     assert "showAnswerOnlyMode(true);" in evidence_js
@@ -240,6 +245,86 @@ def test_jd_auto_derives_default_title_from_header_prefix_company_first_or_body_
     jd_html = client.get(f"/jd/{detail['analysis_id']}").text
     assert detail["display_title"] in jd_html
     assert "Bản phân tích JD chưa đặt tiêu đề" not in jd_html
+
+
+def test_jd_sessions_always_receive_distinct_skill_grounded_titles(tmp_path: Path) -> None:
+    app = _fixture_app(tmp_path, "jd_unique_titles.sqlite3")
+    client = _authenticated_client(app)
+
+    # 1. Three different JDs with the EXACT same generic heading ("Backend Developer")
+    # must receive distinct skill-based titles (Gemini/ChatGPT style).
+    jds_same_role = [
+        (
+            "Backend Developer\n"
+            "Yêu cầu:\n- Thành thạo Python, FastAPI, PostgreSQL, Redis caching và rate limiting.\n"
+        ),
+        (
+            "Backend Developer\n"
+            "Yêu cầu:\n- Thành thạo Java 17, Spring Boot, Kafka message queue và MySQL.\n"
+        ),
+        (
+            "Backend Developer\n"
+            "Yêu cầu:\n- Kinh nghiệm bảo mật OAuth2, JWT, tối ưu SQL Indexing và Kubernetes.\n"
+        ),
+    ]
+    created_distinct = []
+    for raw in jds_same_role:
+        r = client.post(
+            "/api/jd-analyses",
+            json={"raw_text": raw, "ai_mode": "deterministic_only"},
+        )
+        assert r.status_code == 201, r.text
+        created_distinct.append(r.json())
+
+    distinct_titles = [item["display_title"] for item in created_distinct]
+    assert len(set(distinct_titles)) == 3, f"Expected 3 unique titles, got: {distinct_titles}"
+    assert all("·" in t for t in distinct_titles), f"Expected skill-enriched titles: {distinct_titles}"
+
+    # 2. Repeated identical JDs with inline AI enrichment -> clean (#2), (#3) suffixes,
+    # while the earlier session's title stays unchanged!
+    same_jd = (
+        "Vị trí: Backend Engineer\n"
+        "- Xây dựng REST API với FastAPI và PostgreSQL transaction.\n"
+        "- Đóng gói Docker và viết unit test bằng pytest.\n"
+    )
+    r_dup1 = client.post(
+        "/api/jd-analyses",
+        json={"raw_text": same_jd, "ai_mode": "inline"},
+    )
+    r_dup2 = client.post(
+        "/api/jd-analyses",
+        json={"raw_text": same_jd, "ai_mode": "inline"},
+    )
+    r_dup3 = client.post(
+        "/api/jd-analyses",
+        json={"raw_text": same_jd, "ai_mode": "inline"},
+    )
+    assert r_dup1.status_code == 201 and r_dup2.status_code == 201 and r_dup3.status_code == 201
+    t1 = r_dup1.json()["display_title"]
+    t2 = r_dup2.json()["display_title"]
+    t3 = r_dup3.json()["display_title"]
+    assert len({t1, t2, t3}) == 3, f"Duplicate titles for repeated JD: {(t1, t2, t3)}"
+    assert t2 == f"{t1} (#2)"
+    assert t3 == f"{t1} (#3)"
+
+    # 3. Verify GET /api/jd-analyses returns strictly unique titles across ALL 6 sessions
+    # and matches each detail page HTML heading!
+    listed = client.get("/api/jd-analyses").json()["analyses"]
+    assert len(listed) == 6
+    listed_titles = [item["display_title"] for item in listed]
+    assert len(set(listed_titles)) == 6, f"Collision in JD history list: {listed_titles}"
+
+    # Verify the first duplicate kept its original base title unchanged even after dup2 & dup3!
+    listed_by_id = {item["analysis_id"]: item["display_title"] for item in listed}
+    assert listed_by_id[r_dup1.json()["analysis_id"]] == t1
+    assert listed_by_id[r_dup2.json()["analysis_id"]] == t2
+    assert listed_by_id[r_dup3.json()["analysis_id"]] == t3
+
+    # Verify HTML sidebar & detail header display the exact disambiguated display_title (NOT raw inferred_title)
+    html_dup2 = client.get(f"/jd/{r_dup2.json()['analysis_id']}").text
+    assert t2 in html_dup2
+    assert t1 in html_dup2
+    assert t3 in html_dup2
 
 
 def test_learning_path_duration_decomposes_components_deducts_subitems_and_calibrates_by_competency() -> None:

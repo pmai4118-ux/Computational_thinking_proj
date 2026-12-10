@@ -394,13 +394,34 @@ def _get_jd_detail_localized(
     return ja_controller.get(analysis_id, **get_kwargs)
 
 
+def _list_jd_history_localized(
+    ja_controller: JobAnalysisController,
+    *,
+    owner_token: str | None,
+    preferred_language: str,
+) -> tuple[object, ...]:
+    lang = "en" if preferred_language == "en" else "vi"
+    kwargs: dict[str, object] = {"owner_token": owner_token}
+    try:
+        sig_params = inspect.signature(ja_controller.list_for_owner).parameters
+        accepts_var_kw = any(
+            p.kind is inspect.Parameter.VAR_KEYWORD for p in sig_params.values()
+        )
+    except (TypeError, ValueError):
+        sig_params = {}
+        accepts_var_kw = False
+    if "preferred_language" in sig_params or accepts_var_kw:
+        kwargs["preferred_language"] = lang
+    return ja_controller.list_for_owner(**kwargs).analyses
+
+
 def _extract_jd_setup_context(detail: JobAnalysisDetailDTO) -> dict[str, object]:
     is_en = get_current_lang() == "en"
     meta = detail.detected_metadata
     pack = detail.preparation_pack
     display_title = (
-        detail.title
-        or detail.display_title
+        detail.display_title
+        or detail.title
         or (meta.inferred_title if meta is not None else None)
         or ("Job Description" if is_en else "Bản mô tả công việc (JD)")
     ).strip()
@@ -1119,7 +1140,11 @@ def build_pages_router(
     def jd_index_page(request: Request) -> HTMLResponse:
         owner_token = request.cookies.get(OWNER_COOKIE_NAME)
         history = (
-            job_analysis_controller.list_for_owner(owner_token=owner_token).analyses
+            _list_jd_history_localized(
+                job_analysis_controller,
+                owner_token=owner_token,
+                preferred_language=get_current_lang(),
+            )
             if job_analysis_controller is not None
             else ()
         )
@@ -1140,9 +1165,11 @@ def build_pages_router(
         if body is None:
             html = jd_template.render(
                 demo_mode_label=controller.demo_mode_label,
-                history=job_analysis_controller.list_for_owner(
-                    owner_token=request.cookies.get(OWNER_COOKIE_NAME)
-                ).analyses,
+                history=_list_jd_history_localized(
+                    job_analysis_controller,
+                    owner_token=request.cookies.get(OWNER_COOKIE_NAME),
+                    preferred_language=get_current_lang(),
+                ),
                 detail=None,
                 highlighted_segments=(),
                 form_values={},
@@ -1183,7 +1210,11 @@ def build_pages_router(
             )
             html = jd_template.render(
                 demo_mode_label=controller.demo_mode_label,
-                history=job_analysis_controller.list_for_owner(owner_token=token).analyses,
+                history=_list_jd_history_localized(
+                    job_analysis_controller,
+                    owner_token=token,
+                    preferred_language=get_current_lang(),
+                ),
                 detail=None,
                 highlighted_segments=(),
                 form_values=form_values,
@@ -1206,7 +1237,11 @@ def build_pages_router(
         if job_analysis_controller is None:
             return HTMLResponse("Tính năng phân tích JD chưa được cấu hình.", status_code=503)
         owner_token = request.cookies.get(OWNER_COOKIE_NAME)
-        history = job_analysis_controller.list_for_owner(owner_token=owner_token).analyses
+        history = _list_jd_history_localized(
+            job_analysis_controller,
+            owner_token=owner_token,
+            preferred_language=get_current_lang(),
+        )
         try:
             detail = _get_jd_detail_localized(
                 job_analysis_controller,

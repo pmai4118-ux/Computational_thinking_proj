@@ -31,6 +31,7 @@ from source.service.job_analysis_service import (
     MAX_JD_TEXT_LENGTH,
     SkillGapItem,
     derive_default_jd_title,
+    resolve_unique_jd_titles,
 )
 from source.service.jd_taxonomy import JD_TOPIC_SPECS, TOPIC_SPECS_BY_ID
 from source.service.providers.interfaces import ProviderErrorKind, ProviderFailureError
@@ -587,6 +588,7 @@ class JobAnalysisController:
         report: JobGapReport,
         *,
         preferred_language: Literal["vi", "en"] = "vi",
+        resolved_display_title: str | None = None,
     ) -> JobAnalysisDetailDTO:
         is_en = preferred_language == "en"
         rec = report.record
@@ -600,7 +602,10 @@ class JobAnalysisController:
         return JobAnalysisDetailDTO(
             analysis_id=posting.id,
             title=posting.title,
-            display_title=derive_default_jd_title(rec, preferred_language=preferred_language),
+            display_title=(
+                resolved_display_title
+                or derive_default_jd_title(rec, preferred_language=preferred_language)
+            ),
             company=posting.company,
             raw_text=posting.raw_text,
             source_url=posting.source_url,
@@ -657,6 +662,26 @@ class JobAnalysisController:
             learning_path_cta_url=f"/learning-path?jd_analysis_id={posting.id}&language={rec_lang}",
         )
 
+    def _resolve_display_title_for_owner(
+        self,
+        report: JobGapReport,
+        *,
+        owner_hash: str,
+        preferred_language: Literal["vi", "en"],
+    ) -> str:
+        rec = report.record
+        if not owner_hash:
+            return derive_default_jd_title(rec, preferred_language=preferred_language)
+        owner_records = list(self._service.list_owner_analyses(owner_token_hash=owner_hash))
+        if not any(item.posting.id == rec.posting.id for item in owner_records):
+            owner_records.append(rec)
+        unique_titles = resolve_unique_jd_titles(
+            owner_records, preferred_language=preferred_language
+        )
+        return unique_titles.get(rec.posting.id) or derive_default_jd_title(
+            rec, preferred_language=preferred_language
+        )
+
     def create(
         self,
         payload: CreateJobAnalysisRequest,
@@ -665,9 +690,10 @@ class JobAnalysisController:
         preferred_language: str | None = None,
     ) -> JobAnalysisDetailDTO:
         lang = _normalize_preferred_language(preferred_language or payload.preferred_language)
+        owner_hash = hash_owner_token(owner_token)
         try:
             report = self._service.analyze_jd(
-                owner_token_hash=hash_owner_token(owner_token),
+                owner_token_hash=owner_hash,
                 raw_text=payload.raw_text,
                 title=payload.title,
                 company=payload.company,
@@ -686,7 +712,12 @@ class JobAnalysisController:
                     recovery_action="Kiểm tra nội dung JD (tối đa 30.000 ký tự) và liên kết nguồn rồi gửi lại.",
                 ),
             ) from error
-        return self._report_to_dto(report, preferred_language=lang)
+        display_title = self._resolve_display_title_for_owner(
+            report, owner_hash=owner_hash, preferred_language=lang
+        )
+        return self._report_to_dto(
+            report, preferred_language=lang, resolved_display_title=display_title
+        )
 
     def get(
         self,
@@ -723,7 +754,12 @@ class JobAnalysisController:
                     recovery_action="Chỉ tài khoản đã tạo phân tích JD này mới có quyền đọc.",
                 ),
             ) from error
-        return self._report_to_dto(report, preferred_language=lang)
+        display_title = self._resolve_display_title_for_owner(
+            report, owner_hash=owner_hash, preferred_language=lang
+        )
+        return self._report_to_dto(
+            report, preferred_language=lang, resolved_display_title=display_title
+        )
 
     def retry_ai_prep(
         self,
@@ -772,12 +808,24 @@ class JobAnalysisController:
             ) from error
         except ProviderFailureError as error:
             raise _map_provider_error_to_http(error) from error
-        return self._report_to_dto(report, preferred_language=lang)
+        display_title = self._resolve_display_title_for_owner(
+            report, owner_hash=owner_hash, preferred_language=lang
+        )
+        return self._report_to_dto(
+            report, preferred_language=lang, resolved_display_title=display_title
+        )
 
-    def list_for_owner(self, *, owner_token: str | None) -> JobAnalysisListDTO:
+    def list_for_owner(
+        self,
+        *,
+        owner_token: str | None,
+        preferred_language: str | None = None,
+    ) -> JobAnalysisListDTO:
         if not owner_token:
             return JobAnalysisListDTO()
+        lang = _normalize_preferred_language(preferred_language)
         records = self._service.list_owner_analyses(owner_token_hash=hash_owner_token(owner_token))
+        unique_titles = resolve_unique_jd_titles(records, preferred_language=lang)
         summaries: list[JobAnalysisSummaryDTO] = []
         for rec in records:
             in_scope_exts = [
@@ -798,7 +846,10 @@ class JobAnalysisController:
                         if rec.detected_metadata is not None
                         else None
                     ),
-                    display_title=derive_default_jd_title(rec, preferred_language="vi"),
+                    display_title=(
+                        unique_titles.get(rec.posting.id)
+                        or derive_default_jd_title(rec, preferred_language=lang)
+                    ),
                     company=rec.posting.company,
                     inferred_company=(
                         rec.detected_metadata.inferred_company
@@ -839,7 +890,10 @@ def build_job_analysis_router(controller: JobAnalysisController) -> APIRouter:
 
     @router.get("", response_model=JobAnalysisListDTO)
     def list_analyses(request: Request) -> JobAnalysisListDTO:
-        return controller.list_for_owner(owner_token=request.cookies.get(OWNER_COOKIE_NAME))
+        return controller.list_for_owner(
+            owner_token=request.cookies.get(OWNER_COOKIE_NAME),
+            preferred_language=_resolve_request_language(request),
+        )
 
     @router.get("/{analysis_id}", response_model=JobAnalysisDetailDTO)
     def get_analysis(analysis_id: str, request: Request) -> JobAnalysisDetailDTO:

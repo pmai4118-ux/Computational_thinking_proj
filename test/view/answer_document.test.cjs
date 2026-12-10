@@ -94,13 +94,13 @@ function loadRenderer() {
   return { render: window.InterviewAnswerDocument.render, FakeElement, FakeTextNode };
 }
 
-test("answer_document renders bold while retaining the exact original text and literal code", () => {
+test("answer_document renders exact original verbatim answer with zero reformatting", () => {
   const { render, FakeElement } = loadRenderer();
   const host = new FakeElement("div");
   const sample = [
     "# Phân tích của em:",
     "- Bước 1: khóa hai dòng theo thứ tự wallet_id nhỏ trước giữa from_id và to_id.",
-    "- Bước 2: dùng `SELECT ... FOR UPDATE` và **ROLLBACK** khi số dư âm.",
+    "- Bước 2: dùng `SELECT ... FOR UPDATE`, **ROLLBACK** và 2**3 + 4**5 khi số dư âm.",
     "```sql",
     "SELECT balance FROM wallets WHERE id = 1 FOR UPDATE;",
     "```",
@@ -109,11 +109,11 @@ test("answer_document renders bold while retaining the exact original text and l
   render(host, sample);
 
   assert.equal(host.textContent, sample);
-  assert.equal(host.visibleText(), sample.replace("**ROLLBACK**", "ROLLBACK"));
+  assert.equal(host.visibleText(), sample);
   assert.equal(host.findAll("H3").length, 0);
   assert.equal(host.findAll("UL").length, 0);
   assert.equal(host.findAll("EM").length, 0);
-  assert.equal(host.findAll("STRONG").length, 1);
+  assert.equal(host.findAll("STRONG").length, 0);
   assert.equal(host.findAll("PRE").length, 0);
 });
 
@@ -149,7 +149,7 @@ test("answer_document keeps exact Unicode code-point offsets for verbatim <mark>
   });
 
   assert.equal(host.textContent, answer);
-  assert.equal(host.visibleText(), answer.replace("**SELECT FOR UPDATE**", "SELECT FOR UPDATE"));
+  assert.equal(host.visibleText(), answer);
   const marks = host.findAll("MARK");
   const markedConcat = marks.map((m) => m.textContent).join("");
   assert.equal(markedConcat, quote);
