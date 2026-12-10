@@ -14,32 +14,16 @@
 
   <header class="v2-summary-header app-page-header">
     <div class="app-page-header__copy v2-summary-header__copy">
-      {{ page_meta('summary') }}
-      <div class="v2-summary-header__badges">
-        <span class="badge {% if session.state == 'completed' %}badge--met{% else %}badge--neutral{% endif %}">
-          {{ icon('check-circle', 14) }}
-          <span>
-            {% if session_display is defined and session_display %}
-              {{ session_display.title }}
-            {% elif session.progress.total_questions == 1 %}
-              {{ 'Single-question practice (1 question)' if current_lang() == 'en' else 'Lượt luyện bổ trợ (1 câu)' }}
-            {% else %}
-              {{ ('Mock interview (' ~ session.progress.total_questions ~ ' questions)') if current_lang() == 'en' else ('Phiên luyện phỏng vấn (' ~ session.progress.total_questions ~ ' câu)') }}
-            {% endif %}
-          </span>
-        </span>
-        {% if demo_mode_label %}
-          <span class="v2-demo-chip v2-demo-chip--compact" data-i18n-phrase="{{ demo_mode_label }}">{{ demo_mode_label | tr }}</span>
-        {% endif %}
-      </div>
       <h1 id="summary-heading" data-i18n-phrase="{{ 'Tổng kết phiên luyện tập' }}">{{ 'Tổng kết phiên luyện tập' | tr }}</h1>
-      <p class="v2-summary-disclaimer" data-i18n-phrase="{{ 'Tổng hợp kết quả đối chiếu rubric theo từng câu trả lời đã quan sát. Hệ thống không quy đổi thành điểm năng lực tổng; câu chưa trả lời và tiêu chí chưa đủ bằng chứng không bị tính thành 0 điểm.' }}">
-        {{ 'Tổng hợp kết quả đối chiếu rubric theo từng câu trả lời đã quan sát. Hệ thống không quy đổi thành điểm năng lực tổng; câu chưa trả lời và tiêu chí chưa đủ bằng chứng không bị tính thành 0 điểm.' | tr }}
-      </p>
-      <details class="tech-meta">
-        <summary data-i18n-phrase="{{ 'Mã tham chiếu phiên' }}">{{ 'Mã tham chiếu phiên' | tr }}</summary>
-        <p class="form-hint" style="margin: 4px 0 0;"><code>{{ session.session_id }}</code></p>
-      </details>
+      {% if session_display is defined and session_display %}
+        <div class="v2-summary-header__meta">
+          {% if session_display.subtitle %}<span>{{ session_display.subtitle }}</span>{% endif %}
+          {% if session_display.started_label %}
+            <span><span data-i18n="history.started">{{ t('history.started') }}</span> <time datetime="{{ session_display.started_iso }}">{{ session_display.started_label }}</time></span>
+          {% endif %}
+          {% if session_display.duration_label %}<span>{{ session_display.duration_label }}</span>{% endif %}
+        </div>
+      {% endif %}
     </div>
 
     <div class="action-row v2-summary-header__actions">
@@ -74,7 +58,6 @@
           </div>
           <div class="v2-coverage-main">
             <strong id="coverage-count" class="v2-coverage-count"></strong>
-            <span id="coverage-ratio" class="text-muted"></span>
           </div>
         </div>
 
@@ -108,7 +91,6 @@
       <div class="v2-section-head">
         <div class="v2-outcomes-head-left">
           <h2 id="outcomes-heading" data-i18n-phrase="{{ 'Kết quả từng câu' }}">{{ 'Kết quả từng câu' | tr }}</h2>
-          <span id="outcomes-count-meta" class="text-muted"></span>
         </div>
         <button id="toggle-outcomes-btn" class="btn btn--ghost btn--sm" type="button" hidden>
           <span data-i18n-phrase="{{ 'Mở rộng tất cả' }}">{{ 'Mở rộng tất cả' | tr }}</span>
@@ -121,33 +103,15 @@
     <!-- 3. 2-Column Grounded Strengths & Areas to Improve -->
     <section id="summary-findings" class="v2-findings-grid" aria-label="{{ 'Điểm mạnh và điểm cần cải thiện của phiên' | tr }}" hidden>
       <div class="card v2-summary-section finding-group finding-group--strength">
-        <div class="v2-finding-group-head">
-          <span class="badge badge--met">
-            {{ icon('check-circle', 14) }}
-            <span data-i18n-phrase="{{ 'Điểm mạnh có căn cứ' }}">{{ 'Điểm mạnh có căn cứ' | tr }}</span>
-          </span>
-        </div>
-        <h2 class="sr-only" data-i18n-phrase="{{ 'Điểm mạnh có căn cứ' }}">{{ 'Điểm mạnh có căn cứ' | tr }}</h2>
+        <h2 class="v2-finding-group-head" data-i18n-phrase="{{ 'Điểm mạnh có căn cứ' }}">{{ 'Điểm mạnh có căn cứ' | tr }}</h2>
         <div id="summary-strengths"></div>
       </div>
       <div class="card v2-summary-section finding-group finding-group--improvement">
-        <div class="v2-finding-group-head">
-          <span class="badge badge--unmet">
-            {{ icon('x-circle', 14) }}
-            <span data-i18n-phrase="{{ 'Điểm cần cải thiện' }}">{{ 'Điểm cần cải thiện' | tr }}</span>
-          </span>
-        </div>
-        <h2 class="sr-only" data-i18n-phrase="{{ 'Điểm cần cải thiện' }}">{{ 'Điểm cần cải thiện' | tr }}</h2>
+        <h2 class="v2-finding-group-head" data-i18n-phrase="{{ 'Điểm cần cải thiện' }}">{{ 'Điểm cần cải thiện' | tr }}</h2>
         <div id="summary-improvements"></div>
       </div>
       <div id="summary-unresolved-section" class="card v2-summary-section v2-findings-grid__full finding-group finding-group--unresolved" hidden>
-        <div class="v2-finding-group-head">
-          <span class="badge badge--unresolved">
-            {{ icon('help-circle', 14) }}
-            <span data-i18n-phrase="{{ 'Chưa đủ căn cứ để kết luận' }}">{{ 'Chưa đủ căn cứ để kết luận' | tr }}</span>
-          </span>
-        </div>
-        <h2 class="sr-only" data-i18n-phrase="{{ 'Chưa đủ căn cứ để kết luận' }}">{{ 'Chưa đủ căn cứ để kết luận' | tr }}</h2>
+        <h2 class="v2-finding-group-head" data-i18n-phrase="{{ 'Chưa đủ căn cứ để kết luận' }}">{{ 'Chưa đủ căn cứ để kết luận' | tr }}</h2>
         <div id="summary-unresolved"></div>
       </div>
     </section>

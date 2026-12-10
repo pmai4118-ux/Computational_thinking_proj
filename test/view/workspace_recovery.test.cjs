@@ -10,7 +10,7 @@ const script = fs.readFileSync(
   path.join(__dirname, "../../source/view/static/js/workspace.js"), "utf8"
 );
 
-function browser({ api, index = 0, leaveControls = false, i18n }) {
+function browser({ api, index = 0, leaveControls = true, i18n, initialText = "" }) {
   const handlers = new Map();
   const timers = new Map();
   const elements = new Map();
@@ -39,11 +39,17 @@ function browser({ api, index = 0, leaveControls = false, i18n }) {
   };
   element("#workspace-error").hidden = true;
   element("#workspace-status").hidden = true;
+  element("#answer-text").value = initialText;
+  element("#server-save-toast").hidden = true;
   if (leaveControls) {
     const dialog = element("#workspace-leave-dialog");
     dialog.open = false;
     dialog.showModal = () => { dialog.open = true; };
-    dialog.close = () => { dialog.open = false; handlers.get("#workspace-leave-dialog:close")?.(); };
+    dialog.close = (returnValue) => {
+      dialog.open = false;
+      if (returnValue !== undefined) dialog.returnValue = returnValue;
+      handlers.get("#workspace-leave-dialog:close")?.();
+    };
   }
 
   const sessionStorage = {
@@ -99,6 +105,8 @@ const input = (page, text) => {
   page.handlers.get("#answer-text:input")();
 };
 
+const openLeave = (page) => page.handlers.get("#workspace-back:click")({ preventDefault() {} });
+
 test("draft autosaves to the session API after typing", async () => {
   const saves = [];
   const page = browser({ api: { saveDraft: async (...args) => saves.push(args) } });
@@ -108,7 +116,11 @@ test("draft autosaves to the session API after typing", async () => {
   assert.equal(saves[0][0], "session-1");
   assert.equal(saves[0][1].question_id, "question-1");
   assert.equal(saves[0][1].text, "Bản nháp đã nhập");
-  assert.equal(page.element("#draft-label").textContent, "Đã lưu bản nháp");
+  assert.equal(page.element("#server-save-toast-text").textContent, "Đã lưu bản nháp");
+  assert.equal(page.element("#server-save-notice").textContent, "Đã lưu bản nháp");
+  assert.equal(page.element("#server-save-toast").hidden, false);
+  await page.fireTimer(4000);
+  assert.equal(page.element("#server-save-toast").hidden, true);
 });
 
 test('locale guard waits for the latest draft, then permits exactly the approved navigation', async () => {
@@ -154,7 +166,7 @@ test("back confirmation pauses autosave; staying preserves the draft and resumes
   const saves = [];
   const page = browser({ leaveControls: true, api: { saveDraft: async (_id, draft) => saves.push(draft.text) } });
   input(page, "Nội dung cần giữ khi ở lại");
-  page.handlers.get("#workspace-back:click")();
+  openLeave(page);
   assert.equal(page.element("#workspace-leave-dialog").open, true);
   assert.equal([...page.timers.values()].filter(t => t.delay === 600).length, 0);
   assert.deepEqual(saves, []);
@@ -166,32 +178,28 @@ test("back confirmation pauses autosave; staying preserves the draft and resumes
   assert.deepEqual(saves, ["Nội dung cần giữ khi ở lại"]);
 });
 
-test("confirmed back does not save again, discards only the current browser draft and avoids a second prompt", () => {
-  let saves = 0;
-  const page = browser({ leaveControls: true, api: { saveDraft: async () => { saves++; } } });
-  page.sessionStorage.setItem("draft:another-session:question", "Keep another draft");
-  input(page, "Thay đổi chưa lưu");
-  page.sessionStorage.setItem("draft:v2:session-1:question-1:v1", "Current outline");
-  page.handlers.get("#workspace-back:click")();
-  page.handlers.get("#workspace-leave-confirm:click")();
-  assert.equal(page.navigation, "/interview");
-  assert.equal(saves, 0);
-  assert.equal([...page.timers.values()].filter(t => t.delay === 600).length, 0);
-  assert.equal(page.sessionStorage.getItem("draft:session-1:question-1"), null);
-  assert.equal(page.sessionStorage.getItem("draft:v2:session-1:question-1:v1"), null);
-  assert.equal(page.sessionStorage.getItem("draft:another-session:question"), "Keep another draft");
+test("confirmed leave waits for the latest draft and keeps the session in history", async () => {
+  const saves = [];
+  let finish;
+  const page = browser({ api: {
+    saveDraft: async (_id, draft) => {
+      saves.push(draft);
+      await new Promise(resolve => { finish = resolve; });
+    },
+  } });
+  input(page, "Nội dung mới nhất");
+  openLeave(page);
+  const pending = page.handlers.get("#workspace-leave-confirm:click")();
+  await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+  assert.equal(saves[0].text, "Nội dung mới nhất");
+  assert.equal(saves[0].keep_in_history, true);
+  assert.equal(page.navigation, null);
+  finish();
+  await pending;
+  assert.equal(page.navigation, "/");
   let prevented = false;
   page.handlers.get("window:beforeunload")({ preventDefault() { prevented = true; } });
   assert.equal(prevented, false);
-});
-
-test("save and exit waits for the latest draft before leaving", async () => {
-  const saves = [];
-  const page = browser({ api: { saveDraft: async (_id, draft) => saves.push(draft.text) } });
-  input(page, "Nội dung mới nhất");
-  await page.handlers.get("#save-exit:click")({ preventDefault() {} });
-  assert.deepEqual(saves, ["Nội dung mới nhất"]);
-  assert.equal(page.navigation, "/");
 });
 
 test("blank answer is rejected without submitting", async () => {
@@ -261,7 +269,8 @@ test("beforeunload warns while an unsaved draft is dirty", () => {
 test("failed draft save keeps the answer visible and stays on the question", async () => {
   const page = browser({ api: { saveDraft: async () => { throw new Error("Không lưu được"); } } });
   input(page, "Bản nháp vẫn giữ trong ô");
-  await page.handlers.get("#save-exit:click")({ preventDefault() {} });
+  openLeave(page);
+  await page.handlers.get("#workspace-leave-confirm:click")();
   assert.equal(page.navigation, null);
   assert.equal(page.element("#answer-text").value, "Bản nháp vẫn giữ trong ô");
   assert.match(page.element("#workspace-error").textContent, /Không lưu được/);
@@ -274,7 +283,6 @@ test("stale api client without saveDraft shows clear reload guidance instead of 
   assert.equal(page.navigation, null);
   assert.equal(page.element("#answer-text").value, "Nội dung cần giữ nguyên");
   assert.match(page.element("#workspace-error").textContent, /Ctrl\+F5/);
-  assert.match(page.element("#draft-label").textContent, /Ctrl\+F5/);
 });
 
 test("coding box merges explanation and code into markdown fence and supports Tab/Enter indentation", async () => {
@@ -609,7 +617,7 @@ test("401 on autosave preserves newer local prose+code draft across login redire
   assert.match(syncedAfterLogin[0], /wallet_id/);
 });
 
-test("401 on autosave keeps auth redirect status label, preserves cleared draft over stale server draft, and suppresses save-exit error flash", async () => {
+test("401 on autosave keeps auth redirect status and preserves a cleared draft over the stale server draft", async () => {
   let authHook = null;
   const page1 = browser({
     initialText: "Bản nháp cũ trên máy chủ",
@@ -627,15 +635,15 @@ test("401 on autosave keeps auth redirect status label, preserves cleared draft 
   // User clears the stale server draft to empty when cookie has expired.
   input(page1, "");
   await page1.fireTimer(600);
-  // Status label must keep the auth-redirect message instead of being overwritten by generic offline catch.
-  assert.match(page1.element("#draft-label").textContent, /Đang chuyển tới trang đăng nhập/);
+  assert.match(page1.element("#workspace-status").textContent, /Đang chuyển tới trang đăng nhập/);
   assert.equal(page1.sessionStorage.getItem("draft:session-1:question-1"), "");
   assert.equal(page1.sessionStorage.getItem("draft:auth_recovery:session-1:question-1"), "1");
 
-  // Clicking #save-exit on 401 must not flash #workspace-error during redirect.
+  // The leave action must not flash an error or race the sign-in redirect.
   page1.element("#workspace-error").hidden = true;
-  await page1.handlers.get("#save-exit:click")({ preventDefault() {} });
+  openLeave(page1);
   assert.equal(page1.element("#workspace-error").hidden, true);
+  assert.equal(page1.navigation, null);
 
   // Returning after re-login must keep the cleared empty draft rather than resurrecting the stale server draft.
   const elements2 = new Map();

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 import json
 import logging
 from pathlib import Path
@@ -131,6 +131,32 @@ class SessionSnapshot:
     evaluated_count: int
     current_draft: str | None = None
     slot_categories: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class SessionTiming:
+    """Wall-clock timing for a session, including any time spent away."""
+
+    started_at: datetime | None
+    elapsed: timedelta | None
+
+    @classmethod
+    def from_session(cls, session: Session) -> SessionTiming:
+        started_at = session.created_at
+        if started_at is not None and started_at.tzinfo is None:
+            started_at = started_at.replace(tzinfo=UTC)
+        ended_at = session.updated_at
+        if started_at is None or ended_at is None or session.state not in {
+            SessionState.COMPLETED,
+            SessionState.ENDED_EARLY,
+        }:
+            return cls(started_at, None)
+
+        # The terminal transition records updated_at. Grading writes separately.
+        if ended_at.tzinfo is None:
+            ended_at = ended_at.replace(tzinfo=UTC)
+        elapsed = ended_at - started_at
+        return cls(started_at, elapsed if elapsed >= timedelta(0) else None)
 
 
 @dataclass(frozen=True, slots=True)

@@ -384,35 +384,6 @@ body.home-page .v2-home-section__title {
   color: var(--text-primary, #17181F);
 }
 
-body.home-page .v2-home-steps-grid {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(18px, 1.6vw, 24px);
-}
-
-body.home-page .v2-home-step-card {
-  padding: 20px;
-  border-radius: 14px;
-  background: var(--bg-surface, #FFFFFF);
-  border: 1px solid var(--border-default, #E4DFD3);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-body.home-page .v2-home-step-card__num {
-  font-family: var(--font-sans);
-  font-size: 13px;
-  line-height: 18px;
-  font-weight: 500;
-  color: var(--primary-default, #0B4E4A);
-}
-
-body.home-page .v2-home-step-card h3,
 body.home-page .v2-home-tool-card h3 {
   margin: 0;
   font-family: var(--font-sans);
@@ -422,7 +393,6 @@ body.home-page .v2-home-tool-card h3 {
   color: var(--text-primary, #17181F);
 }
 
-body.home-page .v2-home-step-card p,
 body.home-page .v2-home-tool-card p {
   margin: 0;
   font-family: var(--font-sans);
@@ -573,7 +543,6 @@ body.home-page .v2-public-footer__license {
   }
 
   body.home-page .v2-home-specimen-crits,
-  body.home-page .v2-home-steps-grid,
   body.home-page .v2-home-tools-grid {
     grid-template-columns: 1fr;
   }

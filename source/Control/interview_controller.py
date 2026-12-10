@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import datetime
 import logging
 import secrets
 from typing import TYPE_CHECKING
@@ -45,6 +44,7 @@ from source.service.interview_service import (
     SessionForbiddenError,
     SessionNotFoundError,
     SessionSnapshot,
+    SessionTiming,
     UnsupportedBlueprintError,
 )
 
@@ -403,25 +403,25 @@ class InterviewController:
             views.append(self._snapshot_to_dto(snap))
         return tuple(views)
 
-    def list_session_created_at_for_owner(
+    def list_session_timing_for_owner(
         self,
         *,
         owner_token: str | None,
-    ) -> dict[SessionId, datetime]:
-        """Return creation timestamps for an owner's sessions for page presentation."""
+    ) -> dict[SessionId, SessionTiming]:
+        """Return timing for sessions in the current learner's history."""
         if not owner_token or not owner_token.strip():
             return {}
         owner_hash = hash_owner_token(owner_token.strip())
         sessions = self._service.list_owner_sessions(owner_token_hash=owner_hash)
-        return {sess.id: sess.created_at for sess in sessions}
+        return {sess.id: SessionTiming.from_session(sess) for sess in sessions}
 
-    def get_session_created_at(
+    def get_session_timing(
         self,
         session_id: SessionId,
         *,
         owner_token: str | None,
-    ) -> datetime | None:
-        """Return creation timestamp for an owned session without changing API DTOs."""
+    ) -> SessionTiming | None:
+        """Return timing for a single owned session."""
         if not owner_token or not owner_token.strip():
             return None
         owner_hash = hash_owner_token(owner_token.strip())
@@ -432,7 +432,7 @@ class InterviewController:
             )
         except (SessionNotFoundError, SessionForbiddenError, SessionExpiredError):
             return None
-        return snapshot.session.created_at
+        return SessionTiming.from_session(snapshot.session)
 
     def next_question(
         self,

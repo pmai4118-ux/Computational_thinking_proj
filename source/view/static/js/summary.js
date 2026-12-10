@@ -15,12 +15,10 @@
   const activity = window.InterviewActivity?.mount("summary-activity", statusBox);
   const stateBadge = document.querySelector("#summary-state");
   const coverageCount = document.querySelector("#coverage-count");
-  const coverageRatio = document.querySelector("#coverage-ratio");
   const unanswered = document.querySelector("#unanswered-categories");
   const unresolved = document.querySelector("#unresolved-categories");
   const unansweredCountEl = document.querySelector("#unanswered-count");
   const unresolvedCountEl = document.querySelector("#unresolved-count");
-  const outcomesCountMeta = document.querySelector("#outcomes-count-meta");
   const toggleOutcomesBtn = document.querySelector("#toggle-outcomes-btn");
   const outcomesList = document.querySelector("#outcomes-list");
   const outcomesEmpty = document.querySelector("#outcomes-empty");
@@ -86,10 +84,10 @@
   function appendValues(list, values) {
     if (!list) return;
     list.replaceChildren();
+    list.hidden = !values?.length;
     for (const value of values || []) {
       list.append(node("li", "", categoryNamesBase[value] ? categoryName(value) : humanizeId(value)));
     }
-    if (!values || values.length === 0) list.append(node("li", "", localeText("Không có")));
   }
 
   function buildCriterionLabelMap(observedGaps, reportDetails) {
@@ -162,16 +160,12 @@
       return {
         cls: "badge badge--error",
         text: isEn ? "Evaluation failed" : "Lỗi đối chiếu",
-        scoreText: isEn ? "Answer preserved" : "Giữ nguyên bài gốc",
-        scoreMuted: true,
       };
     }
     if (outcome.total_score === null || outcome.total_score === undefined) {
       return {
         cls: "badge badge--unresolved",
         text: isEn ? "Insufficient evidence" : "Chưa đủ bằng chứng",
-        scoreText: isEn ? "Score withheld" : "Chưa tính tổng",
-        scoreMuted: false,
       };
     }
     if (outcome.maximum_score && outcome.total_score === outcome.maximum_score) {
@@ -211,13 +205,13 @@
       : localeText("Câu");
     summaryCol.append(node("span", "v2-outcome-index", indexLabel));
 
-    const catChip = node("span", "v2-type-chip", categoryName(outcome.category) || localeText("Câu trả lời kỹ thuật"));
-    catChip.setAttribute("data-category", outcome.category || "");
-    summaryCol.append(catChip);
-
     const titleWrap = node("div", "v2-outcome-title-wrap");
-    const questionTitle = outcome.question_title || categoryName(outcome.category) || localeText("Câu trả lời kỹ thuật");
+    const category = categoryName(outcome.category);
+    const questionTitle = outcome.question_title?.trim() || category || localeText("Câu trả lời kỹ thuật");
     titleWrap.append(inlineMdNode("h3", "v2-outcome-title", questionTitle));
+    if (category && category.toLowerCase() !== questionTitle.toLowerCase()) {
+      titleWrap.append(node("p", "outcome-note-line", category));
+    }
 
     if (outcome.unresolved_criteria_count > 0) {
       titleWrap.append(node("p", "outcome-note-line", fmt("display.unresolved_count", {n:outcome.unresolved_criteria_count}, `${outcome.unresolved_criteria_count} tiêu chí chưa đủ bằng chứng (không tính 0 điểm).`)));
@@ -268,17 +262,18 @@
       rightCol.append(retry);
     }
 
-    if (outcome.answer_ref && outcome.answer_ref.id) {
-      const isPendingEval = ["pending", "processing"].includes(outcome.evaluation_status);
-      const reviewLabel = isPendingEval
-        ? ui("phrase.fee50c4328b7", "Xem bài đã nộp")
-        : localeText("Xem căn cứ");
-      const review = node("a", "v2-outcome-link", reviewLabel);
+    const hasAnswerText = outcome.answer_text !== null && outcome.answer_text !== undefined;
+    const hasFindings = Boolean(detail?.findings?.length);
+    const hasEvaluation = outcome.evaluation_status === "completed";
+    let review = null;
+    if (outcome.answer_ref?.id && (hasEvaluation || !hasAnswerText)) {
+      const reviewLabel = hasEvaluation ? localeText("Xem căn cứ") : ui("phrase.fee50c4328b7", "Xem bài đã nộp");
+      review = node("a", "v2-outcome-link", reviewLabel);
       const reviewUrl = new URL(`/sessions/${encodeURIComponent(sessionId)}/review`, window.location.origin);
       reviewUrl.searchParams.set("answer_id", outcome.answer_ref.id);
       reviewUrl.searchParams.set("revision", String(outcome.answer_ref.revision));
       review.href = reviewUrl.toString();
-      rightCol.append(review);
+      if (!hasFindings) rightCol.append(review);
     }
     mainRow.append(rightCol);
     item.append(mainRow);
@@ -316,7 +311,7 @@
       else auxRow.append(reference);
     }
 
-    if (outcome.answer_text !== null && outcome.answer_text !== undefined) {
+    if (hasAnswerText) {
       const details = node("details", "outcome-saved-answer");
       const answerKey = outcome.answer_ref ? `${outcome.answer_ref.id}:${outcome.answer_ref.revision}` : "";
       if (answerKey) {
@@ -330,7 +325,6 @@
       auxRow.append(details);
     }
 
-    const hasFindings = Boolean(detail && detail.findings && detail.findings.length);
     let drawer = null;
     const subActions = node("div", "outcome-card__subrow action-row");
     if (hasFindings) {
@@ -342,6 +336,8 @@
       expandBtn.setAttribute("aria-expanded", String(allDetailsExpanded));
 
       drawer = node("div", "outcome-details");
+      drawer.id = `outcome-details-${index}`;
+      expandBtn.setAttribute("aria-controls", drawer.id);
       drawer.hidden = !allDetailsExpanded;
       const metCount = detail.findings.filter((f) => f.status === "met").length;
       const head = node("div", "outcome-details__head");
@@ -386,6 +382,7 @@
         findingsList.append(li);
       }
       drawer.append(findingsList);
+      if (review) drawer.append(review);
 
       expandBtn.addEventListener("click", () => {
         const nextState = Boolean(drawer.hidden);
@@ -795,12 +792,6 @@
         : "badge badge--unresolved";
 
     coverageCount.textContent = fmt("display.results_count", {n:data.completed_question_count,total:data.total_question_count}, `Có kết quả ${data.completed_question_count} / ${data.total_question_count} câu`);
-    if (coverageRatio) {
-      const ratio = data.total_question_count > 0
-        ? Math.round((data.completed_question_count / data.total_question_count) * 100)
-        : 0;
-      coverageRatio.textContent = fmt("display.coverage", {n:ratio}, `(${ratio}% phản hồi đã có kết quả)`);
-    }
     if (unansweredCountEl) {
       unansweredCountEl.textContent = fmt("display.questions", {n:(data.unanswered_categories || []).length}, `${(data.unanswered_categories || []).length} câu`);
     }
@@ -889,14 +880,6 @@
       }
       outcomesList.append(card);
     });
-    if (outcomesCountMeta) {
-      const pending = Boolean(report && report.status === "assessing");
-      outcomesCountMeta.textContent = rawOutcomes.length
-        ? (pending
-            ? fmt("display.provisional_count", { completed: data.completed_question_count, total: rawOutcomes.length }, `· Tạm tính từ ${data.completed_question_count}/${rawOutcomes.length} câu đã chấm`)
-            : fmt("display.session_questions", { n: rawOutcomes.length }, `· ${rawOutcomes.length} câu trong phiên`))
-        : "";
-    }
     updateToggleAllButton(hasAnyDetails);
     outcomesEmpty.hidden = Boolean(rawOutcomes.length);
 
@@ -906,7 +889,7 @@
     const pending = report && report.status === "assessing";
     statusBox.hidden = !pending;
     if (pending) {
-      activity?.start({ kind: "assessment", title: localeText("AI đang đối chiếu phiên phỏng vấn"), description: localeText("Bài làm đã lưu. Kết quả từng câu sẽ xuất hiện ngay khi đối chiếu hoàn tất; bạn có thể quay lại trang này bất cứ lúc nào."), completed: report.overview.evaluated_count, total: report.overview.answered_count, skeleton: false });
+      activity?.stop();
       statusBox.replaceChildren(document.createTextNode(
         fmt("display.assessing_session", {completed:report.overview.evaluated_count,total:report.overview.answered_count}, `Tạm tính từ ${report.overview.evaluated_count}/${report.overview.answered_count} câu đã chấm. Bạn có thể đọc trước các câu đã nộp bên dưới; kết quả sẽ tự cập nhật. `)
       ));

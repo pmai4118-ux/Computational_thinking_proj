@@ -181,7 +181,7 @@ def test_q06_summary_and_review_provide_failed_evaluation_recovery(
     workspace_js = (STATIC_JS_DIR / "workspace.js").read_text(encoding="utf-8")
     evidence_js = (STATIC_JS_DIR / "evidence.js").read_text(encoding="utf-8")
     summary_js = (STATIC_JS_DIR / "summary.js").read_text(encoding="utf-8")
-    assert '"#save-exit"' in workspace_js
+    assert '"#workspace-leave-confirm"' in workspace_js
     assert "api.submitAnswer" in workspace_js
     assert "retrySavedEvaluation" in evidence_js
     assert "#retry-review-evaluation" in evidence_js

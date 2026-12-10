@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import inspect
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta, timezone
 import json
 from pathlib import Path
 import re
@@ -32,6 +32,7 @@ from source.Control.interview_controller import (
     ApiControllerError,
     InterviewController,
     OWNER_COOKIE_NAME,
+    SessionTiming,
     apply_owner_cookie,
     ensure_owner_cookie_token,
 )
@@ -90,7 +91,7 @@ def _supports_split_session_levels() -> bool:
 def _format_session_display(
     session_dto,
     *,
-    created_at: datetime | None,
+    timing: SessionTiming | None,
     index: int | None = None,
 ) -> dict[str, str]:
     """Build learner-friendly labels while keeping technical IDs secondary."""
@@ -105,33 +106,24 @@ def _format_session_display(
     level_label = LEVEL_LABELS.get(raw_level, "Intern / Fresher")
     if is_en:
         kind_label = "Targeted practice" if is_practice else "Mock interview session"
-        subtitle = "Single question · Question Bank" if is_practice else f"{track_label} · {level_label}"
     else:
         kind_label = "Lượt luyện bổ trợ" if is_practice else "Phiên luyện phỏng vấn"
-        subtitle = "Câu hỏi đơn · Kho câu hỏi" if is_practice else f"{track_label} · {level_label}"
+    subtitle = "" if is_practice else f"{track_label} · {level_label}"
     ordinal = f" #{index}" if index is not None else ""
     short_title = f"{kind_label}{ordinal}"
-    role_meta = "" if is_practice else f" · {track_label} ({level_label})"
-    created_label = ""
-    if created_at is not None:
-        aware = (
-            created_at.replace(tzinfo=timezone.utc)
-            if created_at.tzinfo is None
-            else created_at
+    started = timing.started_at.astimezone(VIETNAM_TZ) if timing and timing.started_at else None
+    duration_label = ""
+    if timing and timing.elapsed is not None:
+        minutes = timing.elapsed // timedelta(minutes=1)
+        duration_label = (
+            t("history.duration_minutes", n=minutes) if minutes else t("history.duration_short")
         )
-        created_label = aware.astimezone(VIETNAM_TZ).strftime("%d/%m/%Y %H:%M")
-        title = f"{kind_label}{ordinal}{role_meta} · {created_label}"
-    else:
-        unit = "questions" if is_en else "câu"
-        title = f"{kind_label}{ordinal}{role_meta} ({session_dto.progress.total_questions} {unit})"
     return {
-        "title": title,
         "short_title": short_title,
         "subtitle": subtitle,
-        "kind_label": kind_label,
-        "track_label": track_label,
-        "level_label": level_label,
-        "created_label": created_label,
+        "started_label": started.strftime("%d/%m/%Y %H:%M") if started else "",
+        "started_iso": started.isoformat() if started else "",
+        "duration_label": duration_label,
     }
 
 
@@ -141,7 +133,7 @@ def _build_session_labels(
     *,
     owner_token: str | None,
 ) -> dict[str, dict[str, str]]:
-    created_map = controller.list_session_created_at_for_owner(owner_token=owner_token)
+    timings = controller.list_session_timing_for_owner(owner_token=owner_token)
     total = len(sessions)
     labels: dict[str, dict[str, str]] = {}
     for position, item in enumerate(sessions):
@@ -149,7 +141,7 @@ def _build_session_labels(
         ordinal = total - position if total > 1 else 1
         labels[str(item.session_id)] = _format_session_display(
             item,
-            created_at=created_map.get(item.session_id),
+            timing=timings.get(item.session_id),
             index=ordinal,
         )
     return labels
@@ -869,12 +861,11 @@ def build_pages_router(
         if session_dto.progress.answered_count >= session_dto.progress.total_questions:
             return RedirectResponse(url=f"/sessions/{session_id}/summary", status_code=303)
         owner_token = request.cookies.get(OWNER_COOKIE_NAME)
-        created_at = controller.get_session_created_at(SessionId(session_id), owner_token=owner_token)
+        timing = controller.get_session_timing(SessionId(session_id), owner_token=owner_token)
         html = workspace_template.render(
             demo_mode_label=controller.demo_mode_label,
             session=session_dto,
-            session_display=_format_session_display(session_dto, created_at=created_at),
-            session_started_at=created_at.isoformat() if created_at else "",
+            session_started_at=timing.started_at.isoformat() if timing and timing.started_at else "",
             submission_id=token_urlsafe(16),
             answer_text=session_dto.current_draft or "",
         )
@@ -1107,7 +1098,7 @@ def build_pages_router(
         if not _session_can_open_results(session_dto):
             return RedirectResponse(url=f"/sessions/{session_id}", status_code=303)
         owner_token = request.cookies.get(OWNER_COOKIE_NAME)
-        created_at = controller.get_session_created_at(
+        timing = controller.get_session_timing(
             SessionId(session_id),
             owner_token=owner_token,
         )
@@ -1116,7 +1107,7 @@ def build_pages_router(
             session=session_dto,
             session_display=_format_session_display(
                 session_dto,
-                created_at=created_at,
+                timing=timing,
             ),
         )
         return HTMLResponse(content=html)

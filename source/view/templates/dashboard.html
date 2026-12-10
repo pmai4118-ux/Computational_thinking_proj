@@ -6,6 +6,7 @@
 {% block body_class %}dashboard-body{% endblock %}
 {% block extra_head %}
   <link rel="stylesheet" href="/static/css/dashboard.css?v={{ asset_v | default('20261205-v4') }}">
+  <link rel="stylesheet" href="/static/css/practice_guide.css?v={{ asset_v | default('20261205-v4') }}">
 {% endblock %}
 
 {% block content %}
@@ -112,6 +113,8 @@
       {% endif %}
     </div>
   </section>
+
+  {% include "partials/practice_guide.html" %}
 
   <!-- 3. 2-Column Core Overview: LeetCode-Style 4-Level Statistics Card + Recent Areas to Improve -->
   <div class="dash-mid-grid">

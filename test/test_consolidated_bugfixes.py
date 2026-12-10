@@ -1225,8 +1225,8 @@ def test_setup_context_aware_from_candidate_profile_and_jd_analysis_plus_shell_d
         assert setup_intern.status_code == 200
         assert re.search(r'<option\b[^>]*value="java_backend"[^>]*selected', setup_intern.text)
         assert re.search(r'<option\b[^>]*value="intern"[^>]*selected', setup_intern.text)
-        assert "6 câu · đủ 4 dạng bài" in setup_intern.text
-        assert "6 câu (đủ 4 dạng)" in setup_intern.text
+        assert '<dd id="summary-count-text">6</dd>' in setup_intern.text
+        assert re.search(r'<li\b[^>]*id="slot-preview-7"[^>]*\bhidden\b', setup_intern.text)
 
         # 2. Create a JD analysis for Python Fresher and open /setup?jd_analysis_id=...
         jd_res = client.post(
