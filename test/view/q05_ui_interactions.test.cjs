@@ -157,7 +157,7 @@ function runExercisePage({ payload, skillId = "", exerciseId = "", startPractice
   return { querySelector, getNavigatedTo: () => navigatedTo };
 }
 
-function runEvidencePage({ payload }) {
+function runEvidencePage({ payload, sideBySide = false }) {
   const scrollCalls = [];
   const elements = new Map();
   const root = new FakeNode("section");
@@ -168,6 +168,7 @@ function runEvidencePage({ payload }) {
     currentIndex: "0",
     currentAnswerId: "answer.1",
     currentAnswerRevision: "1",
+    sideBySide: String(sideBySide),
   };
   elements.set("[data-answer-review]", root);
 
@@ -408,4 +409,47 @@ test("UI-05: selection does not scroll a hidden answer; the detail tab scrolls t
   buttons[1].click();
   assert.equal(page.scrollCalls.length, 1);
   assert.equal(page.scrollCalls[0].text, quote2);
+});
+
+test("review criterion header expands and collapses the single evidence panel", async () => {
+  const payload = {
+    result: {
+      status: "completed",
+      answer_text: "Một câu trả lời ngắn.",
+      total_score: 0,
+      maximum_score: 2,
+      criterion_checks: [{
+        criterion_id: "c1",
+        criterion_label: "Giải thích cách kiểm chứng",
+        status: "unmet",
+        score: 0,
+        max_score: 2,
+        explanation: "Chưa nêu cách kiểm chứng.",
+        evidence: [{ observation: "Bài viết chỉ mô tả kết quả." }],
+      }],
+    },
+    feedback_items: [{
+      criterion_id: "c1",
+      message: "0/2 điểm. Cần ví dụ cụ thể. Chưa nêu cách kiểm chứng.",
+    }],
+  };
+  const page = runEvidencePage({ payload, sideBySide: true });
+  await flush();
+
+  const list = page.querySelector("#criteria-list");
+  const button = list.querySelector(".criterion-button");
+  const panel = page.querySelector("#active-criterion-panel");
+  const feedback = page.querySelector("#evidence-detail").querySelector(".feedback-section");
+  assert.equal(button.getAttribute("aria-expanded"), "true");
+  assert.equal(button.getAttribute("aria-controls"), "active-criterion-panel");
+  assert.equal(panel.hidden, false);
+  assert.equal(feedback.querySelector("p").textContent, "Cần ví dụ cụ thể.");
+  assert.equal(list.querySelector(".criterion-card__cta"), null);
+
+  button.click();
+  assert.equal(button.getAttribute("aria-expanded"), "false");
+  assert.equal(panel.hidden, true);
+  button.click();
+  assert.equal(button.getAttribute("aria-expanded"), "true");
+  assert.equal(panel.hidden, false);
 });

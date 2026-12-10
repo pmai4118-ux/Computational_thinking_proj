@@ -48,9 +48,10 @@ function assertPendingRow(list, status) {
   assert.equal(row.dataset.evaluationState, status);
   assert.equal(row.children[0].className, "outcome-card__main");
   const actions = row.children[0].children.find((child) => child.className === "outcome-card__right");
-  assert.deepEqual(actions.children.map((child) => child.className), ["v2-status-assessing", "v2-outcome-link"]);
+  assert.deepEqual(actions.children.map((child) => child.className), ["v2-status-assessing"]);
   assert.equal(actions.children[0].textContent, "Đang đánh giá…");
-  assert.equal(actions.children[1].href, "http://localhost/sessions/session-1/review?answer_id=answer-1&revision=1");
+  const [savedAnswer] = findDetails(row);
+  assert.equal(savedAnswer.children[1].textContent, "Nguyên văn câu trả lời đã lưu.");
 }
 
 test("background summary polling shows progress, avoids auto-evaluate, and preserves open answers", async () => {
@@ -186,4 +187,44 @@ test("background summary polling shows progress, avoids auto-evaluate, and prese
   assert.deepEqual(exerciseLinks(firstPriority), [filteredUrl(firstExercise), filteredUrl(secondExercise)]);
   assert.deepEqual(exerciseLinks(nextPriority), [filteredUrl(thirdExercise)]);
   assert.equal(firstPriority.children.at(-1).tag, "details");
+});
+
+test("a session ended before the first submission shows unanswered questions without scores", async () => {
+  const elements = new Map();
+  const element = (selector) => {
+    if (!elements.has(selector)) elements.set(selector, new Node());
+    return elements.get(selector);
+  };
+  element("[data-session-summary]").dataset.sessionId = "session-ended";
+  const payload = {
+    state: "ended_early",
+    completed_question_count: 0,
+    total_question_count: 2,
+    unanswered_categories: ["programming_knowledge", "technical_case"],
+    unresolved_categories: [],
+    outcomes: [],
+    observed_gaps: [],
+  };
+  const window = {
+    InterviewApi: { getSessionSummary: async () => payload },
+    location: { origin: "http://localhost" },
+    clearTimeout() {},
+  };
+  const document = {
+    querySelector: element,
+    createElement: (tag) => new Node(tag),
+    createTextNode: (value) => ({ textContent: value }),
+  };
+  vm.runInNewContext(script, { window, document, URL, encodeURIComponent });
+  await flush();
+
+  assert.equal(element("#summary-state").textContent, "Kết thúc sớm");
+  assert.equal(element("#summary-status").hidden, true);
+  const rows = element("#outcomes-list").children;
+  assert.equal(rows.length, 2);
+  for (const row of rows) {
+    assert.equal(row.dataset.evaluationState, "unanswered");
+    const actions = row.children[0].children.find((child) => child.className === "outcome-card__right");
+    assert.deepEqual(actions.children.map((child) => child.textContent), ["Chưa trả lời", "Không tính 0 điểm"]);
+  }
 });

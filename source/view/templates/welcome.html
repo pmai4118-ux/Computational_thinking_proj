@@ -4,7 +4,10 @@
 {% set active_lang = lang | default(current_lang()) %}
 {% block title %}{{ 'Trang chủ — interviewUS' | tr }}{% endblock %}
 {% block body_class %}home-page{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/homepage.css?v={{ asset_v | default('20261204-v3') }}">{% endblock %}
+{% block extra_head %}
+  <link rel="stylesheet" href="/static/css/homepage.css?v={{ asset_v | default('20261204-v3') }}">
+  <link rel="stylesheet" href="/static/css/practice_guide.css?v={{ asset_v | default('20261204-v3') }}">
+{% endblock %}
 
 {% block public_header %}
 <header class="v2-public-header">
@@ -73,6 +76,7 @@
         {% endif %}
       </div>
 
+      {% include "partials/practice_guide.html" %}
     </div>
 
     <figure class="v2-home-specimen-figure">
@@ -113,26 +117,7 @@
     </figure>
   </section>
 
-  <!-- Section 2: 3-Step Session Workflow -->
-  <section id="how-it-works" class="v2-home-section" aria-labelledby="how-it-works-heading">
-    <h2 id="how-it-works-heading" class="v2-home-section__title" data-i18n="home.session_workflow">{{ t('home.session_workflow') }}</h2>
-    <ol class="v2-home-steps-grid">
-      <li class="v2-home-step-card">
-        <h3 data-i18n="home.step_answer">{{ t('home.step_answer') }}</h3>
-        <p data-i18n="home.step_answer_desc">{{ t('home.step_answer_desc') }}</p>
-      </li>
-      <li class="v2-home-step-card">
-        <h3 data-i18n="home.step_evidence">{{ t('home.step_evidence') }}</h3>
-        <p data-i18n="home.step_evidence_desc">{{ t('home.step_evidence_desc') }}</p>
-      </li>
-      <li class="v2-home-step-card">
-        <h3 data-i18n="home.step_review">{{ t('home.step_review') }}</h3>
-        <p data-i18n="home.step_review_desc">{{ t('home.step_review_desc') }}</p>
-      </li>
-    </ol>
-  </section>
-
-  <!-- Section 3: 4 Equal-Height Toolkit Cards -->
+  <!-- Practice tools -->
   <section class="v2-home-section" aria-labelledby="ecosystem-heading">
     <h2 id="ecosystem-heading" class="v2-home-section__title" data-i18n-phrase="Bộ công cụ luyện tập kỹ thuật">{{ 'Bộ công cụ luyện tập kỹ thuật' | tr }}</h2>
     <div class="v2-home-tools-grid">

@@ -35,13 +35,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
+  gap: 6px;
   height: 36px;
-  padding: 0;
+  padding: 0 8px;
   border-radius: 8px;
   border: 1px solid var(--border-default);
   background: var(--bg-canvas);
   color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.8125rem;
+  white-space: nowrap;
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -189,36 +192,8 @@
   min-width: 0;
 }
 
-.v2-save-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 175px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 4px 10px;
-  border-radius: 6px;
-  background: var(--bg-sunken);
-  border: 1px solid var(--border-hairline);
-  color: var(--text-secondary);
-}
-
-.v2-save-chip svg {
-  flex-shrink: 0;
-}
-
-.v2-save-status {
-  font-family: var(--font-sans);
-  font-size: 0.78125rem; /* 12.5px */
-  font-weight: 500;
-  line-height: 1.4;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.v2-focus-topbar__right {
+  grid-column: 3;
 }
 
 .v2-theme-toggle--compact {
@@ -230,11 +205,6 @@
 .v2-theme-toggle--compact .v2-theme-btn {
   min-height: 30px;
   padding: 3px 6px;
-}
-
-.v2-save-exit-btn {
-  white-space: nowrap;
-  font-weight: 500;
 }
 
 /* Overflow ⋯ Menu for Early End (S6) */
@@ -307,8 +277,8 @@
 /* S8: Server Save Toast */
 .v2-save-toast {
   position: fixed;
-  top: 76px;
-  right: 28px;
+  bottom: 20px;
+  right: 20px;
   z-index: 70;
   display: inline-flex;
   align-items: center;
@@ -322,6 +292,7 @@
   font-size: 0.8125rem;
   font-weight: 500;
   box-shadow: 0 6px 20px rgba(23, 24, 31, 0.18);
+  pointer-events: none;
 }
 
 .v2-focus-banner {
@@ -373,19 +344,6 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.v2-subtle-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 10px;
-  border-radius: 6px;
-  background: var(--bg-sunken);
-  color: var(--text-secondary);
-  font-family: var(--font-sans);
-  font-size: 0.78125rem; /* 12.5px */
-  font-weight: 500;
-  line-height: 1.44;
 }
 
 .v2-source-inline {
@@ -496,8 +454,34 @@
   font-family: var(--font-mono);
   font-size: 0.84375rem; /* 13.5px */
   line-height: 1.62; /* ~22px */
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
   overflow-x: auto;
+  counter-reset: reference-line;
 }
+
+.workspace-code-line {
+  counter-increment: reference-line;
+}
+
+.workspace-code-line__number {
+  display: inline-block;
+  box-sizing: content-box;
+  width: 3ch;
+  padding-right: 1ch;
+  margin-right: 1ch;
+  border-right: 1px solid var(--code-border, #2C2F3B);
+  color: #AAB5C7;
+  text-align: right;
+  user-select: none;
+}
+
+.workspace-code-line__number::before { content: counter(reference-line); }
+.workspace-code-token--keyword { color: #D6B5FF; }
+.workspace-code-token--string { color: #B5E5A8; }
+.workspace-code-token--number { color: #FFD092; }
+.workspace-code-token--comment { color: #AAB5C7; }
 
 /* Collapsible Hint Disclosure */
 .v2-hint-disclosure {
@@ -676,6 +660,11 @@
   font-family: var(--font-sans);
   font-size: 0.8125rem;
   font-weight: 600;
+}
+
+.coding-box__lang {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
 }
 
 .coding-box__actions {
@@ -886,10 +875,6 @@
     gap: 12px;
   }
 
-  .v2-save-chip {
-    max-width: 165px;
-  }
-
   .v2-focus-banner {
     width: calc(100% - 32px);
   }
@@ -930,12 +915,6 @@
     width: 100%;
     justify-content: flex-start;
     padding-top: 2px;
-  }
-
-  .v2-save-chip {
-    max-width: 132px;
-    min-width: 0;
-    flex: 0 1 auto;
   }
 
   .v2-stepper {
@@ -1018,12 +997,6 @@
     display: none;
   }
 
-  .v2-focus-topbar__right .v2-save-chip {
-    order: 10;
-    flex: 1 1 100%;
-    max-width: 100%;
-    justify-content: flex-start;
-  }
 }
 
 @media (max-width: 48rem) {
@@ -1037,11 +1010,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 10px;
-  border: 1px solid var(--border-default);
-  border-radius: 8px;
-  background: var(--primary-soft);
-  color: var(--primary-default);
+  color: var(--text-secondary);
   font-size: 0.75rem;
   white-space: nowrap;
 }
