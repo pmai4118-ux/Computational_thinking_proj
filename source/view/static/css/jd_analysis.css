@@ -1500,10 +1500,10 @@ html[data-theme="dark"] .v2-jd-page .v2-jd-raw-viewer mark.jd-mark--in-scope.is-
 
 @keyframes jdScanSweep {
   0% {
-    transform: translateY(-6px);
+    transform: translateY(-4px);
   }
   100% {
-    transform: translateY(108px);
+    transform: translateY(var(--jd-scan-travel, 108px));
   }
 }
 
@@ -1667,6 +1667,7 @@ html[data-theme="dark"] .v2-jd-analyzer-pill {
 
 .v2-jd-scanner-viewport {
   position: relative;
+  min-height: 5.5rem;
   max-height: 8.75rem;
   overflow: hidden;
   padding: 10px 12px;
@@ -1677,6 +1678,8 @@ html[data-theme="dark"] .v2-jd-analyzer-pill {
 }
 
 .v2-jd-scanner-text {
+  position: relative;
+  z-index: 0;
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1708,20 +1711,45 @@ html[data-theme="dark"] .v2-jd-scan-mark {
   left: 0;
   right: 0;
   top: 0;
-  height: 20px;
+  height: 30px;
+  z-index: 2;
   pointer-events: none;
-  background: rgba(255, 212, 59, 0.18);
-  border-bottom: 1.5px solid var(--marker-underline, #B98900);
-  animation: jdScanSweep 2.6s var(--ease-in-out) infinite alternate;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 240, 179, 0) 0%,
+    rgba(255, 212, 59, 0.34) 58%,
+    rgba(217, 155, 0, 0.44) 100%
+  );
+  border-bottom: 2px solid var(--marker-underline, #B98900);
+  box-shadow: 0 2px 10px rgba(185, 137, 0, 0.28);
+  will-change: transform;
+  animation: jdScanSweep 2.4s var(--ease-in-out, ease-in-out) infinite alternate;
 }
 
 html[data-theme="dark"] .v2-jd-scan-beam {
-  background: rgba(245, 176, 65, 0.14);
-  border-bottom-color: var(--marker-underline, #F5B041);
+  background: linear-gradient(
+    180deg,
+    rgba(245, 176, 65, 0) 0%,
+    rgba(245, 176, 65, 0.20) 58%,
+    rgba(245, 176, 65, 0.36) 100%
+  );
+  border-bottom: 2px solid var(--marker-underline, #F5B041);
+  box-shadow: 0 2px 10px rgba(245, 176, 65, 0.32);
 }
 
 .v2-jd-scanner-fade {
-  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 26px;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0), var(--bg-surface, #FFFFFF));
+}
+
+html[data-theme="dark"] .v2-jd-scanner-fade {
+  background: linear-gradient(180deg, rgba(12, 14, 15, 0), var(--bg-surface, #0C0E0F));
 }
 
 .v2-jd-signals-block {
@@ -2267,12 +2295,21 @@ html[data-theme="dark"] .v2-jd-retry-live {
 
   .v2-jd-page .v2-jd-live-analyzer,
   .v2-jd-live-dot,
-  .v2-jd-scan-beam,
   .v2-jd-retry-live__bar {
     animation: none !important;
   }
 
-  .v2-jd-scan-beam {
+  /* Keep the active JD scan progress indicator gently sweeping unless explicitly paused via Tạm dừng */
+  .v2-jd-page .v2-jd-live-analyzer:not(.is-motion-paused) .v2-jd-scan-beam {
+    animation-name: jdScanSweep !important;
+    animation-duration: 3.0s !important;
+    animation-iteration-count: infinite !important;
+    animation-direction: alternate !important;
+    animation-timing-function: ease-in-out !important;
+  }
+
+  .v2-jd-page .v2-jd-live-analyzer.is-motion-paused .v2-jd-scan-beam {
+    animation: none !important;
     transform: translateY(0) !important;
     height: 4px;
     opacity: 0.85;

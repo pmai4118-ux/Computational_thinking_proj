@@ -325,7 +325,7 @@
       let chipTimeouts = [];
       let elapsedSec = 0;
       let activeTipIdx = 0;
-      let isMotionPaused = prefersReducedMotion();
+      let isMotionPaused = false;
       let latestMetaSnapshot = { company: "", charCount: 0, lineCount: 0, signalCount: 0 };
 
       const saveDraftSnapshot = () => {
@@ -619,7 +619,7 @@
               const chip = document.createElement("span");
               chip.className = "v2-jd-signal-chip";
               chip.textContent = sig;
-              if (prefersReducedMotion() || isMotionPaused) {
+              if (isMotionPaused) {
                 chip.classList.add("is-lit");
               } else {
                 const tid = window.setTimeout(() => {
@@ -643,13 +643,24 @@
 
         elapsedSec = 0;
         if (liveTimerEl) liveTimerEl.textContent = formatElapsedSeconds(0);
-        isMotionPaused = prefersReducedMotion();
+        isMotionPaused = false;
         syncPauseUi();
         renderTipAt(0, false);
         setPipelineStep(0, false);
 
         composerCard.hidden = true;
         analyzerPanel.hidden = false;
+        const scanViewport = analyzerPanel.querySelector(".v2-jd-scanner-viewport");
+        if (scanViewport) {
+          const syncScanTravel = () => {
+            const travel = Math.max(44, Math.round(scanViewport.clientHeight - 28));
+            scanViewport.style.setProperty("--jd-scan-travel", `${travel}px`);
+          };
+          syncScanTravel();
+          if (typeof window.requestAnimationFrame === "function") {
+            window.requestAnimationFrame(syncScanTravel);
+          }
+        }
         if (cancelBtn) {
           cancelBtn.focus({ preventScroll: true });
         }
