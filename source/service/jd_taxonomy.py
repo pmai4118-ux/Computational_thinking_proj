@@ -1289,13 +1289,17 @@ def get_topic_question_ids(
     spec: JDTopicSpec,
     language: str,
 ) -> tuple[QuestionId, ...]:
-    """Return static + data-driven (`question_catalog_meta.json`) question IDs for a JD topic."""
+    """Return data-driven (`question_catalog_meta.json`) + static question IDs for a JD topic.
+
+    Dynamic auto-ingested questions are ordered ahead of legacy static IDs so newly
+    approved questions immediately surface inside JD top-3 topic recommendations.
+    """
     static_ids = spec.question_ids_en if language == "en" else spec.question_ids_vi
     dynamic_ids = get_dynamic_topic_question_ids(spec.topic_id, language)
     if not dynamic_ids:
         return static_ids
-    merged: list[QuestionId] = list(static_ids)
-    for qid in dynamic_ids:
+    merged: list[QuestionId] = list(dynamic_ids)
+    for qid in static_ids:
         if qid not in merged:
             merged.append(qid)
     return tuple(merged)

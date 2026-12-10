@@ -68,8 +68,8 @@
       en: "Every extracted skill group links back to verbatim JD phrases so you can verify which requirements are truly core.",
     },
     {
-      vi: "Các công nghệ nằm ngoài 48 bộ câu hỏi hiện hành sẽ được tách riêng ở mục “Ngoài phạm vi”, không gán ép sang nhóm khác.",
-      en: "Technologies outside the 48 reviewed question sets are listed transparently under “Out of scope”, never force-mapped.",
+      vi: "Các công nghệ nằm ngoài kho câu hỏi hiện hành sẽ được tách riêng ở mục “Ngoài phạm vi”, không gán ép sang nhóm khác.",
+      en: "Technologies outside the current reviewed question bank are listed transparently under “Out of scope”, never force-mapped.",
     },
     {
       vi: "Sau khi có kết quả, hãy ưu tiên luyện 2–3 “Yêu cầu chính” trước khi dành thời gian cho nhóm “Điểm cộng”.",
