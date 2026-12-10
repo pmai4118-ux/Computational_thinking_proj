@@ -52,7 +52,10 @@ from source.service.jd_taxonomy import (
     PYTHON_RUNTIME_SPECIFIC_QUESTION_IDS,
     TOPIC_SPECS_BY_ID,
     extract_jd_taxonomy,
+    get_topic_question_ids,
+    is_python_runtime_specific_question,
 )
+from source.service.question_metadata_service import get_card_copy
 from source.service.providers.interfaces import ProviderErrorKind, ProviderFailureError
 from source.service.providers.jd_provider import FixtureJDPrepAdvisor, JDPrepAdvisor
 
@@ -1031,7 +1034,10 @@ class JobAnalysisService:
 
         spec_stems = {
             _question_family_stem(qid)
-            for qid in (*spec.question_ids_vi, *spec.question_ids_en)
+            for qid in (
+                *get_topic_question_ids(spec, "vi"),
+                *get_topic_question_ids(spec, "en"),
+            )
         }
         matching: list[_TopicQuestionEval] = []
         for ev in owner_evals:
@@ -1041,7 +1047,7 @@ class JobAnalysisService:
                 continue
             if spec.topic_id.startswith("topic.python.") and ev.session_track != "python_backend":
                 continue
-            if primary_stack == "java" and ev.question_id in PYTHON_RUNTIME_SPECIFIC_QUESTION_IDS:
+            if primary_stack == "java" and is_python_runtime_specific_question(ev.question_id):
                 continue
             matching.append(ev)
 
@@ -1539,22 +1545,24 @@ class JobAnalysisService:
                 )
 
             # Map approved bank questions (filtering Python-runtime internals when Java track is active).
+            topic_qids_vi = get_topic_question_ids(spec, "vi")
+            topic_qids_en = get_topic_question_ids(spec, "en")
             raw_qids = (
-                (*spec.question_ids_en, *spec.question_ids_vi)
+                (*topic_qids_en, *topic_qids_vi)
                 if is_en
-                else (*spec.question_ids_vi, *spec.question_ids_en)
+                else (*topic_qids_vi, *topic_qids_en)
             )
             rec_questions: list[JDRecommendedQuestion] = []
             seen_stems: set[str] = set()
             for qid in raw_qids:
-                if recommended_track == "java_backend" and qid in PYTHON_RUNTIME_SPECIFIC_QUESTION_IDS:
+                if recommended_track == "java_backend" and is_python_runtime_specific_question(qid):
                     continue
                 q_obj = self._resolve_question_for_language(
                     qid, approved_questions, preferred_language
                 )
                 if q_obj is None:
                     continue
-                if recommended_track == "java_backend" and q_obj.id in PYTHON_RUNTIME_SPECIFIC_QUESTION_IDS:
+                if recommended_track == "java_backend" and is_python_runtime_specific_question(q_obj.id):
                     continue
                 stem = _question_family_stem(q_obj.id)
                 if stem in seen_stems:
@@ -1573,8 +1581,11 @@ class JobAnalysisService:
                 localized_prompt = translate_content(
                     q_obj.prompt, preferred_language, assessment=False
                 )
+                dynamic_card = get_card_copy(str(q_obj.id), preferred_language)
                 legacy_title = _LEGACY_QUESTION_TITLES.get(stem)
-                if legacy_title is not None:
+                if dynamic_card is not None:
+                    q_title = dynamic_card[0]
+                elif legacy_title is not None:
                     q_title = legacy_title[1] if is_en else legacy_title[0]
                 else:
                     q_title = _prompt_excerpt(localized_prompt, max_chars=72)
@@ -1798,16 +1809,14 @@ class JobAnalysisService:
                 raw_skill_weights[sid] = raw_skill_weights.get(sid, 0.0) + p_val * 0.4
                 if s_item.requirement_tier == "must_have" and sid not in must_have_skills_list:
                     must_have_skills_list.append(sid)
-            for qid in (
-                spec.question_ids_en if is_en else spec.question_ids_vi
-            ):
-                if recommended_track == "java_backend" and qid in PYTHON_RUNTIME_SPECIFIC_QUESTION_IDS:
+            for qid in get_topic_question_ids(spec, "en" if is_en else "vi"):
+                if recommended_track == "java_backend" and is_python_runtime_specific_question(qid):
                     continue
                 resolved_q = self._resolve_question_for_language(
                     qid, approved_questions, preferred_language
                 )
                 if resolved_q is not None and resolved_q.id not in candidate_qids_list:
-                    if recommended_track == "java_backend" and resolved_q.id in PYTHON_RUNTIME_SPECIFIC_QUESTION_IDS:
+                    if recommended_track == "java_backend" and is_python_runtime_specific_question(resolved_q.id):
                         continue
                     candidate_qids_list.append(resolved_q.id)
 

@@ -16,6 +16,10 @@ from source.Model.job_posting import (
     UnmatchedJobTerm,
 )
 from source.service.jd_preprocessor import PreprocessedJD
+from source.service.question_metadata_service import (
+    get_dynamic_python_runtime_specific_ids,
+    get_dynamic_topic_question_ids,
+)
 
 MAX_SPANS_PER_TOPIC = 8
 
@@ -1280,6 +1284,30 @@ JD_TOPIC_SPECS: tuple[JDTopicSpec, ...] = (
 TOPIC_SPECS_BY_ID: dict[str, JDTopicSpec] = {spec.topic_id: spec for spec in JD_TOPIC_SPECS}
 ALLOWED_TOPIC_IDS: frozenset[str] = frozenset(TOPIC_SPECS_BY_ID.keys())
 
+
+def get_topic_question_ids(
+    spec: JDTopicSpec,
+    language: str,
+) -> tuple[QuestionId, ...]:
+    """Return static + data-driven (`question_catalog_meta.json`) question IDs for a JD topic."""
+    static_ids = spec.question_ids_en if language == "en" else spec.question_ids_vi
+    dynamic_ids = get_dynamic_topic_question_ids(spec.topic_id, language)
+    if not dynamic_ids:
+        return static_ids
+    merged: list[QuestionId] = list(static_ids)
+    for qid in dynamic_ids:
+        if qid not in merged:
+            merged.append(qid)
+    return tuple(merged)
+
+
+def is_python_runtime_specific_question(question_id: QuestionId) -> bool:
+    """Return True if a question tests CPython-specific runtime semantics unsuitable for Java track."""
+    return (
+        question_id in PYTHON_RUNTIME_SPECIFIC_QUESTION_IDS
+        or question_id in get_dynamic_python_runtime_specific_ids()
+    )
+
 _SECTION_PRIORITY_RANK: dict[JDSectionKind, int] = {
     JDSectionKind.MUST_HAVE: 0,
     JDSectionKind.RESPONSIBILITIES: 1,
@@ -1491,5 +1519,7 @@ __all__ = [
     "TOPIC_SPECS_BY_ID",
     "TaxonomyExtractionResult",
     "extract_jd_taxonomy",
+    "get_topic_question_ids",
+    "is_python_runtime_specific_question",
     "resolve_requirement_tier",
 ]

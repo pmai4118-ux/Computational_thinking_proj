@@ -26,6 +26,7 @@ from source.service.java_track_adapter import (
     adapt_question_for_track,
     adapt_rubric_for_track,
 )
+from source.service.question_metadata_service import get_card_copy
 
 
 class QuestionFilterDTO(BaseModel):
@@ -151,6 +152,7 @@ class QuestionController:
             if q.source_id not in source_cache:
                 source_cache[q.source_id] = self._source_metadata(q.source_id)
 
+            dynamic_card = get_card_copy(str(q.id), q.language)
             filtered.append(
                 {
                     "id": str(q.id),
@@ -161,6 +163,8 @@ class QuestionController:
                     "difficulty": q.difficulty,
                     "language": q.language,
                     "company": self._extract_company(q.adaptation_note),
+                    "card_title": dynamic_card[0] if dynamic_card else None,
+                    "card_summary": dynamic_card[1] if dynamic_card else None,
                     "prompt": q.prompt,
                     "has_code": bool(q.code),
                     "code_language": q.code_language,

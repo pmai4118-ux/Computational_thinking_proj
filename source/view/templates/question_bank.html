@@ -121,8 +121,10 @@
             </div>
           </div>
           <div class="qb-card__question">
-            <h3 class="qb-card__title">{{ card_copy[0] if card_copy else q.prompt | truncate(90) }}</h3>
-            {% if card_copy %}<p class="qb-card__excerpt">{{ card_copy[1] }}</p>{% endif %}
+            {% set display_title = q.card_title or (card_copy[0] if card_copy else (q.prompt | truncate(90))) %}
+            {% set display_excerpt = q.card_summary or (card_copy[1] if card_copy else '') %}
+            <h3 class="qb-card__title">{{ display_title }}</h3>
+            {% if display_excerpt %}<p class="qb-card__excerpt">{{ display_excerpt }}</p>{% endif %}
           </div>
           <div class="qb-card__actions">
             <button type="button" class="btn btn--secondary js-qb-detail" data-question-id="{{ q.id }}">

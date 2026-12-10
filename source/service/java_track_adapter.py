@@ -9,9 +9,17 @@ whenever `session.track == "java_backend"`.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+import json
+import logging
+from pathlib import Path
 import re
 
 from source.Model.question import CodingConfig, Criterion, CriterionLevel, Question, Rubric
+
+logger = logging.getLogger(__name__)
+DEFAULT_JAVA_OVERRIDES_FILE = (
+    Path(__file__).resolve().parents[2] / "data" / "seed" / "java_overrides.json"
+)
 
 _SLUG_VERSION_SUFFIX_RE = re.compile(r"\.(?:vi|en)\.v\d+$|\.v\d+$")
 
@@ -1905,16 +1913,139 @@ def _adapt_prose_for_java(text: str) -> str:
     return out
 
 
-def adapt_question_for_track(question: Question, track: str | None) -> Question:
+@dataclass(frozen=True, slots=True)
+class _ExternalJavaOverrides:
+    question_overrides: dict[str, _JavaQuestionOverride]
+    criterion_label_overrides: dict[str, str]
+    hint_overrides: dict[tuple[str, str, int], tuple[str, str]]
+
+
+def _load_external_java_overrides_from_path(path: Path) -> _ExternalJavaOverrides:
+    empty = _ExternalJavaOverrides({}, {}, {})
+    if not path.is_file():
+        return empty
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, ValueError) as exc:
+        logger.warning("Could not parse %s (%s); ignoring external Java overrides.", path, exc)
+        return empty
+    if not isinstance(payload, dict):
+        return empty
+
+    q_overrides: dict[str, _JavaQuestionOverride] = {}
+    raw_q = payload.get("question_overrides", {})
+    if isinstance(raw_q, dict):
+        for raw_slug, item in raw_q.items():
+            if not isinstance(raw_slug, str) or not isinstance(item, dict):
+                continue
+            slug = canonical_question_slug(raw_slug)
+            prompt_vi = item.get("prompt_vi")
+            prompt_en = item.get("prompt_en")
+            if not isinstance(prompt_vi, str) or not prompt_vi.strip():
+                continue
+            if not isinstance(prompt_en, str) or not prompt_en.strip():
+                prompt_en = prompt_vi
+            c_vi = item.get("constraints_vi")
+            c_en = item.get("constraints_en")
+            q_overrides[slug] = _JavaQuestionOverride(
+                prompt_vi=prompt_vi.strip(),
+                prompt_en=prompt_en.strip(),
+                code=item.get("code") if isinstance(item.get("code"), str) else None,
+                code_language=(
+                    item.get("code_language")
+                    if isinstance(item.get("code_language"), str)
+                    else ("java" if isinstance(item.get("code"), str) and item.get("code").strip() else None)
+                ),
+                starter_code_vi=(
+                    item.get("starter_code_vi")
+                    if isinstance(item.get("starter_code_vi"), str)
+                    else None
+                ),
+                starter_code_en=(
+                    item.get("starter_code_en")
+                    if isinstance(item.get("starter_code_en"), str)
+                    else None
+                ),
+                constraints_vi=(
+                    tuple(str(x).strip() for x in c_vi if isinstance(x, str) and x.strip())
+                    if isinstance(c_vi, list)
+                    else None
+                ),
+                constraints_en=(
+                    tuple(str(x).strip() for x in c_en if isinstance(x, str) and x.strip())
+                    if isinstance(c_en, list)
+                    else None
+                ),
+                coding_mode=str(item.get("coding_mode") or "optional"),
+            )
+
+    crit_overrides: dict[str, str] = {}
+    raw_crit = payload.get("criterion_label_overrides", {})
+    if isinstance(raw_crit, dict):
+        for cid, label in raw_crit.items():
+            if isinstance(cid, str) and isinstance(label, str) and label.strip():
+                crit_overrides[cid.strip()] = label.strip()
+
+    hint_overrides: dict[tuple[str, str, int], tuple[str, str]] = {}
+    raw_hints = payload.get("hint_overrides", {})
+    if isinstance(raw_hints, dict):
+        for composite_key, val in raw_hints.items():
+            if not isinstance(composite_key, str) or not isinstance(val, dict):
+                continue
+            parts = composite_key.split("|")
+            if len(parts) != 3 or not parts[2].isdigit():
+                continue
+            title = val.get("title")
+            content = val.get("content")
+            if isinstance(title, str) and title.strip() and isinstance(content, str) and content.strip():
+                hint_overrides[(canonical_question_slug(parts[0]), parts[1].strip().lower(), int(parts[2]))] = (
+                    title.strip(),
+                    content.strip(),
+                )
+    return _ExternalJavaOverrides(q_overrides, crit_overrides, hint_overrides)
+
+
+class _ExternalJavaOverridesCache:
+    def __init__(self, path: Path = DEFAULT_JAVA_OVERRIDES_FILE) -> None:
+        self._path = path
+        self._mtime_ns: int | None = None
+        self._data = _ExternalJavaOverrides({}, {}, {})
+
+    def load(self, path: Path | None = None) -> _ExternalJavaOverrides:
+        target = path or self._path
+        if target != self._path:
+            return _load_external_java_overrides_from_path(target)
+        try:
+            mtime_ns = target.stat().st_mtime_ns
+        except OSError:
+            self._mtime_ns = None
+            self._data = _ExternalJavaOverrides({}, {}, {})
+            return self._data
+        if self._mtime_ns != mtime_ns:
+            self._data = _load_external_java_overrides_from_path(target)
+            self._mtime_ns = mtime_ns
+        return self._data
+
+
+_EXTERNAL_JAVA_CACHE = _ExternalJavaOverridesCache()
+
+
+def adapt_question_for_track(
+    question: Question,
+    track: str | None,
+    *,
+    overrides_path: Path | None = None,
+) -> Question:
     """Return a Java-adapted `Question` when `track == 'java_backend'`, preserving IDs & provenance."""
     if track != "java_backend":
         return question
 
     is_en = question.language == "en"
     slug = canonical_question_slug(str(question.id))
+    external = _EXTERNAL_JAVA_CACHE.load(overrides_path)
 
-    if slug in _JAVA_OVERRIDES:
-        ov = _JAVA_OVERRIDES[slug]
+    ov = external.question_overrides.get(slug) or _JAVA_OVERRIDES.get(slug)
+    if ov is not None:
         next_prompt = ov.prompt_en if is_en else ov.prompt_vi
         next_constraints = (
             (ov.constraints_en if is_en else ov.constraints_vi)
@@ -1996,6 +2127,7 @@ def adapt_rubric_for_track(
     track: str | None,
     *,
     language: str = "vi",
+    overrides_path: Path | None = None,
 ) -> Rubric:
     """Return a Java-aware `Rubric` copy when `track == 'java_backend'`, keeping all IDs & score levels."""
     if track != "java_backend":
@@ -2003,11 +2135,14 @@ def adapt_rubric_for_track(
 
     is_en = language == "en"
     suffix = _JAVA_EQUIVALENCE_SUFFIX_EN if is_en else _JAVA_EQUIVALENCE_SUFFIX_VI
+    external = _EXTERNAL_JAVA_CACHE.load(overrides_path)
     adapted_criteria: list[Criterion] = []
     for crit in rubric.criteria:
         cid_str = str(crit.id)
-        label = _CRITERION_LABEL_OVERRIDES_JAVA.get(
-            cid_str, _adapt_prose_for_java(crit.label)
+        label = (
+            external.criterion_label_overrides.get(cid_str)
+            or _CRITERION_LABEL_OVERRIDES_JAVA.get(cid_str)
+            or _adapt_prose_for_java(crit.label)
         )
         expected = tuple(_adapt_prose_for_java(ev) for ev in crit.expected_evidence)
         levels = tuple(
@@ -2034,12 +2169,16 @@ def _resolve_hint_override(
     question_id: str | None,
     level: int | None,
     language: str | None,
+    *,
+    overrides_path: Path | None = None,
 ) -> tuple[str, str] | None:
     if not question_id or level is None:
         return None
     slug = canonical_question_slug(question_id)
     lang = language or ("en" if ".en." in str(question_id).lower() else "vi")
-    return _JAVA_HINT_OVERRIDES.get((slug, lang, int(level)))
+    key = (slug, lang, int(level))
+    external = _EXTERNAL_JAVA_CACHE.load(overrides_path)
+    return external.hint_overrides.get(key) or _JAVA_HINT_OVERRIDES.get(key)
 
 
 def adapt_hint_text_for_track(
@@ -2096,6 +2235,7 @@ def adapt_hint_item_for_track(
 
 
 __all__ = [
+    "DEFAULT_JAVA_OVERRIDES_FILE",
     "adapt_hint_item_for_track",
     "adapt_hint_text_for_track",
     "adapt_question_for_track",

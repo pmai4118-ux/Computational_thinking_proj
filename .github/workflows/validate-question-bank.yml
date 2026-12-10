@@ -1,0 +1,53 @@
+name: Validate Question Bank & Staging Packs
+
+on:
+  pull_request:
+    branches:
+      - dev
+      - main
+    paths:
+      - "data/seed/**"
+      - "data/staging/**"
+      - "source/service/question_bank_service.py"
+      - "source/service/question_ingestion_service.py"
+      - "source/service/question_pack_*.py"
+      - "source/service/github_source_fetcher.py"
+      - "source/service/question_metadata_service.py"
+      - "source/service/java_track_adapter.py"
+      - "source/service/jd_taxonomy.py"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout PR head
+        uses: actions/checkout@v4
+
+      - name: Set up uv and Python 3.11
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.7.12"
+
+      - name: Sync locked dependencies
+        run: |
+          uv python install 3.11
+          uv sync --locked
+
+      - name: Validate production seed catalog and atomic SQLite import
+        run: |
+          mkdir -p .local
+          uv run --locked python -m source.service.question_bank_service --database .local/ci_seed_check.sqlite3
+
+      - name: Validate any staged Question Packs (Layers 1, 2, 3, 5)
+        run: |
+          uv run --locked python -m source.service.question_ingestion_service validate --evaluator skip
+
+      - name: Run Question Bank and Ingestion Pipeline pytest suite
+        run: |
+          uv run --locked python -m pytest \
+            test/test_question_ingestion_pipeline.py \
+            test/test_c02_programming_question.py \
+            test/test_session_coverage.py \
+            test/test_api_contract.py \
+            -q
