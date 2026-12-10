@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 
 from fastapi.testclient import TestClient
 
@@ -80,7 +81,7 @@ def test_workspace_marks_prompt_and_constraints_for_markdown_hydration(tmp_path:
 
         ws = client.get(f"/sessions/{sid}")
         assert ws.status_code == 200
-        assert 'class="workspace-question__prompt" data-markdown' in ws.text
+        assert re.search(r'<p\b[^>]*class="workspace-question__prompt"[^>]*\bdata-markdown\b', ws.text)
         assert "<li data-md-inline>" in ws.text
         assert "/static/js/markdown.js" in ws.text
 

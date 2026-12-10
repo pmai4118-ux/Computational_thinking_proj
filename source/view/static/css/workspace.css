@@ -327,6 +327,11 @@
   gap: 14px;
 }
 
+.v2-question-sheet,
+.v2-composer-card {
+  min-width: 0;
+}
+
 .v2-question-sheet > * {
   flex-shrink: 0;
 }
@@ -379,6 +384,7 @@
   line-height: 1.6; /* ~31px */
   color: var(--text-primary);
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* 2px Left-Bordered System Constraints Block */
@@ -962,7 +968,7 @@
   }
 
   .v2-focus-split {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     padding: 14px 12px 28px;
     gap: 16px;
   }
@@ -997,12 +1003,6 @@
     display: none;
   }
 
-}
-
-@media (max-width: 48rem) {
-  .v2-focus-split {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* Interview composer and elapsed session time. */

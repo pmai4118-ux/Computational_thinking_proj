@@ -8,7 +8,6 @@
 
 {% block global_alerts %}{% endblock %}
 {% block content %}
-{% set is_practice = session.session_id.startswith('session.practice.') or session.progress.total_questions == 1 %}
 {% set hints_locked = session.evaluation_timing == 'after_session' and not is_practice %}
 {% set total_q = session.progress.total_questions %}
 {% set current_num = session.progress.current_index + 1 %}
@@ -207,7 +206,7 @@
         </div>
 
         <h2 id="question-heading" class="v2-question-kicker" data-i18n-phrase="Đề bài">{{ 'Đề bài' | tr }}</h2>
-        <p class="workspace-question__prompt" data-markdown>{{ session.current_question.prompt }}</p>
+        <p class="workspace-question__prompt" lang="{{ question_language }}" data-markdown>{{ workspace_question.prompt }}</p>
 
         {% if session.current_question.code %}
           <div class="workspace-code-frame">
@@ -221,11 +220,11 @@
           </div>
         {% endif %}
 
-        {% if session.current_question.constraints %}
+        {% if workspace_question.constraints %}
           <div class="workspace-constraints-box v2-constraints-callout">
             <h3 data-i18n-phrase="{{ 'Ràng buộc cần lưu ý' }}">{{ 'Ràng buộc cần lưu ý' | tr }}</h3>
-            <ul class="constraint-list">
-              {% for item in session.current_question.constraints %}<li data-md-inline>{{ item }}</li>{% endfor %}
+            <ul class="constraint-list" lang="{{ question_language }}">
+              {% for item in workspace_question.constraints %}<li data-md-inline>{{ item }}</li>{% endfor %}
             </ul>
           </div>
         {% endif %}
@@ -266,9 +265,14 @@
         <div class="v2-composer-head">
           <div class="v2-composer-head__labels">
             <label class="form-label" for="answer-text">{{ 'Câu trả lời của bạn' | tr }}</label>
-            <p class="form-hint" id="answer-guidance" data-i18n-phrase="{{ 'Viết bằng tiếng Việt; giữ nguyên thuật ngữ tiếng Anh (transaction, deadlock…) hoặc gạch đầu dòng đều hợp lệ.' }}">
-              {{ 'Viết bằng tiếng Việt; giữ nguyên thuật ngữ tiếng Anh (transaction, deadlock…) hoặc gạch đầu dòng đều hợp lệ.' | tr }}
-            </p>
+            {% if not is_practice %}
+              {% set answer_guidance_key = 'workspace.answer_guidance_' ~ session.language %}
+              <p class="form-hint" id="answer-guidance" data-i18n="{{ answer_guidance_key }}">{{ t(answer_guidance_key) }}</p>
+            {% else %}
+              <p class="form-hint" id="answer-guidance" data-i18n-phrase="{{ 'Viết bằng tiếng Việt; giữ nguyên thuật ngữ tiếng Anh (transaction, deadlock…) hoặc gạch đầu dòng đều hợp lệ.' }}">
+                {{ 'Viết bằng tiếng Việt; giữ nguyên thuật ngữ tiếng Anh (transaction, deadlock…) hoặc gạch đầu dòng đều hợp lệ.' | tr }}
+              </p>
+            {% endif %}
           </div>
 
           {% if not session.current_answer %}

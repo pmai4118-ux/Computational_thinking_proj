@@ -28,10 +28,10 @@ checklist cho phần nghiệm thu còn lại. Xem [bàn giao](BILINGUAL_LANGUAGE
 
 ## 1. Yêu cầu sản phẩm đã chốt
 
-1. Chọn **EN**: toàn bộ nội dung do ứng dụng cung cấp phải hiển thị bằng tiếng Anh, gồm trang chủ, kho đề, phiên đang làm, lộ trình, lịch sử, tổng kết và phản hồi khi xem lại.
-2. Chọn **VI**: các phần tương ứng phải về tiếng Việt. Không chấp nhận chỉ đổi header hoặc `html lang` trong khi nội dung phía dưới còn ở ngôn ngữ trước.
+1. Chọn **EN** hoặc **VI** để đổi ngôn ngữ giao diện và nội dung xem lại, gồm trang chủ, kho đề, lộ trình, lịch sử, tổng kết và phản hồi. Không chấp nhận chỉ đổi header hoặc `html lang` khi các nhãn và nội dung tương ứng vẫn còn ở ngôn ngữ trước.
+2. Trong phiên đang làm được cấu hình ở trang thiết lập, đề và ràng buộc theo **Ngôn ngữ phiên** đã chọn. Nút VI/EN đổi các nhãn giao diện và cách diễn đạt hướng dẫn trả lời, đồng thời giữ yêu cầu về ngôn ngữ cần dùng để trả lời. Lượt luyện nhanh một câu vẫn hiển thị đề theo ngôn ngữ giao diện.
 3. Kho câu hỏi mặc định đi theo ngôn ngữ hệ thống: EN hiển thị bản Anh, VI hiển thị bản Việt; không trộn hai bản của cùng một câu thành hai thẻ trong danh sách thông thường.
-4. Mở một phiên cũ từ lịch sử cũng phải theo ngôn ngữ hệ thống đang chọn, dù phiên đó trước đây được tạo bằng ngôn ngữ khác.
+4. Tổng kết và phản hồi của phiên cũ mở từ lịch sử hiển thị theo ngôn ngữ giao diện. Khi làm tiếp phiên còn dang dở, đề vẫn theo ngôn ngữ phiên.
 5. Tiêu đề khung trả lời mặc định là **Luận điểm 1, Luận điểm 2, Luận điểm 3…**; ở EN là **Argument 1, Argument 2, Argument 3…**. Không tự đặt mặc định thành “Phân tích vấn đề”, “Phương án và đánh đổi”, “Cách xác minh”.
 6. Không mất dữ liệu nhập, không tạo bài nộp/phiên mới, không đánh giá lại và không đổi điểm chỉ vì đổi ngôn ngữ.
 
@@ -129,7 +129,7 @@ learning_content_locale = display_locale
 history_display_locale = display_locale
 ```
 
-Mọi nội dung ứng dụng có thể dịch đều nhận cùng `display_locale`. Không dùng hai nguồn locale độc lập khiến đề và giao diện đi ngược nhau.
+Nhãn và nội dung xem lại dùng `display_locale`. Đề và ràng buộc của phiên đang làm được cấu hình ở trang thiết lập dùng `Session.language`, giúp người học luyện bằng ngôn ngữ đã chọn trong khi dùng giao diện quen thuộc.
 
 ### 4.2. Thông tin lịch sử vẫn bất biến
 
@@ -142,7 +142,7 @@ Mọi nội dung ứng dụng có thể dịch đều nhận cùng `display_loca
 | `Answer.text`, revision | Bài đã lưu/nộp | Không |
 | Evaluation, score, evidence | Kết quả và căn cứ đã tính | Không |
 
-Ví dụ: một phiên gốc EN được mở trong VI sẽ hiển thị bản Việt **của cùng nội dung/version**. Hệ thống không thay question ID trong phiên bằng một đề khác, không tạo session mới và không tính điểm lại.
+Ví dụ, tiếp tục một phiên EN với giao diện VI sẽ giữ đề tiếng Anh. Khi xem tổng kết hoặc đối chiếu nhận xét của phiên đó, hệ thống sẽ hiển thị bản Việt **của cùng nội dung/version**. Đổi ngôn ngữ giao diện giữ nguyên question ID, phiên và kết quả đánh giá.
 
 ### 4.3. Quy tắc kho đề
 
@@ -222,7 +222,7 @@ Không viết hàm dịch đệ quy mọi chuỗi. Phải có danh sách trườ
 
 1. Xác thực tài khoản và quyền sở hữu phiên/bài làm.
 2. Đọc session, answer revision, question/rubric version và EvaluationResult gốc.
-3. Xác định `display_locale` từ request hiện tại, không lấy `Session.language` thay thế.
+3. Xác định `display_locale` từ request hiện tại. Dùng `Session.language` cho đề và ràng buộc khi tiếp tục phiên đã cấu hình ở trang thiết lập.
 4. Resolve bản dịch cùng nguồn/version và checksum.
 5. Dựng presentation DTO riêng: đề, ràng buộc, nhãn tiêu chí, mô tả mức điểm, explanation, gap và hướng dẫn ôn tập.
 6. Ghép dữ liệu bất biến: score, trạng thái, ID và evidence nguyên văn.
@@ -362,7 +362,7 @@ Mã `FL01–FL12` dưới đây là mã kế hoạch, chưa phải ID backlog ch
 5. Chặn đổi khi submit chưa rõ kết quả; lỗi lưu giữ bài và cho thử lại.
 6. Đối chiếu trước/sau: answer bytes, session/question refs, revision và số lần submit/evaluate.
 
-**Đầu ra:** workspace đồng nhất locale và giữ bài. **Hoàn tất khi:** cả phiên VI và phiên EN đổi hai chiều mà không thay dữ liệu gốc.
+**Đầu ra:** workspace giữ ngôn ngữ đề của phiên, đổi ngôn ngữ các nhãn giao diện và giữ bài. **Hoàn tất khi:** cả phiên VI và phiên EN đổi giao diện hai chiều mà giữ nguyên đề và dữ liệu gốc.
 
 ### FL07 — Phủ nội dung trang chủ và cả hai lộ trình
 

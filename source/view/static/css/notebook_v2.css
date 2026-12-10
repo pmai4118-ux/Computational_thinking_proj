@@ -2505,7 +2505,6 @@ body.candidate-page-body .v2-account-page {
     .v2-icon-btn,
     .v2-mobile-icon-btn,
     .v2-icon-trigger,
-    .workspace-back-button,
     .v2-drawer-icon-btn,
     .icon-button,
     [data-theme-toggle],
@@ -2520,6 +2519,11 @@ body.candidate-page-body .v2-account-page {
     min-height: 44px;
     width: 44px;
     height: 44px;
+  }
+
+  .workspace-back-button {
+    min-width: 44px;
+    min-height: 44px;
   }
 
   html body:not(#_) .replay-zoom-btn--fit:not([hidden]) {

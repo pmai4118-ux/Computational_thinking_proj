@@ -265,15 +265,14 @@
     const hasAnswerText = outcome.answer_text !== null && outcome.answer_text !== undefined;
     const hasFindings = Boolean(detail?.findings?.length);
     const hasEvaluation = outcome.evaluation_status === "completed";
-    let review = null;
     if (outcome.answer_ref?.id && (hasEvaluation || !hasAnswerText)) {
       const reviewLabel = hasEvaluation ? localeText("Xem căn cứ") : ui("phrase.fee50c4328b7", "Xem bài đã nộp");
-      review = node("a", "v2-outcome-link", reviewLabel);
+      const review = node("a", "v2-outcome-link", reviewLabel);
       const reviewUrl = new URL(`/sessions/${encodeURIComponent(sessionId)}/review`, window.location.origin);
       reviewUrl.searchParams.set("answer_id", outcome.answer_ref.id);
       reviewUrl.searchParams.set("revision", String(outcome.answer_ref.revision));
       review.href = reviewUrl.toString();
-      if (!hasFindings) rightCol.append(review);
+      rightCol.append(review);
     }
     mainRow.append(rightCol);
     item.append(mainRow);
@@ -382,7 +381,6 @@
         findingsList.append(li);
       }
       drawer.append(findingsList);
-      if (review) drawer.append(review);
 
       expandBtn.addEventListener("click", () => {
         const nextState = Boolean(drawer.hidden);

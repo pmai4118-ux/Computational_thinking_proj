@@ -1,5 +1,6 @@
 """Presentation-only localization across bank, original sessions and evaluations."""
 from copy import deepcopy
+from dataclasses import replace
 import json
 from pathlib import Path
 
@@ -8,6 +9,8 @@ import pytest
 
 from source.config import load_settings
 from source.main import create_app
+from source.Model.ids import SessionId
+from source.Model.interview import SessionKind
 from source.service.content_localization_service import bank, catalog, families, present, translate, remember_feedback
 import source.service.content_localization_service as localization
 from source.service.question_bank_service import QuestionBankService
@@ -250,7 +253,8 @@ def test_deterministic_feedback_and_fixture_explanations_localize_to_english_wit
                 assert not localization.VI_TEXT.search(fb['suggestion'])
 
 
-def test_question_constraints_follow_display_locale_in_workspace_and_saved_review(client):
+@pytest.mark.parametrize('session_kind', [SessionKind.PRACTICE_SINGLE, SessionKind.STANDARD])
+def test_quick_practice_constraints_follow_display_locale_in_workspace_and_saved_review(client, session_kind):
     seed, issues = QuestionBankService().validate()
     assert not issues
     original_constraints = (
@@ -265,6 +269,12 @@ def test_question_constraints_follow_display_locale_in_workspace_and_saved_revie
     started = client.post(f"/api/questions/{question.id}/practice")
     assert started.status_code == 200
     sid = started.json()["session_id"]
+    if session_kind == SessionKind.STANDARD:
+        # Legacy practice rows received the default `standard` kind during migration.
+        repository = client.app.state.container.session_repo
+        stored = repository.get_session(SessionId(sid))
+        assert stored is not None
+        repository.update_session(replace(stored, session_kind=session_kind))
     session = client.get(f"/api/sessions/{sid}").json()
     current = session["current_question"]
     assert current["constraints"] == list(original_constraints)

@@ -247,7 +247,7 @@
         <div class="v2-summary-dl__lang-row">
           <dt><label for="language-select" data-i18n="setup.summary_lang">{{ t('setup.summary_lang') }}</label></dt>
           <dd class="v2-summary-lang-cell">
-            <select id="language-select" name="language" class="form-select">
+            <select id="language-select" name="language" class="form-select" aria-describedby="session-language-help">
               <option value="vi" {% if selected_language == "vi" %}selected{% endif %} data-i18n="setup.summary_lang_vi">{{ t('setup.summary_lang_vi') }}</option>
               <option value="en" {% if selected_language == "en" %}selected{% endif %} data-i18n="setup.summary_lang_en">{{ t('setup.summary_lang_en') }}</option>
             </select>
@@ -255,6 +255,7 @@
         </div>
       </dl>
 
+      <p class="form-hint" id="session-language-help" data-i18n="setup.session_language_help">{{ t('setup.session_language_help') }}</p>
       <p class="v2-summary-privacy" data-i18n="setup.summary_privacy">{{ t('setup.summary_privacy') }}</p>
 
       <div id="setup-api-error" class="alert alert--error" role="alert" tabindex="-1" hidden></div>
