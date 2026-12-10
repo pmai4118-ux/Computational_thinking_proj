@@ -1872,8 +1872,12 @@ def _adapt_prose_for_java(text: str) -> str:
         return text
     replacements = (
         ("FastAPI", "Spring Boot"),
+        ("fastapi", "Spring Boot"),
         ("SQLAlchemy ORM", "JPA / Hibernate"),
         ("SQLAlchemy", "JPA / Hibernate"),
+        ("sqlalchemy", "JPA / Hibernate"),
+        ("Pydantic", "Jakarta Bean Validation"),
+        ("pydantic", "Jakarta Bean Validation"),
         ("joinedload / selectinload", "JOIN FETCH / @EntityGraph"),
         ("selectinload / joinedload", "JOIN FETCH / @EntityGraph"),
         ("PyJWT", "JJWT / Spring Security JWT"),
@@ -1882,6 +1886,12 @@ def _adapt_prose_for_java(text: str) -> str:
         ("decimal.Decimal", "BigDecimal"),
         ("hmac.compare_digest", "MessageDigest.isEqual"),
         ("from Python's standard `hmac` module", "from Java's `java.security.MessageDigest`"),
+        ("asyncio.CancelledError", "InterruptedException / CancellationException"),
+        ("CancelledError", "InterruptedException / CancellationException"),
+        ("asyncio.Task", "CompletableFuture / Future"),
+        ("asyncio.Queue", "BlockingQueue"),
+        ("asyncio", "CompletableFuture / ExecutorService"),
+        ("Asyncio", "CompletableFuture / ExecutorService"),
         ("OrderedDict", "LinkedHashMap"),
         ("collections.deque", "ArrayDeque"),
         ("heapq", "PriorityQueue"),
@@ -1892,8 +1902,11 @@ def _adapt_prose_for_java(text: str) -> str:
         ("__hash__", "hashCode()"),
         ("__init__", "constructor"),
         ("__exit__", "close()"),
+        ("@dataclass", "Java record"),
+        ("fetchone", "ResultSet.next()"),
         ("copy.deepcopy", "deep copy"),
         ("pytest", "JUnit 5"),
+        ("unittest", "JUnit 5"),
         ("Python 3.11", "Java 17"),
         ("Python 3", "Java 17"),
         ("CPython 3.11", "Java 17 JVM"),
@@ -1906,10 +1919,13 @@ def _adapt_prose_for_java(text: str) -> str:
         ("in Python", "in Java"),
         ("Python's", "Java's"),
         ("Python", "Java"),
+        ("python", "Java"),
     )
     out = text
     for src, dst in replacements:
         out = out.replace(src, dst)
+    out = re.sub(r"\bdict\[", "Map<", out)
+    out = re.sub(r"\bGIL\b", "JVM thread scheduling", out)
     return out
 
 
@@ -2114,7 +2130,8 @@ def adapt_question_for_track(
         return replace(
             question,
             prompt=_adapt_prose_for_java(question.prompt),
-            code_language="java" if question.code else None,
+            code=None,
+            code_language=None,
             constraints=tuple(_adapt_prose_for_java(c) for c in question.constraints),
             coding_config=next_coding,
         )

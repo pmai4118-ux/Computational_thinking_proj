@@ -185,3 +185,24 @@ Registered Question IDs:
 - `algo.c04.balanced_brackets_stack.en.v1`
 - `review.c05.binary_search_precheck.en.v1`
 - `review.c05.sql_query_parameterization.en.v1`
+
+### Auto-Ingested Bilingual Pack (`pack_20261210_case_serializable_write_skew_anomaly`)
+- Source: `source.auto.postgres_transaction_isolation_serializable` (`doc/src/sgml/mvcc.sgml` @ `872b20aa5649f9b90781961cbc404409783dab2b`, `PostgreSQL`)
+- Reviewer: `nkphuc` (`2026-12-10T06:21:47Z`)
+- Registered Question IDs:
+  - `case.auto.serializable_write_skew_anomaly.vi.v1`
+  - `case.auto.serializable_write_skew_anomaly.en.v1`
+
+### Auto-Ingested Bilingual Pack (`pack_20261210_prog_asyncio_task_cancellation_cleanup`)
+- Source: `source.auto.cpython_asyncio_task_cancellation` (`Doc/library/asyncio-task.rst` @ `90acf7155497286abfe02d5ea8c8563da63cdbc5`, `PSF-2.0`)
+- Reviewer: `nkphuc` (`2026-12-10T06:21:47Z`)
+- Registered Question IDs:
+  - `prog.auto.asyncio_task_cancellation_cleanup.vi.v1`
+  - `prog.auto.asyncio_task_cancellation_cleanup.en.v1`
+
+### Auto-Ingested Bilingual Pack (`pack_20261210_review_sql_identifier_interpolation_review`)
+- Source: `source.auto.owasp_sqli_dynamic_order_by_review` (`cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.md` @ `9a91ba5afc717829ef2dbc1b97feeaad65cc7510`, `CC-BY-SA-4.0`)
+- Reviewer: `nkphuc` (`2026-12-10T06:21:47Z`)
+- Registered Question IDs:
+  - `review.auto.sql_identifier_interpolation_review.vi.v1`
+  - `review.auto.sql_identifier_interpolation_review.en.v1`

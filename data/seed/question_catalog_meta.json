@@ -1,4 +1,57 @@
 {
   "schema_version": "question-catalog-meta/1.0",
-  "questions": {}
+  "questions": {
+    "case.auto.serializable_write_skew_anomaly": {
+      "slug": "case.auto.serializable_write_skew_anomaly",
+      "question_id_vi": "case.auto.serializable_write_skew_anomaly.vi.v1",
+      "question_id_en": "case.auto.serializable_write_skew_anomaly.en.v1",
+      "card_title_vi": "Lỗi ghi lệch (Write Skew) trong Serializable Isolation",
+      "card_summary_vi": "Phân tích và khắc phục hiện tượng bất thường serialization anomaly và write skew khi hai giao dịch chạy đồng thời trên PostgreSQL.",
+      "card_title_en": "Write Skew Anomaly under Serializable Isolation",
+      "card_summary_en": "Analyze and resolve serialization anomalies and write skew when concurrent transactions execute on PostgreSQL.",
+      "jd_topic_ids": [
+        "topic.db.transactions_concurrency_locks",
+        "topic.db.sql_schema_indexing"
+      ],
+      "python_runtime_specific": false,
+      "supported_tracks": [
+        "python_backend",
+        "java_backend"
+      ]
+    },
+    "prog.auto.asyncio_task_cancellation_cleanup": {
+      "slug": "prog.auto.asyncio_task_cancellation_cleanup",
+      "question_id_vi": "prog.auto.asyncio_task_cancellation_cleanup.vi.v1",
+      "question_id_en": "prog.auto.asyncio_task_cancellation_cleanup.en.v1",
+      "card_title_vi": "Xử lý hủy Task Asyncio và Ngoại lệ CancelledError",
+      "card_summary_vi": "Phân tích và khắc phục lỗi nuốt ngoại lệ CancelledError trong tác vụ bất đồng bộ Python asyncio, đảm bảo duy trì cơ chế hủy task chuẩn.",
+      "card_title_en": "Asyncio Task Cancellation and CancelledError Hygiene",
+      "card_summary_en": "Analyze and fix bug patterns involving swallowed CancelledError in Python asyncio tasks to preserve robust cancellation invariants.",
+      "jd_topic_ids": [
+        "topic.python.async_concurrency_gil"
+      ],
+      "python_runtime_specific": true,
+      "supported_tracks": [
+        "python_backend"
+      ]
+    },
+    "review.auto.sql_identifier_interpolation_review": {
+      "slug": "review.auto.sql_identifier_interpolation_review",
+      "question_id_vi": "review.auto.sql_identifier_interpolation_review.vi.v1",
+      "question_id_en": "review.auto.sql_identifier_interpolation_review.en.v1",
+      "card_title_vi": "Đánh giá bảo mật truy vấn SQL động",
+      "card_summary_vi": "Phân tích đoạn mã FastAPI thực hiện truy vấn động với ORDER BY, phát hiện lỗ hổng chèn mã độc danh định SQL và đề xuất sửa đổi an toàn.",
+      "card_title_en": "Dynamic SQL Identifier Security Review",
+      "card_summary_en": "Analyze a FastAPI endpoint interpolating ORDER BY parameters, identify SQL identifier injection vulnerabilities, and propose a secure fix.",
+      "jd_topic_ids": [
+        "topic.security.auth_jwt_owasp",
+        "topic.db.sql_schema_indexing"
+      ],
+      "python_runtime_specific": false,
+      "supported_tracks": [
+        "python_backend",
+        "java_backend"
+      ]
+    }
+  }
 }

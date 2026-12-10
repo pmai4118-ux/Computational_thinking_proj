@@ -960,6 +960,66 @@
       "presentation_translation_version": "2026-12-04.2",
       "seed_equivalence_review": "existing_seed_metadata_only",
       "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "case.auto.serializable_write_skew_anomaly.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "case.auto.serializable_write_skew_anomaly.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.auto.serializable_write_skew_anomaly.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "case.auto.serializable_write_skew_anomaly.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.auto.serializable_write_skew_anomaly.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-10",
+      "seed_equivalence_review": "auto_ingestion_bilingual_pair",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "prog.auto.asyncio_task_cancellation_cleanup.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "prog.auto.asyncio_task_cancellation_cleanup.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.auto.asyncio_task_cancellation_cleanup.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "prog.auto.asyncio_task_cancellation_cleanup.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.auto.asyncio_task_cancellation_cleanup.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-10",
+      "seed_equivalence_review": "auto_ingestion_bilingual_pair",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "review.auto.sql_identifier_interpolation_review.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "review.auto.sql_identifier_interpolation_review.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.auto.sql_identifier_interpolation_review.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "review.auto.sql_identifier_interpolation_review.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.auto.sql_identifier_interpolation_review.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-10",
+      "seed_equivalence_review": "auto_ingestion_bilingual_pair",
+      "english_display_adaptation_only": false
     }
   ]
 }

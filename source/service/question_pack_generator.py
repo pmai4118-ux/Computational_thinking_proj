@@ -263,13 +263,9 @@ def build_generation_prompt(
         else "Set `code` to null and `code_language` to null (this is a technical case scenario; optional SQL/pseudo-code starter_code is welcome)."
     )
     java_rule = (
-        "Set `java_override` to null because this topic is CPython-runtime-specific."
-        if material.python_runtime_specific
-        else (
-            "Provide `java_override` adapting the prompt, constraints, and code/starter_code cleanly to "
-            "idiomatic Java 17 / Spring Boot / JDBC (ZERO Python syntax such as `def `, `asyncio`, `pytest`, "
-            "`dict[`, `list[str]`, `CPython`, or `GIL`)."
-        )
+        "ALWAYS provide `java_override` adapting the prompt, constraints, and code/starter_code cleanly to "
+        "idiomatic Java 17 / Spring Boot / JDBC / ExecutorService (ZERO Python syntax or terms such as `def `, "
+        "`asyncio`, `pytest`, `unittest`, `dict[`, `list[str]`, `CPython`, `FastAPI`, `SQLAlchemy`, `Pydantic`, or `GIL`)."
     )
 
     correction_block = ""
@@ -499,7 +495,7 @@ def _assemble_staged_pack(
     dedup_topics = list(dict.fromkeys(merged_topics))
 
     java_override_dict: dict[str, Any] | None = None
-    if not material.python_runtime_specific and dto.java_override is not None:
+    if dto.java_override is not None:
         j_code = (
             dto.java_override.code.strip()
             if isinstance(dto.java_override.code, str) and dto.java_override.code.strip()
@@ -1032,40 +1028,41 @@ class FixtureQuestionPackGenerator:
         )
 
         java_ov = None
-        if not material.python_runtime_specific:
-            java_code = (
-                "import java.util.*;\n\n"
-                "public class BackendHandler {\n"
-                "    public static List<Integer> processBatch(List<Integer> items, int limit) {\n"
-                "        if (limit <= 0) return List.of();\n"
-                "        return new ArrayList<>(items.subList(0, Math.min(items.size(), limit)));\n"
-                "    }\n"
-                "}"
-                if spec.requires_code
-                else None
-            )
-            java_ov = GeneratedJavaOverrideDTO(
-                prompt_vi=(
-                    f"Trong dịch vụ Java 17 Spring Boot liên quan đến {short_focus}, hãy phân tích hành vi và "
-                    "rủi ro bất biến, đề xuất bản sửa chuẩn Java/JDBC giữ đúng hợp đồng và nêu ca kiểm thử JUnit 5."
-                ),
-                prompt_en=(
-                    f"In a Java 17 Spring Boot service covering {short_focus}, analyze the runtime/consistency "
-                    "risk, propose a contract-preserving Java/JDBC fix, and outline JUnit 5 verification tests."
-                ),
-                code=java_code,
-                code_language="java" if java_code else None,
-                starter_code_vi=java_code,
-                starter_code_en=java_code,
-                constraints_vi=[
-                    "Áp dụng trên Java 17 và Spring Boot / JDBC.",
-                    "Nêu rõ bất biến cần giữ và kiểm thử JUnit 5 cho cả trường hợp biên.",
-                ],
-                constraints_en=[
-                    "Target Java 17 with Spring Boot / JDBC.",
-                    "State preserved invariants and include edge-case JUnit 5 test assertions.",
-                ],
-            )
+        java_code = (
+            "import java.util.*;\n\n"
+            "public class BackendHandler {\n"
+            "    public static List<Integer> processBatch(List<Integer> items, int limit) {\n"
+            "        if (limit <= 0) return List.of();\n"
+            "        return new ArrayList<>(items.subList(0, Math.min(items.size(), limit)));\n"
+            "    }\n"
+            "}"
+            if spec.requires_code
+            else None
+        )
+        java_focus = re.sub(r"\basyncio(?:\.Queue)?\b", "BlockingQueue", short_focus, flags=re.IGNORECASE)
+        java_focus = re.sub(r"\bPython\b|\bCPython\b|\bFastAPI\b", "Java 17", java_focus, flags=re.IGNORECASE)
+        java_ov = GeneratedJavaOverrideDTO(
+            prompt_vi=(
+                f"Trong dịch vụ Java 17 Spring Boot liên quan đến {java_focus}, hãy phân tích hành vi và "
+                "rủi ro bất biến, đề xuất bản sửa chuẩn Java/JDBC giữ đúng hợp đồng và nêu ca kiểm thử JUnit 5."
+            ),
+            prompt_en=(
+                f"In a Java 17 Spring Boot service covering {java_focus}, analyze the runtime/consistency "
+                "risk, propose a contract-preserving Java/JDBC fix, and outline JUnit 5 verification tests."
+            ),
+            code=java_code,
+            code_language="java" if java_code else None,
+            starter_code_vi=java_code,
+            starter_code_en=java_code,
+            constraints_vi=[
+                "Áp dụng trên Java 17 và Spring Boot / JDBC.",
+                "Nêu rõ bất biến cần giữ và kiểm thử JUnit 5 cho cả trường hợp biên.",
+            ],
+            constraints_en=[
+                "Target Java 17 with Spring Boot / JDBC.",
+                "State preserved invariants and include edge-case JUnit 5 test assertions.",
+            ],
+        )
 
         dto = GeneratedQuestionPackDTO(
             slug=slug,

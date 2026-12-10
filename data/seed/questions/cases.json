@@ -3779,5 +3779,311 @@
       },
       "notes": "Bilingual (EN) edition of case.c03.transfer_deadlock.v1: multi-row lock ordering and deadlock prevention."
     }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.auto.serializable_write_skew_anomaly.vi.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.auto.postgres_transaction_isolation_serializable",
+    "prompt": "Dựa trên tài liệu PostgreSQL (`doc/src/sgml/mvcc.sgml`), hiện tượng bất thường serialization xảy ra khi hai giao dịch đồng thời đọc dữ liệu chồng lấn (ví dụ: giao dịch A tính SUM(value) ở class = 1 rồi insert vào class = 2, và ngược lại giao dịch B tính SUM(value) ở class = 2 rồi insert vào class = 1). Hãy viết một phân tích kỹ thuật bằng tiếng Việt giải thích: (1) Nguyên nhân gốc rễ gây ra lỗi write skew dưới mức cô lập Repeatable Read và cách mức Serializable phát hiện thông qua SSI (Serializable Snapshot Isolation); (2) Thiết kế lại luồng giao dịch Spring Boot / JDBC kết hợp cơ chế bắt ngoại lệ và retry an toàn khi gặp `SerializationFailureException` (SQLSTATE 40001); (3) Xây dựng test case tích hợp (Integration Test) mô phỏng xung đột đồng thời tái hiện thành công lỗi này.",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "Không dùng Python hoặc thư viện ngoài Java Spring / JDBC thuần.",
+      "Phải xử lý ngoại lệ trùng lặp hoặc serialization failure bằng cơ chế retry có giới hạn (exponential backoff).",
+      "Đảm bảo truy vấn SQL sử dụng đúng cấu trúc index hoặc khóa phù hợp."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": null,
+      "placeholder": "Trình bày phân tích failure_analysis, invariant_preservation và test_design tại đây..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "Chuyển thể tài liệu PostgreSQL mvcc.sgml về bài toán Write Skew thành kịch bản phỏng vấn Backend Engineering kiểm tra kiến thức giao dịch đồng thời trên nền tảng Spring Boot / JDBC.",
+      "translator_id": "auto-ingestion-bot"
+    },
+    "rubric": {
+      "id": "rubric.auto.serializable_write_skew_anomaly.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "auto.serializable_write_skew_anomaly.vi.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Phân tích nguyên nhân gốc rễ (Failure Analysis)",
+          "expected_evidence": [
+            "Giải thích chi tiết tại sao Repeatable Read cho phép cả hai giao dịch cùng commit dẫn đến trạng thái không hợp lệ.",
+            "Mô tả cách cơ chế Serializable Snapshot Isolation (SSI) phát hiện anti-dependency cycles và trigger lỗi Serialization Failure (SQLSTATE 40001)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không giải thích được sự khác biệt giữa Repeatable Read và Serializable hoặc nhầm lẫn với Deadlock."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được khái niệm write skew mơ hồ nhưng chưa giải thích rõ cơ chế phát hiện anti-dependency của SSI."
+            },
+            {
+              "score": 2,
+              "description": "Phân tích sắc bén về predicate read dependencies, chu trình phụ thuộc và cơ chế bắn lỗi 40001 của PostgreSQL."
+            }
+          ],
+          "equivalent_answers": "Trình bày về write skew, phantom reads hoặc SSI anti-dependency cycles."
+        },
+        {
+          "id": "auto.serializable_write_skew_anomaly.vi.c2",
+          "criterion_type": "invariant_preservation",
+          "label": "Bảo toàn bất biến và Xử lý Retry (Invariant Preservation)",
+          "expected_evidence": [
+            "Đề xuất cấu trúc transaction boundary chuẩn với mức cô lập Serializable trong Spring Boot.",
+            "Cung cấp cơ chế retry tự động với TransactionTemplate hoặc Aspect khi bắt ngoại lệ `DataAccessException` mã 40001."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không đưa ra giải pháp code hoặc đề xuất dùng mức Read Committed không giải quyết được bài toán."
+            },
+            {
+              "score": 1,
+              "description": "Có cấu hình Serializable nhưng thiếu cơ chế retry khi transaction bị abort."
+            },
+            {
+              "score": 2,
+              "description": "Thiết kế hoàn chỉnh đoạn code Java Spring Boot với `@Transactional(isolation = Isolation.SERIALIZABLE)` kết hợp vòng lặp retry an toàn."
+            }
+          ],
+          "equivalent_answers": "Sử dụng RetryTemplate của Spring Retry hoặc custom try-catch loop với Backoff."
+        },
+        {
+          "id": "auto.serializable_write_skew_anomaly.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Thiết kế kiểm thử tái hiện (Test Design)",
+          "expected_evidence": [
+            "Mô tả cách dùng CountDownLatch hoặc ExecutorService để chạy song song 2 luồng JDBC giao dịch vào bảng mytab.",
+            "Kiểm chứng một giao dịch thành công và giao dịch còn lại nhận ngoại lệ Serialization Failure."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Chỉ viết test tuần tự thông thường, không thể tái hiện tranh chấp đồng thời."
+            },
+            {
+              "score": 1,
+              "description": "Có dùng đa luồng nhưng không đồng bộ chính xác thời điểm commit gây ra flake test."
+            },
+            {
+              "score": 2,
+              "description": "Thiết kế Integration Test chuẩn xác dùng CountDownLatch ép hai transaction chồng lấn phạm vi đọc/ghi."
+            }
+          ],
+          "equivalent_answers": "Sử dụng CountDownLatch, CyclicBarrier hoặc CompletableFuture trong JUnit test."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable"
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "auto-ingestion-bot",
+      "reviewer_id": "nkphuc",
+      "reviewed_at": "2026-12-10T06:21:47Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      }
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "Cơ sở dữ liệu PostgreSQL phiên bản 13+ hỗ trợ SSI đầy đủ.",
+        "Môi trường ứng dụng Java 17 / Spring Boot cấu hình DataSource với JDBC Driver tiêu chuẩn."
+      ],
+      "core_invariants": [
+        "Tổng giá trị các hàng trong bảng mytab phải tuân thủ ràng buộc logic nghiệp vụ sau khi commit.",
+        "Không có giao dịch nào được phép commit nếu vi phạm tính nhất quán nối tiếp (serializability)."
+      ],
+      "decision_focus": [
+        "Lựa chọn giữa việc dùng khóa bi quan (SELECT ... FOR UPDATE) hay cơ chế lạc quan dựa trên SSI.",
+        "Thiết kế tầng retry ở mức ứng dụng để xử lý các lỗi aborted transaction thoáng qua."
+      ],
+      "reference_notes": [
+        "Dựa trên tài liệu PostgreSQL mvcc.sgml về hành vi Serializable isolation level.",
+        "Lưu ý các ngoại lệ SQLSTATE 40001 (serialization_failure) cần được phân biệt rõ với deadlocks (40P01)."
+      ]
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.auto.serializable_write_skew_anomaly.en.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.auto.postgres_transaction_isolation_serializable",
+    "prompt": "Based on the PostgreSQL documentation (`doc/src/sgml/mvcc.sgml`), a serialization anomaly occurs when two concurrent transactions read overlapping data sets (e.g., transaction A computes SUM(value) where class = 1 and inserts into class = 2, while transaction B concurrently computes SUM(value) where class = 2 and inserts into class = 1). Write a comprehensive technical analysis in English explaining: (1) The root cause of write skew under Repeatable Read and how Serializable isolation detects it via SSI (Serializable Snapshot Isolation); (2) A robust Spring Boot / JDBC transaction design combining exception handling and safe retry loops for `SerializationFailureException` (SQLSTATE 40001); (3) An integration test design using multithreading to successfully reproduce the concurrency conflict.",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "Do not use Python or non-Java libraries; strictly use Java Spring / pure JDBC.",
+      "Must handle serialization failures and transaction aborts using a bounded retry mechanism with exponential backoff.",
+      "Ensure SQL queries utilize appropriate indexing or locking structures."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": null,
+      "placeholder": "Provide your analysis for failure_analysis, invariant_preservation, and test_design here..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "Adapted PostgreSQL mvcc.sgml documentation on Write Skew into a backend engineering interview task evaluating concurrency control in Java Spring Boot / JDBC.",
+      "translator_id": "auto-ingestion-bot"
+    },
+    "rubric": {
+      "id": "rubric.auto.serializable_write_skew_anomaly.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "auto.serializable_write_skew_anomaly.en.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Root Cause Failure Analysis",
+          "expected_evidence": [
+            "Explain clearly why Repeatable Read allows both transactions to commit, leading to an invalid state.",
+            "Describe how Serializable Snapshot Isolation (SSI) detects anti-dependency cycles and triggers a Serialization Failure (SQLSTATE 40001)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Fails to explain the difference between Repeatable Read and Serializable or confuses it with deadlock."
+            },
+            {
+              "score": 1,
+              "description": "Mentions write skew vaguely but omits the mechanics of SSI anti-dependency detection."
+            },
+            {
+              "score": 2,
+              "description": "Provides precise analysis of predicate read dependencies, dependency cycles, and PostgreSQL error code 40001."
+            }
+          ],
+          "equivalent_answers": "Discussing write skew, phantom reads, or SSI anti-dependency cycles."
+        },
+        {
+          "id": "auto.serializable_write_skew_anomaly.en.c2",
+          "criterion_type": "invariant_preservation",
+          "label": "Invariant Preservation & Retry Architecture",
+          "expected_evidence": [
+            "Propose a clean transaction boundary configuration using Serializable isolation in Spring Boot.",
+            "Provide an automatic retry mechanism via TransactionTemplate or Aspect when catching `DataAccessException` with code 40001."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Provides no code solution or suggests Read Committed which fails to solve the anomaly."
+            },
+            {
+              "score": 1,
+              "description": "Configures Serializable isolation but lacks a retry mechanism for aborted transactions."
+            },
+            {
+              "score": 2,
+              "description": "Designs a complete Java Spring Boot code snippet featuring `@Transactional(isolation = Isolation.SERIALIZABLE)` and a safe retry loop."
+            }
+          ],
+          "equivalent_answers": "Using Spring Retry's RetryTemplate or custom try-catch loop with Backoff."
+        },
+        {
+          "id": "auto.serializable_write_skew_anomaly.en.c3",
+          "criterion_type": "test_design",
+          "label": "Reproducible Test Design",
+          "expected_evidence": [
+            "Describe how to use CountDownLatch or ExecutorService to execute 2 concurrent JDBC transaction threads against mytab.",
+            "Verify that one transaction succeeds while the other receives a Serialization Failure exception."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Writes only sequential tests, failing to reproduce concurrent conflicts."
+            },
+            {
+              "score": 1,
+              "description": "Uses multithreading but fails to synchronize commit timing precisely, causing flaky tests."
+            },
+            {
+              "score": 2,
+              "description": "Designs a robust JUnit Integration Test utilizing CountDownLatch to force overlapping read/write scopes."
+            }
+          ],
+          "equivalent_answers": "Using CountDownLatch, CyclicBarrier, or CompletableFuture within JUnit tests."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable"
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "auto-ingestion-bot",
+      "reviewer_id": "nkphuc",
+      "reviewed_at": "2026-12-10T06:21:47Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      }
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "PostgreSQL database version 13+ with full SSI support enabled.",
+        "Java 17 / Spring Boot application environment configured with a standard JDBC DataSource."
+      ],
+      "core_invariants": [
+        "The sum of values across row partitions in mytab must respect business logic constraints upon commit.",
+        "No concurrent transactions are permitted to commit if they violate serializability."
+      ],
+      "decision_focus": [
+        "Choosing between pessimistic locking (SELECT ... FOR UPDATE) versus optimistic SSI-based detection.",
+        "Designing an application-tier retry handler to manage transient transaction aborts gracefully."
+      ],
+      "reference_notes": [
+        "Grounded in PostgreSQL mvcc.sgml documentation regarding Serializable isolation level behavior.",
+        "Note that SQLSTATE 40001 (serialization_failure) must be distinguished from deadlocks (40P01)."
+      ]
+    }
   }
 ]

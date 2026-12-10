@@ -3266,6 +3266,210 @@
           "model_id": "gemini-3.8-flash-low"
         }
       ]
+    },
+    "case.auto.serializable_write_skew_anomaly.vi.v1": {
+      "question_id": "case.auto.serializable_write_skew_anomaly.vi.v1",
+      "model_id": "gemini:gemini-3.5-flash-lite",
+      "prompt_version": "auto-ingestion/1",
+      "hints": [
+        {
+          "question_id": "case.auto.serializable_write_skew_anomaly.vi.v1",
+          "level": 1,
+          "title": "Hiểu bản chất Write Skew",
+          "content": "Write skew xảy ra khi hai giao dịch đọc cùng một tập dữ liệu, dựa trên đó để đưa ra quyết định chỉnh sửa các bản ghi khác nhau mà không khóa trực tiếp các hàng dữ liệu bị đọc.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "case.auto.serializable_write_skew_anomaly.vi.v1",
+          "level": 2,
+          "title": "Chiến lược Retry trong Spring",
+          "content": "Vì mức Serializable định nghĩa rằng các giao dịch có thể bị hủy đột ngột để đảm bảo tính nhất quán, ứng dụng bắt buộc phải bọc logic giao dịch trong vòng lặp thử lại (retry loop).",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "case.auto.serializable_write_skew_anomaly.vi.v1",
+          "level": 3,
+          "title": "Xử lý mã lỗi SQLSTATE 40001",
+          "content": "Kiểm tra ngoại lệ gốc do JDBC ném ra có chứa mã SQLSTATE '40001' hoặc tương ứng với `SerializationFailureException` trong Spring Framework.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        }
+      ]
+    },
+    "case.auto.serializable_write_skew_anomaly.en.v1": {
+      "question_id": "case.auto.serializable_write_skew_anomaly.en.v1",
+      "model_id": "gemini:gemini-3.5-flash-lite",
+      "prompt_version": "auto-ingestion/1",
+      "hints": [
+        {
+          "question_id": "case.auto.serializable_write_skew_anomaly.en.v1",
+          "level": 1,
+          "title": "Understand Write Skew Nature",
+          "content": "Write skew happens when two transactions read overlapping data sets and make decisions affecting disjoint rows without explicitly locking the read records.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "case.auto.serializable_write_skew_anomaly.en.v1",
+          "level": 2,
+          "title": "Spring Retry Strategy",
+          "content": "Since Serializable isolation dictates that transactions may be aborted to preserve consistency, applications must wrap transaction logic in a retry loop.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "case.auto.serializable_write_skew_anomaly.en.v1",
+          "level": 3,
+          "title": "Handling SQLSTATE 40001",
+          "content": "Check whether the root cause exception thrown by JDBC contains SQLSTATE '40001' or maps to `SerializationFailureException` in the Spring Framework.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        }
+      ]
+    },
+    "prog.auto.asyncio_task_cancellation_cleanup.vi.v1": {
+      "question_id": "prog.auto.asyncio_task_cancellation_cleanup.vi.v1",
+      "model_id": "gemini:gemini-3.5-flash-lite",
+      "prompt_version": "auto-ingestion/1",
+      "hints": [
+        {
+          "question_id": "prog.auto.asyncio_task_cancellation_cleanup.vi.v1",
+          "level": 1,
+          "title": "Hiểu về ngoại lệ CancelledError",
+          "content": "Trong Python asyncio, khi một task bị hủy, CancelledError sẽ được ném vào coroutine tại điểm await tiếp theo. Nếu bạn bắt ngoại lệ này và trả về một giá trị thay vì truyền lại, task sẽ được coi là đã hoàn thành thành công.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "prog.auto.asyncio_task_cancellation_cleanup.vi.v1",
+          "level": 2,
+          "title": "Sử dụng try...finally cho việc dọn dẹp",
+          "content": "Thay vì dùng `except asyncio.CancelledError:`, hãy cân nhắc sử dụng khối `try...finally` để thực hiện các thao tác đóng kết nối hoặc giải phóng tài nguyên một cách an toàn mà không làm mất ngoại lệ.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "prog.auto.asyncio_task_cancellation_cleanup.vi.v1",
+          "level": 3,
+          "title": "Truyền lại ngoại lệ (Re-raising)",
+          "content": "Nếu bạn bắt buộc phải dùng khối `except asyncio.CancelledError:`, hãy nhớ gọi lệnh `raise` ở cuối khối đó để asyncio tiếp tục nhận biết trạng thái hủy của task.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        }
+      ]
+    },
+    "prog.auto.asyncio_task_cancellation_cleanup.en.v1": {
+      "question_id": "prog.auto.asyncio_task_cancellation_cleanup.en.v1",
+      "model_id": "gemini:gemini-3.5-flash-lite",
+      "prompt_version": "auto-ingestion/1",
+      "hints": [
+        {
+          "question_id": "prog.auto.asyncio_task_cancellation_cleanup.en.v1",
+          "level": 1,
+          "title": "Understanding CancelledError",
+          "content": "In Python asyncio, when a task is cancelled, CancelledError is injected at the next await point. Catching it and returning a normal value makes asyncio believe the task succeeded.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "prog.auto.asyncio_task_cancellation_cleanup.en.v1",
+          "level": 2,
+          "title": "Leveraging try...finally",
+          "content": "Instead of catching `asyncio.CancelledError` explicitly in an except block, use a `try...finally` block to guarantee cleanup logic runs safely without suppressing exceptions.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "prog.auto.asyncio_task_cancellation_cleanup.en.v1",
+          "level": 3,
+          "title": "Explicit Re-raising",
+          "content": "If you must catch `asyncio.CancelledError`, always include a `raise` statement inside the except block so the event loop recognizes the cancellation.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        }
+      ]
+    },
+    "review.auto.sql_identifier_interpolation_review.vi.v1": {
+      "question_id": "review.auto.sql_identifier_interpolation_review.vi.v1",
+      "model_id": "gemini:gemini-3.5-flash-lite",
+      "prompt_version": "auto-ingestion/1",
+      "hints": [
+        {
+          "question_id": "review.auto.sql_identifier_interpolation_review.vi.v1",
+          "level": 1,
+          "title": "Hiểu hạn chế của Parameter Binding",
+          "content": "Hãy nhớ rằng các ký hiệu tham số (?) trong cơ sở dữ liệu chỉ đại diện cho giá trị dữ liệu (data values), không bao giờ dùng cho tên bảng, tên cột hoặc từ khóa cấu trúc câu lệnh.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "review.auto.sql_identifier_interpolation_review.vi.v1",
+          "level": 2,
+          "title": "Áp dụng Allow-list Input Validation",
+          "content": "Thay vì nối chuỗi trực tiếp từ dữ liệu người dùng, hãy ánh xạ chuỗi đầu vào (ví dụ 'name', 'price') sang một tập các định danh cố định đã được kiểm duyệt trước.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "review.auto.sql_identifier_interpolation_review.vi.v1",
+          "level": 3,
+          "title": "Xử lý ngoại lệ an toàn",
+          "content": "Khi người dùng truyền sai giá trị không nằm trong danh sách cho phép, hãy ném lỗi HTTPException(status_code=400) thay vì tiếp tục thực thi câu lệnh SQL.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        }
+      ]
+    },
+    "review.auto.sql_identifier_interpolation_review.en.v1": {
+      "question_id": "review.auto.sql_identifier_interpolation_review.en.v1",
+      "model_id": "gemini:gemini-3.5-flash-lite",
+      "prompt_version": "auto-ingestion/1",
+      "hints": [
+        {
+          "question_id": "review.auto.sql_identifier_interpolation_review.en.v1",
+          "level": 1,
+          "title": "Understand Parameter Binding Limits",
+          "content": "Remember that database parameter placeholders (?) represent literal data values, never table names, column names, or structural SQL keywords.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "review.auto.sql_identifier_interpolation_review.en.v1",
+          "level": 2,
+          "title": "Apply Allow-list Input Validation",
+          "content": "Map user requests to a small set of application-owned allowed values rather than appending raw user strings directly to queries.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "review.auto.sql_identifier_interpolation_review.en.v1",
+          "level": 3,
+          "title": "Handle Invalid Inputs Gracefully",
+          "content": "If a user requests an unauthorized column or direction, raise an HTTPException with status 400 instead of executing the query.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        }
+      ]
     }
   }
 }

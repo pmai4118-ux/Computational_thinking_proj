@@ -107,8 +107,11 @@ def test_locale_precedence_and_both_directions(tmp_path):
         assert '<html lang="en">' in client.get('/').text
         assert '<html lang="vi">' in client.get('/?lang=vi').text
         assert client.get('/api/questions?language=fr').status_code == 422
-        assert client.get('/api/questions?language=en').json()['total'] == 48
-        assert client.get('/api/questions?language=vi').json()['total'] == 48
+        expected_qs = QuestionBankService().validate()[0].questions
+        expected_per_lang = sum(1 for q in expected_qs if q.language == 'vi')
+        assert expected_per_lang >= 48
+        assert client.get('/api/questions?language=en').json()['total'] == expected_per_lang
+        assert client.get('/api/questions?language=vi').json()['total'] == expected_per_lang
 
 
 def test_parallel_requests_do_not_leak_locale(tmp_path):
@@ -162,10 +165,12 @@ def test_existing_catalog_is_upgraded_without_rewriting_question(tmp_path):
     store.save_source(source)
     store.save_rubric(rubric)
     store.save_question(old)
+    expected_total = len(catalog.questions)
+    expected_en = sum(1 for q in catalog.questions if q.language == 'en')
     for _ in range(2):
         with TestClient(create_app(settings=settings(path))) as client:
-            assert client.get('/api/questions').json()['total'] == 96
-            assert client.get('/api/questions?language=en').json()['total'] == 48
+            assert client.get('/api/questions').json()['total'] == expected_total
+            assert client.get('/api/questions?language=en').json()['total'] == expected_en
     assert SQLiteRepositoryStore(path).get_question(old.ref) == old
 
 

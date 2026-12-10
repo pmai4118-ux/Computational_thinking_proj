@@ -268,5 +268,77 @@
       "required_notice": "Copyright (c) 2018 Sebastian Ramirez. Licensed under the MIT License.",
       "status": "verified"
     }
+  },
+  {
+    "schema_version": "source-record/0.1-proposal",
+    "example_only": false,
+    "id": "source.auto.postgres_transaction_isolation_serializable",
+    "title": "postgres/postgres — Write skew under Read Committed / Repeatable Read vs Serializable isolation and retry-safe transaction boundaries",
+    "url": "https://github.com/postgres/postgres/blob/872b20aa5649f9b90781961cbc404409783dab2b/doc/src/sgml/mvcc.sgml",
+    "file_path": "doc/src/sgml/mvcc.sgml",
+    "revision": "872b20aa5649f9b90781961cbc404409783dab2b",
+    "authors": [
+      "PostgreSQL Global Development Group"
+    ],
+    "collected_at": "2026-12-10T06:14:23Z",
+    "original_language": "en",
+    "original_content": {
+      "question_text": "same behavior described here.  To retain the legacy Serializable\n     behavior, Repeatable Read should now be requested.\n    </para>\n   </note>\n  </sect2>\n\n  <sect2 id=\"xact-serializable\">\n   <title>Serializable Isolation Level</title>\n\n   <indexterm>\n    <primary>transaction isolation level</primary>\n    <secondary>serializable</secondary>\n   </indexterm>\n\n   <indexterm>\n    <primary>serializable</primary>\n   </indexterm>\n\n   <indexterm>\n    <primary>predicate locking</primary>\n   </indexterm>\n\n   <indexterm>\n    <primary>serialization anomaly</primary>\n   </indexterm>\n\n   <para>\n    The <firstterm>Serializable</firstterm> isolation level provides\n    the strictest transaction isolation.  This level emulates serial\n    transaction execution for all committed transactions;\n    as if transactions had been executed one after another, serially,\n    rather than concurrently.  However, like the Repeatable Read level,\n    applications using this level must\n    be prepared to retry transactions due to serialization failures.\n    In fact, this isolation level works exactly the same as Repeatable\n    Read except that it also monitors for conditions which could make\n    execution of a concurrent set of serializable transactions behave\n    in a manner inconsistent with all possible serial (one at a time)\n    executions of those transactions.  This monitoring does not\n    introduce any blocking beyond that present in repeatable read, but\n    there is some overhead to the monitoring, and detection of the\n    conditions which could cause a\n    <firstterm>serialization anomaly</firstterm> will trigger a\n    <firstterm>serialization failure</firstterm>.\n   </para>\n\n   <para>\n    As an example,\n    consider a table <structname>mytab</structname>, initially containing:\n<screen>\n class | value\n-------+-------\n     1 |    10\n     1 |    20\n     2 |   100\n     2 |   200\n</screen>\n    Suppose that serializable transaction A computes:\n<screen>\nSELECT SUM(value) FROM mytab WHERE class = 1;\n</screen>\n    and then inserts the result (30) as the <structfield>value</structfield> in a\n    new row with <structfield>class</structfield><literal> = 2</literal>.  Concurrently, serializable\n    transaction B computes:\n<screen>\nSELECT SUM(value) FROM mytab WHERE class = 2;\n</screen>\n    and obtains the result 300, which it inserts in a new row with\n    <structfield>class</structfield><literal> = 1</literal>.  Then both transactions try to commit.\n    If either transaction were running at the Repeatable Read isolation level,\n    both would be allowed to commit; but since there is no serial"
+    },
+    "license": {
+      "spdx_id": "PostgreSQL",
+      "url": "https://github.com/postgres/postgres/blob/872b20aa5649f9b90781961cbc404409783dab2b/COPYRIGHT",
+      "required_notice": "Portions Copyright (c) 1996-2026, PostgreSQL Global Development Group. Portions Copyright (c) 1994, The Regents of the University of California. Licensed under The PostgreSQL License.",
+      "status": "verified"
+    }
+  },
+  {
+    "schema_version": "source-record/0.1-proposal",
+    "example_only": false,
+    "id": "source.auto.cpython_asyncio_task_cancellation",
+    "title": "python/cpython — Asyncio task cancellation, CancelledError handling, and cleanup invariants during upstream timeouts",
+    "url": "https://github.com/python/cpython/blob/90acf7155497286abfe02d5ea8c8563da63cdbc5/Doc/library/asyncio-task.rst",
+    "file_path": "Doc/library/asyncio-task.rst",
+    "revision": "90acf7155497286abfe02d5ea8c8563da63cdbc5",
+    "authors": [
+      "Python Software Foundation",
+      "CPython Documentation Contributors"
+    ],
+    "collected_at": "2026-12-10T06:14:22Z",
+    "original_language": "en",
+    "original_content": {
+      "question_text": "es that a\n:exc:`asyncio.CancelledError` will be raised at the next\n:keyword:`await`, so the cancellation is not lost.  Task groups also\npreserve the cancellation count reported by\n:meth:`asyncio.Task.cancelling`.\n\n.. versionchanged:: 3.13\n\n   Improved handling of simultaneous internal and external cancellations\n   and correct preservation of cancellation counts.\n\n.. versionchanged:: 3.15\n\n   Addition of the special case for :exc:`GeneratorExit`.\n\nSleeping\n========\n\n.. function:: sleep(delay, result=None)\n   :async:\n\n   Block for *delay* seconds.\n\n   If *result* is provided, it is returned to the caller\n   when the coroutine completes.\n\n   ``sleep()`` always suspends the current task, allowing other tasks\n   to run.\n\n   Setting the delay to 0 provides an optimized path to allow other\n   tasks to run. This can be used by long-running functions to avoid\n   blocking the event loop for the full duration of the function call.\n\n   .. _asyncio_example_sleep:\n\n   Example of coroutine displaying the current date every second\n   for 5 seconds::\n\n    import asyncio\n    import datetime as dt\n\n    async def display_date():\n        loop = asyncio.get_running_loop()\n        end_time = loop.time() + 5.0\n        while True:\n            print(dt.datetime.now())\n            if (loop.time() + 1.0) >= end_time:\n                break\n            await asyncio.sleep(1)\n\n    asyncio.run(display_date())\n\n\n   .. versionchanged:: 3.10\n      Removed the *loop* parameter.\n\n   .. versionchanged:: 3.13\n      Raises :exc:`ValueError` if *delay* is :data:`~math.nan`.\n\n\nRunning tasks concurrently\n==========================\n\n.. awaitablefunction:: gather(*aws, return_exceptions=False)\n\n   Run :ref:`awaitable objects <asyncio-awaitables>` in the *aws*\n   sequence *concurrently*.\n\n   If any awaitable in *aws* is a coroutine, it is automatically\n   scheduled as a Task.\n\n   If all awaitables are completed successfully, the result is an\n   aggregate list of returned values.  The order of result values\n   corresponds to the order of awaitables in *aws*.\n\n   If *return_exceptions* is ``False`` (default), the first\n   raised exception is immediately propagated to the task that\n   awaits on ``gather()``.  Other awaitables in the *aws* sequence\n   **won't be cancelled** and will continue to run.\n\n   If *return_exceptions* is ``True``, exceptions are treated the\n   same as successful results, and aggregated in the result list.\n\n   If ``gather()`` is *cancelled*, all submitted awaitables\n   (that have not completed yet) are also *cancelled*.\n\n   If any Task or Future from the *aws* sequence is *cancel"
+    },
+    "license": {
+      "spdx_id": "PSF-2.0",
+      "url": "https://github.com/python/cpython/blob/90acf7155497286abfe02d5ea8c8563da63cdbc5/LICENSE",
+      "required_notice": "Copyright (c) 2001-2026 Python Software Foundation; All Rights Reserved. Licensed under the PSF License Agreement Version 2.",
+      "status": "verified"
+    }
+  },
+  {
+    "schema_version": "source-record/0.1-proposal",
+    "example_only": false,
+    "id": "source.auto.owasp_sqli_dynamic_order_by_review",
+    "title": "OWASP/CheatSheetSeries — Reviewing an API query builder that interpolates dynamic ORDER BY column/direction parameters; distinguishing bound values from allowlisted SQL identifiers",
+    "url": "https://github.com/OWASP/CheatSheetSeries/blob/9a91ba5afc717829ef2dbc1b97feeaad65cc7510/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.md",
+    "file_path": "cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.md",
+    "revision": "9a91ba5afc717829ef2dbc1b97feeaad65cc7510",
+    "authors": [
+      "OWASP Foundation",
+      "OWASP Cheat Sheet Series Contributors"
+    ],
+    "collected_at": "2026-12-10T06:14:24Z",
+    "original_language": "en",
+    "original_content": {
+      "question_text": "al examples of parameterized queries in several languages, including Java, .NET, Ruby, PHP, Cold Fusion, Perl, and Rust. Other examples can be found at [Bobby Tables](https://bobby-tables.com/).\n\n### Allow-List Input Validation\n\nParameter markers represent data values, not table names, column names, or SQL keywords such as `ASC` and `DESC`; see the [PDO parameter-marker limitations](https://www.php.net/manual/en/pdo.prepare.php). Keep these structural choices fixed in code where possible. When users need to select among them, map their selection to a small set of application-owned values allowed for that query and reject anything else. In this example, `tableName` can only hold one of two fixed values, so it can be appended to the query:\n\n```java\nString tableName;\nswitch(PARAM) {\n  case \"room\":\n    tableName = \"roomTable\";\n    break;\n  case \"floor\":\n    tableName = \"floorTable\";\n    break;\n  default:\n    throw new InputValidationException(\"unexpected table name\");\n}\n```\n\nMap a requested sort direction the same way, to the literal `ASC` or `DESC`, rather than appending the supplied text.\n\n### Manually escaping (STRONGLY DISCOURAGED)\n\n**Do not manually escape untrusted values to construct SQL queries. Use parameterized queries instead.**\n\nManually escaping the values into the SQL string is error-prone and attempts to do something which is normally handled by the database driver through parameter bindings. It can fail and can allow SQL injections for several reasons:\n\n- SQL escaping rules are not always straightforward;\n- different SQL dialects have different rules;\n- some databases have configuration which might affect the escaping behavior (such as MySQL [NO_BACKSLASH_ESCAPES](https://dev.mysql.com/doc/refman/9.7/en/sql-mode.html#sqlmode_no_backslash_escapes)).\n\nReplace escaping-based query construction with parameter binding.\n\n## Hardening\n\nWe also recommend adopting all of these additional defenses to provide defense in depth to limit damage in case of successful SQL injection attacks.\n\n### Least Privilege\n\nTo minimize the potential damage of a successful SQL injection attack, you should minimize the privileges assigned to every database account in your environment. Start from the ground up to determine what access rights your application accounts require, rather than trying to figure out what access rights you need to take away.\n\nMake sure that accounts that only need read access are only granted read access to the tables they need access to. DO NOT ASSIGN DBA OR ADMIN TYPE ACCESS TO YOUR APPLICATION ACCOUNTS. We understand that this is easy, and every",
+      "code": "String tableName;\nswitch(PARAM) {\n  case \"room\":\n    tableName = \"roomTable\";\n    break;\n  case \"floor\":\n    tableName = \"floorTable\";\n    break;\n  default:\n    throw new InputValidationException(\"unexpected table name\");\n}"
+    },
+    "license": {
+      "spdx_id": "CC-BY-SA-4.0",
+      "url": "https://github.com/OWASP/CheatSheetSeries/blob/9a91ba5afc717829ef2dbc1b97feeaad65cc7510/LICENSE",
+      "required_notice": "Copyright (c) OWASP Foundation. Adapted material is shared under Creative Commons Attribution-ShareAlike 4.0 International (CC-BY-SA-4.0).",
+      "status": "verified"
+    }
   }
 ]

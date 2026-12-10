@@ -4,7 +4,7 @@
   "slug": "review.auto.sql_identifier_interpolation_review",
   "category": "ai_code_review",
   "difficulty": "applied",
-  "status": "verified_draft",
+  "status": "approved",
   "created_at": "2026-12-10T06:16:21Z",
   "generator_model": "gemini:gemini-3.5-flash-lite",
   "candidate_id": "owasp.sqli_dynamic_order_by_review",

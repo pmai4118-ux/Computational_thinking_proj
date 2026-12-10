@@ -3374,5 +3374,275 @@
       },
       "notes": "Bilingual (EN) edition of review.c05.sql_query_parameterization.v1; source OWASP Query Parameterization Cheat Sheet (CC-BY-SA-4.0) @ 7af0ef1b745f1a38ce905c00c5a592d5b3a515a9."
     }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "review.auto.sql_identifier_interpolation_review.vi.v1",
+    "version": 1,
+    "category": "ai_code_review",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.auto.owasp_sqli_dynamic_order_by_review",
+    "prompt": "Đoạn mã Python/FastAPI bên dưới nhận tham số `sort_col` và `direction` từ người dùng để xây dựng câu lệnh SQL ORDER BY. Dưới góc độ kiểm tra mã nguồn (Code Review), hãy:\n1. Phân tích nguyên nhân tại sao việc dùng f-string trực tiếp cho cột sắp xếp và hướng sắp xếp gây ra lỗ hổng bảo mật nghiêm trọng (Failure Analysis).\n2. Đề xuất giải pháp sửa mã tuân thủ nguyên tắc Allow-list để ngăn chặn tấn công SQL Injection mà vẫn giữ nguyên hợp đồng API công khai (Contract Preservation).\n3. Viết kịch bản kiểm thử độc lập (Test Design) để xác thực các giá trị hợp lệ hoạt động đúng và các giá trị độc hại bị từ chối.",
+    "code": "import sqlite3\nfrom fastapi import FastAPI, HTTPException\n\napp = FastAPI()\n\n@app.get(\"/items\")\ndef get_items(sort_col: str = \"name\", direction: str = \"ASC\"):\n    conn = sqlite3.connect(\"app.db\")\n    cursor = conn.cursor()\n    \n    # Vulnerability: Direct string formatting of SQL identifiers (sort_col, direction)\n    # Parameter binding (?) only works for data values, not column names or keywords.\n    query = f\"SELECT id, name, price FROM items ORDER BY {sort_col} {direction}\"\n    \n    try:\n        cursor.execute(query)\n        results = cursor.fetchall()\n        return {\"data\": results}\n    except Exception as e:\n        raise HTTPException(status_code=400, detail=str(e))\n    finally:\n        conn.close()",
+    "code_language": "python",
+    "constraints": [
+      "Không dùng f-string hoặc escape thủ công cho tên cột và từ khóa SQL.",
+      "Phải sử dụng danh sách cho phép (Allow-list) tĩnh thuộc quyền kiểm soát của ứng dụng.",
+      "Duy trì giữ nguyên chữ ký API hiện tại nhận `sort_col` và `direction`."
+    ],
+    "coding_config": {
+      "mode": "required",
+      "language": "python",
+      "starter_code": "def get_items(sort_col: str = \"name\", direction: str = \"ASC\"):\n    # TODO: Triển khai allow-list cho sort_col và direction\n    pass",
+      "placeholder": "Nhập phân tích lỗi, giải pháp sửa mã và thiết kế kiểm thử của bạn..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_review",
+      "summary": "Chuyển thể tài liệu OWASP CheatSheetSeries về việc sử dụng danh sách cho phép (Allow-List) cho tên cột/hướng sắp xếp thay vì truyền tham số gắn kết (parameter binding) cho các định danh SQL, được minh họa qua mã FastAPI/Python thực tế.",
+      "translator_id": "auto-ingestion-bot"
+    },
+    "rubric": {
+      "id": "rubric.auto.sql_identifier_interpolation_review.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "auto.sql_identifier_interpolation_review.vi.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Phân tích lỗi bảo mật",
+          "expected_evidence": [
+            "Giải thích rằng tham số kết dính (parameter binding / ?) chỉ hoạt động với giá trị dữ liệu, không hoạt động với tên cột hoặc từ khóa SQL như ASC/DESC.",
+            "Chỉ ra kẻ tấn công có thể chèn các biểu thức SQL độc hại thông qua tham số `sort_col` hoặc `direction` dẫn đến SQL Injection."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không giải thích được hoặc cho rằng truyền qua parameter binding sẽ tự động sửa lỗi này."
+            },
+            {
+              "score": 1,
+              "description": "Nhận ra có lỗi SQL injection nhưng nhầm lẫn cơ chế hoạt động của prepared statement với danh định SQL."
+            },
+            {
+              "score": 2,
+              "description": "Phân tích chính xác rằng tham số kết dính không áp dụng cho cấu trúc câu lệnh/định danh, và f-string cho phép kẻ tấn công thực thi truy vấn tùy ý."
+            }
+          ],
+          "equivalent_answers": "Giải thích rõ ràng về việc định danh cột/hướng sắp xếp không thể dùng ? binding, gây ra lỗ hổng f-string injection."
+        },
+        {
+          "id": "auto.sql_identifier_interpolation_review.vi.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Bảo toàn hợp đồng API với Allow-list",
+          "expected_evidence": [
+            "Đề xuất ánh xạ tham số đầu vào vào một tập hợp cố định các giá trị được phép (ví dụ: từ điển ánh xạ hoặc câu lệnh switch/if kiểm tra chặt chẽ).",
+            "Ném ngoại lệ hoặc trả về lỗi 400 rõ ràng khi tham số không hợp lệ mà không làm thay đổi chữ ký đầu vào của hàm."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Thay đổi hoàn toàn cấu trúc API hoặc bỏ luôn tính năng sắp xếp."
+            },
+            {
+              "score": 1,
+              "description": "Áp dụng regex kiểm tra thô sơ nhưng vẫn tiềm ẩn lỗi hoặc không bao phủ đủ trường hợp."
+            },
+            {
+              "score": 2,
+              "description": "Thiết lập cơ chế allow-list nghiêm ngặt ánh xạ giá trị người dùng sang tập định danh hợp lệ, từ chối mọi giá trị ngoài danh sách."
+            }
+          ],
+          "equivalent_answers": "Sử dụng từ điển ánh xạ allow_list dict để kiểm tra đầu vào trước khi nối chuỗi an toàn."
+        },
+        {
+          "id": "auto.sql_identifier_interpolation_review.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Thiết kế kiểm thử độc lập",
+          "expected_evidence": [
+            "Xác định test case cho trường hợp hợp lệ trả về dữ liệu sắp xếp thành công (ví dụ: sort_col='name', direction='DESC').",
+            "Xác định test case cho trường hợp độc hại (ví dụ: sort_col='name; DROP TABLE items--') phải bị từ chối với mã lỗi HTTP 400 hoặc ngoại lệ xác thực."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không đưa ra kịch bản kiểm thử hoặc chỉ kiểm thử thành công bằng tay."
+            },
+            {
+              "score": 1,
+              "description": "Có đưa ra test case nhưng thiếu trường hợp kiểm thử đầu vào độc hại."
+            },
+            {
+              "score": 2,
+              "description": "Cung cấp đầy đủ kịch bản kiểm thử rõ ràng gồm cả luồng thành công và luồng từ chối tấn công đầu vào."
+            }
+          ],
+          "equivalent_answers": "Viết unit test với pytest kiểm tra HTTP 400 khi truyền payload SQL injection vào tham số sort_col."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable"
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "auto-ingestion-bot",
+      "reviewer_id": "nkphuc",
+      "reviewed_at": "2026-12-10T06:21:47Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      }
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "review.auto.sql_identifier_interpolation_review.en.v1",
+    "version": 1,
+    "category": "ai_code_review",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.auto.owasp_sqli_dynamic_order_by_review",
+    "prompt": "The Python/FastAPI snippet below accepts `sort_col` and `direction` query parameters from users to construct an ORDER BY SQL statement. As part of a code review:\n1. Analyze why using f-strings directly for column names and sort directions creates a severe security vulnerability (Failure Analysis).\n2. Propose a contract-preserving fix utilizing the Allow-list principle to prevent SQL Injection while maintaining the public API contract (Contract Preservation).\n3. Write independent verification tests (Test Design) to validate that valid parameters succeed and malicious inputs are safely rejected.",
+    "code": "import sqlite3\nfrom fastapi import FastAPI, HTTPException\n\napp = FastAPI()\n\n@app.get(\"/items\")\ndef get_items(sort_col: str = \"name\", direction: str = \"ASC\"):\n    conn = sqlite3.connect(\"app.db\")\n    cursor = conn.cursor()\n    \n    # Vulnerability: Direct string formatting of SQL identifiers (sort_col, direction)\n    # Parameter binding (?) only works for data values, not column names or keywords.\n    query = f\"SELECT id, name, price FROM items ORDER BY {sort_col} {direction}\"\n    \n    try:\n        cursor.execute(query)\n        results = cursor.fetchall()\n        return {\"data\": results}\n    except Exception as e:\n        raise HTTPException(status_code=400, detail=str(e))\n    finally:\n        conn.close()",
+    "code_language": "python",
+    "constraints": [
+      "Do not use f-strings or manual string escaping for column names and SQL keywords.",
+      "Must enforce a strict application-owned static Allow-list.",
+      "Preserve the existing public API function signature accepting `sort_col` and `direction`."
+    ],
+    "coding_config": {
+      "mode": "required",
+      "language": "python",
+      "starter_code": "def get_items(sort_col: str = \"name\", direction: str = \"ASC\"):\n    # TODO: Implement allow-list validation for sort_col and direction\n    pass",
+      "placeholder": "Enter your failure analysis, secure code fix, and test design here..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_review",
+      "summary": "Adapted from OWASP CheatSheetSeries regarding Allow-List input validation for column names and sort directions instead of unsafe parameter binding or string formatting, demonstrated in a practical FastAPI/Python backend snippet.",
+      "translator_id": "auto-ingestion-bot"
+    },
+    "rubric": {
+      "id": "rubric.auto.sql_identifier_interpolation_review.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "auto.sql_identifier_interpolation_review.en.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Failure Analysis",
+          "expected_evidence": [
+            "Explain that parameter binding (?) only works for data values, not column names or SQL keywords like ASC/DESC.",
+            "Point out that attackers can inject malicious SQL fragments through `sort_col` or `direction` parameters, leading to SQL Injection."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Fails to analyze the vulnerability or incorrectly assumes parameter bindings automatically fix identifier injection."
+            },
+            {
+              "score": 1,
+              "description": "Recognizes SQL injection risk but misunderstands the difference between data binding and SQL structural identifiers."
+            },
+            {
+              "score": 2,
+              "description": "Accurately analyzes that parameter binding does not apply to identifiers, and f-string interpolation allows arbitrary query execution."
+            }
+          ],
+          "equivalent_answers": "Clear explanation of how column names cannot use ? placeholders and f-string interpolation exposes the app to injection."
+        },
+        {
+          "id": "auto.sql_identifier_interpolation_review.en.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Contract Preservation",
+          "expected_evidence": [
+            "Propose mapping user input to a strict dictionary or switch/case of allowed literal values.",
+            "Raise an explicit validation exception or HTTP 400 error for unexpected inputs while keeping the function signature intact."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Breaks the API contract entirely or removes the sorting capability completely."
+            },
+            {
+              "score": 1,
+              "description": "Applies weak regex validation that may still bypass or leave edge cases open."
+            },
+            {
+              "score": 2,
+              "description": "Implements a robust allow-list mapping that safely converts user input to hardcoded safe column/direction identifiers and rejects anything else."
+            }
+          ],
+          "equivalent_answers": "Using a dictionary map to lookup valid column names and raise ValueError/HTTPException for invalid inputs."
+        },
+        {
+          "id": "auto.sql_identifier_interpolation_review.en.c3",
+          "criterion_type": "test_design",
+          "label": "Test Design",
+          "expected_evidence": [
+            "Define a test case for valid inputs returning expected sorted records successfully (e.g., sort_col='name', direction='DESC').",
+            "Define a malicious test case (e.g., sort_col='name; DROP TABLE items--') ensuring it is rejected with an HTTP 400 status code or validation exception."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Provides no test cases or only relies on manual testing."
+            },
+            {
+              "score": 1,
+              "description": "Provides valid tests but misses security rejection test cases for malicious payloads."
+            },
+            {
+              "score": 2,
+              "description": "Provides comprehensive test scenarios covering both successful valid sorting and strict rejection of SQL injection payloads."
+            }
+          ],
+          "equivalent_answers": "Writing unit tests verifying that valid parameters return 200 OK and malicious injection payloads return 400 Bad Request."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable"
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "auto-ingestion-bot",
+      "reviewer_id": "nkphuc",
+      "reviewed_at": "2026-12-10T06:21:47Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      }
+    }
   }
 ]

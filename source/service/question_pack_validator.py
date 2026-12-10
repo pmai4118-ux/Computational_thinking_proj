@@ -47,7 +47,7 @@ from source.Model.question_pack import (
 from source.Model.repositories.sqlite_repository import SQLiteRepositoryStore
 from source.config import GeminiLimits
 from source.service.evaluation_service import EvidenceValidationError, EvidenceValidator
-from source.service.java_track_adapter import adapt_question_for_track
+from source.service.java_track_adapter import adapt_hint_item_for_track, adapt_question_for_track
 from source.service.jd_taxonomy import ALLOWED_TOPIC_IDS
 from source.service.prompts import InterpretationPromptBuilder, PROMPT_VERSION
 from source.service.providers.antigravity_provider import (
@@ -82,9 +82,10 @@ logger = logging.getLogger(__name__)
 
 _PYTHON_LEAK_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("python_def", re.compile(r"\bdef\s+[a-zA-Z_][a-zA-Z0-9_]*\s*\(")),
+    ("python_word", re.compile(r"\bpython\b", re.IGNORECASE)),
     ("python_asyncio", re.compile(r"\basyncio\b", re.IGNORECASE)),
-    ("python_pytest", re.compile(r"\bpytest\b", re.IGNORECASE)),
-    ("python_cpython", re.compile(r"\bCPython\b")),
+    ("python_pytest", re.compile(r"\bpytest\b|\bunittest\b", re.IGNORECASE)),
+    ("python_cpython", re.compile(r"\bCPython\b", re.IGNORECASE)),
     ("python_gil", re.compile(r"\bGIL\b")),
     ("python_typing_syntax", re.compile(r"\b(?:list|dict|tuple|set)\[[a-zA-Z_]+\]")),
     ("python_return_arrow", re.compile(r"\)\s*->\s*(?:None|int|str|bool|list|dict)\b")),
@@ -688,46 +689,57 @@ class QuestionPackValidator:
             )
         )
 
-        # Java track leak validation for cross-track questions
+        # Java track leak validation across EVERY question (prompt, code, starter_code, and hints)
         leak_errors: list[str] = []
-        is_py_only = bool(pack.catalog_meta.get("python_runtime_specific", False))
-        if not is_py_only:
-            overrides_file = tmp_dir / "java_overrides_test.json"
-            overrides_payload = {
-                "schema_version": "java-overrides/1.0",
-                "question_overrides": (
-                    {pack.slug: pack.java_override} if isinstance(pack.java_override, dict) else {}
-                ),
-                "criterion_label_overrides": {},
-                "hint_overrides": {},
-            }
-            overrides_file.write_text(json.dumps(overrides_payload, ensure_ascii=False), encoding="utf-8")
+        overrides_file = tmp_dir / "java_overrides_test.json"
+        overrides_payload = {
+            "schema_version": "java-overrides/1.0",
+            "question_overrides": (
+                {pack.slug: pack.java_override} if isinstance(pack.java_override, dict) else {}
+            ),
+            "criterion_label_overrides": {},
+            "hint_overrides": {},
+        }
+        overrides_file.write_text(json.dumps(overrides_payload, ensure_ascii=False), encoding="utf-8")
 
-            orig_text = str((pack.source_record.get("original_content") or {}).get("question_text", ""))
-            for label, q_obj in (("vi", pack.question_vi), ("en", pack.question_en)):
-                if q_obj.get("code_language") == "python" and pack.java_override is None:
+        orig_text = str((pack.source_record.get("original_content") or {}).get("question_text", ""))
+        for label, q_obj, hint_list in (
+            ("vi", pack.question_vi, pack.hints_vi),
+            ("en", pack.question_en, pack.hints_en),
+        ):
+            if q_obj.get("code_language") == "python" and pack.java_override is None:
+                leak_errors.append(
+                    f"Python question ({label}) is missing java_override for Java Backend track."
+                )
+                continue
+            domain_q, _ = _dict_to_domain_question_and_rubric(q_obj, orig_text)
+            adapted = adapt_question_for_track(
+                domain_q, "java_backend", overrides_path=overrides_file
+            )
+            combined_java_text = "\n".join(
+                part
+                for part in (
+                    adapted.prompt,
+                    adapted.code or "",
+                    (adapted.coding_config.starter_code or "") if adapted.coding_config else "",
+                    *adapted.constraints,
+                )
+                if part
+            )
+            for leak_name, pattern in _PYTHON_LEAK_PATTERNS:
+                if pattern.search(combined_java_text):
                     leak_errors.append(
-                        f"Cross-track Python question ({label}) is missing java_override."
+                        f"Java-adapted {label} question leaked Python syntax/term ({leak_name})."
                     )
-                    continue
-                domain_q, _ = _dict_to_domain_question_and_rubric(q_obj, orig_text)
-                adapted = adapt_question_for_track(
-                    domain_q, "java_backend", overrides_path=overrides_file
+            for h_item in hint_list:
+                adapted_h = adapt_hint_item_for_track(
+                    h_item, "java_backend", question_id=str(q_obj.get("id")), language=label
                 )
-                combined_java_text = "\n".join(
-                    part
-                    for part in (
-                        adapted.prompt,
-                        adapted.code or "",
-                        (adapted.coding_config.starter_code or "") if adapted.coding_config else "",
-                        *adapted.constraints,
-                    )
-                    if part
-                )
+                h_text = f"{adapted_h.get('title', '')}\n{adapted_h.get('content', '')}"
                 for leak_name, pattern in _PYTHON_LEAK_PATTERNS:
-                    if pattern.search(combined_java_text):
+                    if pattern.search(h_text):
                         leak_errors.append(
-                            f"Java-adapted {label} question leaked Python syntax/term ({leak_name})."
+                            f"Java-adapted {label} hint L{h_item.get('level')} leaked Python term ({leak_name})."
                         )
 
         results.append(
@@ -738,11 +750,7 @@ class QuestionPackValidator:
                 "error" if leak_errors else "info",
                 "; ".join(leak_errors)
                 if leak_errors
-                else (
-                    "Skipped Java check (python_runtime_specific=true)."
-                    if is_py_only
-                    else "Java track adaptation verified with zero Python syntax/runtime leakage."
-                ),
+                else "Java track adaptation verified across question, code, and hints with zero Python leakage.",
             )
         )
         return results

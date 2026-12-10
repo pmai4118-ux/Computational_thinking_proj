@@ -45,7 +45,17 @@ def test_source_registry_and_notices_have_verified_real_open_source_provenance()
 
         license_info = record["license"]
         assert license_info["status"] == "verified"
-        assert license_info["spdx_id"] in {"PSF-2.0", "PostgreSQL", "MIT", "CC-BY-SA-4.0"}
+        assert license_info["spdx_id"] in {
+            "PSF-2.0",
+            "PostgreSQL",
+            "MIT",
+            "CC-BY-SA-4.0",
+            "Apache-2.0",
+            "BSD-2-Clause",
+            "BSD-3-Clause",
+            "CC-BY-4.0",
+            "ISC",
+        }
         assert license_info["url"].startswith("https://")
         assert license_info["required_notice"].strip()
 

@@ -379,8 +379,10 @@ def test_seed_sync_backfills_missing_bilingual_questions_on_partial_sqlite_db(
     )
     with TestClient(app) as client:
         ensure_authenticated_client(client)
-        assert client.get("/api/questions").json()["total"] == 96
-        assert client.get("/api/dashboard").json()["kpis"]["question_bank_total"] == 96
+        expected_total = len(QuestionBankService().validate()[0].questions)
+        assert expected_total >= 96
+        assert client.get("/api/questions").json()["total"] == expected_total
+        assert client.get("/api/dashboard").json()["kpis"]["question_bank_total"] == expected_total
         en_replay = client.post(
             "/api/replays/cases/case.bt.idempotent_payment_webhook.en.v1/runs"
         )

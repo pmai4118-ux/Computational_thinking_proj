@@ -58,6 +58,8 @@ logger = logging.getLogger(__name__)
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_STAGING_DIR = REPO_ROOT / "data" / "staging"
 DEFAULT_NOTICES_FILE = REPO_ROOT / "docs" / "THIRD_PARTY_NOTICES.md"
+DEFAULT_HANDOFF_FILE = REPO_ROOT / "docs" / "QUESTION_PROVENANCE_HANDOFF.md"
+DEFAULT_LOCALIZATION_DIR = REPO_ROOT / "data" / "localization"
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,6 +136,8 @@ class QuestionIngestionService:
         staging_dir: Path = DEFAULT_STAGING_DIR,
         whitelist_path: Path = DEFAULT_WHITELIST_FILE,
         notices_file: Path = DEFAULT_NOTICES_FILE,
+        handoff_file: Path | None = None,
+        localization_dir: Path | None = None,
         fetcher: GitHubSourceFetcher | None = None,
         generator: QuestionPackGenerator | None = None,
         interpreter: EvidenceInterpreter | None = None,
@@ -145,6 +149,16 @@ class QuestionIngestionService:
         self._staging_dir = staging_dir
         self._whitelist_path = whitelist_path
         self._notices_file = notices_file
+        self._handoff_file = (
+            handoff_file
+            if handoff_file is not None
+            else (DEFAULT_HANDOFF_FILE if seed_dir.resolve() == DEFAULT_SEED_DIR.resolve() else None)
+        )
+        self._localization_dir = (
+            localization_dir
+            if localization_dir is not None
+            else (DEFAULT_LOCALIZATION_DIR if seed_dir.resolve() == DEFAULT_SEED_DIR.resolve() else None)
+        )
         self._fetcher = fetcher or GitHubSourceFetcher(
             whitelist_path=whitelist_path,
             seed_dir=seed_dir,
@@ -392,6 +406,22 @@ class QuestionIngestionService:
         ]
         if self._notices_file.is_file():
             target_files.append(self._notices_file)
+        if self._handoff_file is not None and self._handoff_file.is_file():
+            target_files.append(self._handoff_file)
+        loc_families_path: Path | None = None
+        loc_public_path: Path | None = None
+        loc_assessment_path: Path | None = None
+        if self._localization_dir is not None and self._localization_dir.is_dir():
+            for fname in ("question_families.json", "public.json", "assessment.json"):
+                fp = self._localization_dir / fname
+                if fp.is_file():
+                    target_files.append(fp)
+            if (self._localization_dir / "question_families.json").is_file():
+                loc_families_path = self._localization_dir / "question_families.json"
+            if (self._localization_dir / "public.json").is_file():
+                loc_public_path = self._localization_dir / "public.json"
+            if (self._localization_dir / "assessment.json").is_file():
+                loc_assessment_path = self._localization_dir / "assessment.json"
 
         snapshots: dict[Path, str | None] = {
             path: (path.read_text(encoding="utf-8") if path.is_file() else None)
@@ -450,6 +480,27 @@ class QuestionIngestionService:
                 else ""
             )
             notices_additions: list[str] = []
+            handoff_text = (
+                self._handoff_file.read_text(encoding="utf-8")
+                if self._handoff_file is not None and self._handoff_file.is_file()
+                else ""
+            )
+            handoff_additions: list[str] = []
+            loc_families_doc = (
+                json.loads(loc_families_path.read_text(encoding="utf-8"))
+                if loc_families_path is not None
+                else None
+            )
+            loc_public_doc = (
+                json.loads(loc_public_path.read_text(encoding="utf-8"))
+                if loc_public_path is not None
+                else None
+            )
+            loc_assessment_doc = (
+                json.loads(loc_assessment_path.read_text(encoding="utf-8"))
+                if loc_assessment_path is not None
+                else None
+            )
 
             for _path, pack in selected:
                 sid = str(pack.source_record["id"])
@@ -517,6 +568,67 @@ class QuestionIngestionService:
                     java_q_map[pack.slug] = pack.java_override
                     modified_files.add(java_path)
 
+                # Record provenance in docs/QUESTION_PROVENANCE_HANDOFF.md
+                if handoff_text and str(approved_vi["id"]) not in handoff_text:
+                    lic = pack.source_record.get("license") or {}
+                    handoff_additions.append(
+                        f"\n### Auto-Ingested Bilingual Pack (`{pack.pack_id}`)\n"
+                        f"- Source: `{sid}` (`{pack.source_record.get('file_path')}` @ `{pack.source_record.get('revision')}`, `{lic.get('spdx_id')}`)\n"
+                        f"- Reviewer: `{clean_reviewer}` (`{now_iso}`)\n"
+                        f"- Registered Question IDs:\n"
+                        f"  - `{approved_vi['id']}`\n"
+                        f"  - `{approved_en['id']}`\n"
+                    )
+
+                # Register bilingual family & VI<->EN display translations in data/localization/
+                if loc_families_doc is not None and loc_families_path is not None:
+                    fams = loc_families_doc.setdefault("families", [])
+                    existing_fids = {str(f.get("family_id")) for f in fams if isinstance(f, dict)}
+                    if str(approved_vi["id"]) not in existing_fids:
+                        fams.append(
+                            {
+                                "family_id": str(approved_vi["id"]),
+                                "variants": {
+                                    "vi": {
+                                        "id": str(approved_vi["id"]),
+                                        "version": int(approved_vi["version"]),
+                                        "rubric_id": str(approved_vi["rubric"]["id"]),
+                                        "rubric_version": int(approved_vi["rubric"]["version"]),
+                                    },
+                                    "en": {
+                                        "id": str(approved_en["id"]),
+                                        "version": int(approved_en["version"]),
+                                        "rubric_id": str(approved_en["rubric"]["id"]),
+                                        "rubric_version": int(approved_en["rubric"]["version"]),
+                                    },
+                                },
+                                "presentation_translation_version": now_iso[:10],
+                                "seed_equivalence_review": "auto_ingestion_bilingual_pair",
+                                "english_display_adaptation_only": False,
+                            }
+                        )
+                        modified_files.add(loc_families_path)
+
+                text_pairs = _collect_bilingual_text_pairs(
+                    approved_vi,
+                    approved_en,
+                    pack.hints_vi,
+                    pack.hints_en,
+                    pack.catalog_meta,
+                )
+                for loc_doc, loc_path in (
+                    (loc_public_doc, loc_public_path),
+                    (loc_assessment_doc, loc_assessment_path),
+                ):
+                    if loc_doc is not None and loc_path is not None and text_pairs:
+                        locales = loc_doc.setdefault("locales", {})
+                        vi_map = locales.setdefault("vi", {})
+                        en_map = locales.setdefault("en", {})
+                        for vi_txt, en_txt in text_pairs:
+                            en_map[vi_txt] = en_txt
+                            vi_map[en_txt] = vi_txt
+                        modified_files.add(loc_path)
+
                 promoted_ids.append(pack.pack_id)
 
             # 2. Write all updated JSON files
@@ -541,6 +653,29 @@ class QuestionIngestionService:
                     encoding="utf-8",
                 )
                 modified_files.add(self._notices_file)
+            if handoff_additions and self._handoff_file is not None and self._handoff_file.is_file():
+                self._handoff_file.write_text(
+                    handoff_text.rstrip() + "\n" + "".join(handoff_additions),
+                    encoding="utf-8",
+                )
+                modified_files.add(self._handoff_file)
+            for loc_doc, loc_path in (
+                (loc_families_doc, loc_families_path),
+                (loc_public_doc, loc_public_path),
+                (loc_assessment_doc, loc_assessment_path),
+            ):
+                if loc_doc is not None and loc_path is not None and loc_path in modified_files:
+                    loc_path.write_text(
+                        json.dumps(loc_doc, ensure_ascii=False, indent=2) + "\n",
+                        encoding="utf-8",
+                    )
+            if any(p in modified_files for p in (loc_families_path, loc_public_path, loc_assessment_path) if p is not None):
+                try:
+                    from source.service import content_localization_service as _cls
+                    _cls.families.cache_clear()
+                    _cls.catalog.cache_clear()
+                except Exception:
+                    pass
 
             # 3. Final verification: full QuestionBankService.validate + fresh SQLite import!
             with tempfile.TemporaryDirectory(prefix="interview-approve-verify-") as tmp:
@@ -579,6 +714,64 @@ class QuestionIngestionService:
             added_source_ids=tuple(added_sids),
             updated_files=tuple(sorted(str(p) for p in modified_files)),
         )
+
+
+def _collect_bilingual_text_pairs(
+    q_vi: dict[str, Any],
+    q_en: dict[str, Any],
+    hints_vi: list[dict[str, Any]],
+    hints_en: list[dict[str, Any]],
+    catalog_meta: dict[str, Any],
+) -> list[tuple[str, str]]:
+    """Collect exact bidirectional VI <-> EN display string pairs for data/localization/."""
+    pairs: list[tuple[str, str]] = []
+
+    def add_pair(vi_val: Any, en_val: Any) -> None:
+        if (
+            isinstance(vi_val, str)
+            and isinstance(en_val, str)
+            and vi_val.strip()
+            and en_val.strip()
+            and vi_val.strip() != en_val.strip()
+        ):
+            pairs.append((vi_val.strip(), en_val.strip()))
+
+    add_pair(q_vi.get("prompt"), q_en.get("prompt"))
+    add_pair(catalog_meta.get("card_title_vi"), catalog_meta.get("card_title_en"))
+    add_pair(catalog_meta.get("card_summary_vi"), catalog_meta.get("card_summary_en"))
+
+    c_vi = q_vi.get("constraints") or []
+    c_en = q_en.get("constraints") or []
+    if len(c_vi) == len(c_en):
+        for a, b in zip(c_vi, c_en):
+            add_pair(a, b)
+
+    crit_vi = (q_vi.get("rubric") or {}).get("criteria") or []
+    crit_en = (q_en.get("rubric") or {}).get("criteria") or []
+    if len(crit_vi) == len(crit_en):
+        for a, b in zip(crit_vi, crit_en):
+            add_pair(a.get("label"), b.get("label"))
+            add_pair(a.get("equivalent_answers"), b.get("equivalent_answers"))
+            ev_a = a.get("expected_evidence") or []
+            ev_b = b.get("expected_evidence") or []
+            if len(ev_a) == len(ev_b):
+                for ea, eb in zip(ev_a, ev_b):
+                    add_pair(ea, eb)
+            lvl_a = a.get("levels") or []
+            lvl_b = b.get("levels") or []
+            if len(lvl_a) == len(lvl_b):
+                for la, lb in zip(lvl_a, lvl_b):
+                    add_pair(la.get("description"), lb.get("description"))
+
+    if len(hints_vi) == len(hints_en):
+        for ha, hb in zip(
+            sorted(hints_vi, key=lambda h: int(h.get("level", 0))),
+            sorted(hints_en, key=lambda h: int(h.get("level", 0))),
+        ):
+            add_pair(ha.get("title"), hb.get("title"))
+            add_pair(ha.get("content"), hb.get("content"))
+
+    return pairs
 
 
 def render_pr_summary(result: IngestionBatchResult) -> str:

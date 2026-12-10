@@ -4,7 +4,7 @@
   "slug": "prog.auto.asyncio_task_cancellation_cleanup",
   "category": "programming_knowledge",
   "difficulty": "applied",
-  "status": "verified_draft",
+  "status": "approved",
   "created_at": "2026-12-10T06:14:35Z",
   "generator_model": "gemini:gemini-3.5-flash-lite",
   "candidate_id": "cpython.asyncio_task_cancellation",

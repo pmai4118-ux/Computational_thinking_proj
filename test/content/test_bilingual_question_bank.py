@@ -21,22 +21,30 @@ def test_bilingual_question_bank_api_and_page(tmp_path) -> None:
     )
     app = create_app(settings=settings)
     with TestClient(app) as client:
+        seed_catalog, seed_issues = QuestionBankService().validate()
+        assert not seed_issues
+        expected_total = len(seed_catalog.questions)
+        expected_vi = sum(1 for q in seed_catalog.questions if q.language == "vi")
+        expected_en = sum(1 for q in seed_catalog.questions if q.language == "en")
+        assert expected_total >= 96
+        assert expected_vi == expected_en >= 48
+
         res_all = client.get("/api/questions")
         assert res_all.status_code == 200
         data_all = res_all.json()
-        assert data_all["total"] == 96
-        assert len(data_all["questions"]) == 96
+        assert data_all["total"] == expected_total
+        assert len(data_all["questions"]) == expected_total
 
         res_vi = client.get("/api/questions?language=vi")
         assert res_vi.status_code == 200
         data_vi = res_vi.json()
-        assert data_vi["total"] == 48
+        assert data_vi["total"] == expected_vi
         assert all(q["language"] == "vi" for q in data_vi["questions"])
 
         res_en = client.get("/api/questions?language=en")
         assert res_en.status_code == 200
         data_en = res_en.json()
-        assert data_en["total"] == 48
+        assert data_en["total"] == expected_en
         assert all(q["language"] == "en" for q in data_en["questions"])
 
         res_stripe = client.get("/api/questions?search=Stripe")
@@ -46,22 +54,22 @@ def test_bilingual_question_bank_api_and_page(tmp_path) -> None:
         assert any(q["company"] == "Stripe" and q["language"] == "vi" for q in data_stripe["questions"])
         assert any(q["company"] == "Stripe" and q["language"] == "en" for q in data_stripe["questions"])
 
-        # Every single one of the 96 questions has 3 ordered hints
+        # Every approved question has 3 ordered hints
         assert all(q["hints_count"] == 3 for q in data_all["questions"])
 
         page = client.get("/question-bank")
         assert page.status_code == 200
-        assert "48 câu hỏi" in page.text
+        assert f"{expected_vi} câu hỏi" in page.text
         assert 'id="qb-language"' not in page.text
         assert "qb-lang-badge" not in page.text
         assert "qb-company-badge" not in page.text
-        assert page.text.count('class="qb-card__excerpt"') == 48
+        assert page.text.count('class="qb-card__excerpt"') == expected_vi
         assert '<p class="qb-card__excerpt">Tìm vị trí đầu tiên trong O(log n).</p>' in page.text
         assert "Stripe" in page.text.split('data-search-text="', 1)[1]
 
         page_en = client.get("/question-bank?lang=en")
         assert page_en.status_code == 200
-        assert page_en.text.count('class="qb-card__excerpt"') == 48
+        assert page_en.text.count('class="qb-card__excerpt"') == expected_en
         assert '<p class="qb-card__excerpt">Find the first occurrence in O(log n).</p>' in page_en.text
 
 

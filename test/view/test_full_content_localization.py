@@ -29,7 +29,9 @@ def test_manifest_and_all_question_prompts_have_both_presentations():
     seed, issues = QuestionBankService().validate()
     assert not issues
     questions = {str(item.id): item for item in seed.questions}
-    assert len(families()) == 48
+    expected_families = sum(1 for item in seed.questions if item.language == 'vi')
+    assert expected_families >= 48
+    assert len(families()) == expected_families
     for family in families():
         assert set(family['variants']) == {'vi', 'en'}
         assert family['english_display_adaptation_only'] is False
@@ -59,21 +61,24 @@ def test_detached_payload_preserves_answers_quotes_ids_scores_and_input():
 
 
 def test_bank_follows_display_locale_but_raw_api_remains_compatible(client):
-    assert client.get('/api/questions').json()['total'] == 96
+    seed, _ = QuestionBankService().validate()
+    expected_total = len(seed.questions)
+    expected_families = sum(1 for item in seed.questions if item.language == 'vi')
+    assert client.get('/api/questions').json()['total'] == expected_total
     for locale in ('vi', 'en', 'vi'):
         response = client.get('/api/questions', headers={'X-Display-Locale': locale})
         assert response.headers['content-language'] == locale
         assert 'X-Display-Locale' in response.headers['vary']
         assert int(response.headers['content-length']) == len(response.content)
         result = response.json()
-        assert result['total'] == len(result['questions']) == 48
+        assert result['total'] == len(result['questions']) == expected_families
         assert all(item['display_language'] == locale for item in result['questions'])
-        assert len({item['id'] for item in result['questions']}) == 48
+        assert len({item['id'] for item in result['questions']}) == expected_families
         if locale == 'en':
             assert all(not localization.VI_TEXT.search(label) for item in result['questions'] for label in item['skill_labels'])
         html = client.get(f'/question-bank?lang={locale}&question_language=vi').text
         assert f'data-question-display-language="{locale}"' in html
-        assert html.count('class="qb-card"') == 48
+        assert html.count('class="qb-card"') == expected_families
         assert 'id="qb-language"' not in html
 
 

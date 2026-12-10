@@ -95,7 +95,7 @@
       "authors": ["Python Software Foundation", "CPython Documentation Contributors"],
       "required_notice_template": "Copyright (c) 2001-2026 Python Software Foundation; All Rights Reserved. Licensed under the PSF License Agreement Version 2.",
       "jd_topic_ids": ["topic.python.async_concurrency_gil", "topic.messaging.queues_webhooks_outbox"],
-      "python_runtime_specific": false
+      "python_runtime_specific": true
     },
     {
       "candidate_id": "cpython.contextlib_exitstack_cleanup",
