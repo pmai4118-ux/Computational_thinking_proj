@@ -46,6 +46,7 @@ from source.Control.saved_evaluation_controller import SavedEvaluationController
 from source.Model.evaluation import AnswerRevisionRef
 from source.Model.ids import AnswerId
 from source.Model.ids import SessionId
+from source.view.question_briefs import question_brief
 from source.view.i18n import asset_v, get_current_lang, t, tr, ui_catalogs, ui_error
 from source.Control.localization_controller import localized_bank, present
 
@@ -163,6 +164,7 @@ def create_template_environment() -> Environment:
     env.globals["ui_catalogs"] = ui_catalogs
     env.globals["ui_error"] = ui_error
     env.globals["asset_v"] = asset_v
+    env.globals["question_brief"] = question_brief
     return env
 
 

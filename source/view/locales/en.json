@@ -1855,6 +1855,7 @@
   "workspace.leave_title": "Leave session?",
   "workspace.leave_saved": "You can reopen this session from History.",
   "workspace.leave_draft": "Your draft will be saved so you can continue later.",
+  "workspace.question_tasks": "What to answer",
   "workspace.reference_code": "Reference code",
   "workspace.code_editor": "Code editor",
   "workspace.open_editor": "Open",

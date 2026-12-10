@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from html import escape
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from source.Model.evaluation import AnswerRevisionRef
@@ -45,6 +47,30 @@ def test_u03_shows_question_constraints_progress_and_labeled_answer_form(
     assert '<label class="form-label" for="answer-text">Câu trả lời của bạn</label>' in response.text
     assert "expected_evidence" not in response.text
     assert "/static/js/workspace.js" in response.text
+
+
+@pytest.mark.parametrize(
+    ("question_id", "title"),
+    [
+        ("algo.bt.merge_sort_divide_conquer.vi.v1", "Merge Sort và tính ổn định"),
+        ("algo.bt.merge_sort_divide_conquer.en.v1", "Merge Sort and stability"),
+    ],
+)
+def test_workspace_shows_a_brief_without_replacing_the_api_prompt(
+    ui_client: TestClient, question_id: str, title: str
+) -> None:
+    practice = ui_client.post(f"/api/questions/{question_id}/practice")
+    assert practice.status_code == 200
+    session_id = practice.json()["session_id"]
+    question = ui_client.get(f"/api/sessions/{session_id}").json()["current_question"]
+    assert question["id"] == question_id
+    assert "O(n log n)" in question["prompt"]
+
+    page = ui_client.get(f"/sessions/{session_id}")
+    assert page.status_code == 200
+    assert f'<h2 id="question-heading">{title}</h2>' in page.text
+    assert 'aria-labelledby="question-tasks-heading"' in page.text
+    assert escape(question["prompt"], quote=False) not in page.text
 
 
 def test_u03_saves_answer_and_advances_without_revealing_its_result(
@@ -96,7 +122,7 @@ def test_u03_draft_and_idempotency_are_bound_to_session_and_question() -> None:
     assert "api.submitAnswer(sessionId" in workspace_js
     assert "api.nextQuestion(sessionId, index)" in workspace_js
     assert 'window.location.assign(`/sessions/' in workspace_js
-    assert "@media (max-width: 48rem)" in workspace_css
+    assert "grid-template-columns: minmax(0, 1fr);" in workspace_css
 
 
 def test_u03_workspace_renders_coding_box_for_coding_questions_and_merges_form_code(

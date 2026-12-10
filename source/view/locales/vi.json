@@ -1855,6 +1855,7 @@
   "workspace.leave_title": "Thoát phiên?",
   "workspace.leave_saved": "Bạn có thể mở lại phiên từ lịch sử.",
   "workspace.leave_draft": "Bản nháp sẽ được lưu để bạn làm tiếp sau.",
+  "workspace.question_tasks": "Bạn cần trả lời",
   "workspace.reference_code": "Mã tham chiếu",
   "workspace.code_editor": "Khung viết mã",
   "workspace.open_editor": "Mở",

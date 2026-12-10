@@ -4,7 +4,7 @@
 {% set active_lang = lang | default(current_lang()) %}
 
 {% block title %}{{ 'Không gian trả lời — interviewUS' | tr }}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/workspace.css?v={{ asset_v | default('20261204-v3') }}&amp;ui=workspace-feedback">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/workspace.css?v={{ asset_v | default('20261204-v3') }}&amp;ui=question-brief-v2">{% endblock %}
 
 {% block global_alerts %}{% endblock %}
 {% block content %}
@@ -178,7 +178,7 @@
   {% if session.current_question %}
     <div class="workspace-layout v2-focus-split">
       <!-- Left Column: Question Sheet, Constraints, Dark Code & Collapsible Hints -->
-      <article class="workspace-question v2-question-sheet" aria-labelledby="question-heading">
+      <article class="workspace-question v2-question-sheet" data-question-category="{{ session.current_question.category }}" aria-labelledby="question-heading">
         <div class="workspace-question__header">
           <div class="workspace-tags">
             {% set cat = session.current_question.category %}
@@ -206,8 +206,25 @@
           <a class="v2-skip-answer-link v2-show-mobile" href="#answer-text" data-i18n-phrase="{{ 'Xuống ô trả lời' }}">{{ 'Xuống ô trả lời' | tr }}</a>
         </div>
 
-        <h2 id="question-heading" class="v2-question-kicker" data-i18n-phrase="Đề bài">{{ 'Đề bài' | tr }}</h2>
-        <p class="workspace-question__prompt" data-markdown>{{ session.current_question.prompt }}</p>
+        {% set brief = question_brief(session.current_question.id, session.current_question.version, track_raw) %}
+        <div class="v2-question-intro">
+          {% if brief %}
+          <h2 id="question-heading">{{ brief.title }}</h2>
+          <div class="workspace-question__prompt" data-markdown>{{ brief.context }}</div>
+          {% else %}
+          <h2 id="question-heading" data-i18n-phrase="Đề bài">{{ 'Đề bài' | tr }}</h2>
+          <div class="workspace-question__prompt" data-markdown>{{ session.current_question.prompt }}</div>
+          {% endif %}
+        </div>
+
+        {% if brief %}
+          <section class="v2-question-tasks" aria-labelledby="question-tasks-heading">
+            <h3 id="question-tasks-heading" data-i18n="workspace.question_tasks">{{ t('workspace.question_tasks') }}</h3>
+            <ol>
+              {% for task in brief.tasks %}<li data-md-inline>{{ task }}</li>{% endfor %}
+            </ol>
+          </section>
+        {% endif %}
 
         {% if session.current_question.code %}
           <div class="workspace-code-frame">
