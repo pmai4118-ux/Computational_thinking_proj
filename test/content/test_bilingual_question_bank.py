@@ -53,9 +53,16 @@ def test_bilingual_question_bank_api_and_page(tmp_path) -> None:
         assert page.status_code == 200
         assert "48 câu hỏi" in page.text
         assert 'id="qb-language"' not in page.text
-        assert "qb-lang-badge" in page.text
-        assert "qb-company-badge" in page.text
-        assert "Stripe" in page.text
+        assert "qb-lang-badge" not in page.text
+        assert "qb-company-badge" not in page.text
+        assert page.text.count('class="qb-card__excerpt"') == 48
+        assert '<p class="qb-card__excerpt">Tìm vị trí đầu tiên trong O(log n).</p>' in page.text
+        assert "Stripe" in page.text.split('data-search-text="', 1)[1]
+
+        page_en = client.get("/question-bank?lang=en")
+        assert page_en.status_code == 200
+        assert page_en.text.count('class="qb-card__excerpt"') == 48
+        assert '<p class="qb-card__excerpt">Find the first occurrence in O(log n).</p>' in page_en.text
 
 
 def test_bilingual_controller_detail_and_practice_session(tmp_path) -> None:

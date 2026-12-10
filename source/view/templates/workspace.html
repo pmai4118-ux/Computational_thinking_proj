@@ -12,6 +12,8 @@
 {% set hints_locked = session.evaluation_timing == 'after_session' and not is_practice %}
 {% set total_q = session.progress.total_questions %}
 {% set current_num = session.progress.current_index + 1 %}
+{% set is_final_question = current_num == total_q %}
+{% set submit_action_label = 'workspace.submit_summary' if is_final_question else 'workspace.submit_advance' %}
 {% set remaining_unanswered = (total_q - session.progress.answered_count) if total_q > session.progress.answered_count else 0 %}
 {% set track_raw = session.track if session.track is defined and session.track else 'python_backend' %}
 {% set track_label = 'Java Backend' if track_raw == 'java_backend' else 'Python Backend' %}
@@ -138,8 +140,8 @@
       </button>
 
       {% if session.current_question %}
-        <button class="btn btn--ghost btn--sm v2-save-exit-btn" id="save-exit" type="submit" form="answer-form" name="action" value="save_exit" data-i18n-phrase="{{ 'Lưu và thoát' }}">
-          {{ 'Lưu và thoát' | tr }}
+        <button class="btn btn--ghost btn--sm v2-save-exit-btn" id="save-exit" type="submit" form="answer-form" name="action" value="save_exit" data-i18n="workspace.save_draft_exit">
+          {{ t('workspace.save_draft_exit') }}
         </button>
 
         {% if not is_practice %}
@@ -412,7 +414,9 @@
         <div class="v2-composer-footer">
           <div class="v2-composer-counts">
             <span class="workspace-counter" id="answer-counter" aria-live="polite">{{ '0 words · usually 80–180 words' if active_lang == 'en' else '0 từ · thường 80–180 từ' }}</span>
-            <span class="v2-composer-lock-note" data-i18n-phrase="{{ 'Sau khi gửi câu trả lời, bài sẽ được khóa và chấm nền để bạn sang ngay câu tiếp theo.' }}">{{ 'Sau khi gửi câu trả lời, bài sẽ được khóa và chấm nền để bạn sang ngay câu tiếp theo.' | tr }}</span>
+            {% if not session.current_answer %}
+              <span class="v2-composer-lock-note" data-i18n="workspace.submit_lock_note">{{ t('workspace.submit_lock_note') }}</span>
+            {% endif %}
           </div>
 
           <div class="workspace-primary-actions">
@@ -425,11 +429,12 @@
             {% endif %}
             <button class="btn btn--primary v2-submit-btn" id="submit-answer" type="submit" {% if session.current_answer %}hidden{% endif %}>
               {{ icon('arrow-right', 16) }}
-              <span data-i18n="workspace.submit_advance">{{ t('workspace.submit_advance') }}</span>
+              <span data-i18n="{{ submit_action_label }}">{{ t(submit_action_label) }}</span>
             </button>
             {% if session.current_answer %}
               <button class="btn btn--primary v2-submit-btn" id="continue-saved" type="submit" name="action" value="continue_saved">
-                <span data-i18n-phrase="{{ 'Câu tiếp theo' }}">{{ 'Câu tiếp theo' | tr }}</span>
+                {% set continue_label = 'Xem tổng kết' if is_final_question else 'Câu tiếp theo' %}
+                <span data-i18n-phrase="{{ continue_label }}">{{ continue_label | tr }}</span>
                 {{ icon('arrow-right', 16) }}
               </button>
             {% endif %}

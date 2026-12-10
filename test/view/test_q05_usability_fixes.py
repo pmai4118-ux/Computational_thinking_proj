@@ -172,7 +172,7 @@ def test_q05_workspace_clarifies_persistent_draft_and_scripts_remove_api_jargon(
     workspace = ui_client.get(f"/sessions/{session_id}")
     assert workspace.status_code == 200
     assert "Bản nháp được lưu để tiếp tục sau" in workspace.text
-    assert "Lưu và thoát" in workspace.text
+    assert 'data-i18n="workspace.save_draft_exit">Lưu nháp và thoát' in " ".join(workspace.text.split()).replace("> Lưu", ">Lưu")
 
     exercise_js = (STATIC_JS_DIR / "exercise.js").read_text(encoding="utf-8")
     summary_js = (STATIC_JS_DIR / "summary.js").read_text(encoding="utf-8")

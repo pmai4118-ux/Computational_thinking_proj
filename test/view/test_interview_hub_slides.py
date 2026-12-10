@@ -1,4 +1,4 @@
-"""Verification tests for /interview adaptive CTA, Figma V2 categories, and Markdown wiring."""
+"""Verification tests for the interview entry, question examples, and Markdown wiring."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -34,7 +34,7 @@ def _make_client(tmp_path: Path) -> TestClient:
     return client
 
 
-def test_interview_page_renders_adaptive_cta_and_categories_above_history(tmp_path: Path) -> None:
+def test_interview_page_renders_adaptive_cta_and_examples_above_history(tmp_path: Path) -> None:
     with _make_client(tmp_path) as client:
         vi = client.get("/interview?lang=vi")
         assert vi.status_code == 200
@@ -46,9 +46,13 @@ def test_interview_page_renders_adaptive_cta_and_categories_above_history(tmp_pa
         assert "Tình huống kỹ thuật" in html_vi
         assert "Giải thích thuật toán" in html_vi
         assert "Lập luận kỹ thuật" in html_vi
-        assert "/static/js/interview_hub.js" in html_vi
+        assert "Câu hỏi mẫu" in html_vi
+        assert "Mở kho câu hỏi" in html_vi
+        assert html_vi.count('class="interview-examples__link"') == 4
+        assert '/question-bank?category=programming_knowledge&amp;q=Tham%20s%E1%BB%91%20m%E1%BA%B7c%20%C4%91%E1%BB%8Bnh%20c%C3%B3%20th%E1%BB%83%20thay%20%C4%91%E1%BB%95i' in html_vi
+        assert '/question-bank?category=ai_code_review&amp;q=%C4%90i%E1%BB%81u%20ki%E1%BB%87n%20tr%C6%B0%E1%BB%9Bc%20khi%20t%C3%ACm%20ki%E1%BA%BFm%20nh%E1%BB%8B%20ph%C3%A2n' in html_vi
         assert "/static/js/markdown.js" in html_vi
-        assert html_vi.index("intro-hero") < html_vi.index("data-mock-slides") < html_vi.index("data-session-history")
+        assert html_vi.index("intro-hero") < html_vi.index('class="card interview-examples"') < html_vi.index("data-session-history")
 
         en = client.get("/interview?lang=en")
         assert en.status_code == 200
@@ -57,7 +61,10 @@ def test_interview_page_renders_adaptive_cta_and_categories_above_history(tmp_pa
         assert "Start adaptive practice" in html_en
         assert "Interview session structure" in html_en
         assert "Technical reasoning" in html_en
-        assert html_en.index("intro-hero") < html_en.index("data-mock-slides") < html_en.index("data-session-history")
+        assert "Sample questions" in html_en
+        assert "Binary search preconditions" in html_en
+        assert '/question-bank?category=ai_code_review&amp;q=Binary%20search%20preconditions' in html_en
+        assert html_en.index("intro-hero") < html_en.index('class="card interview-examples"') < html_en.index("data-session-history")
 
 
 def test_workspace_marks_prompt_and_constraints_for_markdown_hydration(tmp_path: Path) -> None:

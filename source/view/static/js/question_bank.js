@@ -17,6 +17,10 @@
   const languageSelect = $('qb-language');
   const clearSearchBtn = $('qb-search-clear');
   const difficulty = $('qb-difficulty');
+  const filterToggle = $('qb-filter-toggle');
+  const filterPanel = $('qb-filter-panel');
+  const filterCount = $('qb-filter-count');
+  const clearActiveFilters = $('qb-clear-active-filters');
   const drawer = $('qb-modal') || $('qb-drawer');
   const drawerMeta = $('qb-drawer-meta');
   const drawerTabsSlot = $('qb-drawer-tabs-slot');
@@ -58,6 +62,9 @@
     infoVersion: 'Version',
     infoSkills: 'Skills',
     infoDifficulty: 'Difficulty',
+    infoLanguage: 'Question language',
+    infoCompany: 'Reference context',
+    infoCriteria: 'Scoring criteria',
     constraintsHeading: 'Key constraints',
     sourceHeading: 'Reference source & license',
     openOriginal: 'Open original source',
@@ -115,6 +122,9 @@
     infoVersion: 'Phiên bản',
     infoSkills: 'Kỹ năng',
     infoDifficulty: 'Độ khó',
+    infoLanguage: 'Ngôn ngữ đề',
+    infoCompany: 'Bối cảnh tham khảo',
+    infoCriteria: 'Số tiêu chí chấm',
     constraintsHeading: 'Ràng buộc cần lưu ý',
     sourceHeading: 'Nguồn tham khảo & giấy phép',
     openOriginal: 'Mở tài liệu gốc',
@@ -192,10 +202,11 @@
   let requestController = null, requestVersion = 0, practicePending = false;
 
   const cardById = new Map(cards.map(c => [c.dataset.id, c]));
-  const searchable = new Map(cards.map(card => [
-    card,
-    normalize(`${card.querySelector('.qb-card__question')?.textContent || ''} ${card.querySelector('.qb-card__skills')?.textContent || ''} ${card.dataset.id} ${card.dataset.company || ''} ${MSG_VI.labels[card.dataset.category] || ''} ${MSG_EN.labels[card.dataset.category] || ''}`),
-  ]));
+  const searchable = new Map(cards.map(card => {
+    const { id, category, searchText } = card.dataset;
+    const copy = card.querySelector('.qb-card__question')?.textContent || '';
+    return [card, normalize([copy, searchText?.replaceAll('`', ''), id, MSG_VI.labels[category], MSG_EN.labels[category]].join(' '))];
+  }));
 
   function visibleCards() {
     return cards.filter(card => !card.hidden);
@@ -238,10 +249,25 @@
     if (clearSearchBtn) clearSearchBtn.hidden = !input.value.trim();
   }
 
+  function setFiltersOpen(open) {
+    workspace.dataset.filtersOpen = String(open);
+    filterToggle.setAttribute('aria-expanded', String(open));
+  }
+
+  function updateActiveFilters() {
+    const count = Number(category !== 'all') + Number(difficulty.value !== 'all');
+    if (filterCount) {
+      filterCount.textContent = count ? `(${count})` : '';
+      filterCount.hidden = count === 0;
+    }
+    if (clearActiveFilters) clearActiveFilters.hidden = count === 0;
+  }
+
   function filter({ syncUrl = true } = {}) {
     const term = normalize(input.value.trim());
     const langVal = document.documentElement.lang;
     updateClearSearch();
+    updateActiveFilters();
     syncDifficultyPills();
     let count = 0;
     cards.forEach(card => {
@@ -332,14 +358,28 @@
   }
   if (languageSelect) languageSelect.addEventListener('change', () => filter());
   difficulty.addEventListener('change', () => filter());
-  $('qb-reset-filters').addEventListener('click', () => {
-    input.value = '';
+  function clearFilters({ clearSearch = false } = {}) {
+    if (clearSearch) input.value = '';
     category = 'all';
     if (languageSelect) languageSelect.value = 'all';
     difficulty.value = 'all';
     filter();
     input.focus();
-  });
+  }
+  $('qb-reset-filters').addEventListener('click', () => clearFilters({ clearSearch: true }));
+  clearActiveFilters?.addEventListener('click', () => clearFilters());
+  if (workspace && filterToggle && filterPanel) {
+    setFiltersOpen(false);
+    filterToggle.addEventListener('click', () => {
+      setFiltersOpen(workspace.dataset.filtersOpen !== 'true');
+    });
+    filterPanel.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !filterToggle.getClientRects().length) return;
+      event.preventDefault();
+      setFiltersOpen(false);
+      filterToggle.focus();
+    });
+  }
   window.addEventListener('popstate', restoreFilters);
 
   const isDrawerShown = () => drawerOpen || Boolean(
@@ -575,12 +615,17 @@
     info.id = 'qb-information';
     info.append(element('h3', 'v2-mini-heading', MSG.infoHeading));
     const facts = element('dl', 'v2-summary-dl');
-    [
+    const criteriaCount = Number(matchedCard?.dataset.criteriaCount || q.rubric?.criteria?.length || 0);
+    const questionFacts = [
       [MSG.infoSkills, (q.skill_labels || []).join(' · '), false],
       [MSG.infoDifficulty, MSG.difficultyLabels[q.difficulty] || q.difficulty, false],
       [MSG.infoVersion, `v${q.version}`, false],
       [MSG.infoCode, q.id, true],
-    ].forEach(([label, value, breakOnTokens]) => {
+    ];
+    if (q.language) questionFacts.push([MSG.infoLanguage, q.language.toUpperCase(), false]);
+    if (q.company) questionFacts.push([MSG.infoCompany, q.company, false]);
+    if (criteriaCount) questionFacts.push([MSG.infoCriteria, String(criteriaCount), false]);
+    questionFacts.forEach(([label, value, breakOnTokens]) => {
       const row = element('div');
       const dd = element('dd');
       if (breakOnTokens && value) {
@@ -593,6 +638,10 @@
         dd.append(codeEl);
       } else {
         dd.textContent = value || MSG.sourceMissing;
+      }
+      if (label === MSG.infoCompany) {
+        const note = window.__I18N__?.t('qb.company_context');
+        if (note) dd.append(element('p', 'form-hint', note));
       }
       row.append(element('dt', '', label), dd);
       facts.append(row);

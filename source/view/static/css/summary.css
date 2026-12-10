@@ -161,6 +161,34 @@
   color: var(--text-secondary);
 }
 
+.v2-summary-recommendation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.v2-summary-recommendation__copy {
+  flex: 1 1 18rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.v2-summary-recommendation h3 {
+  margin: 0 0 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.v2-summary-recommendation p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
 .v2-axes-wrap {
   padding-top: 14px;
   border-top: 1px solid var(--border-hairline);
@@ -212,13 +240,6 @@
 .v2-outcome-row:last-child {
   border-bottom: 0;
   padding-bottom: 2px;
-}
-
-.outcome-skeleton {
-  height: 6px;
-  width: 148px;
-  border-radius: 999px;
-  background: var(--border-default);
 }
 
 .outcome-card__main {
@@ -506,6 +527,64 @@
 .v2-gap-row p {
   margin: 0;
   font-size: 0.875rem;
+}
+
+.v2-gap-exercises {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 1.25em;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}
+
+.v2-gap-exercises a {
+  color: var(--primary-default);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.v2-gap-disclosure {
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+}
+
+.v2-gap-disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 32px;
+  list-style: none;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.v2-gap-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.v2-gap-disclosure > summary::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.v2-gap-disclosure[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.v2-gap-disclosure__body {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--border-hairline);
 }
 
 /* 3 Equal-Height Next-Step Cards (Figma D06 NextStepsSection) */

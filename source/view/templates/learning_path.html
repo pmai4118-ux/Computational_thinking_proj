@@ -60,28 +60,27 @@
         </div>
 
         <div class="v2-today-card__body">
-          <p class="v2-today-card__kicker" id="today-stage-kicker">
-            {{ 'Today · Stage 01 Python Fundamentals' if is_en else 'Hôm nay · Chặng 01 Python nền tảng' }}
-          </p>
+          <p class="v2-today-card__kicker" id="today-stage-kicker" hidden></p>
           <h2 class="v2-today-card__title" id="today-checklist-heading">
-            {{ 'Lesson 01 · Python Environment, Virtualenv & Backend Project Structure' if is_en else 'Bài 01 · Môi trường Python, Virtualenv & Cấu trúc dự án' }}
+            {{ 'Your study plan' if is_en else 'Kế hoạch học của bạn' }}
           </h2>
           <div class="v2-today-card__meta-row">
             <p class="v2-today-card__meta" id="today-done-counter">
-              {{ '3 tasks · ~60 min (estimated) · 0/3 done' if is_en else '3 việc · khoảng 60 phút (ước tính) · 0/3 đã xong' }}
+              {{ 'Set a goal and choose your weekly study hours.' if is_en else 'Chọn mục tiêu và quỹ giờ mỗi tuần.' }}
             </p>
-            <button class="v2-today-card__schedule-btn" id="open-today-schedule" type="button" data-i18n-phrase="{{ 'Phân bổ theo tuần' }}">{{ 'Phân bổ theo tuần' | tr }}</button>
+            <button class="v2-today-card__schedule-btn" id="open-today-schedule" type="button" data-i18n-phrase="{{ 'Phân bổ theo tuần' }}" hidden>{{ 'Phân bổ theo tuần' | tr }}</button>
           </div>
           <p id="today-schedule-summary" class="sr-only"></p>
         </div>
 
         <div class="v2-today-card__cta">
           <button class="btn btn--primary v2-today-primary-btn" id="start-next-daily-btn" type="button">
-            <span id="start-next-daily-label"
-                  data-bilingual-vi="Bắt đầu bài 01"
-                  data-bilingual-en="Start lesson 01">{{ 'Start lesson 01' if is_en else 'Bắt đầu bài 01' }}</span>
+            <span id="start-next-daily-label">{{ 'Configure roadmap' if is_en else 'Thiết lập lộ trình' }}</span>
             {{ icon('arrow-right', 16) }}
           </button>
+          <a class="btn btn--ghost v2-today-browse-link" href="#path-canvas-section"
+             data-bilingual-vi="Duyệt bài học"
+             data-bilingual-en="Browse lessons">{{ 'Browse lessons' if is_en else 'Duyệt bài học' }}</a>
         </div>
       </section>
 
@@ -119,7 +118,7 @@
     <!-- D10b 2-Column Body: Left Main Zigzag Path (<ol>) + Sticky Right Rail -->
     <div class="v2-lp-body-grid">
       <!-- Left / Main Path Canvas -->
-      <section class="v2-path-canvas" id="path-canvas-section" aria-labelledby="selected-phase-heading">
+      <section class="v2-path-canvas" id="path-canvas-section" aria-labelledby="selected-phase-heading" tabindex="-1">
         <div class="v2-path-canvas__head">
           <div class="v2-path-canvas__title-group">
             <h2 id="selected-phase-heading" class="v2-path-canvas__title">
@@ -141,6 +140,13 @@
                      data-bilingual-placeholder-en="Search lessons: FastAPI, asyncio…"
                      data-bilingual-aria-vi="Tìm bài: FastAPI, asyncio…"
                      data-bilingual-aria-en="Search lessons: FastAPI, asyncio…">
+            </label>
+            <label class="v2-lesson-search-scope" for="lesson-search-scope">
+              <span data-bilingual-vi="Tìm trong" data-bilingual-en="Search in">{{ 'Search in' if is_en else 'Tìm trong' }}</span>
+              <select id="lesson-search-scope">
+                <option value="all" data-bilingual-vi="Tất cả chặng" data-bilingual-en="All stages">{{ 'All stages' if is_en else 'Tất cả chặng' }}</option>
+                <option value="stage" data-bilingual-vi="Chặng đang chọn" data-bilingual-en="Selected stage">{{ 'Selected stage' if is_en else 'Chặng đang chọn' }}</option>
+              </select>
             </label>
           </div>
         </div>

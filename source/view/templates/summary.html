@@ -91,6 +91,16 @@
           </div>
         </div>
       </div>
+      <section id="summary-recommended-exercise" class="v2-summary-recommendation" aria-labelledby="summary-recommended-heading" hidden>
+        <div class="v2-summary-recommendation__copy">
+          <h3 id="summary-recommended-heading" data-i18n="summary.next_exercise">{{ t('summary.next_exercise') }}</h3>
+          <p id="summary-recommended-title"></p>
+        </div>
+        <a id="summary-recommended-cta" class="btn btn--primary">
+          <span data-i18n-phrase="{{ 'Mở bài ôn tập' }}">{{ 'Mở bài ôn tập' | tr }}</span>
+          {{ icon('arrow-right', 16) }}
+        </a>
+      </section>
     </section>
 
     <!-- 2. Question-by-Question Outcomes (All 6–7 Questions) -->
@@ -147,6 +157,7 @@
       <div class="v2-section-head">
         <h2 id="gaps-heading" data-i18n-phrase="{{ 'Điểm cần luyện tiếp' }}">{{ 'Điểm cần luyện tiếp' | tr }}</h2>
       </div>
+      <p id="gaps-priority-reason" class="overview-scope-note text-secondary" hidden></p>
       <ul id="gaps-list" class="gap-list v2-hairline-list"></ul>
       <p id="gaps-empty" class="text-secondary" hidden data-i18n-phrase="{{ 'Chưa có hướng dẫn ôn tập phù hợp trong dữ liệu phiên hiện có.' }}">{{ 'Chưa có hướng dẫn ôn tập phù hợp trong dữ liệu phiên hiện có.' | tr }}</p>
     </section>
@@ -165,7 +176,7 @@
           </details>
           <div class="v2-next-card__foot">
             <a id="summary-exercises-cta" class="btn btn--primary" href="/sessions/{{ session.session_id }}/exercises">
-              <span id="summary-exercises-cta-label" data-i18n-phrase="{{ 'Mở bài ôn tập' }}">{{ 'Mở bài ôn tập' | tr }}</span>
+              <span id="summary-exercises-cta-label">{{ t('summary.exercises_all') }}</span>
               {{ icon('arrow-right', 16) }}
             </a>
           </div>

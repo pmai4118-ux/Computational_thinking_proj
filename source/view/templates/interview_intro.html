@@ -1,10 +1,11 @@
 {% extends "base.html" %}
+{% import "partials/question_card_copy.html" as question_copy %}
 {% set language_system_ui = true %}
 {% set nav_active = "interview" %}
 
 {% block title %}{{ 'Phỏng vấn ảo — interviewUS' | tr }}{% endblock %}
 {% block extra_head %}
-  <link rel="stylesheet" href="/static/css/language_system/interview_hub.css?v=20261204-slides">
+  <link rel="stylesheet" href="/static/css/language_system/interview_hub.css?v={{ asset_v | default('20261204-v3') }}">
 {% endblock %}
 
 {% block content %}
@@ -128,48 +129,32 @@
   </div>
 </section>
 
-<section class="card mock-slides-section" aria-labelledby="mock-slides-heading" data-mock-slides>
-  <div class="mock-slides__header">
-    <h2 id="mock-slides-heading" data-i18n="interview.slides_heading">{{ t('interview.slides_heading') }}</h2>
-    <div class="mock-slides__actions">
-      <div class="mock-slides__controls">
-        <button type="button" class="mock-slides__nav-btn" id="mock-slides-prev" aria-label="{{ t('interview.slides_prev') }}" data-i18n-aria-label="interview.slides_prev">
-          {{ icon('chevron-left', 18) }}
-        </button>
-        <button type="button" class="mock-slides__nav-btn" id="mock-slides-next" aria-label="{{ t('interview.slides_next') }}" data-i18n-aria-label="interview.slides_next">
-          {{ icon('chevron-right', 18) }}
-        </button>
-      </div>
-      <a class="mock-slides__more" href="/question-bank">
-        <span data-i18n="interview.slides_more">{{ t('interview.slides_more') }}</span>
+<section class="card interview-examples" aria-labelledby="interview-examples-heading" data-locale-reload>
+  {% set examples = [
+    ('programming_knowledge', 'prog.c02.mutable_default_arg'),
+    ('technical_case', 'case.c03.inventory_race'),
+    ('algorithm_explanation', 'algo.c04.bisect_left_bounds'),
+    ('ai_code_review', 'review.c05.binary_search_precheck'),
+  ] %}
+  <div class="interview-examples__header">
+    <h2 id="interview-examples-heading" data-i18n="interview.slides_heading">{{ t('interview.slides_heading') }}</h2>
+    <a class="btn btn--secondary" href="/question-bank" data-i18n="interview.slides_more">{{ t('interview.slides_more') }}</a>
+  </div>
+  <ul class="interview-examples__list">
+    {% for category, question_id in examples %}
+    {% set sample = question_copy.by_id[question_id ~ '.v1'][current_lang()] %}
+    <li>
+      <a class="interview-examples__link" href="/question-bank?category={{ category }}&amp;q={{ sample[0] | urlencode }}">
+        <span>
+          <small data-i18n="qb.cat.{{ category }}">{{ t('qb.cat.' ~ category) }}</small>
+          <strong>{{ sample[0] }}</strong>
+        </span>
         {{ icon('chevron-right', 16) }}
       </a>
-    </div>
-  </div>
-
-  <div class="mock-slides__track" id="mock-slides-track" role="region" aria-label="{{ t('interview.slides_aria') }}" data-i18n-aria-label="interview.slides_aria" tabindex="0">
-    {% for n in [1, 2, 3, 4] %}
-    <article class="mock-slide-card" data-mock-slide="{{ n }}">
-      <div class="mock-slide-card__media">
-        <img src="/static/images/mock-interview-{{ n }}.jpg?v=20261204" alt="{{ t('interview.mock' ~ n ~ '.title') }}" loading="lazy" width="480" height="300">
-        <span class="mock-slide-card__count-pill" data-i18n="interview.slides_count">{{ t('interview.slides_count') }}</span>
-      </div>
-      <div class="mock-slide-card__body">
-        <h3 class="mock-slide-card__title" data-i18n="interview.mock{{ n }}.title">{{ t('interview.mock' ~ n ~ '.title') }}</h3>
-        <p class="mock-slide-card__meta" data-i18n="interview.mock{{ n }}.meta">{{ t('interview.mock' ~ n ~ '.meta') }}</p>
-      </div>
-      <a class="mock-slide-card__cta" href="/setup">
-        {{ icon('play', 16, 'ui-icon mock-slide-card__cta-icon') }}
-        <span data-i18n="interview.slides_cta">{{ t('interview.slides_cta') }}</span>
-        {{ icon('chevron-right', 16, 'ui-icon mock-slide-card__cta-arrow') }}
-      </a>
-    </article>
+    </li>
     {% endfor %}
-  </div>
+  </ul>
 </section>
 
 {% include "partials/session_history.html" %}
-{% endblock %}
-{% block extra_scripts %}
-<script src="/static/js/interview_hub.js?v=20261204-slides" defer></script>
 {% endblock %}

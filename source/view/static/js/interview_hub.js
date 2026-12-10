@@ -3,25 +3,6 @@
   const ui = (key, fallback) => window.__I18N__?.t(key) ?? fallback;
   const trText = (text) => window.__I18N__?.tr?.(text) ?? text;
 
-  const mockTrack = document.querySelector("#mock-slides-track");
-  const mockPrev = document.querySelector("#mock-slides-prev");
-  const mockNext = document.querySelector("#mock-slides-next");
-  if (mockTrack && (mockPrev || mockNext)) {
-    const reduced = typeof window.matchMedia === "function"
-      && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const stepSize = () => {
-      const firstCard = mockTrack.querySelector(".mock-slide-card");
-      return firstCard ? firstCard.getBoundingClientRect().width + 16 : 320;
-    };
-    const scrollTrack = (direction) => {
-      if (typeof mockTrack.scrollBy === "function") {
-        mockTrack.scrollBy({ left: direction * stepSize(), behavior: reduced ? "auto" : "smooth" });
-      }
-    };
-    mockPrev?.addEventListener("click", () => scrollTrack(-1));
-    mockNext?.addEventListener("click", () => scrollTrack(1));
-  }
-
   const form = document.querySelector("#setup-form");
   if (!form) return;
   const activity = window.InterviewActivity?.mount("setup-activity");
