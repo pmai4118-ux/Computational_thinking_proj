@@ -126,13 +126,16 @@
             <h3 class="qb-card__title">{{ display_title }}</h3>
             {% if display_excerpt %}<p class="qb-card__excerpt">{{ display_excerpt }}</p>{% endif %}
           </div>
+          {% if q.skill_labels %}
+          <p class="text-secondary">{{ q.skill_labels[:3] | join(" · ") }}</p>
+          {% endif %}
           <div class="qb-card__actions">
             <button type="button" class="btn btn--secondary js-qb-detail" data-question-id="{{ q.id }}">
               <span data-i18n="qb.view_question">{{ t('qb.view_question') }}</span>
               <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
             </button>
             {% if account_authenticated %}
-            <button type="button" class="btn btn--primary js-qb-practice" data-question-id="{{ q.id }}" data-i18n="qb.practice_question">{{ t('qb.practice_question') }}</button>
+            <button type="button" class="btn btn--secondary js-qb-practice" data-question-id="{{ q.id }}" data-i18n="qb.practice_question">{{ t('qb.practice_question') }}</button>
             {% endif %}
           </div>
         </article>

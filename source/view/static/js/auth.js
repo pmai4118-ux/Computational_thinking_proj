@@ -195,7 +195,13 @@
       }
     }
 
-    profileForm.addEventListener('change', syncStageCardSelection);
+    const syncEducationFields = () => {
+      const stage = profileForm.querySelector('input[name="career_stage"]:checked')?.value;
+      const semester = document.getElementById('profile-semester-field');
+      if (semester) semester.hidden = stage === 'fresher' || stage === 'junior';
+    };
+    syncEducationFields();
+    profileForm.addEventListener('change', () => { syncStageCardSelection(); syncEducationFields(); });
     profileForm.addEventListener('submit', saveProfileDraft);
     document.querySelectorAll('form[action="/auth/logout"]').forEach(logoutForm => {
       logoutForm.addEventListener('submit', clearStorage);

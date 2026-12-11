@@ -12,7 +12,6 @@
       <h1 data-i18n-phrase="Tài khoản & Mục tiêu cá nhân">{{ 'Tài khoản & Mục tiêu cá nhân' | tr }}</h1>
       <p data-i18n-phrase="Quản lý thông tin học tập, mục tiêu nghề nghiệp, mật khẩu và tùy chọn giao diện trên thiết bị này.">{{ 'Quản lý thông tin học tập, mục tiêu nghề nghiệp, mật khẩu và tùy chọn giao diện trên thiết bị này.' | tr }}</p>
     </div>
-    <span class="badge badge--neutral">{{ email }}</span>
   </header>
 
   {% if profile_error %}<div class="alert alert--error" role="alert"><span data-i18n-error-phrase="{{ profile_error }}">{{ ui_error(profile_error) }}</span></div>{% endif %}
@@ -24,66 +23,8 @@
     <!-- Card 1: Personal Info & Career Goal (Sole Primary CTA on D15) -->
     <form class="card v2-account-card" id="candidate-profile" method="post" action="/auth/account/profile">
       <div>
-        <h2 id="candidate-profile-heading" data-i18n-phrase="Thông tin cá nhân & Mục tiêu nghề nghiệp (tùy chọn)">{{ 'Thông tin cá nhân & Mục tiêu nghề nghiệp (tùy chọn)' | tr }}</h2>
-        <p class="v2-account-card__desc" data-i18n-phrase="Thông tin tùy chọn giúp cá nhân hóa hướng luyện phỏng vấn của bạn.">{{ 'Thông tin tùy chọn giúp cá nhân hóa hướng luyện phỏng vấn của bạn.' | tr }}</p>
-      </div>
-
-      <div class="v2-account-form-grid">
-        <div class="candidate-field form-field">
-          <label class="form-label" for="profile-display-name" data-i18n-phrase="Họ và tên hiển thị">{{ 'Họ và tên hiển thị' | tr }}</label>
-          <input id="profile-display-name" name="display_name" class="form-input" type="text" value="{{ values.get('display_name', display_name) }}" autocomplete="name" maxlength="100" required>
-        </div>
-
-        <div class="candidate-field form-field">
-          <label class="form-label" for="profile-email" data-i18n-phrase="Email tài khoản">{{ 'Email tài khoản' | tr }}</label>
-          <input id="profile-email" class="form-input" type="email" value="{{ email }}" autocomplete="email" readonly aria-describedby="profile-email-help">
-          <small class="form-hint" id="profile-email-help" data-i18n-phrase="Email dùng để đăng nhập và chưa thể đổi tại đây.">{{ 'Email dùng để đăng nhập và chưa thể đổi tại đây.' | tr }}</small>
-        </div>
-
-        <div class="candidate-field form-field">
-          <label class="form-label" for="profile-target-position" data-i18n-phrase="Vị trí mục tiêu">{{ 'Vị trí mục tiêu' | tr }}</label>
-          <input id="profile-target-position" name="target_position" class="form-input" type="text" value="{{ values.get('target_position', profile.target_position) }}" maxlength="120" placeholder="{{ 'Ví dụ: Java / Python Backend Intern' | tr }}" data-i18n-placeholder-phrase="Ví dụ: Java / Python Backend Intern">
-        </div>
-
-        <div class="candidate-field form-field">
-          <label class="form-label" for="profile-university" data-i18n-phrase="Trường đại học / học viện">{{ 'Trường đại học / học viện' | tr }}</label>
-          <input id="profile-university" name="university" class="form-input" type="text" value="{{ values.get('university', profile.university) }}" autocomplete="organization" maxlength="200" placeholder="{{ 'Tên trường của bạn' | tr }}" data-i18n-placeholder-phrase="Tên trường của bạn">
-        </div>
-
-        <div class="candidate-field form-field">
-          <label class="form-label" for="profile-major" data-i18n-phrase="Chuyên ngành">{{ 'Chuyên ngành' | tr }}</label>
-          <input id="profile-major" name="major" class="form-input" type="text" value="{{ values.get('major', profile.major) }}" maxlength="120" placeholder="{{ 'Ví dụ: Khoa học máy tính' | tr }}" data-i18n-placeholder-phrase="Ví dụ: Khoa học máy tính">
-        </div>
-
-        <div class="candidate-field form-field">
-          <label class="form-label" for="profile-graduation-year" data-i18n-phrase="Năm tốt nghiệp dự kiến">{{ 'Năm tốt nghiệp dự kiến' | tr }}</label>
-          <input id="profile-graduation-year" name="graduation_year" class="form-input" type="number" min="1950" max="{{ current_year + 10 }}" value="{{ values.get('graduation_year', '') }}" inputmode="numeric" placeholder="{{ current_year + 1 }}">
-        </div>
-
-        <div class="candidate-field form-field">
-          <label class="form-label" for="profile-semester" data-i18n-phrase="Kỳ học hiện tại">{{ 'Kỳ học hiện tại' | tr }}</label>
-          <select id="profile-semester" name="semester" class="form-select">
-            <option value="" data-i18n-phrase="Chưa chọn">{{ 'Chưa chọn' | tr }}</option>
-            {% for semester_option in range(1, 13) %}
-              <option value="{{ semester_option }}"{% if values.get('semester', '') == semester_option|string %} selected{% endif %} data-i18n="account.semester_option" data-i18n-params='{{ {"n": semester_option} | tojson }}'>{{ t('account.semester_option', n=semester_option) }}</option>
-            {% endfor %}
-          </select>
-        </div>
-
-        <div class="candidate-field form-field">
-          <label class="form-label" for="profile-phone" data-i18n-phrase="Số điện thoại">{{ 'Số điện thoại' | tr }}</label>
-          <input id="profile-phone" name="phone" class="form-input" type="tel" value="{{ values.get('phone', profile.phone) }}" autocomplete="tel" inputmode="tel" maxlength="30" placeholder="{{ 'Ví dụ: 0912 345 678' | tr }}" data-i18n-placeholder-phrase="Ví dụ: 0912 345 678">
-        </div>
-
-        <div class="candidate-field form-field">
-          <label class="form-label" for="profile-github" data-i18n-phrase="Hồ sơ GitHub">{{ 'Hồ sơ GitHub' | tr }}</label>
-          <input id="profile-github" name="github_url" class="form-input" type="text" inputmode="url" value="{{ values.get('github_url', profile.github_url) }}" autocomplete="url" maxlength="300" placeholder="github.com/ten-cua-ban">
-        </div>
-
-        <div class="candidate-field form-field">
-          <label class="form-label" for="profile-linkedin" data-i18n-phrase="Hồ sơ LinkedIn">{{ 'Hồ sơ LinkedIn' | tr }}</label>
-          <input id="profile-linkedin" name="linkedin_url" class="form-input" type="text" inputmode="url" value="{{ values.get('linkedin_url', profile.linkedin_url) }}" autocomplete="url" maxlength="300" placeholder="linkedin.com/in/ten-cua-ban">
-        </div>
+        <h2 id="candidate-profile-heading" data-i18n="account.profile_heading">{{ t('account.profile_heading') }}</h2>
+        <p class="v2-account-card__desc" data-i18n="account.profile_optional_hint">{{ t('account.profile_optional_hint') }}</p>
       </div>
 
       <fieldset class="v2-stage-fieldset" id="candidate-goal">
@@ -112,6 +53,76 @@
           </label>
         </div>
       </fieldset>
+
+      <h3 class="account-group-heading" data-i18n="account.basic">{{ t('account.basic') }}</h3>
+      <div class="v2-account-form-grid">
+        <div class="candidate-field form-field">
+          <label class="form-label" for="profile-display-name" data-i18n-phrase="Họ và tên hiển thị">{{ 'Họ và tên hiển thị' | tr }}</label>
+          <input id="profile-display-name" name="display_name" class="form-input" type="text" value="{{ values.get('display_name', display_name) }}" autocomplete="name" maxlength="100" required>
+        </div>
+
+        <div class="candidate-field form-field">
+          <label class="form-label" for="profile-email" data-i18n-phrase="Email tài khoản">{{ 'Email tài khoản' | tr }}</label>
+          <input id="profile-email" class="form-input" type="email" value="{{ email }}" autocomplete="email" readonly aria-describedby="profile-email-help">
+          <small class="form-hint" id="profile-email-help" data-i18n-phrase="Email dùng để đăng nhập và chưa thể đổi tại đây.">{{ 'Email dùng để đăng nhập và chưa thể đổi tại đây.' | tr }}</small>
+        </div>
+
+      </div>
+      <h3 class="account-group-heading" data-i18n="account.goals">{{ t('account.goals') }}</h3>
+      <div class="v2-account-form-grid">
+        <div class="candidate-field form-field">
+          <label class="form-label" for="profile-target-position" data-i18n-phrase="Vị trí mục tiêu">{{ 'Vị trí mục tiêu' | tr }}</label>
+          <input id="profile-target-position" name="target_position" list="account-target-suggestions" class="form-input" type="text" value="{{ values.get('target_position', profile.target_position) }}" maxlength="120" placeholder="{{ 'Ví dụ: Java / Python Backend Intern' | tr }}" data-i18n-placeholder-phrase="Ví dụ: Java / Python Backend Intern">
+        </div>
+
+        <datalist id="account-target-suggestions"><option value="Java Backend Intern"><option value="Python Backend Intern"><option value="Java Backend Fresher"><option value="Python Backend Fresher"></datalist>
+      </div>
+      <h3 class="account-group-heading" data-i18n="account.education">{{ t('account.education') }}</h3>
+      <div class="v2-account-form-grid">
+        <div class="candidate-field form-field">
+          <label class="form-label" for="profile-university" data-i18n-phrase="Trường đại học / học viện">{{ 'Trường đại học / học viện' | tr }}</label>
+          <input id="profile-university" name="university" class="form-input" type="text" value="{{ values.get('university', profile.university) }}" autocomplete="organization" maxlength="200" placeholder="{{ 'Tên trường của bạn' | tr }}" data-i18n-placeholder-phrase="Tên trường của bạn">
+        </div>
+
+        <div class="candidate-field form-field">
+          <label class="form-label" for="profile-major" data-i18n-phrase="Chuyên ngành">{{ 'Chuyên ngành' | tr }}</label>
+          <input id="profile-major" name="major" class="form-input" type="text" value="{{ values.get('major', profile.major) }}" maxlength="120" placeholder="{{ 'Ví dụ: Khoa học máy tính' | tr }}" data-i18n-placeholder-phrase="Ví dụ: Khoa học máy tính">
+        </div>
+
+        <div class="candidate-field form-field">
+          <label class="form-label" for="profile-graduation-year" id="profile-graduation-label" data-i18n="account.graduation_year">{{ t('account.graduation_year') }}</label>
+          <input id="profile-graduation-year" name="graduation_year" class="form-input" type="number" min="1950" max="{{ current_year + 10 }}" value="{{ values.get('graduation_year', '') }}" inputmode="numeric" placeholder="{{ current_year + 1 }}">
+        </div>
+
+        <div class="candidate-field form-field" id="profile-semester-field">
+          <label class="form-label" for="profile-semester" data-i18n-phrase="Kỳ học hiện tại">{{ 'Kỳ học hiện tại' | tr }}</label>
+          <select id="profile-semester" name="semester" class="form-select">
+            <option value="" data-i18n-phrase="Chưa chọn">{{ 'Chưa chọn' | tr }}</option>
+            {% for semester_option in range(1, 13) %}
+              <option value="{{ semester_option }}"{% if values.get('semester', '') == semester_option|string %} selected{% endif %} data-i18n="account.semester_option" data-i18n-params='{{ {"n": semester_option} | tojson }}'>{{ t('account.semester_option', n=semester_option) }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+      </div>
+      <h3 class="account-group-heading" data-i18n="account.links">{{ t('account.links') }}</h3>
+      <div class="v2-account-form-grid">
+        <div class="candidate-field form-field">
+          <label class="form-label" for="profile-phone" data-i18n-phrase="Số điện thoại">{{ 'Số điện thoại' | tr }}</label>
+          <input id="profile-phone" name="phone" class="form-input" type="tel" value="{{ values.get('phone', profile.phone) }}" autocomplete="tel" inputmode="tel" maxlength="30" placeholder="{{ 'Ví dụ: 0912 345 678' | tr }}" data-i18n-placeholder-phrase="Ví dụ: 0912 345 678">
+        </div>
+
+        <div class="candidate-field form-field">
+          <label class="form-label" for="profile-github" data-i18n-phrase="Hồ sơ GitHub">{{ 'Hồ sơ GitHub' | tr }}</label>
+          <input id="profile-github" name="github_url" class="form-input" type="text" inputmode="url" value="{{ values.get('github_url', profile.github_url) }}" autocomplete="url" maxlength="300" placeholder="github.com/ten-cua-ban">
+        </div>
+
+        <div class="candidate-field form-field">
+          <label class="form-label" for="profile-linkedin" data-i18n-phrase="Hồ sơ LinkedIn">{{ 'Hồ sơ LinkedIn' | tr }}</label>
+          <input id="profile-linkedin" name="linkedin_url" class="form-input" type="text" inputmode="url" value="{{ values.get('linkedin_url', profile.linkedin_url) }}" autocomplete="url" maxlength="300" placeholder="linkedin.com/in/ten-cua-ban">
+        </div>
+      </div>
+
 
       <div class="v2-account-card__actions">
         <button class="btn btn--primary" type="submit" data-i18n-phrase="Lưu hồ sơ và mục tiêu">{{ 'Lưu hồ sơ và mục tiêu' | tr }}</button>

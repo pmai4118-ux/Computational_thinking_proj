@@ -73,6 +73,17 @@
     if (seventhSlot) seventhSlot.hidden = qCount < 7;
   }
 
+  function syncSelectionSummary() {
+    const summary = document.querySelector("#setup-selection-summary");
+    const note = document.querySelector("#setup-mode-note");
+    const guided = timingInput?.value === "per_question";
+    const isEn = isEnglishLocale();
+    if (summary) summary.textContent = `${trackSelect?.value === "java_backend" ? "Java Backend" : "Python Backend"} · ${levelSelect?.value === "intern" ? "Intern" : "Fresher"} · ${guided ? (isEn ? "Guided practice" : "Luyện có hướng dẫn") : (isEn ? "Mock interview" : "Mô phỏng thực tế")}`;
+    if (note) note.textContent = guided
+      ? ui("setup.mode_note_guided", isEn ? "Hints are available during the session; overall feedback appears afterwards." : "Bạn có thể xem gợi ý khi làm bài; nhận xét tổng hợp xuất hiện sau phiên.")
+      : ui("setup.mode_note_realistic", isEn ? "See feedback in the summary after completing the session." : "Xem nhận xét ở trang tổng kết sau khi làm xong.");
+  }
+
   function setSelectedTrack(track) {
     const normalized = track === "java_backend" ? "java_backend" : "python_backend";
     if (trackSelect) trackSelect.value = normalized;
@@ -82,6 +93,7 @@
       card.tabIndex = selected ? 0 : -1;
       updateRadioVisual(card, selected);
     }
+    syncSelectionSummary();
   }
 
   function setSelectedLevel(level) {
@@ -95,6 +107,7 @@
       updateRadioVisual(card, selected);
     }
     syncQuestionCountAndStructure(normalized);
+    syncSelectionSummary();
   }
 
   function setSelectedMode(timing) {
@@ -105,6 +118,7 @@
       card.setAttribute("aria-pressed", isSelected ? "true" : "false");
       updateRadioVisual(card, isSelected);
     }
+    syncSelectionSummary();
   }
 
   function bindRadioCards(cards, attribute, select) {
@@ -168,6 +182,7 @@
       syncQuestionCountAndStructure(levelSelect ? levelSelect.value : "fresher");
     }
     syncSetupBilingualNodes();
+    syncSelectionSummary();
   });
   form.addEventListener("submit", async (event) => {
     if (submitting) {
