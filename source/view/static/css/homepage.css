@@ -32,9 +32,9 @@ body.home-page .v2-public-header__inner {
   min-height: 72px;
   margin-inline: auto;
   padding: 12px clamp(24px, 2.5vw, 40px);
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr);
   align-items: center;
-  justify-content: space-between;
   gap: 20px;
 }
 
@@ -43,6 +43,10 @@ body.home-page .v2-public-header__left {
   align-items: center;
   gap: 12px;
   min-width: 0;
+}
+
+body.home-page .v2-public-header__left .v2-demo-chip {
+  white-space: nowrap;
 }
 
 body.home-page .v2-home-brand {
@@ -88,6 +92,7 @@ body.home-page .v2-home-brand__sub {
 body.home-page .v2-public-nav {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 24px;
   flex-wrap: wrap;
 }
@@ -108,8 +113,12 @@ body.home-page .v2-public-nav a:hover {
 }
 
 body.home-page .v2-public-header__actions {
+  grid-column: -2 / -1;
+  grid-row: 1;
+  justify-self: end;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 10px;
   flex-shrink: 0;
 }
@@ -492,6 +501,18 @@ body.home-page .v2-public-footer__license {
    5. Responsive Breakpoints (Tablet & 390px Mobile)
    ========================================================================== */
 @media (max-width: 1024px) {
+  body.home-page .v2-public-header__inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 8px;
+  }
+
+  body.home-page .v2-public-nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding-top: 6px;
+    border-top: 1px solid var(--border-hairline, #ECE8DE);
+  }
+
   body.home-page .v2-home-hero {
     grid-template-columns: 1fr;
     gap: 32px;
@@ -504,22 +525,27 @@ body.home-page .v2-public-footer__license {
 
 @media (max-width: 768px) {
   body.home-page .v2-public-header__inner {
-    flex-wrap: wrap;
+    grid-template-columns: max-content minmax(0, 1fr);
     gap: 10px 12px;
     padding-inline: 16px;
+  }
+
+  body.home-page .v2-public-header__actions {
+    min-width: 0;
+    width: 100%;
+    gap: 6px;
+  }
+
+  body.home-page .v2-home-header-btn {
+    min-width: 0;
+    padding-inline: 10px;
+    text-align: center;
+    white-space: normal;
   }
 
   body.home-page .v2-public-header__left .v2-demo-chip,
   body.home-page .v2-home-brand__sub {
     display: none;
-  }
-
-  body.home-page .v2-public-nav {
-    order: 3;
-    width: 100%;
-    gap: 10px;
-    padding-top: 6px;
-    border-top: 1px solid var(--border-hairline, #ECE8DE);
   }
 
   body.home-page .v2-public-nav a:not(.v2-public-nav__primary-link) {
@@ -558,9 +584,12 @@ body.home-page .v2-public-footer__license {
     gap: 8px;
   }
 
-  body.home-page .v2-public-header__actions {
-    flex-wrap: wrap;
+  body.home-page .v2-public-header__left .v2-home-brand {
     gap: 6px;
+  }
+
+  body.home-page .v2-home-brand__name {
+    font-size: 1rem;
   }
 
   body.home-page .v2-home-header-btn {
