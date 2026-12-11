@@ -43,6 +43,7 @@
           <span data-i18n-phrase="Phiên luyện tập">{{ 'Phiên luyện tập' | tr }}</span>
           <span data-i18n-phrase="Chế độ & Tiến độ">{{ 'Chế độ & Tiến độ' | tr }}</span>
           <span data-i18n-phrase="Trạng thái">{{ 'Trạng thái' | tr }}</span>
+          <span data-i18n-phrase="Thời gian">{{ 'Thời gian' | tr }}</span>
           <span class="v2-history-table-head__action" data-i18n-phrase="Hành động">{{ 'Hành động' | tr }}</span>
         </div>
       {% endif %}
@@ -78,7 +79,7 @@
               {% if display and display.subtitle %}
                 <span class="session-item__meta">{{ display.subtitle }}</span>
               {% endif %}
-              {% if display and display.started_label %}
+              {% if not history_is_full and display and display.started_label %}
                 <span class="session-item__meta">
                   <span data-i18n="history.started">{{ t('history.started') }}</span>
                   <time datetime="{{ display.started_iso }}">{{ display.started_label }}</time>
@@ -109,6 +110,18 @@
                 <span class="v2-history-chip v2-history-chip--ended" data-i18n-phrase="Đã lưu">{{ 'Đã lưu' | tr }}</span>
               {% endif %}
             </div>
+
+            {% if history_is_full %}
+              <div class="v2-history-col v2-history-col--date">
+                {% if display and display.started_label %}
+                  <span class="sr-only" data-i18n="history.started">{{ t('history.started') }}</span>
+                  <time datetime="{{ display.started_iso }}">{{ display.started_label }}</time>
+                  {% if display.duration_label %}<span class="session-item__duration"> · {{ display.duration_label }}</span>{% endif %}
+                {% else %}
+                  <span aria-hidden="true">—</span>
+                {% endif %}
+              </div>
+            {% endif %}
 
             <div class="v2-history-col v2-history-col--action">
               {% if state_val == "in_progress" %}
