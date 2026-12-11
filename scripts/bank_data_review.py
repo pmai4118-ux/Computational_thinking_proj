@@ -1,539 +1,474 @@
-"""10 bilingual (VI + EN) Python ai_code_review topics modeled on Big Tech interviews."""
+"""10 concise bilingual (VI + EN) Python code-review topics for Intern/Fresher."""
 
 AI_REVIEW_TOPICS = [
     {
-        "slug": "asyncio_gather_timeout_leak",
-        "company": "Uber / FastAPI",
-        "difficulty": "applied",
-        "source_id": "source.fastapi.readme",
-        "code": "import asyncio\n\nasync def fetch_with_timeout(coro):\n    task = asyncio.create_task(coro)\n    try:\n        return await asyncio.wait_for(asyncio.shield(task), timeout=1.0)\n    except asyncio.TimeoutError:\n        return None",
-        "vi": {
-            "prompt": "Bạn đang review đoạn mã Python bất đồng bộ do AI gợi ý bên dưới. Hãy chỉ ra lỗi rò rỉ tài nguyên / coroutine khi xảy ra `TimeoutError` (vì sao `task` vẫn tiếp tục chạy ngầm và có thể gây lỗi `Task exception was never retrieved`), đề xuất bản sửa an toàn dùng `asyncio.timeout` hoặc hủy task có `finally` (Python 3.11), và nêu test độc lập.",
-            "constraints": [
-                "Chạy trên Python 3.11.",
-                "Khi timeout, tác vụ nền phải được hủy sạch sẽ, không chạy ngầm vô chủ."
-            ],
-            "criteria": [
-                ("failure_analysis", "Phát hiện lỗi rò rỉ task ngầm do `asyncio.shield` không hủy task", [
-                    "`asyncio.shield(task)` bảo vệ `task` khỏi bị cancel khi `wait_for` timeout, nhưng khối `except TimeoutError` lại trả về `None` mà không `task.cancel()` hay `await` dọn dẹp -> rò rỉ coroutine/kết nối."
-                ]),
-                ("contract_preservation", "Sửa bằng `asyncio.timeout(1.0)` hoặc `cancel()` + `await`", [
-                    "Bỏ `shield` để `asyncio.timeout(1.0)` (hoặc `asyncio.wait_for(coro, timeout=1.0)`) tự động cancel coroutine khi quá hạn, hoặc gọi `task.cancel(); await asyncio.gather(task, return_exceptions=True)`."
-                ]),
-                ("test_design", "Thiết kế kiểm thử độc lập xác nhận task bị hủy", [
-                    "Tạo coroutine ghi nhận cờ `cancelled = False` trong `except asyncio.CancelledError: cancelled = True`; chạy `fetch_with_timeout` với thời gian > 1s và assert kết quả `None` kèm `cancelled is True`."
-                ]),
-            ],
-            "hints": [
-                ("Lỗi rò rỉ Task từ `asyncio.shield`", "`asyncio.shield(task)` cố tình chặn lệnh hủy truyền vào `task`; nếu bạn bắt `TimeoutError` rồi bỏ mặc `task`, nó tiếp tục chạy ngầm và nuốt tài nguyên."),
-                ("Cách sửa chuẩn Python 3.11", "Dùng trực tiếp `async with asyncio.timeout(1.0): return await coro` (hoặc `wait_for` không bọc `shield`) để đảm bảo `CancelledError` hủy sạch coroutine."),
-                ("Kiểm thử CancelledError", "Trong test, dùng coroutine chậm bắt `asyncio.CancelledError` để xác nhận coroutine thật sự nhận tín hiệu hủy sau khi timeout.")
-            ],
-        },
-        "en": {
-            "prompt": "Review the AI-suggested Python `asyncio` snippet below. Identify the resource/coroutine leak on `TimeoutError` (why `task` keeps running detached and risks `Task exception was never retrieved`), propose a safe Python 3.11 fix (`asyncio.timeout` or explicit cancellation), and design an independent test.",
-            "constraints": [
-                "Assume Python 3.11.",
-                "Timed-out background tasks must be cleanly cancelled rather than leaked."
-            ],
-            "criteria": [
-                ("failure_analysis", "Identify leaked background task caused by uncancelled `shield`", [
-                    "`asyncio.shield(task)` prevents `wait_for` from cancelling `task` on timeout, and the `except` block returns `None` without cancelling or awaiting cleanup, leaking the task."
-                ]),
-                ("contract_preservation", "Fix with `asyncio.timeout(1.0)` or explicit cancel-and-await", [
-                    "Remove `shield` and use `async with asyncio.timeout(1.0):` (or `wait_for(coro, 1.0)`), or explicitly call `task.cancel()` and `await` it in `finally`."
-                ]),
-                ("test_design", "Test that timed-out coroutine receives `CancelledError`", [
-                    "Run a slow coroutine that records `cancelled = True` on `asyncio.CancelledError` and assert both `None` return and `cancelled is True`."
-                ]),
-            ],
-            "hints": [
-                ("Task Leak via `asyncio.shield`", "`asyncio.shield(task)` blocks cancellation from reaching `task`; returning `None` leaves `task` running orphaned in the event loop."),
-                ("Python 3.11 Fix", "Use `async with asyncio.timeout(1.0):` directly (without `shield`) or explicitly `task.cancel()` and await cleanup."),
-                ("Cancellation Test", "Verify inside a slow test coroutine that `asyncio.CancelledError` is raised and handled on timeout.")
-            ],
-        },
-    },
-    {
-        "slug": "mutable_class_attribute_bug",
-        "company": "Meta / Grab",
+        "slug": "mutable_default_list",
+        "company": "Python Core",
         "difficulty": "foundational",
         "source_id": "source.cpython.faq.mutable_defaults",
-        "code": "class UserSession:\n    permissions: list[str] = []\n\n    def __init__(self, username: str):\n        self.username = username\n\n    def grant(self, perm: str):\n        self.permissions.append(perm)",
+        "code": "def add_item(item: str, bucket: list[str] = []) -> list[str]:\n    bucket.append(item)\n    return bucket",
         "vi": {
-            "prompt": "Review đoạn mã class `UserSession` do AI sinh ra bên dưới. Chỉ ra lỗi bảo mật/dữ liệu nghiêm trọng khi hai người dùng `u1 = UserSession('alice')` và `u2 = UserSession('bob')` cùng gọi `grant(...)`, đề xuất sửa đúng (dùng `__init__` hoặc `dataclasses.field(default_factory=list)`), và nêu kiểm thử độc lập.",
-            "constraints": [
-                "Mỗi `UserSession` phải có danh sách quyền độc lập.",
-                "Chạy trên Python 3.11."
-            ],
+            "prompt": "Đoạn code bên dưới có lỗi gì khi gọi `add_item('a')` rồi gọi tiếp `add_item('b')`? Hãy nêu cách sửa đúng chuẩn Python.",
+            "constraints": ["Giải thích ngắn gọn lý do và giữ nguyên hành vi mặc định tạo list mới mỗi lần gọi."],
             "criteria": [
-                ("failure_analysis", "Phát hiện thuộc tính class mutable bị dùng chung giữa mọi instance", [
-                    "`permissions = []` là class attribute gắn trên lớp `UserSession`, không phải instance attribute; `self.permissions.append(perm)` sửa trực tiếp list dùng chung khiến mọi user chia sẻ quyền của nhau."
+                ("failure_analysis", "Nhận ra list mặc định bị dùng chung giữa các lần gọi", [
+                    "Giá trị mặc định `[]` chỉ được tạo đúng 1 lần lúc định nghĩa hàm, nên lần gọi thứ hai `add_item('b')` sẽ trả về `['a', 'b']` thay vì `['b']`."
                 ]),
-                ("contract_preservation", "Chuyển vào `__init__` hoặc `field(default_factory=list)`", [
-                    "Khởi tạo `self.permissions: list[str] = []` bên trong `__init__` (hoặc dùng `@dataclass` với `field(default_factory=list)`)."
+                ("contract_preservation", "Sửa bằng bucket: list[str] | None = None", [
+                    "Đặt mặc định `bucket=None` và viết `if bucket is None: bucket = []` bên trong thân hàm."
                 ]),
-                ("test_design", "Kiểm thử hai instance độc lập quyền", [
-                    "Tạo `u1` và `u2`, gọi `u1.grant('admin')`, assert `'admin' in u1.permissions`, `'admin' not in u2.permissions` và `u1.permissions is not u2.permissions`."
+                ("test_design", "Kiểm thử 2 lần gọi độc lập", [
+                    "`assert add_item('a') == ['a']` và `assert add_item('b') == ['b']`."
                 ]),
             ],
             "hints": [
-                ("Class Attribute vs Instance Attribute", "Khai báo `permissions = []` ở cấp class tạo ra một list duy nhất dùng chung cho mọi object được khởi tạo từ class đó."),
-                ("Cách sửa chuẩn", "Chuyển `self.permissions = []` vào trong `__init__` hoặc sử dụng `@dataclass` với `field(default_factory=list)`."),
-                ("Kiểm thử độc lập giữa 2 User", "Tạo `u1` và `u2`, cấp quyền `'admin'` cho `u1` và xác nhận `u2.permissions` vẫn rỗng `[]`.")
+                ("Thời điểm tạo mặc định", "Python tạo đối tượng mặc định một lần lúc `def`, không phải mỗi lần gọi hàm."),
+                ("Cách sửa chuẩn", "Dùng `None` làm giá trị mặc định rồi khởi tạo `[]` bên trong hàm."),
+                ("Kiểm thử", "Gọi hàm 2 lần liên tiếp không truyền `bucket` và kiểm tra kết quả tách biệt.")
             ],
         },
         "en": {
-            "prompt": "Review the AI-generated `UserSession` class below. Identify the serious data/security leak when two users `u1 = UserSession('alice')` and `u2 = UserSession('bob')` call `grant(...)`, propose the proper fix (`__init__` or `field(default_factory=list)`), and write an independent test.",
-            "constraints": [
-                "Each `UserSession` instance must own an independent permissions list.",
-                "Assume Python 3.11."
-            ],
+            "prompt": "What bug occurs when calling `add_item('a')` and then `add_item('b')` in the code below? How should you fix it?",
+            "constraints": ["Preserve the behavior of creating a fresh list when `bucket` is omitted."],
             "criteria": [
-                ("failure_analysis", "Identify shared mutable class attribute across instances", [
-                    "`permissions = []` is a class attribute shared by all instances; `self.permissions.append(perm)` mutates the shared list, leaking permissions between users."
+                ("failure_analysis", "Identify shared mutable default argument", [
+                    "Default `[]` is created once at function definition time, so `add_item('b')` returns `['a', 'b']` instead of `['b']`."
                 ]),
-                ("contract_preservation", "Initialize per-instance list in `__init__` or `default_factory`", [
-                    "Assign `self.permissions: list[str] = []` inside `__init__`, or use `@dataclass` with `field(default_factory=list)`."
+                ("contract_preservation", "Fix with None sentinel", [
+                    "Use `bucket: list[str] | None = None` and `if bucket is None: bucket = []` inside the function."
                 ]),
-                ("test_design", "Verify isolation across separate instances", [
-                    "Create `u1` and `u2`, call `u1.grant('admin')`, assert `'admin' in u1.permissions` and `u2.permissions == []`."
+                ("test_design", "Test two consecutive calls", [
+                    "`assert add_item('a') == ['a']` and `assert add_item('b') == ['b']`."
                 ]),
             ],
             "hints": [
-                ("Class vs Instance Attribute", "Defining `permissions = []` at class body level creates one shared list for every `UserSession` instance."),
-                ("Proper Fix", "Initialize `self.permissions = []` inside `__init__` or use `@dataclass` with `field(default_factory=list)`."),
-                ("Isolation Test", "Grant `'admin'` to `u1` and assert `u2.permissions` remains `[]` and `u1.permissions is not u2.permissions`.")
+                ("Evaluation time", "Default argument expressions run once when `def` executes."),
+                ("Standard fix", "Default to `None` and create a new `[]` inside the function body."),
+                ("Test", "Call twice without `bucket` and verify independent lists.")
             ],
         },
     },
     {
-        "slug": "n_plus_one_loop_query",
-        "company": "Shopee / Stripe",
-        "difficulty": "applied",
-        "source_id": "source.fastapi.readme",
-        "code": "@app.get(\"/orders\")\ndef list_orders(db: Session = Depends(get_db)):\n    orders = db.query(Order).limit(50).all()\n    return [\n        {\"id\": o.id, \"email\": db.query(User).get(o.user_id).email}\n        for o in orders\n    ]",
-        "vi": {
-            "prompt": "Bạn đang review endpoint FastAPI do AI gợi ý bên dưới. Hãy chỉ ra hai lỗi nghiêm trọng (lỗi hiệu năng N+1 queries trong vòng lặp và lỗi tiềm ẩn `AttributeError` khi user bị xóa / `None`), viết lại cách truy vấn tối ưu, và nêu kiểm thử độc lập.",
-            "constraints": [
-                "Endpoint cần trả danh sách tối đa 50 đơn hàng.",
-                "Nếu không tìm thấy user tương ứng, trả `email: None` thay vì crash 500."
-            ],
-            "criteria": [
-                ("failure_analysis", "Phát hiện lỗi N+1 query và lỗi `None.email`", [
-                    "Vòng lặp gọi `db.query(User).get(...)` cho từng order tạo ra 1 + 50 câu SQL.",
-                    "Nếu `get(...)` trả về `None` sẽ văng `AttributeError: 'NoneType' object has no attribute 'email'`."
-                ]),
-                ("contract_preservation", "Sửa bằng `JOIN` hoặc `IN` / `selectinload` và xử lý `None`", [
-                    "Gom thành 1 câu `LEFT OUTER JOIN` (hoặc 1 query `WHERE User.id.in_(user_ids)` / `selectinload`) và xử lý an toàn `user.email if user else None`."
-                ]),
-                ("test_design", "Kiểm thử số query O(1) và trường hợp order mồ côi user", [
-                    "Test với nhiều order (đếm SQL queries `<= 2`) và test 1 order có `user_id` không tồn tại trả `email: None` HTTP 200."
-                ]),
-            ],
-            "hints": [
-                ("Hai lỗi ẩn trong List Comprehension", "Ngoài lỗi hiệu năng N+1 query do gọi `db.query(User)` trong vòng lặp, `.get(...)` còn có thể trả `None` gây `AttributeError`."),
-                ("Chiến lược JOIN / Batch Lookup", "Dùng `LEFT JOIN` (hoặc thu thập tập `user_ids` truy vấn 1 lần bằng `IN` rồi map vào dict) kèm kiểm tra `None`."),
-                ("Kiểm thử độc lập", "Assert số lượng SQL queries không tăng theo `len(orders)` và kiểm tra trường hợp `user` không tồn tại trả `email: None`.")
-            ],
-        },
-        "en": {
-            "prompt": "Review this AI-suggested FastAPI endpoint. Identify both the N+1 query performance defect inside the loop and the potential `AttributeError` when a user is missing (`None`), write the optimized safe query, and design independent tests.",
-            "constraints": [
-                "Endpoint returns up to 50 orders.",
-                "Missing user records must yield `email: None` instead of crashing with HTTP 500."
-            ],
-            "criteria": [
-                ("failure_analysis", "Identify N+1 loop queries and null dereference", [
-                    "Querying `User` inside the list comprehension executes 1 + 50 SQL queries.",
-                    "If `get(o.user_id)` returns `None`, `.email` raises `AttributeError`."
-                ]),
-                ("contract_preservation", "Fix with `LEFT JOIN` / batch `IN` query and null check", [
-                    "Use a single `LEFT OUTER JOIN` (or batch `WHERE User.id.in_(...)` / `selectinload`) and safely return `user.email if user else None`."
-                ]),
-                ("test_design", "Test constant query count and orphan order case", [
-                    "Assert SQL query count is `<= 2` across 10+ orders and an order with missing user returns `email: None` with 200 OK."
-                ]),
-            ],
-            "hints": [
-                ("Two Defects in the Loop", "Querying inside the loop triggers N+1 SQL calls, and accessing `.email` without checking `None` crashes on missing users."),
-                ("Batching / JOIN Fix", "Use `LEFT JOIN` or a single `IN` lookup dictionary, and guard `user.email if user else None`."),
-                ("Independent Tests", "Assert total SQL queries stay `<= 2` and test an order whose `user_id` has no matching `User` row.")
-            ],
-        },
-    },
-    {
-        "slug": "jwt_none_algorithm_bypass",
-        "company": "Stripe / OWASP",
-        "difficulty": "applied",
-        "source_id": "source.owasp.query_parameterization",
-        "code": "import jwt\n\ndef verify_token(token: str, secret: str) -> dict:\n    return jwt.decode(token, secret, options={\"verify_signature\": False})",
-        "vi": {
-            "prompt": "Bạn đang review hàm xác thực JWT do AI gợi ý bên dưới (sử dụng `PyJWT`). Hãy chỉ ra lỗ hổng bảo mật nghiêm trọng khiến kẻ tấn công có thể giả mạo bất kỳ `user_id` / `role=admin` nào, viết bản sửa chuẩn an toàn theo khuyến nghị OWASP, và nêu kiểm thử độc lập.",
-            "constraints": [
-                "Thuật toán ký hợp lệ duy nhất của hệ thống là `HS256`.",
-                "Token hết hạn hoặc sai chữ ký phải bị từ chối bằng exception."
-            ],
-            "criteria": [
-                ("failure_analysis", "Phát hiện `verify_signature: False` và thiếu allowlist `algorithms`", [
-                    "`verify_signature: False` tắt hoàn toàn kiểm tra chữ ký số, cho phép hacker sửa payload thành `admin` hoặc dùng thuật toán `alg: none` để vượt qua xác thực."
-                ]),
-                ("contract_preservation", "Bật xác thực chữ ký và khóa cứng `algorithms=['HS256']`", [
-                    "Gọi `jwt.decode(token, secret, algorithms=[\"HS256\"])` (bật `verify_signature` và `verify_exp` mặc định, truyền tường minh danh sách `algorithms` cho phép)."
-                ]),
-                ("test_design", "Kiểm thử token hợp lệ, chữ ký giả, `alg: none` và hết hạn", [
-                    "Test token ký đúng `HS256` thành công; token sửa payload, token `alg: none` và token hết hạn `exp` đều bị ném `jwt.InvalidTokenError`."
-                ]),
-            ],
-            "hints": [
-                ("Lỗ hổng tắt xác thực chữ ký", "`verify_signature: False` khiến `jwt.decode` giải mã Base64 mà không hề kiểm chứng token có thật sự do server ký hay không."),
-                ("Quy tắc OWASP JWT Allowlist", "Bắt buộc bật kiểm tra chữ ký, kiểm tra hạn `exp` và chỉ định tường minh `algorithms=[\"HS256\"]` để chặn tấn công đổi thuật toán (`alg: none` hoặc algorithm confusion)."),
-                ("Kiểm thử bảo mật độc lập", "Viết test cho 4 ca: token hợp lệ, token bị sửa 1 ký tự chữ ký, token `alg: none` và token hết hạn.")
-            ],
-        },
-        "en": {
-            "prompt": "Review this AI-suggested JWT verification helper using `PyJWT`. Identify the critical authentication bypass vulnerability allowing attackers to forge arbitrary `user_id` or `role=admin` claims, write an OWASP-compliant fix, and design independent security tests.",
-            "constraints": [
-                "Only `HS256` signed tokens are accepted.",
-                "Expired or tampered tokens must raise an error."
-            ],
-            "criteria": [
-                ("failure_analysis", "Identify disabled signature check and missing `algorithms` allowlist", [
-                    "`verify_signature: False` disables cryptographic verification entirely, letting attackers forge payloads or submit `alg: none` tokens."
-                ]),
-                ("contract_preservation", "Enforce signature verification and explicit `algorithms=['HS256']`", [
-                    "Use `jwt.decode(token, secret, algorithms=[\"HS256\"])` with signature and expiration verification enabled."
-                ]),
-                ("test_design", "Test valid, tampered, `alg: none`, and expired tokens", [
-                    "Assert valid `HS256` passes while tampered payload, `alg: none`, and expired `exp` tokens raise `jwt.InvalidTokenError`."
-                ]),
-            ],
-            "hints": [
-                ("Disabled Signature Verification", "`verify_signature: False` accepts any base64 payload without checking the cryptographic signature."),
-                ("OWASP Algorithm Allowlist", "Enable signature & expiration checks and pass `algorithms=[\"HS256\"]` explicitly to block `alg: none` and key confusion attacks."),
-                ("Security Test Cases", "Test valid HS256, tampered signature, `alg: none`, and expired token rejection.")
-            ],
-        },
-    },
-    {
-        "slug": "float_money_precision_bug",
-        "company": "Stripe / Grab",
+        "slug": "loop_modify_list",
+        "company": "Python / DSA",
         "difficulty": "foundational",
         "source_id": "source.cpython.faq.mutable_defaults",
-        "code": "def split_payment(total: float, tax_rate: float) -> float:\n    return round(total * (1 + tax_rate), 2)\n\nprint(0.1 + 0.2 == 0.3)",
+        "code": "def remove_evens(nums: list[int]) -> list[int]:\n    for x in nums:\n        if x % 2 == 0:\n            nums.remove(x)\n    return nums",
         "vi": {
-            "prompt": "Review đoạn mã tính tiền tệ dùng kiểu `float` do AI gợi ý. Giải thích vì sao `0.1 + 0.2 == 0.3` trả về `False` trong Python (sai số nhị phân IEEE 754) và vì sao `round(..., 2)` không giải quyết triệt để lỗi làm tròn tích lũy trong kế toán, đề xuất bản sửa chuẩn (`Decimal` hoặc đơn vị nguyên nhỏ nhất như xu/đồng), và nêu kiểm thử.",
-            "constraints": [
-                "Yêu cầu chính xác tuyệt đối với phép cộng/nhân tiền tệ và thuế.",
-                "Chạy trên Python 3.11."
-            ],
+            "prompt": "Tại sao khi gọi `remove_evens([2, 4, 5])`, kết quả lại trả về `[4, 5]` thay vì `[5]`? Hãy nêu cách sửa an toàn.",
+            "constraints": ["Giải thích nguyên nhân bỏ sót phần tử khi vừa duyệt vừa xóa."],
             "criteria": [
-                ("failure_analysis", "Giải thích sai số dấu phẩy động IEEE 754 và rủi ro làm tròn", [
-                    "Số thập phân như `0.1`, `0.2` không biểu diễn chính xác trong hệ nhị phân IEEE 754, gây sai lệch khi so sánh bằng `==` hoặc cộng dồn hàng nghìn giao dịch."
+                ("failure_analysis", "Giải thích lỗi dịch chỉ số khi xóa trực tiếp trong vòng for", [
+                    "Khi xóa `2` ở chỉ số `0`, số `4` bị dồn lên chỉ số `0`, nhưng vòng `for` lại bước tiếp sang chỉ số `1` (`5`), làm bỏ sót số `4`."
                 ]),
-                ("contract_preservation", "Sửa bằng `decimal.Decimal` (từ chuỗi) hoặc số nguyên `int` (cents/đồng)", [
-                    "Dùng `Decimal(str_value)` kết hợp `quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)` (hoặc lưu toàn bộ tiền bằng `int` theo đơn vị nhỏ nhất)."
+                ("contract_preservation", "Sửa bằng list comprehension hoặc tạo list mới", [
+                    "Dùng `[x for x in nums if x % 2 != 0]` (hoặc cập nhật `nums[:] = ...` nếu cần sửa in-place)."
                 ]),
-                ("test_design", "Kiểm thử độ chính xác với `0.1 + 0.2` và làm tròn ngân hàng", [
-                    "Assert `Decimal('0.1') + Decimal('0.2') == Decimal('0.3')` và kiểm thử phép tính thuế với làm tròn xác định."
+                ("test_design", "Kiểm thử hai số chẵn đứng cạnh nhau", [
+                    "`remove_evens([2, 4, 5]) == [5]` và `remove_evens([2, 4]) == []`."
                 ]),
             ],
             "hints": [
-                ("Bản chất IEEE 754 Binary Float", "Các số như `0.1` là tuần hoàn vô hạn trong hệ nhị phân, nên `0.1 + 0.2` thực tế bằng `0.30000000000000004`."),
-                ("Giải pháp Decimal hoặc Integer Minor Units", "Khởi tạo `Decimal(\"0.1\")` từ chuỗi `str` (tránh `Decimal(0.1)` truyền float vào!) hoặc tính toàn bộ bằng `int` (cents/VND)."),
-                ("Kiểm thử làm tròn kế toán", "Test cộng nhiều giao dịch nhỏ `0.01` và kiểm chứng kết quả khớp chính xác với `.quantize(...)`.")
+                ("Dịch chỉ số", "Xóa phần tử khỏi `list` làm các phần tử phía sau bị tụt chỉ số về trước 1 ô."),
+                ("Cách viết an toàn", "Không sửa cấu trúc đang duyệt; dùng list comprehension `[x for x in nums if x % 2 != 0]`."),
+                ("Test ca dễ sai", "Luôn test trường hợp 2 số chẵn nằm liên tiếp như `[2, 4, 5]`.")
             ],
         },
         "en": {
-            "prompt": "Review this AI-suggested money calculation using Python `float`. Explain why `0.1 + 0.2 == 0.3` is `False` (IEEE 754 binary floating-point representation) and why `round(..., 2)` fails under cumulative accounting operations, propose a proper fix (`Decimal` from strings or integer minor units), and write tests.",
-            "constraints": [
-                "Financial totals and taxes require exact decimal precision.",
-                "Assume Python 3.11."
+            "prompt": "Why does `remove_evens([2, 4, 5])` return `[4, 5]` instead of `[5]`? How should you fix it safely?",
+            "constraints": ["Explain why elements are skipped when mutating a list during iteration."],
+            "criteria": [
+                ("failure_analysis", "Explain index shifting during iteration", [
+                    "Removing `2` at index `0` shifts `4` into index `0`, while the iterator advances to index `1` (`5`), skipping `4`."
+                ]),
+                ("contract_preservation", "Fix with list comprehension", [
+                    "Return `[x for x in nums if x % 2 != 0]` (or assign `nums[:] = ...` for in-place update)."
+                ]),
+                ("test_design", "Test adjacent even numbers", [
+                    "`remove_evens([2, 4, 5]) == [5]` and `remove_evens([2, 4]) == []`."
+                ]),
             ],
+            "hints": [
+                ("Shifting indices", "Removing from a `list` shifts subsequent items left while the loop index moves forward."),
+                ("Safe fix", "Build a filtered list with `[x for x in nums if x % 2 != 0]`."),
+                ("Test case", "Test consecutive evens like `[2, 4, 5]`.")
+            ],
+        },
+    },
+    {
+        "slug": "float_equality_math",
+        "company": "Toán / Python",
+        "difficulty": "foundational",
+        "source_id": "source.cpython.faq.mutable_defaults",
+        "code": "def is_exact_discount(a: float, b: float, total: float) -> bool:\n    return (a + b) == total\n# is_exact_discount(0.1, 0.2, 0.3) -> False",
+        "vi": {
+            "prompt": "Vì sao `is_exact_discount(0.1, 0.2, 0.3)` lại trả về `False` trong Python? Hãy nêu cách so sánh số thực `float` (hoặc tính tiền) an toàn.",
+            "constraints": ["Nêu ngắn gọn nguyên nhân sai số nhị phân và cách khắc phục."],
+            "criteria": [
+                ("failure_analysis", "Giải thích sai số biểu diễn nhị phân IEEE 754", [
+                    "Số `0.1` và `0.2` không biểu diễn chính xác tuyệt đối trong hệ nhị phân (`0.1 + 0.2 == 0.30000000000000004`), nên `==` trả `False`."
+                ]),
+                ("contract_preservation", "Sửa bằng math.isclose() hoặc Decimal/int", [
+                    "Dùng `math.isclose(a + b, total)` cho số thực, hoặc dùng `Decimal` / số nguyên (đồng/cents) khi tính tiền."
+                ]),
+                ("test_design", "Kiểm thử với 0.1 + 0.2 và 0.3", [
+                    "`math.isclose(0.1 + 0.2, 0.3)` trả về `True`."
+                ]),
+            ],
+            "hints": [
+                ("Số thực nhị phân", "Máy tính lưu `float` ở hệ cơ số 2 nên nhiều số thập phân đơn giản như `0.1` bị làm tròn nhỏ."),
+                ("So sánh gần đúng", "Dùng `math.isclose(a + b, total)` thay cho `==`."),
+                ("Với tiền tệ", "Khi tính tiền bạc chính xác, dùng `decimal.Decimal` hoặc đơn vị nguyên.")
+            ],
+        },
+        "en": {
+            "prompt": "Why does `is_exact_discount(0.1, 0.2, 0.3)` return `False` in Python? How should you compare floats (or handle money) safely?",
+            "constraints": ["Explain binary floating-point precision and a safe fix."],
             "criteria": [
                 ("failure_analysis", "Explain IEEE 754 binary representation error", [
-                    "Base-10 fractions like `0.1` and `0.2` cannot be represented exactly in binary IEEE 754 floats, causing equality mismatches and rounding drift."
+                    "`0.1` and `0.2` cannot be represented exactly in binary (`0.1 + 0.2 == 0.30000000000000004`), making `==` return `False`."
                 ]),
-                ("contract_preservation", "Use `decimal.Decimal` (from strings) or integer minor units", [
-                    "Construct `Decimal` from strings (`Decimal('0.1')`) with `.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)` or store integer cents."
+                ("contract_preservation", "Fix with math.isclose() or Decimal/int", [
+                    "Use `math.isclose(a + b, total)` for floats, or `Decimal` / integer cents for money."
                 ]),
-                ("test_design", "Verify exact decimal arithmetic and rounding", [
-                    "Assert `Decimal('0.1') + Decimal('0.2') == Decimal('0.3')` and test tax calculation rounding on boundary cents."
+                ("test_design", "Verify with 0.1 + 0.2 vs 0.3", [
+                    "Assert `math.isclose(0.1 + 0.2, 0.3)` is `True`."
                 ]),
             ],
             "hints": [
-                ("IEEE 754 Binary Float Limit", "Decimal `0.1` is repeating in binary, making `0.1 + 0.2` equal `0.30000000000000004`."),
-                ("Decimal / Minor Units Fix", "Pass strings to `Decimal('0.1')` (never raw floats) and apply `.quantize(...)`, or store integer cents."),
-                ("Precision Tests", "Assert exact equality on `0.1 + 0.2` and verify boundary rounding behavior.")
+                ("Binary rounding", "Base-2 floating point cannot represent `0.1` or `0.2` with infinite precision."),
+                ("Tolerance check", "Use `math.isclose()` instead of `==` for floats."),
+                ("Money", "Use `decimal.Decimal` or integer cents for financial math.")
             ],
         },
     },
     {
-        "slug": "bare_except_swallowing_errors",
-        "company": "Google / Meta",
+        "slug": "division_by_zero_stats",
+        "company": "Thống kê / Python",
         "difficulty": "foundational",
         "source_id": "source.cpython.faq.mutable_defaults",
-        "code": "def load_config(path: str) -> dict:\n    try:\n        with open(path) as f:\n            return json.load(f)\n    except:\n        return {}",
+        "code": "def average_score(scores: list[float]) -> float:\n    return sum(scores) / len(scores)",
         "vi": {
-            "prompt": "Review đoạn mã `load_config` do AI gợi ý bên dưới. Chỉ ra 2 lỗi nghiêm trọng của câu lệnh `except:` trần (bắt cả `BaseException` như `KeyboardInterrupt`/`SystemExit`, đồng thời nuốt luôn lỗi cú pháp JSON hỏng hoặc `NameError: name 'json' is not defined` thành dict rỗng `{}`), viết bản sửa đúng chuẩn, và nêu kiểm thử.",
-            "constraints": [
-                "Chỉ fallback `{}` khi file không tồn tại (`FileNotFoundError`).",
-                "JSON hỏng (`json.JSONDecodeError`) hoặc lỗi hệ thống phải báo lỗi tường minh."
-            ],
+            "prompt": "Hàm `average_score` bên dưới có thể bị lỗi crash ở trường hợp biên nào? Bạn nên sửa kiểu trả về và xử lý trường hợp đó ra sao?",
+            "constraints": ["Xét đầu vào là danh sách rỗng `[]`."],
             "criteria": [
-                ("failure_analysis", "Phát hiện lỗi bắt `BaseException` và nuốt lỗi ngầm", [
-                    "`except:` trần bắt cả `KeyboardInterrupt`, `SystemExit`, `asyncio.CancelledError` và che giấu lỗi `NameError` (thiếu `import json`) hay `JSONDecodeError` bằng `{}`."
+                ("failure_analysis", "Phát hiện lỗi ZeroDivisionError khi scores rỗng", [
+                    "Khi `scores = []`, `len(scores)` bằng `0` nên phép chia gây crash `ZeroDivisionError`."
                 ]),
-                ("contract_preservation", "Bắt ngoại lệ cụ thể (`FileNotFoundError`) và ghi log/raise lỗi khác", [
-                    "Thêm `import json`, chỉ bắt `except FileNotFoundError: return {}` (và log/raise rõ ràng nếu `JSONDecodeError` hoặc `PermissionError`)."
+                ("contract_preservation", "Kiểm tra rỗng và trả về None (hoặc raise ValueError)", [
+                    "Kiểm tra `if not scores: return None` (đổi kiểu trả về `float | None`) để phân biệt chưa có dữ liệu với điểm trung bình `0.0`."
                 ]),
-                ("test_design", "Kiểm thử file thiếu vs file JSON hỏng", [
-                    "Test file chưa tồn tại trả `{}`; test file chứa JSON sai cú pháp `{bad` phải ném `json.JSONDecodeError` chứ không nuốt lỗi."
+                ("test_design", "Kiểm thử danh sách rỗng và danh sách có số 0", [
+                    "`average_score([]) is None` và `average_score([0.0, 0.0]) == 0.0`."
                 ]),
             ],
             "hints": [
-                ("Nguy hiểm của Bare `except:`", "`except:` bắt mọi thứ kế thừa `BaseException` (gồm cả `Ctrl+C` `KeyboardInterrupt`, `SystemExit`, và lỗi typo `NameError` như quên `import json`)."),
-                ("Bắt đúng ngoại lệ theo hợp đồng", "Chỉ bắt đúng `FileNotFoundError` để trả `{}`; mọi lỗi hỏng dữ liệu (`JSONDecodeError`) phải để nổi lên hoặc xử lý rõ ràng."),
-                ("Kiểm thử phân tách lỗi", "Kiểm tra 2 trường hợp riêng: file không tồn tại trả `{}` và file chứa chuỗi rác ném `JSONDecodeError`.")
+                ("Ca biên đầu vào", "Điều gì xảy ra nếu danh sách `scores` không có phần tử nào (`[]`)?"),
+                ("Không gán bừa 0.0", "Nếu trả về `0.0` cho danh sách rỗng sẽ dễ nhầm với sinh viên đạt 0 điểm."),
+                ("Kiểm thử", "Test riêng `[] -> None` và `[0.0] -> 0.0`.")
             ],
         },
         "en": {
-            "prompt": "Review this AI-suggested `load_config` snippet. Identify two critical flaws of the bare `except:` clause (catching `BaseException` like `KeyboardInterrupt`/`SystemExit` and silently swallowing malformed JSON or even `NameError` for missing `import json` as `{}`), write the proper fix, and design tests.",
-            "constraints": [
-                "Return `{}` only when the file does not exist (`FileNotFoundError`).",
-                "Corrupt JSON (`json.JSONDecodeError`) or unexpected bugs must raise explicitly."
-            ],
+            "prompt": "On which edge case does `average_score` crash below? How should you handle that case and update the return behavior?",
+            "constraints": ["Consider an empty list `[]`."],
             "criteria": [
-                ("failure_analysis", "Identify bare `except:` catching `BaseException` and hiding bugs", [
-                    "Bare `except:` catches `KeyboardInterrupt`, `SystemExit`, and `NameError` (missing `import json`) or `JSONDecodeError`, silently returning `{}`."
+                ("failure_analysis", "Identify ZeroDivisionError on empty input", [
+                    "When `scores == []`, `len(scores) == 0` raises `ZeroDivisionError`."
                 ]),
-                ("contract_preservation", "Catch specific `FileNotFoundError` only", [
-                    "Import `json`, catch only `except FileNotFoundError: return {}`, and allow `JSONDecodeError` / `OSError` to surface."
+                ("contract_preservation", "Guard empty list and return None", [
+                    "Check `if not scores: return None` (`float | None`) instead of returning `0.0` so missing data stays distinct from a zero average."
                 ]),
-                ("test_design", "Test missing file vs corrupt JSON", [
-                    "Assert missing path returns `{}`, while invalid JSON `{bad` raises `json.JSONDecodeError`."
+                ("test_design", "Test empty list vs all-zero scores", [
+                    "`average_score([]) is None` and `average_score([0.0, 0.0]) == 0.0`."
                 ]),
             ],
             "hints": [
-                ("Why Bare `except:` Is Dangerous", "Bare `except:` catches `BaseException` (`KeyboardInterrupt`, `SystemExit`) and masks bugs like missing `import json`."),
-                ("Targeted Exception Handling", "Catch only `FileNotFoundError` for the `{}` fallback so corrupt JSON raises `JSONDecodeError`."),
-                ("Test Coverage", "Test missing file -> `{}` and malformed JSON file -> `JSONDecodeError`.")
+                ("Empty input", "What happens when `scores` is `[]`?"),
+                ("Missing vs zero", "Returning `None` avoids confusing no data with an average of `0.0`."),
+                ("Tests", "Test both `[]` and `[0.0]`.")
             ],
         },
     },
     {
-        "slug": "path_traversal_file_upload",
-        "company": "OWASP / Amazon",
-        "difficulty": "applied",
+        "slug": "oop_shared_class_list",
+        "company": "OOP / Python",
+        "difficulty": "foundational",
+        "source_id": "source.cpython.faq.mutable_defaults",
+        "code": "class Student:\n    courses: list[str] = []\n    def __init__(self, name: str):\n        self.name = name\n    def enroll(self, course: str):\n        self.courses.append(course)",
+        "vi": {
+            "prompt": "Chỉ ra lỗi OOP trong class `Student` bên dưới khi tạo `s1 = Student('An')`, `s2 = Student('Binh')` rồi gọi `s1.enroll('Python')`. Sửa lại cho đúng.",
+            "constraints": ["Mỗi đối tượng `Student` phải có danh sách môn học riêng."],
+            "criteria": [
+                ("failure_analysis", "Phát hiện courses là biến lớp dùng chung", [
+                    "`courses = []` khai báo ở cấp class nên `s1` và `s2` dùng chung 1 list; `s1.enroll('Python')` khiến `s2.courses` cũng có `'Python'`."
+                ]),
+                ("contract_preservation", "Chuyển self.courses = [] vào trong __init__", [
+                    "Khởi tạo `self.courses: list[str] = []` bên trong `__init__` để mỗi sinh viên có một danh sách riêng."
+                ]),
+                ("test_design", "Kiểm thử 2 sinh viên độc lập", [
+                    "Sau `s1.enroll('Python')`, khẳng định `s1.courses == ['Python']` và `s2.courses == []`."
+                ]),
+            ],
+            "hints": [
+                ("Class attribute vs Instance attribute", "Biến `courses = []` nằm ngoài `__init__` được chia sẻ cho mọi `Student`."),
+                ("Cách sửa", "Đưa `self.courses = []` vào trong hàm `__init__`."),
+                ("Kiểm chứng", "Kiểm tra `s2.courses` vẫn rỗng sau khi `s1.enroll(...)`.")
+            ],
+        },
+        "en": {
+            "prompt": "Find the OOP bug in `Student` when running `s1 = Student('An')`, `s2 = Student('Binh')`, and `s1.enroll('Python')`. How do you fix it?",
+            "constraints": ["Each `Student` instance must own an independent course list."],
+            "criteria": [
+                ("failure_analysis", "Identify shared mutable class attribute", [
+                    "`courses = []` is a class attribute shared by all instances, so `s1.enroll('Python')` mutates `s2.courses` too."
+                ]),
+                ("contract_preservation", "Move self.courses = [] into __init__", [
+                    "Initialize `self.courses: list[str] = []` inside `__init__`."
+                ]),
+                ("test_design", "Verify instance isolation", [
+                    "After `s1.enroll('Python')`, assert `s1.courses == ['Python']` and `s2.courses == []`."
+                ]),
+            ],
+            "hints": [
+                ("Shared list", "`courses = []` at class scope is shared across all `Student` objects."),
+                ("Fix", "Assign `self.courses = []` inside `__init__`."),
+                ("Test", "Assert `s2.courses == []` after enrolling `s1`.")
+            ],
+        },
+    },
+    {
+        "slug": "sql_string_format_injection",
+        "company": "SQL / Security",
+        "difficulty": "foundational",
         "source_id": "source.owasp.query_parameterization",
-        "code": "import os\nfrom fastapi.responses import FileResponse\n\nBASE_DIR = \"/var/app/uploads\"\n\n@app.get(\"/download\")\ndef download_file(filename: str):\n    path = os.path.join(BASE_DIR, filename)\n    return FileResponse(path)",
+        "code": "def find_user(cursor, username: str):\n    sql = f\"SELECT id, email FROM users WHERE username = '{username}'\"\n    return cursor.execute(sql).fetchone()",
         "vi": {
-            "prompt": "Review endpoint tải file FastAPI do AI gợi ý bên dưới. Chỉ ra lỗ hổng bảo mật Path Traversal nghiêm trọng (kể cả bẫy `os.path.join` khi `filename` bắt đầu bằng `/` như `/etc/passwd` hoặc chứa `../../`), viết bản sửa an toàn dùng `pathlib.Path.resolve()` + `is_relative_to`, và nêu test độc lập.",
-            "constraints": [
-                "Chỉ cho phép đọc file nằm trực tiếp bên trong `BASE_DIR`.",
-                "Từ chối bằng HTTP 400/403 nếu đường dẫn thoát ra ngoài `BASE_DIR`."
-            ],
+            "prompt": "Hàm `find_user` bên dưới mắc lỗ hổng bảo mật gì khi nối trực tiếp `username` vào chuỗi SQL? Nêu cách viết lại an toàn.",
+            "constraints": ["Dùng truy vấn tham số hóa (parameterized query)."],
             "criteria": [
-                ("failure_analysis", "Phát hiện lỗ hổng Path Traversal và bẫy `os.path.join`", [
-                    "`os.path.join(BASE_DIR, \"../../etc/passwd\")` hoặc `os.path.join(BASE_DIR, \"/etc/passwd\")` (tham số 2 là absolute path) bỏ qua hoàn toàn `BASE_DIR`, cho phép đọc tệp nhạy cảm của hệ thống."
+                ("failure_analysis", "Chỉ ra lỗ hổng SQL Injection", [
+                    "Nối f-string cho phép kẻ tấn công nhập chuỗi như `' OR '1'='1` để thay đổi cấu trúc câu lệnh SQL."
                 ]),
-                ("contract_preservation", "Chuẩn hóa bằng `Path.resolve()` và kiểm tra `is_relative_to(base)`", [
-                    "Dùng `base = Path(BASE_DIR).resolve()`, `target = (base / filename).resolve()` và kiểm tra `if not target.is_relative_to(base): raise HTTPException(400/403)` (kèm `target.is_file()`)."
+                ("contract_preservation", "Dùng placeholder ? hoặc %s", [
+                    "Viết `cursor.execute('SELECT id, email FROM users WHERE username = ?', (username,))` để tách dữ liệu khỏi mã SQL."
                 ]),
-                ("test_design", "Kiểm thử file hợp lệ, `../` và đường dẫn tuyệt đối `/etc/passwd`", [
-                    "Test `filename='report.pdf'` thành công; test `'../secret.txt'` và `'/etc/passwd'` đều bị chặn với 400/403."
+                ("test_design", "Kiểm thử với chuỗi chứa dấu nháy đơn", [
+                    "Truyền `username = \"' OR '1'='1\"` không trả về user trái phép và không gây lỗi cú pháp SQL."
                 ]),
             ],
             "hints": [
-                ("Hai đường tấn công Path Traversal", "Kẻ tấn công có thể truyền `'../../etc/passwd'` hoặc truyền thẳng `'/etc/passwd'` (trong Python, `os.path.join(base, '/etc/passwd')` bỏ luôn `base`!)."),
-                ("Cách chặn chuẩn với pathlib", "Gọi `.resolve()` trên cả `base` và `(base / filename)` để khử hết `..` và symlink, rồi kiểm tra `target.is_relative_to(base)`."),
-                ("Kiểm thử bảo mật", "Kiểm thử cả 3 payload: `'report.txt'` (200), `'../../etc/passwd'` (400/403), và `'/etc/passwd'` (400/403).")
+                ("Tên lỗ hổng", "Ghép chuỗi trực tiếp vào câu SQL gây ra **SQL Injection**."),
+                ("Cách sửa chuẩn", "Truyền tham số dạng tuple `(username,)` vào `cursor.execute(..., params)` thay vì nối chuỗi."),
+                ("Kiểm thử", "Thử truyền chuỗi có dấu nháy đơn `'` để xác nhận truy vấn không bị phá vỡ.")
             ],
         },
         "en": {
-            "prompt": "Review this AI-suggested FastAPI file download endpoint. Identify the critical Path Traversal vulnerability (including `os.path.join` discarding `BASE_DIR` on leading `/` like `/etc/passwd` as well as `../../`), write a safe fix using `Path.resolve()` and `is_relative_to()`, and design independent tests.",
-            "constraints": [
-                "Only files strictly inside `BASE_DIR` may be served.",
-                "Reject escaping paths with HTTP 400 or 403."
-            ],
+            "prompt": "What security vulnerability does `find_user` have when interpolating `username` into the SQL string? How should you rewrite it safely?",
+            "constraints": ["Use a parameterized query."],
             "criteria": [
-                ("failure_analysis", "Identify Path Traversal via `..` and `os.path.join` absolute path trap", [
-                    "`../../etc/passwd` escapes `BASE_DIR`, and `os.path.join(BASE_DIR, '/etc/passwd')` discards `BASE_DIR` completely, exposing arbitrary host files."
+                ("failure_analysis", "Identify SQL Injection risk", [
+                    "f-string interpolation lets an attacker supply `' OR '1'='1` and alter the SQL query logic."
                 ]),
-                ("contract_preservation", "Canonicalize with `Path.resolve()` and verify `is_relative_to`", [
-                    "Compute `base = Path(BASE_DIR).resolve()`, `target = (base / filename).resolve()`, and reject unless `target.is_relative_to(base)` and `target.is_file()`."
+                ("contract_preservation", "Use parameterized placeholders", [
+                    "Use `cursor.execute('SELECT id, email FROM users WHERE username = ?', (username,))` so input is bound as data."
                 ]),
-                ("test_design", "Test valid filename, `../`, and absolute path `/etc/passwd`", [
-                    "Verify valid file inside `BASE_DIR` succeeds, while `'../secret.txt'` and `'/etc/passwd'` return 400/403."
+                ("test_design", "Test payload with single quotes", [
+                    "Passing `\"' OR '1'='1\"` returns no unauthorized rows and raises no SQL syntax error."
                 ]),
             ],
             "hints": [
-                ("Path Traversal & os.path.join Trap", "Both `../../` segments and leading `/` absolute paths (`os.path.join(base, '/etc/passwd')`) escape `BASE_DIR`."),
-                ("Canonicalization Fix", "Resolve both `base` and `(base / filename)` with `.resolve()` and assert `target.is_relative_to(base)`."),
-                ("Security Tests", "Test a normal relative file (200) alongside `../secret.txt` and `/etc/passwd` (blocked 400/403).")
+                ("Vulnerability", "Building SQL via string formatting allows **SQL Injection**."),
+                ("Safe pattern", "Pass `(username,)` as a query parameter tuple to `cursor.execute`."),
+                ("Test", "Verify payloads containing `'` are treated strictly as literal text.")
             ],
         },
     },
     {
-        "slug": "unbounded_in_memory_read",
-        "company": "Netflix / Uber",
+        "slug": "off_by_one_binary_search",
+        "company": "DSA / Search",
         "difficulty": "applied",
-        "source_id": "source.fastapi.readme",
-        "code": "@app.get(\"/export/audit-logs\")\ndef export_logs():\n    with open(\"/var/log/audit.csv\", \"r\") as f:\n        content = f.read()\n    return Response(content=content, media_type=\"text/csv\")",
+        "source_id": "source.thealgorithms.python.bisect_left",
+        "code": "def search(nums: list[int], target: int) -> int:\n    left, right = 0, len(nums) - 1\n    while left <= right:\n        mid = (left + right) // 2\n        if nums[mid] == target:\n            return mid\n        elif nums[mid] < target:\n            left = mid\n        else:\n            right = mid\n    return -1",
         "vi": {
-            "prompt": "Review endpoint xuất CSV log do AI gợi ý bên dưới. Chỉ ra rủi ro OOM Crash (Out of Memory) và nghẽn RAM khi file log lớn tới hàng GB (hoặc nhiều user tải cùng lúc), đề xuất sửa bằng `StreamingResponse` + generator đọc theo từng khối/dòng (chunk), và nêu kiểm thử.",
-            "constraints": [
-                "Endpoint chạy trong FastAPI trên server có RAM giới hạn 512 MB.",
-                "Giữ nguyên định dạng CSV và `media_type=\"text/csv\"`."
-            ],
+            "prompt": "Đoạn code tìm kiếm nhị phân bên dưới có thể bị **lặp vô tận (infinite loop)**. Hãy chỉ ra nguyên nhân và cách sửa đúng.",
+            "constraints": ["Xét khi mảng chỉ còn 1–2 phần tử hoặc `target` không tồn tại."],
             "criteria": [
-                ("failure_analysis", "Phát hiện lỗi nạp toàn bộ file vào RAM (`f.read()`)", [
-                    "`f.read()` nạp trọn bộ file vào một chuỗi `str` trong RAM; chỉ cần file 1 GB hoặc vài request tải song song là process bị OOM kill."
+                ("failure_analysis", "Phát hiện lỗi không bỏ qua mid khi cập nhật left/right", [
+                    "Khi gán `left = mid` hoặc `right = mid` mà điều kiện lặp là `left <= right`, lúc `left == right` (hoặc `right == left + 1`) thì `mid` không đổi và vòng lặp chạy mãi."
                 ]),
-                ("contract_preservation", "Sửa bằng `StreamingResponse` + generator đọc theo chunk", [
-                    "Dùng hàm generator mở file và `yield` từng chunk nhỏ (ví dụ `64 KB` hoặc từng dòng) truyền vào `StreamingResponse(..., media_type=\"text/csv\")` để giữ bộ nhớ `O(1)`."
+                ("contract_preservation", "Sửa thành left = mid + 1 và right = mid - 1", [
+                    "Vì đã kiểm tra `nums[mid] != target`, phải loại `mid` khỏi khoảng tìm kiếm bằng `left = mid + 1` và `right = mid - 1`."
                 ]),
-                ("test_design", "Kiểm thử nội dung streaming và bộ nhớ ổn định", [
-                    "Tạo file test lớn nhiều dòng/chunk, gọi endpoint và xác nhận toàn bộ nội dung khớp nguyên vẹn qua streaming chunks."
+                ("test_design", "Kiểm thử phần tử không tồn tại", [
+                    "`search([1, 3], 2) == -1` và `search([1], 0) == -1` kết thúc ngay."
                 ]),
             ],
             "hints": [
-                ("Rủi ro OOM từ `f.read()`", "Nạp nguyên file vào biến `content` tốn RAM tỷ lệ thuận với kích thước file × số người đang tải."),
-                ("Giải pháp StreamingResponse + Generator", "Trả về `StreamingResponse(iter_chunks(), media_type=\"text/csv\")` với generator đọc từng đoạn `64 KB` (`f.read(65536)`)."),
-                ("Kiểm thử Streaming", "Xác nhận response trả header `text/csv` và nội dung ghép từ các chunk khớp 100% file gốc.")
+                ("Chú ý 2 dòng cập nhật", "Xem lại `left = mid` và `right = mid` khi `left == right`."),
+                ("Loại trừ mid", "`nums[mid]` đã kiểm tra khác `target` rồi, nên không cần giữ `mid` trong khoảng mới."),
+                ("Test ca treo", "Thử chạy tay với `nums = [1], target = 2`.")
             ],
         },
         "en": {
-            "prompt": "Review this AI-suggested FastAPI CSV export endpoint. Identify the OOM crash risk when logs grow to gigabytes or concurrent downloads occur, propose a fix using `StreamingResponse` with a chunked generator, and design an independent test.",
-            "constraints": [
-                "FastAPI server runs in a 512 MB RAM container.",
-                "Preserve `text/csv` media type and exact file contents."
-            ],
+            "prompt": "The binary search implementation below can enter an **infinite loop**. Identify why and show how to fix it.",
+            "constraints": ["Trace with 1–2 elements or a missing `target`."],
             "criteria": [
-                ("failure_analysis", "Identify unbounded `f.read()` memory buffering", [
-                    "`f.read()` loads the entire file into RAM per request; large files or concurrent downloads quickly trigger an OOM kill."
+                ("failure_analysis", "Identify missing +1 / -1 on left and right updates", [
+                    "Using `left = mid` and `right = mid` with `while left <= right` stalls when `left == right` (or `right == left + 1`)."
                 ]),
-                ("contract_preservation", "Stream chunks in O(1) memory via `StreamingResponse`", [
-                    "Wrap file reading in a generator yielding fixed-size chunks (e.g., 64 KB) and pass it to `StreamingResponse(..., media_type=\"text/csv\")`."
+                ("contract_preservation", "Update to left = mid + 1 and right = mid - 1", [
+                    "Since `nums[mid] != target` was already checked, exclude `mid` with `left = mid + 1` and `right = mid - 1`."
                 ]),
-                ("test_design", "Verify streamed payload integrity", [
-                    "Create a multi-chunk test CSV, request `/export/audit-logs`, and assert the streamed body equals the original file bytes."
+                ("test_design", "Test missing targets", [
+                    "`search([1, 3], 2) == -1` and `search([1], 0) == -1` terminate cleanly."
                 ]),
             ],
             "hints": [
-                ("Unbounded Read OOM Risk", "`f.read()` buffers the full file in RAM for every concurrent download."),
-                ("StreamingResponse Fix", "Use `StreamingResponse` over a generator that yields fixed `64 KB` chunks (`f.read(65536)`)."),
-                ("Stream Integrity Test", "Verify `text/csv` response and exact byte-for-byte content across multi-chunk output.")
+                ("Stuck bounds", "Trace `nums = [1], target = 2`: `mid = 0`, `left = 0`, loop repeats forever."),
+                ("Exclude mid", "Update `left = mid + 1` and `right = mid - 1`."),
+                ("Test", "Verify missing targets on 1-element and 2-element lists.")
             ],
         },
     },
     {
-        "slug": "blocking_requests_in_async_route",
-        "company": "FastAPI / Uber",
-        "difficulty": "applied",
-        "source_id": "source.fastapi.readme",
-        "code": "import requests\n\n@app.get(\"/proxy/weather\")\nasync def get_weather(city: str):\n    resp = requests.get(f\"https://api.weather.example/v1?q={city}\", timeout=5)\n    return resp.json()",
+        "slug": "file_open_without_with",
+        "company": "Python / Data",
+        "difficulty": "foundational",
+        "source_id": "source.cpython.faq.mutable_defaults",
+        "code": "def load_lines(path: str) -> list[str]:\n    f = open(path, 'r', encoding='utf-8')\n    lines = f.readlines()\n    f.close()\n    return lines",
         "vi": {
-            "prompt": "Review route FastAPI `async def` do AI gợi ý bên dưới. Chỉ ra 2 lỗi nghiêm trọng: (1) dùng thư viện đồng bộ `requests.get` bên trong `async def` làm đơ toàn bộ Event Loop, và (2) nội suy chuỗi `city` chưa encode URL dễ gây lỗi tham số/injection; viết bản sửa chuẩn (`httpx.AsyncClient` + `params={}`), và nêu kiểm thử.",
-            "constraints": [
-                "Route bắt buộc giữ là `async def` để phục vụ hàng trăm kết nối đồng thời.",
-                "Xử lý an toàn ký tự đặc biệt như `&` hoặc khoảng trắng trong `city`."
-            ],
+            "prompt": "Cách mở file trong hàm `load_lines` bên dưới có nhược điểm gì nếu xảy ra lỗi giữa chừng? Nên viết lại bằng cú pháp nào của Python?",
+            "constraints": ["Sử dụng context manager (`with`)."],
             "criteria": [
-                ("failure_analysis", "Phát hiện blocking I/O trên Event Loop và lỗ hổng ghép URL", [
-                    "`requests.get` là blocking I/O đồng bộ chạy ngay trên Event Loop của `async def`, khiến toàn bộ request khác bị đứng chờ cho tới khi `requests.get` xong.",
-                    "Ghép f-string `?q={city}` không URL-encode có thể làm hỏng query hoặc chèn thêm tham số (`city='Hanoi&admin=true'`)."
+                ("failure_analysis", "Nhận ra f.close() bị bỏ qua nếu có exception", [
+                    "Nếu `f.readlines()` gặp lỗi (ví dụ lỗi encoding), dòng `f.close()` không bao giờ chạy, gây rò rỉ file descriptor."
                 ]),
-                ("contract_preservation", "Sửa bằng `httpx.AsyncClient` và truyền `params={\"q\": city}`", [
-                    "Dùng `async with httpx.AsyncClient(timeout=5.0) as client: resp = await client.get(url, params={\"q\": city})` (hoặc chuyển route sang `def` nếu bắt buộc dùng sync)."
+                ("contract_preservation", "Dùng with open(...) as f:", [
+                    "Dùng `with open(path, 'r', encoding='utf-8') as f: return f.readlines()` để Python tự động đóng file ngay cả khi có lỗi."
                 ]),
-                ("test_design", "Kiểm thử không block concurrency và encode query params", [
-                    "Gửi song song 2 request (với mock/transport trễ 0.5s) xác nhận tổng thời gian ~0.5s; test `city='a&b=1'` được encode thành `q=a%26b%3D1`."
+                ("test_design", "Kiểm thử đóng file khi lỗi", [
+                    "Sau khi gặp exception bên trong khối `with`, file vẫn ở trạng thái `f.closed is True`."
                 ]),
             ],
             "hints": [
-                ("Hai lỗi trong route `async def`", "(1) `requests.get()` chặn cứng Event Loop đơn luồng; (2) ghép f-string `q={city}` bỏ qua URL encoding."),
-                ("Giải pháp chuẩn FastAPI", "Dùng `await client.get(..., params={\"q\": city})` với `httpx.AsyncClient` (hoặc `aiohttp`) để không chặn Event Loop và tự động escape tham số."),
-                ("Kiểm thử song song & Encoding", "Chạy đồng thời nhiều request để đo thời gian chồng lấp, và kiểm tra `city='a&b=1'` không sinh thêm query key mới.")
+                ("Chuyện gì xảy ra khi lỗi?", "Nếu dòng ở giữa ném exception, hàm thoát ra trước khi kịp gọi `f.close()`."),
+                ("Context manager", "Từ khóa `with` đảm bảo đóng file tự động khi thoát khỏi khối lệnh."),
+                ("Kiểm tra", "Thuộc tính `f.closed` luôn là `True` sau khi ra khỏi `with`.")
             ],
         },
         "en": {
-            "prompt": "Review this AI-suggested FastAPI `async def` route. Identify two major defects: (1) calling synchronous `requests.get` inside `async def` blocks the entire Event Loop, and (2) raw f-string URL interpolation of `city` risks query injection/encoding bugs; provide the proper fix (`httpx.AsyncClient` + `params={}`) and tests.",
-            "constraints": [
-                "Route must remain `async def` for high concurrency.",
-                "Safely encode special characters like `&` or spaces in `city`."
-            ],
+            "prompt": "What is the risk in `load_lines` if an error occurs while reading the file? Which Python construct should replace it?",
+            "constraints": ["Use a `with` context manager."],
             "criteria": [
-                ("failure_analysis", "Identify Event Loop blocking and raw URL interpolation", [
-                    "`requests.get` performs blocking I/O inside `async def`, stalling the single event loop for all concurrent clients.",
-                    "Interpolating `f'?q={city}'` without encoding lets `city='x&admin=1'` inject extra query parameters."
+                ("failure_analysis", "Identify leaked file handle on exception", [
+                    "If `f.readlines()` raises an exception, `f.close()` is skipped, leaking the open file descriptor."
                 ]),
-                ("contract_preservation", "Fix with `httpx.AsyncClient` and `params={'q': city}`", [
-                    "Use `async with httpx.AsyncClient(timeout=5.0) as client: resp = await client.get(url, params={\"q\": city})`."
+                ("contract_preservation", "Use with open(...) as f", [
+                    "Wrap with `with open(path, 'r', encoding='utf-8') as f:` so Python closes the file automatically even on error."
                 ]),
-                ("test_design", "Test non-blocking concurrency and URL encoding", [
-                    "Issue concurrent requests against a delayed mock transport (~0.5s total, not 1.0s) and verify `city='a&b=1'` encodes safely."
+                ("test_design", "Verify file closes on exception", [
+                    "Confirm `f.closed` is `True` even if reading raises an exception."
                 ]),
             ],
             "hints": [
-                ("Two Defects in Async Route", "`requests.get` blocks the event loop thread, and raw f-string interpolation skips URL query escaping."),
-                ("FastAPI Async Fix", "Switch to `httpx.AsyncClient` with `await client.get(url, params={\"q\": city})`."),
-                ("Concurrency & Encoding Tests", "Assert overlapping concurrent execution time and verify `a&b=1` stays inside `q` as `%26`.")
+                ("Skipped close", "An exception before `f.close()` leaves the file open."),
+                ("Context manager", "`with open(...) as f:` guarantees cleanup on exit."),
+                ("Check", "Verify `f.closed is True` after an error.")
             ],
         },
     },
     {
-        "slug": "missing_constant_time_hmac",
-        "company": "Stripe / OWASP",
-        "difficulty": "applied",
-        "source_id": "source.owasp.query_parameterization",
-        "code": "import hmac, hashlib\n\ndef is_valid_signature(secret: bytes, body: bytes, sig_header: str) -> bool:\n    expected = hmac.new(secret, body, hashlib.sha256).hexdigest()\n    return expected == sig_header",
+        "slug": "bare_except_hiding_bug",
+        "company": "Python Core",
+        "difficulty": "foundational",
+        "source_id": "source.cpython.faq.mutable_defaults",
+        "code": "def parse_int(text: str) -> int:\n    try:\n        return int(text)\n    except:\n        return 0",
         "vi": {
-            "prompt": "Review hàm kiểm tra chữ ký HMAC webhook do AI gợi ý bên dưới. Giải thích lỗ hổng bảo mật Timing Attack khi so sánh chữ ký bằng toán tử `==` thông thường (cũng như lỗi nếu `sig_header` không phải chuỗi hex hợp lệ/None), đề xuất bản sửa chuẩn OWASP bằng `hmac.compare_digest`, và nêu kiểm thử.",
-            "constraints": [
-                "Chữ ký hợp lệ dùng HMAC-SHA256 dạng hex lowercase.",
-                "Thời gian so sánh không được rò rỉ thông tin số byte khớp đầu tiên."
-            ],
+            "prompt": "Vì sao không nên dùng `except:` trần (bare except) như trong hàm `parse_int` bên dưới? Hãy chỉ ra cách bắt lỗi đúng hơn.",
+            "constraints": ["Bắt đúng loại exception mong muốn."],
             "criteria": [
-                ("failure_analysis", "Phát hiện Timing Attack do `==` dừng sớm theo từng byte", [
-                    "Toán tử `==` so sánh chuỗi từ trái sang phải và dừng ngay tại ký tự đầu tiên khác nhau; kẻ tấn công đo thời gian phản hồi thống kê có thể dò từng ký tự chữ ký hợp lệ."
+                ("failure_analysis", "Giải thích except trần nuốt cả lỗi hệ thống và bug code", [
+                    "`except:` bắt cả `KeyboardInterrupt` (Ctrl+C), `MemoryError` và che giấu các lỗi lập trình như `TypeError`/`NameError`."
                 ]),
-                ("contract_preservation", "Sửa bằng `hmac.compare_digest` với kiểu nhất quán", [
-                    "Kiểm tra `isinstance(sig_header, str)` và so sánh thời gian hằng số bằng `hmac.compare_digest(expected, sig_header.lower())` (hoặc encode UTF-8 trước khi so sánh)."
+                ("contract_preservation", "Bắt đúng ValueError (hoặc (ValueError, TypeError))", [
+                    "Chỉ bắt `except ValueError:` (hoặc trả `None` nếu không phải số hợp lệ) để các lỗi bất ngờ vẫn nổi lên."
                 ]),
-                ("test_design", "Kiểm thử chữ ký đúng, sai 1 ký tự, sai độ dài và `None`", [
-                    "Test chữ ký HMAC thật trả `True`, chữ ký lệch ký tự cuối trả `False`, độ dài khác hoặc `None`/rỗng trả `False` không crash."
+                ("test_design", "Kiểm thử chuỗi sai định dạng", [
+                    "`parse_int('abc')` xử lý gọn, còn lỗi lập trình khác không bị nuốt."
                 ]),
             ],
             "hints": [
-                ("Cơ chế Timing Side-Channel của `==`", "So sánh chuỗi thông thường `==` thoát sớm ngay khi gặp byte lệch đầu tiên, làm rò rỉ độ dài tiền tố khớp qua độ trễ thời gian."),
-                ("Hàm Constant-Time của Python", "Dùng `hmac.compare_digest(expected, sig_header)` để thực hiện so sánh trong thời gian cố định không phụ thuộc vị trí sai."),
-                ("Kiểm thử biên an toàn", "Kiểm thử chữ ký hợp lệ, sai ký tự đầu/cuối, chuỗi rỗng và đầu vào không hợp lệ.")
+                ("except trần quá rộng", "`except:` bắt mọi ngoại lệ kể cả `SystemExit` và `KeyboardInterrupt`."),
+                ("Bắt đúng lỗi", "`int('abc')` ném ra `ValueError`, chỉ cần viết `except ValueError:`."),
+                ("Gợi ý giá trị trả về", "Nên cân nhắc trả `None` thay vì `0` nếu `0` có thể trùng với dữ liệu hợp lệ.")
             ],
         },
         "en": {
-            "prompt": "Review this AI-suggested webhook HMAC signature validator. Explain the Timing Attack vulnerability caused by standard `==` string comparison (and edge cases like invalid/empty headers), provide the OWASP-recommended fix using `hmac.compare_digest`, and design tests.",
-            "constraints": [
-                "Valid signatures are lowercase HMAC-SHA256 hex digests.",
-                "Comparison time must not leak matching prefix length."
-            ],
+            "prompt": "Why should you avoid a bare `except:` clause like in `parse_int` below? How should it be rewritten?",
+            "constraints": ["Catch only the expected exception type."],
             "criteria": [
-                ("failure_analysis", "Identify timing side-channel from short-circuit `==`", [
-                    "`==` short-circuits on the first mismatched character, allowing statistical timing attacks to recover valid HMAC bytes iteratively."
+                ("failure_analysis", "Explain why bare except is dangerous", [
+                    "A bare `except:` catches `KeyboardInterrupt`, `SystemExit`, and hides unrelated bugs such as `NameError` or `TypeError`."
                 ]),
-                ("contract_preservation", "Use constant-time `hmac.compare_digest`", [
-                    "Validate `isinstance(sig_header, str)` and compare with `hmac.compare_digest(expected, sig_header)`."
+                ("contract_preservation", "Catch ValueError specifically", [
+                    "Replace with `except ValueError:` (and consider returning `None` instead of `0` on invalid strings)."
                 ]),
-                ("test_design", "Test valid, single-char mismatch, wrong length, and empty/invalid header", [
-                    "Assert genuine HMAC returns `True`, tampered last/first char returns `False`, and empty/wrong-length strings return `False` cleanly."
+                ("test_design", "Test invalid string vs unexpected error", [
+                    "`parse_int('abc')` is handled, while unexpected errors still propagate."
                 ]),
             ],
             "hints": [
-                ("Timing Attack on `==`", "Standard `==` exits early at the first differing byte, leaking prefix match information via response timing."),
-                ("Constant-Time Comparison", "Replace `==` with `hmac.compare_digest(expected, sig_header)` from Python's standard `hmac` module."),
-                ("Boundary Tests", "Test valid signature, 1-char mismatch, different-length string, and empty input.")
+                ("Too broad", "`except:` catches system signals like Ctrl+C (`KeyboardInterrupt`)."),
+                ("Specific exception", "`int('abc')` raises `ValueError`, so use `except ValueError:`."),
+                ("Clarity", "Only catch exceptions you know how to handle.")
+            ],
+        },
+    },
+    {
+        "slug": "list_in_loop_o_n2",
+        "company": "DSA / Performance",
+        "difficulty": "applied",
+        "source_id": "source.tech_interview_handbook.array_stack",
+        "code": "def find_common(a: list[int], b: list[int]) -> list[int]:\n    common = []\n    for x in a:\n        if x in b and x not in common:\n            common.append(x)\n    return common",
+        "vi": {
+            "prompt": "Hàm `find_common` tìm phần tử chung của 2 danh sách bên dưới đang có độ phức tạp thời gian là bao nhiêu? Hãy chỉ ra cách tối ưu xuống `O(n + m)`.",
+            "constraints": ["Dùng cấu trúc dữ liệu thích hợp trong Python."],
+            "criteria": [
+                ("failure_analysis", "Nhận ra phép toán `in` trên list làm độ phức tạp thành O(n * m)", [
+                    "Mỗi lần chạy `x in b` và `x not in common` trên `list` mất `O(m)` / `O(n)`, nên cả vòng lặp thành `O(n * m)` (tức `O(n^2)` khi hai mảng dài bằng nhau)."
+                ]),
+                ("contract_preservation", "Dùng set để đưa về O(n + m)", [
+                    "Chuyển `b_set = set(b)` và dùng `seen = set()` (hoặc `list(set(a) & set(b))`), giúp tra cứu `O(1)` và tổng thời gian là `O(n + m)`."
+                ]),
+                ("test_design", "Kiểm thử không trùng lặp và mảng lớn", [
+                    "`find_common([1, 2, 2, 3], [2, 3, 4])` trả về `[2, 3]` không bị lặp số `2`."
+                ]),
+            ],
+            "hints": [
+                ("Chi phí của `x in list`", "Kiểm tra `x in b` bên trong vòng `for x in a` chính là 2 vòng lặp lồng nhau."),
+                ("Dùng set", "Chuyển `b` thành `set(b)` mất `O(m)`, sau đó mỗi lần kiểm tra `x in b_set` chỉ mất `O(1)`."),
+                ("Độ phức tạp mới", "Giảm từ `O(n * m)` xuống `O(n + m)`.")
+            ],
+        },
+        "en": {
+            "prompt": "What is the time complexity of `find_common` below? How can you optimize it down to `O(n + m)`?",
+            "constraints": ["Use an appropriate Python data structure."],
+            "criteria": [
+                ("failure_analysis", "Identify O(n * m) from `in` on lists", [
+                    "`x in b` and `x not in common` perform linear `list` scans inside the loop, giving `O(n * m)` time (`O(n^2)` if equal length)."
+                ]),
+                ("contract_preservation", "Use set lookup for O(n + m)", [
+                    "Convert `b_set = set(b)` and track `seen = set()` (or `list(set(a) & set(b))`) for `O(1)` lookups and `O(n + m)` total time."
+                ]),
+                ("test_design", "Test duplicates and large inputs", [
+                    "`find_common([1, 2, 2, 3], [2, 3, 4])` returns `[2, 3]` without duplicate `2`."
+                ]),
+            ],
+            "hints": [
+                ("Hidden nested loop", "`x in list` scans the list linearly on every iteration."),
+                ("Hash lookup", "Converting `b` to `set(b)` makes membership checks `O(1)`."),
+                ("New complexity", "`O(n + m)` time and space.")
             ],
         },
     },
 ]
-
