@@ -556,11 +556,11 @@
     drawerMeta.replaceChildren();
     const srTitle = element('h2', 'sr-only', displayTitle || MSG.modalFallbackTitle);
     srTitle.id = 'qb-modal-title';
-    const typeChip = element('span', 'v2-type-chip', MSG.labels[q.category] || MSG.defaultCategory);
+    const typeChip = element('span', 'qb-tag v2-type-chip', MSG.labels[q.category] || MSG.defaultCategory);
     typeChip.setAttribute('data-category', q.category || '');
     drawerMeta.append(srTitle, typeChip);
     if (q.difficulty) {
-      drawerMeta.append(element('span', 'badge badge--neutral', MSG.difficultyLabels[q.difficulty] || q.difficulty));
+      drawerMeta.append(element('span', 'qb-drawer-diff-chip', MSG.difficultyLabels[q.difficulty] || q.difficulty));
     }
   }
 
@@ -786,6 +786,7 @@
   $('qb-modal-close')?.addEventListener('click', closeDrawer);
   $('qb-modal-done')?.addEventListener('click', closeDrawer);
   drawer?.addEventListener('cancel', event => { event.preventDefault(); closeDrawer(); });
+  drawer?.addEventListener('click', event => { if (event.target === drawer) closeDrawer(); });
   backdrop?.addEventListener('click', closeDrawer);
 
   document.addEventListener?.('ui:locale-changed', () => {

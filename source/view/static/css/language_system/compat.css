@@ -1,12 +1,14 @@
-/* Scoped by base.html: these aliases exist only on the selected Language pages.
- * Shared font, background and teal tokens are applied globally. */
+/* Scoped by base.html: V3 Warm Paper + Editorial Cobalt aliases and layout bridges
+ * for Language-system screens (Question Bank, Learning Path, Interview Intro).
+ * Loads after notebook_v2.css, theme.css, and global_ui.css. Zero gradients, zero cycles.
+ */
 :root {
   --bg-canvas: var(--color-canvas);
   --bg-surface: var(--color-surface);
   --bg-sunken: var(--color-surface-low);
   --bg-elevated: var(--color-surface-elevated);
   --border-default: var(--color-border);
-  --border-hairline: var(--color-border);
+  --border-hairline: var(--color-border-hairline);
   --border-strong: var(--color-border-strong);
   --text-primary: var(--color-text);
   --text-secondary: var(--color-text-secondary);
@@ -17,17 +19,17 @@
   --on-primary: var(--color-on-primary);
   --card-border: var(--color-border);
   --brand-deep: var(--color-primary-active);
-  --brand-deep-rgb: 7 63 60;
+  --brand-deep-rgb: 25 45 112;
   --brand-soft: var(--brand-400);
-  --brand-soft-rgb: 43 181 160;
+  --brand-soft-rgb: 90 116 196;
   --brand-mint: var(--brand-100);
-  --brand-mint-rgb: 221 243 240;
+  --brand-mint-rgb: 238 241 248;
   --brand-tint: var(--color-accent-subtle);
-  --brand-tint-rgb: 230 244 241;
-  --lesson-completed-solid: var(--color-primary);
-  --lesson-completed-surface: var(--color-accent-subtle);
-  --lesson-completed-ink: var(--color-primary);
-  --lesson-completed-border: var(--color-border-strong);
+  --brand-tint-rgb: 238 241 248;
+  --lesson-completed-solid: var(--color-status-met-text);
+  --lesson-completed-surface: var(--color-status-met-bg);
+  --lesson-completed-ink: var(--color-status-met-text);
+  --lesson-completed-border: var(--color-status-met-border);
   --status-met-text: var(--color-status-met-text);
   --status-met-bg: var(--color-status-met-bg);
   --status-met-border: var(--color-status-met-border);
@@ -45,71 +47,179 @@
   --status-error-border: var(--color-status-error-border);
 }
 
-body[data-language-system-ui] { font-family: var(--font-sans); background: var(--color-canvas); color: var(--color-text); }
-.app-workspace, .page-shell, .roadmap-main, .roadmap-canvas, .lesson-card { min-width: 0; }
-.phase-button { width: 100%; text-align: left; }
-.lesson-trigger { text-align: left; }
-.learning-lesson[hidden] { display: none; }
-.lesson-card-actions { flex-wrap: wrap; }
-.language-today-focus { margin: 4px 0 0; font-size: var(--font-size-xs); color: var(--color-text-secondary); }
-.today-schedule-card { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 16px; }
-.today-schedule-card__copy { min-width: 0; }
-.today-schedule-card__actions { max-width: 330px; flex-wrap: wrap; }
-.today-schedule-card h2 { font-size: clamp(1.125rem, 1.25vw, 1.5rem); }
-.plan-status-tag { display: inline-flex; align-items: center; gap: 4px; }
-#lesson-dialog .stitch-check-btn[aria-pressed="true"] { background: var(--color-primary-solid); color: var(--color-on-primary-solid); border-color: var(--color-primary-solid); }
-.v2-top-demo-row { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+body[data-language-system-ui] {
+  font-family: var(--font-sans);
+  background: var(--color-canvas);
+  color: var(--color-text);
+}
 
-/* Current safe question-detail fetcher renders these structures in the Language
- * dialog. Scope detail adapters so they do not restyle the Melbel roadmap rail. */
-.qb-modal:not([open]) { display: none; }
-.qb-modal[open] { display: flex; flex-direction: column; }
+.app-workspace,
+.page-shell,
+.roadmap-main,
+.roadmap-canvas,
+.lesson-card {
+  min-width: 0;
+}
+
+.phase-button {
+  width: 100%;
+  text-align: left;
+}
+
+.lesson-trigger {
+  text-align: left;
+}
+
+.learning-lesson[hidden] {
+  display: none;
+}
+
+.lesson-card-actions {
+  flex-wrap: wrap;
+}
+
+.language-today-focus {
+  margin: 4px 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.today-schedule-card {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 16px;
+}
+
+.today-schedule-card__copy {
+  min-width: 0;
+}
+
+.today-schedule-card__actions {
+  max-width: 330px;
+  flex-wrap: wrap;
+}
+
+.today-schedule-card h2 {
+  font-size: clamp(1.125rem, 1.25vw, 1.5rem);
+}
+
+.plan-status-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#lesson-dialog .stitch-check-btn[aria-pressed="true"] {
+  background: var(--color-primary-solid);
+  color: var(--color-on-primary-solid);
+  border-color: var(--color-primary-solid);
+}
+
+.v2-top-demo-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+
+/* ── Question Bank 560px Right Drawer & Modal Contracts (F11 · D08v3) ─────── */
+.qb-modal:not([open]) {
+  display: none;
+}
+
+.qb-modal[open] {
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0 0 0 auto;
+  width: min(560px, 100vw);
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  border: 0;
+  border-left: 1px solid var(--color-border-strong);
+  border-radius: 0;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-drawer);
+}
+
+@media (max-width: 48rem) {
+  .qb-modal[open] {
+    inset: 0;
+    width: 100vw;
+    border-left: 0;
+  }
+}
+
 .qb-modal__tabs-bar {
   flex: 0 0 auto;
-  padding: 12px clamp(20px, 2vw, 34px);
+  padding: 10px 24px 14px;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface);
 }
-.qb-modal__tabs-bar:empty { display: none; }
-.qb-modal__body { min-height: 0; overflow: auto; }
+
+.qb-modal__tabs-bar:empty {
+  display: none;
+}
+
+.qb-modal__body {
+  min-height: 0;
+  overflow: auto;
+}
+
 .qb-detail-tabs {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   position: static;
   padding: 4px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border: 0;
+  border-radius: var(--radius-md, 10px);
   background: var(--color-surface-low);
 }
+
 .qb-detail-tab {
-  min-height: 36px;
-  padding: 7px 14px;
+  min-height: 34px;
+  padding: 6px 14px;
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-sm, 8px);
   background: transparent;
   color: var(--color-text-secondary);
-  font: 600 var(--font-size-sm)/1.4 var(--font-sans);
+  font: 500 var(--text-label, 0.8125rem)/1.38 var(--font-sans);
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
 }
+
 .qb-detail-tab:hover:not(.is-active):not([aria-selected="true"]) {
-  background: var(--color-surface-high);
+  background: color-mix(in srgb, var(--color-surface) 60%, transparent);
   color: var(--color-text);
 }
+
 .qb-detail-tab.is-active,
 .qb-detail-tab[aria-selected="true"] {
-  background: var(--color-primary-solid);
-  border-color: var(--color-border-accent, var(--color-primary-solid));
-  color: var(--color-on-primary-solid);
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-text);
+  font-weight: 600;
+  box-shadow: var(--shadow-e1);
 }
+
+html[data-theme="dark"] .qb-detail-tab.is-active,
+html[data-theme="dark"] .qb-detail-tab[aria-selected="true"] {
+  background: var(--color-accent-subtle);
+  border-color: var(--color-border-accent);
+  color: var(--color-primary);
+  box-shadow: none;
+}
+
 .qb-disclosure {
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-md, 10px);
   padding: 0;
-  background: var(--color-surface-low);
+  background: var(--color-canvas);
   overflow: hidden;
 }
+
 .qb-disclosure > summary {
   list-style: none;
   display: flex;
@@ -119,40 +229,82 @@ body[data-language-system-ui] { font-family: var(--font-sans); background: var(-
   padding: 14px 16px;
   cursor: pointer;
 }
+
 .qb-disclosure > summary::-webkit-details-marker { display: none; }
-.qb-disclosure__copy { display: grid; gap: 4px; min-width: 0; }
-.qb-disclosure__title { font-size: 0.875rem; font-weight: 600; color: var(--color-text); }
-.qb-disclosure__sub, .qb-drawer-provenance { font-size: var(--font-size-xs); color: var(--color-text-secondary); }
-.qb-disclosure__caret { color: var(--color-text-muted); flex-shrink: 0; transition: transform 160ms ease; }
-.qb-disclosure[open] .qb-disclosure__caret { transform: rotate(90deg); }
+
+.qb-disclosure__copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.qb-disclosure__title {
+  font-size: var(--text-label, 0.8125rem);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.qb-disclosure__sub,
+.qb-drawer-provenance {
+  font-size: var(--text-caption, 0.78125rem);
+  color: var(--color-text-muted);
+}
+
+.qb-disclosure__caret {
+  color: var(--color-text-muted);
+  flex-shrink: 0;
+  transition: transform 160ms var(--ease-out);
+}
+
+.qb-disclosure[open] .qb-disclosure__caret {
+  transform: rotate(90deg);
+}
+
 .qb-disclosure__body {
   padding: 14px 16px;
   border-top: 1px solid var(--color-border);
   background: var(--color-surface);
 }
+
 .v2-constraints-callout {
   padding: 14px 16px;
   border: 1px solid var(--color-border);
   border-left: 3px solid var(--color-primary);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-elevated);
+  border-radius: var(--radius-md, 10px);
+  background: var(--color-canvas);
 }
-.v2-constraints-callout h4 { margin: 0 0 8px; color: var(--color-text); }
+
+.v2-constraints-callout h4 {
+  margin: 0 0 8px;
+  color: var(--color-text);
+  font-size: var(--text-body-sm, 0.875rem);
+  font-weight: 600;
+}
+
 .qb-modal .v2-summary-dl {
   margin: 0;
   display: flex;
   flex-direction: column;
 }
+
 .qb-modal .v2-summary-dl > div {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   gap: 16px;
   padding: 10px 0;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border-hairline);
 }
-.qb-modal .v2-summary-dl > div:last-child { border-bottom: 0; padding-bottom: 0; }
-.qb-modal .v2-summary-dl > div:first-child { padding-top: 0; }
+
+.qb-modal .v2-summary-dl > div:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.qb-modal .v2-summary-dl > div:first-child {
+  padding-top: 0;
+}
+
 .qb-modal .v2-summary-dl dt {
   margin: 0;
   flex-shrink: 0;
@@ -160,6 +312,7 @@ body[data-language-system-ui] { font-family: var(--font-sans); background: var(-
   font-weight: 500;
   color: var(--color-text-secondary);
 }
+
 .qb-modal .v2-summary-dl dd {
   margin: 0;
   min-width: 0;
@@ -169,50 +322,173 @@ body[data-language-system-ui] { font-family: var(--font-sans); background: var(-
   text-align: right;
   overflow-wrap: anywhere;
 }
+
 .qb-modal .v2-summary-dl dd code {
   font-family: var(--font-mono);
   font-size: 0.8125rem;
   color: var(--color-text);
 }
+
 @media (max-width: 36rem) {
   .qb-modal .v2-summary-dl > div {
     flex-direction: column;
     align-items: flex-start;
     gap: 4px;
   }
-  .qb-modal .v2-summary-dl dd { text-align: left; }
+
+  .qb-modal .v2-summary-dl dd {
+    text-align: left;
+  }
 }
-.qb-modal .v2-reader-resource, .qb-modal .v2-source-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; padding: 16px; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
-.v2-source-chip { font-size: var(--font-size-xs); color: var(--color-text-secondary); }
-.v2-plan-table { width: 100%; border-collapse: collapse; }
-.v2-plan-table td, .v2-plan-table th { padding: 12px; text-align: left; border-bottom: 1px solid var(--color-border); }
+
+.qb-modal .v2-reader-resource,
+.qb-modal .v2-source-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 10px);
+}
+
+.v2-source-chip {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.v2-plan-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.v2-plan-table td,
+.v2-plan-table th {
+  padding: 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--color-border);
+}
 
 @media (max-width: 48rem) {
-  .today-schedule-card { grid-template-columns: 40px minmax(0, 1fr); }
-  .today-schedule-card__actions { grid-column: 1 / -1; width: 100%; max-width: none; }
-  .today-schedule-card__actions .btn { flex: 1 1 160px; }
+  .today-schedule-card {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+
+  .today-schedule-card__actions {
+    grid-column: 1 / -1;
+    width: 100%;
+    max-width: none;
+  }
+
+  .today-schedule-card__actions .btn {
+    flex: 1 1 160px;
+  }
 }
 
-/* Melbel page structure and zigzag path, Language lesson card and reader. */
-.v2-roadmap-page .v2-today-card { display: flex; }
-.v2-roadmap-page .v2-path-list { list-style: none; padding: 0; }
-.v2-roadmap-page .v2-path-step .lesson-card { width: 100%; }
-.v2-roadmap-page .v2-path-step .lesson-card h3 { margin: 12px 0; }
-.v2-roadmap-page .v2-path-step .lesson-card-actions { flex-wrap: wrap; }
-.v2-roadmap-page .v2-path-step .lesson-card-footer { flex-wrap: wrap; }
-.v2-roadmap-page .v2-path-step .lesson-card-meta { flex-wrap: wrap; }
-.v2-roadmap-page .v2-path-step .lesson-why-note { margin: 8px 0 0; font-size: var(--font-size-xs); line-height: 1.5; color: var(--color-text-secondary); }
-.v2-roadmap-page .v2-path-step .lesson-trigger { overflow-wrap: anywhere; }
+/* ── Learning Path Zigzag Layout & Card Alignment (F13 · D10bv3) ──────────── */
+.v2-roadmap-page .v2-today-card {
+  display: flex;
+}
 
-.v2-roadmap-page .v2-stage-tab__meta { white-space: normal; line-height: 1.4; overflow-wrap: anywhere; }
+.v2-roadmap-page .v2-path-list {
+  list-style: none;
+  padding: 0;
+}
 
-/* Imported content uses Melbel's compact typography and controls. */
-body[data-language-system-ui] :is(.page-title, .roadmap-page-title, #welcome-heading, #qb-heading) { font-size: var(--page-title-size); }
-body[data-language-system-ui] :is(.lesson-trigger, .unit-card__title) { font-size: 1.0625rem; }
-body[data-language-system-ui] :is(.lesson-description, .practice-card-copy p, .unit-card__summary) { font-size: 0.9375rem; }
-body[data-language-system-ui] :is(.stitch-source-cta, .lesson-open, .qb-difficulty-button, .qb-detail-tab) { font-size: 0.84375rem; }
-.qb-modal .app-dialog__body { font-size: 1rem; }
+.v2-roadmap-page .v2-path-step .lesson-card {
+  width: 100%;
+}
 
-body[data-language-system-ui] .qb-card__title { font-size: 1.0625rem; }
-body[data-language-system-ui] .qb-card__excerpt { font-size: 0.84375rem; }
-body[data-language-system-ui] .qb-chip { font-size: 0.78125rem; }
+.v2-roadmap-page .v2-path-step .lesson-card h3 {
+  margin: 10px 0 6px;
+}
+
+.v2-roadmap-page .v2-path-step .lesson-card-actions {
+  flex-wrap: wrap;
+}
+
+.v2-roadmap-page .v2-path-step .lesson-card-footer {
+  flex-wrap: wrap;
+}
+
+.v2-roadmap-page .v2-path-step .lesson-card-meta {
+  flex-wrap: wrap;
+}
+
+.v2-roadmap-page .v2-path-step .lesson-why-note {
+  margin: 8px 0 0;
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.v2-roadmap-page .v2-path-step .lesson-trigger {
+  overflow-wrap: anywhere;
+}
+
+.v2-roadmap-page .v2-stage-tab__meta {
+  white-space: normal;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* Dark-mode V3 Cobalt override parity after theme.css */
+html[data-theme="dark"] .qb-chip.is-active {
+  background: var(--color-accent-subtle);
+  border-color: var(--color-border-accent);
+  color: var(--color-primary);
+}
+
+html[data-theme="dark"] .qb-difficulty-button.is-active {
+  background: var(--color-accent-subtle);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+html[data-theme="dark"] .v2-roadmap-page .v2-lang-switch .v2-lang-btn.is-active,
+html[data-theme="dark"] .v2-roadmap-page .v2-lang-switch .v2-lang-btn[aria-pressed="true"] {
+  background: var(--color-accent-subtle);
+  border-color: var(--color-border-accent);
+  color: var(--color-primary);
+}
+
+/* Typography & sizing harmonization for Language-system pages */
+body[data-language-system-ui] :is(.page-title, .roadmap-page-title, #welcome-heading, #qb-heading) {
+  font-size: var(--page-title-size);
+}
+
+body[data-language-system-ui] :is(.lesson-trigger, .unit-card__title) {
+  font-size: 1.0625rem;
+}
+
+body[data-language-system-ui] :is(.lesson-description, .practice-card-copy p, .unit-card__summary) {
+  font-size: 0.9375rem;
+}
+
+body[data-language-system-ui] :is(.stitch-source-cta, .lesson-open, .qb-difficulty-button, .qb-detail-tab) {
+  font-size: 0.84375rem;
+}
+
+.qb-modal .app-dialog__body {
+  font-size: 1rem;
+}
+
+body[data-language-system-ui] .qb-card__title {
+  font-size: 1.0625rem;
+}
+
+body[data-language-system-ui] .qb-card__excerpt {
+  font-size: 0.84375rem;
+}
+
+body[data-language-system-ui] .qb-chip {
+  font-size: 0.78125rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qb-disclosure__caret,
+  .qb-detail-tab {
+    transition: none;
+  }
+}

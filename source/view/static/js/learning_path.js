@@ -52,7 +52,7 @@
     return el;
   };
 
-  function svgIcon(name, size = 16) {
+  function svgIcon(name, size = 16, extraClass = "") {
     const ns = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(ns, "svg");
     svg.setAttribute("width", String(size));
@@ -60,12 +60,32 @@
     svg.setAttribute("viewBox", "0 0 24 24");
     svg.setAttribute("fill", "none");
     svg.setAttribute("stroke", "currentColor");
-    svg.setAttribute("stroke-width", "1.85");
+    svg.setAttribute("stroke-width", "1.75");
     svg.setAttribute("stroke-linecap", "round");
     svg.setAttribute("stroke-linejoin", "round");
     svg.setAttribute("aria-hidden", "true");
+    const classList = ["ui-icon", ...String(extraClass || "").split(/\s+/).filter((c) => c && c !== "material-symbols-outlined")];
+    svg.setAttribute("class", classList.join(" "));
+    const aliases = {
+      schedule: "clock",
+      check_circle: "check-circle",
+      radio_button_unchecked: "circle",
+      open_in_new: "external",
+      auto_stories: "book",
+      menu_book: "book",
+      school: "school",
+      arrow_outward: "arrow-up-right",
+      verified_user: "shield-check",
+      verified: "check-circle",
+      assignment: "file-text",
+      code_blocks: "code",
+      arrow_right: "chevron-right",
+      smart_display: "video",
+    };
+    const keyName = aliases[name] || name;
     const paths = {
       "arrow-right": [["path", { d: "M5 12h14" }], ["path", { d: "m12 5 7 7-7 7" }]],
+      "arrow-up-right": [["path", { d: "M7 17 17 7" }], ["path", { d: "M7 7h10v10" }]],
       "chevron-right": [["path", { d: "m9 18 6-6-6-6" }]],
       "check": [["path", { d: "M20 6 9 17l-5-5" }]],
       "check-circle": [["circle", { cx: "12", cy: "12", r: "9.5" }], ["path", { d: "m8.5 12.2 2.4 2.4 4.8-5" }]],
@@ -82,7 +102,47 @@
         ["path", { d: "M5 21V4" }],
         ["path", { d: "M5 4h11l-2.2 4L16 12H5" }],
       ],
-    }[name] || [];
+      "external": [
+        ["path", { d: "M15 3h6v6" }],
+        ["path", { d: "M10 14 21 3" }],
+        ["path", { d: "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" }],
+      ],
+      "book": [
+        ["path", { d: "M2 4h7a3 3 0 0 1 3 3v13a2.5 2.5 0 0 0-2.5-2.5H2V4z" }],
+        ["path", { d: "M22 4h-7a3 3 0 0 0-3 3v13a2.5 2.5 0 0 1 2.5-2.5H22V4z" }],
+      ],
+      "terminal": [
+        ["path", { d: "m4 17 6-6-6-6" }],
+        ["path", { d: "M12 19h8" }],
+      ],
+      "school": [
+        ["path", { d: "m22 10-10-5-10 5 10 5 10-5z" }],
+        ["path", { d: "M6 12v5c0 1.66 2.69 3 6 3s6-1.34 6-3v-5" }],
+      ],
+      "shield-check": [
+        ["path", { d: "m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3z" }],
+        ["path", { d: "m9 12 2 2 4-4" }],
+      ],
+      "file-text": [
+        ["path", { d: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" }],
+        ["path", { d: "M14 2v6h6" }],
+        ["path", { d: "M9 13h6" }],
+        ["path", { d: "M9 17h4" }],
+      ],
+      "code": [
+        ["path", { d: "m16 18 6-6-6-6" }],
+        ["path", { d: "M8 6l-6 6 6 6" }],
+      ],
+      "info": [
+        ["circle", { cx: "12", cy: "12", r: "9.5" }],
+        ["path", { d: "M12 16v-4" }],
+        ["path", { d: "M12 8h.01" }],
+      ],
+      "video": [
+        ["rect", { x: "2", y: "4", width: "20", height: "16", rx: "3" }],
+        ["path", { d: "m10 9 5 3-5 3V9z" }],
+      ],
+    }[keyName] || [["circle", { cx: "12", cy: "12", r: "9" }]];
     for (const [tag, attrs] of paths) {
       const child = document.createElementNS(ns, tag);
       for (const [k, v] of Object.entries(attrs)) child.setAttribute(k, v);
@@ -1136,7 +1196,7 @@
         const openDur = computeEffectiveLessonDuration(openLessonObj, planItemOpen);
         const durNodes = $("lesson-dialog-description").querySelectorAll(".lesson-spec-item");
         const lastSpec = durNodes[durNodes.length - 1];
-        const textSpan = lastSpec?.querySelectorAll("span")?.[1];
+        const textSpan = lastSpec?.querySelector(".lesson-spec-text") || lastSpec?.querySelector("span");
         if (textSpan) {
           textSpan.textContent = completed.has(selectedLesson)
             ? (isEn ? `Completed (~${openLessonObj.estimated_minutes} min base)` : `Đã hoàn thành (~${openLessonObj.estimated_minutes} phút gốc)`)
@@ -1245,16 +1305,14 @@
     return btn;
   }
 
-  function glyph(name, cls = 'material-symbols-outlined') {
-    const span = node('span', name, cls);
-    span.setAttribute('aria-hidden', 'true');
-    return span;
+  function glyph(name, cls = '', size = 16) {
+    return svgIcon(name, size, cls);
   }
 
   function makeExternalButton(url, titleText, cls = 'stitch-source-cta') {
     const a = sourceLink({ url, title: '' });
     a.className = cls;
-    a.replaceChildren(node('span', titleText), glyph('open_in_new', 'material-symbols-outlined stitch-external-icon'));
+    a.replaceChildren(node('span', titleText), glyph('open_in_new', 'stitch-external-icon', 15));
     return a;
   }
 
@@ -1289,7 +1347,7 @@
     ];
     specs.forEach(([iconName, text], idx) => {
       const span = node('span', null, 'lesson-spec-item');
-      span.append(glyph(iconName, 'material-symbols-outlined lesson-spec-icon'), node('span', text));
+      span.append(glyph(iconName, 'lesson-spec-icon', 16), node('span', text, 'lesson-spec-text'));
       descHost.append(span);
       if (idx < specs.length - 1) descHost.append(node('span', '•', 'lesson-spec-sep'));
     });
@@ -1310,7 +1368,7 @@
           a.type = 'button';
           a.append(
             node('span', `${dep} – ${depLesson ? depLesson.title : dep}`),
-            glyph('arrow_outward', 'material-symbols-outlined lesson-prereq-arrow')
+            glyph('arrow_outward', 'lesson-prereq-arrow', 14)
           );
           a.addEventListener('click', () => openLesson(dep));
           content.append(a);
@@ -1363,7 +1421,7 @@
         if (r.updated_date) dateParts.push(isEn ? `Updated: ${r.updated_date}` : `Cập nhật: ${r.updated_date}`);
         const verifiedLine = node('div', null, 'learning-reading__verified');
         verifiedLine.append(
-          glyph('verified_user', 'material-symbols-outlined reading-verified-icon'),
+          glyph('verified_user', 'reading-verified-icon', 15),
           node('span', isEn
             ? `Source verified: ${r.verified_at}${dateParts.length ? ` · ${dateParts.join(' · ')}` : ''}`
             : `Kiểm tra nguồn: ${r.verified_at}${dateParts.length ? ` · ${dateParts.join(' · ')}` : ''}`)
@@ -1416,7 +1474,7 @@
           : (isEn ? 'Source example / lab' : 'Ví dụ / lab trong nguồn');
       const kindIcon = practice.kind === 'project_original' ? 'assignment' : 'code_blocks';
       const kindPill = node('span', null, `practice-kind-pill${practice.kind === 'project_original' ? ' is-original' : ''}`);
-      kindPill.append(glyph(kindIcon, 'material-symbols-outlined practice-kind-icon'), node('span', kindText));
+      kindPill.append(glyph(kindIcon, 'practice-kind-icon', 15), node('span', kindText));
       cardHead.append(
         kindPill,
         createCheckButton(
@@ -1441,9 +1499,9 @@
             const pill = sourceLink({ url: r.url, title: '' });
             pill.className = 'practice-ref-pill';
             pill.replaceChildren(
-              glyph('menu_book', 'material-symbols-outlined practice-ref-icon'),
+              glyph('menu_book', 'practice-ref-icon', 15),
               node('span', r.title),
-              glyph('open_in_new', 'material-symbols-outlined stitch-external-icon')
+              glyph('open_in_new', 'stitch-external-icon', 14)
             );
             refRow.append(pill);
           });
@@ -1480,7 +1538,7 @@
 
       const costLine = node('p', null, 'practice-cost-note');
       costLine.append(
-        glyph(practice.kind === 'project_original' ? 'verified' : 'info', 'material-symbols-outlined practice-note-icon'),
+        glyph(practice.kind === 'project_original' ? 'verified' : 'info', 'practice-note-icon', 15),
         node('span', practice.cost_note)
       );
       block.append(costLine);
@@ -1492,7 +1550,7 @@
     const courseBox = node('details', null, 'lesson-course-details');
     const courseSummary = node('summary', null, 'lesson-course-summary');
     const summaryLeft = node('span', null, 'lesson-course-summary__left');
-    summaryLeft.append(glyph('arrow_right', 'material-symbols-outlined lesson-course-arrow'), node('span', isEn ? 'Reference courses for this lesson' : localeText('Khóa học tham khảo cho lesson này')));
+    summaryLeft.append(glyph('arrow_right', 'lesson-course-arrow', 16), node('span', isEn ? 'Reference courses for this lesson' : localeText('Khóa học tham khảo cho lesson này')));
     courseSummary.append(summaryLeft, node('span', isEn ? `${lesson.course_ids.length} courses` : `${lesson.course_ids.length} khóa học`, 'lesson-course-count'));
     courseBox.append(courseSummary);
 
@@ -1502,7 +1560,7 @@
       if (!course) continue;
       const row = node('div', null, 'lesson-course-item');
       const left = node('div', null, 'lesson-course-item__info');
-      left.append(glyph('smart_display', 'material-symbols-outlined lesson-course-video-icon'));
+      left.append(glyph('smart_display', 'lesson-course-video-icon', 18));
       const textWrap = node('div');
       textWrap.append(
         node('strong', course.title),
@@ -1517,7 +1575,7 @@
 
     if (lesson.completion_note) {
       const note = node('p', null, 'lesson-completion-note learning-note');
-      note.append(glyph('verified', 'material-symbols-outlined practice-note-icon'), node('span', lesson.completion_note));
+      note.append(glyph('verified', 'practice-note-icon', 15), node('span', lesson.completion_note));
       host.append(note);
     }
 
