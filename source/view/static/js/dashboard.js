@@ -926,7 +926,7 @@
       }
 
       const monthIdx = Math.max(0, Math.min(11, Number(monthKey.slice(5, 7)) - 1));
-      const monthLabel = el("span", "dash-hm-month__label", monthsShort[monthIdx] || monthKey);
+      const monthLabel = el("span", "dash-hm-month__label", `${monthsShort[monthIdx]} ${monthKey.slice(0, 4)}`);
       monthWrap.append(monthGrid, monthLabel);
       frag.append(monthWrap);
     }

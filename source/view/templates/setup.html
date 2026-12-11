@@ -206,7 +206,7 @@
           <option value="after_session" {% if selected_timing != "per_question" %}selected{% endif %} data-i18n-phrase="{{ 'Mô phỏng thực tế — chấm cuối phiên' }}">{{ 'Mô phỏng thực tế — chấm cuối phiên' | tr }}</option>
           <option value="per_question" {% if selected_timing == "per_question" %}selected{% endif %} data-i18n-phrase="{{ 'Luyện có hướng dẫn — có gợi ý' }}">{{ 'Luyện có hướng dẫn — có gợi ý' | tr }}</option>
         </select>
-        <p class="v2-setup-mode-note" data-i18n="setup.feedback_timing">{{ t('setup.feedback_timing') }}</p>
+        <p class="v2-setup-mode-note" id="setup-mode-note">{{ t('setup.mode_note_guided' if selected_timing == 'per_question' else 'setup.mode_note_realistic') }}</p>
       </section>
 
       <details class="card v2-setup-structure-card">
@@ -229,6 +229,7 @@
     <aside class="card v2-setup-summary" aria-labelledby="setup-summary-heading">
       <h2 id="setup-summary-heading" data-i18n="setup.summary_title">{{ t('setup.summary_title') }}</h2>
 
+      <p id="setup-selection-summary" aria-live="polite">{{ "Java Backend" if selected_track == "java_backend" else "Python Backend" }} · {{ "Intern" if ui_is_intern else "Fresher" }}</p>
       <dl class="v2-summary-dl">
         <div>
           <dt data-i18n="setup.summary_count">{{ t('setup.summary_count') }}</dt>
@@ -261,8 +262,8 @@
       <div id="setup-api-error" class="alert alert--error" role="alert" tabindex="-1" hidden></div>
 
       <button type="submit" id="start-session-btn" class="btn btn--primary v2-setup-submit">
-        {{ icon('arrow-right', 16) }}
         <span data-cta-label data-i18n="setup.cta_start">{{ t('setup.cta_start') }}</span>
+        {{ icon('arrow-right', 16) }}
       </button>
 
       <a href="/question-bank" class="v2-setup-quick-note__link">
