@@ -212,9 +212,17 @@
   * { scrollbar-color: auto; }
 }
 
-/* One shared logo asset, including surfaces with a manually selected theme. */
-[data-brand-symbol] { display: inline-flex; width: var(--brand-symbol-size); height: var(--brand-symbol-size); flex: 0 0 var(--brand-symbol-size); }
-.brand-symbol__light, .brand-symbol__dark { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* One shared vector brand mark, automatically tinted by V3 light/dark cobalt tokens. */
+[data-brand-symbol] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--brand-symbol-size);
+  height: var(--brand-symbol-size);
+  flex: 0 0 var(--brand-symbol-size);
+  color: var(--primary-default, #213A8F);
+}
+.brand-symbol__svg, .brand-symbol__light, .brand-symbol__dark { display: block; width: 100%; height: 100%; object-fit: contain; }
 .brand-symbol__dark { display: none; }
 [data-theme="dark"] .brand-symbol__light { display: none; }
 [data-theme="dark"] .brand-symbol__dark { display: block; }
@@ -225,7 +233,7 @@
 }
 :is(.btn, .auth-submit, .theme-switch__button):active:not(:disabled) { transform: scale(.98); }
 :is(input, textarea, select).ux-invalid { border-color: var(--color-status-error-border); }
-:is(a, button, input, textarea, select, summary):focus-visible { outline: 2px solid var(--focus-ring-color, var(--color-primary)); outline-offset: 3px; }
+:is(a, button, input, textarea, select, summary):focus-visible { outline: 2px solid var(--focus-ring-color, var(--color-primary)); outline-offset: 2px; }
 .ux-enter { animation: ux-enter 360ms var(--ease-out) both; }
 dialog[open] { animation: ux-dialog-enter 200ms var(--ease-out) both; }
 dialog[open]::backdrop { animation: ux-backdrop-enter 160ms var(--ease-out) both; }

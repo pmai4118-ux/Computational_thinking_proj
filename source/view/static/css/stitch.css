@@ -93,7 +93,7 @@
 }
 
 .stitch-modal::backdrop {
-  background: var(--backdrop-scrim, rgba(15, 31, 30, 0.44));
+  background: var(--backdrop-scrim, rgba(23, 24, 31, 0.45));
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   opacity: 0;
@@ -212,28 +212,28 @@
   place-items: center;
   width: 2.75rem;
   height: 2.75rem;
-  border: 1px solid var(--theme-border, #DFE3DC);
+  border: 1px solid var(--border-default, #E4DFD3);
   border-radius: 9999px;
-  background: rgb(var(--theme-surface-rgb, 255 255 255) / 0.94);
+  background: var(--bg-surface, #FFFFFF);
   color: var(--color-text-secondary);
   cursor: pointer;
   flex-shrink: 0;
   transition:
-    background-color var(--dur-ui, 180ms) ease,
-    color var(--dur-ui, 180ms) ease,
-    border-color var(--dur-ui, 180ms) ease,
-    transform var(--dur-press, 120ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+    background-color var(--dur-ui, 160ms) ease,
+    color var(--dur-ui, 160ms) ease,
+    border-color var(--dur-ui, 160ms) ease,
+    transform var(--dur-press, 120ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .icon-button:active:not(:disabled) {
-  transform: scale(0.95);
+  transform: scale(0.98);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .icon-button:hover {
-    background: var(--color-subtle);
-    color: var(--stitch-primary);
-    border-color: var(--brand-400);
+    background: var(--primary-soft);
+    color: var(--primary-default);
+    border-color: var(--color-primary-tint-border);
   }
 }
 
