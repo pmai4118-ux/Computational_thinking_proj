@@ -41,11 +41,18 @@ from source.Control.job_analysis_controller import (
     JobAnalysisController,
     JobAnalysisDetailDTO,
 )
-from source.Control.schemas import CreateSessionRequest, NextQuestionRequest, SaveDraftRequest, SubmitAnswerRequest
+from source.Control.schemas import (
+    CreateSessionRequest,
+    NextQuestionRequest,
+    SaveDraftRequest,
+    SessionViewDTO,
+    SubmitAnswerRequest,
+)
 from source.Control.saved_evaluation_controller import SavedEvaluationController
 from source.Model.evaluation import AnswerRevisionRef
 from source.Model.ids import AnswerId
 from source.Model.ids import SessionId
+from source.Model.interview import SessionKind
 from source.view.i18n import asset_v, get_current_lang, t, tr, ui_catalogs, ui_error
 from source.Control.localization_controller import localized_bank, present
 
@@ -851,6 +858,23 @@ def build_pages_router(
 
         return session_dto, None
 
+    def _render_workspace(session: SessionViewDTO, **context: object) -> str:
+        # Older one-question sessions may have been migrated with kind `standard`.
+        is_practice = (
+            session.session_kind == SessionKind.PRACTICE_SINGLE
+            or session.session_id.startswith("session.practice.")
+            or session.progress.total_questions == 1
+        )
+        question_language = get_current_lang() if is_practice else session.language
+        return workspace_template.render(
+            demo_mode_label=controller.demo_mode_label,
+            session=session,
+            workspace_question=present(session.current_question, question_language),
+            question_language=question_language,
+            is_practice=is_practice,
+            **context,
+        )
+
     @router.get("/sessions/{session_id}", response_class=HTMLResponse)
     def session_workspace_page(session_id: str, request: Request) -> HTMLResponse:
         session_dto, error_response = _get_owned_session_page_data(session_id, request)
@@ -862,9 +886,8 @@ def build_pages_router(
             return RedirectResponse(url=f"/sessions/{session_id}/summary", status_code=303)
         owner_token = request.cookies.get(OWNER_COOKIE_NAME)
         timing = controller.get_session_timing(SessionId(session_id), owner_token=owner_token)
-        html = workspace_template.render(
-            demo_mode_label=controller.demo_mode_label,
-            session=session_dto,
+        html = _render_workspace(
+            session_dto,
             session_started_at=timing.started_at.isoformat() if timing and timing.started_at else "",
             submission_id=token_urlsafe(16),
             answer_text=session_dto.current_draft or "",
@@ -891,9 +914,8 @@ def build_pages_router(
             )
             if error_response is not None:
                 return error_response
-            html = workspace_template.render(
-                demo_mode_label=controller.demo_mode_label,
-                session=session_dto,
+            html = _render_workspace(
+                session_dto,
                 submission_id=token_urlsafe(16),
                 answer_text=session_dto.current_draft or "",
                 error_message="Yêu cầu gửi câu trả lời quá lớn hoặc có quá nhiều trường.",
@@ -939,8 +961,8 @@ def build_pages_router(
                 session_dto, error_response = await run_in_threadpool(_get_owned_session_page_data, session_id, request)
                 if error_response is not None:
                     return error_response
-                html = workspace_template.render(
-                    demo_mode_label=controller.demo_mode_label, session=session_dto,
+                html = _render_workspace(
+                    session_dto,
                     submission_id=submission_id or token_urlsafe(16), answer_text=answer_text,
                     error_message="Chưa lưu được bản nháp.",
                     recovery_action="Nội dung vẫn ở ô trả lời; hãy thử lại.",
@@ -973,9 +995,8 @@ def build_pages_router(
                 message = "Câu trả lời chưa hợp lệ (không được để trống và tối đa 20.000 ký tự)."
                 recovery = "Giữ nguyên bản nháp tại ô nhập và chỉnh sửa nội dung trước khi gửi lại."
                 code = status.HTTP_422_UNPROCESSABLE_CONTENT
-            html = workspace_template.render(
-                demo_mode_label=controller.demo_mode_label,
-                session=session_dto,
+            html = _render_workspace(
+                session_dto,
                 submission_id=submission_id or token_urlsafe(16),
                 answer_text=answer_text,
                 error_message=message,

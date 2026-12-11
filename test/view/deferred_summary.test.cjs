@@ -91,6 +91,13 @@ test("background summary polling shows progress, avoids auto-evaluate, and prese
   finished.report.status = "complete";
   finished.report.overview.evaluated_count = 1;
   finished.report.details[0].evaluation_status = "completed";
+  finished.report.details[0].findings = [{
+    criterion_id: "criterion-1",
+    criterion_label: "Chứng minh hành vi của mã",
+    status: "met",
+    explanation: "Đã chỉ ra hành vi.",
+    evidence: [{ quote: "Nguyên văn câu trả lời" }],
+  }];
   const firstExercise = "exercise.programming.mutable_defaults_and_binding";
   const secondExercise = "exercise.algorithms.loop_invariant_and_complexity";
   const thirdExercise = "exercise.engineering.security_and_boundary_review";
@@ -166,6 +173,22 @@ test("background summary polling shows progress, avoids auto-evaluate, and prese
   const finishedRow = element("#outcomes-list").children[0];
   const finishedActions = finishedRow.children[0].children.find((child) => child.className === "outcome-card__right");
   assert.equal(finishedActions.children[1].textContent, "4 / 6");
+  const evidenceLinks = finishedActions.children.filter((child) => child.className === "v2-outcome-link");
+  assert.equal(evidenceLinks.length, 1);
+  const [evidenceLink] = evidenceLinks;
+  assert.equal(evidenceLink.tag, "a");
+  assert.equal(evidenceLink.textContent, "Xem căn cứ");
+  assert.equal(evidenceLink.href, "http://localhost/sessions/session-1/review?answer_id=answer-1&revision=1");
+  const comments = finishedRow.children.find((child) => child.className === "outcome-details");
+  assert.equal(comments.hidden, true);
+  assert.equal(comments.children.some((child) => child.className === "v2-outcome-link"), false);
+  const auxiliary = finishedRow.children.find((child) => child.className === "outcome-card__aux");
+  const commentActions = auxiliary.children.find((child) => child.className === "outcome-card__subrow action-row");
+  const commentToggle = commentActions.children.find((child) => child.className.includes("outcome-expand-btn"));
+  commentToggle.listeners.get("click")();
+  assert.equal(comments.hidden, false);
+  commentToggle.listeners.get("click")();
+  assert.equal(comments.hidden, true);
   const refreshedDetails = findDetails(element("#outcomes-list"));
   assert.equal(refreshedDetails.length, 1);
   assert.equal(refreshedDetails[0].open, true);
