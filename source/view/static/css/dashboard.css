@@ -1424,3 +1424,6 @@ body.dashboard-body [data-dash-personal="assessment"] { display: none; }
     transform: none !important;
   }
 }
+
+/* Neutral tracks separate the available questions from completed progress. */
+body.dashboard-body .dash-ring-arc-track { stroke: var(--border-default); }

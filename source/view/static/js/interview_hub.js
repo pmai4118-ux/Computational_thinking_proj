@@ -129,25 +129,26 @@
         : ui("setup.summary_duration_val", isEn ? "25–35 min (estimated)" : "25–35 phút (ước tính)");
     }
     if (seventhSlot) seventhSlot.hidden = qCount < 7;
-    if (summaryTrack) {
-      summaryTrack.textContent = trackSelect?.value === "java_backend" ? "Java Backend" : "Python Backend";
-    }
-    if (summaryLevel) {
-      summaryLevel.textContent = isIntern ? "Intern" : "Fresher";
-    }
-    if (summaryMode) {
-      const guided = timingInput?.value === "per_question";
-      summaryMode.textContent = guided
-        ? (isEn ? "Guided practice" : "Luyện có hướng dẫn")
-        : (isEn ? "Realistic simulation" : "Mô phỏng thực tế");
-    }
+    const trackText = trackSelect?.value === "java_backend" ? "Java Backend" : "Python Backend";
+    const levelText = isIntern ? "Intern" : "Fresher";
+    const guided = timingInput?.value === "per_question";
+    const modeText = guided
+      ? (isEn ? "Guided practice" : "Luyện có hướng dẫn")
+      : (isEn ? "Realistic simulation" : "Mô phỏng thực tế");
+    if (summaryTrack) summaryTrack.textContent = trackText;
+    if (summaryLevel) summaryLevel.textContent = levelText;
+    if (summaryMode) summaryMode.textContent = modeText;
     if (mobileSummaryMeta) {
-      const trackText = trackSelect?.value === "java_backend" ? "Java Backend" : "Python Backend";
-      const levelText = isIntern ? "Intern" : "Fresher";
       mobileSummaryMeta.textContent = isEn
         ? `${trackText} · ${levelText} · ${qCount} questions`
         : `${trackText} · ${levelText} · ${qCount} câu`;
     }
+    const summary = document.querySelector("#setup-selection-summary");
+    const note = document.querySelector("#setup-mode-note");
+    if (summary) summary.textContent = `${trackText} · ${levelText} · ${modeText}`;
+    if (note) note.textContent = guided
+      ? ui("setup.mode_note_guided", isEn ? "Hints are available during the session; overall feedback appears afterwards." : "Bạn có thể xem gợi ý khi làm bài; nhận xét tổng hợp xuất hiện sau phiên.")
+      : ui("setup.mode_note_realistic", isEn ? "See feedback in the summary after completing the session." : "Xem nhận xét ở trang tổng kết sau khi làm xong.");
   }
 
   function setSelectedTrack(track) {

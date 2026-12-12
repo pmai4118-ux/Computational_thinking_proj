@@ -222,7 +222,7 @@
           <option value="after_session" {% if selected_timing != "per_question" %}selected{% endif %} data-i18n-phrase="{{ 'Mô phỏng thực tế — chấm cuối phiên' }}">{{ 'Mô phỏng thực tế — chấm cuối phiên' | tr }}</option>
           <option value="per_question" {% if selected_timing == "per_question" %}selected{% endif %} data-i18n-phrase="{{ 'Luyện có hướng dẫn — có gợi ý' }}">{{ 'Luyện có hướng dẫn — có gợi ý' | tr }}</option>
         </select>
-        <p class="v2-setup-mode-note" data-i18n="setup.feedback_timing">{{ t('setup.feedback_timing') }}</p>
+        <p class="v2-setup-mode-note" id="setup-mode-note">{{ t('setup.mode_note_guided' if selected_timing == 'per_question' else 'setup.mode_note_realistic') }}</p>
       </section>
 
       <details class="card v2-setup-structure-card" open>
@@ -248,6 +248,7 @@
     <aside class="card v2-setup-summary" aria-labelledby="setup-summary-heading">
       <h2 id="setup-summary-heading" data-i18n="setup.summary_title">{{ t('setup.summary_title') }}</h2>
 
+      <p class="sr-only" id="setup-selection-summary" aria-live="polite">{{ "Java Backend" if selected_track == "java_backend" else "Python Backend" }} · {{ "Intern" if ui_is_intern else "Fresher" }}</p>
       <dl class="v2-summary-dl">
         <div>
           <dt data-setup-bi-vi="Lộ trình" data-setup-bi-en="Track">{{ 'Track' if active_lang == 'en' else 'Lộ trình' }}</dt>

@@ -83,6 +83,7 @@
     <form class="card v2-account-card" id="candidate-profile" method="post" action="/auth/account/profile" data-account-panel>
       <div class="v2-account-card__head">
         <h2 id="candidate-profile-heading">{{ goal_ui.label('personal') }}</h2>
+        <p class="v2-account-card__desc" data-i18n="account.profile_optional_hint">{{ t('account.profile_optional_hint') }}</p>
       </div>
 
       <div class="v2-account-form-grid">
@@ -99,7 +100,8 @@
 
         <div class="candidate-field form-field v2-account-field--full">
           <label class="form-label" for="profile-target-position">{{ goal_ui.label('legacy') }}</label>
-          <input id="profile-target-position" name="target_position" class="form-input" type="text" value="{{ values.get('target_position', profile.target_position) }}" maxlength="120" placeholder="{{ 'Ví dụ: Java / Python Backend Intern' | tr }}" data-i18n-placeholder-phrase="Ví dụ: Java / Python Backend Intern">
+          <input id="profile-target-position" name="target_position" list="account-target-suggestions" class="form-input" type="text" value="{{ values.get('target_position', profile.target_position) }}" maxlength="120" placeholder="{{ 'Ví dụ: Java / Python Backend Intern' | tr }}" data-i18n-placeholder-phrase="Ví dụ: Java / Python Backend Intern">
+          <datalist id="account-target-suggestions"><option value="Java Backend Intern"><option value="Python Backend Intern"><option value="Java Backend Fresher"><option value="Python Backend Fresher"></datalist>
         </div>
       </div>
 
@@ -136,6 +138,7 @@
           {{ icon('chevron-down', 16, 'ui-icon v2-account-more__chev') }}
         </summary>
         <div class="v2-account-form-grid v2-account-more__grid">
+          <h3 class="account-group-heading v2-account-field--full" data-i18n="account.education">{{ t('account.education') }}</h3>
           <div class="candidate-field form-field">
             <label class="form-label" for="profile-university" data-i18n-phrase="Trường đại học / học viện">{{ 'Trường đại học / học viện' | tr }}</label>
             <input id="profile-university" name="university" class="form-input" type="text" value="{{ values.get('university', profile.university) }}" autocomplete="organization" maxlength="200" placeholder="{{ 'Tên trường của bạn' | tr }}" data-i18n-placeholder-phrase="Tên trường của bạn">
@@ -147,11 +150,11 @@
           </div>
 
           <div class="candidate-field form-field">
-            <label class="form-label" for="profile-graduation-year" data-i18n-phrase="Năm tốt nghiệp dự kiến">{{ 'Năm tốt nghiệp dự kiến' | tr }}</label>
+            <label class="form-label" for="profile-graduation-year" id="profile-graduation-label" data-i18n="account.graduation_year">{{ t('account.graduation_year') }}</label>
             <input id="profile-graduation-year" name="graduation_year" class="form-input" type="number" min="1950" max="{{ current_year + 10 }}" value="{{ values.get('graduation_year', '') }}" inputmode="numeric" placeholder="{{ current_year + 1 }}">
           </div>
 
-          <div class="candidate-field form-field">
+          <div class="candidate-field form-field" id="profile-semester-field">
             <label class="form-label" for="profile-semester" data-i18n-phrase="Kỳ học hiện tại">{{ 'Kỳ học hiện tại' | tr }}</label>
             <select id="profile-semester" name="semester" class="form-select">
               <option value="" data-i18n-phrase="Chưa chọn">{{ 'Chưa chọn' | tr }}</option>
@@ -161,6 +164,7 @@
             </select>
           </div>
 
+          <h3 class="account-group-heading v2-account-field--full" data-i18n="account.links">{{ t('account.links') }}</h3>
           <div class="candidate-field form-field">
             <label class="form-label" for="profile-phone" data-i18n-phrase="Số điện thoại">{{ 'Số điện thoại' | tr }}</label>
             <input id="profile-phone" name="phone" class="form-input" type="tel" value="{{ values.get('phone', profile.phone) }}" autocomplete="tel" inputmode="tel" maxlength="30" placeholder="{{ 'Ví dụ: 0912 345 678' | tr }}" data-i18n-placeholder-phrase="Ví dụ: 0912 345 678">

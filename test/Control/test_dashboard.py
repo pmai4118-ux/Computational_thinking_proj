@@ -78,7 +78,7 @@ def test_dashboard_empty_state_top_navigation_and_three_card_layout(tmp_path: Pa
         assert "Vận dụng" in page.text
         assert "Trung bình" in page.text
         assert "Nâng cao" in page.text
-        assert "Chưa mở" in page.text
+        assert "Chưa có câu hỏi" in page.text
         from source.service.question_bank_service import QuestionBankService
         seed_qs = QuestionBankService().validate()[0].questions
         expected_total = len(seed_qs)

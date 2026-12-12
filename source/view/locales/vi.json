@@ -1889,7 +1889,7 @@
   "dash.rubric_avg_label": "Điểm rubric trung bình",
   "dash.unresolved_not_zero": "không tính 0 điểm",
   "dash.stats_scope_note": "Tính theo {total} chủ đề câu hỏi (gộp bản tiếng Việt và tiếng Anh đã duyệt).",
-  "dash.diff_upcoming": "Chưa mở",
+  "dash.diff_upcoming": "Chưa có câu hỏi",
   "v2.phrase.profile_initial_met": "Bước đầu đạt (1 căn cứ)",
   "v2.phrase.technical_question": "Câu hỏi kỹ thuật",
   "dash.ring_aria_summary": "Chế độ điểm rubric trên vòng tiến độ — Đã giải {solved}/{total}, {attempting} đang làm, Điểm rubric trung bình: {rubric}",
@@ -1900,7 +1900,7 @@
   "dash.weekday_wed": "T4",
   "dash.weekday_fri": "T6",
   "dash.weekday_sun": "CN",
-  "dash.gaps_no_evals": "Bạn đã có phiên hoàn tất nhưng chưa có bài làm nào được chấm rubric. Mở tổng kết phiên để xem trạng thái chấm hoặc bắt đầu phiên mới.",
+  "dash.gaps_no_evals": "Chưa có kết quả rubric để tổng hợp. Tiếp tục phiên đang làm hoặc xem lịch sử để kiểm tra trạng thái chấm.",
   "language_screen.interview_structure": "Cấu trúc phiên phỏng vấn",
   "language_screen.continue_learning": "Tiếp tục học",
   "language_screen.assessment_intro": "Hoàn tất phiên kiểm tra để đối chiếu rubric và xác định kỹ năng cần củng cố.",
@@ -2059,5 +2059,14 @@
   "dash.rubric_note_unresolved": "Các câu chưa đủ căn cứ được tách riêng, không tính 0 điểm vào trung bình.",
   "dash.rubric_note_empty": "Hoàn thành và chấm ít nhất một câu trả lời để xem điểm rubric trung bình tại đây.",
   "dash.gaps_no_sessions": "Hoàn thành một phiên để thấy điểm cần cải thiện được tổng hợp từ căn cứ bài làm.",
-  "dash.year_modal_caption": "Mẫu lịch theo ngày"
+  "dash.year_modal_caption": "Mẫu lịch theo ngày",
+  "setup.mode_note_guided": "Bạn có thể xem gợi ý khi làm bài; nhận xét tổng hợp xuất hiện sau phiên.",
+  "setup.mode_note_realistic": "Xem nhận xét ở trang tổng kết sau khi làm xong.",
+  "account.profile_heading": "Thông tin cá nhân & Mục tiêu nghề nghiệp",
+  "account.profile_optional_hint": "Tên hiển thị là bắt buộc; các thông tin khác có thể để trống.",
+  "account.basic": "Thông tin cơ bản",
+  "account.goals": "Mục tiêu nghề nghiệp",
+  "account.education": "Học vấn",
+  "account.links": "Liên hệ & liên kết",
+  "account.graduation_year": "Năm tốt nghiệp"
 }

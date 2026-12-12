@@ -1889,7 +1889,7 @@
   "dash.rubric_avg_label": "Average rubric score",
   "dash.unresolved_not_zero": "not counted as 0",
   "dash.stats_scope_note": "Counted across {total} question families (deduplicating VI + EN variants).",
-  "dash.diff_upcoming": "Upcoming",
+  "dash.diff_upcoming": "No questions yet",
   "v2.phrase.profile_initial_met": "Initial pass (1 evidence)",
   "v2.phrase.technical_question": "Technical question",
   "dash.ring_aria_summary": "Rubric score gauge view — Solved {solved}/{total}, {attempting} attempting, Average rubric score: {rubric}",
@@ -1900,7 +1900,7 @@
   "dash.weekday_wed": "Wed",
   "dash.weekday_fri": "Fri",
   "dash.weekday_sun": "Sun",
-  "dash.gaps_no_evals": "You have completed sessions, but no rubric evaluations are finalized yet. Open a session summary to check evaluation status or start a new session.",
+  "dash.gaps_no_evals": "No rubric results are available yet. Continue an active session or check evaluation status in History.",
   "language_screen.interview_structure": "Interview session structure",
   "language_screen.continue_learning": "Continue learning",
   "language_screen.assessment_intro": "Complete an assessment to review the rubric and identify skills to practice.",
@@ -2059,5 +2059,14 @@
   "dash.rubric_note_unresolved": "Unresolved answers stay separate from zero and are excluded from the average until sufficient evidence is observed.",
   "dash.rubric_note_empty": "Complete and evaluate at least one answer to see your average rubric score here.",
   "dash.gaps_no_sessions": "Complete a session to see areas for improvement grounded in your answer evidence.",
-  "dash.year_modal_caption": "Daily activity log"
+  "dash.year_modal_caption": "Daily activity log",
+  "setup.mode_note_guided": "Hints are available during the session; the overall feedback appears afterwards.",
+  "setup.mode_note_realistic": "See feedback in the summary after completing the session.",
+  "account.profile_heading": "Personal information & career goals",
+  "account.profile_optional_hint": "Display name is required; the other details are optional.",
+  "account.basic": "Basic information",
+  "account.goals": "Career goals",
+  "account.education": "Education",
+  "account.links": "Contact & links",
+  "account.graduation_year": "Graduation year"
 }

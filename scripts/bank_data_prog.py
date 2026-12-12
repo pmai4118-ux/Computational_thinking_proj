@@ -1,549 +1,480 @@
-"""10 bilingual (VI + EN) Python programming_knowledge topics modeled on Big Tech interviews."""
+"""10 concise bilingual (VI + EN) Python OOP & fundamentals topics for Intern/Fresher."""
 
 PROGRAMMING_TOPICS = [
     {
-        "slug": "gil_multithreading",
-        "company": "Google / Meta",
-        "difficulty": "applied",
-        "source_id": "source.cpython.faq.mutable_defaults",
-        "code": "import threading\n\ncount = 0\ndef cpu_work():\n    global count\n    for _ in range(10_000_000):\n        count += 1\n\nt1 = threading.Thread(target=cpu_work)\nt2 = threading.Thread(target=cpu_work)\nt1.start(); t2.start()\nt1.join(); t2.join()",
-        "vi": {
-            "prompt": "Trong CPython 3.11, Global Interpreter Lock (GIL) là gì và vì sao chạy 2 thread cho hàm `cpu_work` bên dưới lại không nhanh hơn chạy tuần tự (thậm chí chậm hơn và còn có thể sai giá trị `count`)? Khi nào multithreading trong Python vẫn hiệu quả và cần dùng gì thay thế cho tác vụ CPU-bound?",
-            "constraints": [
-                "Xét trình thông dịch chuẩn CPython 3.11.",
-                "Phân biệt rõ tác vụ CPU-bound và I/O-bound cùng cơ chế giải phóng GIL."
-            ],
-            "criteria": [
-                ("behavior_explanation", "Giải thích cơ chế GIL và tác động lên CPU-bound", [
-                    "GIL là mutex đảm bảo chỉ một thread thực thi Python bytecode tại một thời điểm.",
-                    "Hai thread CPU-bound không chạy song song trên nhiều core và tốn thêm chi phí chuyển ngữ cảnh (context switch), đồng thời `count += 1` không nguyên tử nên vẫn có thể race condition."
-                ]),
-                ("contract_preservation", "Phân biệt I/O-bound và đề xuất giải pháp thay thế", [
-                    "Multithreading vẫn hiệu quả với I/O-bound vì CPython giải phóng GIL khi chờ mạng/đĩa.",
-                    "Với CPU-bound cần dùng `multiprocessing` (hoặc `ProcessPoolExecutor` / C-extension giải phóng GIL)."
-                ]),
-                ("test_design", "Đề xuất cách kiểm chứng thực nghiệm", [
-                    "Đo thời gian chạy CPU-bound giữa 1 thread, 2 threads và `ProcessPoolExecutor` để chứng minh sự khác biệt tốc độ."
-                ]),
-            ],
-            "hints": [
-                ("Khái niệm cốt lõi về GIL", "Trong CPython, GIL (Global Interpreter Lock) chỉ cho phép duy nhất một luồng nắm quyền thực thi bytecode tại một thời điểm."),
-                ("Chiến lược phân biệt CPU-bound và I/O-bound", "Hãy phân tích khi nào GIL được giải phóng (chờ I/O) và tại sao tác vụ tính toán thuần túy cần `multiprocessing` để tận dụng đa nhân CPU."),
-                ("Cảnh báo Thread-Safety & Kiểm thử", "Đừng quên thao tác `count += 1` không nguyên tử giữa các bytecode `LOAD_GLOBAL`/`STORE_GLOBAL`, và đề xuất benchmark so sánh `threading` vs `multiprocessing`.")
-            ],
-        },
-        "en": {
-            "prompt": "In CPython 3.11, what is the Global Interpreter Lock (GIL), and why does running `cpu_work` across two threads fail to speed up execution (and may even produce an incorrect `count`)? When is Python multithreading still effective, and what should replace it for CPU-bound workloads?",
-            "constraints": [
-                "Assume standard CPython 3.11.",
-                "Contrast CPU-bound vs I/O-bound behavior and GIL release."
-            ],
-            "criteria": [
-                ("behavior_explanation", "Explain GIL mechanics and CPU-bound impact", [
-                    "The GIL allows only one thread to execute Python bytecode at a time.",
-                    "Two CPU-bound threads cannot run in parallel across cores, incur context-switch overhead, and `count += 1` is non-atomic so race conditions still occur."
-                ]),
-                ("contract_preservation", "Distinguish I/O-bound tasks and recommend alternatives", [
-                    "Multithreading remains effective for I/O-bound tasks because CPython releases the GIL during blocking I/O.",
-                    "Use `multiprocessing` / `ProcessPoolExecutor` (or GIL-releasing C extensions) for CPU-bound parallelism."
-                ]),
-                ("test_design", "Propose empirical verification", [
-                    "Benchmark single-thread vs multi-thread vs `ProcessPoolExecutor` on CPU-bound work and verify exact expected `count`."
-                ]),
-            ],
-            "hints": [
-                ("Core GIL Concept", "In CPython, the GIL is a mutex allowing only one thread to execute Python bytecode at any instant."),
-                ("CPU-bound vs I/O-bound Strategy", "Explain when the GIL is released (blocking I/O) and why CPU-bound work needs separate processes (`multiprocessing`)."),
-                ("Thread-Safety & Benchmarking", "Note that `count += 1` is not atomic in bytecode, and propose a timing + correctness comparison test.")
-            ],
-        },
-    },
-    {
         "slug": "is_vs_equals",
-        "company": "Meta / Amazon",
+        "company": "Python Core",
         "difficulty": "foundational",
         "source_id": "source.cpython.faq.mutable_defaults",
-        "code": "a = 256\nb = 256\nprint(a is b, a == b)\n\nx = 1000\ny = 1000\nprint(x is y, x == y)\n\nL1 = [1, 2]\nL2 = [1, 2]\nprint(L1 is L2, L1 == L2)",
+        "code": "a = [1, 2, 3]\nb = [1, 2, 3]\nprint(a == b)\nprint(a is b)",
         "vi": {
-            "prompt": "Giải thích sự khác biệt giữa toán tử `is` và `==` trong Python. Vì sao `a is b` có thể trả về `True` với số nhỏ `256` nhưng lại có thể trả về `False` với `1000` (khi tạo ở hai câu lệnh/scope khác nhau) hoặc với hai list `L1`, `L2` giống nhau? Khi nào bắt buộc phải dùng `is` thay vì `==`?",
-            "constraints": [
-                "Xét CPython 3.11 với cơ chế small integer caching (-5 đến 256).",
-                "Nêu quy tắc kiểm tra `None` chuẩn PEP 8."
-            ],
+            "prompt": "Trong Python, toán tử `==` và `is` khác nhau như thế nào? Đoạn code bên dưới sẽ in ra gì?",
+            "constraints": ["Giải thích ngắn gọn dựa trên giá trị và địa chỉ ô nhớ."],
             "criteria": [
-                ("behavior_explanation", "Phân biệt `is` (định danh ô nhớ) và `==` (bằng giá trị)", [
-                    "`is` so sánh `id(obj)` (cùng một đối tượng trong bộ nhớ), còn `==` gọi `__eq__` để so sánh giá trị.",
-                    "CPython cache sẵn số nguyên nhỏ [-5, 256] nên `256` dùng chung object, còn `L1` và `L2` là hai list riêng biệt."
+                ("behavior_explanation", "Phân biệt giá trị (==) và định danh đối tượng (is)", [
+                    "`==` so sánh giá trị bên trong hai đối tượng nên `a == b` là `True`.",
+                    "`is` so sánh hai biến có trỏ tới cùng một đối tượng trong bộ nhớ (`id`) hay không nên `a is b` là `False`."
                 ]),
-                ("contract_preservation", "Quy tắc sử dụng `is None` chuẩn Python", [
-                    "Bắt buộc dùng `x is None` / `x is not None` vì `None` là singleton và tránh bị class tùy biến `__eq__` đánh lừa.",
-                    "Không dùng `is` để so sánh chuỗi hoặc số thông thường."
+                ("contract_preservation", "Nêu đúng quy ước kiểm tra None", [
+                    "Nên dùng `x is None` thay vì `x == None`."
                 ]),
-                ("test_design", "Thiết kế kiểm thử phân biệt identity và equality", [
-                    "Kiểm thử `L1 == L2` là `True`, `L1 is L2` là `False`, và test một class custom `__eq__` trả `True` với `None` để chứng minh `is None` an toàn."
+                ("test_design", "Ví dụ minh họa thêm", [
+                    "Nếu gán `c = a` thì `a is c` trả về `True`."
                 ]),
             ],
             "hints": [
-                ("Khái niệm Identity vs Equality", "`is` kiểm tra hai biến có trỏ tới cùng một địa chỉ đối tượng (`id()`) hay không, còn `==` so sánh giá trị qua `__eq__`."),
-                ("Cơ chế Small Integer Caching", "CPython tạo sẵn các số nguyên từ -5 đến 256 khi khởi động, nên các biến gán giá trị này trỏ cùng một đối tượng."),
-                ("Quy tắc với None", "Luôn dùng `is None` vì `None` là singleton và `__eq__` có thể bị ghi đè.")
+                ("So sánh giá trị vs ô nhớ", "`==` kiểm tra nội dung có bằng nhau không, còn `is` kiểm tra hai biến có cùng trỏ một vùng nhớ không."),
+                ("Hai list tạo riêng biệt", "Mỗi lần viết `[1, 2, 3]`, Python tạo một đối tượng `list` mới trong bộ nhớ."),
+                ("Gợi ý thực hành", "Thử kiểm tra với `id(a)` và `id(b)`, hoặc dùng `is None` khi kiểm tra giá trị rỗng.")
             ],
         },
         "en": {
-            "prompt": "Explain the difference between `is` and `==` in Python. Why can `a is b` evaluate to `True` for `256` while `x is y` can be `False` for `1000` (across separate scopes/allocations) or for two identical lists `L1` and `L2`? When must you use `is` instead of `==`?",
-            "constraints": [
-                "Assume CPython 3.11 with small integer caching (-5 to 256).",
-                "State the PEP 8 rule for checking `None`."
-            ],
+            "prompt": "In Python, what is the difference between `==` and `is`? What does the snippet below print?",
+            "constraints": ["Explain concisely using value vs memory identity."],
             "criteria": [
-                ("behavior_explanation", "Distinguish `is` (object identity) from `==` (value equality)", [
-                    "`is` compares object identity (`id()`), whereas `==` invokes `__eq__` to compare values.",
-                    "CPython interns small ints [-5, 256] as singletons, whereas `L1` and `L2` allocate distinct list objects."
+                ("behavior_explanation", "Distinguish value equality (==) from object identity (is)", [
+                    "`==` compares values so `a == b` is `True`.",
+                    "`is` checks whether both variables reference the same object in memory (`id`), so `a is b` is `False`."
                 ]),
-                ("contract_preservation", "Apply `is None` safely", [
-                    "Always use `is None` / `is not None` because `None` is a singleton and custom `__eq__` cannot spoof `is`.",
-                    "Never rely on `is` for general string or numeric equality."
+                ("contract_preservation", "State the standard None check", [
+                    "Always use `x is None` instead of `x == None`."
                 ]),
-                ("test_design", "Verify identity vs equality edge cases", [
-                    "Assert `L1 == L2` is `True` and `L1 is L2` is `False`, plus a custom `__eq__` object tested against `is None`."
+                ("test_design", "Provide a simple alias check", [
+                    "Assigning `c = a` makes `a is c` evaluate to `True`."
                 ]),
             ],
             "hints": [
-                ("Identity vs Equality", "`is` checks whether two references point to the exact same object in memory (`id()`), whereas `==` checks value equality."),
-                ("Small Integer Interning", "CPython pre-allocates integers from -5 to 256; outside this range, separate runtime allocations produce distinct objects."),
-                ("Checking None Safely", "Always use `is None` instead of `== None` so custom `__eq__` overrides cannot break the check.")
+                ("Value vs memory identity", "`==` compares content equality, whereas `is` checks if both names point to the exact same object."),
+                ("Separate list instances", "Each `[1, 2, 3]` literal creates a distinct `list` object in memory."),
+                ("Best practice", "Use `is None` / `is not None` for None checks.")
             ],
         },
     },
     {
-        "slug": "generators_yield",
-        "company": "Netflix / Spotify",
-        "difficulty": "applied",
+        "slug": "list_vs_tuple",
+        "company": "Python Core",
+        "difficulty": "foundational",
         "source_id": "source.cpython.faq.mutable_defaults",
-        "code": "def read_large_logs_list(path: str) -> list[str]:\n    with open(path) as f:\n        return [line.strip() for line in f if \"ERROR\" in line]\n\ndef read_large_logs_gen(path: str):\n    with open(path) as f:\n        for line in f:\n            if \"ERROR\" in line:\n                yield line.strip()",
+        "code": "coords = (10, 20)\nitems = [10, 20]\nitems.append(30)",
         "vi": {
-            "prompt": "So sánh hai hàm đọc file log dung lượng 10 GB bên dưới. Cơ chế `yield` (Generator) hoạt động khác `return` ở điểm nào về bộ nhớ và thời điểm thực thi (lazy evaluation)? Một đối tượng generator có duyệt lại lần thứ hai được không, và cần lưu ý gì khi dùng `with open(...)` bên trong generator?",
-            "constraints": [
-                "Xét file log kích thước lớn hơn RAM khả dụng.",
-                "Nêu rõ vòng đời file handle và đặc tính single-pass của generator."
-            ],
+            "prompt": "`list` và `tuple` trong Python khác nhau ở điểm nào chính, và khi nào bạn nên chọn dùng `tuple` thay cho `list`?",
+            "constraints": ["Nêu sự khác biệt về khả năng thay đổi (mutable/immutable) và ứng dụng thực tế."],
             "criteria": [
-                ("behavior_explanation", "Giải thích Lazy Evaluation và bộ nhớ O(1)", [
-                    "`read_large_logs_list` nạp toàn bộ dòng lỗi vào RAM (`O(n)`), dễ gây OOM; generator dùng `yield` tạm dừng trạng thái frame và chỉ sinh từng dòng khi gọi `next()`, giữ bộ nhớ `O(1)`."
+                ("behavior_explanation", "Phân biệt mutable (list) và immutable (tuple)", [
+                    "`list` có thể thêm, sửa, xóa phần tử sau khi tạo (mutable), còn `tuple` không thể thay đổi (immutable)."
                 ]),
-                ("contract_preservation", "Đặc tính dùng một lần và vòng đời tài nguyên", [
-                    "Generator chỉ duyệt được một lần (exhausted sau khi hết phần tử).",
-                    "Khối `with open` chỉ đóng file khi generator chạy hết hoặc bị `close()`/GC."
+                ("contract_preservation", "Nêu trường hợp sử dụng phù hợp", [
+                    "Dùng `tuple` cho dữ liệu cố định (tọa độ, ngày tháng) hoặc làm key của `dict` / phần tử của `set`."
                 ]),
-                ("test_design", "Kiểm thử hành vi lazy, cạn kiệt và đóng tài nguyên", [
-                    "Kiểm thử lấy phần tử đầu tiên bằng `next()`, xác nhận lần lặp thứ hai rỗng `[]`, và kiểm tra file đóng sau `gen.close()`."
+                ("test_design", "Ví dụ minh họa lỗi khi sửa tuple", [
+                    "Thử `coords[0] = 5` sẽ báo lỗi `TypeError`."
                 ]),
             ],
             "hints": [
-                ("Khái niệm Lazy Evaluation", "Từ khóa `yield` biến hàm thành generator iterator: hàm tạm dừng và giữ nguyên stack frame sau mỗi lần trả giá trị."),
-                ("Chiến lược bộ nhớ O(1) vs O(n)", "So sánh việc cấp phát toàn bộ `list` trong RAM với việc xử lý từng dòng theo luồng (streaming)."),
-                ("Ca biên Exhaustion & File Handle", "Lưu ý generator không thể lặp lại lần hai và nếu dừng giữa chừng cần gọi `.close()` hoặc dùng `contextlib.closing` để đóng file ngay.")
+                ("Mutable vs Immutable", "Điểm khác biệt cốt lõi nằm ở việc có sửa được phần tử sau khi khởi tạo hay không."),
+                ("Lợi ích của tuple", "Dữ liệu cố định dùng `tuple` giúp an toàn hơn, tốn ít bộ nhớ hơn và dùng được làm key trong `dict`."),
+                ("Ví dụ kiểm tra", "Thử `d = {(10, 20): 'A'}` sẽ chạy được, còn `d = {[10, 20]: 'A'}` sẽ báo `TypeError`.")
             ],
         },
         "en": {
-            "prompt": "Compare the two functions processing a 10 GB log file below. How does `yield` (generator) differ from `return` regarding memory footprint and lazy evaluation? Can a generator be iterated a second time, and what happens to the `with open(...)` file handle if iteration stops early?",
-            "constraints": [
-                "Assume the log file exceeds available RAM.",
-                "Address single-pass exhaustion and file handle lifetime."
-            ],
+            "prompt": "What is the main difference between a `list` and a `tuple` in Python, and when should you choose a `tuple`?",
+            "constraints": ["Cover mutability and a practical use case."],
             "criteria": [
-                ("behavior_explanation", "Explain lazy evaluation and O(1) streaming memory", [
-                    "Returning a list buffers all matching lines in RAM (`O(n)`), risking OOM; `yield` suspends frame state and produces one item per `next()` call in `O(1)` auxiliary memory."
+                ("behavior_explanation", "Distinguish mutable list vs immutable tuple", [
+                    "A `list` can be modified after creation (mutable), whereas a `tuple` cannot be changed (immutable)."
                 ]),
-                ("contract_preservation", "Handle single-pass exhaustion and resource cleanup", [
-                    "A generator is exhausted after one pass and yields nothing on a second loop.",
-                    "The `with` block only closes the file when the generator finishes or `.close()` is called."
+                ("contract_preservation", "Identify appropriate use cases", [
+                    "Use `tuple` for fixed records (coordinates, RGB values) or as dictionary keys / set elements."
                 ]),
-                ("test_design", "Design tests for laziness, exhaustion, and closing", [
-                    "Test partial consumption via `next()`, verify second iteration is empty, and verify `file.closed` becomes `True` after `gen.close()`."
+                ("test_design", "Show immutability check", [
+                    "Attempting `coords[0] = 5` raises `TypeError`."
                 ]),
             ],
             "hints": [
-                ("Lazy Evaluation Concept", "`yield` turns the function into a generator that suspends execution and preserves local state between `next()` calls."),
-                ("Memory Strategy", "Contrast full materialization (`list`) against streaming line-by-line iteration in `O(1)` memory."),
-                ("Exhaustion & Resource Edge Case", "Generators are single-use iterators; if stopped early, `.close()` ensures the `with` block exits promptly.")
+                ("Mutability", "Think about whether elements can be added, removed, or reassigned."),
+                ("Hashability", "Because a tuple of immutables is hashable, it can serve as a `dict` key."),
+                ("Quick check", "Verify that `coords[0] = 5` raises `TypeError`.")
+            ],
+        },
+    },
+    {
+        "slug": "dict_vs_list_lookup",
+        "company": "DSA / Python",
+        "difficulty": "foundational",
+        "source_id": "source.tech_interview_handbook.array_stack",
+        "code": "student_ids_list = [101, 102, 103, 104]\nstudent_ids_set = {101, 102, 103, 104}\nprint(104 in student_ids_set)",
+        "vi": {
+            "prompt": "Tại sao kiểm tra `x in data` trên `set` hoặc `dict` lại nhanh hơn rất nhiều so với trên `list` khi dữ liệu có hàng trăm nghìn phần tử?",
+            "constraints": ["Nêu độ phức tạp thời gian trung bình của cả hai cấu trúc."],
+            "criteria": [
+                ("behavior_explanation", "Giải thích cơ chế tìm kiếm tuần tự vs bảng băm (Hash Table)", [
+                    "`list` phải duyệt tuần tự từng phần tử từ đầu đến cuối mất `O(n)`.",
+                    "`set` và `dict` dùng bảng băm (hash table) để tính vị trí trực tiếp, tra cứu trung bình chỉ mất `O(1)`."
+                ]),
+                ("contract_preservation", "Lưu ý điều kiện của phần tử", [
+                    "Phần tử trong `set` hoặc key của `dict` phải là kiểu hashable (bất biến như `int`, `str`, `tuple`)."
+                ]),
+                ("test_design", "Cách đo kiểm chứng đơn giản", [
+                    "So sánh thời gian tìm kiếm trên 1 triệu phần tử giữa `list` và `set`."
+                ]),
+            ],
+            "hints": [
+                ("Độ phức tạp tìm kiếm", "Với `list`, để biết phần tử có tồn tại không bạn có thể phải kiểm tra tới tận phần tử cuối cùng."),
+                ("Hash Table", "`dict` và `set` dùng hàm `hash()` để nhảy thẳng tới ô chứa dữ liệu."),
+                ("Điều kiện key", "Kiểu dữ liệu thay đổi được như `list` không thể làm phần tử của `set`.")
+            ],
+        },
+        "en": {
+            "prompt": "Why is checking `x in data` much faster on a `set` or `dict` than on a `list` when there are hundreds of thousands of items?",
+            "constraints": ["Mention average time complexity for both structures."],
+            "criteria": [
+                ("behavior_explanation", "Contrast linear scan vs hash table lookup", [
+                    "`list` performs a linear scan taking `O(n)` time.",
+                    "`set` and `dict` use a hash table, giving `O(1)` average-case lookup."
+                ]),
+                ("contract_preservation", "Note hashability requirement", [
+                    "Items in a `set` or keys in a `dict` must be hashable (e.g., `int`, `str`, `tuple`)."
+                ]),
+                ("test_design", "Simple verification benchmark", [
+                    "Compare lookup time on 1,000,000 items between `list` and `set`."
+                ]),
+            ],
+            "hints": [
+                ("Linear scan", "Searching a `list` checks items one by one from start to end."),
+                ("Hash table", "`set` and `dict` compute a hash to jump directly to the bucket."),
+                ("Key rule", "Mutable types like `list` cannot be placed in a `set`.")
             ],
         },
     },
     {
         "slug": "shallow_vs_deep_copy",
-        "company": "Amazon / Shopee",
+        "company": "Python Core",
         "difficulty": "foundational",
         "source_id": "source.cpython.faq.mutable_defaults",
-        "code": "import copy\n\norder = {\"id\": 1, \"items\": [\"laptop\"]}\nshallow = order.copy()\ndeep = copy.deepcopy(order)\n\nshallow[\"items\"].append(\"mouse\")\nprint(order[\"items\"])\nprint(deep[\"items\"])",
+        "code": "import copy\na = [[1, 2], [3, 4]]\nb = a.copy()\nb[0][0] = 99\nprint(a[0][0])",
         "vi": {
-            "prompt": "Đoạn mã trên in ra gì cho `order[\"items\"]` và `deep[\"items\"]`? Giải thích sự khác biệt giữa sao chép nông (`dict.copy()`, `copy.copy()`, slice `[:]`) và sao chép sâu (`copy.deepcopy()`) khi cấu trúc dữ liệu có các đối tượng mutable lồng nhau.",
-            "constraints": [
-                "Chạy trên Python 3.11.",
-                "Phân tích tham chiếu ở tầng ngoài và tầng lồng nhau bên trong."
-            ],
+            "prompt": "Đoạn code dưới đây sẽ in ra `a[0][0]` là `1` hay `99`? Hãy giải thích sự khác nhau giữa `copy` (nông) và `deepcopy` (sâu).",
+            "constraints": ["Giải thích dựa trên cấu trúc list lồng nhau."],
             "criteria": [
-                ("behavior_explanation", "Dự đoán kết quả và giải thích chia sẻ tham chiếu", [
-                    "`order[\"items\"]` in ra `['laptop', 'mouse']` và `deep[\"items\"]` in ra `['laptop']`.",
-                    "Shallow copy chỉ tạo dict mới ở tầng ngoài nhưng giữ nguyên tham chiếu tới cùng list `items` bên trong."
+                ("behavior_explanation", "Dự đoán đúng 99 và giải thích copy nông", [
+                    "In ra `99` vì `a.copy()` chỉ tạo list ngoài mới, còn các list con bên trong vẫn dùng chung tham chiếu với `a`."
                 ]),
-                ("contract_preservation", "Chọn đúng chiến lược copy theo cấu trúc dữ liệu", [
-                    "`copy.deepcopy()` đệ quy tạo bản sao độc lập cho mọi tầng lồng nhau và xử lý được vòng tham chiếu qua memo dict.",
-                    "Khi dữ liệu phẳng hoặc immutable, shallow copy nhanh và ít tốn bộ nhớ hơn."
+                ("contract_preservation", "Cách tách biệt hoàn toàn bằng deepcopy", [
+                    "Dùng `copy.deepcopy(a)` để sao chép đệ quy cả các list con bên trong."
                 ]),
-                ("test_design", "Kiểm thử tính độc lập của bản sao sâu và nông", [
-                    "Assert `shallow is not order`, `shallow[\"items\"] is order[\"items\"]`, và `deep[\"items\"] is not order[\"items\"]`."
+                ("test_design", "Kiểm chứng sau khi sửa", [
+                    "Sau khi dùng `deepcopy`, sửa `b[0][0] = 99` thì `a[0][0]` vẫn giữ nguyên `1`."
                 ]),
             ],
             "hints": [
-                ("Khái niệm Shallow Copy", "Shallow copy tạo container mới ở cấp ngoài cùng, nhưng các phần tử bên trong vẫn trỏ tới cùng đối tượng gốc."),
-                ("Chiến lược dùng deepcopy", "`copy.deepcopy()` sao chép đệ quy toàn bộ cấu trúc lồng nhau để thay đổi trên bản sao không ảnh hưởng bản gốc."),
-                ("Kiểm chứng Reference Identity", "Dùng toán tử `is` trên thuộc tính lồng nhau `[\"items\"]` để chứng minh sự khác biệt giữa `copy()` và `deepcopy()`.")
+                ("Copy 1 tầng", "`a.copy()` chỉ nhân bản lớp vỏ ngoài cùng của `a`."),
+                ("Tham chiếu lồng nhau", "`a[0]` và `b[0]` vẫn trỏ vào cùng một danh sách `[1, 2]`."),
+                ("Giải pháp", "Module `copy` có hàm `copy.deepcopy()` để sao chép toàn bộ các lớp bên trong.")
             ],
         },
         "en": {
-            "prompt": "What does the snippet print for `order[\"items\"]` and `deep[\"items\"]`? Explain the difference between shallow copying (`dict.copy()`, `copy.copy()`, slicing `[:]`) and deep copying (`copy.deepcopy()`) when objects contain nested mutable collections.",
-            "constraints": [
-                "Assume Python 3.11.",
-                "Analyze top-level vs nested object references."
-            ],
+            "prompt": "Does the code below print `1` or `99` for `a[0][0]`? Explain the difference between a shallow copy and a deep copy.",
+            "constraints": ["Base your explanation on nested lists."],
             "criteria": [
-                ("behavior_explanation", "Predict output and explain shared nested references", [
-                    "`order[\"items\"]` prints `['laptop', 'mouse']` and `deep[\"items\"]` prints `['laptop']`.",
-                    "Shallow copy allocates a new outer dict but copies references to the same inner `items` list."
+                ("behavior_explanation", "Predict 99 and explain shallow copy", [
+                    "Prints `99` because `a.copy()` only creates a new outer list while inner lists remain shared references."
                 ]),
-                ("contract_preservation", "Select appropriate copy semantics", [
-                    "`copy.deepcopy()` recursively clones nested mutable objects while using a memo dict for cycles.",
-                    "Prefer shallow copy only when inner values are immutable or shared intentionally."
+                ("contract_preservation", "Use copy.deepcopy for full isolation", [
+                    "Use `copy.deepcopy(a)` to recursively copy nested objects as well."
                 ]),
-                ("test_design", "Test top-level and nested object identity", [
-                    "Assert `shallow is not order`, `shallow[\"items\"] is order[\"items\"]`, and `deep[\"items\"] is not order[\"items\"]`."
+                ("test_design", "Verify isolation", [
+                    "With `deepcopy`, mutating `b[0][0] = 99` leaves `a[0][0] == 1`."
                 ]),
             ],
             "hints": [
-                ("Shallow Copy Concept", "Shallow copying creates a new outer container but keeps references to the original nested objects."),
-                ("Deep Copy Strategy", "`copy.deepcopy()` recursively duplicates all nested mutable objects so mutations stay isolated."),
-                ("Identity Assertions", "Use `is` checks on the nested list `order[\"items\"]` to verify independence.")
+                ("Outer container only", "`a.copy()` only duplicates the top-level list."),
+                ("Shared inner list", "`a[0]` and `b[0]` still point to the same `[1, 2]` list."),
+                ("Deep copy", "Use `copy.deepcopy(a)` when nested mutable objects must be independent.")
             ],
         },
     },
     {
-        "slug": "legb_nonlocal_global",
-        "company": "Google",
-        "difficulty": "applied",
-        "source_id": "source.cpython.faq.late_binding_closures",
-        "code": "def make_counter():\n    total = 0\n    def inc():\n        total += 1\n        return total\n    return inc\n\nc = make_counter()\nprint(c())",
+        "slug": "oop_inheritance_super",
+        "company": "OOP / Python",
+        "difficulty": "foundational",
+        "source_id": "source.cpython.faq.mutable_defaults",
+        "code": "class Person:\n    def __init__(self, name: str):\n        self.name = name\n\nclass Student(Person):\n    def __init__(self, name: str, student_id: str):\n        super().__init__(name)\n        self.student_id = student_id",
         "vi": {
-            "prompt": "Đoạn mã trên bị lỗi gì khi gọi `c()`? Giải thích theo quy tắc phạm vi LEGB của Python tại sao phép gán `total += 1` lại gây lỗi dù `total` đã có ở hàm ngoài, cách sửa bằng `nonlocal`, và phân biệt `nonlocal` với `global`.",
-            "constraints": [
-                "Chạy trên Python 3.11.",
-                "Giải thích cơ chế biên dịch xác định biến cục bộ (local variable binding)."
-            ],
+            "prompt": "Trong lập trình hướng đối tượng (OOP) với Python, hàm `super().__init__(name)` ở lớp `Student` có tác dụng gì? Nếu bỏ dòng đó đi thì chuyện gì xảy ra?",
+            "constraints": ["Trả lời ngắn gọn về kế thừa (inheritance) và khởi tạo thuộc tính."],
             "criteria": [
-                ("behavior_explanation", "Nhận diện UnboundLocalError và quy tắc LEGB", [
-                    "Gọi `c()` ném `UnboundLocalError` vì trình biên dịch thấy phép gán `total += 1` nên coi `total` là biến local của `inc`, chưa có giá trị khi đọc."
+                ("behavior_explanation", "Giải thích tác dụng của super()", [
+                    "`super().__init__(name)` gọi hàm khởi tạo của lớp cha (`Person`) để gán thuộc tính `self.name`."
                 ]),
-                ("contract_preservation", "Sửa bằng `nonlocal` và phân biệt với `global`", [
-                    "Thêm `nonlocal total` để liên kết `total` tới scope enclosing (`make_counter`), khác với `global` vốn trỏ tới module scope."
+                ("contract_preservation", "Hậu quả nếu bỏ qua super().__init__", [
+                    "Nếu bỏ đi và không tự gán `self.name`, truy cập `student.name` sẽ gây lỗi `AttributeError`."
                 ]),
-                ("test_design", "Kiểm thử hai counter độc lập", [
-                    "Tạo `c1 = make_counter()` và `c2 = make_counter()`, gọi `c1()` nhiều lần và kiểm tra `c2()` vẫn bắt đầu từ 1."
+                ("test_design", "Kiểm tra đối tượng Student", [
+                    "Tạo `s = Student('An', 'SV01')` và kiểm tra cả `s.name` lẫn `s.student_id`."
                 ]),
             ],
             "hints": [
-                ("Quy tắc LEGB & Gán biến", "Trong Python, bất kỳ phép gán nào (`=`, `+=`) bên trong hàm đều khiến biến đó mặc định được đánh dấu là Local ở lúc biên dịch."),
-                ("Chiến lược sửa với nonlocal", "Khai báo `nonlocal total` bên trong `inc()` để cho phép ghi đè biến ở phạm vi Enclosing (hàm bao ngoài), thay vì `global` (phạm vi Module)."),
-                ("Kiểm thử tính độc lập trạng thái", "Tạo hai instance counter riêng biệt để chứng minh mỗi closure giữ trạng thái `total` độc lập nhau.")
+                ("Kế thừa __init__", "Khi lớp con định nghĩa lại `__init__`, nó ghi đè `__init__` của lớp cha."),
+                ("Gọi lại lớp cha", "`super()` giúp gọi phương thức của lớp cha để tái sử dụng logic khởi tạo."),
+                ("Lỗi thiếu thuộc tính", "Không gọi `__init__` lớp cha thì `self.name` chưa từng được tạo.")
             ],
         },
         "en": {
-            "prompt": "What error does calling `c()` raise in the code below? Using Python's LEGB scope rules, explain why `total += 1` fails even though `total` exists in the outer function, how to fix it with `nonlocal`, and how `nonlocal` differs from `global`.",
-            "constraints": [
-                "Assume Python 3.11.",
-                "Explain compile-time local variable binding."
-            ],
+            "prompt": "In Python OOP, what does `super().__init__(name)` in the `Student` class do? What happens if you omit that line?",
+            "constraints": ["Explain concisely in terms of inheritance and attribute initialization."],
             "criteria": [
-                ("behavior_explanation", "Identify UnboundLocalError via LEGB binding", [
-                    "`c()` raises `UnboundLocalError` because any assignment (`+=`) inside `inc` marks `total` as local at compile time before it is read."
+                ("behavior_explanation", "Explain super().__init__ behavior", [
+                    "It calls the parent class (`Person`) constructor to initialize `self.name`."
                 ]),
-                ("contract_preservation", "Fix with `nonlocal` and contrast with `global`", [
-                    "Adding `nonlocal total` binds it to the enclosing function scope (`make_counter`), whereas `global` binds to the module scope."
+                ("contract_preservation", "Effect of omitting super()", [
+                    "Omitting it prevents `self.name` from being set, causing `AttributeError` when accessing `student.name`."
                 ]),
-                ("test_design", "Verify independent counter closures", [
-                    "Instantiate `c1` and `c2`, increment `c1` twice (`1, 2`), and assert `c2()` starts at `1`."
+                ("test_design", "Verify initialized attributes", [
+                    "Instantiate `Student('An', 'SV01')` and assert both `name` and `student_id` exist."
                 ]),
             ],
             "hints": [
-                ("LEGB & Assignment Rule", "Any assignment (`=`, `+=`) inside a function causes Python to treat that name as Local at compile time."),
-                ("Enclosing Scope Fix", "Use `nonlocal total` to rebind the variable in the enclosing function scope, unlike `global` which targets module scope."),
-                ("Closure Isolation Test", "Create two separate counters to prove their enclosing states do not interfere.")
+                ("Overriding __init__", "Defining `__init__` in a child class overrides the parent's `__init__`."),
+                ("Reusing parent setup", "`super()` delegates back to the parent class initialization."),
+                ("Missing attribute", "Without calling it, `self.name` is never assigned.")
             ],
         },
     },
     {
-        "slug": "context_manager_with",
-        "company": "Stripe / Grab",
+        "slug": "oop_encapsulation_property",
+        "company": "OOP / Python",
+        "difficulty": "foundational",
+        "source_id": "source.cpython.faq.mutable_defaults",
+        "code": "class BankAccount:\n    def __init__(self, balance: float):\n        self._balance = balance\n\n    @property\n    def balance(self) -> float:\n        return self._balance",
+        "vi": {
+            "prompt": "Trong Python OOP, `@property` (kèm `@balance.setter` nếu cần) dùng để làm gì? Tại sao không cho truy cập sửa trực tiếp thuộc tính dữ liệu?",
+            "constraints": ["Nêu ý nghĩa đóng gói (encapsulation) và kiểm tra dữ liệu hợp lệ."],
+            "criteria": [
+                ("behavior_explanation", "Giải thích @property và tính đóng gói", [
+                    "`@property` cho phép đọc thuộc tính như biến bình thường (`acc.balance`) nhưng đi qua hàm getter để kiểm soát truy cập."
+                ]),
+                ("contract_preservation", "Kiểm tra điều kiện khi gán giá trị (setter)", [
+                    "Kết hợp `@balance.setter` giúp chặn giá trị sai (ví dụ số dư âm) bằng `ValueError`."
+                ]),
+                ("test_design", "Ví dụ kiểm thử setter", [
+                    "Kiểm tra gán `acc.balance = -100` phải báo lỗi thay vì lưu số âm."
+                ]),
+            ],
+            "hints": [
+                ("Tính đóng gói (Encapsulation)", "Bảo vệ dữ liệu nội bộ `_balance` khỏi bị sửa tùy tiện thành giá trị vô lý."),
+                ("Getter và Setter", "`@property` tạo getter, còn `@balance.setter` chạy logic kiểm tra mỗi khi gán giá trị mới."),
+                ("Ưu điểm cú pháp", "Người dùng class vẫn viết `acc.balance` gọn gàng mà không cần gọi `acc.get_balance()`.")
+            ],
+        },
+        "en": {
+            "prompt": "In Python OOP, what is `@property` (and `@balance.setter`) used for instead of exposing raw attributes directly?",
+            "constraints": ["Mention encapsulation and input validation."],
+            "criteria": [
+                ("behavior_explanation", "Explain @property and encapsulation", [
+                    "`@property` lets callers read `acc.balance` like a normal attribute while routing access through a getter method."
+                ]),
+                ("contract_preservation", "Validate updates in setter", [
+                    "Adding `@balance.setter` lets you reject invalid updates (such as negative balance) with `ValueError`."
+                ]),
+                ("test_design", "Test invalid assignment", [
+                    "Verify assigning `acc.balance = -100` raises `ValueError`."
+                ]),
+            ],
+            "hints": [
+                ("Encapsulation", "Protect internal state `_balance` from invalid external mutations."),
+                ("Validation hook", "A setter lets you enforce rules without changing how callers read/write `acc.balance`."),
+                ("Edge check", "Ensure negative values raise `ValueError`.")
+            ],
+        },
+    },
+    {
+        "slug": "oop_class_vs_instance_var",
+        "company": "OOP / Python",
+        "difficulty": "foundational",
+        "source_id": "source.cpython.faq.mutable_defaults",
+        "code": "class Employee:\n    company = 'TechCorp'\n    def __init__(self, name: str):\n        self.name = name",
+        "vi": {
+            "prompt": "Phân biệt biến lớp (`company`) và biến đối tượng (`self.name`) trong class `Employee` bên dưới. Nếu đổi `Employee.company = 'NewCorp'` thì các đối tượng đã tạo có bị đổi theo không?",
+            "constraints": ["Giải thích ngắn gọn phạm vi chia sẻ giữa các instance."],
+            "criteria": [
+                ("behavior_explanation", "Phân biệt class attribute và instance attribute", [
+                    "`company` là biến lớp được dùng chung cho mọi đối tượng `Employee`, còn `self.name` là dữ liệu riêng của từng đối tượng."
+                ]),
+                ("contract_preservation", "Dự đoán đúng khi thay đổi qua class", [
+                    "Đổi `Employee.company = 'NewCorp'` thì các đối tượng chưa ghi đè `self.company` đều thấy giá trị mới `'NewCorp'`."
+                ]),
+                ("test_design", "Phân biệt khi gán trên 1 instance", [
+                    "Nếu gán `e1.company = 'Other'` thì chỉ `e1` có thuộc tính riêng, không ảnh hưởng `e2`."
+                ]),
+            ],
+            "hints": [
+                ("Dùng chung vs riêng", "Biến khai báo ngoài `__init__` nằm trên class và được các instance chia sẻ."),
+                ("Tra cứu thuộc tính", "Nếu instance chưa có biến riêng tên `company`, Python sẽ tìm lên class."),
+                ("Cẩn thận với list", "Không nên đặt biến `list` hoặc `dict` ở cấp class nếu mỗi đối tượng cần danh sách riêng.")
+            ],
+        },
+        "en": {
+            "prompt": "What is the difference between class attribute `company` and instance attribute `self.name`? If `Employee.company = 'NewCorp'` is run, do existing instances see the change?",
+            "constraints": ["Explain sharing across instances concisely."],
+            "criteria": [
+                ("behavior_explanation", "Distinguish class vs instance attributes", [
+                    "`company` is shared across all `Employee` instances, while `self.name` belongs to each individual instance."
+                ]),
+                ("contract_preservation", "Explain lookup behavior on class update", [
+                    "Updating `Employee.company` updates what existing instances see unless an instance overrode `self.company`."
+                ]),
+                ("test_design", "Instance override check", [
+                    "Setting `e1.company = 'Other'` only creates an instance attribute on `e1`, leaving `e2.company` unchanged."
+                ]),
+            ],
+            "hints": [
+                ("Shared vs per-object", "Attributes defined directly in the class body live on the class itself."),
+                ("Lookup order", "Python checks the instance dictionary first, then falls back to the class."),
+                ("Mutable trap", "Avoid mutable class attributes like `items = []` when each object needs its own list.")
+            ],
+        },
+    },
+    {
+        "slug": "generators_yield",
+        "company": "Data / Python",
         "difficulty": "applied",
         "source_id": "source.cpython.faq.mutable_defaults",
-        "code": "class DbConnection:\n    def __enter__(self):\n        print(\"open\")\n        return self\n    def __exit__(self, exc_type, exc_val, exc_tb):\n        print(\"close\")\n        return False",
+        "code": "def read_numbers(n: int):\n    for i in range(n):\n        yield i * 2",
         "vi": {
-            "prompt": "Giải thích cơ chế hoạt động của câu lệnh `with` (Context Manager) thông qua hai phương thức `__enter__` và `__exit__`. Điều gì xảy ra nếu có exception phát sinh bên trong khối `with` khi `__exit__` trả về `False` (hoặc `None`) so với khi trả về `True`? Nêu cách viết tương đương bằng `@contextlib.contextmanager`.",
-            "constraints": [
-                "Chạy trên Python 3.11.",
-                "Nêu rõ trách nhiệm dọn dẹp tài nguyên và lan truyền ngoại lệ."
-            ],
+            "prompt": "Khi cần duyệt qua 10 triệu dòng dữ liệu, dùng hàm có `yield` (generator) có lợi ích gì so với việc tạo và `return` một `list` chứa toàn bộ dữ liệu?",
+            "constraints": ["Tập trung vào bộ nhớ (RAM) và cách sinh dữ liệu từng bước."],
             "criteria": [
-                ("behavior_explanation", "Giải thích vòng đời `__enter__` / `__exit__` và ngoại lệ", [
-                    "`__enter__` chạy khi vào `with` và giá trị trả về gán cho biến `as`. `__exit__` luôn chạy kể cả khi có lỗi; trả `False`/`None` sẽ cho exception tiếp tục lan truyền, còn `True` sẽ nuốt lỗi."
+                ("behavior_explanation", "Giải thích cơ chế sinh lười (lazy evaluation) của yield", [
+                    "Generator chỉ sinh ra từng giá trị một khi được yêu cầu (ví dụ trong vòng `for` hoặc `next()`), không giữ tất cả trong RAM."
                 ]),
-                ("contract_preservation", "Viết lại bằng `@contextmanager` và `try...finally`", [
-                    "Dùng `@contextlib.contextmanager` kết hợp `try: yield resource finally: cleanup()` để đảm bảo giải phóng tài nguyên dù có exception."
+                ("contract_preservation", "So sánh bộ nhớ O(1) vs O(n)", [
+                    "Generator tốn bộ nhớ `O(1)` thay vì `O(n)` như khi lưu toàn bộ vào `list`."
                 ]),
-                ("test_design", "Kiểm thử giải phóng tài nguyên khi có và không có lỗi", [
-                    "Test khối `with` chạy bình thường và khối `with` ném `ValueError`: xác nhận hàm dọn dẹp (`close`) luôn chạy và lỗi vẫn văng ra."
+                ("test_design", "Lưu ý generator chỉ duyệt 1 lần", [
+                    "Duyệt hết generator lần 1 thì lần 2 sẽ rỗng nếu không tạo lại."
                 ]),
             ],
             "hints": [
-                ("Khái niệm Context Manager Protocol", "Câu lệnh `with` đảm bảo `__exit__` luôn được thực thi khi thoát khối lệnh, tương tự `try...finally`."),
-                ("Ý nghĩa giá trị trả về của __exit__", "Nếu `__exit__` trả về `True`, Python hiểu là ngoại lệ đã được xử lý và sẽ chặn (suppress) ngoại lệ đó; trả về `False`/`None` để giữ ngoại lệ lan truyền."),
-                ("Generator Context Manager", "Khi dùng `@contextlib.contextmanager`, bắt buộc bọc `yield` trong `try...finally` để code dọn dẹp chạy cả khi có lỗi.")
+                ("Vấn đề với 10 triệu dòng", "Tạo một `list` 10 triệu phần tử sẽ ngốn lượng RAM khổng lồ ngay lập tức."),
+                ("Lazy evaluation", "`yield` tạm dừng hàm và trả từng phần tử một khi vòng lặp cần."),
+                ("Giới hạn của generator", "Generator không đánh chỉ số `g[0]` được và chỉ duyệt được một lượt.")
             ],
         },
         "en": {
-            "prompt": "Explain how Python's `with` statement (Context Manager) works via `__enter__` and `__exit__`. What happens when an exception occurs inside the `with` block if `__exit__` returns `False` (or `None`) versus `True`? Show the equivalent implementation using `@contextlib.contextmanager`.",
-            "constraints": [
-                "Assume Python 3.11.",
-                "Address guaranteed cleanup and exception propagation."
-            ],
+            "prompt": "When processing 10 million records, what is the advantage of a generator using `yield` over returning a full `list`?",
+            "constraints": ["Focus on memory usage and on-demand evaluation."],
             "criteria": [
-                ("behavior_explanation", "Explain `__enter__`/`__exit__` lifecycle and exception handling", [
-                    "`__enter__` runs on entry and binds the `as` variable; `__exit__` always runs on exit. Returning `False`/`None` propagates exceptions, whereas `True` suppresses them."
+                ("behavior_explanation", "Explain lazy evaluation with yield", [
+                    "A generator produces one item at a time on demand instead of building the whole collection upfront."
                 ]),
-                ("contract_preservation", "Implement equivalent `@contextmanager` safely", [
-                    "Wrap `yield` inside `try ... finally` in a `@contextlib.contextmanager` generator so cleanup executes even on error."
+                ("contract_preservation", "Compare O(1) vs O(n) memory", [
+                    "Memory stays `O(1)` instead of `O(n)` for a materialized `list`."
                 ]),
-                ("test_design", "Verify cleanup on both normal exit and raised exception", [
-                    "Test normal exit and raising a `RuntimeError` inside `with`: assert cleanup ran and the exception still propagated."
+                ("test_design", "Note single-pass exhaustion", [
+                    "A generator is exhausted after one iteration and must be recreated to iterate again."
                 ]),
             ],
             "hints": [
-                ("Context Manager Protocol", "The `with` statement guarantees `__exit__` executes on block exit, similar to `try...finally`."),
-                ("Exception Suppression Rule", "Returning `True` from `__exit__` suppresses any raised exception; returning `False` or `None` lets it propagate."),
-                ("@contextmanager Pattern", "Always put cleanup in a `finally:` block after `yield` when writing a `@contextlib.contextmanager`.")
+                ("RAM bottleneck", "Building a 10M-element list allocates memory for all items at once."),
+                ("Pausing execution", "`yield` suspends function state and yields one value per `next()` call."),
+                ("Trade-off", "Generators cannot be indexed (`g[0]`) and can only be consumed once.")
             ],
         },
     },
     {
-        "slug": "decorators_functools_wraps",
-        "company": "Uber / Meta",
-        "difficulty": "applied",
-        "source_id": "source.cpython.faq.late_binding_closures",
-        "code": "def log_calls(fn):\n    def wrapper(*args, **kwargs):\n        print(f\"Calling {fn.__name__}\")\n        return fn(*args, **kwargs)\n    return wrapper\n\n@log_calls\ndef get_user(uid: int):\n    \"\"\"Fetch user.\"\"\"\n    return {\"id\": uid}\n\nprint(get_user.__name__, get_user.__doc__)",
-        "vi": {
-            "prompt": "Đoạn mã decorator bên dưới in ra gì cho `get_user.__name__` và `get_user.__doc__`? Tại sao điều này gây lỗi cho framework như FastAPI hoặc công cụ tạo tài liệu API, và cách sửa chuẩn bằng `@functools.wraps` hoạt động như thế nào?",
-            "constraints": [
-                "Chạy trên Python 3.11.",
-                "Giữ nguyên hành vi nhận mọi `*args, **kwargs` và trả về kết quả gốc."
-            ],
-            "criteria": [
-                ("behavior_explanation", "Dự đoán metadata bị ghi đè bởi `wrapper`", [
-                    "In ra `wrapper` và `None` vì `@log_calls` thay thế `get_user` bằng hàm `wrapper`, làm mất `__name__`, `__doc__`, `__wrapped__`."
-                ]),
-                ("contract_preservation", "Sửa bằng `@functools.wraps(fn)`", [
-                    "Gắn `@functools.wraps(fn)` lên `wrapper` để sao chép metadata (`__name__`, `__doc__`, `__annotations__`, `__wrapped__`) từ `fn` sang `wrapper`."
-                ]),
-                ("test_design", "Kiểm thử cả metadata và kết quả thực thi", [
-                    "Assert `get_user.__name__ == 'get_user'`, `get_user.__doc__ == 'Fetch user.'` và `get_user(7) == {'id': 7}`."
-                ]),
-            ],
-            "hints": [
-                ("Bản chất Decorator", "`@log_calls` tương đương `get_user = log_calls(get_user)`, khiến tên `get_user` trỏ vào hàm `wrapper`."),
-                ("Hệ quả & Giải pháp functools.wraps", "Mất metadata làm hỏng OpenAPI/FastAPI signature inspection; dùng `@functools.wraps(fn)` để bảo toàn `__name__`, `__doc__` và `__wrapped__`."),
-                ("Kiểm thử đầy đủ", "Assert cả giá trị trả về của hàm lẫn các thuộc tính `__name__`, `__doc__` sau khi bọc decorator.")
-            ],
-        },
-        "en": {
-            "prompt": "What does the snippet print for `get_user.__name__` and `get_user.__doc__`? Why does this break frameworks like FastAPI or doc generators, and how does `@functools.wraps` fix it?",
-            "constraints": [
-                "Assume Python 3.11.",
-                "Preserve forwarding of `*args, **kwargs` and return value."
-            ],
-            "criteria": [
-                ("behavior_explanation", "Identify lost metadata replaced by `wrapper`", [
-                    "It prints `wrapper` and `None` because decorating replaces `get_user` with `wrapper`, losing `__name__`, `__doc__`, and `__wrapped__`."
-                ]),
-                ("contract_preservation", "Preserve metadata with `@functools.wraps(fn)`", [
-                    "Apply `@functools.wraps(fn)` to `wrapper` so `__name__`, `__doc__`, `__annotations__`, and `__wrapped__` are copied from `fn`."
-                ]),
-                ("test_design", "Test both wrapped execution and metadata", [
-                    "Assert `get_user.__name__ == 'get_user'`, `get_user.__doc__ == 'Fetch user.'`, and `get_user(7) == {'id': 7}`."
-                ]),
-            ],
-            "hints": [
-                ("Decorator Mechanics", "`@log_calls` is syntactic sugar for `get_user = log_calls(get_user)`, rebinding the name to `wrapper`."),
-                ("Preserving Introspection", "Frameworks like FastAPI inspect `__name__` and `__wrapped__`; decorate `wrapper` with `@functools.wraps(fn)`."),
-                ("Verification", "Assert both the functional return value and `__name__` / `__doc__` after wrapping.")
-            ],
-        },
-    },
-    {
-        "slug": "dict_hashability_contract",
-        "company": "Google / Meta",
-        "difficulty": "applied",
+        "slug": "try_except_finally",
+        "company": "Python Core",
+        "difficulty": "foundational",
         "source_id": "source.cpython.faq.mutable_defaults",
-        "code": "class ApiKey:\n    def __init__(self, key_id: str):\n        self.key_id = key_id\n    def __eq__(self, other):\n        return isinstance(other, ApiKey) and self.key_id == other.key_id\n\ncache = {ApiKey(\"k1\"): \"active\"}",
+        "code": "def divide(a: int, b: int):\n    try:\n        res = a / b\n    except ZeroDivisionError:\n        return None\n    else:\n        return res\n    finally:\n        print('Done')",
         "vi": {
-            "prompt": "Đoạn mã trên ném ra lỗi gì khi chạy `cache = {ApiKey(\"k1\"): \"active\"}`? Giải thích quy tắc hashability của Python khi một class định nghĩa `__eq__` mà không định nghĩa `__hash__`, và cách sửa đúng hợp đồng `dict`/`set` (kể cả gợi ý dùng `dataclass(frozen=True)`).",
-            "constraints": [
-                "Chạy trên Python 3.11.",
-                "Nêu rõ bất biến giữa `__eq__` và `__hash__`."
-            ],
+            "prompt": "Trong cấu trúc `try / except / else / finally` ở đoạn code trên, khối `else` và khối `finally` chạy khi nào? Nếu `b = 0` thì chữ `'Done'` có được in ra không?",
+            "constraints": ["Nêu đúng thứ tự thực thi của `else` và `finally`."],
             "criteria": [
-                ("behavior_explanation", "Giải thích TypeError: unhashable type", [
-                    "Khi định nghĩa `__eq__` mà không định nghĩa `__hash__`, Python tự đặt `__hash__ = None` nên đối tượng không thể băm (`TypeError: unhashable type: 'ApiKey'`) khi làm key của `dict`/`set`."
+                ("behavior_explanation", "Giải thích đúng điều kiện chạy else và finally", [
+                    "`else` chỉ chạy khi khối `try` không xảy ra lỗi; `finally` luôn luôn chạy dù có lỗi hay không và kể cả có `return`."
                 ]),
-                ("contract_preservation", "Cài đặt `__hash__` nhất quán hoặc dùng `frozen=True`", [
-                    "Hai đối tượng bằng nhau (`a == b`) bắt buộc phải có `hash(a) == hash(b)`, và trường dùng tính hash phải bất biến (như `@dataclass(frozen=True)` hoặc trả `hash(self.key_id)` với thuộc tính read-only)."
+                ("contract_preservation", "Dự đoán đúng với b = 0", [
+                    "Khi `b = 0`, `except` bắt lỗi và chuẩn bị `return None`, nhưng `'Done'` trong `finally` vẫn được in ra trước khi hàm kết thúc."
                 ]),
-                ("test_design", "Kiểm thử tra cứu dict với hai instance khác nhau", [
-                    "Tạo `k1 = ApiKey('k1')`, `k2 = ApiKey('k1')`, assert `hash(k1) == hash(k2)`, `k1 == k2` và `cache[k2] == 'active'`."
+                ("test_design", "Kiểm thử cả 2 nhánh", [
+                    "Chạy `divide(10, 2)` -> in `'Done'`, trả `5.0`; chạy `divide(10, 0)` -> in `'Done'`, trả `None`."
                 ]),
             ],
             "hints": [
-                ("Quy tắc __eq__ và __hash__ trong Python", "Trong Python 3, hễ bạn ghi đè `__eq__` mà không ghi đè `__hash__`, lớp sẽ tự động bị đánh dấu không hash được (`__hash__ = None`)."),
-                ("Hợp đồng Hashable & Immutability", "Hai object `a == b` phải có `hash(a) == hash(b)`, và giá trị hash không được đổi khi đang nằm trong `dict`/`set` (nên dùng `@dataclass(frozen=True)`)."),
-                ("Kiểm thử tra cứu", "Tạo hai instance riêng biệt có cùng `key_id` và kiểm tra tra cứu `dict[k2]` tìm thấy dữ liệu đã lưu qua `k1`.")
+                ("Khối else", "`else` chỉ thực thi nếu không có exception nào ném ra trong `try`."),
+                ("Khối finally", "`finally` luôn chạy cuối cùng để dọn dẹp tài nguyên, ngay cả khi `try` hoặc `except` có lệnh `return`."),
+                ("Thử với b = 0", "Kiểm tra xem `finally` có chạy trước khi `return None` hoàn tất không.")
             ],
         },
         "en": {
-            "prompt": "What exception does `cache = {ApiKey(\"k1\"): \"active\"}` raise? Explain Python's hashability rule when a class overrides `__eq__` without `__hash__`, and how to fix it properly (including `@dataclass(frozen=True)`).",
-            "constraints": [
-                "Assume Python 3.11.",
-                "Explain the `__eq__` / `__hash__` invariant."
-            ],
+            "prompt": "In the `try / except / else / finally` block above, when do `else` and `finally` run? If `b = 0`, is `'Done'` still printed?",
+            "constraints": ["Explain the execution conditions of `else` and `finally`."],
             "criteria": [
-                ("behavior_explanation", "Identify unhashable type caused by implicit `__hash__ = None`", [
-                    "Overriding `__eq__` without `__hash__` causes Python to set `__hash__ = None`, raising `TypeError: unhashable type` when used as a dict/set key."
+                ("behavior_explanation", "Explain else and finally execution rules", [
+                    "`else` runs only if `try` completes without an exception; `finally` always runs regardless of exceptions or `return` statements."
                 ]),
-                ("contract_preservation", "Implement consistent `__hash__` and immutability", [
-                    "Equal objects (`a == b`) must have equal hashes (`hash(a) == hash(b)`), and hashed fields must stay immutable (e.g., `@dataclass(frozen=True)`)."
+                ("contract_preservation", "Predict output for b = 0", [
+                    "For `b = 0`, `'Done'` is still printed before `None` is returned."
                 ]),
-                ("test_design", "Test dict lookup across distinct instances", [
-                    "Create `k1 = ApiKey('k1')` and `k2 = ApiKey('k1')`, assert `hash(k1) == hash(k2)` and `cache[k2] == 'active'`."
+                ("test_design", "Test both success and error paths", [
+                    "Verify `divide(10, 2) == 5.0` and `divide(10, 0) is None`, both printing `'Done'`."
                 ]),
             ],
             "hints": [
-                ("Python 3 Hashability Rule", "Defining `__eq__` without `__hash__` automatically sets `__hash__ = None`, making instances unhashable."),
-                ("Hash Contract & Immutability", "Equal objects must produce identical hashes, and key fields should be immutable (`@dataclass(frozen=True)`)."),
-                ("Lookup Test", "Verify two distinct instances with the same `key_id` have equal hashes and retrieve the same `dict` entry.")
+                ("When else runs", "`else` executes only when no exception occurred in `try`."),
+                ("Guaranteed cleanup", "`finally` always executes even when `return` is triggered inside `try` or `except`."),
+                ("Check b = 0", "Trace `ZeroDivisionError` into `except`, then `finally`, then return.")
             ],
         },
     },
     {
-        "slug": "gc_reference_counting",
-        "company": "Netflix / Meta",
-        "difficulty": "applied",
+        "slug": "str_vs_repr",
+        "company": "OOP / Python",
+        "difficulty": "foundational",
         "source_id": "source.cpython.faq.mutable_defaults",
-        "code": "class Node:\n    def __init__(self):\n        self.peer = None\n\na = Node()\nb = Node()\na.peer = b\nb.peer = a\ndel a, b",
+        "code": "class Point:\n    def __init__(self, x: int, y: int):\n        self.x, self.y = x, y\n    def __repr__(self) -> str:\n        return f'Point(x={self.x}, y={self.y})'\n    def __str__(self) -> str:\n        return f'({self.x}, {self.y})'",
         "vi": {
-            "prompt": "Trong CPython, hai cơ chế quản lý bộ nhớ chính là gì? Với đoạn mã tạo vòng tham chiếu `a.peer = b; b.peer = a` rồi `del a, b`, tại sao bộ đếm tham chiếu (Reference Counting) không giải phóng được ngay hai object này, và cơ chế nào của Python sẽ dọn chúng?",
-            "constraints": [
-                "Xét CPython 3.11.",
-                "Phân biệt Reference Counting và Cyclic Garbage Collector (`gc`)."
-            ],
+            "prompt": "Trong Python OOP, hai phương thức `__str__` và `__repr__` khác nhau về mục đích sử dụng như thế nào?",
+            "constraints": ["Nêu đối tượng hướng tới (người dùng vs lập trình viên) và tình huống gọi."],
             "criteria": [
-                ("behavior_explanation", "Giải thích Reference Counting và hạn chế vòng tham chiếu", [
-                    "Reference counting giải phóng ngay khi `refcount == 0`, nhưng với vòng tham chiếu `a <-> b`, sau `del a, b` cả hai vẫn có `refcount == 1` nên không bị thu hồi ngay."
+                ("behavior_explanation", "Phân biệt mục đích của __str__ và __repr__", [
+                    "`__str__` tạo chuỗi thân thiện dễ đọc cho người dùng cuối (khi gọi `print(p)` hoặc `str(p)`).",
+                    "`__repr__` tạo chuỗi chi tiết, rõ ràng cho lập trình viên để debug/log (khi gọi `repr(p)` hoặc in một `list` chứa các `Point`)."
                 ]),
-                ("contract_preservation", "Cơ chế Cyclic GC và cách phòng tránh", [
-                    "Cyclic Garbage Collector (`gc` theo thế hệ gen 0/1/2) phát hiện và thu hồi các chu trình cô lập; có thể tránh giữ chu trình bằng `weakref`."
+                ("contract_preservation", "Hành vi fallback của Python", [
+                    "Nếu chỉ viết `__repr__` mà không viết `__str__`, Python sẽ tự dùng `__repr__` thay thế cho cả `print()`."
                 ]),
-                ("test_design", "Kiểm thử thu hồi bằng `weakref` và `gc.collect()`", [
-                    "Giữ `weakref.ref(a)` trước khi `del a, b`, xác nhận ref vẫn sống sau `del`, và biến mất (`ref() is None`) sau `gc.collect()`."
+                ("test_design", "Kiểm tra print(p) và print([p])", [
+                    "`print(Point(1, 2))` ra `(1, 2)` còn `print([Point(1, 2)])` ra `[Point(x=1, y=2)]`."
                 ]),
             ],
             "hints": [
-                ("Cơ chế Reference Counting", "CPython chủ yếu dùng Reference Counting: mỗi object đếm số tham chiếu tới nó và bị hủy ngay khi số đếm về 0."),
-                ("Vấn đề Vòng tham chiếu & Cyclic GC", "Khi hai object trỏ chéo nhau (`a.peer = b`, `b.peer = a`), `refcount` luôn >= 1 sau `del`; bộ thu gom rác theo chu trình (`gc`) sẽ quét và dọn."),
-                ("Kiểm chứng với weakref", "Dùng `weakref.ref` kết hợp `gc.collect()` để kiểm chứng thời điểm thu hồi bộ nhớ.")
+                ("Hai đối tượng đọc", "Một hàm dành cho người dùng cuối, một hàm dành cho developer lúc debug."),
+                ("In danh sách đối tượng", "Khi in `[p1, p2]`, Python luôn gọi `__repr__` của từng phần tử."),
+                ("Mẹo thực tế", "Nếu chỉ cài đặt 1 trong 2, hãy luôn ưu tiên cài `__repr__`.")
             ],
         },
         "en": {
-            "prompt": "What are CPython's two primary memory management mechanisms? In the circular reference snippet `a.peer = b; b.peer = a; del a, b`, why does Reference Counting fail to reclaim the objects immediately, and which mechanism collects them?",
-            "constraints": [
-                "Assume CPython 3.11.",
-                "Contrast Reference Counting with the Cyclic Garbage Collector (`gc`)."
-            ],
+            "prompt": "In Python OOP, what is the difference in purpose between `__str__` and `__repr__`?",
+            "constraints": ["Mention the target audience (end-user vs developer) and when each is called."],
             "criteria": [
-                ("behavior_explanation", "Explain Reference Counting and reference cycle limitation", [
-                    "Reference counting frees objects immediately at `refcount == 0`, but after `del a, b`, the mutual cycle keeps each object's `refcount == 1`."
+                ("behavior_explanation", "Distinguish __str__ and __repr__", [
+                    "`__str__` returns a readable string for end users (`print(p)`, `str(p)`).",
+                    "`__repr__` returns an unambiguous representation for developers/debugging (`repr(p)`, printing `[p]`)."
                 ]),
-                ("contract_preservation", "Explain Cyclic GC and `weakref` prevention", [
-                    "Python's generational cyclic garbage collector (`gc`, generations 0/1/2) detects and reclaims unreachable cycles; `weakref` prevents cycles proactively."
+                ("contract_preservation", "Note fallback behavior", [
+                    "If `__str__` is omitted, `str(p)` falls back to `__repr__`."
                 ]),
-                ("test_design", "Verify collection with `weakref` and `gc.collect()`", [
-                    "Hold `weakref.ref(a)`, `del a, b`, assert the weakref stays alive until `gc.collect()`, after which `ref() is None`."
+                ("test_design", "Verify print(p) vs print([p])", [
+                    "`print(Point(1, 2))` outputs `(1, 2)` while `print([Point(1, 2)])` outputs `[Point(x=1, y=2)]`."
                 ]),
             ],
             "hints": [
-                ("Reference Counting", "CPython's primary mechanism tracks reference counts and immediately deallocates objects when `refcount` reaches 0."),
-                ("Cyclic GC & weakref", "Reference cycles keep `refcount >= 1` after `del`; the generational cyclic `gc` breaks unreachable cycles, or `weakref` avoids creating them."),
-                ("Verification", "Use `weakref.ref` and `gc.collect()` to observe deferred cycle collection.")
-            ],
-        },
-    },
-    {
-        "slug": "asyncio_blocking_event_loop",
-        "company": "FastAPI / Uber",
-        "difficulty": "applied",
-        "source_id": "source.fastapi.readme",
-        "code": "import asyncio, time\n\nasync def fetch_data(name: str):\n    time.sleep(2)\n    return name\n\nasync def main():\n    return await asyncio.gather(fetch_data(\"A\"), fetch_data(\"B\"))",
-        "vi": {
-            "prompt": "Hàm `main()` chạy hai coroutine `fetch_data` qua `asyncio.gather` mất tổng cộng khoảng bao nhiêu giây (2s hay 4s)? Giải thích tại sao `time.sleep(2)` lại làm nghẽn toàn bộ Event Loop đơn luồng của `asyncio`, và cách sửa đúng trong hàm `async def`.",
-            "constraints": [
-                "Chạy trên Python 3.11.",
-                "Áp dụng được cho cả trường hợp I/O đồng bộ bắt buộc (ví dụ `asyncio.to_thread`)."
-            ],
-            "criteria": [
-                ("behavior_explanation", "Dự đoán ~4 giây và giải thích Event Loop bị block", [
-                    "Mất ~4 giây vì `time.sleep(2)` là lời gọi đồng bộ chặn luồng (blocking call) trên Event Loop đơn luồng, không nhường quyền (`await`) cho coroutine `B` chạy xen kẽ."
-                ]),
-                ("contract_preservation", "Thay bằng `await asyncio.sleep(2)` hoặc `asyncio.to_thread`", [
-                    "Dùng `await asyncio.sleep(2)` (hoặc `httpx.AsyncClient` cho I/O bất đồng bộ), và nếu buộc phải gọi hàm đồng bộ cũ thì đẩy sang `await asyncio.to_thread(...)`."
-                ]),
-                ("test_design", "Kiểm thử thời gian tổng ~2 giây thay vì ~4 giây", [
-                    "Đo thời gian `asyncio.run(main())` sau khi sửa và xác nhận tổng thời gian `< 3.0s` cho 2 tác vụ 2s chạy đồng thời."
-                ]),
-            ],
-            "hints": [
-                ("Kiến trúc Event Loop đơn luồng", "`asyncio` dùng cơ chế đa nhiệm hợp tác (cooperative multitasking) trên 1 thread: coroutine chỉ nhường CPU khi gặp `await`."),
-                ("Tác hại của Blocking Call & Cách sửa", "`time.sleep(2)` giữ cứng thread của Event Loop nên chạy tuần tự mất 4s; hãy dùng `await asyncio.sleep(2)` hoặc `await asyncio.to_thread(...)` cho thư viện đồng bộ."),
-                ("Kiểm thử độ trễ đồng thời", "Đo wall-clock time của `asyncio.gather(...)` để xác nhận hai tác vụ chạy chồng lấp (~2s).")
-            ],
-        },
-        "en": {
-            "prompt": "Approximately how long does `main()` take to finish (2s or 4s)? Explain why `time.sleep(2)` stalls the single-threaded `asyncio` Event Loop, and how to fix it properly inside an `async def` function (including when wrapping legacy blocking code).",
-            "constraints": [
-                "Assume Python 3.11.",
-                "Cover both native async calls and offloading blocking calls (`asyncio.to_thread`)."
-            ],
-            "criteria": [
-                ("behavior_explanation", "Predict ~4s and explain event loop blocking", [
-                    "It takes ~4 seconds because `time.sleep(2)` blocks the single event loop thread synchronously without yielding (`await`), preventing `B` from running concurrently."
-                ]),
-                ("contract_preservation", "Use `await asyncio.sleep(2)` or `asyncio.to_thread`", [
-                    "Replace with non-blocking `await asyncio.sleep(2)` (or async I/O clients), or offload unavoidable sync code via `await asyncio.to_thread(...)`."
-                ]),
-                ("test_design", "Verify concurrent runtime ~2s", [
-                    "Measure elapsed wall time of `asyncio.run(main())` after fixing and assert it completes in `< 3.0s`."
-                ]),
-            ],
-            "hints": [
-                ("Single-Threaded Event Loop", "`asyncio` uses cooperative multitasking on one thread; coroutines only yield control at `await` points."),
-                ("Fixing Blocking Calls", "`time.sleep(2)` blocks the entire loop (~4s total). Use `await asyncio.sleep(2)` or `await asyncio.to_thread(...)` for sync functions."),
-                ("Timing Verification", "Measure wall-clock time of `asyncio.gather(...)` to confirm concurrent overlap (~2s).")
+                ("Target audience", "Think user-friendly display vs developer debugging."),
+                ("Containers use __repr__", "Printing a list of objects uses `__repr__` for its items."),
+                ("Rule of thumb", "Always implement `__repr__` first since `__str__` falls back to it.")
             ],
         },
     },
 ]
-
