@@ -65,7 +65,7 @@ def test_dashboard_empty_state_top_navigation_and_three_card_layout(tmp_path: Pa
         dash_idx = navigation.index('href="/dashboard"')
         interview_idx = navigation.index('href="/interview"')
         assert dash_idx < interview_idx
-        assert "Tổng quan" in navigation
+        assert "Hôm nay" in navigation
 
         # Dashboard SSR page
         page = client.get("/dashboard")
@@ -100,7 +100,10 @@ def test_dashboard_empty_state_top_navigation_and_three_card_layout(tmp_path: Pa
         assert "dash-heatmap-readout" not in page.text
         assert 'value="90d"' not in page.text
         assert "dash-activity-section" in page.text
-        assert page.text.index("dash-heatmap-card") < page.text.index("dash-activity-section")
+        assert "data-dash-hm4w-grid" in page.text
+        assert "data-dash-activity-host" in page.text
+        assert page.text.index("data-dash-hm4w-grid") < page.text.index("data-dash-activity-host")
+        assert 'id="dash-year-modal"' in page.text
         assert "Gamification" not in page.text
         # Public translation catalogs contain arbitrary key hashes; inspect the
         # visible page rather than matching digits inside its JSON bootstrap.

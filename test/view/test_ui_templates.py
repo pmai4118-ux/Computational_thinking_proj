@@ -103,8 +103,9 @@ def test_u01_components_css_supports_360px_narrow_screen_200_zoom_and_focus_stat
     global_ui_css = (STATIC_CSS_DIR / "global_ui.css").read_text(encoding="utf-8")
 
     assert ":focus-visible" in tokens_css
-    assert "--brand-main-rgb: 11 78 74;" in tokens_css
-    assert "--color-canvas: #F0F2F1;" in theme_css
+    assert "--brand-main-rgb: 33 58 143;" in tokens_css
+    assert "--color-canvas: #F7F5F0;" in tokens_css
+    assert "--color-canvas: #141519;" in theme_css
     assert "--bg-canvas: var(--color-canvas);" in global_ui_css
     assert "@media (max-width: 48rem)" in components_css
     assert "grid-template-columns: 1fr;" in components_css
@@ -125,9 +126,9 @@ def test_sidebar_controls_dark_tokens_no_gradients_and_qb_modal_contracts() -> N
     assert "height: 40px;" in global_ui_css
 
     # Complete dark status overrides (met, partial, unmet, unresolved) & dynamic aliases
-    assert "--color-status-partial-bg: #241A0C;" in theme_css
-    assert "--color-status-unmet-bg: #2A1215;" in theme_css
-    assert "--color-status-unresolved-bg: #151819;" in theme_css
+    assert "--color-status-partial-bg: #2E1A14;" in theme_css
+    assert "--color-status-unmet-bg: #2E1517;" in theme_css
+    assert "--color-status-unresolved-bg: #1E2028;" in theme_css
     assert "--status-partial-bg: var(--color-status-partial-bg);" in global_ui_css
     assert "--status-unmet-border: var(--color-status-unmet-border);" in global_ui_css
 
@@ -199,14 +200,14 @@ def test_learning_settings_modal_sliders_and_checklist_contracts() -> None:
     assert "v2-today-modal" in lp_template
     assert "v2-today-tabs" in lp_template
 
-    # Active buttons across pages use dark-teal primary-solid instead of light-teal fills
+    # Active buttons across pages use the cobalt primary-solid token instead of light fills
     qb_lang_css = (STATIC_CSS_DIR / "language_system" / "question_bank.css").read_text(encoding="utf-8")
     history_css = (STATIC_CSS_DIR / "session_history.css").read_text(encoding="utf-8")
     features_css = (STATIC_CSS_DIR / "features.css").read_text(encoding="utf-8")
     theme_css = (STATIC_CSS_DIR / "theme.css").read_text(encoding="utf-8")
 
-    assert "background: var(--color-primary-solid, #0b4e4a);" in lp_css
-    assert "background: var(--color-primary-solid, #0B4E4A);" in qb_lang_css
-    assert "background: var(--color-primary-solid, #0B4E4A);" in history_css
-    assert "background-color: var(--color-primary-solid, #0B4E4A);" in features_css
+    assert "background: var(--color-primary-solid, #213A8F);" in lp_css
+    assert "background-color: var(--color-primary-solid);" in features_css
     assert "background: var(--color-primary-solid);" in theme_css
+    for legacy_css in (lp_css, qb_lang_css, history_css, features_css):
+        assert "#0b4e4a" not in legacy_css.lower()

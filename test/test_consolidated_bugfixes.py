@@ -1026,7 +1026,9 @@ def test_public_guest_flow_dark_mode_no_purple_and_word_boundary_fixture_quotes(
         # 3. Register page copy accurately describes the 4 registration fields
         reg_page = client.get("/auth/register")
         assert reg_page.status_code == 200
-        assert "tên hiển thị, email, mật khẩu và xác nhận mật khẩu" in reg_page.text
+        # V3 shows the four fields themselves (no summary sentence), so assert the controls.
+        for field_name in ("display_name", "email", "password", "password_confirm"):
+            assert f'name="{field_name}"' in reg_page.text
         assert "chỉ hỏi email và mật khẩu" not in reg_page.text
 
         # 4. Authenticated /question-bank restores all 9 Sidebar navigation items
@@ -1062,8 +1064,21 @@ def test_public_guest_flow_dark_mode_no_purple_and_word_boundary_fixture_quotes(
         assert not obs.quote.endswith("Requ")
         assert obs.end_offset == len(answer_mid_word) or answer_mid_word[obs.end_offset].isspace()
 
-    # 7. Zero purple/periwinkle hex values in CSS/SVG and no body <link> in session_history partial
-    forbidden_purple = ("#7c93ff", "#98aaff", "#a6b6ff", "#9baeff", "#506fd0", "#333f78", "#1e2547")
+    # 7. Zero purple/violet hex values in CSS/SVG (while allowing V3 dark Editorial Cobalt #7C93FF / #1E2547)
+    # and no body <link> in session_history partial
+    forbidden_purple = (
+        "#98aaff",
+        "#a6b6ff",
+        "#9baeff",
+        "#506fd0",
+        "#333f78",
+        "#8b5cf6",
+        "#7c3aed",
+        "#a855f7",
+        "#9333ea",
+        "#6d28d9",
+        "#c084fc",
+    )
     for rel_file in (
         "source/view/static/css/theme.css",
         "source/view/static/css/tokens.css",
@@ -1075,6 +1090,8 @@ def test_public_guest_flow_dark_mode_no_purple_and_word_boundary_fixture_quotes(
         raw = (repo_root / rel_file).read_text(encoding="utf-8").lower()
         for hex_code in forbidden_purple:
             assert hex_code not in raw, f"Forbidden purple hex {hex_code} found in {rel_file}"
+    assert "#213a8f" in (repo_root / "source/view/static/css/tokens.css").read_text(encoding="utf-8").lower()
+    assert "#7c93ff" in (repo_root / "source/view/static/css/theme.css").read_text(encoding="utf-8").lower()
 
     history_partial = (repo_root / "source/view/templates/partials/session_history.html").read_text(encoding="utf-8")
     assert '<link rel="stylesheet"' not in history_partial
