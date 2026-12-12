@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
@@ -16,6 +17,7 @@ from source.Control.auth_controller import (
     AuthenticationFailed,
     LoginRateLimited,
 )
+from source.Control.dashboard_controller import DashboardController
 from source.Control.interview_controller import (
     OWNER_COOKIE_MAX_AGE,
     OWNER_COOKIE_NAME,
@@ -23,6 +25,7 @@ from source.Control.interview_controller import (
 )
 from source.Model.account import Account
 from source.Model.candidate_profile import CandidateProfile
+from source.view.i18n import get_current_lang
 from source.view.pages import create_template_environment
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
@@ -198,6 +201,7 @@ def _account_response(
     controller: AuthController,
     account: Account,
     *,
+    dashboard_controller: DashboardController | None = None,
     profile: CandidateProfile | None = None,
     profile_values: dict[str, str] | None = None,
     profile_error: str | None = None,
@@ -207,6 +211,9 @@ def _account_response(
     code: int = 200,
 ) -> HTMLResponse:
     current_profile = profile or controller.candidate_profile(account.account_id)
+    dashboard = dashboard_controller.read(
+        request.cookies.get(OWNER_COOKIE_NAME), account_id=account.account_id, locale=get_current_lang()
+    ) if dashboard_controller else None
     values = profile_values or {
         "display_name": account.display_name,
         "phone": current_profile.phone,
@@ -222,6 +229,8 @@ def _account_response(
     response = HTMLResponse(
         create_template_environment().get_template("account.html").render(
             nav_active="auth",
+            dashboard=dashboard,
+            goal_saved=request.query_params.get("goal_saved") == "1",
             email=account.email,
             display_name=account.display_name or account.email.split("@", 1)[0],
             created_at=account.created_at.date().isoformat(),
@@ -268,8 +277,11 @@ def _render_auth(
     return response
 
 
-def build_auth_pages_router(controller: AuthController) -> APIRouter:
+def build_auth_pages_router(
+    controller: AuthController, dashboard_controller: DashboardController | None = None
+) -> APIRouter:
     router = APIRouter(tags=["account"])
+    render_account = partial(_account_response, dashboard_controller=dashboard_controller)
 
     @router.get("/auth/me")
     def auth_me(request: Request) -> JSONResponse:
@@ -352,7 +364,10 @@ def build_auth_pages_router(controller: AuthController) -> APIRouter:
                 ),
                 code=400,
             )
-        response = RedirectResponse(_safe_next(form.get("next")), status_code=status.HTTP_303_SEE_OTHER)
+        destination = _safe_next(form.get("next"))
+        if destination in ("/", "/dashboard", "/auth/account", "/setup", "/interview"):
+            destination = "/goals"
+        response = RedirectResponse(destination, status_code=status.HTTP_303_SEE_OTHER)
         _set_owner_cookie(response, request, owner_token)
         return response
 
@@ -401,7 +416,7 @@ def build_auth_pages_router(controller: AuthController) -> APIRouter:
             return RedirectResponse(
                 "/auth/login?next=%2Fauth%2Faccount", status_code=status.HTTP_303_SEE_OTHER
             )
-        return _account_response(
+        return render_account(
             request,
             controller,
             account,
@@ -417,7 +432,7 @@ def build_auth_pages_router(controller: AuthController) -> APIRouter:
                 "/auth/login?next=%2Fauth%2Faccount", status_code=status.HTTP_303_SEE_OTHER
             )
         if not _same_origin(request):
-            return _account_response(
+            return render_account(
                 request, controller, account,
                 profile_error="Yêu cầu không hợp lệ. Hãy tải lại trang và thử lại.", code=403,
             )
@@ -443,7 +458,7 @@ def build_auth_pages_router(controller: AuthController) -> APIRouter:
                     "major", "graduation_year", "semester", "career_stage", "target_position",
                 )
             } if "form" in locals() else None
-            return _account_response(
+            return render_account(
                 request, controller, account, profile_values=values,
                 profile_error=str(error), code=400,
             )
@@ -459,7 +474,7 @@ def build_auth_pages_router(controller: AuthController) -> APIRouter:
                 "/auth/login?next=%2Fauth%2Faccount", status_code=status.HTTP_303_SEE_OTHER
             )
         if not _same_origin(request):
-            return _account_response(
+            return render_account(
                 request, controller, account,
                 password_error="Yêu cầu không hợp lệ. Hãy tải lại trang và thử lại.", code=403,
             )
@@ -473,7 +488,7 @@ def build_auth_pages_router(controller: AuthController) -> APIRouter:
                 form.get("new_password", ""),
             )
         except AuthError as error:
-            return _account_response(
+            return render_account(
                 request, controller, account, password_error=str(error), code=400,
             )
         return RedirectResponse(

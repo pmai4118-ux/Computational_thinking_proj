@@ -21,6 +21,7 @@ from source.Control.badge_controller import BadgeController
 from source.Control.competency_profile_controller import CompetencyProfileController
 from source.Control.question_controller import QuestionController
 from source.Control.dashboard_controller import DashboardController
+from source.Control.practice_goal_controller import PracticeGoalController
 from source.Control.decision_replay_controller import (
     ChooseReplayOptionRequest,
     CustomReplayBranchRequest,
@@ -115,6 +116,8 @@ def _format_session_display(
         kind_label = "Targeted practice" if is_practice else "Mock interview session"
     else:
         kind_label = "Lượt luyện bổ trợ" if is_practice else "Phiên luyện phỏng vấn"
+    if getattr(session_dto, "session_kind", None) == "diagnostic":
+        kind_label = t("goal.diagnostic")
     subtitle = "" if is_practice else f"{track_label} · {level_label}"
     ordinal = f" #{index}" if index is not None else ""
     short_title = f"{kind_label}{ordinal}"
@@ -475,6 +478,7 @@ def build_pages_router(
     decision_replay_controller: DecisionReplayController | None = None,
     question_controller: QuestionController | None = None,
     dashboard_controller: DashboardController | None = None,
+    goal_controller: PracticeGoalController | None = None,
     auth_controller: AuthController | None = None,
     badge_controller: BadgeController | None = None,
 ) -> APIRouter:
@@ -576,11 +580,16 @@ def build_pages_router(
                 "Trang Tổng quan chưa được cấu hình.",
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
-        dashboard_dto = dashboard_controller.read(owner_token)
+        dashboard_dto = dashboard_controller.read(
+            owner_token, account_id=getattr(request.state, "account_id", None),
+            locale=get_current_lang(),
+        )
         html = dashboard_template.render(
             demo_mode_label=controller.demo_mode_label,
             dashboard=dashboard_dto,
-            initial_dashboard_json=_safe_inline_json(json.dumps(present(dashboard_dto.model_dump(mode="json"), get_current_lang()), ensure_ascii=False)),
+            initial_dashboard_json=_safe_inline_json(dashboard_dto.model_dump_json()),
+            goal_saved=request.query_params.get("goal_saved") == "1",
+            practice_error=request.query_params.get("practice_error") == "1",
         )
         response = HTMLResponse(content=html)
         response.headers["Cache-Control"] = "no-store"
@@ -705,24 +714,18 @@ def build_pages_router(
         jd_analysis_id: str | None = Query(None),
     ) -> HTMLResponse:
         owner_token = request.cookies.get(OWNER_COOKIE_NAME)
-        cand_profile = _resolve_candidate_profile(request, owner_token)
+        account_id = getattr(request.state, "account_id", None)
+        goal = goal_controller.read(account_id) if goal_controller and account_id else None
+        cand_profile = None if goal else _resolve_candidate_profile(request, owner_token)
+        defaults = goal or PracticeGoalController.profile_defaults(cand_profile)
         resolved_jd_id, jd_context = _load_owned_jd_setup_context(jd_analysis_id, owner_token)
 
         if track in ("java_backend", "python_backend"):
             chosen_track = track
         elif jd_context is not None:
             chosen_track = str(jd_context["recommended_track"])
-        elif cand_profile is not None:
-            target_text = (
-                f"{getattr(cand_profile, 'target_position', '')} "
-                f"{getattr(cand_profile, 'target_role', '')}"
-            ).casefold()
-            if re.search(r"\bjava\b", target_text) and "python" not in target_text:
-                chosen_track = "java_backend"
-            else:
-                chosen_track = "python_backend"
         else:
-            chosen_track = "python_backend"
+            chosen_track = defaults.track
 
         if level in ("intern", "fresher", "intern_fresher"):
             chosen_level = level
@@ -732,14 +735,10 @@ def build_pages_router(
                 chosen_level = "intern"
             elif any(tok in sen for tok in ("fresher", "junior", "entry")):
                 chosen_level = "fresher"
-            elif cand_profile is not None and cand_profile.career_stage == "intern":
-                chosen_level = "intern"
             else:
-                chosen_level = "fresher"
-        elif cand_profile is not None and cand_profile.career_stage == "intern":
-            chosen_level = "intern"
-        elif cand_profile is not None and cand_profile.career_stage in ("fresher", "junior"):
-            chosen_level = "fresher"
+                chosen_level = defaults.level
+        elif goal or (cand_profile and cand_profile.career_stage):
+            chosen_level = defaults.level
         else:
             chosen_level = "intern_fresher"
 
@@ -804,6 +803,8 @@ def build_pages_router(
             form_kwargs["track"] = track
         if "session_kind" in sig_params or accepts_var_kw:
             form_kwargs["session_kind"] = session_kind
+        if session_kind == "diagnostic" and ("target_question_count" in sig_params or accepts_var_kw):
+            form_kwargs["target_question_count"] = 6
         if jd_analysis_id and ("jd_analysis_id" in sig_params or accepts_var_kw):
             form_kwargs["jd_analysis_id"] = jd_analysis_id
 

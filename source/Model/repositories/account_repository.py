@@ -5,13 +5,15 @@ from __future__ import annotations
 import sqlite3
 from contextlib import contextmanager
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from threading import Lock
 from typing import Iterator, Protocol
 
 from source.Model.account import Account
 from source.Model.candidate_profile import CandidateProfile
+from source.Model.practice_goal import PracticeGoal
+from source.Model.repositories.interfaces import RepositoryError
 
 
 class AccountExistsError(ValueError):
@@ -25,6 +27,8 @@ class AccountRepository(Protocol):
     def find_by_id(self, account_id: str) -> Account | None: ...
     def create(self, account: Account) -> Account: ...
     def get_candidate_profile(self, account_id: str) -> CandidateProfile: ...
+    def get_practice_goal(self, account_id: str) -> PracticeGoal | None: ...
+    def save_practice_goal(self, account_id: str, goal: PracticeGoal) -> None: ...
     def save_candidate_profile(self, profile: CandidateProfile, *, display_name: str) -> None: ...
     def update_password_hash(self, account_id: str, password_hash: str) -> bool: ...
     def claim_anonymous_history(self, old_owner_hash: str, account_owner_hash: str) -> None: ...
@@ -53,6 +57,15 @@ class SQLiteAccountRepository:
                     CREATE TABLE IF NOT EXISTS auth_attempts (
                         fingerprint TEXT NOT NULL,
                         attempted_at TEXT NOT NULL
+                    );
+                    CREATE TABLE IF NOT EXISTS practice_goals (
+                        account_id TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+                        track TEXT NOT NULL CHECK(track IN ('python_backend', 'java_backend')),
+                        level TEXT NOT NULL CHECK(level IN ('intern', 'fresher')),
+                        weekly_days INTEGER NOT NULL CHECK(weekly_days BETWEEN 1 AND 7),
+                        pending_days INTEGER CHECK(pending_days BETWEEN 1 AND 7),
+                        pending_from TEXT,
+                        CHECK((pending_days IS NULL) = (pending_from IS NULL))
                     );
                     CREATE TABLE IF NOT EXISTS candidate_profiles (
                         account_id TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
@@ -123,6 +136,35 @@ class SQLiteAccountRepository:
         except sqlite3.IntegrityError as error:
             raise AccountExistsError("That email is already registered.") from error
         return account
+
+    def get_practice_goal(self, account_id: str) -> PracticeGoal | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM practice_goals WHERE account_id = ?", (account_id,)
+            ).fetchone()
+        if row is None:
+            return None
+        return PracticeGoal(
+            track=row["track"], level=row["level"], weekly_days=row["weekly_days"],
+            pending_days=row["pending_days"],
+            pending_from=date.fromisoformat(row["pending_from"]) if row["pending_from"] else None,
+        )
+
+    def save_practice_goal(self, account_id: str, goal: PracticeGoal) -> None:
+        try:
+            with self._connect() as connection, connection:
+                connection.execute(
+                    """INSERT INTO practice_goals
+                           (account_id, track, level, weekly_days, pending_days, pending_from)
+                       VALUES (?, ?, ?, ?, ?, ?)
+                       ON CONFLICT(account_id) DO UPDATE SET
+                           track=excluded.track, level=excluded.level, weekly_days=excluded.weekly_days,
+                           pending_days=excluded.pending_days, pending_from=excluded.pending_from""",
+                    (account_id, goal.track, goal.level, goal.weekly_days, goal.pending_days,
+                     goal.pending_from.isoformat() if goal.pending_from else None),
+                )
+        except sqlite3.Error as error:
+            raise RepositoryError("Cannot save the practice goal.") from error
 
     def get_candidate_profile(self, account_id: str) -> CandidateProfile:
         with self._connect() as connection:
@@ -287,6 +329,7 @@ class MemoryAccountRepository:
         self._accounts_by_id: dict[str, Account] = {}
         self._id_by_email: dict[str, str] = {}
         self._profiles: dict[str, CandidateProfile] = {}
+        self._goals: dict[str, PracticeGoal] = {}
         self._attempts: list[tuple[str, datetime]] = []
 
     def find_by_email(self, email: str) -> Account | None:
@@ -306,6 +349,16 @@ class MemoryAccountRepository:
             self._accounts_by_id[account.account_id] = account
             self._id_by_email[key] = account.account_id
             return account
+
+    def get_practice_goal(self, account_id: str) -> PracticeGoal | None:
+        with self._lock:
+            return self._goals.get(account_id)
+
+    def save_practice_goal(self, account_id: str, goal: PracticeGoal) -> None:
+        with self._lock:
+            if account_id not in self._accounts_by_id:
+                raise ValueError("Unknown account")
+            self._goals[account_id] = goal
 
     def get_candidate_profile(self, account_id: str) -> CandidateProfile:
         with self._lock:

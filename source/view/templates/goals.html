@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% set public_shell = true %}
+{% from "partials/brand.html" import brand_symbol %}
+{% from "partials/icons.html" import icon %}
+{% import "partials/practice_goal.html" as goal_ui with context %}
+{% block title %}{{ t('goal.diagnostic') if step == 4 else t('goal.question_' ~ step) }} — interviewUS{% endblock %}
+{% block body_class %}goal-page{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/goals.css?v={{ asset_v }}">{% endblock %}
+{% block extra_scripts %}<script src="/static/js/goals.js?v={{ asset_v }}" defer></script>{% endblock %}
+
+{% macro brand() %}
+  <a class="goal-brand" href="/dashboard">{{ brand_symbol('goal-brand-icon', 30) }} interviewUS</a>
+{% endmacro %}
+
+{% block content %}
+  {% if step == 4 %}
+    <div class="goal-invitation">
+      {{ brand() }}
+      <section aria-labelledby="invite-title" class="goal-invite-card">
+        <div class="goal-success" role="status">{{ icon('check-circle', 22) }} {{ t('goal.saved') }}</div>
+        <strong>{{ goal_ui.track_name(selection.track) }} · {{ selection.level | capitalize }}</strong>
+        <p>{{ t('goal.saved_day' if selection.weekly_days == 1 else 'goal.saved_days', n=selection.weekly_days) }}</p>
+        <h1 id="invite-title">{{ t('goal.invite') }}</h1>
+        <p>{{ t('goal.invite_info') }}</p>
+        <aside class="goal-note goal-note--blue">{{ icon('calendar', 20) }} {{ t('goal.invite_day') }}</aside>
+        <form method="post" action="/setup" class="goal-actions" data-goal-form>
+          <input type="hidden" name="session_kind" value="diagnostic">
+          <input type="hidden" name="track" value="{{ selection.track }}">
+          <input type="hidden" name="level" value="{{ selection.level }}">
+          <input type="hidden" name="language" value="{{ current_lang() }}">
+          <input type="hidden" name="evaluation_timing" value="after_session">
+          <a class="btn btn--secondary" href="/dashboard">{{ t('goal.later') }}</a>
+          <button class="btn btn--primary" type="submit" data-busy-text="{{ t('goal.starting') }}"><span>{{ t('goal.take_test') }}</span> {{ icon('arrow-right', 18) }}</button>
+        </form>
+      </section>
+    </div>
+  {% else %}
+    {% set exit_url = '/auth/account' if origin == 'account' else '/dashboard' %}
+    <div class="goal-wizard">
+      <aside class="goal-sidebar">
+        {{ brand() }}
+        <div class="goal-intro">
+          <h2>{{ t('goal.title') }}</h2>
+          <p>{{ t('goal.intro') }}</p>
+          <ol>
+            {% for key in ['role', 'frequency', 'confirm'] %}
+              <li {% if loop.index == step %}aria-current="step"{% elif loop.index < step %}class="is-done"{% endif %}>
+                <span>{% if loop.index < step %}{{ icon('check', 19) }}{% else %}{{ loop.index }}{% endif %}</span>
+                {{ t('goal.' ~ key) }}
+              </li>
+            {% endfor %}
+          </ol>
+        </div>
+        {{ brand_symbol('goal-watermark', 360) }}
+      </aside>
+      <div class="goal-main">
+        <div class="goal-top">
+          {{ brand() }}
+          <a class="goal-link" href="{{ exit_url }}">
+            {% if origin != 'welcome' %}{{ t('goal.cancel') }}
+            {% else %}<span class="goal-skip-wide">{{ t('goal.skip') }}</span><span class="goal-skip-small">{{ t('goal.later') }}</span>{% endif %}
+            {{ icon('arrow-right', 17) }}
+          </a>
+        </div>
+        <form method="{{ 'post' if step == 3 else 'get' }}" action="/goals" class="goal-step goal-step--{{ step }}" data-goal-form>
+          <input type="hidden" name="origin" value="{{ origin }}">
+          {% if step < 3 %}<input type="hidden" name="step" value="{{ step + 1 }}">{% endif %}
+          {% if step != 1 %}
+            <input type="hidden" name="track" value="{{ selection.track }}">
+            <input type="hidden" name="level" value="{{ selection.level }}">
+          {% endif %}
+          {% if step != 2 %}<input type="hidden" name="days" value="{{ selection.weekly_days }}">{% endif %}
+          <div class="goal-step-indicator">
+            {{ t('goal.step', step=step) }}
+            <span aria-hidden="true">{% for i in range(1,4) %}<i{% if i <= step %} class="is-current"{% endif %}></i>{% endfor %}</span>
+          </div>
+          <h1>{{ t('goal.question_' ~ step) }}</h1>
+          <p class="goal-step-description">{{ t('goal.help_' ~ step) }}</p>
+          {% if error %}<p class="alert alert--error" role="alert">{{ t(error) }}</p>{% endif %}
+          {% if step == 1 %}
+            {{ goal_ui.role_fields(selection) }}
+          {% elif step == 2 %}
+            {{ goal_ui.day_fields(selection, true) }}
+            <aside class="goal-note">
+              {{ icon('calendar', 22) }}
+              <div><strong>{{ t('goal.once') }}</strong><p>{{ t('goal.rest') }}</p></div>
+            </aside>
+          {% else %}
+            {{ goal_ui.summary(selection) }}
+            {% if current and selection.weekly_days != current.weekly_days %}
+              <aside class="goal-note goal-note--blue">
+                {{ icon('calendar', 20) }}
+                <div><strong>{{ t('goal.edit_schedule') }}</strong>
+                  <p>{{ t('goal.unchanged_one' if current.weekly_days == 1 else 'goal.unchanged', n=current.weekly_days) }}</p>
+                </div>
+              </aside>
+            {% elif preview %}
+              <aside class="goal-note goal-note--blue goal-first">
+                {{ icon('book-closed', 21) }}
+                <div><strong>{{ t('goal.preview') }}</strong><p>{{ goal_ui.question_title(preview) }}</p></div>
+              </aside>
+            {% endif %}
+          {% endif %}
+          <footer class="goal-actions">
+            {% if step == 1 %}
+              <small>{{ t('goal.flexible') }}</small>
+            {% else %}
+              <a class="goal-link" href="{{ previous_url }}" data-goal-back>{{ icon('arrow-left', 18) }} {{ t('goal.back') }}</a>
+            {% endif %}
+            <button type="submit" class="btn btn--primary" {% if step == 3 %}data-busy-text="{{ t('goal.busy') }}"{% endif %}>
+              <span>{{ t('goal.save' if step == 3 else 'goal.next') }}</span> {{ icon('arrow-right', 18) }}
+            </button>
+          </footer>
+        </form>
+      </div>
+    </div>
+  {% endif %}
+{% endblock %}

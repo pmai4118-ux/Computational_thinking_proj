@@ -325,6 +325,8 @@ class QuestionController:
         question_id: str,
         *,
         owner_token: str,
+        track: str = "python_backend",
+        level: str = "intern_fresher",
         evaluation_timing: EvaluationTiming = EvaluationTiming.AFTER_SESSION,
     ) -> Session:
         if self._interview_service is None:
@@ -336,6 +338,8 @@ class QuestionController:
             return self._interview_service.open_practice_session(
                 question_id=question_id,
                 owner_token_hash=hash_owner_token(owner_token),
+                track=track,
+                level=level,
                 evaluation_timing=evaluation_timing,
             )
         except QuestionNotFoundError as error:

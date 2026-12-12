@@ -38,7 +38,9 @@ class HistoryRows(HTMLParser):
 def create_sessions(client: TestClient, count: int) -> list[str]:
     ids = []
     for _ in range(count):
-        response = client.post("/api/sessions", json={"evaluation_timing": "after_session"})
+        response = client.post(
+            "/api/sessions", json={"evaluation_timing": "after_session", "session_kind": "standard"}
+        )
         assert response.status_code == 201
         session = response.json()
         ids.append(session["session_id"])
@@ -78,6 +80,9 @@ def complete_existing_session(client: TestClient, session_id: str) -> None:
 def test_recent_preview_shows_latest_three_and_preserves_session_actions(ui_client, url):
     ids = create_sessions(ui_client, 5)
     complete_existing_session(ui_client, ids[-1])
+    summary = ui_client.get(f"/sessions/{ids[-1]}/summary")
+    assert "Tổng kết phiên luyện tập" in summary.text
+    assert 'data-i18n="goal.results"' not in summary.text
     page = ui_client.get(url)
     assert page.status_code == 200
     assert HistoryRows(page.text).ids == list(reversed(ids[-3:]))

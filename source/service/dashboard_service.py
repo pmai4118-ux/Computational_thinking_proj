@@ -4,22 +4,30 @@ from __future__ import annotations
 
 from calendar import monthrange
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
 import json
 from pathlib import Path
 
-from source.Model.evaluation import EvaluationStatus
-from source.Model.ids import QuestionId, SessionId, VersionedRef
-from source.Model.interview import Answer, Session, SessionState
+from source.Model.evaluation import CriterionStatus, EvaluationStatus
+from source.Model.ids import CriterionId, QuestionId, SessionId, VersionedRef
+from source.Model.interview import Answer, Session, SessionKind, SessionState
+from source.Model.practice_goal import PracticeGoal
 from source.Model.question import Question
 from source.Model.repositories.interfaces import (
     ContentRepository,
     EvaluationRepository,
     SessionRepository,
 )
+from source.service.practice_goal_service import (
+    VIETNAM_TZ,
+    PracticeGoalService,
+    PracticeProgress,
+    PracticeSuggestion,
+    practice_progress,
+)
+from source.service.question_metadata_service import canonical_catalog_slug
 
-VIETNAM_TZ = timezone(timedelta(hours=7))
 HEATMAP_RECENT_DAYS = 90
 DIFFICULTY_ORDER = ("foundational", "applied", "intermediate", "advanced")
 TRACK_LABELS = {
@@ -108,6 +116,8 @@ class DashboardActivityEvent:
     date_iso: str
     timestamp_iso: str
     event_type: str  # "session_started" | "answers_submitted"
+    session_kind: SessionKind
+    question_id: str | None
     session_id: SessionId
     title: str
     kind_label: str
@@ -123,9 +133,11 @@ class DashboardSessionItem:
     """Recent session summary row for live Dashboard rendering."""
 
     session_id: SessionId
+    session_kind: SessionKind
     title: str
     kind_label: str
     created_label: str
+    track_label: str
     state: SessionState
     current_index: int
     answered_count: int
@@ -138,7 +150,7 @@ class DashboardSessionItem:
 
 @dataclass(frozen=True, slots=True)
 class DashboardSummary:
-    """Complete computed Dashboard view state for an anonymous browser owner."""
+    """Complete computed Dashboard view state for one owner."""
 
     generated_at: datetime
     demo_mode_label: str | None
@@ -148,6 +160,10 @@ class DashboardSummary:
     heatmap: DashboardHeatmap
     recent_sessions: tuple[DashboardSessionItem, ...]
     history_total: int
+    goal: PracticeGoal | None
+    progress: PracticeProgress
+    suggestion: PracticeSuggestion | None
+    has_diagnostic: bool
     activity_events: tuple[DashboardActivityEvent, ...] = ()
 
 
@@ -190,11 +206,11 @@ def _family_id_for_question(qid: QuestionId | str) -> str:
 def _activity_level(count: int) -> int:
     if count <= 0:
         return 0
-    if count <= 2:
+    if count == 1:
         return 1
-    if count <= 4:
+    if count <= 3:
         return 2
-    if count <= 7:
+    if count <= 5:
         return 3
     return 4
 
@@ -230,6 +246,8 @@ def _format_session_title(
         or len(session.question_refs) == 1
     )
     kind_label = "Lượt luyện bổ trợ" if is_practice else "Phiên luyện phỏng vấn"
+    if session.session_kind is SessionKind.DIAGNOSTIC:
+        kind_label = "Kiểm tra đầu vào"
     created_label = ""
     if session.created_at is not None:
         created_label = _to_vn_datetime(session.created_at).strftime("%d/%m/%Y %H:%M")
@@ -266,22 +284,27 @@ class DashboardService:
         session_repo: SessionRepository,
         evaluation_repo: EvaluationRepository,
         demo_mode_label: str | None = None,
+        goal_service: PracticeGoalService | None = None,
     ) -> None:
         self._content_repo = content_repo
         self._session_repo = session_repo
         self._evaluation_repo = evaluation_repo
         self._demo_mode_label = demo_mode_label
+        self._goals = goal_service
 
     def build(
         self,
         *,
         owner_token_hash: str | None,
+        account_id: str | None = None,
+        language: str = "vi",
         now: datetime | None = None,
         recent_limit: int = 10,
         year: int | None = None,
     ) -> DashboardSummary:
         now_vn = _to_vn_datetime(now or datetime.now(UTC))
         today_vn = now_vn.date()
+        goal = self._goals.read(account_id, today=today_vn) if self._goals and account_id else None
 
         approved_questions = (
             *self._content_repo.list_approved_questions(
@@ -342,6 +365,7 @@ class DashboardService:
         diff_decidable_count: dict[str, int] = {d: 0 for d in DIFFICULTY_ORDER}
 
         answers_by_day: dict[date, int] = {}
+        last_results: dict[str, tuple[datetime, CriterionId | None]] = {}
         sessions_by_day: dict[date, int] = {}
         resume_session_id: SessionId | None = None
         recent_items: list[DashboardSessionItem] = []
@@ -360,10 +384,20 @@ class DashboardService:
 
             raw_answers = self._session_repo.list_answers_for_session(session.id)
             latest_answers: dict[VersionedRef[QuestionId], Answer] = {}
+            # Keep prior practice dates when a student revises an answer another day.
+            # Same-day edits of the same answer count as a single question.
+            by_day: dict[date, dict[VersionedRef[QuestionId], datetime]] = {}
             for ans in raw_answers:
+                submitted = _to_vn_datetime(ans.submitted_at)
+                day_answers = by_day.setdefault(submitted.date(), {})
+                day_answers[ans.question_ref] = max(
+                    submitted, day_answers.get(ans.question_ref, submitted)
+                )
                 prev = latest_answers.get(ans.question_ref)
                 if prev is None or ans.revision > prev.revision:
                     latest_answers[ans.question_ref] = ans
+            for day, submissions in by_day.items():
+                answers_by_day[day] = answers_by_day.get(day, 0) + len(submissions)
 
             if session.state is SessionState.IN_PROGRESS:
                 answered_refs = set(latest_answers.keys())
@@ -387,7 +421,6 @@ class DashboardService:
                 session,
                 answered_count=len(latest_answers),
             )
-            session_answers_by_day: dict[date, tuple[int, datetime]] = {}
 
             for q_ref, ans in latest_answers.items():
                 total_answered += 1
@@ -410,12 +443,6 @@ class DashboardService:
 
                 a_dt = _to_vn_datetime(ans.submitted_at)
                 a_date = a_dt.date()
-                answers_by_day[a_date] = answers_by_day.get(a_date, 0) + 1
-                prev_day = session_answers_by_day.get(a_date)
-                if prev_day is None:
-                    session_answers_by_day[a_date] = (1, a_dt)
-                else:
-                    session_answers_by_day[a_date] = (prev_day[0] + 1, max(prev_day[1], a_dt))
                 if seven_days_ago <= a_date <= today_vn:
                     answered_last_7_days += 1
 
@@ -434,6 +461,14 @@ class DashboardService:
                         pending_evaluations_count += 1
                         session_has_pending = True
                 elif latest_eval.status is EvaluationStatus.COMPLETED:
+                    if goal and session.track == goal.track:
+                        slug = canonical_catalog_slug(q_ref.id)
+                        if slug not in last_results or a_dt > last_results[slug][0]:
+                            gap = next((
+                                check.criterion_id for check in latest_eval.criterion_checks
+                                if check.status is CriterionStatus.UNMET and check.evidence
+                            ), None)
+                            last_results[slug] = (a_dt, gap)
                     evaluated_answers_count += 1
                     session_evaluated_count += 1
                     if latest_eval.total_score is not None and latest_eval.maximum_score:
@@ -463,6 +498,7 @@ class DashboardService:
             )
             raw_track = str(getattr(session, "track", "") or "")
             track_label = TRACK_LABELS.get(raw_track, "Python Backend")
+            single_id = str(session.question_refs[0].id) if len(session.question_refs) == 1 else None
 
             if session_vn_dt is not None:
                 raw_activity_events.append(
@@ -470,6 +506,8 @@ class DashboardService:
                         date_iso=session_vn_dt.date().isoformat(),
                         timestamp_iso=session_vn_dt.isoformat(),
                         event_type="session_started",
+                        session_kind=session.session_kind,
+                        question_id=single_id,
                         session_id=session.id,
                         title=title,
                         kind_label=kind_label,
@@ -481,19 +519,21 @@ class DashboardService:
                     )
                 )
 
-            for ans_date, (day_cnt, latest_dt) in session_answers_by_day.items():
+            for ans_date, submissions in by_day.items():
                 raw_activity_events.append(
                     DashboardActivityEvent(
                         date_iso=ans_date.isoformat(),
-                        timestamp_iso=latest_dt.isoformat(),
+                        timestamp_iso=max(submissions.values()).isoformat(),
                         event_type="answers_submitted",
+                        session_kind=session.session_kind,
+                        question_id=single_id,
                         session_id=session.id,
                         title=title,
                         kind_label=kind_label,
                         track_label=track_label,
                         state=session.state,
                         action_url=action_url,
-                        answers_count=day_cnt,
+                        answers_count=len(submissions),
                         total_questions=len(session.question_refs),
                     )
                 )
@@ -502,9 +542,11 @@ class DashboardService:
                 recent_items.append(
                     DashboardSessionItem(
                         session_id=session.id,
+                        session_kind=session.session_kind,
                         title=title,
                         kind_label=kind_label,
                         created_label=created_label,
+                        track_label=track_label,
                         state=session.state,
                         current_index=session.current_index,
                         answered_count=len(latest_answers),
@@ -570,7 +612,7 @@ class DashboardService:
                     count=total_cnt,
                     answers_count=a_cnt,
                     sessions_count=s_cnt,
-                    level=_activity_level(total_cnt),
+                    level=_activity_level(a_cnt),
                     is_today=(day == today_vn),
                     is_future=is_future,
                 )
@@ -651,6 +693,16 @@ class DashboardService:
             for tier in DIFFICULTY_ORDER
         )
 
+        progress = practice_progress(set(answers_by_day), today_vn, goal)
+        suggestion = None
+        if goal and self._goals and not resume_session_id:
+            suggestion = self._goals.suggest(
+                goal, language,
+                answered={canonical_catalog_slug(qid) for qid in unique_question_ids},
+                gaps={slug: gap for slug, (_, gap) in last_results.items() if gap},
+                questions=approved_questions,
+            )
+
         kpis = DashboardKpis(
             answered_questions_total=total_answered,
             unique_questions_solved=len(unique_question_ids),
@@ -668,9 +720,9 @@ class DashboardService:
                 pending_count=pending_evaluations_count,
                 unresolved_count=unresolved_evaluations_count,
             ),
-            current_streak_days=0,
-            longest_streak_days=0,
-            streak_goal_days=7,
+            current_streak_days=progress.current_streak,
+            longest_streak_days=progress.longest_streak,
+            streak_goal_days=goal.weekly_days if goal else 7,
             attempting_questions_count=len(attempting_question_ids),
             question_family_total=question_family_total,
             unique_families_solved=len(solved_family_tier),
@@ -683,8 +735,11 @@ class DashboardService:
             total_activities_52w=total_window,
             total_activities_90d=total_90d,
             days=tuple(heatmap_days),
-            total_active_days_52w=0,
-            total_active_days_90d=0,
+            total_active_days_52w=sum(window_start <= day <= window_end for day in answers_by_day),
+            total_active_days_90d=sum(
+                window_end - timedelta(days=HEATMAP_RECENT_DAYS - 1) <= day <= window_end
+                for day in answers_by_day
+            ),
             selected_year=selected_year,
             available_years=available_years,
         )
@@ -698,6 +753,14 @@ class DashboardService:
             heatmap=heatmap,
             recent_sessions=tuple(recent_items),
             history_total=total_sessions,
+            goal=goal,
+            progress=progress,
+            suggestion=suggestion,
+            has_diagnostic=any(
+                s.session_kind is SessionKind.DIAGNOSTIC
+                and s.state in (SessionState.COMPLETED, SessionState.IN_PROGRESS)
+                for s in sessions
+            ),
             activity_events=filtered_activity_events,
         )
 

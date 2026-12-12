@@ -29,6 +29,27 @@
 - Số chưa đọc và nội dung thông báo chỉ được truy vấn sau khi middleware xác thực owner token.
   Phản hồi chứa dữ liệu người dùng được đặt `Cache-Control: private, no-store`.
 
+## Mục tiêu sau khi đăng ký
+
+- Luồng đăng ký thông thường dẫn đến `/goals`. Nếu người học đang đi theo một
+  liên kết cụ thể, ví dụ một câu trong kho, ứng dụng giữ đích đến an toàn đó.
+  Đăng nhập lại không bắt người học thiết lập từ đầu. Người đã bỏ qua có thể
+  đặt mục tiêu ở **Hôm nay** hoặc **Cài đặt & mục tiêu**.
+- Người học chọn hướng Backend, bậc ứng tuyển và số ngày luyện mỗi tuần.
+  Chỉ thao tác **Lưu mục tiêu** ghi vào bảng `practice_goals`, mỗi tài khoản
+  có tối đa một dòng. Hướng và bậc ứng tuyển độc lập với kinh nghiệm hiện tại
+  và ghi chú vị trí trong `candidate_profiles`. Không tự sửa hồ sơ hoặc phiên cũ.
+- Sau lần lưu đầu tiên, người học có thể làm bài kiểm tra đầu vào 6 câu
+  hoặc chọn **Để sau**. Việc bỏ qua giữ mục tiêu và không tạo phiên.
+  Khi mở thiết lập phiên mới, lựa chọn tường minh có ưu tiên cao nhất,
+  sau đó là phân tích JD hợp lệ, mục tiêu đã lưu và cuối cùng là hồ sơ ứng viên.
+- Số ngày ban đầu áp dụng ngay cho tuần hiện tại. Thay đổi số ngày có hiệu lực
+  vào thứ Hai kế tiếp theo giờ Việt Nam. Chọn lại số ngày đang áp dụng để hủy
+  lịch đã hẹn. Các ngày đã luyện trong tuần vẫn được tính.
+
+Xem [hợp đồng mục tiêu và tiến độ](api_contract.md#practice-goals) để biết
+cách tính chuỗi ngày, xử lý biểu mẫu và dữ liệu trả về.
+
 ## Mật khẩu và phiên
 
 - Mật khẩu dài 8–256 ký tự; Unicode được chuẩn hóa NFC. Cho phép khoảng trắng,

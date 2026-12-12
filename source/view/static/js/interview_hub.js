@@ -65,7 +65,7 @@
   function syncQuestionCountAndStructure(levelValue) {
     const hasJd = hasAttachedJd();
     const isIntern = levelValue === "intern";
-    const qCount = (hasJd || !isIntern) ? 7 : 6;
+    const qCount = sessionKindInput?.value === "diagnostic" || (!hasJd && isIntern) ? 6 : 7;
     const isEn = isEnglishLocale();
 
     if (summaryCount) summaryCount.textContent = String(qCount);
@@ -234,8 +234,9 @@
     };
     const fullPayload = { ...basePayload };
     if (trackCards.length && trackSelect && trackSelect.value) fullPayload.track = trackSelect.value;
-    if (sessionKindInput && sessionKindInput.value && sessionKindInput.value !== "standard") {
+    if (sessionKindInput?.value) {
       fullPayload.session_kind = sessionKindInput.value;
+      if (sessionKindInput.value === "diagnostic") fullPayload.target_question_count = 6;
     }
     if (jdAnalysisInput && jdAnalysisInput.value) {
       fullPayload.jd_analysis_id = jdAnalysisInput.value;
@@ -247,7 +248,7 @@
         created = await api.createSession(fullPayload);
       } catch (firstErr) {
         // Graceful fallback if backend schema has not yet enabled extra v2 fields/split levels
-        if (firstErr && firstErr.status === 422) {
+        if (firstErr && firstErr.status === 422 && !sessionKindInput?.value) {
           const fallbackPayload = {
             ...basePayload,
             level: ["intern", "fresher"].includes(basePayload.level) ? "intern_fresher" : basePayload.level,

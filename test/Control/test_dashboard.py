@@ -191,10 +191,10 @@ def test_dashboard_updates_in_real_time_across_session_lifecycle_and_isolates_ow
         assert sum(b["solved"] for b in live["kpis"]["difficulty_breakdown"]) == 1
         assert live["kpis"]["experience_points"] == 10
         assert live["kpis"]["code_answered_count"] == 1
-        assert live["kpis"]["current_streak_days"] == 0
-        assert live["kpis"]["longest_streak_days"] == 0
+        assert live["kpis"]["current_streak_days"] == 1
+        assert live["kpis"]["longest_streak_days"] == 1
         assert live["heatmap"]["total_activities_52w"] >= 2
-        assert live["heatmap"]["total_active_days_52w"] == 0
+        assert live["heatmap"]["total_active_days_52w"] == 1
         today_cells = [d for d in live["heatmap"]["days"] if d["is_today"]]
         assert len(today_cells) == 1
         assert today_cells[0]["answers_count"] == 1
@@ -327,11 +327,12 @@ def test_dashboard_service_keeps_unresolved_distinct_from_zero_and_computes_stre
     assert summary.kpis.decidable_evaluations_count == 1
     assert summary.kpis.unresolved_evaluations_count == 1
     assert summary.kpis.evaluated_answers_count == 2
-    # Active-day and streak counting are intentionally disabled on the Dashboard.
-    assert summary.kpis.current_streak_days == 0
-    assert summary.kpis.longest_streak_days == 0
+    # Submissions count even when rubric evidence remains unresolved.
+    assert summary.kpis.current_streak_days == 2
+    assert summary.kpis.longest_streak_days == 2
     assert summary.kpis.streak_goal_days == 7
-    assert summary.heatmap.total_active_days_52w == 0
+    assert summary.heatmap.total_active_days_52w == 2
+    assert summary.heatmap.total_active_days_90d == 2
 
 
 @pytest.mark.parametrize("scores, expected", [((6, 0), 50.0), ((3, 6), 62.5), ((0, 0), 0.0)])
@@ -956,7 +957,7 @@ def test_dashboard_year_filter_and_activity_events_for_prior_years(
         assert prior_payload["heatmap"]["available_years"] == [prior_year]
         assert len(prior_payload["heatmap"]["days"]) in (365, 366)
         assert prior_payload["heatmap"]["total_activities_52w"] == 2
-        assert prior_payload["heatmap"]["total_active_days_52w"] == 0
+        assert prior_payload["heatmap"]["total_active_days_52w"] == 1
 
         events = prior_payload["activity_events"]
         assert len(events) == 2

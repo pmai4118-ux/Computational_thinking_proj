@@ -6,7 +6,7 @@
 {% set selected_language = selected_language | default("vi") %}
 {% set jd_analysis_id = jd_analysis_id | default("") %}
 {% set ui_is_intern = (selected_level == "intern") %}
-{% set initial_q_count = 7 if (jd_analysis_id or not ui_is_intern) else 6 %}
+{% set initial_q_count = 7 if not is_diagnostic and (jd_analysis_id or not ui_is_intern) else 6 %}
 {% set active_lang = current_lang() %}
 
 {% block title %}{{ 'Phòng phỏng vấn ảo — Thiết lập phiên — interviewUS' | tr }}{% endblock %}

@@ -66,7 +66,9 @@ def test_account_groups_preferences_and_translates_optional_details(tmp_path: Pa
             panel = html.split('id="account-device-heading"', 1)[1].split("</section>", 1)[0]
             for key in ("theme", "lang", "sound"):
                 assert panel.count(f"data-{key}-mode=") == 2
-            assert 'action="/auth/logout"' in panel
+            security = html.split('id="account-security"', 1)[1].split("</section>", 1)[0]
+            assert 'action="/auth/logout"' in security
+            assert 'action="/auth/account/password"' in security
 
 
 def test_notifications_page_renders_in_vi_and_en_with_search_clear(tmp_path: Path) -> None:
@@ -114,8 +116,9 @@ def test_notifications_page_renders_in_vi_and_en_with_search_clear(tmp_path: Pat
 
         en_account = client.get("/auth/account")
         assert en_account.status_code == 200
-        assert "Account &amp; Personal Goals" in en_account.text or "Account & Personal Goals" in en_account.text
-        assert "Save profile &amp; goal" in en_account.text or "Save profile & goal" in en_account.text
+        assert 'data-i18n="goal.settings">Settings &amp; goals</h1>' in en_account.text
+        assert 'data-i18n="goal.save_profile">Save profile</span>' in en_account.text
+        assert 'data-i18n="goal.setting">Set a goal</span>' in en_account.text
 
         en_interview = client.get("/interview")
         assert en_interview.status_code == 200

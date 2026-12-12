@@ -193,6 +193,50 @@ evaluate. Summary giữ tối đa hai lượt đánh giá đồng thời, gộp 
 thái chồng nhau và giữ nguyên bài gốc khi provider lỗi.
 
 
+<a id="practice-goals"></a>
+## Mục tiêu và tiến độ luyện tập — 12/12/2026
+
+Các trang và hành động dưới đây yêu cầu đăng nhập. Tài khoản lấy từ middleware,
+phiên lấy theo owner đã xác thực. Biểu mẫu ghi dữ liệu phải cùng nguồn.
+
+| Đường dẫn | Hành vi |
+| --- | --- |
+| `GET /goals` | Các bước `step=1,2,3` chỉ chọn, xem lại và xem trước câu hỏi. Không ghi mục tiêu. |
+| `POST /goals` | Nhận `track` là `python_backend` hoặc `java_backend`, `level` là `intern` hoặc `fresher`, `days` là số nguyên từ 1 đến 7. Trả 400 nếu sai lựa chọn, 403 nếu sai nguồn và 503 kèm lựa chọn để thử lại nếu không ghi được. Lần đầu chuyển 303 đến `/goals/saved`. Khi sửa, quay về tài khoản hoặc dashboard theo `origin`. |
+| `GET /goals/saved` | Mời làm bài đầu vào. `POST /setup` với `session_kind=diagnostic` tạo bài 6 câu. Chọn để sau chỉ mở dashboard. |
+| `POST /goals/practice` | Đọc lại gợi ý của chính tài khoản. Ưu tiên trở về phiên đang làm. Chỉ tạo phiên một câu khi `question_id` khớp gợi ý hiện tại, nếu đã thay đổi thì chuyển về dashboard có thông báo. |
+
+Khi tạo phiên, `session_kind=standard` tường minh giữ chế độ phỏng vấn thường
+kể cả ở lần đầu. Client cũ bỏ qua trường này vẫn dùng quy tắc tự chọn bài đầu vào.
+
+`GET /api/dashboard` bổ sung các trường sau cho trang Hôm nay và Tài khoản.
+
+- `goal` bằng `null` nếu chưa thiết lập. Khi có mục tiêu, trả `track`, `level`,
+  `weekly_days` đang áp dụng và cặp `pending_days`, `pending_from` (ngày ISO) nếu
+  đổi lịch vào thứ Hai tới. Lịch đến hạn được áp dụng khi đọc.
+- `progress` gồm `active_days`, `available_days` (còn có thể luyện, kể cả hôm nay
+  nếu chưa nộp), `practiced_today`, `next_monday`, `remaining_days` và `percent`.
+  Hai trường cuối bằng `null` khi chưa đặt mục tiêu. Phần trăm làm tròn và tối đa 100.
+- `suggestion` bằng `null` nếu chưa có mục tiêu, đang làm dở hoặc hết câu phù hợp.
+  Nếu có, trả `question_id`, `title` và `reason` thuộc `first`, `retry`, `practice`.
+  Chỉ gợi ý luyện lại khi kết quả đã mở của cùng hướng có tiêu chí chưa đạt kèm
+  bằng chứng. `retry_criterion` là nhãn tiêu chí nếu mã tiêu chí đó vẫn khớp
+  rubric của câu được đề xuất, còn lại trả `null`. Câu hỏi cần có nguồn
+  được xác minh và rubric đã duyệt.
+  `has_diagnostic` cho biết có bài đầu vào đang làm hoặc đã hoàn thành trong lịch sử.
+- Ngày tính theo UTC+7, tuần từ thứ Hai đến Chủ nhật. Mỗi ngày có ít nhất một
+  câu đã nộp được tính một lần, gồm bài đầu vào. Mở phiên, lưu nháp hoặc chỉ xem
+  kết quả không cộng ngày. `kpis.current_streak_days` là chuỗi liên tiếp kết thúc
+  hôm nay hoặc hôm qua. `longest_streak_days` tính trên toàn bộ lịch sử.
+  `streak_goal_days` giữ cho client cũ, ưu tiên đọc `goal.weekly_days` để phân biệt
+  chưa đặt mục tiêu. Lọc năm không thay đổi tiến độ tuần hay chuỗi ngày.
+- `recent_sessions` và `activity_events` bổ sung `session_kind`.
+  `activity_events` có thêm `track_label`, `question_id` (phiên một
+  câu). Lịch và hoạt động gần đây dùng ngày nộp thực tế. Mức màu theo
+  `answers_count` là 0, 1, 2–3, 4–5, 6 trở lên. Một câu sửa nhiều lần trong cùng
+  phiên và cùng ngày tính một lần. Các trường tổng số hoạt động cũ vẫn bao gồm
+  cả lượt mở phiên.
+
 ## Trang lịch sử phiên — cập nhật 09/12/2026
 
 - Danh sách lịch sử hiển thị phiên có câu trả lời đã nộp, phiên đã kết thúc chủ động,

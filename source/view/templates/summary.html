@@ -14,7 +14,11 @@
 
   <header class="v2-summary-header app-page-header">
     <div class="app-page-header__copy v2-summary-header__copy">
-      <h1 id="summary-heading" data-i18n-phrase="{{ 'Tổng kết phiên luyện tập' }}">{{ 'Tổng kết phiên luyện tập' | tr }}</h1>
+      {% if session.session_kind == "diagnostic" %}
+        <h1 id="summary-heading" data-i18n="goal.results">{{ t('goal.results') }}</h1>
+      {% else %}
+        <h1 id="summary-heading" data-i18n-phrase="{{ 'Tổng kết phiên luyện tập' }}">{{ 'Tổng kết phiên luyện tập' | tr }}</h1>
+      {% endif %}
       {% if session_display is defined and session_display %}
         <div class="v2-summary-header__meta">
           {% if session_display.subtitle %}<span>{{ session_display.subtitle }}</span>{% endif %}
@@ -30,6 +34,9 @@
     </div>
 
     <div class="action-row v2-summary-header__actions">
+      {% if session.session_kind == "diagnostic" or session.session_kind == "practice_single" %}
+        <a class="btn btn--primary" href="/dashboard">{{ icon('home', 16) }} <span data-i18n="goal.home">{{ t('goal.home') }}</span></a>
+      {% endif %}
       <a class="btn btn--secondary" href="/setup">
         <span data-i18n-phrase="{{ 'Bắt đầu phiên mới' }}">{{ 'Bắt đầu phiên mới' | tr }}</span>
       </a>

@@ -1,28 +1,84 @@
 {% extends "base.html" %}
 {% set nav_active = "account" %}
+{% import "partials/practice_goal.html" as goal_ui with context %}
 {% set active_lang = lang | default(current_lang()) %}
-{% block title %}{{ 'Tài khoản & Mục tiêu — interviewUS' | tr }}{% endblock %}
+{% block title %}{{ t('goal.settings') }} — interviewUS{% endblock %}
 {% block body_class %}candidate-page-body{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/auth.css?v={{ asset_v | default('20261211-v3') }}">{% endblock %}
+{% block extra_head %}
+  <link rel="stylesheet" href="/static/css/auth.css?v={{ asset_v }}">
+  <link rel="stylesheet" href="/static/css/goals.css?v={{ asset_v }}">
+{% endblock %}
 
 {% block content %}
 <div class="candidate-page v2-account-page">
-  <header class="v2-account-header">
-    <div>
-      <h1 data-i18n-phrase="Tài khoản & Mục tiêu cá nhân">{{ 'Tài khoản & Mục tiêu cá nhân' | tr }}</h1>
-    </div>
+  <header class="v2-account-header goal-account-heading">
+    <a class="goal-link" href="/dashboard">{{ icon('arrow-left', 16) }} {{ goal_ui.label('today') }}</a>
+    <h1 data-i18n="goal.settings">{{ t('goal.settings') }}</h1>
   </header>
+  {% if goal_saved %}<div class="alert alert--status" role="status">{{ goal_ui.label('saved') }}</div>{% endif %}
 
   {% if profile_error %}<div class="alert alert--error" role="alert"><span data-i18n-error-phrase="{{ profile_error }}">{{ ui_error(profile_error) }}</span></div>{% endif %}
   {% if profile_saved %}<div class="alert alert--status" role="status" data-i18n-phrase="Đã lưu hồ sơ của bạn.">{{ 'Đã lưu hồ sơ của bạn.' | tr }}</div>{% endif %}
   {% if password_error %}<div class="alert alert--error" role="alert"><span data-i18n-error-phrase="{{ password_error }}">{{ ui_error(password_error) }}</span></div>{% endif %}
   {% if password_changed %}<div class="alert alert--status" role="status" data-i18n-phrase="Mật khẩu đã được cập nhật.">{{ 'Mật khẩu đã được cập nhật.' | tr }}</div>{% endif %}
 
-  <div class="v2-account-stack">
-    <!-- Card 1: Personal Info & Career Goal (F18 / D15v3 — Sole Primary CTA) -->
-    <form class="card v2-account-card" id="candidate-profile" method="post" action="/auth/account/profile">
+  {% if dashboard %}
+    {% set goal = dashboard.goal %}
+    <div class="goal-account-grid">
+      <section class="card goal-account-profile" aria-labelledby="account-name">
+        <span class="goal-avatar" aria-hidden="true">{{ display_name.split()[0][0] | upper }}{% if display_name.split() | length > 1 %}{{ display_name.split()[-1][0] | upper }}{% endif %}</span>
+        <h2 id="account-name">{{ display_name }}</h2>
+        <p>{{ email }}</p>
+        <div>
+          <span>{{ goal_ui.label('stage') }}</span>
+          <strong>{{ goal_ui.label('stage_' ~ profile.career_stage if profile.career_stage else 'stage_unknown') }}</strong>
+        </div>
+      </section>
+      <section class="card goal-account-target" aria-labelledby="goal-settings-heading">
+        <div class="goal-card-head">
+          <h2 id="goal-settings-heading">{{ icon('target', 24) }} {{ goal_ui.label('goal_title') }}</h2>
+          {% if goal %}{{ goal_ui.edit_link('account') }}{% endif %}
+        </div>
+        {% if goal %}
+          {{ goal_ui.summary(goal) }}
+          {{ goal_ui.pending(goal) }}
+        {% else %}
+          <h3>{{ goal_ui.label('empty_goal') }}</h3>
+          <p>{{ goal_ui.label('empty_hint') }}</p>
+          <a class="btn btn--primary" href="/goals?origin=account">{{ goal_ui.label('setting') }} {{ icon('arrow-right', 16) }}</a>
+        {% endif %}
+      </section>
+    </div>
+    {% set active = dashboard.progress.active_days %}
+    {% set current = dashboard.kpis.current_streak_days %}
+    {% set best = dashboard.kpis.longest_streak_days %}
+    <section class="card goal-account-habits" aria-labelledby="goal-habits-heading">
+      <div class="goal-card-head">
+        <h2 id="goal-habits-heading">{{ goal_ui.label('habits') }}</h2>
+        <a class="goal-link" href="/dashboard#dash-streak-heading">{{ goal_ui.label('progress') }} {{ icon('arrow-right', 16) }}</a>
+      </div>
+      <dl class="goal-habit-list">
+        <div><dt>{{ goal_ui.label('this_week') }}</dt>
+          <dd>{{ active }}{% if goal %}/{{ goal.weekly_days }}{% endif %} {{ goal_ui.label('day_single' if (goal.weekly_days if goal else active) == 1 else 'day_total') }}</dd>
+        </div>
+        {% for key, count in [('current',current), ('record',best)] %}
+          <div><dt>{{ goal_ui.label(key) }}</dt><dd>{{ count }} {{ goal_ui.label('day_single' if count == 1 else 'day_total') }}</dd></div>
+        {% endfor %}
+      </dl>
+      <p>{{ goal_ui.label('habit_info') }}</p>
+    </section>
+    {{ goal_ui.editor(dashboard, 'account') }}
+  {% endif %}
+
+  <div class="v2-account-stack" data-account-sections data-selected-panel="{{ 'account-security' if password_error or password_changed else 'candidate-profile' if profile_error or profile_saved else '' }}">
+    <nav class="card goal-settings-menu" aria-label="{{ t('goal.account_nav') }}" data-i18n-aria-label="goal.account_nav">
+      {% for panel, symbol, key in [('candidate-profile','user','personal'),('account-device','volume-on','interface'),('account-security','shield','security')] %}
+        <a href="#{{ panel }}" aria-controls="{{ panel }}" data-account-toggle>{{ icon(symbol, 20) }} {{ goal_ui.label(key) }} {{ icon('chevron-right', 17) }}</a>
+      {% endfor %}
+    </nav>
+    <form class="card v2-account-card" id="candidate-profile" method="post" action="/auth/account/profile" data-account-panel>
       <div class="v2-account-card__head">
-        <h2 id="candidate-profile-heading" data-i18n-phrase="Thông tin cá nhân & Mục tiêu nghề nghiệp (tùy chọn)">{{ 'Thông tin cá nhân & Mục tiêu nghề nghiệp (tùy chọn)' | tr }}</h2>
+        <h2 id="candidate-profile-heading">{{ goal_ui.label('personal') }}</h2>
       </div>
 
       <div class="v2-account-form-grid">
@@ -38,7 +94,7 @@
         </div>
 
         <div class="candidate-field form-field v2-account-field--full">
-          <label class="form-label" for="profile-target-position" data-i18n-phrase="Vị trí mục tiêu">{{ 'Vị trí mục tiêu' | tr }}</label>
+          <label class="form-label" for="profile-target-position">{{ goal_ui.label('legacy') }}</label>
           <input id="profile-target-position" name="target_position" class="form-input" type="text" value="{{ values.get('target_position', profile.target_position) }}" maxlength="120" placeholder="{{ 'Ví dụ: Java / Python Backend Intern' | tr }}" data-i18n-placeholder-phrase="Ví dụ: Java / Python Backend Intern">
         </div>
       </div>
@@ -119,14 +175,12 @@
       </details>
 
       <div class="v2-account-card__actions">
-        <button class="btn btn--primary" type="submit" data-i18n-phrase="Lưu hồ sơ và mục tiêu">{{ 'Lưu hồ sơ và mục tiêu' | tr }}</button>
+        <button class="btn btn--primary" type="submit">{{ goal_ui.label('save_profile') }}</button>
       </div>
     </form>
 
-    <!-- Row 2: F18 / D15v3 2-Column Split: PasswordCard (Left) + Theme & Session Safety Card (Right) -->
-    <div class="v2-account-split">
-      <!-- Card 2: Password & Security -->
-      <form class="card v2-account-card" id="account-security" method="post" action="/auth/account/password">
+    <section class="card v2-account-card" id="account-security" data-account-panel>
+      <form method="post" action="/auth/account/password">
         <div class="v2-account-card__head">
           <h2 data-i18n-phrase="Đổi mật khẩu">{{ 'Đổi mật khẩu' | tr }}</h2>
         </div>
@@ -170,9 +224,16 @@
           <button class="btn btn--secondary" type="submit" data-i18n-phrase="Cập nhật mật khẩu">{{ 'Cập nhật mật khẩu' | tr }}</button>
         </div>
       </form>
+      <form method="post" action="/auth/logout">
+        <button class="btn--danger-outline auth-signout" type="submit">
+          {{ icon('logout', 16) }}
+          <span data-i18n-phrase="Đăng xuất khỏi trình duyệt này">{{ 'Đăng xuất khỏi trình duyệt này' | tr }}</span>
+        </button>
+      </form>
+    </section>
 
-      <section class="card v2-account-card" aria-labelledby="account-device-heading">
-        <h2 id="account-device-heading" data-i18n="account.device_heading">{{ t('account.device_heading') }}</h2>
+      <section class="card v2-account-card" id="account-device" aria-labelledby="account-device-heading" data-account-panel>
+        <h2 id="account-device-heading">{{ goal_ui.label('interface') }}</h2>
         <div class="v2-account-pref-row">
           <div class="v2-account-pref-group">
             <span class="v2-account-pref-label" data-i18n="settings.quick_theme">{{ t('settings.quick_theme') }}</span>
@@ -208,19 +269,12 @@
         </div>
 
         <p class="v2-account-pref-note" data-i18n="settings.lang_desc">{{ t('settings.lang_desc') }}</p>
-
-        <div class="v2-account-card__actions v2-account-card__actions--start">
-          <form method="post" action="/auth/logout">
-            <button class="btn--danger-outline auth-signout" type="submit">
-              {{ icon('logout', 16) }}
-              <span data-i18n-phrase="Đăng xuất khỏi trình duyệt này">{{ 'Đăng xuất khỏi trình duyệt này' | tr }}</span>
-            </button>
-          </form>
-        </div>
       </section>
-    </div>
   </div>
 </div>
 {% endblock %}
 
-{% block extra_scripts %}<script src="/static/js/auth.js?v={{ asset_v | default('20261211-v3') }}" defer></script>{% endblock %}
+{% block extra_scripts %}
+  <script src="/static/js/auth.js?v={{ asset_v }}" defer></script>
+  <script src="/static/js/goals.js?v={{ asset_v }}" defer></script>
+{% endblock %}

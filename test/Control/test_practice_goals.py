@@ -1,0 +1,396 @@
+"""Acceptance tests for the goal, optional assessment and practice-day flow."""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+import pytest
+
+from source.config import ProviderMode, Settings
+from source.main import create_app
+from source.Model.account import Account
+from source.Model.evaluation import (
+    CriterionCheck,
+    CriterionStatus,
+    EvaluationResult,
+    EvaluationStatus,
+    Evidence,
+)
+from source.Model.ids import AnswerId, EvaluationId, SessionId
+from source.Model.interview import Answer, Session, SessionState
+from source.Model.practice_goal import PracticeGoal
+from source.Model.repositories.account_repository import MemoryAccountRepository, SQLiteAccountRepository
+from source.Model.repositories.interfaces import RepositoryError
+from source.service.dashboard_service import DashboardService
+from source.service.practice_goal_service import PracticeGoalService, practice_progress
+from test.fixtures.repositories import InMemoryRepositoryStore
+
+ORIGIN = {"Origin": "http://testserver"}
+CHOICES = {"track": "java_backend", "level": "fresher", "days": "3"}
+
+
+def _register(client: TestClient, *, name: str = "student", next_url: str = "/dashboard"):
+    password = "Goal-Fixture-Only!2026"
+    return client.post(
+        "/auth/register", headers=ORIGIN, follow_redirects=False,
+        data={
+            "display_name": "Minh Anh", "email": f"{name}@example.test",
+            "password": password, "password_confirm": password, "next": next_url,
+        },
+    )
+
+
+def _save_and_exit(client: TestClient, session: dict) -> None:
+    question = session["current_question"]
+    response = client.put(
+        f"/api/sessions/{session['session_id']}/draft", json={
+            "question_id": question["id"], "question_version": question["version"],
+            "text": "Synthetic unfinished answer.", "keep_in_history": True,
+        },
+    )
+    assert response.status_code == 200
+
+
+@pytest.fixture
+def goal_app(tmp_path: Path):
+    store = InMemoryRepositoryStore()
+    return create_app(
+        settings=Settings(provider=ProviderMode.FIXTURE, database_path=tmp_path / "fixture.sqlite3"),
+        content_repo=store, session_repo=store, evaluation_repo=store, auto_seed=True,
+    )
+
+
+def test_goal_wizard_saves_only_on_confirmation_and_keeps_account_scope(goal_app) -> None:
+    with TestClient(goal_app) as client, TestClient(goal_app) as other:
+        assert _register(client).headers["location"] == "/goals"
+        assert "Bạn muốn ứng tuyển vị trí nào?" in client.get("/goals").text
+        for step in (2, 3):
+            response = client.get("/goals", params={"step": step, **CHOICES})
+            assert response.status_code == 200
+            assert "no-store" in response.headers["cache-control"]
+            assert 'name="track" value="java_backend"' in response.text
+        assert "Tìm vị trí chèn bằng tìm kiếm nhị phân" in response.text
+        assert client.get("/api/dashboard").json()["goal"] is None
+        assert client.get("/goals/saved", follow_redirects=False).headers["location"] == "/goals"
+        assert 'href="/goals"' in client.get("/dashboard").text
+
+        assert client.post("/goals", data=CHOICES, headers={"Origin": "https://other.test"}).status_code == 403
+        for key, value in [("track", "unknown"), ("level", "junior"), ("days", "0"),
+                           ("days", "8"), ("days", "3.2"), ("days", "")]:
+            bad = client.post("/goals", data={**CHOICES, key: value}, headers=ORIGIN)
+            assert bad.status_code == 400
+            assert 'role="alert"' in bad.text
+        assert client.get("/api/dashboard").json()["goal"] is None
+
+        saved = client.post("/goals", data=CHOICES, headers=ORIGIN)
+        assert saved.url.path == "/goals/saved"
+        assert "Bạn có muốn làm bài kiểm tra đầu vào không?" in saved.text
+        assert 'name="session_kind" value="diagnostic"' in saved.text
+        assert 'href="/dashboard"' in saved.text
+        assert client.get("/goals/saved").status_code == 200
+        state = client.get("/api/dashboard").json()
+        assert state["history_total"] == 0
+        assert not state["has_diagnostic"]
+        assert state["goal"]["weekly_days"] == 3
+        assert state["progress"]["percent"] == 0
+        assert state["suggestion"]["question_id"].startswith("algo.c04.bisect_left_bounds")
+        page = client.get("/dashboard").text
+        assert "Java Backend · Fresher" in page
+        assert 'id="goal-editor"' in page and 'data-dash-hm4w-grid' in page
+        assert page.count('data-dash-hm4w-grid') == 1
+        assert 'data-dash-personal="assessment" hidden' not in page
+        assert "Tìm vị trí chèn bằng tìm kiếm nhị phân" in page
+        account = client.get("/auth/account").text
+        assert "Mục tiêu phỏng vấn" in account
+        assert "3 ngày mỗi tuần" in account
+        assert 'id="goal-editor"' in account
+
+        assert _register(other, name="second", next_url="/question-bank").headers["location"] == "/question-bank"
+        assert other.get("/api/dashboard").json()["goal"] is None
+        assert other.get("/api/dashboard").json()["suggestion"] is None
+        assert other.post("/goals/practice", headers=ORIGIN).url.path == "/dashboard"
+        assert other.get("/api/dashboard").json()["history_total"] == 0
+
+
+def test_skip_does_not_force_first_standard_interview_and_goal_seeds_setup(goal_app) -> None:
+    with TestClient(goal_app) as client:
+        _register(client)
+        client.post("/goals", data=CHOICES, headers=ORIGIN)
+        setup = client.get("/setup").text
+        assert 'value="java_backend" selected' in setup
+        assert 'value="fresher" selected' in setup
+        assert 'value="python_backend" selected' in client.get("/setup?track=python_backend").text
+        assert 'id="summary-count-text">7<' in setup
+        result = client.post("/setup", data={**CHOICES, "session_kind": "standard"}, headers=ORIGIN)
+        session = client.get("/api" + result.url.path).json()
+        assert session["session_kind"] == "standard"
+        assert session["track"] == "java_backend"
+        assert session["progress"]["total_questions"] == 7
+        assert client.get("/api/dashboard").json()["history_total"] == 0
+        _save_and_exit(client, session)
+        state = client.get("/api/dashboard").json()
+        assert state["progress"]["active_days"] == 0
+        assert state["kpis"]["current_streak_days"] == 0
+        assert state["heatmap"]["total_active_days_52w"] == 0
+        assert next(day for day in state["heatmap"]["days"] if day["is_today"])["level"] == 0
+        assert state["resume_session_id"] == session["session_id"]
+        assert state["suggestion"] is None
+        update = client.post("/goals", headers=ORIGIN, data={
+            "origin": "account", "track": "python_backend", "level": "intern", "days": "5",
+        })
+        assert update.url.path == "/auth/account"
+        goal = client.get("/api/dashboard").json()["goal"]
+        assert goal["weekly_days"] == 3 and goal["pending_days"] == 5
+        assert goal["level"] == "intern" and goal["track"] == "python_backend"
+        assert client.get("/api" + result.url.path).json()["track"] == "java_backend"
+        assert 'value="python_backend" selected' in client.get("/setup").text
+
+
+@pytest.mark.parametrize("track,lang", [("python_backend", "en"), ("java_backend", "vi")])
+def test_diagnostic_is_opt_in_and_six_submissions_give_one_day(goal_app, track, lang) -> None:
+    with TestClient(goal_app) as client:
+        _register(client)
+        client.get(f"/goals?lang={lang}")
+        client.post("/goals", headers=ORIGIN, data={**CHOICES, "track": track})
+        assert 'id="summary-count-text">6<' in client.get("/setup?mode=diagnostic").text
+        created = client.post("/setup", headers=ORIGIN, data={
+            "session_kind": "diagnostic", "language": lang, "level": "fresher",
+            "track": track, "evaluation_timing": "after_session",
+        }, follow_redirects=False)
+        assert created.status_code == 303
+        path = created.headers["location"]
+        session = client.get("/api" + path).json()
+        assert session["session_kind"] == "diagnostic"
+        assert session["progress"]["total_questions"] == 6
+        assert session["track"] == track
+        assert session["language"] == lang
+        for index in range(6):
+            q = session["current_question"]
+            result = client.post("/api" + path + "/answers", json={
+                "question_id": q["id"], "question_version": q["version"],
+                "client_submission_id": f"diagnostic-{index}", "text": "Synthetic test answer.",
+            })
+            assert result.status_code == 201
+            session = client.post("/api" + path + "/next", json={"from_question_index": index}).json()
+        state = client.get("/api/dashboard").json()
+        assert state["has_diagnostic"]
+        assert state["progress"]["active_days"] == 1
+        assert state["progress"]["percent"] == 33
+        assert state["kpis"]["current_streak_days"] == 1
+        assert state["kpis"]["answered_questions_total"] == 6
+        assert next(day for day in state["heatmap"]["days"] if day["is_today"])["level"] == 4
+        en_state = client.get("/api/dashboard", headers={"X-Display-Locale": "en"}).json()
+        assert en_state["recent_sessions"][0]["kind_label"] == "Baseline assessment"
+        assert en_state["recent_sessions"][0]["title"].startswith("Baseline assessment #")
+        assert en_state["activity_events"][0]["kind_label"] == "Baseline assessment"
+        home = client.get("/dashboard").text
+        assert 'data-dash-personal="assessment" hidden' in home
+        assert 'href="/setup?mode=diagnostic"' not in home
+        summary = client.get(path + "/summary").text
+        assert 'data-i18n="goal.results"' in summary and 'data-i18n="goal.home"' in summary
+
+
+def test_one_question_uses_saved_role_and_protects_against_stale_recommendation(goal_app) -> None:
+    with TestClient(goal_app) as client:
+        _register(client)
+        client.post("/goals", data=CHOICES, headers=ORIGIN)
+        suggested = client.get("/api/dashboard").json()["suggestion"]["question_id"]
+        assert client.post("/goals/practice", headers=ORIGIN, data={"question_id": "other"}).url.path == "/dashboard"
+        assert client.get("/api/dashboard").json()["history_total"] == 0
+        opened = client.post("/goals/practice", headers=ORIGIN, data={"question_id": suggested})
+        session = client.get("/api" + opened.url.path).json()
+        assert session["track"] == "java_backend"
+        assert session["level"] == "fresher"
+        assert session["session_kind"] == "practice_single"
+        assert session["current_question"]["id"] == suggested
+        _save_and_exit(client, session)
+        again = client.post("/goals/practice", headers=ORIGIN, data={"question_id": suggested})
+        assert opened.url.path == again.url.path
+        assert client.get("/api/dashboard").json()["history_total"] == 1
+
+
+def test_goal_survives_sqlite_restart_without_overwriting_experience(tmp_path: Path) -> None:
+    settings = Settings(provider=ProviderMode.FIXTURE, database_path=tmp_path / "goals.sqlite3")
+    with TestClient(create_app(settings=settings, auto_seed=True)) as client:
+        assert _register(client).status_code == 303
+        profile = client.post("/auth/account/profile", headers=ORIGIN, data={
+            "display_name": "Minh Anh", "career_stage": "intern",
+            "target_position": "Java Backend Intern",
+        }, follow_redirects=False)
+        assert profile.status_code == 303
+        wizard = client.get("/goals").text
+        assert 'value="java_backend" checked' in wizard
+        assert 'value="intern" checked' in wizard
+        assert client.get("/api/dashboard").json()["goal"] is None
+        assert client.post("/goals", headers=ORIGIN, data=CHOICES).url.path == "/goals/saved"
+        updated = client.post("/goals", headers=ORIGIN, data={
+            **CHOICES, "track": "python_backend", "days": "4", "origin": "dashboard",
+        })
+        assert updated.url.path == "/dashboard"
+        previous = client.get("/api/dashboard").json()["goal"]
+        assert previous["weekly_days"] == 3 and previous["pending_days"] == 4
+
+    with TestClient(create_app(settings=settings, auto_seed=True)) as client:
+        assert client.get("/goals", follow_redirects=False).status_code == 303
+        login = client.post("/auth/login", headers=ORIGIN, data={
+            "email": "student@example.test", "password": "Goal-Fixture-Only!2026",
+        }, follow_redirects=False)
+        assert login.status_code == 303
+        assert client.get("/api/dashboard").json()["goal"] == previous
+        assert "Java Backend Intern" in client.get("/auth/account").text
+        setup = client.get("/setup").text
+        assert 'value="python_backend" selected' in setup
+        assert 'value="fresher" selected' in setup
+
+
+def test_failed_goal_write_preserves_choices_and_allows_retry(goal_app, monkeypatch) -> None:
+    def refuse_write(*_args):
+        raise RepositoryError("Simulated database failure")
+
+    choices = {**CHOICES, "level": "intern", "days": "6"}
+    with TestClient(goal_app) as client:
+        _register(client)
+        with monkeypatch.context() as patch:
+            patch.setattr(MemoryAccountRepository, "save_practice_goal", refuse_write)
+            result = client.post("/goals", headers=ORIGIN, data=choices)
+        assert result.status_code == 503
+        assert 'role="alert"' in result.text
+        assert "Simulated database failure" not in result.text
+        for key, value in choices.items():
+            assert f'name="{key}" value="{value}"' in result.text
+        assert client.get("/api/dashboard").json()["goal"] is None
+        assert client.post("/goals", headers=ORIGIN, data=choices).url.path == "/goals/saved"
+
+
+@pytest.mark.parametrize("with_evidence", [False, True])
+def test_dashboard_retry_names_only_a_supported_gap(goal_app, with_evidence: bool) -> None:
+    repo = goal_app.state.container.session_repo
+    with TestClient(goal_app) as client:
+        _register(client)
+        client.post("/goals", headers=ORIGIN, data=CHOICES)
+        qid = client.get("/api/dashboard").json()["suggestion"]["question_id"]
+        opened = client.post("/goals/practice", headers=ORIGIN, data={"question_id": qid})
+        session_id = SessionId(opened.url.path.split("/")[-1])
+        question = next(q for q in repo.list_approved_questions(
+            role="backend_developer", level="intern_fresher", language="vi",
+        ) if q.id == qid)
+        criterion = repo.get_rubric(question.rubric_ref).criteria[0]
+        answer = Answer(
+            id=AnswerId("answer.retry"), revision=1, session_id=session_id,
+            question_ref=question.ref, rubric_ref=question.rubric_ref,
+            text="Synthetic answer.", submitted_at=datetime.now(UTC), client_submission_id="retry-1",
+        )
+        repo.save_answer(answer)
+        evidence = Evidence(answer_ref=answer.ref, observation="No invariant was provided.")
+        repo.save_evaluation(EvaluationResult(
+            id=EvaluationId("eval.retry"), version=1, status=EvaluationStatus.COMPLETED,
+            answer_ref=answer.ref, question_ref=question.ref, rubric_ref=question.rubric_ref,
+            criterion_checks=(CriterionCheck(
+                criterion_id=criterion.id, status=CriterionStatus.UNMET, score=0,
+                evidence=(evidence,) if with_evidence else (), explanation="Needs an invariant.",
+            ),),
+            total_score=0, maximum_score=2, evaluated_at=datetime.now(UTC),
+        ))
+        assert client.get("/api/dashboard").json()["suggestion"] is None
+        repo.advance_session(session_id, 0)
+        suggestion = client.get("/api/dashboard").json()["suggestion"]
+        if with_evidence:
+            assert suggestion["reason"] == "retry" and suggestion["question_id"] == qid
+            assert suggestion["retry_criterion"] == criterion.label
+            assert criterion.label in client.get("/dashboard").text
+        else:
+            assert suggestion["reason"] == "practice" and suggestion["question_id"] != qid
+            assert suggestion["retry_criterion"] is None
+
+
+def test_reaching_weekly_target_links_to_the_submission_that_counted(goal_app) -> None:
+    with TestClient(goal_app) as client:
+        _register(client)
+        client.post("/goals", headers=ORIGIN, data={**CHOICES, "days": "1"})
+        suggested = client.get("/api/dashboard").json()["suggestion"]["question_id"]
+        opened = client.post("/goals/practice", headers=ORIGIN, data={"question_id": suggested})
+        api_path = "/api" + opened.url.path
+        question = client.get(api_path).json()["current_question"]
+        response = client.post(api_path + "/answers", json={
+            "question_id": suggested, "question_version": question["version"],
+            "client_submission_id": "goal-practice-1", "text": "Synthetic Java answer.",
+        })
+        assert response.status_code == 201
+        client.post(api_path + "/next", json={"from_question_index": 0})
+        home = client.get("/dashboard").text
+        assert "Bạn đã luyện 1 ngày trong tuần này" in home
+        assert f'href="{opened.url.path}/summary">Xem lại bài làm' in home
+        state = client.get("/api/dashboard").json()
+        assert state["progress"]["percent"] == 100
+        assert state["progress"]["remaining_days"] == 0
+        historic = client.get("/api/dashboard?year=2022").json()
+        assert historic["progress"] == state["progress"]
+        assert historic["kpis"]["current_streak_days"] == 1
+        assert historic["heatmap"]["total_active_days_52w"] == 0
+
+
+def test_sqlite_weekly_goal_rollover_and_cancel(tmp_path: Path) -> None:
+    path = tmp_path / "accounts.sqlite3"
+    repo = SQLiteAccountRepository(path)
+    repo.create(Account("u", "u@example.test", None, datetime.now(UTC)))
+    goals = PracticeGoalService(repo, InMemoryRepositoryStore())
+    sunday = date(2026, 12, 13)
+    monday = sunday + timedelta(days=1)
+    assert goals.save("u", "java_backend", "intern", 3, today=sunday).weekly_days == 3
+    scheduled = goals.save("u", "python_backend", "fresher", 7, today=sunday)
+    assert scheduled == PracticeGoal("python_backend", "fresher", 3, 7, monday)
+    other = PracticeGoalService(SQLiteAccountRepository(path), InMemoryRepositoryStore())
+    assert other.read("u", today=sunday) == scheduled
+    assert other.read("u", today=monday) == PracticeGoal("python_backend", "fresher", 7)
+    assert other.save("u", "java_backend", "intern", 1, today=monday).pending_from == date(2026, 12, 21)
+    assert other.save("u", "java_backend", "intern", 7, today=monday).pending_days is None
+    assert goals.read("u", today=date(2026, 12, 21)) == PracticeGoal("java_backend", "intern", 7)
+
+
+def test_progress_streak_week_boundary_and_saturation() -> None:
+    goal = PracticeGoal("python_backend", "intern", 1)
+    monday = date(2026, 12, 14)
+    days = {monday + timedelta(days=d) for d in (-8, -7, -6, -5, -2, -1, 0, 1, 8)}
+    progress = practice_progress(days, monday, goal)
+    assert progress.active_days == 1
+    assert progress.current_streak == 3 and progress.longest_streak == 4
+    assert progress.percent == 100 and progress.remaining_days == 0
+    wednesday = practice_progress(days, monday + timedelta(days=2), goal)
+    assert wednesday.active_days == 2 and wednesday.percent == 100
+    assert wednesday.current_streak == 4 and not wednesday.practiced_today
+    thursday = practice_progress(days, monday + timedelta(days=3), None)
+    assert thursday.current_streak == 0 and thursday.longest_streak == 4
+    assert thursday.percent is None and thursday.remaining_days is None
+
+
+def test_multiple_answers_across_vietnam_midnight_keep_both_days(goal_app) -> None:
+    repo = goal_app.state.container.session_repo
+    questions = repo.list_approved_questions(
+        role="backend_developer", level="intern_fresher", language="vi"
+    )[:3]
+    sunday = datetime(2026, 12, 13, 16, 59, tzinfo=UTC)
+    monday = sunday + timedelta(minutes=1)
+    session = Session(
+        id=SessionId("session.midnight"), owner_token_hash="local-owner", role="backend_developer",
+        level="intern_fresher", language="vi", state=SessionState.IN_PROGRESS, current_index=0,
+        question_refs=tuple(q.ref for q in questions), created_at=sunday, updated_at=sunday,
+    )
+    repo.create_session(session)
+    for index, submitted in enumerate([sunday, monday, monday + timedelta(minutes=1)]):
+        q = questions[index]
+        repo.save_answer(Answer(
+            id=AnswerId(f"answer.midnight.{index}"), revision=1, session_id=session.id,
+            question_ref=q.ref, rubric_ref=q.rubric_ref, text=f"Test answer {index}",
+            submitted_at=submitted, client_submission_id=f"synthetic-{index}",
+        ))
+        repo.advance_session(session.id, index)
+    summary = DashboardService(content_repo=repo, session_repo=repo, evaluation_repo=repo).build(
+        owner_token_hash="local-owner", now=monday + timedelta(hours=2),
+    )
+    assert summary.kpis.current_streak_days == 2
+    assert summary.heatmap.total_active_days_52w == 2
+    assert summary.progress.active_days == 1
+    assert summary.kpis.answered_questions_total == 3
+    assert [d.answers_count for d in summary.heatmap.days if d.answers_count] == [1, 2]
