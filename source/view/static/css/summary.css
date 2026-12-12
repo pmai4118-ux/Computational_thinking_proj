@@ -462,11 +462,17 @@
   border-bottom: 1px solid var(--border-hairline);
 }
 
+html body:not(#_) .session-finding-disclosure > summary:not([hidden]),
 .session-finding-disclosure > summary {
   list-style: none;
   cursor: pointer;
   position: relative;
-  padding-right: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  padding-right: 22px;
 }
 
 .session-finding-disclosure > summary::-webkit-details-marker {

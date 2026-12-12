@@ -72,13 +72,7 @@
 
       <details class="v2-account-more"{% if profile_error %} open{% endif %}>
         <summary class="v2-account-more__summary">
-          <span>
-            {% if active_lang == 'en' %}
-              Education &amp; contact details (optional)
-            {% else %}
-              Thông tin học tập &amp; liên hệ (tùy chọn)
-            {% endif %}
-          </span>
+          <span data-i18n="account.more_details_toggle">{{ t('account.more_details_toggle') }}</span>
           {{ icon('chevron-down', 16, 'ui-icon v2-account-more__chev') }}
         </summary>
         <div class="v2-account-form-grid v2-account-more__grid">
@@ -206,13 +200,7 @@
 
     <!-- Card 4: F18 / D15v3 Horizontal Preferences Card (Theme, Language & Sound) -->
     <section class="card v2-account-card v2-account-prefs-card" aria-labelledby="account-prefs-heading">
-      <h2 id="account-prefs-heading">
-        {% if active_lang == 'en' %}
-          Appearance, language &amp; sound
-        {% else %}
-          Giao diện, ngôn ngữ &amp; âm thanh
-        {% endif %}
-      </h2>
+      <h2 id="account-prefs-heading" data-i18n="account.prefs_heading">{{ t('account.prefs_heading') }}</h2>
 
       <div class="v2-account-pref-row">
         <div class="v2-account-pref-group">

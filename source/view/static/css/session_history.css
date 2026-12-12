@@ -162,7 +162,7 @@
 /* 5-Column Full History Grid (F17 D14v3) */
 .v2-history-table-head {
   display: grid;
-  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1.2fr) minmax(0, 0.85fr) minmax(0, 0.85fr) auto;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1.1fr) minmax(112px, 0.8fr) minmax(195px, 1.15fr) auto;
   gap: clamp(14px, 1.5vw, 24px);
   align-items: center;
   padding: 6px 6px 10px;
@@ -228,7 +228,7 @@
 }
 
 .v2-history-card--full .v2-history-row {
-  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1.2fr) minmax(0, 0.85fr) minmax(0, 0.85fr) auto;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1.1fr) minmax(112px, 0.8fr) minmax(195px, 1.15fr) auto;
 }
 
 .v2-history-col {
@@ -277,7 +277,8 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 .v2-history-col--action {

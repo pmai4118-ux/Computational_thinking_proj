@@ -115,11 +115,11 @@ body.dashboard-body {
   }
 }
 
-/* Auth split layout sits cleanly on the Warm Paper / Dark Charcoal canvas */
+/* Auth split layout sits cleanly on the Warm Paper / Dark Charcoal canvas,
+ * while the left form column (.v2-auth-form-col) keeps pure --bg-surface (#FFFFFF light / #1C1D22 dark) per Figma F10. */
 body.auth-page,
 body.auth-page .v2-public-shell,
-body.auth-page .v2-auth-shell,
-body.auth-page .v2-auth-form-col {
+body.auth-page .v2-auth-shell {
   background: var(--color-canvas);
 }
 

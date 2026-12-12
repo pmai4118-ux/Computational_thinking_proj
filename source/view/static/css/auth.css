@@ -844,6 +844,8 @@ body.candidate-page-body .v2-account-card__actions--start {
 body.candidate-page-body .v2-account-segmented {
   display: inline-flex;
   align-items: center;
+  align-self: flex-start;
+  flex: 0 0 auto;
   gap: 4px;
   width: fit-content;
   max-width: 100%;

@@ -1906,5 +1906,11 @@
   "phrase.de5af64576b3": "Tùy chọn phiên phỏng vấn",
   "phrase.89387be49f9a": "Tùy chọn nhanh trong phiên",
   "phrase.f7e036eefe4d": "Điều hướng nhanh trong câu hỏi",
-  "phrase.65978e209e0c": "Xem lại đề"
+  "phrase.65978e209e0c": "Xem lại đề",
+  "dash.mobile_answered_label": "Đã trả lời",
+  "dash.rubric_note_scored": "Điểm trung bình từ các câu có kết quả đủ căn cứ.",
+  "dash.rubric_note_unresolved": "Các câu chưa đủ căn cứ được tách riêng, không tính 0 điểm vào trung bình.",
+  "dash.rubric_note_empty": "Hoàn thành và chấm ít nhất một câu trả lời để xem điểm rubric trung bình tại đây.",
+  "dash.gaps_no_sessions": "Hoàn thành một phiên để thấy điểm cần cải thiện được tổng hợp từ căn cứ bài làm.",
+  "dash.year_modal_caption": "Mẫu lịch theo ngày"
 }

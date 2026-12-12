@@ -1906,5 +1906,11 @@
   "phrase.de5af64576b3": "Interview session options",
   "phrase.89387be49f9a": "Quick session options",
   "phrase.f7e036eefe4d": "Quick navigation within the question",
-  "phrase.65978e209e0c": "Review the prompt"
+  "phrase.65978e209e0c": "Review the prompt",
+  "dash.mobile_answered_label": "Answered",
+  "dash.rubric_note_scored": "Average score across questions with sufficient rubric evidence.",
+  "dash.rubric_note_unresolved": "Unresolved answers stay separate from zero and are excluded from the average until sufficient evidence is observed.",
+  "dash.rubric_note_empty": "Complete and evaluate at least one answer to see your average rubric score here.",
+  "dash.gaps_no_sessions": "Complete a session to see areas for improvement grounded in your answer evidence.",
+  "dash.year_modal_caption": "Daily activity log"
 }

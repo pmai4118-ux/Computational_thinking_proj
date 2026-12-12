@@ -353,13 +353,13 @@ body.dashboard-body .dash-ring-arc-fill {
   transition: opacity 160ms ease, stroke-width 160ms ease;
 }
 
-body.dashboard-body .dash-ring-arc-track--foundational { stroke: var(--diff-foundational-track); }
+body.dashboard-body .dash-ring-arc-track--foundational { stroke: var(--dash-hm-l0); }
 body.dashboard-body .dash-ring-arc-fill--foundational  { stroke: var(--diff-foundational-arc); }
-body.dashboard-body .dash-ring-arc-track--applied      { stroke: var(--diff-applied-track); }
+body.dashboard-body .dash-ring-arc-track--applied      { stroke: var(--dash-hm-l0); }
 body.dashboard-body .dash-ring-arc-fill--applied       { stroke: var(--diff-applied-arc); }
-body.dashboard-body .dash-ring-arc-track--intermediate { stroke: var(--diff-intermediate-track); }
+body.dashboard-body .dash-ring-arc-track--intermediate { stroke: var(--dash-hm-l0); }
 body.dashboard-body .dash-ring-arc-fill--intermediate  { stroke: var(--diff-intermediate-arc); }
-body.dashboard-body .dash-ring-arc-track--advanced     { stroke: var(--diff-advanced-track); }
+body.dashboard-body .dash-ring-arc-track--advanced     { stroke: var(--dash-hm-l0); }
 body.dashboard-body .dash-ring-arc-fill--advanced      { stroke: var(--diff-advanced-arc); }
 body.dashboard-body .dash-ring-arc-track--rubric       { stroke: var(--dash-hm-l0); }
 body.dashboard-body .dash-ring-arc-fill--rubric        { stroke: var(--primary-default); }

@@ -214,7 +214,28 @@
 
     const titleWrap = node("div", "v2-outcome-title-wrap");
     const category = categoryName(outcome.category);
-    const questionTitle = outcome.question_title?.trim() || category || localeText("Câu trả lời kỹ thuật");
+    const hasCategoryChip = Boolean(outcome.category && categoryNamesBase[outcome.category]);
+    let promptTitle = "";
+    if (typeof outcome.question_prompt === "string" && outcome.question_prompt.trim()) {
+      const firstLine = outcome.question_prompt
+        .trim()
+        .split(/\r?\n/)[0]
+        .replace(/^#+\s*/, "")
+        .replace(/^[-*]\s+/, "")
+        .trim();
+      if (firstLine.length > 104) {
+        const cut = firstLine.slice(0, 104);
+        const lastSpace = cut.lastIndexOf(" ");
+        promptTitle = `${(lastSpace > 48 ? cut.slice(0, lastSpace) : cut).trim()}…`;
+      } else {
+        promptTitle = firstLine;
+      }
+    }
+    const questionTitle =
+      outcome.question_title?.trim() ||
+      promptTitle ||
+      (hasCategoryChip ? localeText("Câu trả lời kỹ thuật") : category) ||
+      localeText("Câu trả lời kỹ thuật");
     titleWrap.append(inlineMdNode("h3", "v2-outcome-title", questionTitle));
 
     if (outcome.unresolved_criteria_count > 0) {

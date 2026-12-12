@@ -147,7 +147,7 @@
 
   <div class="dash-mobile-kpis" aria-label="{{ 'Số liệu tóm tắt' | tr }}">
     <div class="dash-mobile-kpi">
-      <span class="dash-mobile-kpi__label">{% if active_lang == 'en' %}Answered{% else %}Đã trả lời{% endif %}</span>
+      <span class="dash-mobile-kpi__label" data-i18n="dash.mobile_answered_label">{{ t('dash.mobile_answered_label') }}</span>
       <strong class="dash-mobile-kpi__val" data-dash-mobile-answered>{{ k.answered_questions_total }}{% if active_lang == 'en' %} Qs{% else %} câu{% endif %}</strong>
       <span class="dash-mobile-kpi__sub" data-dash-mobile-7d>{% if active_lang == 'en' %}+{{ k.answered_last_7_days }} in 7 days{% else %}+{{ k.answered_last_7_days }} trong 7 ngày{% endif %}</span>
     </div>
@@ -163,7 +163,7 @@
     <!-- Left Card: Tiến độ câu hỏi (V3 segmented tabs: Số câu đã giải | Điểm rubric) -->
     <section class="card dash-stats-card" aria-labelledby="dash-stats-heading" data-dash-stats-card>
       <div class="dash-card-head">
-        <h2 id="dash-stats-heading">{% if active_lang == 'en' %}Question progress{% else %}Tiến độ câu hỏi{% endif %}</h2>
+        <h2 id="dash-stats-heading" data-i18n="dash.progress_title">{{ t('dash.progress_title') }}</h2>
         <a class="v2-inline-link" href="/question-bank">
           <span data-i18n="nav.question_bank">{{ t('nav.question_bank') }}</span>
           {{ icon('arrow-right', 14) }}
@@ -177,8 +177,9 @@
                 id="dash-tab-solved"
                 aria-selected="true"
                 aria-controls="dash-panel-solved"
-                data-dash-progress-tab="solved">
-          {% if active_lang == 'en' %}Solved questions{% else %}Số câu đã giải{% endif %}
+                data-dash-progress-tab="solved"
+                data-i18n="dash.progress_tab_solved">
+          {{ t('dash.progress_tab_solved') }}
         </button>
         <button type="button"
                 class="dash-progress-tab"
@@ -231,7 +232,7 @@
             </span>
             <span class="dash-ring-sub" data-dash-rubric-sub>
               {% if k.rubric_average_percent is not none %}
-                <span>{% if active_lang == 'en' %}Average score{% else %}Điểm trung bình{% endif %}</span>
+                <span data-i18n="dash.rubric_avg_short">{{ t('dash.rubric_avg_short') }}</span>
               {% elif k.pending_evaluations_count > 0 %}
                 <span>{{ t('dash.pending_count', n=k.pending_evaluations_count) }}</span>
               {% elif k.unresolved_evaluations_count > 0 %}
@@ -283,27 +284,13 @@
               {{ t('dash.stats_not_scored') }}
             {% endif %}
           </p>
-          <p class="dash-rubric-panel__desc" data-dash-rubric-note>
-            {% if k.rubric_average_percent is not none %}
-              {% if active_lang == 'en' %}
-                Average score across questions with sufficient rubric evidence.
-              {% else %}
-                Điểm trung bình từ các câu có kết quả đủ căn cứ.
-              {% endif %}
-            {% elif k.unresolved_evaluations_count > 0 %}
-              {% if active_lang == 'en' %}
-                Unresolved answers stay separate from zero and are excluded from the average until sufficient evidence is observed.
-              {% else %}
-                Các câu chưa đủ căn cứ được tách riêng, không tính 0 điểm vào trung bình.
-              {% endif %}
-            {% else %}
-              {% if active_lang == 'en' %}
-                Complete and evaluate at least one answer to see your average rubric score here.
-              {% else %}
-                Hoàn thành và chấm ít nhất một câu trả lời để xem điểm rubric trung bình tại đây.
-              {% endif %}
-            {% endif %}
-          </p>
+          {% if k.rubric_average_percent is not none %}
+            <p class="dash-rubric-panel__desc" data-dash-rubric-note data-i18n="dash.rubric_note_scored">{{ t('dash.rubric_note_scored') }}</p>
+          {% elif k.unresolved_evaluations_count > 0 %}
+            <p class="dash-rubric-panel__desc" data-dash-rubric-note data-i18n="dash.rubric_note_unresolved">{{ t('dash.rubric_note_unresolved') }}</p>
+          {% else %}
+            <p class="dash-rubric-panel__desc" data-dash-rubric-note data-i18n="dash.rubric_note_empty">{{ t('dash.rubric_note_empty') }}</p>
+          {% endif %}
         </div>
       </div>
     </section>
@@ -326,13 +313,7 @@
               {% endif %}
             </p>
           {% else %}
-            <p class="dash-streak-card__empty">
-              {% if active_lang == 'en' %}
-                Submit 1 answer today to start your streak
-              {% else %}
-                Nộp 1 câu hôm nay để bắt đầu chuỗi
-              {% endif %}
-            </p>
+            <p class="dash-streak-card__empty" data-i18n="dash.streak_empty">{{ t('dash.streak_empty') }}</p>
           {% endif %}
         </div>
       </section>
@@ -351,13 +332,7 @@
             {% if dashboard.history_total > 0 %}
               <p data-i18n="dash.gaps_no_evals">{{ t('dash.gaps_no_evals') }}</p>
             {% else %}
-              <p>
-                {% if active_lang == 'en' %}
-                  Complete a session to see areas for improvement grounded in your answer evidence.
-                {% else %}
-                  Hoàn thành một phiên để thấy điểm cần cải thiện được tổng hợp từ căn cứ bài làm.
-                {% endif %}
-              </p>
+              <p data-i18n="dash.gaps_no_sessions">{{ t('dash.gaps_no_sessions') }}</p>
             {% endif %}
           </div>
         </div>
@@ -374,7 +349,7 @@
               data-dash-year-modal-open
               aria-haspopup="dialog"
               aria-controls="dash-year-modal">
-        <span>{% if active_lang == 'en' %}View full year{% else %}Xem lịch cả năm{% endif %}</span>
+        <span data-i18n="dash.year_modal_open">{{ t('dash.year_modal_open') }}</span>
         {{ icon('arrow-right', 14) }}
       </button>
     </div>
@@ -382,7 +357,7 @@
     <div class="dash-activity-split">
       <!-- Left: Compact 4-Week Cobalt Heatmap -->
       <div class="dash-hm4w" aria-label="{{ 'Lịch sử hoạt động luyện tập' | tr }}" data-i18n-aria-label-phrase="Lịch sử hoạt động luyện tập">
-        <h3 class="dash-hm4w__title">{% if active_lang == 'en' %}Last 4 weeks{% else %}4 tuần gần nhất{% endif %}</h3>
+        <h3 class="dash-hm4w__title" data-i18n="dash.heatmap_4w_title">{{ t('dash.heatmap_4w_title') }}</h3>
 
         <div class="dash-hm4w__grid" role="group" aria-label="{{ 'Lịch sử hoạt động theo ngày' | tr }}" data-dash-hm4w-grid></div>
 
@@ -396,20 +371,14 @@
           <span data-i18n-phrase="Nhiều">{{ 'Nhiều' | tr }}</span>
         </div>
 
-        <p class="dash-hm4w__hint" data-dash-hm4w-hint>
-          {% if active_lang == 'en' %}
-            Select a day to filter the activity list beside it.
-          {% else %}
-            Chọn ngày để lọc danh sách bên cạnh.
-          {% endif %}
-        </p>
+        <p class="dash-hm4w__hint" data-dash-hm4w-hint data-i18n="dash.heatmap_4w_hint">{{ t('dash.heatmap_4w_hint') }}</p>
       </div>
 
       <!-- Right: Recent Activity Timeline & Interactive Date Filter -->
       <div class="dash-recent-panel">
         <div class="dash-activity-head">
           <div class="dash-activity-head__left">
-            <h3 class="dash-activity-heading">{% if active_lang == 'en' %}Recent activity{% else %}Hoạt động gần đây{% endif %}</h3>
+            <h3 class="dash-activity-heading" data-i18n="dash.recent_activity_title">{{ t('dash.recent_activity_title') }}</h3>
             <div class="dash-activity-filter" data-dash-activity-filter hidden>
               <span class="dash-activity-filter__label" data-dash-activity-filter-label></span>
               <button type="button"
@@ -457,9 +426,7 @@
     <div class="dash-year-modal__backdrop" data-dash-year-modal-close></div>
     <div class="dash-year-modal__dialog" data-dash-heatmap-card>
       <div class="dash-year-modal__top">
-        <h2 id="dash-year-modal-title" class="dash-year-modal__title">
-          {% if active_lang == 'en' %}Full-year activity calendar{% else %}Lịch hoạt động cả năm{% endif %}
-        </h2>
+        <h2 id="dash-year-modal-title" class="dash-year-modal__title" data-i18n="dash.year_modal_title">{{ t('dash.year_modal_title') }}</h2>
         <button type="button"
                 class="btn btn--secondary dash-year-modal__close"
                 data-dash-year-modal-close
@@ -542,11 +509,7 @@
           <span data-i18n-phrase="Nhiều">{{ 'Nhiều' | tr }}</span>
         </div>
         <span class="dash-year-modal__caption">
-          {% if active_lang == 'en' %}
-            Daily activity log{% if demo_mode_label %} · Demo data{% endif %}
-          {% else %}
-            Mẫu lịch theo ngày{% if demo_mode_label %} · Dữ liệu minh họa{% endif %}
-          {% endif %}
+          <span data-i18n="dash.year_modal_caption">{{ t('dash.year_modal_caption') }}</span>{% if demo_mode_label %} · <span data-i18n-phrase="Dữ liệu minh họa">{{ 'Dữ liệu minh họa' | tr }}</span>{% endif %}
         </span>
       </div>
     </div>
