@@ -3,8 +3,8 @@
 
 {% block title %}{{ 'Tổng kết phiên — interviewUS' | tr }}{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="/static/css/results.css?v={{ asset_v | default('20261204-v3') }}">
-<link rel="stylesheet" href="/static/css/summary.css?v={{ asset_v | default('20261204-v3') }}">
+<link rel="stylesheet" href="/static/css/results.css?v={{ asset_v | default('20261212-v3') }}">
+<link rel="stylesheet" href="/static/css/summary.css?v={{ asset_v | default('20261212-v3') }}">
 {% endblock %}
 
 {% block content %}
@@ -24,6 +24,9 @@
           {% if session_display.duration_label %}<span>{{ session_display.duration_label }}</span>{% endif %}
         </div>
       {% endif %}
+      <p class="v2-summary-disclaimer" data-i18n-phrase="{{ 'Kết quả phản ánh riêng các câu trong phiên này — không phải điểm đánh giá năng lực tổng thể.' }}">
+        {{ 'Kết quả phản ánh riêng các câu trong phiên này — không phải điểm đánh giá năng lực tổng thể.' | tr }}
+      </p>
     </div>
 
     <div class="action-row v2-summary-header__actions">

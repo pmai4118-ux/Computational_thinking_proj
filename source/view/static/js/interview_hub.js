@@ -19,8 +19,12 @@
 
   const submitBtn = document.querySelector("#start-session-btn");
   const apiErrorBox = document.querySelector("#setup-api-error");
+  const summaryTrack = document.querySelector("#summary-track-text");
+  const summaryLevel = document.querySelector("#summary-level-text");
+  const summaryMode = document.querySelector("#summary-mode-text");
   const summaryCount = document.querySelector("#summary-count-text");
   const summaryDuration = document.querySelector("#summary-duration-text");
+  const mobileSummaryMeta = document.querySelector("#setup-mobile-summary-meta");
   const seventhSlot = document.querySelector("#slot-preview-7");
 
   function isEnglishLocale() {
@@ -67,10 +71,29 @@
     if (summaryCount) summaryCount.textContent = String(qCount);
     if (summaryDuration) {
       summaryDuration.textContent = qCount === 7
-        ? (isEn ? "30–35 minutes" : "30–35 phút")
-        : ui("setup.summary_duration_val", isEn ? "25–35 minutes" : "25–35 phút");
+        ? (isEn ? "30–35 min (estimated)" : "30–35 phút (ước tính)")
+        : ui("setup.summary_duration_val", isEn ? "25–35 min (estimated)" : "25–35 phút (ước tính)");
     }
     if (seventhSlot) seventhSlot.hidden = qCount < 7;
+    if (summaryTrack) {
+      summaryTrack.textContent = trackSelect?.value === "java_backend" ? "Java Backend" : "Python Backend";
+    }
+    if (summaryLevel) {
+      summaryLevel.textContent = isIntern ? "Intern" : "Fresher";
+    }
+    if (summaryMode) {
+      const guided = timingInput?.value === "per_question";
+      summaryMode.textContent = guided
+        ? (isEn ? "Guided practice" : "Luyện có hướng dẫn")
+        : (isEn ? "Realistic simulation" : "Mô phỏng thực tế");
+    }
+    if (mobileSummaryMeta) {
+      const trackText = trackSelect?.value === "java_backend" ? "Java Backend" : "Python Backend";
+      const levelText = isIntern ? "Intern" : "Fresher";
+      mobileSummaryMeta.textContent = isEn
+        ? `${trackText} · ${levelText} · ${qCount} questions`
+        : `${trackText} · ${levelText} · ${qCount} câu`;
+    }
   }
 
   function setSelectedTrack(track) {
@@ -82,6 +105,7 @@
       card.tabIndex = selected ? 0 : -1;
       updateRadioVisual(card, selected);
     }
+    syncQuestionCountAndStructure(levelSelect?.value || "fresher");
   }
 
   function setSelectedLevel(level) {
@@ -105,6 +129,7 @@
       card.setAttribute("aria-pressed", isSelected ? "true" : "false");
       updateRadioVisual(card, isSelected);
     }
+    syncQuestionCountAndStructure(levelSelect?.value || "fresher");
   }
 
   function bindRadioCards(cards, attribute, select) {

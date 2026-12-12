@@ -3,8 +3,8 @@
 
 {% block title %}{{ 'Hướng dẫn ôn tập — interviewUS' | tr }}{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="/static/css/results.css?v={{ asset_v | default('20261204-v3') }}">
-<link rel="stylesheet" href="/static/css/exercise.css?v={{ asset_v | default('20261204-v3') }}">
+<link rel="stylesheet" href="/static/css/results.css?v={{ asset_v | default('20261212-v3') }}">
+<link rel="stylesheet" href="/static/css/exercise.css?v={{ asset_v | default('20261212-v3') }}">
 {% endblock %}
 
 {% block content %}
@@ -35,7 +35,7 @@
     </div>
   </header>
 
-  <div id="exercise-error" class="alert alert--error" role="alert" tabindex="-1" hidden></div>
+  <div id="exercise-error" class="card v2-exercise-state-card v2-exercise-state-card--error" role="alert" tabindex="-1" hidden></div>
   <p id="exercise-status" class="alert alert--status" role="status" aria-live="polite" data-i18n-phrase="{{ 'Đang tải đề xuất từ phiên…' }}">{{ 'Đang tải đề xuất từ phiên…' | tr }}</p>
   <section id="exercise-activity" aria-label="{{ 'Trạng thái tải học liệu' | tr }}" data-i18n-aria-label-phrase="{{ 'Trạng thái tải học liệu' }}" hidden></section>
 
@@ -61,21 +61,25 @@
       </div>
     </footer>
 
-    <div id="exercise-empty" class="card v2-empty-state exercise-empty-card" hidden>
-      <h2 data-i18n-phrase="{{ 'Chưa có bài tập phù hợp' }}">{{ 'Chưa có bài tập phù hợp' | tr }}</h2>
-      <p id="exercise-empty-reason" class="exercise-empty-card__reason text-secondary" data-i18n-phrase="{{ 'Không có đề xuất khớp với điểm thiếu đã xác nhận trong phiên này.' }}">
-        {{ 'Không có đề xuất khớp với điểm thiếu đã xác nhận trong phiên này.' | tr }}
+    <!-- F8b Empty State Card -->
+    <div id="exercise-empty" class="card v2-exercise-state-card exercise-empty-card" hidden>
+      <div class="v2-exercise-state-card__head">
+        {{ icon('book', 20) }}
+        <h2 data-i18n-phrase="{{ 'Chưa có bài ôn phù hợp cho điểm thiếu này' }}">{{ 'Chưa có bài ôn phù hợp cho điểm thiếu này' | tr }}</h2>
+      </div>
+      <p id="exercise-empty-reason" class="exercise-empty-card__reason text-secondary" data-i18n-phrase="{{ 'Danh mục bài thực hành đã kiểm duyệt hiện chưa có bài khớp trực tiếp với tiêu chí còn thiếu. Bạn có thể mở Lộ trình học hoặc Kho câu hỏi để tự chọn chủ đề.' }}">
+        {{ 'Danh mục bài thực hành đã kiểm duyệt hiện chưa có bài khớp trực tiếp với tiêu chí còn thiếu. Bạn có thể mở Lộ trình học hoặc Kho câu hỏi để tự chọn chủ đề.' | tr }}
       </p>
       <div class="action-row exercise-empty-card__actions">
         <a class="btn btn--primary" href="/learning-path">
           <span data-i18n-phrase="{{ 'Xem lộ trình học' }}">{{ 'Xem lộ trình học' | tr }}</span>
           {{ icon('arrow-right', 16) }}
         </a>
-        <a class="btn btn--secondary" href="/question-bank" data-i18n-phrase="{{ 'Xem kho câu hỏi' }}">{{ 'Xem kho câu hỏi' | tr }}</a>
+        <a class="btn btn--secondary" href="/question-bank" data-i18n-phrase="{{ 'Mở Kho câu hỏi' }}">{{ 'Mở Kho câu hỏi' | tr }}</a>
       </div>
     </div>
   </div>
 </section>
 {% endblock %}
 
-{% block extra_scripts %}<script src="/static/js/exercise.js?v={{ asset_v | default('20261204-v3') }}" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="/static/js/exercise.js?v={{ asset_v | default('20261212-v3') }}" defer></script>{% endblock %}
