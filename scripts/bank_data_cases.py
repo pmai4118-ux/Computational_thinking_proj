@@ -1,645 +1,588 @@
-"""10 bilingual (VI + EN) Python backend technical_case topics modeled on Big Tech interviews."""
+"""10 concise bilingual (VI + EN) Data, SQL & Statistics technical_case topics for Intern/Fresher."""
 
 TECHNICAL_CASE_TOPICS = [
     {
-        "slug": "idempotent_payment_webhook",
-        "company": "Stripe",
-        "difficulty": "applied",
-        "source_id": "source.system_design_primer",
-        "vi": {
-            "prompt": "Hệ thống thanh toán (kiểu Stripe) gửi webhook `payment.succeeded` tới backend Python của bạn với cơ chế at-least-once. Khi mạng chập chờn, cùng một `event_id` bị gửi lặp lại 2 lần song song khiến khách hàng bị cộng tiền ví 2 lần. Hãy phân tích nguyên nhân, thiết kế cơ chế xử lý Idempotent an toàn trong Database Transaction, và nêu cách kiểm thử.",
-            "constraints": [
-                "Nhiều worker backend cùng kết nối một PostgreSQL database.",
-                "Nếu cộng tiền ví thất bại thì bản ghi ghi nhận đã xử lý sự kiện cũng phải rollback."
-            ],
-            "criteria": [
-                ("failure_analysis", "Phân tích lỗi trùng lặp do at-least-once và race condition", [
-                    "Nhà cung cấp webhook gửi lại khi timeout/lỗi mạng; kiểm tra `SELECT` trước khi `INSERT` không nguyên tử nên hai request song song đều vượt qua."
-                ]),
-                ("invariant_preservation", "Thiết kế Idempotency Key với UNIQUE constraint và transaction", [
-                    "Tạo bảng `processed_events(event_id TEXT PRIMARY KEY / UNIQUE)` và chèn `event_id` trong cùng DB transaction với thao tác cộng ví; nếu vi phạm UNIQUE thì rollback/bỏ qua và trả HTTP 200."
-                ]),
-                ("test_design", "Kiểm thử gửi trùng tuần tự và song song", [
-                    "Gửi cùng `event_id` hai lần (tuần tự và đồng thời), xác nhận số dư ví chỉ tăng đúng 1 lần và trạng thái rollback nếu bước cộng ví lỗi."
-                ]),
-            ],
-            "grounding": {
-                "environment_assumptions": ["Nhiều worker Python dùng chung PostgreSQL.", "Webhook giao nhận theo chuẩn at-least-once."],
-                "core_invariants": ["Mỗi event_id chỉ làm thay đổi số dư tối đa một lần.", "Bảng dấu vết và số dư nằm trong cùng ranh giới transaction."],
-                "decision_focus": ["Ràng buộc UNIQUE ở tầng DB thay cho check-then-act ở ứng dụng.", "Trả HTTP 200 OK cho sự kiện đã xử lý để bên gửi ngừng retry."],
-                "reference_notes": ["Tham khảo Stripe idempotency & System Design Primer."]
-            },
-            "hints": [
-                ("Bản chất At-Least-Once Delivery", "Hệ thống phân tán luôn có thể gửi cùng một webhook nhiều lần; kiểm tra bằng `SELECT` thông thường vẫn bị race condition khi hai request tới cùng lúc."),
-                ("Chiến lược Idempotency Key ở tầng DB", "Dùng bảng lưu `event_id` có khóa `UNIQUE` hoặc `PRIMARY KEY` và thực hiện `INSERT` trong cùng transaction với cập nhật số dư."),
-                ("Xử lý lỗi & Kiểm thử", "Bắt `IntegrityError` để trả 200 OK mà không cộng tiền lại, và kiểm thử kịch bản 2 request đồng thời cùng `event_id`.")
-            ],
-        },
-        "en": {
-            "prompt": "A payment provider (like Stripe) delivers `payment.succeeded` webhooks with at-least-once semantics. During network retries, the same `event_id` arrives twice concurrently, crediting a user's wallet twice. Analyze the failure, design a database-backed idempotent handler, and describe concurrency tests.",
-            "constraints": [
-                "Multiple Python backend workers share one PostgreSQL database.",
-                "If crediting the wallet fails, the processed-event record must also roll back."
-            ],
-            "criteria": [
-                ("failure_analysis", "Analyze at-least-once duplicate delivery and race condition", [
-                    "Retries occur on timeouts; a non-atomic `SELECT` check before `INSERT` lets two concurrent workers both process the event."
-                ]),
-                ("invariant_preservation", "Enforce DB UNIQUE constraint inside the same transaction", [
-                    "Insert `event_id` into a `processed_events` table with a `UNIQUE` constraint inside the same transaction as the wallet update; catch unique violation and return HTTP 200."
-                ]),
-                ("test_design", "Test sequential and concurrent duplicate deliveries", [
-                    "Send the same `event_id` twice concurrently and verify the wallet increases once, plus verify rollback when wallet update fails."
-                ]),
-            ],
-            "grounding": {
-                "environment_assumptions": ["Multiple Python workers share one PostgreSQL database.", "At-least-once webhook delivery."],
-                "core_invariants": ["Each event_id mutates wallet balance at most once.", "Deduplication record and wallet update share one atomic transaction."],
-                "decision_focus": ["Use DB UNIQUE constraints rather than application-level check-then-act.", "Return 200 OK on duplicates to stop retries."],
-                "reference_notes": ["Adapted from System Design Primer and Stripe webhook patterns."]
-            },
-            "hints": [
-                ("At-Least-Once Concept", "Webhooks may be retried on network timeouts; a separate `SELECT` check still races under concurrent requests."),
-                ("Database Idempotency Key Strategy", "Store `event_id` in a table with a `UNIQUE` constraint inside the exact same DB transaction as the balance update."),
-                ("Error & Concurrency Testing", "Catch `IntegrityError` to return HTTP 200 without double-crediting, and test two parallel deliveries of the same `event_id`.")
-            ],
-        },
-    },
-    {
-        "slug": "cache_aside_invalidation",
-        "company": "Netflix",
-        "difficulty": "applied",
-        "source_id": "source.system_design_primer",
-        "vi": {
-            "prompt": "API lấy thông tin phim/sản phẩm (kiểu Netflix) có tỷ lệ đọc/ghi 100:1 đang quá tải PostgreSQL. Nhóm đề xuất thêm Redis Cache-Aside. Hãy trình bày luồng đọc/ghi Cache-Aside, phân tích nguy cơ dữ liệu cũ (stale data) hoặc Cache Stampede khi cache hết hạn đồng loạt, và nêu cách kiểm thử.",
-            "constraints": [
-                "Nhiều instance FastAPI dùng chung một cụm Redis và PostgreSQL.",
-                "Chấp nhận eventual consistency trong vài giây nhưng không được kẹt dữ liệu cũ vĩnh viễn."
-            ],
-            "criteria": [
-                ("failure_analysis", "Phân tích bất đồng bộ cache-DB và Cache Stampede", [
-                    "Nếu ghi DB xong mà quên xóa cache hoặc ghi cache trước DB dưới tải cao, cache bị giữ dữ liệu cũ; khi hot key hết TTL cùng lúc gây thundering herd / stampede vào DB."
-                ]),
-                ("invariant_preservation", "Thiết kế Cache-Aside an toàn với TTL và xóa cache sau khi commit", [
-                    "Đọc: hit Redis trả ngay, miss đọc DB rồi nạp Redis kèm TTL. Ghi: cập nhật DB trước rồi `DEL` key Redis (delete-on-write) + jitter TTL hoặc singleflight/lock chống stampede."
-                ]),
-                ("test_design", "Kiểm thử hit/miss và invalidation sau khi cập nhật", [
-                    "Kiểm thử đọc lần 1 (miss DB -> nạp cache), đọc lần 2 (hit Redis không query DB), cập nhật DB (cache bị xóa) và đọc lần 3 nhận dữ liệu mới."
-                ]),
-            ],
-            "grounding": {
-                "environment_assumptions": ["Read-heavy 100:1 workload.", "Shared Redis and PostgreSQL."],
-                "core_invariants": ["TTL bounds maximum staleness.", "Write path updates DB before invalidating cache."],
-                "decision_focus": ["Invalidate (DEL) rather than blindly overwriting cache under concurrency.", "Mitigate hot-key stampede via jittered TTL or locking."],
-                "reference_notes": ["Adapted from System Design Primer caching section."]
-            },
-            "hints": [
-                ("Luồng Cache-Aside", "Ứng dụng chịu trách nhiệm đọc Redis trước; khi cache miss thì query DB rồi ghi vào Redis kèm TTL."),
-                ("Chiến lược Invalidation & Chống Stampede", "Khi cập nhật dữ liệu, ưu tiên update DB rồi xóa key cache (`DEL`) thay vì update cache trực tiếp; thêm random TTL jitter để tránh hết hạn đồng loạt."),
-                ("Kiểm thử Hit/Miss/Invalidation", "Đếm số lượt gọi DB trong test để xác nhận cache hit không chạm DB và bản ghi mới xuất hiện ngay sau khi cập nhật.")
-            ],
-        },
-        "en": {
-            "prompt": "A read-heavy (100:1) video/product metadata API (like Netflix) is overloading PostgreSQL. Your team proposes adding a Redis Cache-Aside layer. Explain the read/write Cache-Aside flow, analyze stale data and Cache Stampede risks, and design tests.",
-            "constraints": [
-                "Multiple FastAPI instances share Redis and PostgreSQL.",
-                "Short bounded staleness is acceptable, but stale cache must never persist indefinitely."
-            ],
-            "criteria": [
-                ("failure_analysis", "Analyze cache-DB staleness and Cache Stampede", [
-                    "Concurrent writes or stale-update ordering can leave old data in Redis; simultaneous TTL expiration on a hot key triggers a thundering herd against PostgreSQL."
-                ]),
-                ("invariant_preservation", "Design Cache-Aside with DB-first write invalidation and TTL", [
-                    "Read: check Redis, on miss read DB and populate Redis with TTL. Write: commit DB first, then `DEL` cache key; use TTL jitter or per-key locking for stampedes."
-                ]),
-                ("test_design", "Test cache hit, miss, and write invalidation", [
-                    "Verify miss populates cache, second read hits Redis without DB query, update invalidates key, and third read returns updated data."
-                ]),
-            ],
-            "grounding": {
-                "environment_assumptions": ["100:1 read-heavy API.", "Shared Redis and PostgreSQL."],
-                "core_invariants": ["Bounded staleness via TTL.", "DB is source of truth."],
-                "decision_focus": ["Delete-on-write invalidation.", "TTL jitter / lock for stampede protection."],
-                "reference_notes": ["Adapted from System Design Primer."]
-            },
-            "hints": [
-                ("Cache-Aside Flow", "The application checks Redis first; on a miss, it queries PostgreSQL and writes the result to Redis with a TTL."),
-                ("Invalidation & Stampede Strategy", "Update the DB first and delete (`DEL`) the cache key rather than racing cache writes; add TTL jitter or singleflight locking."),
-                ("Testing Cache Behavior", "Assert DB query count stays 0 on cache hits and fresh data is returned immediately after a write.")
-            ],
-        },
-    },
-    {
-        "slug": "rate_limiter_api_gateway",
-        "company": "Stripe / Uber",
-        "difficulty": "applied",
-        "source_id": "source.system_design_primer",
-        "vi": {
-            "prompt": "Cần thiết kế bộ giới hạn tần suất (Rate Limiter) cho API Python cho phép tối đa 100 request/phút mỗi `api_key` trên hệ thống nhiều server. Vì sao lưu bộ đếm trong `dict` của từng process Python lại bị sai, chọn giải pháp phân tán nào với Redis (và thuật toán Token Bucket / Sliding Window), và kiểm thử ra sao?",
-            "constraints": [
-                "Hệ thống chạy nhiều worker FastAPI sau Load Balancer.",
-                "Không được để race condition khi tăng bộ đếm khiến vượt ngưỡng 100."
-            ],
-            "criteria": [
-                ("failure_analysis", "Phân tích lỗi bộ đếm cục bộ và race condition", [
-                    "Mỗi worker có RAM riêng nên bộ đếm `dict` không chia sẻ được (N worker thành N*100); nếu đọc-kiểm tra-tăng rời rạc trên Redis vẫn bị vượt ngưỡng khi request tới song song."
-                ]),
-                ("invariant_preservation", "Thiết kế Rate Limiter nguyên tử trên Redis", [
-                    "Dùng Redis dùng chung kết hợp Lua script (hoặc `INCR` + `EXPIRE` / Sorted Set Sliding Window nguyên tử) để kiểm tra và ghi nhận request trong một bước atomic, trả HTTP `429 Too Many Requests` kèm `Retry-After`."
-                ]),
-                ("test_design", "Kiểm thử ngưỡng giới hạn và cửa sổ thời gian mới", [
-                    "Gửi 100 request hợp lệ (200), request thứ 101 trả 429, và sau khi hết cửa sổ thời gian gửi lại thành công."
-                ]),
-            ],
-            "grounding": {
-                "environment_assumptions": ["Multi-worker FastAPI behind Load Balancer.", "Shared Redis instance."],
-                "core_invariants": ["Total accepted requests per key per window <= limit."],
-                "decision_focus": ["Centralized atomic Redis operations (Lua / ZSET / INCR).", "HTTP 429 response contract."],
-                "reference_notes": ["Adapted from System Design Primer rate limiting."]
-            },
-            "hints": [
-                ("Hạn chế của In-Memory Dict", "Khi chạy nhiều worker/container, mỗi process giữ một `dict` riêng khiến giới hạn bị nhân lên theo số worker."),
-                ("Chiến lược Atomic Redis", "Dùng Redis làm kho đếm tập trung với Lua script hoặc Sliding Window (Sorted Set) để thao tác kiểm tra + tăng bộ đếm diễn ra nguyên tử."),
-                ("Kiểm thử ranh giới 100 & 101", "Kiểm tra request thứ 100 vẫn thành công, request thứ 101 trả HTTP 429 và reset đúng sau hết cửa sổ.")
-            ],
-        },
-        "en": {
-            "prompt": "Design an API Rate Limiter in Python allowing at most 100 requests/minute per `api_key` across multiple app servers. Why does an in-process Python `dict` fail, which Redis-backed atomic algorithm (Token Bucket / Sliding Window) prevents races, and how do you test it?",
-            "constraints": [
-                "Multiple FastAPI workers behind a Load Balancer.",
-                "Concurrent bursts must not exceed the 100-request cap."
-            ],
-            "criteria": [
-                ("failure_analysis", "Explain per-process state split and non-atomic increment races", [
-                    "In-memory dicts are isolated per worker (effectively allowing N*100 requests); non-atomic read-then-increment on Redis allows burst overruns."
-                ]),
-                ("invariant_preservation", "Use atomic Redis operations and 429 contract", [
-                    "Centralize counters in Redis using an atomic Lua script (Token Bucket or Sliding Window ZSET) and return HTTP `429 Too Many Requests` with `Retry-After`."
-                ]),
-                ("test_design", "Test boundary 100 vs 101 and window reset", [
-                    "Send 100 requests (all succeed), 101st returns 429, and requests succeed again after window expiry."
-                ]),
-            ],
-            "grounding": {
-                "environment_assumptions": ["Multiple FastAPI workers behind Load Balancer.", "Shared Redis."],
-                "core_invariants": ["Accepted requests per key per window <= 100."],
-                "decision_focus": ["Atomic Redis Lua/ZSET rate limiting.", "HTTP 429 + Retry-After."],
-                "reference_notes": ["Adapted from System Design Primer."]
-            },
-            "hints": [
-                ("Why Local Dicts Fail", "Each worker process has separate memory, multiplying the effective rate limit by the number of workers."),
-                ("Atomic Redis Strategy", "Use a centralized Redis store with an atomic Lua script (or Sliding Window Sorted Set) so check-and-increment cannot race."),
-                ("Boundary Tests", "Test the 100th request passes, the 101st returns 429, and the limit resets after the window expires.")
-            ],
-        },
-    },
-    {
-        "slug": "url_shortener_collision",
-        "company": "Meta / TinyURL",
-        "difficulty": "applied",
-        "source_id": "source.system_design_primer",
-        "vi": {
-            "prompt": "Thiết kế backend cho dịch vụ rút gọn liên kết (URL Shortener kiểu TinyURL). Phân tích rủi ro trùng mã ngắn (hash collision) nếu băm URL bằng MD5/SHA256 rồi cắt 7 ký tự đầu, đề xuất cách sinh mã ngắn duy nhất không đụng độ (Base62 / Counter hoặc kiểm tra UNIQUE), và cách tối ưu truy vấn redirect `GET /{code}`.",
-            "constraints": [
-                "Tỷ lệ đọc (redirect) lớn hơn ghi (tạo link) gấp 100 lần.",
-                "Hai URL khác nhau tuyệt đối không được trỏ cùng một mã ngắn."
-            ],
-            "criteria": [
-                ("failure_analysis", "Phân tích nguy cơ đụng độ khi cắt ngắn hash", [
-                    "Cắt 7 ký tự hash có thể gây đụng độ (Birthday Paradox), dẫn đến ghi đè link người khác nếu không kiểm tra tồn tại hoặc không có khóa UNIQUE."
-                ]),
-                ("invariant_preservation", "Sinh mã Base62 duy nhất & tối ưu đọc", [
-                    "Dùng ID tăng dần/sequence hoặc UUID mã hóa Base62 kèm cột `short_code UNIQUE` (xử lý retry nếu random collision), trả HTTP `301`/`302` và cache các mã hot trên Redis."
-                ]),
-                ("test_design", "Kiểm thử tạo mã, chống đụng độ và redirect", [
-                    "Test tạo 2 URL khác nhau sinh 2 mã riêng, truy cập `GET /{code}` trả về 301/302 đúng `Location`, và mã không tồn tại trả 404."
-                ]),
-            ],
-            "grounding": {
-                "environment_assumptions": ["100:1 read/write ratio.", "PostgreSQL + Redis cache."],
-                "core_invariants": ["Each short_code maps to at most one target URL."],
-                "decision_focus": ["Base62 encoding or DB UNIQUE constraint + collision retry.", "Redis cache for hot redirects."],
-                "reference_notes": ["Adapted from System Design Primer TinyURL."]
-            },
-            "hints": [
-                ("Nguy cơ cắt ngắn Hash", "Cắt 6–7 ký tự từ MD5/SHA256 có thể sinh cùng mã cho hai URL khác nhau (hash collision)."),
-                ("Chiến lược Base62 & UNIQUE", "Sinh mã từ ID duy nhất sang Base62 (hoặc random kèm ràng buộc `UNIQUE` trong DB và retry khi trùng) cùng Redis cache cho luồng redirect."),
-                ("Kiểm thử Redirect & 404", "Kiểm tra `Location` header khi redirect thành công, tính duy nhất của `short_code` và HTTP 404 khi mã không tồn tại.")
-            ],
-        },
-        "en": {
-            "prompt": "Design the backend for a URL Shortener (TinyURL). Analyze the collision risk of truncating MD5/SHA256 hashes to 7 characters, propose a collision-safe short code generation strategy (Base62 sequence or UNIQUE + retry), and explain how to scale `GET /{code}` redirects.",
-            "constraints": [
-                "Read-to-write ratio is 100:1.",
-                "Two distinct URLs must never overwrite each other's short code."
-            ],
-            "criteria": [
-                ("failure_analysis", "Analyze truncated hash collision risk", [
-                    "Truncating hashes to 7 chars risks collisions (Birthday Paradox), which silently corrupts mappings unless checked with a DB UNIQUE constraint."
-                ]),
-                ("invariant_preservation", "Ensure unique Base62 code generation and cached reads", [
-                    "Encode a unique sequence/counter into Base62 (or random + DB `UNIQUE` retry), return HTTP `301`/`302` redirects, and cache hot codes in Redis."
-                ]),
-                ("test_design", "Test uniqueness, redirect location, and 404 handling", [
-                    "Verify distinct URLs yield distinct codes, `GET /{code}` returns 301/302 with expected `Location`, and unknown codes return 404."
-                ]),
-            ],
-            "grounding": {
-                "environment_assumptions": ["100:1 read/write ratio.", "SQL DB + Redis cache."],
-                "core_invariants": ["Bijective/unique mapping per short_code."],
-                "decision_focus": ["Base62 sequence or UNIQUE constraint.", "Caching hot redirects."],
-                "reference_notes": ["Adapted from System Design Primer."]
-            },
-            "hints": [
-                ("Truncated Hash Collision", "Taking the first 7 characters of a hash can collide across different URLs, risking overwrites."),
-                ("Base62 & DB UNIQUE Strategy", "Encode a monotonic DB/Snowflake ID in Base62 (or enforce a `UNIQUE` index with retry), and cache hot redirects in Redis."),
-                ("Redirect & 404 Tests", "Assert `301`/`302` `Location` header for valid codes, uniqueness across distinct URLs, and `404` for missing codes.")
-            ],
-        },
-    },
-    {
-        "slug": "n_plus_one_orm_query",
-        "company": "Shopee / Grab",
-        "difficulty": "applied",
+        "slug": "sql_group_by_having",
+        "company": "SQL / Data",
+        "difficulty": "foundational",
         "source_id": "source.c03.concurrent_inventory",
         "vi": {
-            "prompt": "Một endpoint FastAPI lấy danh sách 100 đơn hàng gần nhất kèm tên khách hàng bằng SQLAlchemy ORM bất ngờ tạo ra tới 101 câu truy vấn SQL (1 query lấy 100 đơn + 100 query lấy từng khách hàng). Hãy giải thích bản chất lỗi N+1 query (lazy loading), đề xuất cách sửa bằng Eager Loading (`joinedload` / `selectinload`), và nêu cách test đếm số query.",
-            "constraints": [
-                "Sử dụng SQLAlchemy 2.0 trên PostgreSQL/SQLite.",
-                "Không làm sai lệch kết quả JSON trả về."
-            ],
+            "prompt": "Cho bảng `orders(id, customer_id, amount)`. Làm sao để đếm số đơn hàng của từng khách hàng và chỉ lấy những khách hàng có từ 3 đơn trở lên? Tại sao điều kiện `>= 3` phải đặt ở `HAVING` chứ không phải `WHERE`?",
+            "constraints": ["Dùng SQL chuẩn (`GROUP BY`, `HAVING`)."],
             "criteria": [
-                ("failure_analysis", "Giải thích cơ chế Lazy Loading gây N+1 queries", [
-                    "Truy vấn đầu lấy N đơn hàng; khi serialize từng đơn lại truy cập `order.customer`, ORM mặc định lazy-load kích hoạt thêm N câu `SELECT` riêng lẻ."
+                ("failure_analysis", "Giải thích lý do WHERE không lọc được hàm gộp COUNT", [
+                    "`WHERE` lọc từng dòng dữ liệu thô trước khi gom nhóm, nên chưa có kết quả `COUNT(*)` để so sánh."
                 ]),
-                ("invariant_preservation", "Áp dụng Eager Loading (`selectinload` / `joinedload`)", [
-                    "Dùng `.options(selectinload(Order.customer))` (2 queries tổng cộng) hoặc `joinedload` (1 query `JOIN`) để nạp sẵn quan hệ trước khi trả kết quả."
+                ("invariant_preservation", "Viết đúng truy vấn GROUP BY + HAVING", [
+                    "`SELECT customer_id, COUNT(*) AS order_count FROM orders GROUP BY customer_id HAVING COUNT(*) >= 3;`."
                 ]),
-                ("test_design", "Kiểm thử số lượng SQL queries thực thi", [
-                    "Gắn event listener `before_cursor_execute` trong SQLAlchemy để đếm số query: assert tổng số query <= 2 thay vì 101."
+                ("test_design", "Kiểm thử biên số lượng đơn", [
+                    "Khách có 2 đơn bị loại, khách có đúng 3 đơn được giữ lại."
                 ]),
             ],
             "grounding": {
-                "environment_assumptions": ["SQLAlchemy ORM with relational DB.", "List endpoint returning parent + child fields."],
-                "core_invariants": ["Query count stays O(1) independent of page size N."],
-                "decision_focus": ["selectinload / joinedload eager loading.", "Query count regression test."],
-                "reference_notes": ["Relational ORM performance pattern."]
+                "environment_assumptions": ["Bảng orders có khóa chính id và cột customer_id."],
+                "core_invariants": ["Chỉ trả về khách hàng có COUNT(*) >= 3."],
+                "decision_focus": ["Thứ tự thực thi SQL: WHERE -> GROUP BY -> HAVING."],
+                "reference_notes": ["Cơ bản về thống kê nhóm trong SQL."]
             },
             "hints": [
-                ("Nguyên nhân Lazy Loading", "Khi ORM truy cập thuộc tính quan hệ (`order.customer`) bên trong vòng lặp, mỗi lần truy cập phát sinh thêm 1 câu `SELECT` mới."),
-                ("Giải pháp Eager Loading", "Gắn `.options(selectinload(Order.customer))` hoặc `joinedload` ngay lúc query danh sách để gom thành 1–2 câu SQL cố định."),
-                ("Test đếm số Query", "Dùng SQLAlchemy engine event hook để đếm tổng số lệnh SQL chạy trong một request và assert không tăng theo `N`.")
+                ("Thứ tự chạy SQL", "Trong SQL, `WHERE` chạy trước `GROUP BY`, còn `HAVING` chạy sau `GROUP BY`."),
+                ("Hàm tổng hợp", "`COUNT(*)` chỉ tồn tại sau khi các dòng đã được gom theo `customer_id`."),
+                ("Cú pháp chuẩn", "Dùng `GROUP BY customer_id HAVING COUNT(*) >= 3`.")
             ],
         },
         "en": {
-            "prompt": "A FastAPI endpoint fetching 100 recent orders with customer names via SQLAlchemy ORM issues 101 SQL queries (1 for orders + 100 for customers). Explain why default lazy loading causes this N+1 query problem, how to fix it with eager loading (`selectinload` / `joinedload`), and how to test query counts.",
-            "constraints": [
-                "Assume SQLAlchemy 2.0 with PostgreSQL/SQLite.",
-                "Preserve identical JSON response data."
-            ],
+            "prompt": "Given table `orders(id, customer_id, amount)`, how do you count orders per customer and return only customers with at least 3 orders? Why must `>= 3` be in `HAVING` instead of `WHERE`?",
+            "constraints": ["Use standard SQL (`GROUP BY`, `HAVING`)."],
             "criteria": [
-                ("failure_analysis", "Explain lazy loading causing N+1 queries", [
-                    "The initial query loads N orders; accessing `order.customer` per item during serialization triggers N separate `SELECT` queries."
+                ("failure_analysis", "Explain why WHERE cannot filter COUNT(*)", [
+                    "`WHERE` filters individual rows before grouping, before `COUNT(*)` is computed."
                 ]),
-                ("invariant_preservation", "Apply eager loading (`selectinload` or `joinedload`)", [
-                    "Use `.options(selectinload(Order.customer))` (2 total queries) or `joinedload` (1 `JOIN` query) to prefetch related rows."
+                ("invariant_preservation", "Write valid GROUP BY + HAVING query", [
+                    "`SELECT customer_id, COUNT(*) AS order_count FROM orders GROUP BY customer_id HAVING COUNT(*) >= 3;`."
                 ]),
-                ("test_design", "Verify constant query count via SQL listener", [
-                    "Attach SQLAlchemy `before_cursor_execute` listener in tests and assert query count is `<= 2` regardless of N."
+                ("test_design", "Boundary test on order count", [
+                    "A customer with 2 orders is excluded; a customer with exactly 3 orders is included."
                 ]),
             ],
             "grounding": {
-                "environment_assumptions": ["SQLAlchemy ORM.", "Parent-child list serialization."],
-                "core_invariants": ["O(1) query count with respect to list size N."],
-                "decision_focus": ["selectinload vs joinedload.", "Automated query-count assertion."],
-                "reference_notes": ["Relational database optimization."]
+                "environment_assumptions": ["Table orders has columns id and customer_id."],
+                "core_invariants": ["Only customers with COUNT(*) >= 3 are returned."],
+                "decision_focus": ["SQL execution order: WHERE -> GROUP BY -> HAVING."],
+                "reference_notes": ["Standard SQL aggregation fundamentals."]
             },
             "hints": [
-                ("Lazy Loading Cause", "Accessing `order.customer` lazily inside a serialization loop fires one extra `SELECT` per row."),
-                ("Eager Loading Fix", "Add `.options(selectinload(Order.customer))` or `joinedload` so all customers load in 1–2 total queries."),
-                ("Query-Count Test", "Use a SQLAlchemy `before_cursor_execute` hook to assert total queries stay constant as N grows.")
+                ("Execution order", "`WHERE` runs before `GROUP BY`, whereas `HAVING` runs after `GROUP BY`."),
+                ("Aggregates", "`COUNT(*)` is only available after rows are grouped by `customer_id`."),
+                ("Boundary check", "Include `>= 3`, not `> 3`.")
             ],
         },
     },
     {
-        "slug": "optimistic_vs_pessimistic_lock",
-        "company": "Amazon",
-        "difficulty": "applied",
+        "slug": "sql_left_join_missing",
+        "company": "SQL / Data",
+        "difficulty": "foundational",
         "source_id": "source.c03.concurrent_inventory",
         "vi": {
-            "prompt": "Hệ thống đặt ghế sự kiện/vé máy bay cần xử lý hai người dùng cùng bấm đặt một ghế `seat_id=12A` tại cùng thời điểm. Hãy so sánh hai chiến lược Khóa bi quan (`SELECT ... FOR UPDATE`) và Khóa lạc quan (dùng cột `version`), khi nào nên chọn cách nào, và nêu cách kiểm thử.",
-            "constraints": [
-                "Cơ sở dữ liệu PostgreSQL dùng chung.",
-                "Một ghế chỉ được đặt thành công bởi tối đa một người."
-            ],
+            "prompt": "Cho 2 bảng `students(id, name)` và `submissions(id, student_id, score)`. Làm sao để tìm danh sách những sinh viên CHƯA từng nộp bài tập nào?",
+            "constraints": ["Không bỏ sót sinh viên chưa có dòng nào bên bảng `submissions`."],
             "criteria": [
-                ("failure_analysis", "Nhận diện xung đột đặt trùng ghế (Lost Update)", [
-                    "Nếu cả hai giao dịch đọc `status='available'` cùng lúc rồi cùng `UPDATE`, giao dịch sau ghi đè giao dịch trước khiến bán trùng ghế."
+                ("failure_analysis", "Nhận ra INNER JOIN sẽ làm mất sinh viên chưa nộp bài", [
+                    "`INNER JOIN` chỉ giữ các sinh viên có mặt ở cả 2 bảng nên sẽ loại mất người chưa nộp bài."
                 ]),
-                ("invariant_preservation", "So sánh Pessimistic (`FOR UPDATE`) vs Optimistic (`version`)", [
-                    "Pessimistic khóa dòng ngay khi đọc, phù hợp tranh chấp cao (flash sale). Optimistic đọc không khóa rồi `UPDATE ... WHERE version = :v AND status = 'available'`, kiểm tra `rowcount == 1`, phù hợp tranh chấp thấp để tránh giữ khóa lâu."
+                ("invariant_preservation", "Dùng LEFT JOIN kèm WHERE s2.id IS NULL (hoặc NOT EXISTS)", [
+                    "`SELECT s.id, s.name FROM students s LEFT JOIN submissions sub ON s.id = sub.student_id WHERE sub.id IS NULL;`."
                 ]),
-                ("test_design", "Kiểm thử tranh chấp hai luồng và xác nhận `rowcount`", [
-                    "Chạy 2 transaction đồng thời tranh chấp cùng `seat_id`: xác nhận chỉ 1 luồng `rowcount == 1` thành công, luồng còn lại nhận lỗi xung đột/retry."
+                ("test_design", "Kiểm thử với sinh viên nộp 0 bài và 2 bài", [
+                    "Sinh viên có 0 dòng ở `submissions` xuất hiện đúng 1 lần; sinh viên đã nộp bài không xuất hiện."
                 ]),
             ],
             "grounding": {
-                "environment_assumptions": ["PostgreSQL shared across workers."],
-                "core_invariants": ["At most one booking succeeds per seat."],
-                "decision_focus": ["Trade-off between FOR UPDATE contention and optimistic version retry."],
-                "reference_notes": ["Adapted from PostgreSQL Chapter 13 MVCC."]
+                "environment_assumptions": ["Quan hệ 1-N giữa students và submissions."],
+                "core_invariants": ["Trả về đúng tập sinh viên có 0 bản ghi trong submissions."],
+                "decision_focus": ["LEFT JOIN giữ toàn bộ bảng trái và điền NULL nếu bảng phải không khớp."],
+                "reference_notes": ["Truy vấn anti-join cơ bản trong SQL."]
             },
             "hints": [
-                ("Nguy cơ Lost Update", "Đọc trạng thái ghế trước rồi ghi đè mà không có khóa hay kiểm tra điều kiện sẽ cho phép hai người đặt cùng một ghế."),
-                ("So sánh Bi quan vs Lạc quan", "Khóa bi quan (`SELECT ... FOR UPDATE`) chặn các luồng khác ngay từ lúc đọc (tốt khi tranh chấp dày đặc); Khóa lạc quan dùng cột `version` trong `WHERE` và kiểm tra `rowcount` (tốt khi ít xung đột)."),
-                ("Kiểm thử đồng thời", "Dùng 2 thread với `Barrier` cùng đặt `seat_id=12A` và kiểm tra đúng 1 booking tồn tại.")
+                ("INNER JOIN không phù hợp", "`INNER JOIN` sẽ bỏ qua những sinh viên không có bản ghi khớp bên `submissions`."),
+                ("Dùng LEFT JOIN", "`LEFT JOIN` giữ lại mọi sinh viên, những ai chưa nộp sẽ có các cột của `submissions` bằng `NULL`."),
+                ("Lọc kết quả", "Thêm `WHERE sub.id IS NULL` để chỉ giữ người chưa nộp.")
             ],
         },
         "en": {
-            "prompt": "A ticket booking system must handle two users attempting to reserve the same seat `seat_id=12A` simultaneously. Compare Pessimistic Locking (`SELECT ... FOR UPDATE`) and Optimistic Locking (`version` column), explain when to use each, and design concurrency tests.",
-            "constraints": [
-                "Shared PostgreSQL database.",
-                "At most one user may successfully book the seat."
-            ],
+            "prompt": "Given `students(id, name)` and `submissions(id, student_id, score)`, how do you find all students who have NEVER submitted any assignment?",
+            "constraints": ["Must return students with zero rows in `submissions`."],
             "criteria": [
-                ("failure_analysis", "Identify Lost Update race on concurrent booking", [
-                    "Without locking or conditional updates, two transactions both read `available` and overwrite each other."
+                ("failure_analysis", "Recognize why INNER JOIN drops non-submitters", [
+                    "`INNER JOIN` only keeps students who have at least one matching submission row."
                 ]),
-                ("invariant_preservation", "Contrast Pessimistic (`FOR UPDATE`) vs Optimistic (`version`)", [
-                    "Pessimistic locks the row during read (best for high contention). Optimistic checks `WHERE version = :v AND status = 'available'` and verifies `rowcount == 1` (best for low contention)."
+                ("invariant_preservation", "Use LEFT JOIN ... WHERE IS NULL or NOT EXISTS", [
+                    "`SELECT s.id, s.name FROM students s LEFT JOIN submissions sub ON s.id = sub.student_id WHERE sub.id IS NULL;`."
                 ]),
-                ("test_design", "Test concurrent booking and conflict handling", [
-                    "Run two concurrent threads booking `12A`; assert exactly one succeeds (`rowcount == 1`) and the other receives a conflict error."
+                ("test_design", "Test with 0 and >=1 submissions", [
+                    "Students with 0 submissions appear once; students with >=1 submission are excluded."
                 ]),
             ],
             "grounding": {
-                "environment_assumptions": ["Shared PostgreSQL database."],
-                "core_invariants": ["Single successful reservation per seat."],
-                "decision_focus": ["Contention trade-off between FOR UPDATE and version CAS."],
-                "reference_notes": ["Adapted from PostgreSQL MVCC documentation."]
+                "environment_assumptions": ["One-to-many relationship between students and submissions."],
+                "core_invariants": ["Return exactly students with zero submission records."],
+                "decision_focus": ["LEFT JOIN preserves all left rows with NULLs when unmatched."],
+                "reference_notes": ["Standard SQL anti-join pattern."]
             },
             "hints": [
-                ("Lost Update Problem", "Separate read-then-write updates allow two concurrent bookings to overwrite one another."),
-                ("Pessimistic vs Optimistic", "`SELECT ... FOR UPDATE` serializes at read time (high contention); optimistic `WHERE version = :v` avoids holding locks (low contention) and checks `rowcount == 1`."),
-                ("Concurrency Test", "Synchronize two threads with a `Barrier` to book `12A` and assert only one succeeds.")
+                ("Why not INNER JOIN", "`INNER JOIN` discards students with no matching submissions."),
+                ("Use LEFT JOIN", "`LEFT JOIN` keeps every student and fills unmatched `submissions` columns with `NULL`."),
+                ("Filter unmatched", "Check `WHERE sub.id IS NULL` (or `NOT EXISTS`).")
             ],
         },
     },
     {
-        "slug": "outbox_pattern_consistency",
-        "company": "Uber / Stripe",
-        "difficulty": "applied",
+        "slug": "mean_vs_median_outliers",
+        "company": "Thống kê / Data",
+        "difficulty": "foundational",
         "source_id": "source.system_design_primer",
         "vi": {
-            "prompt": "Service Python thực hiện tạo đơn hàng trong PostgreSQL rồi ngay sau đó bắn event `order.created` sang Kafka/RabbitMQ. Nếu DB đã commit nhưng mạng gửi Kafka bị sập (hoặc gửi Kafka xong mà DB rollback), dữ liệu giữa hai hệ thống bị lệch nhau (Dual-Write problem). Đề xuất giải pháp Transactional Outbox và cách kiểm thử.",
-            "constraints": [
-                "Không dùng Two-Phase Commit (2PC) phân tán giữa DB và Broker.",
-                "Bảo đảm event cuối cùng phải được gửi đi nếu đơn hàng đã commit."
-            ],
+            "prompt": "Một nhóm có 5 nhân viên với mức lương (triệu đồng) là `[10, 12, 12, 14, 200]`. Vì sao ở bài toán này nên dùng Trung vị (Median) thay cho Trung bình cộng (Mean) để mô tả mức lương phổ biến của nhóm?",
+            "constraints": ["Tính hoặc ước lượng rõ Mean và Median của dãy số trên."],
             "criteria": [
-                ("failure_analysis", "Phân tích lỗi Dual-Write giữa DB và Message Broker", [
-                    "DB và Kafka là hai hệ thống độc lập nên không có giao dịch nguyên tử chung; lỗi mạng giữa hai bước gây mất event hoặc phát event ma."
+                ("failure_analysis", "Chỉ ra giá trị ngoại lai (outlier) làm lệch Mean", [
+                    "Số `200` là ngoại lai (outlier) kéo Mean lên `(10+12+12+14+200)/5 = 49.6`, không phản ánh đúng đa số nhóm (10–14 triệu)."
                 ]),
-                ("invariant_preservation", "Thiết kế mẫu Transactional Outbox", [
-                    "Ghi bảng `orders` và bảng `outbox_events` trong cùng một PostgreSQL transaction; một worker nền (hoặc CDC) đọc `outbox_events` chưa gửi để publish sang Kafka kèm Idempotency ở phía consumer."
+                ("invariant_preservation", "Tính đúng Median = 12", [
+                    "Median là phần tử đứng giữa sau khi sắp xếp (`12`), không bị ảnh hưởng bởi giá trị cực lớn ở hai đầu."
                 ]),
-                ("test_design", "Kiểm thử kịch bản sập broker và rollback DB", [
-                    "Test khi DB rollback -> bảng `outbox_events` không có dòng nào (không phát event ma); khi Kafka sập tạm thời -> event vẫn nằm trong `outbox_events` và được gửi bù khi Kafka sống lại."
+                ("test_design", "Kiểm thử độ ổn định khi thay đổi outlier", [
+                    "Nếu đổi `200` thành `500`, Mean tăng vọt nhưng Median vẫn là `12`."
                 ]),
             ],
             "grounding": {
-                "environment_assumptions": ["PostgreSQL + Kafka/RabbitMQ.", "No distributed 2PC."],
-                "core_invariants": ["Committed orders always produce an outbox event; rolled-back orders never do."],
-                "decision_focus": ["Transactional Outbox table + asynchronous relay.", "At-least-once relay with consumer idempotency."],
-                "reference_notes": ["Microservice data consistency pattern."]
+                "environment_assumptions": ["Dữ liệu 1 chiều có chứa outlier."],
+                "core_invariants": ["Median đứng ở vị trí giữa sau khi sắp xếp."],
+                "decision_focus": ["So sánh độ nhạy với outlier giữa Mean và Median."],
+                "reference_notes": ["Thống kê mô tả cơ bản trong phân tích dữ liệu."]
             },
             "hints": [
-                ("Vấn đề Dual-Write", "Commit DB và publish message là hai hành động mạng tách rời nhau nên một cái có thể thành công còn cái kia thất bại."),
-                ("Chiến lược Transactional Outbox", "Lưu bản ghi sự kiện vào bảng `outbox` nằm ngay trong cùng PostgreSQL transaction với đơn hàng, sau đó dùng relay worker gửi bất đồng bộ."),
-                ("Kiểm thử Failure Recovery", "Giả lập Kafka mất kết nối và giả lập DB rollback để xác minh không có event ma và event được gửi bù thành công.")
+                ("Tính thử Mean", "Cộng cả 5 số rồi chia 5 sẽ ra gần 50 triệu, cao hơn hẳn lương của 4/5 người."),
+                ("Khái niệm Median", "Trung vị (Median) là giá trị ở chính giữa dãy số đã sắp xếp."),
+                ("Outlier", "Median ít bị méo bởi các giá trị ngoại lai quá lớn hoặc quá nhỏ.")
             ],
         },
         "en": {
-            "prompt": "A Python service inserts an order into PostgreSQL and then publishes `order.created` to Kafka/RabbitMQ. If Kafka fails after DB commit (or DB rolls back after publishing), state diverges (Dual-Write problem). Propose the Transactional Outbox pattern and how to test failure recovery.",
-            "constraints": [
-                "No distributed Two-Phase Commit (2PC) across DB and broker.",
-                "Committed orders must eventually emit their event."
-            ],
+            "prompt": "A team of 5 employees has salaries `[10, 12, 12, 14, 200]`. Why is the Median a better measure than the Mean here to represent a typical salary?",
+            "constraints": ["Compute or state both Mean and Median for the list."],
             "criteria": [
-                ("failure_analysis", "Explain Dual-Write atomicity gap", [
-                    "DB and message broker do not share an atomic transaction; crashing between steps causes lost events or phantom events."
+                ("failure_analysis", "Explain how the outlier skews the Mean", [
+                    "The outlier `200` pulls the Mean up to `49.6`, which misrepresents the majority earning 10–14."
                 ]),
-                ("invariant_preservation", "Design Transactional Outbox + async relay", [
-                    "Write `orders` and `outbox_events` in one atomic PostgreSQL transaction; a background relay/CDC publishes pending rows to Kafka with idempotent consumers."
+                ("invariant_preservation", "Compute Median = 12", [
+                    "The Median is the middle sorted value (`12`), which resists extreme outliers."
                 ]),
-                ("test_design", "Test broker outage and DB rollback", [
-                    "Verify rolled-back orders leave no outbox row, and broker outage keeps the row pending until relay succeeds on recovery."
+                ("test_design", "Check sensitivity to extreme values", [
+                    "Changing `200` to `500` changes the Mean dramatically while the Median stays `12`."
                 ]),
             ],
             "grounding": {
-                "environment_assumptions": ["PostgreSQL + Kafka/RabbitMQ."],
-                "core_invariants": ["Event emission is atomically tied to DB commit."],
-                "decision_focus": ["Transactional Outbox table + relay."],
-                "reference_notes": ["Adapted from System Design Primer reliability patterns."]
+                "environment_assumptions": ["1D numeric dataset containing an outlier."],
+                "core_invariants": ["Median equals the middle element of the sorted list."],
+                "decision_focus": ["Outlier sensitivity: Mean vs Median."],
+                "reference_notes": ["Descriptive statistics basics."]
             },
             "hints": [
-                ("Dual-Write Failure", "Writing to PostgreSQL and publishing to Kafka separately lacks atomicity across network boundaries."),
-                ("Transactional Outbox", "Insert the event into an `outbox` table within the same DB transaction as the order, then relay asynchronously."),
-                ("Failure Recovery Tests", "Simulate a DB rollback (no outbox row) and a temporary broker failure (event persists and retries).")
+                ("Compute Mean", "Sum divided by 5 gives 49.6, higher than 4 out of 5 salaries."),
+                ("Median definition", "Median is the middle element after sorting."),
+                ("Outlier resistance", "Extreme values at the tail do not shift the Median.")
             ],
         },
     },
     {
-        "slug": "db_connection_pool_exhaustion",
-        "company": "Grab / Shopee",
-        "difficulty": "applied",
-        "source_id": "source.postgres.mvcc.deadlocks",
-        "vi": {
-            "prompt": "Dịch vụ Python FastAPI bị treo toàn bộ API và báo lỗi `TimeoutError: QueuePool limit of size 10 overflow 10 reached` khi lưu lượng tăng nhẹ. Kiểm tra cho thấy một endpoint đang giữ DB connection trong lúc gọi HTTP ra API thanh toán bên thứ ba chậm mất 15 giây. Hãy phân tích nguyên nhân cạn kiệt Connection Pool, cách khắc phục, và cách kiểm thử.",
-            "constraints": [
-                "Pool size giới hạn 20 kết nối tối đa.",
-                "Không để kết nối DB bị giữ trong khi chờ I/O mạng bên ngoài."
-            ],
-            "criteria": [
-                ("failure_analysis", "Phân tích giữ DB connection quá lâu gây cạn kiệt pool", [
-                    "Mỗi request giữ 1 DB connection suốt 15s chờ HTTP bên ngoài; chỉ cần >20 request đồng thời là toàn bộ pool cạn kiệt, làm sập cả các endpoint nhanh khác."
-                ]),
-                ("invariant_preservation", "Tách DB transaction khỏi external HTTP I/O & cấu hình timeout", [
-                    "Đóng/trả connection về pool trước khi gọi external API (hoặc gọi HTTP trước rồi mới mở transaction ngắn ghi DB), đặt `connect_timeout`/`statement_timeout` và HTTP timeout chặt."
-                ]),
-                ("test_design", "Kiểm thử với pool nhỏ và tác vụ HTTP chậm", [
-                    "Cấu hình `pool_size=2` giả lập HTTP chậm 1s trên 5 request đồng thời và xác nhận không bị cạn pool."
-                ]),
-            ],
-            "grounding": {
-                "environment_assumptions": ["SQLAlchemy connection pool.", "External HTTP dependency."],
-                "core_invariants": ["DB connections are held only for DB work, never across external network I/O."],
-                "decision_focus": ["Shorten transaction scope.", "Enforce timeouts on both HTTP and SQL."],
-                "reference_notes": ["Backend production resilience."]
-            },
-            "hints": [
-                ("Nguyên nhân cạn kiệt Pool", "Database connection là tài nguyên đắt đỏ có giới hạn; giữ connection trong lúc chờ HTTP bên ngoài khiến 20 request chậm làm nghẽn cả hệ thống."),
-                ("Chiến lược rút ngắn Transaction", "Tách lệnh gọi HTTP ra ngoài phạm vi session/transaction của DB để connection được trả về pool chỉ sau vài mili-giây."),
-                ("Kiểm thử Pool Size nhỏ", "Test với `pool_size=2` và giả lập external API chậm để chứng minh các request khác không bị `QueuePool` timeout.")
-            ],
-        },
-        "en": {
-            "prompt": "A FastAPI service stalls across all endpoints with `TimeoutError: QueuePool limit reached` under moderate traffic. Logs show one endpoint holds a DB session open while making a slow 15-second external payment HTTP call. Analyze the pool exhaustion, propose a fix, and design a test.",
-            "constraints": [
-                "Max DB connection pool size is 20.",
-                "Never hold DB connections open across slow external network I/O."
-            ],
-            "criteria": [
-                ("failure_analysis", "Explain connection pool starvation from long-held sessions", [
-                    "Holding a DB connection during a 15s external HTTP call lets just 20 slow requests exhaust the pool and starve unrelated fast endpoints."
-                ]),
-                ("invariant_preservation", "Decouple DB transactions from external HTTP I/O", [
-                    "Execute external HTTP calls outside DB transaction boundaries, commit/close sessions promptly, and enforce strict HTTP and SQL timeouts."
-                ]),
-                ("test_design", "Test small pool concurrency with simulated slow HTTP", [
-                    "Configure `pool_size=2` with 5 concurrent slow HTTP calls and assert fast DB endpoints complete without pool timeout."
-                ]),
-            ],
-            "grounding": {
-                "environment_assumptions": ["Bounded SQLAlchemy pool.", "Slow third-party HTTP API."],
-                "core_invariants": ["DB connections are acquired only for short DB operations."],
-                "decision_focus": ["Shrink transaction scope.", "Enforce timeouts."],
-                "reference_notes": ["Adapted from PostgreSQL concurrency best practices."]
-            },
-            "hints": [
-                ("Pool Starvation Cause", "Holding a DB connection while awaiting a 15s external API allows 20 requests to lock out the entire service."),
-                ("Transaction Scoping Fix", "Move external HTTP calls outside the DB session/transaction block and set strict HTTP and SQL timeouts."),
-                ("Small-Pool Test", "Simulate slow HTTP calls with `pool_size=2` and verify concurrent requests do not trigger pool exhaustion.")
-            ],
-        },
-    },
-    {
-        "slug": "cursor_vs_offset_pagination",
-        "company": "Meta / Twitter",
-        "difficulty": "applied",
-        "source_id": "source.postgres.mvcc.deadlocks",
-        "vi": {
-            "prompt": "API bảng tin `GET /posts?page=5000&limit=20` dùng `OFFSET 100000 LIMIT 20` trên PostgreSQL chạy chậm dần theo số trang và bị trùng/sót bài khi có bài mới chèn vào lúc người dùng đang cuộn. Hãy giải thích tại sao `OFFSET` gây ra hai lỗi này, đề xuất thiết kế Keyset/Cursor Pagination thay thế, và nêu cách kiểm thử.",
-            "constraints": [
-                "Bảng `posts(id, created_at, ...)` có hàng triệu dòng.",
-                "Thứ tự sắp xếp giảm dần theo `(created_at DESC, id DESC)`."
-            ],
-            "criteria": [
-                ("failure_analysis", "Phân tích chi phí O(offset) và lỗi lệch trang", [
-                    "`OFFSET 100000` buộc DB quét và bỏ đi 100.000 dòng trước khi lấy 20 dòng; khi có dòng mới chèn lên đầu, trang sau bị đẩy xuống gây lặp bài viết."
-                ]),
-                ("invariant_preservation", "Thiết kế Keyset/Cursor Pagination với index", [
-                    "Dùng điều kiện `WHERE (created_at, id) < (:cursor_ts, :cursor_id) ORDER BY created_at DESC, id DESC LIMIT 20` kết hợp composite index `(created_at DESC, id DESC)` để đạt thời gian ổn định."
-                ]),
-                ("test_design", "Kiểm thử không trùng lặp khi chèn bản ghi mới giữa các trang", [
-                    "Lấy trang 1, chèn thêm bản ghi mới vào đầu bảng, lấy trang 2 bằng `next_cursor` và xác nhận không có ID nào bị lặp giữa 2 trang."
-                ]),
-            ],
-            "grounding": {
-                "environment_assumptions": ["Millions of rows in PostgreSQL.", "Live inserts during scrolling."],
-                "core_invariants": ["No duplicate items across consecutive cursor pages during concurrent inserts."],
-                "decision_focus": ["Composite keyset tuple comparison + index.", "Opaque cursor encoding."],
-                "reference_notes": ["Relational pagination scaling pattern."]
-            },
-            "hints": [
-                ("Nhược điểm của OFFSET", "DB vẫn phải duyệt qua toàn bộ số dòng bị bỏ qua (`OFFSET`) và vị trí dòng bị dịch chuyển khi có bài mới được thêm vào."),
-                ("Chiến lược Keyset / Cursor", "So sánh cặp khóa `(created_at, id) < (:last_ts, :last_id)` trên composite index giúp nhảy thẳng tới vị trí cần lấy trong `O(log n)`."),
-                ("Kiểm thử khi có chèn mới", "Chèn thêm bài mới ngay sau khi tải trang 1 rồi tải trang 2 theo cursor để xác minh danh sách không bị lặp phần tử.")
-            ],
-        },
-        "en": {
-            "prompt": "A feed endpoint `GET /posts?page=5000&limit=20` using `OFFSET 100000 LIMIT 20` on PostgreSQL degrades linearly on deep pages and shows duplicate posts when new rows are inserted mid-scroll. Explain why `OFFSET` fails, design Keyset/Cursor Pagination, and describe tests.",
-            "constraints": [
-                "Table `posts(id, created_at, ...)` has millions of rows.",
-                "Deterministic ordering by `(created_at DESC, id DESC)`."
-            ],
-            "criteria": [
-                ("failure_analysis", "Explain O(offset) scan cost and page drift", [
-                    "`OFFSET` forces PostgreSQL to scan and discard 100,000 rows; inserting new rows shifts offsets and causes duplicate items on the next page."
-                ]),
-                ("invariant_preservation", "Design indexed Keyset/Cursor pagination", [
-                    "Filter with `WHERE (created_at, id) < (:cursor_ts, :cursor_id) ORDER BY created_at DESC, id DESC LIMIT 20` backed by a composite index."
-                ]),
-                ("test_design", "Test stability under concurrent inserts", [
-                    "Fetch page 1, insert a newer post, fetch page 2 via `next_cursor`, and assert zero duplicate IDs."
-                ]),
-            ],
-            "grounding": {
-                "environment_assumptions": ["Large PostgreSQL table with concurrent inserts."],
-                "core_invariants": ["Zero duplicate items across cursor pages."],
-                "decision_focus": ["Keyset tuple comparison + composite index."],
-                "reference_notes": ["Adapted from PostgreSQL indexing & pagination best practices."]
-            },
-            "hints": [
-                ("Why OFFSET Degrades", "PostgreSQL must walk and discard all `OFFSET` rows, and concurrent inserts shift page boundaries."),
-                ("Keyset / Cursor Strategy", "Query `WHERE (created_at, id) < (:ts, :id)` with a composite `(created_at DESC, id DESC)` index for fast, drift-free seeks."),
-                ("Pagination Stability Test", "Insert a new post between page 1 and page 2 cursor requests and assert no duplicate items appear.")
-            ],
-        },
-    },
-    {
-        "slug": "async_job_queue_retry",
-        "company": "Netflix / Uber",
-        "difficulty": "applied",
+        "slug": "missing_data_handling",
+        "company": "Data Processing",
+        "difficulty": "foundational",
         "source_id": "source.system_design_primer",
         "vi": {
-            "prompt": "Endpoint `POST /reports/export` xuất file PDF mất 45 giây nếu chạy trực tiếp trong HTTP request, gây timeout 504 tại Load Balancer và chiếm hết worker. Hãy thiết kế kiến trúc bất đồng bộ (HTTP `202 Accepted` + Job Queue + Polling/Webhook), cơ chế Retry với Exponential Backoff + Dead-Letter Queue (DLQ), và cách kiểm thử.",
-            "constraints": [
-                "Load Balancer có HTTP timeout 30 giây.",
-                "Job thất bại tạm thời được retry tối đa 3 lần trước khi đưa vào DLQ."
-            ],
+            "prompt": "Khi tính điểm trung bình của lớp từ danh sách `[8.0, None, 6.0, None, 10.0]` (trong đó `None` nghĩa là sinh viên vắng thi/chưa có điểm), điều gì sẽ sai nếu bạn thay `None` bằng `0` rồi chia cho 5?",
+            "constraints": ["Phân biệt giá trị thiếu (`None`) với điểm `0` thực sự."],
             "criteria": [
-                ("failure_analysis", "Phân tích lỗi HTTP 504 và nghẽn worker khi chạy đồng bộ", [
-                    "Tác vụ 45s vượt ngưỡng timeout 30s của Load Balancer; nếu client retry liên tục còn tạo thêm các job nặng chạy chồng chéo làm sập server."
+                ("failure_analysis", "Nhận ra thay None = 0 làm kéo tụt điểm trung bình sai bản chất", [
+                    "Chưa có điểm (`None`) khác với làm bài được 0 điểm; gán thành `0` sẽ chia cho 5 ra `4.8` thay vì trung bình trên 3 bạn có điểm là `8.0`."
                 ]),
-                ("invariant_preservation", "Thiết kế Async Job Queue (`202 Accepted`), Backoff & DLQ", [
-                    "`POST /reports/export` đẩy task vào hàng đợi (Redis/Celery/RQ) và trả ngay `202 Accepted` kèm `job_id` + endpoint `GET /jobs/{id}`. Worker thực thi với exponential backoff + jitter; quá 3 lần lỗi chuyển sang DLQ."
+                ("invariant_preservation", "Lọc bỏ None hoặc đếm đúng mẫu số hợp lệ", [
+                    "Chỉ lấy các phần tử `x is not None` để tính tổng và chia cho số lượng phần tử hợp lệ (`len == 3`, kết quả `8.0`)."
                 ]),
-                ("test_design", "Kiểm thử luồng `202 -> processing -> completed` và DLQ", [
-                    "Test tạo job trả 202, polling trạng thái chuyển sang `completed` có file; test job lỗi liên tiếp 3 lần được đẩy vào DLQ thay vì retry vô tận."
+                ("test_design", "Kiểm tra ca toàn bộ là None", [
+                    "Nếu danh sách chỉ toàn `None`, trả về `None` (chưa đủ dữ liệu) chứ không chia cho 0."
                 ]),
             ],
             "grounding": {
-                "environment_assumptions": ["30s LB timeout.", "45s heavy export job."],
-                "core_invariants": ["HTTP handler responds within ms; failed jobs bounded by max retries -> DLQ."],
-                "decision_focus": ["202 Accepted + status endpoint.", "Exponential backoff + jitter + DLQ."],
-                "reference_notes": ["Adapted from System Design Primer async queues."]
+                "environment_assumptions": ["Dữ liệu dạng list chứa float hoặc None."],
+                "core_invariants": ["Không đánh đồng giá trị thiếu (missing) với số 0."],
+                "decision_focus": ["Lọc giá trị hợp lệ và xử lý trường hợp mẫu số bằng 0."],
+                "reference_notes": ["Làm sạch dữ liệu cơ bản trong Python."]
             },
             "hints": [
-                ("Giới hạn Synchronous HTTP", "Không chạy tác vụ >30s trong luồng HTTP chính vì Load Balancer sẽ ngắt kết nối (504) và giữ nghẽn worker."),
-                ("Mẫu Async 202 + Backoff + DLQ", "Trả ngay `202 Accepted` kèm `job_id` để client polling; cấu hình worker retry theo lũy thừa (Exponential Backoff + Jitter) và chuyển sang Dead-Letter Queue sau 3 lần lỗi."),
-                ("Kiểm thử vòng đời Job", "Kiểm tra trạng thái `pending -> processing -> completed` và xác nhận job lỗi vĩnh viễn dừng ở DLQ.")
+                ("Missing vs Zero", "Chưa nhập điểm (`None`) hoàn toàn khác với việc thi được `0` điểm."),
+                ("Mẫu số đúng", "Chỉ tính trung bình trên 3 sinh viên thực sự có điểm: `(8 + 6 + 10) / 3 = 8.0`."),
+                ("Ca biên", "Nếu cả danh sách đều là `None`, tránh lỗi `ZeroDivisionError`.")
             ],
         },
         "en": {
-            "prompt": "An endpoint `POST /reports/export` generating a PDF takes 45 seconds synchronously, causing 504 Load Balancer timeouts and starving workers. Design an asynchronous architecture (`202 Accepted` + Job Queue + Status Polling), Retry with Exponential Backoff + Dead-Letter Queue (DLQ), and tests.",
-            "constraints": [
-                "Load Balancer HTTP timeout is 30 seconds.",
-                "Transient failures retry up to 3 times before moving to a DLQ."
-            ],
+            "prompt": "When computing a class average from `[8.0, None, 6.0, None, 10.0]` where `None` means missing score, what goes wrong if you replace `None` with `0` and divide by 5?",
+            "constraints": ["Distinguish missing values (`None`) from an actual score of `0`."],
             "criteria": [
-                ("failure_analysis", "Analyze 504 timeouts and worker starvation", [
-                    "45s exceeds the 30s LB timeout; client retries spawn duplicate heavy jobs that exhaust workers."
+                ("failure_analysis", "Explain distortion from treating None as 0", [
+                    "Replacing missing values with `0` lowers the average to `4.8` instead of the true average `8.0` across the 3 recorded scores."
                 ]),
-                ("invariant_preservation", "Design Async `202` + Backoff + DLQ", [
-                    "Enqueue the task and return `202 Accepted` with `job_id` and `GET /jobs/{id}`. Workers retry transient errors with exponential backoff + jitter and route exhausted jobs to a DLQ."
+                ("invariant_preservation", "Filter out None before averaging", [
+                    "Keep only `x is not None` and divide by the count of valid scores (`3`)."
                 ]),
-                ("test_design", "Test `202` lifecycle and DLQ routing", [
-                    "Test `POST` returns `202`, status transitions to `completed`, and 3 consecutive failures move the job into the DLQ."
+                ("test_design", "Handle all-None input safely", [
+                    "If all items are `None`, return `None` instead of dividing by zero."
                 ]),
             ],
             "grounding": {
-                "environment_assumptions": ["30s LB timeout.", "Background worker queue."],
-                "core_invariants": ["HTTP returns fast; retries bounded by DLQ."],
-                "decision_focus": ["202 Accepted + exponential backoff + DLQ."],
-                "reference_notes": ["Adapted from System Design Primer."]
+                "environment_assumptions": ["Input list contains floats and/or None."],
+                "core_invariants": ["Never conflate missing data with zero."],
+                "decision_focus": ["Filtering None values and guarding empty denominator."],
+                "reference_notes": ["Data cleaning fundamentals."]
             },
             "hints": [
-                ("Why Sync Fails", "Long 45s tasks hit the 30s LB timeout and tie up web workers."),
-                ("Async 202 + Backoff + DLQ", "Enqueue the job, return `202 Accepted` with a `job_id`, use exponential backoff + jitter on retries, and move exhausted jobs to a DLQ."),
-                ("Job Lifecycle Tests", "Test `pending -> completed` polling and verify a permanently failing job lands in the DLQ after 3 retries.")
+                ("Missing vs 0", "An absent score (`None`) is not the same as scoring `0`."),
+                ("Valid denominator", "Average only the 3 non-None scores: `(8 + 6 + 10) / 3 = 8.0`."),
+                ("Empty edge case", "Guard against division by zero when no valid scores remain.")
+            ],
+        },
+    },
+    {
+        "slug": "duplicate_records_dedup",
+        "company": "Data Processing",
+        "difficulty": "foundational",
+        "source_id": "source.tech_interview_handbook.array_stack",
+        "code": "emails = ['An@gmail.com', 'an@gmail.com', 'binh@gmail.com']",
+        "vi": {
+            "prompt": "Khi nhập danh sách email người dùng từ file CSV, làm sao để loại bỏ các email bị trùng nhau (kể cả khác chữ hoa/thường như `'An@gmail.com'` và `'an@gmail.com'`) mà vẫn giữ nguyên thứ tự ban đầu?",
+            "constraints": ["Chuẩn hóa chữ thường và xử lý trong thời gian `O(n)`."],
+            "criteria": [
+                ("failure_analysis", "Nhận ra chỉ dùng set(emails) bị mất thứ tự và phân biệt hoa/thường", [
+                    "`set(emails)` không giữ thứ tự và coi `'An@gmail.com'` khác `'an@gmail.com'`."
+                ]),
+                ("invariant_preservation", "Chuẩn hóa .strip().lower() kết hợp set seen", [
+                    "Duyệt qua danh sách, chuẩn hóa `norm = e.strip().lower()`; nếu `norm not in seen` thì thêm `norm` vào `seen` và đưa vào kết quả."
+                ]),
+                ("test_design", "Kiểm tra ca trùng hoa/thường và khoảng trắng", [
+                    "`['An@gmail.com', ' an@gmail.com ', 'binh@gmail.com']` -> giữ đúng 2 email theo thứ tự."
+                ]),
+            ],
+            "grounding": {
+                "environment_assumptions": ["Danh sách chuỗi email từ CSV."],
+                "core_invariants": ["Không trùng email sau khi chuẩn hóa chữ thường, giữ thứ tự xuất hiện đầu tiên."],
+                "decision_focus": ["Chuẩn hóa chuỗi trước khi kiểm tra trùng bằng set."],
+                "reference_notes": ["Xử lý dữ liệu văn bản cơ bản."]
+            },
+            "hints": [
+                ("Chuẩn hóa chuỗi", "Email không phân biệt hoa/thường nên cần gọi `.strip().lower()` trước khi so sánh."),
+                ("Giữ thứ tự O(n)", "Dùng một `set` tên `seen` để nhớ các email đã gặp khi duyệt `list`."),
+                ("Tránh list lồng", "Không kiểm tra `not in result` trên `list` vì sẽ chậm thành `O(n^2)`.")
+            ],
+        },
+        "en": {
+            "prompt": "When importing user emails from a CSV file, how do you remove duplicates (including case differences like `'An@gmail.com'` and `'an@gmail.com'`) while preserving original order?",
+            "constraints": ["Normalize casing and run in `O(n)` time."],
+            "criteria": [
+                ("failure_analysis", "Spot issues with plain set(emails)", [
+                    "`set(emails)` loses order and treats `'An@gmail.com'` and `'an@gmail.com'` as different."
+                ]),
+                ("invariant_preservation", "Normalize with strip().lower() and track with a seen set", [
+                    "Loop through items, compute `norm = e.strip().lower()`, and append if `norm not in seen`."
+                ]),
+                ("test_design", "Test casing and whitespace duplicates", [
+                    "`['An@gmail.com', ' an@gmail.com ', 'binh@gmail.com']` outputs 2 unique emails in order."
+                ]),
+            ],
+            "grounding": {
+                "environment_assumptions": ["List of email strings from CSV."],
+                "core_invariants": ["Unique normalized emails in first-seen order."],
+                "decision_focus": ["String normalization + O(1) set lookup."],
+                "reference_notes": ["Basic data deduplication in Python."]
+            },
+            "hints": [
+                ("Normalize first", "Apply `.strip().lower()` before checking duplicates."),
+                ("Preserve order in O(n)", "Use a `seen` `set` alongside your output `list`."),
+                ("Avoid O(n^2)", "Do not use `if norm not in result_list` inside the loop.")
+            ],
+        },
+    },
+    {
+        "slug": "pagination_limit_offset",
+        "company": "Backend / SQL",
+        "difficulty": "foundational",
+        "source_id": "source.system_design_primer",
+        "vi": {
+            "prompt": "Trong SQL, để lấy 10 sản phẩm thuộc **trang 3** (mỗi trang 10 sản phẩm) từ bảng `products`, bạn viết `LIMIT` và `OFFSET` như thế nào? Tại sao luôn phải đi kèm `ORDER BY`?",
+            "constraints": ["Tính đúng công thức `OFFSET` và giải thích vai trò của `ORDER BY`."],
+            "criteria": [
+                ("failure_analysis", "Giải thích lỗi thiếu ORDER BY khiến thứ tự trang bị xáo trộn", [
+                    "Không có `ORDER BY`, database không đảm bảo thứ tự trả về giữa các lần truy vấn, dẫn đến lặp hoặc sót sản phẩm giữa các trang."
+                ]),
+                ("invariant_preservation", "Tính đúng LIMIT 10 OFFSET 20", [
+                    "Công thức `offset = (page - 1) * page_size = (3 - 1) * 10 = 20`, dùng `ORDER BY id ASC LIMIT 10 OFFSET 20`."
+                ]),
+                ("test_design", "Kiểm thử trang 1 và trang cuối", [
+                    "Trang 1 có `OFFSET 0`, trang vượt quá tổng số dòng trả về danh sách rỗng."
+                ]),
+            ],
+            "grounding": {
+                "environment_assumptions": ["Bảng products có khóa chính id."],
+                "core_invariants": ["Mỗi trang trả đúng tối đa 10 phần tử theo thứ tự nhất quán."],
+                "decision_focus": ["Công thức offset = (page - 1) * limit và ORDER BY cố định."],
+                "reference_notes": ["Phân trang cơ bản cho API backend."]
+            },
+            "hints": [
+                ("Trang 1 bắt đầu từ đâu?", "Trang 1 bỏ qua 0 dòng (`OFFSET 0`), trang 2 bỏ qua 10 dòng, vậy trang 3 bỏ qua 20 dòng."),
+                ("Thứ tự cố định", "Luôn đặt `ORDER BY id` trước `LIMIT / OFFSET` để trang sau không bị trùng hàng của trang trước."),
+                ("Công thức tổng quát", "`OFFSET = (page - 1) * page_size`.")
+            ],
+        },
+        "en": {
+            "prompt": "In SQL, how do you write `LIMIT` and `OFFSET` to fetch 10 products for **page 3** (10 items per page) from `products`? Why must `ORDER BY` always be included?",
+            "constraints": ["Give the `OFFSET` calculation and explain `ORDER BY`."],
+            "criteria": [
+                ("failure_analysis", "Explain non-deterministic order without ORDER BY", [
+                    "Without `ORDER BY`, the database does not guarantee row order across queries, causing duplicates or missing items between pages."
+                ]),
+                ("invariant_preservation", "Compute LIMIT 10 OFFSET 20", [
+                    "`offset = (3 - 1) * 10 = 20`; query uses `ORDER BY id ASC LIMIT 10 OFFSET 20`."
+                ]),
+                ("test_design", "Test page 1 and out-of-range page", [
+                    "Page 1 uses `OFFSET 0`; a page past the end returns an empty list."
+                ]),
+            ],
+            "grounding": {
+                "environment_assumptions": ["Table products has primary key id."],
+                "core_invariants": ["Consistent ordering across pages with up to 10 rows per page."],
+                "decision_focus": ["Offset formula and deterministic ORDER BY."],
+                "reference_notes": ["Basic SQL pagination."]
+            },
+            "hints": [
+                ("Offset math", "Page 1 skips 0, page 2 skips 10, so page 3 skips `(3 - 1) * 10 = 20`."),
+                ("Deterministic order", "Always include `ORDER BY id` so rows do not shift between requests."),
+                ("Boundary", "Check page 1 (`OFFSET 0`) and pages beyond total rows.")
+            ],
+        },
+    },
+    {
+        "slug": "csv_encoding_utf8",
+        "company": "Data / Python",
+        "difficulty": "foundational",
+        "source_id": "source.cpython.faq.mutable_defaults",
+        "code": "import csv\nwith open('students.csv', 'r', encoding='utf-8-sig') as f:\n    reader = csv.DictReader(f)",
+        "vi": {
+            "prompt": "Khi mở một file CSV xuất từ Excel có chứa tiếng Việt bằng Python, tại sao thường gặp lỗi font chữ (hoặc lỗi `UnicodeDecodeError`) và tại sao hay dùng `encoding='utf-8-sig'`?",
+            "constraints": ["Giải thích ngắn gọn về encoding và ký tự BOM."],
+            "criteria": [
+                ("failure_analysis", "Giải thích lỗi encoding mặc định trên Windows", [
+                    "Trên Windows, `open()` mặc định dùng encoding hệ thống (như `cp1252`) nên đọc chữ tiếng Việt UTF-8 sẽ bị lỗi font hoặc `UnicodeDecodeError`."
+                ]),
+                ("invariant_preservation", "Tác dụng của utf-8-sig", [
+                    "File CSV lưu từ Excel thường có ký tự BOM (`\\ufeff`) ở đầu file; dùng `utf-8-sig` tự động loại bỏ BOM để tên cột đầu tiên không bị dính ký tự lạ."
+                ]),
+                ("test_design", "Kiểm tra tên cột sau khi đọc", [
+                    "Kiểm tra `reader.fieldnames[0]` là `'id'` sạch sẽ thay vì `'\\ufeffid'`."
+                ]),
+            ],
+            "grounding": {
+                "environment_assumptions": ["Đọc file CSV UTF-8 trên Windows bằng Python."],
+                "core_invariants": ["Đọc đúng dấu tiếng Việt và không dính BOM vào tên cột."],
+                "decision_focus": ["Chỉ định encoding='utf-8-sig' khi mở file CSV."],
+                "reference_notes": ["Xử lý file dữ liệu tiếng Việt trong Python."]
+            },
+            "hints": [
+                ("Encoding mặc định", "Hàm `open()` không truyền `encoding` sẽ dùng bảng mã mặc định của Windows, không đọc được UTF-8."),
+                ("BOM là gì?", "Excel hay thêm 3 byte đánh dấu (BOM) ở đầu file CSV UTF-8 khiến tên cột đầu tiên bị dính `\\ufeff`."),
+                ("Cách khắc phục", "Truyền `encoding='utf-8-sig'` để Python tự bỏ BOM.")
+            ],
+        },
+        "en": {
+            "prompt": "When opening a Vietnamese CSV exported from Excel in Python, why do font/decode errors (`UnicodeDecodeError`) happen and why is `encoding='utf-8-sig'` commonly used?",
+            "constraints": ["Explain default encoding and BOM concisely."],
+            "criteria": [
+                ("failure_analysis", "Explain default OS encoding mismatch", [
+                    "Without explicit `encoding`, Python on Windows uses a legacy system codepage (like `cp1252`), failing on UTF-8 characters."
+                ]),
+                ("invariant_preservation", "Explain utf-8-sig BOM stripping", [
+                    "Excel UTF-8 CSVs include a leading BOM (`\\ufeff`); `utf-8-sig` strips it automatically so the first column header stays clean."
+                ]),
+                ("test_design", "Verify clean header name", [
+                    "Assert `reader.fieldnames[0] == 'id'` rather than `'\\ufeffid'`."
+                ]),
+            ],
+            "grounding": {
+                "environment_assumptions": ["Reading UTF-8 CSV files in Python on Windows."],
+                "core_invariants": ["Decode Unicode properly without a stray BOM character."],
+                "decision_focus": ["Explicit encoding='utf-8-sig'."],
+                "reference_notes": ["File I/O best practices in Python."]
+            },
+            "hints": [
+                ("System default", "Always pass `encoding=...` to `open()` instead of relying on OS defaults."),
+                ("Leading BOM", "Excel prepends `\\ufeff` to UTF-8 CSVs, corrupting the first header key in `DictReader`."),
+                ("Solution", "`utf-8-sig` decodes UTF-8 and removes the BOM automatically.")
+            ],
+        },
+    },
+    {
+        "slug": "api_input_validation",
+        "company": "Backend / FastAPI",
+        "difficulty": "foundational",
+        "source_id": "source.fastapi.readme",
+        "vi": {
+            "prompt": "Khi viết một API đăng ký tài khoản nhận dữ liệu JSON (`email`, `age`), bạn cần kiểm tra (validate) những gì ở đầu vào và nên trả về mã HTTP status nào nếu dữ liệu sai (ví dụ `age = -5`)?",
+            "constraints": ["Nêu rõ lý do không trả HTTP 200 hoặc 500 khi người dùng nhập sai."],
+            "criteria": [
+                ("failure_analysis", "Phân biệt lỗi người dùng (4xx) với lỗi server (500)", [
+                    "Nếu không kiểm tra đầu vào mà lưu thẳng hoặc gây crash thì server trả `500 Internal Server Error`, khiến client tưởng hệ thống hỏng."
+                ]),
+                ("invariant_preservation", "Validate định dạng + miền giá trị và trả 400/422", [
+                    "Kiểm tra `email` không rỗng/đúng định dạng, `age >= 0` (hoặc dùng Pydantic); nếu sai trả `400 Bad Request` hoặc `422 Unprocessable Entity` kèm thông báo rõ ràng."
+                ]),
+                ("test_design", "Kiểm thử đầu vào biên", [
+                    "Test với `age = -5`, `email = ''` đều trả về `400`/`422` và không ghi vào DB."
+                ]),
+            ],
+            "grounding": {
+                "environment_assumptions": ["REST API nhận JSON payload."],
+                "core_invariants": ["Dữ liệu không hợp lệ bị chặn trước khi lưu DB và trả mã 4xx."],
+                "decision_focus": ["Phân biệt mã lỗi 4xx (client input) và 500 (server bug)."],
+                "reference_notes": ["Chuẩn thiết kế API cơ bản với FastAPI/Pydantic."]
+            },
+            "hints": [
+                ("Mã lỗi HTTP", "Lỗi do dữ liệu người dùng gửi sai thuộc nhóm `4xx` (như `400` hoặc `422`), không phải `500`."),
+                ("Các điều kiện cần check", "Kiểm tra kiểu dữ liệu, không rỗng, và miền giá trị hợp lệ (`age >= 0`)."),
+                ("Công cụ trong Python", "Trong FastAPI, Pydantic tự động validate và trả về `422` kèm chi tiết trường bị lỗi.")
+            ],
+        },
+        "en": {
+            "prompt": "When building a signup API that accepts JSON (`email`, `age`), what input checks should you perform and which HTTP status code should you return for invalid input like `age = -5`?",
+            "constraints": ["Explain why returning HTTP 200 or 500 is wrong for bad client input."],
+            "criteria": [
+                ("failure_analysis", "Distinguish client error (4xx) from server error (500)", [
+                    "Skipping validation lets bad data crash later with `500`, misleading the client into thinking the server failed."
+                ]),
+                ("invariant_preservation", "Validate fields and return 400/422", [
+                    "Validate non-empty/valid `email` and `age >= 0` (e.g. via Pydantic); return `400` or `422` with a clear error message."
+                ]),
+                ("test_design", "Test invalid boundary inputs", [
+                    "Send `age = -5` and `email = ''`, assert `400`/`422` and verify nothing is saved."
+                ]),
+            ],
+            "grounding": {
+                "environment_assumptions": ["JSON REST API endpoint."],
+                "core_invariants": ["Invalid payloads are rejected before DB writes with a 4xx status."],
+                "decision_focus": ["HTTP 4xx vs 500 semantics and boundary validation."],
+                "reference_notes": ["FastAPI/Pydantic input validation basics."]
+            },
+            "hints": [
+                ("HTTP status groups", "Client input errors use `4xx` (`400 Bad Request` or `422`), never `500`."),
+                ("What to validate", "Check types, required non-empty strings, and numeric bounds (`age >= 0`)."),
+                ("FastAPI helper", "Pydantic models automatically validate types/constraints and return `422`.")
+            ],
+        },
+    },
+    {
+        "slug": "percentage_growth_zero_div",
+        "company": "Toán / Thống kê",
+        "difficulty": "foundational",
+        "source_id": "source.system_design_primer",
+        "code": "def growth_rate(prev: float, curr: float) -> float | None:\n    if prev == 0:\n        return None\n    return (curr - prev) / prev * 100",
+        "vi": {
+            "prompt": "Viết hoặc giải thích cách tính phần trăm tăng trưởng doanh thu từ tháng trước (`prev`) sang tháng này (`curr`). Cần xử lý trường hợp đặc biệt nào khi `prev = 0`?",
+            "constraints": ["Xử lý chia cho 0 và tính đúng chiều tăng/giảm."],
+            "criteria": [
+                ("failure_analysis", "Nhận ra lỗi chia cho 0 khi prev == 0", [
+                    "Nếu `prev == 0`, phép chia `(curr - prev) / prev` gây lỗi `ZeroDivisionError`."
+                ]),
+                ("invariant_preservation", "Áp dụng đúng công thức và trả về None khi prev == 0", [
+                    "Công thức `(curr - prev) / prev * 100`; khi `prev == 0` cần trả về `None` (không xác định phần trăm tăng trưởng) thay vì gán bừa `0%`."
+                ]),
+                ("test_design", "Kiểm thử tăng, giảm và prev = 0", [
+                    "`growth_rate(100, 150) == 50.0`, `growth_rate(100, 80) == -20.0`, `growth_rate(0, 50) is None`."
+                ]),
+            ],
+            "grounding": {
+                "environment_assumptions": ["Doanh thu tháng trước và tháng này là số không âm."],
+                "core_invariants": ["Không chia cho 0; phần trăm âm thể hiện giảm."],
+                "decision_focus": ["Công thức tăng trưởng và phân biệt không xác định với 0%."],
+                "reference_notes": ["Toán phần trăm cơ bản trong báo cáo dữ liệu."]
+            },
+            "hints": [
+                ("Công thức phần trăm", "Lấy `(mới - cũ) / cũ * 100`."),
+                ("Trường hợp cũ = 0", "Tháng trước bằng 0 thì phép chia không xác định — không nên trả `0%` vì dễ gây hiểu nhầm là không tăng trưởng."),
+                ("Kiểm tra 3 ca", "Test tăng (`100 -> 150`), giảm (`100 -> 80`), và `prev = 0`.")
+            ],
+        },
+        "en": {
+            "prompt": "Explain how to calculate the percentage revenue growth from last month (`prev`) to this month (`curr`). What special case happens when `prev = 0`?",
+            "constraints": ["Handle division by zero and both positive/negative growth."],
+            "criteria": [
+                ("failure_analysis", "Identify division by zero when prev == 0", [
+                    "Dividing `(curr - prev) / prev` raises `ZeroDivisionError` when `prev == 0`."
+                ]),
+                ("invariant_preservation", "Use correct formula and guard prev == 0", [
+                    "Use `(curr - prev) / prev * 100`; return `None` when `prev == 0` rather than falsely reporting `0%`."
+                ]),
+                ("test_design", "Test increase, decrease, and zero baseline", [
+                    "`growth_rate(100, 150) == 50.0`, `growth_rate(100, 80) == -20.0`, `growth_rate(0, 50) is None`."
+                ]),
+            ],
+            "grounding": {
+                "environment_assumptions": ["Non-negative monthly revenue figures."],
+                "core_invariants": ["Never divide by zero; negative percentage indicates decline."],
+                "decision_focus": ["Growth formula and missing/undefined baseline handling."],
+                "reference_notes": ["Basic percentage math for analytics."]
+            },
+            "hints": [
+                ("Formula", "`(curr - prev) / prev * 100`."),
+                ("Zero baseline", "When `prev == 0`, growth percentage is undefined (`None`), not `0%`."),
+                ("Test cases", "Check positive growth, negative growth, and `prev == 0`.")
+            ],
+        },
+    },
+    {
+        "slug": "cache_dictionary_lookup",
+        "company": "DSA / Backend",
+        "difficulty": "applied",
+        "source_id": "source.system_design_primer",
+        "code": "cache: dict[int, int] = {}\ndef fib(n: int) -> int:\n    if n <= 1:\n        return n\n    if n not in cache:\n        cache[n] = fib(n - 1) + fib(n - 2)\n    return cache[n]",
+        "vi": {
+            "prompt": "Việc dùng `cache` (kiểu `dict`) trong hàm `fib(n)` bên dưới giúp giảm độ phức tạp thời gian từ bao nhiêu xuống bao nhiêu? Cách lưu tạm kết quả này gọi là gì?",
+            "constraints": ["So sánh trước và sau khi dùng `cache`."],
+            "criteria": [
+                ("failure_analysis", "Nhận ra đệ quy thuần tính lặp lại cùng bài toán con", [
+                    "Không có cache, `fib(n)` tính đi tính lại các giá trị như `fib(3)` rất nhiều lần, tốn thời gian hàm mũ `O(2^n)`."
+                ]),
+                ("invariant_preservation", "Giải thích Memoization giảm xuống O(n)", [
+                    "Kỹ thuật này là Memoization (nhớ kết quả); mỗi giá trị từ `0` đến `n` chỉ tính đúng 1 lần nên thời gian giảm xuống `O(n)`."
+                ]),
+                ("test_design", "Kiểm thử với n nhỏ và n lớn", [
+                    "`fib(0) == 0`, `fib(1) == 1`, `fib(50)` chạy tức thì thay vì treo máy."
+                ]),
+            ],
+            "grounding": {
+                "environment_assumptions": ["Đầu vào là số nguyên n >= 0."],
+                "core_invariants": ["Mỗi fib(k) chỉ được tính và lưu một lần."],
+                "decision_focus": ["Đánh đổi bộ nhớ O(n) để giảm thời gian từ O(2^n) xuống O(n)."],
+                "reference_notes": ["Memoization / Dynamic Programming cơ bản."]
+            },
+            "hints": [
+                ("Nhược điểm đệ quy thuần", "Tính `fib(5)` phải tính `fib(3)` 2 lần, tính `fib(2)` 3 lần — cây đệ quy phình theo cấp số nhân `O(2^n)`."),
+                ("Tên kỹ thuật", "Lưu kết quả đã tính vào `dict` để dùng lại gọi là **Memoization** (hoặc caching)."),
+                ("Độ phức tạp mới", "Mỗi số `k <= n` chỉ tính 1 lần, nên thời gian chỉ còn `O(n)`.")
+            ],
+        },
+        "en": {
+            "prompt": "How does using the `cache` dictionary in `fib(n)` reduce time complexity from exponential to linear? What is this caching technique called?",
+            "constraints": ["Compare complexity before and after adding `cache`."],
+            "criteria": [
+                ("failure_analysis", "Identify repeated subproblems in naive recursion", [
+                    "Without caching, `fib(n)` recomputes the same subproblems repeatedly, taking `O(2^n)` time."
+                ]),
+                ("invariant_preservation", "Explain Memoization achieving O(n) time", [
+                    "This technique is Memoization; each `k` from `0` to `n` is computed once, reducing time to `O(n)`."
+                ]),
+                ("test_design", "Test base cases and larger n", [
+                    "`fib(0) == 0`, `fib(1) == 1`, and `fib(50)` finishes immediately."
+                ]),
+            ],
+            "grounding": {
+                "environment_assumptions": ["Non-negative integer input n >= 0."],
+                "core_invariants": ["Each fib(k) is computed at most once."],
+                "decision_focus": ["Trading O(n) memory to reduce O(2^n) time to O(n)."],
+                "reference_notes": ["Basic memoization / dynamic programming."]
+            },
+            "hints": [
+                ("Repeated work", "Naive `fib(5)` computes `fib(3)` twice and `fib(2)` three times (`O(2^n)`)."),
+                ("Technique name", "Storing computed subproblem results in a `dict` is called **Memoization**."),
+                ("New complexity", "Each value `0..n` is calculated once -> `O(n)` time and `O(n)` space.")
             ],
         },
     },
 ]
-

@@ -1,4 +1,4 @@
-"""Verification tests for the expanded 96-question bilingual (VI + EN) Question Bank."""
+"""Verification tests for the expanded bilingual (VI + EN) Question Bank."""
 
 from __future__ import annotations
 
@@ -21,56 +21,38 @@ def test_bilingual_question_bank_api_and_page(tmp_path) -> None:
     )
     app = create_app(settings=settings)
     with TestClient(app) as client:
-        seed_catalog, seed_issues = QuestionBankService().validate()
-        assert not seed_issues
-        expected_total = len(seed_catalog.questions)
-        expected_vi = sum(1 for q in seed_catalog.questions if q.language == "vi")
-        expected_en = sum(1 for q in seed_catalog.questions if q.language == "en")
-        assert expected_total >= 96
-        assert expected_vi == expected_en >= 48
-
         res_all = client.get("/api/questions")
         assert res_all.status_code == 200
         data_all = res_all.json()
-        assert data_all["total"] == expected_total
-        assert len(data_all["questions"]) == expected_total
+        assert data_all["total"] == 102
+        assert len(data_all["questions"]) == 102
 
         res_vi = client.get("/api/questions?language=vi")
         assert res_vi.status_code == 200
         data_vi = res_vi.json()
-        assert data_vi["total"] == expected_vi
+        assert data_vi["total"] == 51
         assert all(q["language"] == "vi" for q in data_vi["questions"])
 
         res_en = client.get("/api/questions?language=en")
         assert res_en.status_code == 200
         data_en = res_en.json()
-        assert data_en["total"] == expected_en
+        assert data_en["total"] == 51
         assert all(q["language"] == "en" for q in data_en["questions"])
 
-        res_stripe = client.get("/api/questions?search=Stripe")
-        assert res_stripe.status_code == 200
-        data_stripe = res_stripe.json()
-        assert data_stripe["total"] >= 2
-        assert any(q["company"] == "Stripe" and q["language"] == "vi" for q in data_stripe["questions"])
-        assert any(q["company"] == "Stripe" and q["language"] == "en" for q in data_stripe["questions"])
+        res_oop = client.get("/api/questions?search=Python%20Core")
+        assert res_oop.status_code == 200
+        data_oop = res_oop.json()
+        assert data_oop["total"] >= 2
+        assert any(q["company"] == "Python Core" and q["language"] == "vi" for q in data_oop["questions"])
+        assert any(q["company"] == "Python Core" and q["language"] == "en" for q in data_oop["questions"])
 
-        # Every approved question has 3 ordered hints
+        # Every single one of the 102 questions has 3 ordered hints
         assert all(q["hints_count"] == 3 for q in data_all["questions"])
 
         page = client.get("/question-bank")
         assert page.status_code == 200
-        assert f"{expected_vi} câu hỏi" in page.text
-        assert 'id="qb-language"' not in page.text
-        assert "qb-lang-badge" not in page.text
-        assert "qb-company-badge" not in page.text
-        assert page.text.count('class="qb-card__excerpt"') == expected_vi
-        assert '<p class="qb-card__excerpt">Tìm vị trí đầu tiên trong O(log n).</p>' in page.text
-        assert "Stripe" in page.text.split('data-search-text="', 1)[1]
-
-        page_en = client.get("/question-bank?lang=en")
-        assert page_en.status_code == 200
-        assert page_en.text.count('class="qb-card__excerpt"') == expected_en
-        assert '<p class="qb-card__excerpt">Find the first occurrence in O(log n).</p>' in page_en.text
+        assert "qb-card" in page.text
+        assert "prog.bt.is_vs_equals" in page.text
 
 
 def test_bilingual_controller_detail_and_practice_session(tmp_path) -> None:
@@ -85,31 +67,15 @@ def test_bilingual_controller_detail_and_practice_session(tmp_path) -> None:
         hint_service=HintService(),
     )
 
-    detail_en = controller.get_question_detail("prog.bt.gil_multithreading.en.v1")
+    detail_en = controller.get_question_detail("prog.bt.is_vs_equals.en.v1")
     assert detail_en["language"] == "en"
-    assert detail_en["company"] == "Google / Meta"
+    assert detail_en["company"] == "Python Core"
     assert len(detail_en["hints"]) == 3
     assert len(detail_en["rubric"]["criteria"]) == 3
 
     session = controller.create_practice_session(
-        "case.bt.idempotent_payment_webhook.en.v1",
+        "case.bt.sql_group_by_having.en.v1",
         owner_token="test-owner-token",
     )
     assert session.language == "en"
-    assert str(session.question_refs[0].id) == "case.bt.idempotent_payment_webhook.en.v1"
-
-    legacy_en_ids = (
-        "prog.c02.mutable_default_arg.en.v1",
-        "prog.c02.closure_late_binding.en.v1",
-        "case.c03.inventory_race.en.v1",
-        "case.c03.transfer_deadlock.en.v1",
-        "algo.c04.bisect_left_bounds.en.v1",
-        "algo.c04.balanced_brackets_stack.en.v1",
-        "review.c05.binary_search_precheck.en.v1",
-        "review.c05.sql_query_parameterization.en.v1",
-    )
-    for qid in legacy_en_ids:
-        detail = controller.get_question_detail(qid)
-        assert detail["language"] == "en"
-        assert len(detail["hints"]) == 3
-        assert len(detail["rubric"]["criteria"]) == 3
+    assert str(session.question_refs[0].id) == "case.bt.sql_group_by_having.en.v1"

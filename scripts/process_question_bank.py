@@ -30,6 +30,7 @@ SEED_DIR = REPO_ROOT / "data" / "seed"
 QUESTIONS_DIR = SEED_DIR / "questions"
 HINTS_PATH = SEED_DIR / "question_hints.json"
 REGISTRY_PATH = SEED_DIR / "source_registry.json"
+FAMILIES_PATH = REPO_ROOT / "data" / "localization" / "question_families.json"
 NOTICES_PATH = REPO_ROOT / "docs" / "THIRD_PARTY_NOTICES.md"
 HANDOFF_PATH = REPO_ROOT / "docs" / "QUESTION_PROVENANCE_HANDOFF.md"
 
@@ -339,6 +340,44 @@ def update_source_registry() -> None:
     print(f"source_registry.json: added {added} sources (total {len(registry)})")
 
 
+def update_question_families() -> None:
+    payload = json.loads(FAMILIES_PATH.read_text(encoding="utf-8"))
+    preserved_families = [
+        fam for fam in payload.get("families", []) if ".bt." not in fam.get("family_id", "")
+    ]
+    new_families: list[dict[str, Any]] = []
+    for meta in CATEGORY_META.values():
+        prefix = meta["prefix"]
+        for topic in meta["topics"]:
+            vi_id = f"{prefix}{topic['slug']}.vi.v1"
+            en_id = f"{prefix}{topic['slug']}.en.v1"
+            new_families.append(
+                {
+                    "family_id": vi_id,
+                    "variants": {
+                        "vi": {
+                            "id": vi_id,
+                            "version": 1,
+                            "rubric_id": f"rubric.{vi_id}",
+                            "rubric_version": 1,
+                        },
+                        "en": {
+                            "id": en_id,
+                            "version": 1,
+                            "rubric_id": f"rubric.{en_id}",
+                            "rubric_version": 1,
+                        },
+                    },
+                    "presentation_translation_version": "2026-12-11.1",
+                    "seed_equivalence_review": "existing_seed_metadata_only",
+                    "english_display_adaptation_only": False,
+                }
+            )
+    payload["families"] = preserved_families + new_families
+    FAMILIES_PATH.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"question_families.json: {len(preserved_families)} preserved + {len(new_families)} bt = {len(payload['families'])} total")
+
+
 def update_docs(all_new_qids: list[str]) -> None:
     notices = NOTICES_PATH.read_text(encoding="utf-8")
     additions: list[str] = []
@@ -368,6 +407,13 @@ def update_docs(all_new_qids: list[str]) -> None:
     if marker in handoff:
         handoff = handoff.split(marker)[0].rstrip() + "\n"
 
+    registry = json.loads(REGISTRY_PATH.read_text(encoding="utf-8"))
+    missing_sources = [
+        f"- `{src['id']}` (`{src['url']}` @ `{src['revision']}`, `{src['license']['spdx_id']}`)"
+        for src in registry
+        if src["id"] not in handoff
+    ]
+
     new_section = [
         "",
         marker,
@@ -377,6 +423,7 @@ def update_docs(all_new_qids: list[str]) -> None:
         "New verified sources:",
         "- `source.system_design_primer` (`donnemartin/system-design-primer` @ `ae9bbd7b02d90b9866215de185217d33f39ab733`, `MIT`)",
         "- `source.fastapi.readme` (`fastapi/fastapi` @ `0f7b6fd38a70f53680cc4b78123873c41c6ae04a`, `MIT`)",
+        *missing_sources,
         "",
         "Registered Question IDs:",
         *[f"- `{qid}`" for qid in all_new_qids],
@@ -411,6 +458,7 @@ def main() -> None:
 
         combined = preserved + generated
         total_records += len(combined)
+        all_new_qids.extend(item["id"] for item in preserved)
         q_path.write_text(json.dumps(combined, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"{meta['file']}: {len(preserved)} preserved + {len(generated)} new = {len(combined)} total")
 
@@ -418,6 +466,7 @@ def main() -> None:
     HINTS_PATH.write_text(json.dumps(hints_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"question_hints.json: {len(hints_map)} question hint sets")
 
+    update_question_families()
     update_docs(all_new_qids)
 
     # Validate the entire seed bundle using QuestionBankService
