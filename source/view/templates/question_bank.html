@@ -25,15 +25,7 @@
 {% block extra_head %}<link rel="stylesheet" href="/static/css/language_system/question_bank.css?v={{ asset_v }}">{% endblock %}
 {% block content %}
 <section class="qb-container" id="qb-page" data-question-display-language="{{ current_lang() }}" data-locale-reload aria-labelledby="qb-heading">
-  <header class="qb-hero">
-    <div class="qb-hero__copy">
-      <h1 id="qb-heading">
-        <span data-i18n="qb.heading">{{ t('qb.heading') }}</span>
-        <span class="qb-heading__count">({{ questions_data.total }} {{ 'approved' if is_en else 'câu đã duyệt' }})</span>
-      </h1>
-      <p data-i18n="qb.summary_track">{{ t('qb.summary_track') }}</p>
-    </div>
-  </header>
+  <h1 id="qb-heading" data-i18n="qb.heading">{{ t('qb.heading') }}</h1>
 
   <div class="qb-layout" id="qb-workspace">
     <div class="qb-toolbar">
@@ -96,14 +88,8 @@
 
     <section class="qb-library" aria-labelledby="qb-results-heading">
       <div class="qb-results-bar">
-        <div>
-          <h2 id="qb-results-heading" data-i18n="qb.cat_all">{{ t('qb.cat_all') }}</h2>
-          <p id="qb-count-display" role="status" aria-live="polite" data-i18n="qb.summary_count" data-i18n-params='{{ {'count': questions_data.total} | tojson }}'>{{ t('qb.summary_count', count=questions_data.total) }}</p>
-        </div>
-        <span class="qb-results-note">
-          {{ icon('book', 15) }}
-          <span data-i18n="qb.results_note">{{ t('qb.results_note') }}</span>
-        </span>
+        <h2 id="qb-results-heading" data-i18n="qb.cat_all">{{ t('qb.cat_all') }}</h2>
+        <p id="qb-count-display" role="status" aria-live="polite" data-i18n="qb.summary_count" data-i18n-params='{{ {'count': questions_data.total} | tojson }}'>{{ t('qb.summary_count', count=questions_data.total) }}</p>
       </div>
       {% if not account_authenticated %}
       <div class="qb-access-note">

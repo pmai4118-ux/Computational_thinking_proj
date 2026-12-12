@@ -230,19 +230,16 @@
           <span data-i18n="setup.structure_title">{{ t('setup.structure_title') }}</span>
           {{ icon('chevron-down', 16) }}
         </summary>
-        <p class="v2-setup-structure-desc" data-setup-bi-vi="Trả lời lần lượt theo thứ tự máy chủ chuẩn bị; nhận xét tổng hợp và đối chiếu căn cứ xuất hiện sau phiên." data-setup-bi-en="Answer sequentially in the server-prepared order; rubric feedback and evidence highlights appear after the session.">
-          {{ 'Answer sequentially in the server-prepared order; rubric feedback and evidence highlights appear after the session.' if active_lang == 'en' else 'Trả lời lần lượt theo thứ tự máy chủ chuẩn bị; nhận xét tổng hợp và đối chiếu căn cứ xuất hiện sau phiên.' }}
-        </p>
         <ul class="v2-structure-slots" role="list">
-          <li class="v2-type-chip v2-type-chip--knowledge" data-i18n="setup.cat1">{{ t('setup.cat1') }}</li>
-          <li class="v2-type-chip v2-type-chip--case" data-i18n="setup.cat2">{{ t('setup.cat2') }}</li>
-          <li class="v2-type-chip v2-type-chip--algorithm" data-i18n="setup.cat3">{{ t('setup.cat3') }}</li>
-          <li class="v2-type-chip v2-type-chip--critique" data-i18n-phrase="{{ '4. Phản biện code AI' }}">{{ '4. Phản biện code AI' | tr }}</li>
-          <li class="v2-type-chip v2-type-chip--case" data-i18n-phrase="{{ '5. Tình huống mở rộng' }}">{{ '5. Tình huống mở rộng' | tr }}</li>
-          <li class="v2-type-chip v2-type-chip--critique" data-i18n-phrase="{{ '6. Kiểm chứng & bất biến' }}">{{ '6. Kiểm chứng & bất biến' | tr }}</li>
-          <li class="v2-type-chip v2-type-chip--case" id="slot-preview-7" {% if initial_q_count < 7 %}hidden{% endif %}>
-            <span data-i18n-phrase="{{ '7. Ràng buộc thực tế / JD' }}">{{ '7. Ràng buộc thực tế / JD' | tr }}</span>
+          {% for kind in ['knowledge', 'case', 'algorithm', 'critique', 'case', 'critique', 'case'] %}
+          {% set key = 'setup.cat' ~ loop.index %}
+          <li id="slot-preview-{{ loop.index }}"{% if loop.index > initial_q_count %} hidden{% endif %}>
+            <button type="button" class="v2-type-chip v2-type-chip--{{ kind }}"
+                    aria-describedby="slot-help-{{ loop.index }}" data-i18n="{{ key }}">{{ t(key) }}</button>
+            <span id="slot-help-{{ loop.index }}" role="tooltip" hidden
+                  data-i18n="{{ key }}_help">{{ t(key ~ '_help') }}</span>
           </li>
+          {% endfor %}
         </ul>
       </details>
     </div>

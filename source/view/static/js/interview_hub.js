@@ -27,6 +27,60 @@
   const mobileSummaryMeta = document.querySelector("#setup-mobile-summary-meta");
   const seventhSlot = document.querySelector("#slot-preview-7");
 
+  function bindQuestionHints(list) {
+    let active = null;
+
+    function hideHint() {
+      if (active) active.hidden = true;
+      active = null;
+    }
+
+    function showHint(hint) {
+      hideHint();
+      active = hint;
+      hint.hidden = false;
+      const bounds = list.getBoundingClientRect();
+      const slot = hint.parentElement.getBoundingClientRect();
+      const centered = slot.left + (slot.width - hint.offsetWidth) / 2;
+      const left = Math.max(bounds.left, Math.min(centered, bounds.right - hint.offsetWidth));
+      hint.style.left = (left - slot.left) + "px";
+      hint.classList.toggle("is-below", slot.top < hint.offsetHeight + 16);
+    }
+
+    for (const slot of list.children) {
+      const button = slot.querySelector("button");
+      const hint = slot.querySelector('[role="tooltip"]');
+      slot.addEventListener("pointerenter", (event) => {
+        if (event.pointerType !== "touch") showHint(hint);
+      });
+      slot.addEventListener("pointerleave", (event) => {
+        if (event.pointerType !== "touch" && active === hint && !button.matches(":focus-visible")) hideHint();
+      });
+      button.addEventListener("focus", () => {
+        if (button.matches(":focus-visible")) showHint(hint);
+      });
+      button.addEventListener("blur", () => {
+        if (active === hint) hideHint();
+      });
+      button.addEventListener("click", (event) => {
+        if (event.pointerType === "touch" && active === hint) hideHint();
+        else showHint(hint);
+      });
+    }
+    document.addEventListener("pointerdown", (event) => {
+      if (active && !active.parentElement.contains(event.target)) hideHint();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") hideHint();
+    });
+    list.closest("details").addEventListener("toggle", hideHint);
+    window.addEventListener("resize", hideHint);
+    document.addEventListener("ui:locale-changed", hideHint);
+  }
+
+  const slots = document.querySelector(".v2-structure-slots");
+  if (slots?.children.length) bindQuestionHints(slots);
+
   function isEnglishLocale() {
     return (window.__I18N__?.getLocale?.() ?? document.documentElement?.lang) === "en";
   }
