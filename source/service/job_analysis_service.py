@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import OrderedDict
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 import inspect
@@ -51,7 +52,10 @@ from source.service.jd_taxonomy import (
     PYTHON_RUNTIME_SPECIFIC_QUESTION_IDS,
     TOPIC_SPECS_BY_ID,
     extract_jd_taxonomy,
+    get_topic_question_ids,
+    is_python_runtime_specific_question,
 )
+from source.service.question_metadata_service import get_card_copy
 from source.service.providers.interfaces import ProviderErrorKind, ProviderFailureError
 from source.service.providers.jd_provider import FixtureJDPrepAdvisor, JDPrepAdvisor
 
@@ -1030,7 +1034,10 @@ class JobAnalysisService:
 
         spec_stems = {
             _question_family_stem(qid)
-            for qid in (*spec.question_ids_vi, *spec.question_ids_en)
+            for qid in (
+                *get_topic_question_ids(spec, "vi"),
+                *get_topic_question_ids(spec, "en"),
+            )
         }
         matching: list[_TopicQuestionEval] = []
         for ev in owner_evals:
@@ -1040,7 +1047,7 @@ class JobAnalysisService:
                 continue
             if spec.topic_id.startswith("topic.python.") and ev.session_track != "python_backend":
                 continue
-            if primary_stack == "java" and ev.question_id in PYTHON_RUNTIME_SPECIFIC_QUESTION_IDS:
+            if primary_stack == "java" and is_python_runtime_specific_question(ev.question_id):
                 continue
             matching.append(ev)
 
@@ -1538,22 +1545,24 @@ class JobAnalysisService:
                 )
 
             # Map approved bank questions (filtering Python-runtime internals when Java track is active).
+            topic_qids_vi = get_topic_question_ids(spec, "vi")
+            topic_qids_en = get_topic_question_ids(spec, "en")
             raw_qids = (
-                (*spec.question_ids_en, *spec.question_ids_vi)
+                (*topic_qids_en, *topic_qids_vi)
                 if is_en
-                else (*spec.question_ids_vi, *spec.question_ids_en)
+                else (*topic_qids_vi, *topic_qids_en)
             )
             rec_questions: list[JDRecommendedQuestion] = []
             seen_stems: set[str] = set()
             for qid in raw_qids:
-                if recommended_track == "java_backend" and qid in PYTHON_RUNTIME_SPECIFIC_QUESTION_IDS:
+                if recommended_track == "java_backend" and is_python_runtime_specific_question(qid):
                     continue
                 q_obj = self._resolve_question_for_language(
                     qid, approved_questions, preferred_language
                 )
                 if q_obj is None:
                     continue
-                if recommended_track == "java_backend" and q_obj.id in PYTHON_RUNTIME_SPECIFIC_QUESTION_IDS:
+                if recommended_track == "java_backend" and is_python_runtime_specific_question(q_obj.id):
                     continue
                 stem = _question_family_stem(q_obj.id)
                 if stem in seen_stems:
@@ -1572,8 +1581,11 @@ class JobAnalysisService:
                 localized_prompt = translate_content(
                     q_obj.prompt, preferred_language, assessment=False
                 )
+                dynamic_card = get_card_copy(str(q_obj.id), preferred_language)
                 legacy_title = _LEGACY_QUESTION_TITLES.get(stem)
-                if legacy_title is not None:
+                if dynamic_card is not None:
+                    q_title = dynamic_card[0]
+                elif legacy_title is not None:
                     q_title = legacy_title[1] if is_en else legacy_title[0]
                 else:
                     q_title = _prompt_excerpt(localized_prompt, max_chars=72)
@@ -1797,16 +1809,14 @@ class JobAnalysisService:
                 raw_skill_weights[sid] = raw_skill_weights.get(sid, 0.0) + p_val * 0.4
                 if s_item.requirement_tier == "must_have" and sid not in must_have_skills_list:
                     must_have_skills_list.append(sid)
-            for qid in (
-                spec.question_ids_en if is_en else spec.question_ids_vi
-            ):
-                if recommended_track == "java_backend" and qid in PYTHON_RUNTIME_SPECIFIC_QUESTION_IDS:
+            for qid in get_topic_question_ids(spec, "en" if is_en else "vi"):
+                if recommended_track == "java_backend" and is_python_runtime_specific_question(qid):
                     continue
                 resolved_q = self._resolve_question_for_language(
                     qid, approved_questions, preferred_language
                 )
                 if resolved_q is not None and resolved_q.id not in candidate_qids_list:
-                    if recommended_track == "java_backend" and resolved_q.id in PYTHON_RUNTIME_SPECIFIC_QUESTION_IDS:
+                    if recommended_track == "java_backend" and is_python_runtime_specific_question(resolved_q.id):
                         continue
                     candidate_qids_list.append(resolved_q.id)
 
@@ -1991,6 +2001,438 @@ class JobAnalysisService:
         )
 
 
+_SENIORITY_TITLE_LABELS: dict[str, str] = {
+    "intern_fresher": "Intern / Fresher",
+    "intern": "Intern",
+    "fresher": "Fresher",
+    "junior": "Junior",
+    "mid_senior": "Senior",
+}
+
+
+_CANONICAL_JD_SKILL_CASING: dict[str, str] = {
+    "fastapi": "FastAPI",
+    "django": "Django",
+    "flask": "Flask",
+    "spring boot": "Spring Boot",
+    "spring security": "Spring Security",
+    "spring mvc": "Spring MVC",
+    "spring": "Spring",
+    "hibernate": "Hibernate",
+    "jpa": "JPA",
+    "jdbc": "JDBC",
+    "postgresql": "PostgreSQL",
+    "postgres": "PostgreSQL",
+    "mysql": "MySQL",
+    "sqlite": "SQLite",
+    "sql": "SQL",
+    "nosql": "NoSQL",
+    "sqlalchemy": "SQLAlchemy",
+    "mongodb": "MongoDB",
+    "redis": "Redis",
+    "elasticsearch": "Elasticsearch",
+    "kafka": "Kafka",
+    "rabbitmq": "RabbitMQ",
+    "docker": "Docker",
+    "docker compose": "Docker Compose",
+    "kubernetes": "Kubernetes",
+    "k8s": "Kubernetes",
+    "aws": "AWS",
+    "gcp": "GCP",
+    "azure": "Azure",
+    "ci/cd": "CI/CD",
+    "github actions": "GitHub Actions",
+    "rest": "REST API",
+    "rest api": "REST API",
+    "restful": "RESTful API",
+    "restful api": "RESTful API",
+    "graphql": "GraphQL",
+    "grpc": "gRPC",
+    "jwt": "JWT",
+    "oauth": "OAuth",
+    "oauth2": "OAuth2",
+    "pytest": "Pytest",
+    "junit": "JUnit",
+    "mockito": "Mockito",
+    "asyncio": "Asyncio",
+    "pydantic": "Pydantic",
+    "nginx": "Nginx",
+    "linux": "Linux",
+    "git": "Git",
+    "golang": "Golang",
+    "go": "Go",
+    "node.js": "Node.js",
+    "nodejs": "Node.js",
+    "typescript": "TypeScript",
+    "javascript": "JavaScript",
+    "microservices": "Microservices",
+    "microservice": "Microservices",
+    "transaction": "Transaction",
+    "transactions": "Transaction",
+    "race condition": "Race Condition",
+    "rate limiting": "Rate Limiting",
+    "rate limit": "Rate Limiting",
+    "caching": "Caching",
+    "cache": "Caching",
+    "indexing": "SQL Indexing",
+    "index": "SQL Indexing",
+    "unit test": "Unit Test",
+    "unit testing": "Unit Test",
+    "integration test": "Integration Test",
+    "integration testing": "Integration Test",
+    "webhook": "Webhook",
+    "webhooks": "Webhook",
+    "outbox": "Outbox",
+    "message queue": "Message Queue",
+    "concurrency": "Concurrency",
+    "multithreading": "Multithreading",
+    "clean architecture": "Clean Architecture",
+    "system design": "System Design",
+    "security": "Security",
+    "authentication": "Auth",
+    "authorization": "Auth",
+}
+
+_GENERIC_JD_TITLE_STOPWORDS: frozenset[str] = frozenset(
+    {
+        "python",
+        "java",
+        "backend",
+        "back-end",
+        "developer",
+        "engineer",
+        "software",
+        "api",
+        "apis",
+        "test",
+        "tests",
+        "testing",
+        "database",
+        "databases",
+        "code",
+        "server",
+        "system",
+        "web",
+        "data",
+        "hệ thống",
+        "dữ liệu",
+        "lập trình",
+        "ứng dụng",
+        "kinh nghiệm",
+        "thiết kế",
+        "phát triển",
+        "xây dựng",
+        "tối ưu",
+    }
+)
+
+
+def _normalize_jd_title_term(raw: str) -> str:
+    cleaned = " ".join(raw.strip(" \t•▪◦-*–—#:,;()[]\"'“”").split())
+    if not cleaned:
+        return ""
+    lowered = cleaned.lower()
+    if lowered in _CANONICAL_JD_SKILL_CASING:
+        return _CANONICAL_JD_SKILL_CASING[lowered]
+    if cleaned.islower() and len(cleaned) <= 24:
+        return cleaned.title() if cleaned.isascii() else cleaned[0].upper() + cleaned[1:]
+    return cleaned
+
+
+def _term_already_in_text(term: str, haystack: str) -> bool:
+    if not term or not haystack:
+        return False
+    low_t = term.casefold()
+    low_h = haystack.casefold()
+    if low_t in low_h:
+        return True
+    # Treat e.g. "PostgreSQL" vs "Postgres", "REST API" vs "RESTful API" as overlapping.
+    canonical_t = _CANONICAL_JD_SKILL_CASING.get(low_t, term).casefold()
+    if canonical_t in low_h:
+        return True
+    return False
+
+
+def _short_topic_title_label(topic_id: str, *, is_en: bool) -> str:
+    spec = TOPIC_SPECS_BY_ID.get(topic_id)
+    if spec is None:
+        return ""
+    raw = spec.label_en if is_en else spec.label_vi
+    # Keep the concise leading phrase before parenthetical details.
+    short = re.split(r"\s*[\(\[—–]\s*", raw, maxsplit=1)[0].strip(" ,;:-")
+    if len(short) > 28:
+        short = re.split(r"\s*[,/]\s*", short, maxsplit=1)[0].strip()
+    return short[:28].rstrip(" ,;:-")
+
+
+def _extract_jd_role_base(
+    record: JobAnalysisRecord,
+    *,
+    preferred_language: Literal["vi", "en"] = "vi",
+) -> str:
+    meta = record.detected_metadata
+    if meta is not None and meta.inferred_title and meta.inferred_title.strip():
+        return " ".join(meta.inferred_title.strip().split())
+
+    is_en = preferred_language == "en"
+    stack = meta.primary_stack if meta is not None else "python"
+    if stack == "java":
+        role_base = "Java Backend Developer" if is_en else "Java Backend"
+    elif stack == "polyglot_backend":
+        role_base = "Backend Developer (Python / Java)" if is_en else "Backend (Python / Java)"
+    elif stack == "other":
+        role_base = "Software / Backend Developer" if is_en else "Kỹ sư Phần mềm / Backend"
+    else:
+        role_base = "Python Backend Developer" if is_en else "Python Backend"
+
+    sen_key = meta.detected_seniority if meta is not None else "unspecified"
+    sen_label = _SENIORITY_TITLE_LABELS.get(sen_key, "")
+    return f"{role_base} ({sen_label})" if sen_label else role_base
+
+
+def _extract_jd_title_skills(
+    record: JobAnalysisRecord,
+    *,
+    preferred_language: Literal["vi", "en"] = "vi",
+    exclude_text: str = "",
+) -> list[str]:
+    """Extract ordered, concise, distinct skill/technology keywords grounded in the JD."""
+    is_en = preferred_language == "en"
+    skills: list[str] = []
+    seen_lower: set[str] = set()
+
+    def _add(raw_term: str, *, allow_generic: bool = False) -> bool:
+        term = _normalize_jd_title_term(raw_term)
+        if not term or len(term) > 28:
+            return False
+        norm = term.casefold()
+        if norm in seen_lower:
+            return False
+        if not allow_generic and norm in _GENERIC_JD_TITLE_STOPWORDS:
+            return False
+        if _term_already_in_text(term, exclude_text):
+            return False
+        seen_lower.add(norm)
+        skills.append(term)
+        return True
+
+    ordered_exts = sorted(
+        record.topic_extractions,
+        key=lambda e: (
+            0 if e.requirement_tier.value == "must_have" else 1,
+            -len(e.evidence_spans),
+            e.topic_id,
+        ),
+    )
+
+    # Pass 1: pick the sharpest concrete matched quote (`ev.quote`) per extracted topic first,
+    # falling back to short canonical topic label only when the quote is verbose/generic.
+    for ext in ordered_exts:
+        added_for_topic = False
+        for ev in ext.evidence_spans:
+            for raw_cand in (ev.quote, ev.matched_term):
+                cand = (raw_cand or "").strip()
+                if cand and len(cand) <= 24 and _add(cand):
+                    added_for_topic = True
+                    break
+            if added_for_topic:
+                break
+        if not added_for_topic:
+            short_lbl = _short_topic_title_label(ext.topic_id, is_en=is_en)
+            if short_lbl:
+                _add(short_lbl, allow_generic=True)
+
+    # Pass 2: pick additional distinct concrete terms from multi-span topics.
+    for ext in ordered_exts:
+        for ev in ext.evidence_spans:
+            for raw_cand in (ev.quote, ev.matched_term):
+                cand = (raw_cand or "").strip()
+                if cand and len(cand) <= 24:
+                    _add(cand)
+
+    # Pass 3: include out-of-scope technologies (Kubernetes, GraphQL, AWS, Go, RabbitMQ, etc.).
+    for term_rec in record.unmatched_terms:
+        for raw_cand in (term_rec.quote, term_rec.term_label):
+            cand = (raw_cand or "").strip()
+            if cand and len(cand) <= 24 and _add(cand):
+                break
+
+    return skills
+
+
+def derive_default_jd_title(
+    record: JobAnalysisRecord,
+    *,
+    preferred_language: Literal["vi", "en"] = "vi",
+) -> str:
+    """Derive a concise, skill-grounded Gemini/ChatGPT-style JD title when `posting.title` is unset."""
+    if record.posting.title and record.posting.title.strip():
+        return " ".join(record.posting.title.strip().split())
+
+    role_part = _extract_jd_role_base(record, preferred_language=preferred_language)
+    skills = _extract_jd_title_skills(
+        record,
+        preferred_language=preferred_language,
+        exclude_text=role_part,
+    )
+
+    if skills:
+        max_skills = 3 if len(role_part) <= 36 else 2
+        picked: list[str] = []
+        for sk in skills:
+            candidate_joined = ", ".join([*picked, sk])
+            if picked and len(role_part) + 3 + len(candidate_joined) > 88:
+                break
+            picked.append(sk)
+            if len(picked) >= max_skills:
+                break
+        if picked:
+            return f"{role_part} · {', '.join(picked)}"
+
+    # If AI enrichment produced a concise workflow title, use it to make the session descriptive.
+    if record.ai_enrichment is not None:
+        for wf in record.ai_enrichment.workflows:
+            wf_title = " ".join(wf.task_title.strip(" \t•▪◦-*–—#:").split())
+            if 4 <= len(wf_title) <= 44 and not _term_already_in_text(wf_title, role_part):
+                return f"{role_part} · {wf_title}"
+
+    # Fallback: clean first meaningful non-duplicate line from raw_text.
+    for raw_line in record.posting.raw_text.splitlines():
+        cleaned = " ".join(raw_line.strip(" \t•▪◦-*–—#:").split())
+        if len(cleaned) >= 4 and not _term_already_in_text(cleaned, role_part):
+            low = cleaned.casefold()
+            if low in {"mô tả công việc", "yêu cầu công việc", "yêu cầu", "job description", "requirements"}:
+                continue
+            snippet = cleaned[:56].rstrip(" ,;:-") + ("…" if len(cleaned) > 56 else "")
+            return f"{role_part} · {snippet}"
+
+    return role_part
+
+
+def resolve_unique_jd_titles(
+    records: Iterable[JobAnalysisRecord],
+    *,
+    preferred_language: Literal["vi", "en"] = "vi",
+) -> dict[str, str]:
+    """Assign strictly unique, human-readable titles across all JD sessions of an owner.
+
+    Processes records chronologically (oldest first) so existing session titles stay stable
+    when newer JDs are added. When two sessions share the same base title, differentiates
+    semantically first (company, extra analyzed skill, AI workflow focus, date) before
+    falling back to clean ordinal numbering (`#2`, `#3`, ...).
+    """
+    ordered = sorted(
+        records,
+        key=lambda rec: (rec.posting.collected_at, rec.posting.id),
+    )
+    used: set[str] = set()
+    dates_by_base: dict[str, set[str]] = {}
+    skills_by_base: dict[str, set[str]] = {}
+    workflows_by_base: dict[str, set[str]] = {}
+    raw_texts_by_base: dict[str, set[str]] = {}
+    resolved: dict[str, str] = {}
+
+    for rec in ordered:
+        base = derive_default_jd_title(rec, preferred_language=preferred_language)
+        base_key = base.casefold()
+        date_tag = rec.posting.collected_at.strftime("%d/%m") if rec.posting.collected_at is not None else ""
+        norm_raw = " ".join(rec.posting.raw_text.split()).casefold()
+        rec_skill_list = _extract_jd_title_skills(rec, preferred_language=preferred_language)
+        rec_all_skills = {s.casefold() for s in rec_skill_list}
+        rec_workflows = (
+            {
+                " ".join(wf.task_title.strip(" \t•▪◦-*–—#:").split()).casefold()
+                for wf in rec.ai_enrichment.workflows
+                if wf.task_title.strip()
+            }
+            if rec.ai_enrichment is not None
+            else set()
+        )
+        if base_key not in used:
+            used.add(base_key)
+            dates_by_base.setdefault(base_key, set()).add(date_tag)
+            skills_by_base.setdefault(base_key, set()).update(rec_all_skills)
+            workflows_by_base.setdefault(base_key, set()).update(rec_workflows)
+            raw_texts_by_base.setdefault(base_key, set()).add(norm_raw)
+            resolved[rec.posting.id] = base
+            continue
+
+        chosen: str | None = None
+        is_exact_duplicate_jd = norm_raw in raw_texts_by_base.get(base_key, set())
+        meta = rec.detected_metadata
+        company = (
+            rec.posting.company
+            or (meta.inferred_company if meta is not None else None)
+            or ""
+        ).strip()
+
+        # Tier 1: differentiate with company name when not an exact duplicate JD.
+        if not is_exact_duplicate_jd and company and not _term_already_in_text(company, base):
+            cand = f"{base} ({company})"
+            if cand.casefold() not in used:
+                chosen = cand
+
+        # Tier 2: differentiate with a genuinely NEW analyzed skill not present in earlier
+        # sessions that shared this base title (avoids renaming exact duplicate JDs arbitrarily).
+        if not is_exact_duplicate_jd and chosen is None:
+            prior_skills = skills_by_base.get(base_key, set())
+            role_part = _extract_jd_role_base(rec, preferred_language=preferred_language)
+            for extra in rec_skill_list:
+                if extra.casefold() in prior_skills or _term_already_in_text(extra, base):
+                    continue
+                cand = f"{base}, {extra}" if " · " in base else f"{base} · {extra}"
+                if len(cand) > 96 and role_part and not _term_already_in_text(extra, role_part):
+                    cand = f"{role_part} · {extra}"
+                if cand.casefold() not in used:
+                    chosen = cand
+                    break
+
+        # Tier 3: differentiate with a genuinely NEW concise AI workflow title (word-boundary safe)
+        # only when the JD text itself differs from earlier sessions sharing this base title.
+        if not is_exact_duplicate_jd and chosen is None and rec.ai_enrichment is not None:
+            prior_workflows = workflows_by_base.get(base_key, set())
+            role_part = _extract_jd_role_base(rec, preferred_language=preferred_language)
+            for wf in rec.ai_enrichment.workflows:
+                wf_title = " ".join(wf.task_title.strip(" \t•▪◦-*–—#:").split())
+                if not wf_title or wf_title.casefold() in prior_workflows:
+                    continue
+                if len(wf_title) > 42:
+                    cut = wf_title[:42].rsplit(" ", 1)[0].rstrip(" ,;:-") or wf_title[:42].rstrip(" ,;:-")
+                    short_wf = f"{cut}…"
+                else:
+                    short_wf = wf_title
+                cand = f"{role_part} · {short_wf}"
+                if cand.casefold() not in used:
+                    chosen = cand
+                    break
+
+        # Tier 4: differentiate by collection date (dd/mm) ONLY when created on a different day
+        # than earlier sessions sharing this base title.
+        if chosen is None and date_tag and date_tag not in dates_by_base.get(base_key, set()):
+            cand = f"{base} ({date_tag})"
+            if cand.casefold() not in used:
+                chosen = cand
+
+        # Tier 5: guaranteed unique ordinal suffix (#2, #3, ...).
+        if chosen is None:
+            seq = 2
+            while True:
+                cand = f"{base} (#{seq})"
+                if cand.casefold() not in used:
+                    chosen = cand
+                    break
+                seq += 1
+
+        used.add(chosen.casefold())
+        dates_by_base.setdefault(base_key, set()).add(date_tag)
+        skills_by_base.setdefault(base_key, set()).update(rec_all_skills)
+        workflows_by_base.setdefault(base_key, set()).update(rec_workflows)
+        raw_texts_by_base.setdefault(base_key, set()).add(norm_raw)
+        resolved[rec.posting.id] = chosen
+
+    return resolved
+
+
 __all__ = [
     "JDHighlightSpan",
     "JDLearningSeed",
@@ -2010,4 +2452,6 @@ __all__ = [
     "NORMALIZATION_VERSION",
     "SkillGapItem",
     "compute_topic_priority_score",
+    "derive_default_jd_title",
+    "resolve_unique_jd_titles",
 ]

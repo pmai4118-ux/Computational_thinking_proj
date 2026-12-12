@@ -16,6 +16,28 @@
         <span>{{ 'Kết quả câu trả lời' | tr }}</span>
       </nav>
       <h1 id="result-heading">{{ 'Kết quả đánh giá câu trả lời' | tr }}</h1>
+      {% if report and report.result.question_prompt %}
+        <details class="v2-prompt-inline-disclosure" open>
+          <summary>
+            <span>{{ 'Xem đề bài, ràng buộc & mã nguồn gốc' | tr }}</span>
+            {{ icon('chevron-down', 15) }}
+          </summary>
+          <div class="v2-prompt-inline-disclosure__body stack">
+            <p class="review-question-prompt reading-measure" style="margin: 0;" data-markdown>{{ report.result.question_prompt }}</p>
+            {% if report.result.question_code %}
+              <pre class="code-block" tabindex="0"><code>{{ report.result.question_code }}</code></pre>
+            {% endif %}
+            {% if report.result.question_constraints %}
+              <div class="workspace-constraints-box v2-constraints-callout">
+                <h3>{{ 'Ràng buộc cần lưu ý' | tr }}</h3>
+                <ul class="constraint-list">
+                  {% for item in report.result.question_constraints %}<li data-md-inline>{{ item }}</li>{% endfor %}
+                </ul>
+              </div>
+            {% endif %}
+          </div>
+        </details>
+      {% endif %}
       {% if report and report.result.status.value == "completed" %}
         <details class="tech-meta">
           <summary>{{ 'Thông tin đánh giá' | tr }}</summary>

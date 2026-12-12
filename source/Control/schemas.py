@@ -275,6 +275,7 @@ class SaveDraftRequest(BaseModel):
     question_id: QuestionId = Field(min_length=1)
     question_version: int = Field(ge=1)
     text: str = Field(max_length=20000)
+    keep_in_history: bool = False
 
 
 class SaveDraftResponse(BaseModel):
@@ -404,6 +405,8 @@ class EvaluationResultDTO(BaseModel):
     answer_text: str = Field(min_length=1)
     question_prompt: str | None = None
     question_code: str | None = None
+    question_code_language: str | None = None
+    question_constraints: tuple[str, ...] = ()
     criterion_checks: tuple[CriterionCheckDTO, ...] = ()
     total_score: int | None = Field(default=None, ge=0)
     maximum_score: int | None = Field(default=None, ge=1)
@@ -492,6 +495,8 @@ class QuestionOutcomeSummaryDTO(BaseModel):
     question_ref: VersionedRefDTO
     question_prompt: str = Field(min_length=1)
     question_code: str | None = None
+    question_code_language: str | None = None
+    question_constraints: tuple[str, ...] = ()
     answer_text: str | None = None
     failure_message: str | None = None
     retryable: bool = False

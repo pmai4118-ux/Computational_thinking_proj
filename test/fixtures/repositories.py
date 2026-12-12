@@ -54,6 +54,7 @@ class InMemoryRepositoryStore:
         self._answers: dict[tuple[AnswerId, int], Answer] = {}
         self._submissions: dict[tuple[SessionId, str], tuple[AnswerId, int]] = {}
         self._drafts: dict[tuple[SessionId, QuestionId, int], str] = {}
+        self._history_saved: set[SessionId] = set()
         self._evaluations: dict[tuple[EvaluationId, int], EvaluationResult] = {}
         self._profiles: dict[str, tuple[CompetencyProfileEntry, ...]] = {}
         self._evaluation_lock = RLock()
@@ -144,6 +145,13 @@ class InMemoryRepositoryStore:
 
     def get_session(self, session_id: SessionId) -> Session | None:
         return self._sessions.get(session_id)
+
+    def list_history_sessions_by_owner(self, owner_token_hash: str) -> tuple[Session, ...]:
+        return tuple(
+            session for session in self.list_sessions_by_owner(owner_token_hash)
+            if session.answer_refs or session.id in self._history_saved
+            or session.state in {SessionState.COMPLETED, SessionState.ENDED_EARLY}
+        )
 
     def list_sessions_by_owner(self, owner_token_hash: str) -> tuple[Session, ...]:
         return tuple(
@@ -246,13 +254,15 @@ class InMemoryRepositoryStore:
     def get_draft(self, session_id: SessionId, question_ref: VersionedRef[QuestionId]) -> str | None:
         return self._drafts.get((session_id, question_ref.id, question_ref.version))
 
-    def save_draft(self, session_id: SessionId, question_ref: VersionedRef[QuestionId], text: str) -> None:
+    def save_draft(self, session_id: SessionId, question_ref: VersionedRef[QuestionId], text: str, *, keep_in_history: bool = False) -> None:
         session = self._sessions[session_id]
         if session.state is not SessionState.IN_PROGRESS or session.current_question_ref != question_ref:
             raise AnswerLockedError("This question is no longer active.")
         if any(a.question_ref == question_ref for a in self.list_answers_for_session(session_id)):
             raise AnswerLockedError("The submitted answer is locked.")
         self._drafts[(session_id, question_ref.id, question_ref.version)] = text
+        if keep_in_history:
+            self._history_saved.add(session_id)
 
     # EvaluationRepository
     def claim_evaluation(

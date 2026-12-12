@@ -94,7 +94,7 @@
     const active = document.activeElement;
     if (active && !active.readOnly && !active.disabled && typeof active.tagName === "string") {
       const tag = active.tagName.toUpperCase();
-      if (tag === "TEXTAREA") return true;
+      if (tag === "TEXTAREA" || active.isContentEditable) return true;
       if (tag === "INPUT") {
         const inputType = typeof active.type === "string" ? active.type.toLowerCase() : "text";
         if (TEXT_INPUT_TYPES.has(inputType)) return true;

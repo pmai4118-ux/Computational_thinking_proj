@@ -124,6 +124,7 @@ CREATE TABLE IF NOT EXISTS answer_drafts (
     question_version INTEGER NOT NULL CHECK (question_version >= 1),
     text TEXT NOT NULL,
     updated_at TEXT NOT NULL,
+    keep_in_history INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (session_id, question_id, question_version),
     FOREIGN KEY (session_id) REFERENCES sessions (id),
     FOREIGN KEY (question_id, question_version) REFERENCES questions (id, version)

@@ -157,13 +157,13 @@ async function typeMetrics(selector, label) {
       await page.locator('#start-session-btn').click();
       await page.waitForURL(/\/sessions\/[^/]+$/);
       assert.equal(await page.locator('#insert-argument-btn').count(), 0);
-      assert.equal(await page.locator('#editor-toolbar button').count(), 2);
-      const answer = page.locator('#answer-text');
+      assert.ok(await page.locator('#bold-answer-btn').isVisible());
+      const answer = page.locator('#answer-prose');
       const saved = page.waitForResponse(r => r.url().endsWith('/draft') && r.request().method() === 'PUT' && r.ok());
       await answer.fill('Existing answer kept after removing the extra tool.');
       await saved;
       await page.reload();
-      assert.equal(await answer.inputValue(), 'Existing answer kept after removing the extra tool.');
+      assert.equal(await answer.innerText(), 'Existing answer kept after removing the extra tool.');
       await page.screenshot({path: path.join(out, 'workspace-original-toolbar.png')});
     });
     await check('Melbel roadmap layout, Language lesson cards and complete reader are interactive', async () => {

@@ -1,6 +1,7 @@
 """Catalog integrity and bilingual flows with real account/ownership checks."""
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from html import unescape
 import json
 import re
 
@@ -107,8 +108,11 @@ def test_locale_precedence_and_both_directions(tmp_path):
         assert '<html lang="en">' in client.get('/').text
         assert '<html lang="vi">' in client.get('/?lang=vi').text
         assert client.get('/api/questions?language=fr').status_code == 422
-        assert client.get('/api/questions?language=en').json()['total'] == 48
-        assert client.get('/api/questions?language=vi').json()['total'] == 48
+        expected_qs = QuestionBankService().validate()[0].questions
+        expected_per_lang = sum(1 for q in expected_qs if q.language == 'vi')
+        assert expected_per_lang >= 48
+        assert client.get('/api/questions?language=en').json()['total'] == expected_per_lang
+        assert client.get('/api/questions?language=vi').json()['total'] == expected_per_lang
 
 
 def test_parallel_requests_do_not_leak_locale(tmp_path):
@@ -120,33 +124,67 @@ def test_parallel_requests_do_not_leak_locale(tmp_path):
             assert f'<html lang="{language}">' in response.text
 
 
-def test_english_session_survives_ui_switch_and_original_draft_is_preserved(tmp_path):
+@pytest.mark.parametrize(('session_language', 'other_locale'), [('en', 'vi'), ('vi', 'en')])
+def test_selected_session_language_survives_ui_switch(tmp_path, session_language, other_locale):
     app = create_app(settings=settings(tmp_path / 'session.sqlite3'))
     with TestClient(app) as client:
         register(client)
-        setup = client.get('/setup?lang=en')
-        assert re.search(r'<option\b[^>]*value="en"[^>]*selected', setup.text)
-        response = client.post('/api/sessions', json={'language': 'en'})
-        assert response.status_code == 201
-        session = response.json()
+        setup = client.get(f'/setup?lang={other_locale}')
+        assert f'<html lang="{other_locale}">' in setup.text
+        assert t('setup.summary_lang', lang=other_locale) in setup.text
+        assert t('setup.session_language_help', lang=other_locale) in setup.text
+        assert re.search(rf'<option\b[^>]*value="{other_locale}"[^>]*selected', setup.text)
+        response = client.post('/setup', data={'language': session_language}, follow_redirects=False)
+        assert response.status_code == 303
+        workspace_path = response.headers['Location']
+        session_id = workspace_path.rsplit('/', 1)[1]
+        session = client.get(f'/api/sessions/{session_id}').json()
         question = session['current_question']
-        assert question['language'] == 'en'
-        session_id = session['session_id']
+        assert question['language'] == session_language
         text = 'English draft; giữ nguyên tiếng Việt, emoji 🧪 and <script>alert(1)</script>.'
         draft = client.put(f'/api/sessions/{session_id}/draft', json={
             'question_id': question['id'], 'question_version': question['version'], 'text': text,
         })
         assert draft.status_code == 200
-        for locale in ('vi', 'en', 'vi'):
-            page = client.get(f'/sessions/{session_id}?lang={locale}')
-            assert page.status_code == 200
+
+        def assert_workspace_language(page, locale):
             assert f'<html lang="{locale}">' in page.text
+            prompt = re.search(
+                rf'<p class="workspace-question__prompt" lang="{session_language}" data-markdown>(.*?)</p>',
+                page.text,
+                re.DOTALL,
+            )
+            assert prompt is not None
+            assert unescape(prompt.group(1)) == question['prompt']
+            if question['constraints']:
+                constraints = re.search(
+                    rf'<ul class="constraint-list" lang="{session_language}">(.*?)</ul>',
+                    page.text,
+                    re.DOTALL,
+                )
+                assert constraints is not None
+                items = re.findall(r'<li data-md-inline>(.*?)</li>', constraints.group(1), re.DOTALL)
+                assert [unescape(item) for item in items] == question['constraints']
+            assert t(f'workspace.answer_guidance_{session_language}', lang=locale) in page.text
+
+        for locale in (other_locale, session_language, other_locale):
+            page = client.get(f'{workspace_path}?lang={locale}')
+            assert page.status_code == 200
+            assert_workspace_language(page, locale)
             assert '<script>alert(1)</script>' not in page.text
             current = client.get(f'/api/sessions/{session_id}').json()
-            assert current['current_question']['language'] == 'en'
+            assert current['current_question'] == question
             assert current['current_draft'] == text
+
+        invalid = client.post(f'{workspace_path}/answers?lang={other_locale}', data={
+            'question_id': question['id'], 'question_version': question['version'],
+            'client_submission_id': 'blank-language-check', 'text': '',
+        })
+        assert invalid.status_code == 422
+        assert_workspace_language(invalid, other_locale)
+
         stored = app.state.container.session_repo.get_session(SessionId(session_id))
-        assert stored.language == 'en'
+        assert stored.language == session_language
         assert stored.current_index == 0
 
 
@@ -162,10 +200,12 @@ def test_existing_catalog_is_upgraded_without_rewriting_question(tmp_path):
     store.save_source(source)
     store.save_rubric(rubric)
     store.save_question(old)
+    expected_total = len(catalog.questions)
+    expected_en = sum(1 for q in catalog.questions if q.language == 'en')
     for _ in range(2):
         with TestClient(create_app(settings=settings(path))) as client:
-            assert client.get('/api/questions').json()['total'] == 96
-            assert client.get('/api/questions?language=en').json()['total'] == 48
+            assert client.get('/api/questions').json()['total'] == expected_total
+            assert client.get('/api/questions?language=en').json()['total'] == expected_en
     assert SQLiteRepositoryStore(path).get_question(old.ref) == old
 
 

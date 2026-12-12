@@ -1,0 +1,195 @@
+{# Question bank listing copy, keyed by question ID without the language suffix. #}
+{% set by_id = {
+  'review.c05.binary_search_precheck.v1': {
+    'vi': ('Điều kiện trước khi tìm kiếm nhị phân', 'Tìm vị trí đầu tiên trong O(log n).'),
+    'en': ('Binary search preconditions', 'Find the first occurrence in O(log n).')
+  },
+  'review.c05.sql_query_parameterization.v1': {
+    'vi': ('Truy vấn SQL với tham số an toàn', 'Rà soát hàm tra cứu số dư tài khoản.'),
+    'en': ('Safe SQL parameters', 'Review a function that looks up an account balance.')
+  },
+  'review.bt.asyncio_gather_timeout_leak.v1': {
+    'vi': ('Timeout trong asyncio', 'Xem tác vụ còn chạy thế nào khi hết thời gian chờ.'),
+    'en': ('Timeouts in asyncio', 'Examine what happens to tasks after a timeout.')
+  },
+  'review.bt.mutable_class_attribute_bug.v1': {
+    'vi': ('Thuộc tính lớp trong UserSession', 'Rà soát việc cấp quyền cho hai phiên người dùng.'),
+    'en': ('Class attributes in UserSession', 'Review permission grants across two user sessions.')
+  },
+  'review.bt.n_plus_one_loop_query.v1': {
+    'vi': ('Truy vấn trong vòng lặp FastAPI', 'Xem lại hiệu năng và cách xử lý người dùng đã xóa.'),
+    'en': ('Queries in a FastAPI loop', 'Review query cost and handling of deleted users.')
+  },
+  'review.bt.jwt_none_algorithm_bypass.v1': {
+    'vi': ('Xác thực JWT với PyJWT', 'Rà soát cách API xác minh danh tính và vai trò.'),
+    'en': ('JWT validation with PyJWT', 'Review how an API verifies identity and roles.')
+  },
+  'review.bt.float_money_precision_bug.v1': {
+    'vi': ('Tính tiền với số thực', 'Giải thích sai số tích lũy khi tính toán và làm tròn.'),
+    'en': ('Money and floating point', 'Explain how calculation and rounding errors accumulate.')
+  },
+  'review.bt.bare_except_swallowing_errors.v1': {
+    'vi': ('Xử lý lỗi khi đọc cấu hình', 'Rà soát cách hàm `load_config` báo lỗi.'),
+    'en': ('Errors when loading configuration', 'Review how `load_config` reports errors.')
+  },
+  'review.bt.path_traversal_file_upload.v1': {
+    'vi': ('Đường dẫn tải tệp xuống', 'Rà soát cách API xác định tệp cần trả về.'),
+    'en': ('File download paths', 'Review how an API selects the file to return.')
+  },
+  'review.bt.unbounded_in_memory_read.v1': {
+    'vi': ('Xuất CSV từ log lớn', 'Rà soát mức dùng RAM khi nhiều người tải cùng lúc.'),
+    'en': ('CSV exports from large logs', 'Review memory use during concurrent downloads.')
+  },
+  'review.bt.blocking_requests_in_async_route.v1': {
+    'vi': ('Gọi HTTP trong route async', 'Rà soát luồng xử lý và tham số truy vấn.'),
+    'en': ('HTTP requests in an async route', 'Review request handling and query parameters.')
+  },
+  'review.bt.missing_constant_time_hmac.v1': {
+    'vi': ('Xác minh chữ ký webhook', 'Rà soát cách hàm kiểm tra chữ ký HMAC.'),
+    'en': ('Webhook signature verification', 'Review how the function checks an HMAC signature.')
+  },
+  'algo.c04.bisect_left_bounds.v1': {
+    'vi': ('Tìm vị trí chèn bằng tìm kiếm nhị phân', 'Giải thích cách xử lý phần tử trùng nhau.'),
+    'en': ('Finding an insertion point', 'Explain how binary search handles duplicate values.')
+  },
+  'algo.c04.balanced_brackets_stack.v1': {
+    'vi': ('Kiểm tra dấu ngoặc bằng ngăn xếp', 'Kiểm tra thứ tự đóng mở của ba loại dấu ngoặc.'),
+    'en': ('Matching brackets with a stack', 'Check nesting across three bracket types.')
+  },
+  'algo.bt.two_sum_hash_map.v1': {
+    'vi': ('Two Sum với bảng băm', 'Giải thích cách tìm hai vị trí khác nhau khi có số trùng.'),
+    'en': ('Two Sum with a hash map', 'Explain how to find two distinct indices with duplicates.')
+  },
+  'algo.bt.sliding_window_longest_substring.v1': {
+    'vi': ('Chuỗi con dài nhất không lặp', 'Giải thích cách cập nhật biên trái của cửa sổ trượt.'),
+    'en': ('Longest substring without repeats', 'Explain how the sliding window updates its left edge.')
+  },
+  'algo.bt.merge_intervals_sorting.v1': {
+    'vi': ('Gộp các khoảng chồng lấp', 'Giải thích thứ tự duyệt và cách cập nhật điểm cuối.'),
+    'en': ('Merging overlapping intervals', 'Explain traversal order and how the endpoint changes.')
+  },
+  'algo.bt.lru_cache_ordered_dict.v1': {
+    'vi': ('Bộ nhớ đệm LRU', 'Giải thích vì sao `get` và `put` đều đạt O(1).'),
+    'en': ('LRU cache', 'Explain why `get` and `put` both take O(1) time.')
+  },
+  'algo.bt.bfs_shortest_path_grid.v1': {
+    'vi': ('Đường đi ngắn nhất trên lưới', 'Giải thích cách BFS duyệt các ô chưa thăm.'),
+    'en': ('Shortest path on a grid', 'Explain how BFS visits unexplored cells.')
+  },
+  'algo.bt.topological_sort_kahn.v1': {
+    'vi': ('Sắp xếp topo bằng thuật toán Kahn', 'Giải thích cách xếp lịch có điều kiện tiên quyết.'),
+    'en': ('Topological sort with Kahn’s algorithm', 'Explain how to order tasks with prerequisites.')
+  },
+  'algo.bt.min_heap_top_k_elements.v1': {
+    'vi': ('Tìm k phần tử lớn nhất', 'Giải thích cách xử lý luồng dữ liệu lớn.'),
+    'en': ('Finding the k largest elements', 'Explain how to process a large data stream.')
+  },
+  'algo.bt.kadane_max_subarray.v1': {
+    'vi': ('Tổng mảng con lớn nhất', 'Giải thích thuật toán Kadane khi mảng toàn số âm.'),
+    'en': ('Maximum subarray sum', 'Explain how Kadane’s algorithm handles all-negative input.')
+  },
+  'algo.bt.trie_prefix_autocomplete.v1': {
+    'vi': ('Gợi ý tìm kiếm với Trie', 'Giải thích cách tra cứu theo tiền tố.'),
+    'en': ('Autocomplete with a trie', 'Explain how to look up words by prefix.')
+  },
+  'algo.bt.merge_sort_divide_conquer.v1': {
+    'vi': ('Chia để trị trong Merge Sort', 'Giải thích điều kiện dừng và tính ổn định khi gộp.'),
+    'en': ('Divide and conquer in merge sort', 'Explain the base case and what makes merging stable.')
+  },
+  'case.c03.inventory_race.v1': {
+    'vi': ('Hai yêu cầu, một sản phẩm cuối cùng', 'Giữ tồn kho đúng khi hai khách mua cùng lúc.'),
+    'en': ('Two orders, one item left', 'Keep stock accurate when two customers buy at once.')
+  },
+  'case.c03.transfer_deadlock.v1': {
+    'vi': ('Tránh deadlock khi chuyển tiền', 'Xử lý hai giao dịch chuyển tiền ngược chiều.'),
+    'en': ('Avoiding transfer deadlocks', 'Handle two simultaneous transfers in opposite directions.')
+  },
+  'case.bt.idempotent_payment_webhook.v1': {
+    'vi': ('Webhook thanh toán gửi lặp', 'Giữ số dư đúng khi cùng một sự kiện đến nhiều lần.'),
+    'en': ('Duplicate payment webhooks', 'Keep balances correct when an event arrives twice.')
+  },
+  'case.bt.cache_aside_invalidation.v1': {
+    'vi': ('Redis Cache-Aside', 'Xử lý dữ liệu cũ và lúc cache hết hạn đồng loạt.'),
+    'en': ('Redis Cache-Aside', 'Handle stale data and simultaneous cache expiration.')
+  },
+  'case.bt.rate_limiter_api_gateway.v1': {
+    'vi': ('Giới hạn tần suất gọi API', 'Áp dụng hạn mức cho từng API key trên nhiều máy chủ.'),
+    'en': ('API rate limiting', 'Apply per-key request limits across multiple servers.')
+  },
+  'case.bt.url_shortener_collision.v1': {
+    'vi': ('Rút gọn liên kết', 'Thiết kế mã ngắn không trùng và truy vấn chuyển hướng.'),
+    'en': ('URL shortening', 'Design unique short codes and efficient redirects.')
+  },
+  'case.bt.n_plus_one_orm_query.v1': {
+    'vi': ('Truy vấn N+1 với SQLAlchemy', 'Tối ưu API lấy đơn hàng kèm tên khách hàng.'),
+    'en': ('N+1 queries in SQLAlchemy', 'Optimize fetching orders and customer names together.')
+  },
+  'case.bt.optimistic_vs_pessimistic_lock.v1': {
+    'vi': ('Khóa khi đặt ghế', 'So sánh khóa lạc quan và bi quan khi trùng lượt đặt.'),
+    'en': ('Locking for seat reservations', 'Compare optimistic and pessimistic locking for one seat.')
+  },
+  'case.bt.outbox_pattern_consistency.v1': {
+    'vi': ('Đồng bộ đơn hàng và sự kiện', 'Giữ dữ liệu nhất quán khi một hệ thống gặp lỗi.'),
+    'en': ('Keeping orders and events in sync', 'Keep data consistent when one system fails.')
+  },
+  'case.bt.db_connection_pool_exhaustion.v1': {
+    'vi': ('Cạn kết nối cơ sở dữ liệu', 'Chẩn đoán API bị treo khi dịch vụ bên ngoài chậm.'),
+    'en': ('Database connection pool exhaustion', 'Diagnose API stalls when an external service slows down.')
+  },
+  'case.bt.cursor_vs_offset_pagination.v1': {
+    'vi': ('Phân trang bằng cursor và offset', 'Xử lý trang sâu và bài viết mới xuất hiện khi cuộn.'),
+    'en': ('Cursor and offset pagination', 'Handle deep pages and new items during scrolling.')
+  },
+  'case.bt.async_job_queue_retry.v1': {
+    'vi': ('Xuất báo cáo PDF lâu', 'Thiết kế cách xử lý và thử lại khi tác vụ vượt timeout.'),
+    'en': ('Slow PDF report exports', 'Design job handling and retries for slow exports.')
+  },
+  'prog.c02.mutable_default_arg.v1': {
+    'vi': ('Tham số mặc định có thể thay đổi', 'Theo dõi danh sách qua hai lần gọi hàm.'),
+    'en': ('Mutable default arguments', 'Track a list across two function calls.')
+  },
+  'prog.c02.closure_late_binding.v1': {
+    'vi': ('Closure và thời điểm gắn giá trị', 'Dự đoán kết quả của các hàm tạo trong vòng lặp.'),
+    'en': ('Closures and late binding', 'Predict the output of functions created in a loop.')
+  },
+  'prog.bt.gil_multithreading.v1': {
+    'vi': ('GIL và đa luồng trong Python', 'So sánh chạy nhiều luồng và chạy tuần tự.'),
+    'en': ('Python’s GIL and threading', 'Compare multithreaded and sequential execution.')
+  },
+  'prog.bt.is_vs_equals.v1': {
+    'vi': ('So sánh `is` và `==` trong Python', 'Phân biệt cùng đối tượng và cùng giá trị.'),
+    'en': ('`is` and `==` in Python', 'Distinguish object identity from equal values.')
+  },
+  'prog.bt.generators_yield.v1': {
+    'vi': ('Đọc log bằng generator', 'So sánh `yield` và `return` khi đọc tệp 10 GB.'),
+    'en': ('Reading logs with a generator', 'Compare `yield` and `return` on a 10 GB file.')
+  },
+  'prog.bt.shallow_vs_deep_copy.v1': {
+    'vi': ('Sao chép nông và sao chép sâu', 'Dự đoán thay đổi ở cấu trúc lồng nhau.'),
+    'en': ('Shallow and deep copies', 'Predict how edits affect nested data.')
+  },
+  'prog.bt.legb_nonlocal_global.v1': {
+    'vi': ('Phạm vi biến trong Python', 'Giải thích phép gán trong hàm lồng nhau.'),
+    'en': ('Variable scope in Python', 'Explain what happens on assignment inside a nested function.')
+  },
+  'prog.bt.context_manager_with.v1': {
+    'vi': ('Context manager và `with`', 'Giải thích cách khối `with` xử lý ngoại lệ.'),
+    'en': ('Context managers and `with`', 'Explain how a `with` block handles exceptions.')
+  },
+  'prog.bt.decorators_functools_wraps.v1': {
+    'vi': ('Decorator và thông tin của hàm', 'Theo dõi tên và docstring sau khi bọc hàm.'),
+    'en': ('Decorators and function metadata', 'Track the function name and docstring after wrapping.')
+  },
+  'prog.bt.dict_hashability_contract.v1': {
+    'vi': ('Hashability và khóa của `dict`', 'Giải thích vì sao một đối tượng không dùng được làm khóa.'),
+    'en': ('Hashability and `dict` keys', 'Explain when an object cannot be used as a key.')
+  },
+  'prog.bt.gc_reference_counting.v1': {
+    'vi': ('Vòng tham chiếu trong CPython', 'Giải thích lúc hai đối tượng tham chiếu nhau được dọn.'),
+    'en': ('Reference cycles in CPython', 'Explain when two objects that reference each other are freed.')
+  },
+  'prog.bt.asyncio_blocking_event_loop.v1': {
+    'vi': ('Tác vụ chặn event loop', 'Dự đoán thời gian chạy của hai coroutine.'),
+    'en': ('Blocking the event loop', 'Predict the runtime of two coroutines.')
+  }
+} %}

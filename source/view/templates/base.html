@@ -46,7 +46,7 @@
   <link rel="stylesheet" href="/static/css/global_ui.css?v={{ asset_v }}">
   {% if is_language_screen %}
   <link rel="stylesheet" href="/static/css/language_system/compat.css?v={{ asset_v }}">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400..700,0..1,-50..200">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400..700,0..1,-50..200&amp;display=block">
   {% endif %}
 </head>
 {% set current_nav = active_nav | default(nav_active | default('')) %}
@@ -464,7 +464,7 @@
   <script src="/static/js/api_client.js?v={{ asset_v }}" defer></script>
   <script src="/static/js/activity.js?v={{ asset_v }}" defer></script>
   <script src="/static/js/markdown.js?v={{ asset_v }}" defer></script>
-  <script src="/static/js/answer_document.js?v={{ asset_v }}" defer></script>
+  <script src="/static/js/answer_document.js?v={{ asset_v }}&amp;ui=20261209-bold" defer></script>
   <script src="/static/js/sound_fx.js?v={{ asset_v }}" defer></script>
   <script src="/static/js/ux.js?v={{ asset_v }}" defer></script>
   {% if show_auth_controls and not is_focus_mode %}

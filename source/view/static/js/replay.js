@@ -1168,56 +1168,13 @@
       }
     }
 
-    // Parse fenced code blocks (```lang\n...\n```) while preserving exact character offsets.
-    const fenceRegex = /```[^\n]*\n([\s\S]*?)```/g;
-    let cursor = 0;
-    let match;
-
-    const appendProseRange = (startIdx, endIdx) => {
-      if (endIdx <= startIdx) return;
-      const slice = answerText.slice(startIdx, endIdx);
-      const sepRegex = /\n{2,}/g;
-      let segStart = 0;
-      let sep;
-      while ((sep = sepRegex.exec(slice)) !== null) {
-        const rawSeg = slice.slice(segStart, sep.index);
-        const leading = rawSeg.length - rawSeg.trimStart().length;
-        const trailing = rawSeg.length - rawSeg.trimEnd().length;
-        const absStart = startIdx + segStart + leading;
-        const absEnd = startIdx + sep.index - trailing;
-        if (absEnd > absStart) {
-          const p = el("p", "replay-answer-p");
-          appendTextWithQuoteHighlight(p, answerText, absStart, absEnd, qStart, qEnd, true);
-          answerHost.append(p);
-        }
-        segStart = sep.index + sep[0].length;
-      }
-      const tail = slice.slice(segStart);
-      const leading = tail.length - tail.trimStart().length;
-      const trailing = tail.length - tail.trimEnd().length;
-      const absStart = startIdx + segStart + leading;
-      const absEnd = endIdx - trailing;
-      if (absEnd > absStart) {
-        const p = el("p", "replay-answer-p");
-        appendTextWithQuoteHighlight(p, answerText, absStart, absEnd, qStart, qEnd, true);
-        answerHost.append(p);
-      }
-    };
-
-    while ((match = fenceRegex.exec(answerText)) !== null) {
-      appendProseRange(cursor, match.index);
-      const openLineEnd = answerText.indexOf("\n", match.index);
-      const codeStart = openLineEnd !== -1 ? openLineEnd + 1 : match.index + 3;
-      const codeEnd = match.index + match[0].length - 3;
-      const pre = el("pre", "code-block replay-answer-code");
-      const code = el("code");
-      appendTextWithQuoteHighlight(code, answerText, codeStart, Math.max(codeStart, codeEnd), qStart, qEnd, false);
-      pre.append(code);
-      answerHost.append(pre);
-      cursor = match.index + match[0].length;
-    }
-
-    appendProseRange(cursor, answerText.length);
+    // Render the exact original submitted answer verbatim (preserving all characters,
+    // blank lines, indentation, and code fences) with optional <mark> quote highlight.
+    const docWrap = el("div", "answer-source answer-document");
+    const verbatim = el("div", "answer-document__verbatim");
+    appendTextWithQuoteHighlight(verbatim, answerText, 0, answerText.length, qStart, qEnd, false);
+    docWrap.append(verbatim);
+    answerHost.append(docWrap);
   }
 
   /* ------------------------------------------------------------------------

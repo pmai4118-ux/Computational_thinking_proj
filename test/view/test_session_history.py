@@ -40,7 +40,14 @@ def create_sessions(client: TestClient, count: int) -> list[str]:
     for _ in range(count):
         response = client.post("/api/sessions", json={"evaluation_timing": "after_session"})
         assert response.status_code == 201
-        ids.append(response.json()["session_id"])
+        session = response.json()
+        ids.append(session["session_id"])
+        question = session["current_question"]
+        saved = client.put(f"/api/sessions/{session['session_id']}/draft", json={
+            "question_id": question["id"], "question_version": question["version"],
+            "text": "Saved draft", "keep_in_history": True,
+        })
+        assert saved.status_code == 200
     return ids
 
 
@@ -101,6 +108,26 @@ def test_full_history_is_newest_first_and_does_not_leak_another_owners_sessions(
         assert all(session_id not in private.text for session_id in ids)
 
 
+def test_history_shows_start_and_duration_only_for_finished_sessions(ui_client):
+    _, finished_id = create_sessions(ui_client, 2)
+    response = ui_client.post(
+        f"/api/sessions/{finished_id}/end", json={"reason": "student_requested"}
+    )
+    assert response.status_code == 200
+
+    history = ui_client.get("/history")
+    assert history.status_code == 200
+    assert "Ngày tạo" not in history.text
+    assert history.text.count('class="session-item__duration"') == 1
+    assert history.text.count("Dưới 1 phút") == 1
+    assert history.text.count('data-i18n="history.started"') == 2
+
+    summary = ui_client.get(f"/sessions/{finished_id}/summary")
+    assert summary.status_code == 200
+    assert 'data-i18n="history.started"' in summary.text
+    assert "Dưới 1 phút" in summary.text
+
+
 @pytest.mark.parametrize("count", [0, 1, 2])
 def test_short_histories_do_not_add_placeholder_sessions(ui_client, count):
     ids = create_sessions(ui_client, count)
@@ -114,3 +141,31 @@ def test_short_histories_do_not_add_placeholder_sessions(ui_client, count):
     setup_page = ui_client.get("/setup")
     assert setup_page.status_code == 200
     assert HistoryRows(setup_page.text).ids == []
+
+def test_unsaved_and_autosaved_sessions_stay_out_of_history_until_explicit_save(ui_client):
+    session = ui_client.post("/api/sessions", json={"evaluation_timing": "after_session"}).json()
+    session_id = session["session_id"]
+    question = session["current_question"]
+    assert session_id not in HistoryRows(ui_client.get("/history").text).ids
+    assert session_id not in {row["session_id"] for row in ui_client.get("/api/dashboard").json()["recent_sessions"]}
+    payload = {"question_id": question["id"], "question_version": question["version"], "text": "**Important** answer"}
+    assert ui_client.put(f"/api/sessions/{session_id}/draft", json=payload).status_code == 200
+    assert session_id not in HistoryRows(ui_client.get("/history").text).ids
+    assert ui_client.get(f"/api/sessions/{session_id}").json()["current_draft"] == payload["text"]
+    assert ui_client.put(f"/api/sessions/{session_id}/draft", json={**payload, "keep_in_history": True}).status_code == 200
+    assert session_id in HistoryRows(ui_client.get("/history").text).ids
+    assert session_id in {row["session_id"] for row in ui_client.get("/api/dashboard").json()["recent_sessions"]}
+    # A later automatic save must preserve the explicit decision to keep this session.
+    assert ui_client.put(f"/api/sessions/{session_id}/draft", json=payload).status_code == 200
+    assert session_id in HistoryRows(ui_client.get("/history").text).ids
+
+
+def test_submitted_answer_keeps_session_in_history_without_explicit_draft_save(ui_client):
+    session = ui_client.post("/api/sessions", json={"evaluation_timing": "after_session"}).json()
+    question = session["current_question"]
+    submitted = ui_client.post(f"/api/sessions/{session['session_id']}/answers", json={
+        "question_id": question["id"], "question_version": question["version"],
+        "client_submission_id": "history-submitted-answer", "text": "**Important** answer",
+    })
+    assert submitted.status_code == 201
+    assert session["session_id"] in HistoryRows(ui_client.get("/history").text).ids

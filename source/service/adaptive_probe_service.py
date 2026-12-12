@@ -19,6 +19,7 @@ from source.Model.repositories.interfaces import (
 )
 from source.service.evaluation_service import EvaluationService
 from source.service.interview_service import InterviewService, SessionExpiredError
+from source.service.java_track_adapter import adapt_question_for_track, adapt_rubric_for_track
 from source.service.providers.interfaces import EvidenceInterpreter, ProviderFailureError
 from source.service.scoring_service import ScoringError
 
@@ -113,6 +114,8 @@ class AdaptiveProbeService:
         rubric = self._content_repo.get_rubric(answer.rubric_ref)
         if question is None or rubric is None:
             raise ProbeNotEligibleError("Không tìm thấy câu hỏi hoặc rubric gắn với câu trả lời.")
+        question = adapt_question_for_track(question, session.track)
+        rubric = adapt_rubric_for_track(rubric, session.track, language=question.language)
 
         session_probes = self._probe_repo.list_probes_for_session(session_id)
         answer_probes = self._probe_repo.list_probes_for_answer(answer_ref)
@@ -233,6 +236,10 @@ class AdaptiveProbeService:
         rubric = self._content_repo.get_rubric(answer.rubric_ref)
         evaluation = self._evaluation_repo.get_completed_evaluation_for_answer(answer_ref)
         assert question is not None and rubric is not None and evaluation is not None
+        session = self._session_repo.get_session(session_id)
+        track = session.track if session is not None else None
+        question = adapt_question_for_track(question, track)
+        rubric = adapt_rubric_for_track(rubric, track, language=question.language)
 
         criteria_by_id = {c.id: c for c in rubric.criteria}
         checks_by_id = {chk.criterion_id: chk for chk in evaluation.criterion_checks}
@@ -259,7 +266,7 @@ class AdaptiveProbeService:
             cleaned_response
             if trigger_kind is ProbeTriggerKind.INSUFFICIENT_EVIDENCE
             else (
-                f"{answer.text}\n\n[Phần làm rõ bổ sung cho tiêu chí {target_criterion.label}]:\n"
+                f"{answer.text}\n\n[Clarification / Phần làm rõ bổ sung]:\n"
                 f"{cleaned_response}"
             )
         )

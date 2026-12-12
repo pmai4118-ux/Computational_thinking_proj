@@ -35,6 +35,7 @@ from source.service.scoring_service import RubricScoringService, ScoringError
 from source.service.competency_profile_service import CompetencyProfileService
 from source.service.notification_service import NotificationService
 from source.service.badge_service import BadgeService
+from source.service.java_track_adapter import adapt_question_for_track, adapt_rubric_for_track
 
 
 logger = logging.getLogger(__name__)
@@ -318,6 +319,10 @@ class EvaluationService:
         expected_rubric_ref = VersionedRef(rubric.id, rubric.version)
         if question.rubric_ref != expected_rubric_ref or answer.rubric_ref != expected_rubric_ref:
             raise ValueError("Question and answer reference different rubric versions.")
+        session = self._session_repo.get_session(answer.session_id)
+        track = session.track if session is not None else None
+        question = adapt_question_for_track(question, track)
+        rubric = adapt_rubric_for_track(rubric, track, language=question.language)
         return answer, question, rubric
 
     @property

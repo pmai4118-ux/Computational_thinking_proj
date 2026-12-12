@@ -18,13 +18,11 @@
 <div class="hub-stage v2-setup-page" data-interview-hub data-has-jd="{{ 'true' if jd_analysis_id else 'false' }}">
   <header class="app-page-header v2-setup-header" aria-labelledby="setup-heading">
     <div class="app-page-header__copy">
-      <span class="v2-eyebrow-chip" data-i18n="setup.eyebrow">{{ t('setup.eyebrow') }}</span>
       {% if is_diagnostic %}
         <h1 id="setup-heading" data-i18n-phrase="{{ 'Kiểm tra năng lực đầu vào' }}">{{ 'Kiểm tra năng lực đầu vào' | tr }}</h1>
         <p data-i18n-phrase="{{ 'Hoàn tất phiên phỏng vấn Backend để hình thành hồ sơ năng lực có bằng chứng trước khi xếp lộ trình học.' }}">{{ 'Hoàn tất phiên phỏng vấn Backend để hình thành hồ sơ năng lực có bằng chứng trước khi xếp lộ trình học.' | tr }}</p>
       {% else %}
         <h1 id="setup-heading" data-i18n="setup.title">{{ t('setup.title') }}</h1>
-        <p data-i18n-phrase="{{ 'Chọn lộ trình, cấp độ và chế độ luyện tập. Phiên gồm 6–7 câu tự luận đã duyệt thuộc 4 dạng bài, chấm bằng rubric có trích dẫn.' }}">{{ 'Chọn lộ trình, cấp độ và chế độ luyện tập. Phiên gồm 6–7 câu tự luận đã duyệt thuộc 4 dạng bài, chấm bằng rubric có trích dẫn.' | tr }}</p>
       {% endif %}
     </div>
   </header>
@@ -45,7 +43,7 @@
       <input type="hidden" name="jd_analysis_id" id="jd-analysis-id-input" value="{{ jd_analysis_id }}">
     {% endif %}
 
-    <!-- Left Column: 3 Numbered Radio-Card Groups + Structure Preview Card -->
+    <!-- Practice choices and optional question preview -->
     <div class="v2-setup-config">
       {% if jd_analysis_id %}
         <div class="card v2-priority-card v2-setup-jd-banner" role="status" data-jd-setup-card style="padding: 16px 18px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--bg-surface);">
@@ -208,114 +206,70 @@
           <option value="after_session" {% if selected_timing != "per_question" %}selected{% endif %} data-i18n-phrase="{{ 'Mô phỏng thực tế — chấm cuối phiên' }}">{{ 'Mô phỏng thực tế — chấm cuối phiên' | tr }}</option>
           <option value="per_question" {% if selected_timing == "per_question" %}selected{% endif %} data-i18n-phrase="{{ 'Luyện có hướng dẫn — có gợi ý' }}">{{ 'Luyện có hướng dẫn — có gợi ý' | tr }}</option>
         </select>
-        <span class="sr-only" id="selected-mode-hint" aria-live="polite" data-i18n-phrase="{{ 'Đang chọn: Mô phỏng thực tế' }}">{{ 'Đang chọn: Mô phỏng thực tế' | tr }}</span>
+        <p class="v2-setup-mode-note" id="setup-mode-note">{{ t('setup.mode_note_guided' if selected_timing == 'per_question' else 'setup.mode_note_realistic') }}</p>
       </section>
 
-      <!-- Structure Preview Card (6–7 câu dynamic slot pills) -->
-      <section class="card v2-setup-structure-card" aria-labelledby="step-structure-heading">
-        <div class="v2-setup-structure-card__head">
-          <h2 id="step-structure-heading">
-            <span data-i18n-phrase="{{ 'Cấu trúc câu hỏi tự động' }}">{{ 'Cấu trúc câu hỏi tự động' | tr }}</span>
-            <span aria-hidden="true"> · </span>
-            <span id="structure-count-badge">{{ ('7 questions · 4 categories' if initial_q_count == 7 else '6 questions · 4 categories') if current_lang() == 'en' else ('7 câu · đủ 4 dạng bài' if initial_q_count == 7 else '6 câu · đủ 4 dạng bài') }}</span>
-          </h2>
-        </div>
-        <p class="v2-setup-structure-card__desc" id="structure-desc-text" data-i18n-phrase="{{ 'Trả lời lần lượt theo thứ tự máy chủ chuẩn bị; sau khi nộp đủ các câu sẽ mở trang Tổng kết và Đối chiếu căn cứ.' }}">
-          {{ 'Trả lời lần lượt theo thứ tự máy chủ chuẩn bị; sau khi nộp đủ các câu sẽ mở trang Tổng kết và Đối chiếu căn cứ.' | tr }}
-        </p>
-        <div class="v2-chip-row v2-structure-slots" id="structure-slots-row" aria-label="{{ 'Bốn nhóm câu hỏi trong phiên' | tr }}" data-i18n-aria-label-phrase="{{ 'Bốn nhóm câu hỏi trong phiên' }}">
-          <span class="v2-type-chip v2-type-chip--knowledge" data-i18n="setup.cat1">{{ t('setup.cat1') }}</span>
-          <span class="v2-type-chip v2-type-chip--case" data-i18n="setup.cat2">{{ t('setup.cat2') }}</span>
-          <span class="v2-type-chip v2-type-chip--algorithm" data-i18n="setup.cat3">{{ t('setup.cat3') }}</span>
-          <span class="v2-type-chip v2-type-chip--critique"><span data-i18n-phrase="{{ '4. Phản biện code AI' }}">{{ '4. Phản biện code AI' | tr }}</span></span>
-          <span class="v2-type-chip v2-type-chip--case"><span data-i18n-phrase="{{ '5. Tình huống mở rộng' }}">{{ '5. Tình huống mở rộng' | tr }}</span></span>
-          <span class="v2-type-chip v2-type-chip--knowledge"><span data-i18n-phrase="{{ '6. Kiểm chứng & bất biến' }}">{{ '6. Kiểm chứng & bất biến' | tr }}</span></span>
-          <span class="v2-type-chip v2-type-chip--critique" id="slot-pill-7" {% if initial_q_count < 7 %}hidden{% endif %}>
+      <details class="card v2-setup-structure-card">
+        <summary><span data-i18n="setup.structure_title">{{ t('setup.structure_title') }}</span></summary>
+        <ul class="v2-structure-slots" role="list">
+          <li data-i18n="setup.cat1">{{ t('setup.cat1') }}</li>
+          <li data-i18n="setup.cat2">{{ t('setup.cat2') }}</li>
+          <li data-i18n="setup.cat3">{{ t('setup.cat3') }}</li>
+          <li data-i18n-phrase="{{ '4. Phản biện code AI' }}">{{ '4. Phản biện code AI' | tr }}</li>
+          <li data-i18n-phrase="{{ '5. Tình huống mở rộng' }}">{{ '5. Tình huống mở rộng' | tr }}</li>
+          <li data-i18n-phrase="{{ '6. Kiểm chứng & bất biến' }}">{{ '6. Kiểm chứng & bất biến' | tr }}</li>
+          <li id="slot-preview-7" {% if initial_q_count < 7 %}hidden{% endif %}>
             <span data-i18n-phrase="{{ '7. Ràng buộc thực tế / JD' }}">{{ '7. Ràng buộc thực tế / JD' | tr }}</span>
-          </span>
-        </div>
-      </section>
+          </li>
+        </ul>
+      </details>
     </div>
 
     <!-- Right Column: Sticky Session Summary Card (340px) -->
     <aside class="card v2-setup-summary" aria-labelledby="setup-summary-heading">
       <h2 id="setup-summary-heading" data-i18n="setup.summary_title">{{ t('setup.summary_title') }}</h2>
 
+      <p id="setup-selection-summary" aria-live="polite">{{ "Java Backend" if selected_track == "java_backend" else "Python Backend" }} · {{ "Intern" if ui_is_intern else "Fresher" }}</p>
       <dl class="v2-summary-dl">
         <div>
-          <dt data-i18n="setup.summary_track">{{ t('setup.summary_track') }}</dt>
-          <dd id="summary-track-text">{{ 'Java Backend' if selected_track == 'java_backend' else 'Python Backend' }}</dd>
-        </div>
-        <div>
-          <dt data-i18n="setup.summary_level">{{ t('setup.summary_level') }}</dt>
-          <dd id="summary-level-text">{{ 'Intern' if ui_is_intern else 'Fresher' }}</dd>
-        </div>
-        <div>
-          <dt data-i18n="setup.summary_mode">{{ t('setup.summary_mode') }}</dt>
-          <dd id="summary-mode-text" data-i18n-phrase="{{ ('Luyện có hướng dẫn' if selected_timing == 'per_question' else 'Mô phỏng thực tế') }}">{{ ('Luyện có hướng dẫn' if selected_timing == 'per_question' else 'Mô phỏng thực tế') | tr }}</dd>
-        </div>
-        <div>
           <dt data-i18n="setup.summary_count">{{ t('setup.summary_count') }}</dt>
-          <dd id="summary-count-text">
-            {% if jd_analysis_id %}
-              <span data-setup-bi-vi="Phiên 7 câu ưu tiên theo JD" data-setup-bi-en="7-question JD-focused session">{{ '7-question JD-focused session' if current_lang() == 'en' else 'Phiên 7 câu ưu tiên theo JD' }}</span>
-            {% elif initial_q_count == 7 %}
-              <span data-i18n-phrase="{{ '7 câu (đủ 4 dạng)' }}">{{ '7 câu (đủ 4 dạng)' | tr }}</span>
-            {% else %}
-              <span data-i18n-phrase="{{ '6 câu (đủ 4 dạng)' }}">{{ '6 câu (đủ 4 dạng)' | tr }}</span>
-            {% endif %}
-          </dd>
+          <dd id="summary-count-text">{{ initial_q_count }}</dd>
         </div>
         <div>
           <dt data-i18n="setup.summary_duration">{{ t('setup.summary_duration') }}</dt>
           <dd id="summary-duration-text">
             {% if initial_q_count == 7 %}
-              <span data-i18n-phrase="{{ '~30–35 phút (ước tính)' }}">{{ '~30–35 phút (ước tính)' | tr }}</span>
+              <span data-setup-bi-vi="30–35 phút" data-setup-bi-en="30–35 minutes">{{ '30–35 minutes' if current_lang() == 'en' else '30–35 phút' }}</span>
             {% else %}
               <span data-i18n="setup.summary_duration_val">{{ t('setup.summary_duration_val') }}</span>
             {% endif %}
           </dd>
         </div>
         <div class="v2-summary-dl__lang-row">
-          <dt data-i18n="setup.summary_lang">{{ t('setup.summary_lang') }}</dt>
+          <dt><label for="language-select" data-i18n="setup.summary_lang">{{ t('setup.summary_lang') }}</label></dt>
           <dd class="v2-summary-lang-cell">
-            <span id="summary-lang-value" data-i18n="{{ 'setup.summary_lang_en' if selected_language == 'en' else 'setup.summary_lang_vi' }}">{{ t('setup.summary_lang_en') if selected_language == 'en' else t('setup.summary_lang_vi') }}</span>
-            <span class="v2-summary-lang-pills" role="group" aria-label="{{ t('setup.summary_lang') }}" data-i18n-aria-label="setup.summary_lang">
-              <button type="button" class="v2-summary-lang-pill{% if selected_language != 'en' %} is-active{% endif %}" data-session-lang="vi" aria-pressed="{{ 'true' if selected_language != 'en' else 'false' }}">VI</button>
-              <button type="button" class="v2-summary-lang-pill{% if selected_language == 'en' %} is-active{% endif %}" data-session-lang="en" aria-pressed="{{ 'true' if selected_language == 'en' else 'false' }}">EN</button>
-            </span>
-            <div class="v2-native-fallback">
-              <label for="language-select" data-i18n="setup.summary_lang">{{ t('setup.summary_lang') }}</label>
-              <select id="language-select" name="language" class="hub-select">
-                <option value="vi" {% if selected_language == "vi" %}selected{% endif %} data-i18n="setup.summary_lang_vi">{{ t('setup.summary_lang_vi') }}</option>
-                <option value="en" {% if selected_language == "en" %}selected{% endif %} data-i18n="setup.summary_lang_en">{{ t('setup.summary_lang_en') }}</option>
-              </select>
-            </div>
-            <span class="sr-only" id="summary-lang-text">{{ 'English' if selected_language == 'en' else 'Tiếng Việt' }}</span>
+            <select id="language-select" name="language" class="form-select" aria-describedby="session-language-help">
+              <option value="vi" {% if selected_language == "vi" %}selected{% endif %} data-i18n="setup.summary_lang_vi">{{ t('setup.summary_lang_vi') }}</option>
+              <option value="en" {% if selected_language == "en" %}selected{% endif %} data-i18n="setup.summary_lang_en">{{ t('setup.summary_lang_en') }}</option>
+            </select>
           </dd>
         </div>
       </dl>
 
-      <p class="v2-summary-note" data-i18n="setup.summary_note">{{ t('setup.summary_note') }}</p>
-
-      <div class="v2-summary-privacy">
-        <p data-i18n="setup.summary_privacy">{{ t('setup.summary_privacy') }}</p>
-      </div>
+      <p class="form-hint" id="session-language-help" data-i18n="setup.session_language_help">{{ t('setup.session_language_help') }}</p>
+      <p class="v2-summary-privacy" data-i18n="setup.summary_privacy">{{ t('setup.summary_privacy') }}</p>
 
       <div id="setup-api-error" class="alert alert--error" role="alert" tabindex="-1" hidden></div>
 
       <button type="submit" id="start-session-btn" class="btn btn--primary v2-setup-submit">
-        {{ icon('arrow-right', 16) }}
         <span data-cta-label data-i18n="setup.cta_start">{{ t('setup.cta_start') }}</span>
+        {{ icon('arrow-right', 16) }}
       </button>
 
-      <div class="v2-setup-quick-note">
-        <span class="v2-setup-quick-note__hint" data-i18n="setup.quick_hint">{{ t('setup.quick_hint') }}</span>
-        <a href="/question-bank" class="v2-setup-quick-note__link">
-          <span data-i18n="setup.quick_link">{{ t('setup.quick_link') }}</span>
-          {{ icon('arrow-right', 15) }}
-        </a>
-      </div>
+      <a href="/question-bank" class="v2-setup-quick-note__link">
+        <span data-i18n="setup.quick_link">{{ t('setup.quick_link') }}</span>
+        {{ icon('arrow-right', 15) }}
+      </a>
     </aside>
   </form>
 </div>

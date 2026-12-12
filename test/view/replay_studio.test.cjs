@@ -654,7 +654,7 @@ test("custom branch opens on demand, shows pending status, preserves input & quo
   );
 });
 
-test("submitted answer modal formats paragraphs & code blocks, highlights quote, closes on Escape, and returns focus", async () => {
+test("submitted answer modal renders exact original verbatim answer, highlights quote, closes on Escape, and returns focus", async () => {
   const baseRun = makeTransferRun();
   const studio = mountReplayStudio({ initialRun: baseRun, api: {} });
 
@@ -673,11 +673,12 @@ test("submitted answer modal formats paragraphs & code blocks, highlights quote,
   const paragraphs = findByTag(answerBody, "p");
   const preBlocks = findByTag(answerBody, "pre");
   const marks = findByTag(answerBody, "mark");
-  assert.equal(paragraphs.length, 1);
-  assert.equal(preBlocks.length, 1);
+  assert.equal(paragraphs.length, 0);
+  assert.equal(preBlocks.length, 0);
   assert.equal(marks.length, 1);
+  assert.equal(collectText(answerBody), baseRun.linked_answer_text);
   assert.equal(collectText(marks[0]), "khóa theo thứ tự ID");
-  assert.match(collectText(preBlocks[0]), /ORDER BY wallet_id FOR UPDATE/);
+  assert.match(collectText(answerBody), /ORDER BY wallet_id FOR UPDATE/);
 
   // Escape closes dialog and restores focus to trigger button
   openBtn.focused = false;

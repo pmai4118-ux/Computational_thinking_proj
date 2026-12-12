@@ -932,3 +932,6 @@ body.candidate-page-body .auth-signout:hover:not(:disabled) {
     width: 100%;
   }
 }
+
+body.candidate-page-body .account-group-heading { margin: 12px 0 0; font-size: 1rem; color: var(--text-primary); }
+body.candidate-page-body [hidden] { display: none !important; }

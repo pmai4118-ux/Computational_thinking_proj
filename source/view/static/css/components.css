@@ -457,9 +457,18 @@ a {
 /* Read-only documents share the same readable type across review and summary. */
 .answer-source.answer-document {
   max-width: none;
-  white-space: normal;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
   font-size: var(--review-reading-size, var(--font-size-lg));
   line-height: 1.75;
+}
+.answer-document__verbatim {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
 }
 .answer-source.answer-document :is(p, li, ul, ol) {
   max-width: none;

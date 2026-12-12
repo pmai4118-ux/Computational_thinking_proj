@@ -17,6 +17,7 @@
   const codingBody = document.querySelector("#coding-box-body");
   const codeField = document.querySelector("#answer-code");
   const toggleCodeBtn = document.querySelector("#toggle-coding-box");
+  const boldButton = document.querySelector("#bold-answer-btn");
   const insertOutlineBtn = document.querySelector("#insert-outline-btn");
   const insertCodeFenceBtn = document.querySelector("#insert-code-fence-btn");
   const starterCodeBtn = document.querySelector("#insert-starter-code");
@@ -25,9 +26,11 @@
   const fileInput = document.querySelector("#source-file");
   const fileStatus = document.querySelector("#source-file-status");
   const submit = document.querySelector("#submit-answer");
-  const exit = document.querySelector("#save-exit");
   const back = document.querySelector("#workspace-back");
   const leaveDialog = document.querySelector("#workspace-leave-dialog");
+  const leaveConfirm = document.querySelector("#workspace-leave-confirm");
+  const leaveStay = document.querySelector("#workspace-leave-stay");
+  const leaveClose = document.querySelector("#workspace-leave-close");
   const endDialog = document.querySelector("#workspace-end-dialog");
   const openEndBtn = document.querySelector("#open-end-session-dialog");
   const moreMenu = document.querySelector("#workspace-more-menu");
@@ -40,20 +43,27 @@
   const next = document.querySelector("#continue-saved");
   const status = document.querySelector("#workspace-status");
   const error = document.querySelector("#workspace-error");
-  const label = document.querySelector("#draft-label") || document.querySelector("[data-draft-label]");
   const saveToast = document.querySelector("#server-save-toast");
+  const saveToastText = document.querySelector("#server-save-toast-text");
+  const saveNotice = document.querySelector("#server-save-notice");
   const counter = document.querySelector("#answer-counter");
   const activity = window.InterviewActivity?.mount("workspace-activity", status);
   let toastTimer = null;
 
+  function hideSaveToast() {
+    if (saveToast) saveToast.hidden = true;
+    if (saveNotice) saveNotice.textContent = "";
+  }
+
   function showServerSaveToast() {
-    if (!saveToast || !saveToast.dataset || saveToast.dataset.toastReady !== "true") return;
+    if (!saveToast || !saveToastText || !saveNotice) return;
+    const message = ui("phrase.511c02e0d083", "Đã lưu bản nháp");
+    saveToastText.textContent = message;
+    saveNotice.textContent = message;
     saveToast.hidden = false;
     if (typeof window.clearTimeout === "function") window.clearTimeout(toastTimer);
     if (typeof window.setTimeout === "function") {
-      toastTimer = window.setTimeout(() => {
-        saveToast.hidden = true;
-      }, 4000);
+      toastTimer = window.setTimeout(hideSaveToast, 4000);
     }
   }
 
@@ -61,7 +71,7 @@
   const draftKey = `draft:${sessionId}:${questionId}`;
   const authRecoveryKey = `draft:auth_recovery:${sessionId}:${questionId}`;
   const structuredDraftKey = `draft:v2:${sessionId}:${questionId}:v${questionVersion}`;
-  const codingLang = (codingPanel && codingPanel.dataset && codingPanel.dataset.codingLang) || "python";
+  const codingLang = codingPanel?.dataset?.codingLang || insertCodeFenceBtn?.dataset?.codingLang || "python";
   const starterCode = (codingPanel && codingPanel.dataset && codingPanel.dataset.starterCode) || "";
   const OUTLINE_TEMPLATE_VI = [
     "1. Phân tích vấn đề & giả định:",
@@ -120,18 +130,10 @@
   let submissionUncertain = false;
   let busy = false;
   let readingSource = false;
+  let prose = null;
   let leaving = false;
   let codeTabReleased = false;
   let lastEditorFocus = field || ( codeField && typeof codeField.value === "string" ? codeField : null );
-
-  function setDraftLabelText(text) {
-    if (!label) return;
-    label.textContent = text;
-    const chip = typeof label.closest === "function" ? label.closest(".v2-save-chip") : null;
-    if (chip && typeof chip.setAttribute === "function") {
-      chip.setAttribute("title", text);
-    }
-  }
 
   function preserveDraftBeforeAuthRedirect() {
     if (!page.dataset.answerId) {
@@ -143,8 +145,9 @@
     }
     leaving = true;
     if (typeof window.clearTimeout === "function") window.clearTimeout(timer);
-    if (label) {
-      setDraftLabelText(localeText("Đã giữ bản nháp trên trình duyệt · Đang chuyển tới trang đăng nhập…"));
+    if (status) {
+      status.hidden = false;
+      status.textContent = ui("workspace.sign_in_again", "Đang chuyển tới trang đăng nhập…");
     }
   }
 
@@ -155,7 +158,7 @@
   }
 
   window.__I18N__?.registerGuard(async () => {
-    if (busy || submissionUncertain || leaving) return false;
+    if (busy || submissionUncertain || leaving || leaveDialog?.open) return false;
     setBusy(true);
     const editors = Array.from(new Set([field, codeField, ...(page.querySelectorAll?.('textarea') || [])].filter(Boolean)));
     const previous = editors.map(editor => editor.readOnly);
@@ -200,7 +203,10 @@
       if (typeof toggleCodeBtn.setAttribute === "function") {
         toggleCodeBtn.setAttribute("aria-expanded", open ? "true" : "false");
       }
-      toggleCodeBtn.textContent = open ? localeText("Ẩn khung viết mã") : ui("phrase.f69e43caf096", "Mở khung viết mã");
+      const toggleText = document.querySelector("#coding-box-toggle-text") || toggleCodeBtn;
+      const key = open ? "workspace.close_editor" : "workspace.open_editor";
+      toggleText.textContent = ui(key, open ? "Thu gọn" : "Mở");
+      if (toggleText.dataset) toggleText.dataset.i18n = key;
     }
   }
 
@@ -247,13 +253,15 @@
 
   hideCtrlEnterConfirm();
 
-  function showError(message, { allowCopy = false } = {}) {
+  function showError(message, { allowCopy = false, moveFocus = true } = {}) {
     if (!error) return;
     error.textContent = message;
     error.hidden = false;
     if (errorActions) errorActions.hidden = !allowCopy;
-    error.focus();
-    window.InterviewSoundFX?.playSoftError();
+    if (moveFocus) {
+      error.focus();
+      window.InterviewSoundFX?.playSoftError();
+    }
   }
 
   function updateCounter() {
@@ -261,12 +269,16 @@
     const combined = composeAnswerText();
     const words = countWords(combined);
     const isEnLocale = (window.__I18N__?.getLocale?.() ?? document.documentElement?.lang) === "en";
-    if (isEnLocale) {
-      const charText = window.__I18N__?.t?.('workspace.characters', { count: combined.length.toLocaleString('en-US') }) || `${combined.length.toLocaleString("en-US")} / 20,000 characters`;
-      counter.textContent = `${words.toLocaleString("en-US")} words · target 80–180 words (${charText})`;
-    } else {
-      counter.textContent = `${words.toLocaleString("vi-VN")} từ · thường 80–180 từ (${combined.length.toLocaleString("vi-VN")} / 20.000 ký tự)`;
-    }
+    const locale = isEnLocale ? "en-US" : "vi-VN";
+    const wordCount = words.toLocaleString(locale);
+    const wordUnit = isEnLocale ? (words === 1 ? "word" : "words") : "từ";
+    const charCount = combined.length.toLocaleString(locale);
+    const charLimit = (20000).toLocaleString(locale);
+    const charUnit = isEnLocale ? "characters" : "ký tự";
+    counter.textContent = combined.length >= 18000
+      ? `${charCount} / ${charLimit} ${charUnit}`
+      : `${wordCount} ${wordUnit}`;
+    counter.hidden = !combined.length;
     if (counter.classList) {
       counter.classList.toggle("workspace-counter--over", combined.length > 20000);
     }
@@ -277,17 +289,21 @@
     busy = value;
     if (!value) {
       activity?.stop();
-      for (const btn of [submit, exit, next]) {
+      for (const btn of [submit, leaveConfirm, next]) {
         window.InterviewActivity?.buttonBusy(btn, false);
       }
     }
     if (submit) submit.disabled = value;
-    if (back) back.disabled = value;
-    if (exit) exit.disabled = value || submissionUncertain;
+    if (back) back.disabled = value || submissionUncertain;
+    if (leaveConfirm) leaveConfirm.disabled = value || submissionUncertain;
+    if (leaveStay) leaveStay.disabled = value;
+    if (leaveClose) leaveClose.disabled = value;
     if (next) next.disabled = value;
     const locked = value || submissionUncertain || Boolean(page.dataset.answerId);
     if (fileInput) fileInput.disabled = locked;
     if (field) field.readOnly = locked;
+    prose?.lock(locked);
+    if (boldButton) boldButton.disabled = locked;
     if (hasCodeEditor()) codeField.readOnly = locked;
   }
 
@@ -322,18 +338,26 @@
     }
   }
   let savedText = composeAnswerText();
+  if (field) {
+    prose = window.mountAnswerEditor?.(field, boldButton, () => {
+      showError(localeText("Tổng độ dài giải thích và mã nguồn vượt quá 20.000 ký tự."));
+    });
+  }
+  const answerInput = prose?.editor || field;
+  if (prose) lastEditorFocus = answerInput;
+  boldButton?.addEventListener("click", () => {
+    if (!busy && !submissionUncertain) prose?.toggleBold();
+  });
 
-  function saveDraft(text) {
+  function saveDraft(text, keepInHistory = false, announce = false) {
     if (page.dataset.answerId) return Promise.resolve();
     saveChain = saveChain.catch(() => {}).then(async () => {
-      if (leaving || leaveDialog?.open) return;
+      if (leaving || (leaveDialog?.open && !keepInHistory)) return;
       if (!api || typeof api.saveDraft !== "function") {
-        setDraftLabelText(localeText("Script trình duyệt chưa đồng bộ. Hãy tải lại trang (Ctrl+F5)."));
         throw new Error(localeText("Phiên bản script trình duyệt đã cũ; hãy nhấn Ctrl+F5 để tải lại trang."));
       }
-      setDraftLabelText(localeText("Đang lưu bản nháp…"));
       try {
-        await api.saveDraft(sessionId, { question_id: questionId, question_version: questionVersion, text });
+        await api.saveDraft(sessionId, { question_id: questionId, question_version: questionVersion, text, ...(keepInHistory ? { keep_in_history: true } : {}) });
       } catch (err) {
         if (err && err.status === 401) preserveDraftBeforeAuthRedirect();
         throw err;
@@ -341,17 +365,16 @@
       savedText = text;
       if (composeAnswerText() === text) {
         draftDirty = false;
-        showServerSaveToast();
+        if (announce && !busy && !leaveDialog?.open) showServerSaveToast();
       }
-      setDraftLabelText(composeAnswerText() === text ? ui("phrase.511c02e0d083", "Đã lưu bản nháp") : localeText("Đang lưu bản nháp…"));
     });
     return saveChain;
   }
 
-  async function flushDraft() {
+  async function flushDraft(keepInHistory = false) {
     if (typeof window.clearTimeout === "function") window.clearTimeout(timer);
     try { await saveChain; } catch (_) { /* Retry latest text below. */ }
-    if (!page.dataset.answerId) await saveDraft(composeAnswerText());
+    if (!page.dataset.answerId) await saveDraft(composeAnswerText(), keepInHistory);
   }
 
   async function advance() {
@@ -367,16 +390,16 @@
     if (error) error.hidden = true;
     if (errorActions) errorActions.hidden = true;
     draftDirty = true;
-    setDraftLabelText(ui("phrase.ee3f691ef4a7", "Bản nháp chưa lưu xong"));
+    hideSaveToast();
     if (typeof window.clearTimeout === "function") window.clearTimeout(timer);
     const text = composeAnswerText();
     if (!page.dataset.answerId) {
       storage.set(draftKey, text);
     }
     if (typeof window.setTimeout === "function") {
-      timer = window.setTimeout(() => saveDraft(text).catch((err) => {
-        if (err && err.status === 401) return;
-        setDraftLabelText(ui("phrase.97498ac061c1", "Chưa lưu được trên máy chủ · Đã giữ tạm trên trình duyệt"));
+      timer = window.setTimeout(() => saveDraft(text, false, true).catch((err) => {
+        if (err?.status === 401 || busy || leaving || leaveDialog?.open || composeAnswerText() !== text) return;
+        showError(ui("workspace.autosave_failed", "Chưa lưu được bản nháp. Hãy thử thoát phiên để lưu lại, hoặc sao chép câu trả lời."), { allowCopy: true, moveFocus: false });
       }), 600);
     }
   }
@@ -412,7 +435,7 @@
         codeTabReleased = false;
         if (event.shiftKey && field && typeof field.focus === "function") {
           if (typeof event.preventDefault === "function") event.preventDefault();
-          field.focus();
+          answerInput.focus();
         }
         return;
       }
@@ -508,24 +531,30 @@
 
   if (field) {
     if (typeof field.addEventListener === "function") {
-      field.addEventListener("focus", () => { lastEditorFocus = field; });
+      answerInput.addEventListener("focus", () => { lastEditorFocus = answerInput; });
     }
     field.addEventListener("input", () => {
-      lastEditorFocus = field;
+      lastEditorFocus = answerInput;
       if (!field.readOnly) {
         storage.set(draftKey, field.value);
       }
       scheduleDraftSave();
     });
     if (typeof field.addEventListener === "function") {
-      field.addEventListener("keydown", (event) => {
+      answerInput.addEventListener("keydown", (event) => {
         if (!event) return;
-        lastEditorFocus = field;
+        lastEditorFocus = answerInput;
         if (event.isComposing || event.keyCode === 229) return;
+        if (prose && !field.readOnly && !event.altKey && !event.shiftKey &&
+            (event.ctrlKey || event.metaKey) && event.key?.toLowerCase() === "b") {
+          event.preventDefault();
+          if (!event.repeat) prose.toggleBold();
+          return;
+        }
         if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
           event._wsShortcutHandled = true;
           if (typeof event.preventDefault === "function") event.preventDefault();
-          triggerCtrlEnterConfirm(field);
+          triggerCtrlEnterConfirm(answerInput);
         } else if (event.key === "Escape" && ctrlConfirmBox && !ctrlConfirmBox.hidden) {
           event._wsShortcutHandled = true;
           if (typeof event.preventDefault === "function") event.preventDefault();
@@ -564,6 +593,10 @@
       const end = typeof field.selectionEnd === "number" ? field.selectionEnd : current.length;
       const prefix = start > 0 && !current.slice(0, start).endsWith("\n") ? "\n\n" : "";
       const isEnLocale = (window.__I18N__?.getLocale?.() ?? document.documentElement?.lang) === "en";
+      if (prose) {
+        prose.insert((current.trim() ? "\n\n" : "") + (isEnLocale ? OUTLINE_TEMPLATE_EN : OUTLINE_TEMPLATE_VI));
+        return;
+      }
       const insertion = `${prefix}${isEnLocale ? OUTLINE_TEMPLATE_EN : OUTLINE_TEMPLATE_VI}`;
       field.value = `${current.slice(0, start)}${insertion}${current.slice(end)}`;
       if (typeof field.focus === "function") field.focus();
@@ -573,16 +606,16 @@
 
   if (insertCodeFenceBtn && typeof insertCodeFenceBtn.addEventListener === "function") {
     insertCodeFenceBtn.addEventListener("click", () => {
-      if (codingBody) {
-        setCodingPanelOpen(true);
-        if (hasCodeEditor() && typeof codeField.focus === "function") codeField.focus();
-      } else if (field && !field.readOnly) {
-        const current = field.value || "";
-        const snippet = `${current.trim() ? "\n\n" : ""}\`\`\`${codingLang}\n\n\`\`\``;
-        field.value = `${current}${snippet}`;
-        if (typeof field.focus === "function") field.focus();
-        scheduleDraftSave();
+      if (!field || field.readOnly) return;
+      const current = field.value || "";
+      const snippet = `${current.trim() ? "\n\n" : ""}\`\`\`${codingLang}\n\n\`\`\``;
+      if (prose) {
+        prose.insert(snippet);
+        return;
       }
+      field.value = `${current}${snippet}`;
+      if (typeof field.focus === "function") field.focus();
+      scheduleDraftSave();
     });
   }
 
@@ -695,31 +728,29 @@
     });
   }
 
-  if (back && leaveDialog && typeof leaveDialog.showModal === "function") {
-    back.addEventListener("click", () => {
-      if (busy || leaveDialog.open) return;
+  if (back) {
+    back.addEventListener("click", (event) => {
+      event.preventDefault();
+      if (busy || leaving || submissionUncertain || leaveDialog?.open) return;
+      if (typeof leaveDialog?.showModal !== "function") { void saveAndLeave(); return; }
       if (typeof window.clearTimeout === "function") window.clearTimeout(timer);
+      leaveDialog.returnValue = "";
       leaveDialog.showModal();
     });
+  }
+  if (leaveDialog && typeof leaveDialog.showModal === "function") {
+    back?.setAttribute?.("aria-haspopup", "dialog");
+    back?.setAttribute?.("aria-controls", "workspace-leave-dialog");
     const stay = () => leaveDialog.close();
-    document.querySelector("#workspace-leave-stay")?.addEventListener("click", stay);
-    document.querySelector("#workspace-leave-close")?.addEventListener("click", stay);
+    leaveStay?.addEventListener("click", stay);
+    leaveClose?.addEventListener("click", stay);
+    leaveDialog.addEventListener("cancel", (event) => { if (busy) event.preventDefault(); });
     leaveDialog.addEventListener("close", () => {
-      if (leaving) return;
+      if (busy || leaving || leaveDialog.returnValue === "save-failed") return;
       if (!page.dataset.answerId && (draftDirty || composeAnswerText() !== savedText)) scheduleDraftSave();
-      back.focus({ preventScroll: true });
+      back?.focus({ preventScroll: true });
     });
-    document.querySelector("#workspace-leave-confirm")?.addEventListener("click", () => {
-      if (busy || leaving) return;
-      leaving = true;
-      if (typeof window.clearTimeout === "function") window.clearTimeout(timer);
-      if (!page.dataset.answerId) {
-        storage.remove(draftKey);
-        storage.remove(structuredDraftKey);
-      }
-      leaveDialog.close();
-      window.location.assign("/interview");
-    });
+    leaveConfirm?.addEventListener("click", saveAndLeave);
   }
 
   // S6: Early End Session Dialog
@@ -757,28 +788,33 @@
     });
   }
 
-  if (exit) {
-    exit.addEventListener("click", async (event) => {
-      event.preventDefault();
-      if (busy) return;
-      if (readingSource) {
-        showError("Hãy đợi đọc xong tệp trước khi lưu.");
+  async function saveAndLeave() {
+    if (busy || leaving || submissionUncertain) return;
+    if (readingSource) {
+      if (leaveDialog?.open) leaveDialog.close("save-failed");
+      showError(localeText("Hãy đợi đọc xong tệp trước khi lưu."));
+      return;
+    }
+    setBusy(true);
+    if (error) error.hidden = true;
+    if (errorActions) errorActions.hidden = true;
+    window.InterviewActivity?.buttonBusy(leaveConfirm, true);
+    try {
+      await flushDraft(true);
+      if (leaving) return;
+      leaving = true;
+      window.location.assign("/");
+    } catch (err) {
+      if (err?.status === 401) {
+        if (leaveDialog?.open) leaveDialog.close();
+        preserveDraftBeforeAuthRedirect();
         return;
       }
-      setBusy(true);
-      if (error) error.hidden = true;
-      window.InterviewActivity?.buttonBusy(exit, true);
-      activity?.start({ kind: "saving", title: localeText("Đang lưu bản nháp"), description: localeText("Lưu nội dung hiện tại lên máy chủ để bạn có thể tiếp tục sau.") });
-      try { await flushDraft(); leaving = true; window.location.assign("/"); }
-      catch (err) {
-        if (err && err.status === 401) {
-          preserveDraftBeforeAuthRedirect();
-          return;
-        }
-        showError(`${err.message || ui("phrase.35cb9048f41f", "Chưa lưu được bản nháp.")} ${localeText("Nội dung vẫn ở ô trả lời; hãy thử lại.")}`, { allowCopy: true });
-      }
-      finally { setBusy(false); }
-    });
+      if (leaveDialog?.open) leaveDialog.close("save-failed");
+      showError(`${err.message || ui("phrase.35cb9048f41f", "Chưa lưu được bản nháp.")} ${localeText("Nội dung vẫn ở ô trả lời; hãy thử lại.")}`, { allowCopy: true });
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (next) {
@@ -805,12 +841,12 @@
     const text = composeAnswerText();
     if (!text.trim()) {
       showError(localeText("Vui lòng nhập câu trả lời hoặc mã nguồn trước khi gửi."));
-      if (field) field.focus();
+      answerInput?.focus();
       return;
     }
     if (text.length > 20000) {
       showError(localeText("Tổng độ dài giải thích và mã nguồn vượt quá 20.000 ký tự."));
-      if (field) field.focus();
+      answerInput?.focus();
       return;
     }
     setBusy(true);

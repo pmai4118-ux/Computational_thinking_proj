@@ -1,26 +1,6 @@
 (() => {
   "use strict";
   const ui = (key, fallback) => window.__I18N__?.t(key) ?? fallback;
-  const trText = (text) => window.__I18N__?.tr?.(text) ?? text;
-
-  const mockTrack = document.querySelector("#mock-slides-track");
-  const mockPrev = document.querySelector("#mock-slides-prev");
-  const mockNext = document.querySelector("#mock-slides-next");
-  if (mockTrack && (mockPrev || mockNext)) {
-    const reduced = typeof window.matchMedia === "function"
-      && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const stepSize = () => {
-      const firstCard = mockTrack.querySelector(".mock-slide-card");
-      return firstCard ? firstCard.getBoundingClientRect().width + 16 : 320;
-    };
-    const scrollTrack = (direction) => {
-      if (typeof mockTrack.scrollBy === "function") {
-        mockTrack.scrollBy({ left: direction * stepSize(), behavior: reduced ? "auto" : "smooth" });
-      }
-    };
-    mockPrev?.addEventListener("click", () => scrollTrack(-1));
-    mockNext?.addEventListener("click", () => scrollTrack(1));
-  }
 
   const form = document.querySelector("#setup-form");
   if (!form) return;
@@ -34,41 +14,14 @@
   const levelCards = document.querySelectorAll("[data-level-card]");
   const roleSelect = document.querySelector("#role-select");
   const languageSelect = document.querySelector("#language-select");
-  const sessionLangBtns = document.querySelectorAll("[data-session-lang]");
   const sessionKindInput = document.querySelector("#session-kind-input");
   const jdAnalysisInput = document.querySelector("#jd-analysis-id-input");
 
-  const modeHint = document.querySelector("#selected-mode-hint");
   const submitBtn = document.querySelector("#start-session-btn");
   const apiErrorBox = document.querySelector("#setup-api-error");
-  const summaryTrack = document.querySelector("#summary-track-text");
-  const summaryLevel = document.querySelector("#summary-level-text");
-  const summaryMode = document.querySelector("#summary-mode-text");
   const summaryCount = document.querySelector("#summary-count-text");
   const summaryDuration = document.querySelector("#summary-duration-text");
-  const summaryLang = document.querySelector("#summary-lang-text");
-  const summaryModeEl = document.querySelector("#summary-mode-value");
-  const summaryLangEl = document.querySelector("#summary-lang-value");
-  const structureCountBadge = document.querySelector("#structure-count-badge");
-  const slotPill7 = document.querySelector("#slot-pill-7");
-
-  const modeDescriptions = {
-    after_session: () => ui("phrase.c348f6d26591", "Đang chọn: Mô phỏng thực tế (chấm sau khi kết thúc phiên)"),
-    per_question: () => ui("phrase.5e66995cb108", "Đang chọn: Luyện có hướng dẫn (nhận phản hồi ngay sau từng câu)"),
-  };
-  const trackNames = {
-    java_backend: "Java Backend",
-    python_backend: "Python Backend",
-  };
-  const levelNames = {
-    intern: "Intern",
-    fresher: "Fresher",
-    intern_fresher: "Fresher",
-  };
-  const modeSummaryLabels = {
-    after_session: () => trText("Mô phỏng thực tế"),
-    per_question: () => trText("Luyện có hướng dẫn"),
-  };
+  const seventhSlot = document.querySelector("#slot-preview-7");
 
   function isEnglishLocale() {
     return (window.__I18N__?.getLocale?.() ?? document.documentElement?.lang) === "en";
@@ -111,31 +64,24 @@
     const qCount = (hasJd || !isIntern) ? 7 : 6;
     const isEn = isEnglishLocale();
 
-    if (summaryCount) {
-      if (hasJd) {
-        summaryCount.textContent = isEn ? "7-question JD-focused session" : "Phiên 7 câu ưu tiên theo JD";
-      } else if (qCount === 7) {
-        summaryCount.textContent = isEn ? "7 questions (all 4 types)" : trText("7 câu (đủ 4 dạng)");
-      } else {
-        summaryCount.textContent = isEn ? "6 questions (all 4 types)" : trText("6 câu (đủ 4 dạng)");
-      }
-    }
-
+    if (summaryCount) summaryCount.textContent = String(qCount);
     if (summaryDuration) {
       summaryDuration.textContent = qCount === 7
-        ? (isEn ? "~30–35 min (estimated)" : trText("~30–35 phút (ước tính)"))
-        : ui("setup.summary_duration_val", "~25–35 phút (ước tính)");
+        ? (isEn ? "30–35 minutes" : "30–35 phút")
+        : ui("setup.summary_duration_val", isEn ? "25–35 minutes" : "25–35 phút");
     }
+    if (seventhSlot) seventhSlot.hidden = qCount < 7;
+  }
 
-    if (structureCountBadge) {
-      structureCountBadge.textContent = qCount === 7
-        ? (isEn ? "7 questions · 4 categories" : "7 câu · đủ 4 dạng bài")
-        : (isEn ? "6 questions · 4 categories" : "6 câu · đủ 4 dạng bài");
-    }
-
-    if (slotPill7) {
-      slotPill7.hidden = qCount < 7;
-    }
+  function syncSelectionSummary() {
+    const summary = document.querySelector("#setup-selection-summary");
+    const note = document.querySelector("#setup-mode-note");
+    const guided = timingInput?.value === "per_question";
+    const isEn = isEnglishLocale();
+    if (summary) summary.textContent = `${trackSelect?.value === "java_backend" ? "Java Backend" : "Python Backend"} · ${levelSelect?.value === "intern" ? "Intern" : "Fresher"} · ${guided ? (isEn ? "Guided practice" : "Luyện có hướng dẫn") : (isEn ? "Mock interview" : "Mô phỏng thực tế")}`;
+    if (note) note.textContent = guided
+      ? ui("setup.mode_note_guided", isEn ? "Hints are available during the session; overall feedback appears afterwards." : "Bạn có thể xem gợi ý khi làm bài; nhận xét tổng hợp xuất hiện sau phiên.")
+      : ui("setup.mode_note_realistic", isEn ? "See feedback in the summary after completing the session." : "Xem nhận xét ở trang tổng kết sau khi làm xong.");
   }
 
   function setSelectedTrack(track) {
@@ -144,9 +90,10 @@
     for (const card of trackCards) {
       const selected = card.getAttribute("data-track-card") === normalized;
       card.setAttribute("aria-checked", selected ? "true" : "false");
+      card.tabIndex = selected ? 0 : -1;
       updateRadioVisual(card, selected);
     }
-    if (summaryTrack) summaryTrack.textContent = trackNames[normalized];
+    syncSelectionSummary();
   }
 
   function setSelectedLevel(level) {
@@ -156,38 +103,11 @@
       const cardVal = card.getAttribute("data-level-card");
       const selected = cardVal === normalized;
       card.setAttribute("aria-checked", selected ? "true" : "false");
+      card.tabIndex = selected ? 0 : -1;
       updateRadioVisual(card, selected);
     }
-    if (summaryLevel) summaryLevel.textContent = levelNames[normalized] || "Fresher";
     syncQuestionCountAndStructure(normalized);
-  }
-
-  function syncSummaryLang() {
-    if (!languageSelect) return;
-    const isEnChoice = languageSelect.value === "en";
-    const normalized = isEnChoice ? "en" : "vi";
-    for (const btn of sessionLangBtns) {
-      const active = btn.getAttribute("data-session-lang") === normalized;
-      btn.setAttribute("aria-pressed", active ? "true" : "false");
-      if (btn.classList) btn.classList.toggle("is-active", active);
-    }
-    if (summaryLang) {
-      summaryLang.textContent = isEnChoice ? "English" : "Tiếng Việt";
-    }
-    if (summaryLangEl) {
-      if (typeof summaryLangEl.setAttribute === "function") {
-        summaryLangEl.setAttribute("data-i18n", isEnChoice ? "setup.summary_lang_en" : "setup.summary_lang_vi");
-      }
-      summaryLangEl.textContent = isEnChoice
-        ? ui("setup.summary_lang_en", "Tiếng Anh (tự luận)")
-        : ui("setup.summary_lang_vi", "Tiếng Việt (tự luận)");
-    }
-  }
-
-  function setSelectedLanguage(lang) {
-    const normalized = lang === "en" ? "en" : "vi";
-    if (languageSelect) languageSelect.value = normalized;
-    syncSummaryLang();
+    syncSelectionSummary();
   }
 
   function setSelectedMode(timing) {
@@ -198,38 +118,33 @@
       card.setAttribute("aria-pressed", isSelected ? "true" : "false");
       updateRadioVisual(card, isSelected);
     }
-    if (modeHint) {
-      modeHint.textContent = modeDescriptions[normalized]();
-    }
-    if (summaryMode) {
-      summaryMode.textContent = modeSummaryLabels[normalized]();
-    }
-    if (summaryModeEl) {
-      summaryModeEl.textContent = modeSummaryLabels[normalized]();
-    }
+    syncSelectionSummary();
   }
 
-  for (const card of trackCards) {
-    card.addEventListener("click", () => setSelectedTrack(card.getAttribute("data-track-card")));
-  }
-  for (const card of levelCards) {
-    card.addEventListener("click", () => {
-      const nextVal = card.getAttribute("data-level-card") === "intern" ? "intern" : "fresher";
-      setSelectedLevel(nextVal);
+  function bindRadioCards(cards, attribute, select) {
+    cards.forEach((card, index) => {
+      card.addEventListener("click", () => select(card.getAttribute(attribute)));
+      card.addEventListener("keydown", (event) => {
+        let nextIndex;
+        if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+          nextIndex = (index + 1) % cards.length;
+        } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+          nextIndex = (index + cards.length - 1) % cards.length;
+        } else {
+          return;
+        }
+        event.preventDefault();
+        const next = cards[nextIndex];
+        select(next.getAttribute(attribute));
+        next.focus();
+      });
     });
   }
+  bindRadioCards(trackCards, "data-track-card", setSelectedTrack);
+  bindRadioCards(levelCards, "data-level-card", setSelectedLevel);
   for (const card of modeCards) {
     card.addEventListener("click", () => setSelectedMode(card.getAttribute("data-mode-card")));
   }
-  for (const btn of sessionLangBtns) {
-    btn.addEventListener("click", () => setSelectedLanguage(btn.getAttribute("data-session-lang")));
-  }
-  if (languageSelect && summaryLang) {
-    languageSelect.addEventListener("change", () => {
-      summaryLang.textContent = languageSelect.value === "en" ? "English" : "Tiếng Việt";
-    });
-  }
-  languageSelect?.addEventListener?.("change", syncSummaryLang);
 
   if (timingInput) timingInput.hidden = true;
   const timingLabel = document.querySelector("#native-timing-label");
@@ -246,7 +161,6 @@
     setSelectedLevel(rawInitialLevel === "intern" ? "intern" : "fresher");
   }
   setSelectedMode(timingInput ? timingInput.value : "after_session");
-  syncSummaryLang();
   syncSetupBilingualNodes();
 
   function setSubmitLabel(text) {
@@ -264,12 +178,11 @@
   let submitting = false;
   window.__I18N__?.registerGuard(() => !submitting);
   document.addEventListener?.("ui:locale-changed", () => {
-    setSelectedMode(timingInput ? timingInput.value : "after_session");
     if (levelCards.length) {
       syncQuestionCountAndStructure(levelSelect ? levelSelect.value : "fresher");
     }
-    syncSummaryLang();
     syncSetupBilingualNodes();
+    syncSelectionSummary();
   });
   form.addEventListener("submit", async (event) => {
     if (submitting) {

@@ -108,6 +108,8 @@ class SavedEvaluationController:
                     recovery_action="Bài gốc vẫn được lưu; hãy khắc phục lỗi dịch vụ.",
                 ),
             ) from error
+        if result.status is EvaluationStatus.PENDING:
+            return self._to_response(result, None, answer, question, rubric)
         saved = self._evaluation_service.get_latest_saved_answer(answer_ref)
         if saved is None:
             return self._to_response(result, None, answer, question, rubric)
@@ -194,6 +196,8 @@ class SavedEvaluationController:
                 answer_text=answer.text,
                 question_prompt=question.prompt,
                 question_code=question.code,
+                question_code_language=question.code_language,
+                question_constraints=question.constraints,
                 criterion_checks=checks,
                 total_score=result.total_score,
                 maximum_score=result.maximum_score,

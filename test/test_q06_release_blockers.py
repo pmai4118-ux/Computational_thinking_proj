@@ -181,7 +181,7 @@ def test_q06_summary_and_review_provide_failed_evaluation_recovery(
     workspace_js = (STATIC_JS_DIR / "workspace.js").read_text(encoding="utf-8")
     evidence_js = (STATIC_JS_DIR / "evidence.js").read_text(encoding="utf-8")
     summary_js = (STATIC_JS_DIR / "summary.js").read_text(encoding="utf-8")
-    assert '"#save-exit"' in workspace_js
+    assert '"#workspace-leave-confirm"' in workspace_js
     assert "api.submitAnswer" in workspace_js
     assert "retrySavedEvaluation" in evidence_js
     assert "#retry-review-evaluation" in evidence_js
@@ -200,6 +200,12 @@ def test_q06_expired_session_status_is_localized_in_welcome_and_summary(
         ensure_authenticated_client(client)
         created = client.post("/api/sessions", json={}).json()
         session_id = created["session_id"]
+        question = created["current_question"]
+        saved = client.put(f"/api/sessions/{session_id}/draft", json={
+            "question_id": question["id"], "question_version": question["version"],
+            "text": "Bài đã lưu trước khi phiên hết hạn.", "keep_in_history": True,
+        })
+        assert saved.status_code == 200
         session_repo = app.state.container.session_repo
         stored = session_repo.get_session(SessionId(session_id))
         assert stored is not None

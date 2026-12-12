@@ -8,23 +8,23 @@
   if (!page) return;
   const api = window.InterviewApi;
   const sessionId = page.dataset.sessionId;
+  const exerciseListUrl = `/sessions/${encodeURIComponent(sessionId)}/exercises`;
   const statusBox = document.querySelector("#summary-status");
   const errorBox = document.querySelector("#summary-error");
   const content = document.querySelector("#summary-content");
   const activity = window.InterviewActivity?.mount("summary-activity", statusBox);
   const stateBadge = document.querySelector("#summary-state");
   const coverageCount = document.querySelector("#coverage-count");
-  const coverageRatio = document.querySelector("#coverage-ratio");
   const unanswered = document.querySelector("#unanswered-categories");
   const unresolved = document.querySelector("#unresolved-categories");
   const unansweredCountEl = document.querySelector("#unanswered-count");
   const unresolvedCountEl = document.querySelector("#unresolved-count");
-  const outcomesCountMeta = document.querySelector("#outcomes-count-meta");
   const toggleOutcomesBtn = document.querySelector("#toggle-outcomes-btn");
   const outcomesList = document.querySelector("#outcomes-list");
   const outcomesEmpty = document.querySelector("#outcomes-empty");
   const gapsList = document.querySelector("#gaps-list");
   const gapsEmpty = document.querySelector("#gaps-empty");
+  const gapsPriorityReason = document.querySelector("#gaps-priority-reason");
   let pollTimer = null;
   let loadingSummary = false;
   let refreshRequested = false;
@@ -84,10 +84,10 @@
   function appendValues(list, values) {
     if (!list) return;
     list.replaceChildren();
+    list.hidden = !values?.length;
     for (const value of values || []) {
       list.append(node("li", "", categoryNamesBase[value] ? categoryName(value) : humanizeId(value)));
     }
-    if (!values || values.length === 0) list.append(node("li", "", localeText("Không có")));
   }
 
   function buildCriterionLabelMap(observedGaps, reportDetails) {
@@ -130,6 +130,9 @@
           const drawer = card.querySelector(".outcome-details");
           const trigger = card.querySelector(".outcome-expand-btn");
           if (drawer && trigger) setCardDetailsExpanded(drawer, trigger, allDetailsExpanded);
+          for (const disc of card.querySelectorAll("details.outcome-prompt, details.outcome-saved-answer")) {
+            disc.open = allDetailsExpanded;
+          }
         }
       }
       updateToggleAllButton(true);
@@ -151,24 +154,18 @@
       return {
         cls: "v2-status-assessing",
         text: isEn ? "Evaluating…" : "Đang đánh giá…",
-        scoreText: isEn ? "Background review" : "Đang chấm nền",
-        scoreMuted: true,
       };
     }
     if (outcome.evaluation_status === "failed") {
       return {
         cls: "badge badge--error",
         text: isEn ? "Evaluation failed" : "Lỗi đối chiếu",
-        scoreText: isEn ? "Answer preserved" : "Giữ nguyên bài gốc",
-        scoreMuted: true,
       };
     }
     if (outcome.total_score === null || outcome.total_score === undefined) {
       return {
         cls: "badge badge--unresolved",
         text: isEn ? "Insufficient evidence" : "Chưa đủ bằng chứng",
-        scoreText: isEn ? "Score withheld" : "Chưa tính tổng",
-        scoreMuted: false,
       };
     }
     if (outcome.maximum_score && outcome.total_score === outcome.maximum_score) {
@@ -200,12 +197,6 @@
     item.dataset.evaluationState = outcome.evaluation_status || "unanswered";
     item.dataset.category = outcome.category || "";
 
-    if (["pending", "processing"].includes(outcome.evaluation_status)) {
-      const skeleton = node("div", "outcome-skeleton");
-      skeleton.setAttribute("aria-hidden", "true");
-      item.append(skeleton);
-    }
-
     const mainRow = node("div", "outcome-card__main");
     const summaryCol = node("div", "outcome-card__summary");
 
@@ -214,13 +205,13 @@
       : localeText("Câu");
     summaryCol.append(node("span", "v2-outcome-index", indexLabel));
 
-    const catChip = node("span", "v2-type-chip", categoryName(outcome.category) || localeText("Câu trả lời kỹ thuật"));
-    catChip.setAttribute("data-category", outcome.category || "");
-    summaryCol.append(catChip);
-
     const titleWrap = node("div", "v2-outcome-title-wrap");
-    const questionTitle = outcome.question_title || categoryName(outcome.category) || localeText("Câu trả lời kỹ thuật");
+    const category = categoryName(outcome.category);
+    const questionTitle = outcome.question_title?.trim() || category || localeText("Câu trả lời kỹ thuật");
     titleWrap.append(inlineMdNode("h3", "v2-outcome-title", questionTitle));
+    if (category && category.toLowerCase() !== questionTitle.toLowerCase()) {
+      titleWrap.append(node("p", "outcome-note-line", category));
+    }
 
     if (outcome.unresolved_criteria_count > 0) {
       titleWrap.append(node("p", "outcome-note-line", fmt("display.unresolved_count", {n:outcome.unresolved_criteria_count}, `${outcome.unresolved_criteria_count} tiêu chí chưa đủ bằng chứng (không tính 0 điểm).`)));
@@ -240,11 +231,13 @@
     const rightCol = node("div", "outcome-card__right");
     const statusInfo = resolveOutcomeStatus(outcome);
     rightCol.append(node("span", statusInfo.cls, statusInfo.text));
-    rightCol.append(node(
-      "span",
-      statusInfo.scoreMuted ? "v2-outcome-score v2-outcome-score--muted" : "v2-outcome-score",
-      statusInfo.scoreText
-    ));
+    if (statusInfo.scoreText) {
+      rightCol.append(node(
+        "span",
+        statusInfo.scoreMuted ? "v2-outcome-score v2-outcome-score--muted" : "v2-outcome-score",
+        statusInfo.scoreText
+      ));
+    }
 
     if (outcome.evaluation_status === "failed" && outcome.retryable && outcome.answer_ref) {
       const retry = node("button", "btn btn--secondary", ui("phrase.5fe4dbf4b4ce", "Thử đánh giá lại"));
@@ -269,11 +262,11 @@
       rightCol.append(retry);
     }
 
-    if (outcome.answer_ref && outcome.answer_ref.id) {
-      const isPendingEval = ["pending", "processing"].includes(outcome.evaluation_status);
-      const reviewLabel = isPendingEval
-        ? ui("phrase.fee50c4328b7", "Xem bài đã nộp")
-        : localeText("Xem căn cứ");
+    const hasAnswerText = outcome.answer_text !== null && outcome.answer_text !== undefined;
+    const hasFindings = Boolean(detail?.findings?.length);
+    const hasEvaluation = outcome.evaluation_status === "completed";
+    if (outcome.answer_ref?.id && (hasEvaluation || !hasAnswerText)) {
+      const reviewLabel = hasEvaluation ? localeText("Xem căn cứ") : ui("phrase.fee50c4328b7", "Xem bài đã nộp");
       const review = node("a", "v2-outcome-link", reviewLabel);
       const reviewUrl = new URL(`/sessions/${encodeURIComponent(sessionId)}/review`, window.location.origin);
       reviewUrl.searchParams.set("answer_id", outcome.answer_ref.id);
@@ -294,6 +287,16 @@
       const promptBody = node("p", "", outcome.question_prompt);
       if (window.InterviewMarkdown) window.InterviewMarkdown.formatRichText(promptBody, outcome.question_prompt);
       prompt.append(node("summary", "", localeText("Đọc đề bài")), promptBody);
+      if (Array.isArray(outcome.question_constraints) && outcome.question_constraints.length) {
+        const cBox = node("div", "workspace-constraints-box v2-constraints-callout");
+        cBox.append(node("h4", "", localeText("Ràng buộc cần lưu ý")));
+        const cList = node("ul", "constraint-list");
+        for (const c of outcome.question_constraints) {
+          cList.append(inlineMdNode("li", "", c));
+        }
+        cBox.append(cList);
+        prompt.append(cBox);
+      }
     }
     if (prompt) auxRow.append(prompt);
 
@@ -307,7 +310,7 @@
       else auxRow.append(reference);
     }
 
-    if (outcome.answer_text !== null && outcome.answer_text !== undefined) {
+    if (hasAnswerText) {
       const details = node("details", "outcome-saved-answer");
       const answerKey = outcome.answer_ref ? `${outcome.answer_ref.id}:${outcome.answer_ref.revision}` : "";
       if (answerKey) {
@@ -321,7 +324,6 @@
       auxRow.append(details);
     }
 
-    const hasFindings = Boolean(detail && detail.findings && detail.findings.length);
     let drawer = null;
     const subActions = node("div", "outcome-card__subrow action-row");
     if (hasFindings) {
@@ -333,6 +335,8 @@
       expandBtn.setAttribute("aria-expanded", String(allDetailsExpanded));
 
       drawer = node("div", "outcome-details");
+      drawer.id = `outcome-details-${index}`;
+      expandBtn.setAttribute("aria-controls", drawer.id);
       drawer.hidden = !allDetailsExpanded;
       const metCount = detail.findings.filter((f) => f.status === "met").length;
       const head = node("div", "outcome-details__head");
@@ -406,18 +410,114 @@
     return item;
   }
 
-  function renderGap(gap) {
+  function renderGapDisclosure(finding, openGaps, paragraphs) {
+    const disclosure = node("details", "v2-gap-disclosure");
+    const answer = finding.answer_ref;
+    const key = JSON.stringify([answer?.id, answer?.revision, finding.criterion_id]);
+    disclosure.dataset.gapKey = key;
+    disclosure.open = openGaps.has(key);
+    disclosure.append(node("summary", "", localeText("Xem chi tiết và căn cứ")));
+    const body = node("div", "v2-gap-disclosure__body");
+    body.append(...paragraphs);
+    disclosure.append(body);
+    return disclosure;
+  }
+
+  function renderGap(gap, openGaps) {
     const item = node("li", "gap-card v2-gap-row");
-    const title = gap.criterion_label || gap.skill_label || humanizeId(gap.skill_id) || localeText("Điểm cần luyện");
+    const skill = gap.skill_label || humanizeId(gap.skill_id);
+    const title = gap.criterion_label || skill || localeText("Điểm cần luyện");
     item.append(inlineMdNode("h3", "", title));
-    if (gap.skill_label || gap.skill_id) {
-      item.append(node("p", "text-muted", fmt("display.skill", {text: gap.skill_label || humanizeId(gap.skill_id)}, `Nhóm kỹ năng: ${gap.skill_label || humanizeId(gap.skill_id)}`)));
+    const paragraphs = [];
+    if (skill && skill !== title) {
+      paragraphs.push(node("p", "text-muted", fmt("display.skill", {text: skill}, `Nhóm kỹ năng: ${skill}`)));
     }
-    item.append(inlineMdNode("p", "", gap.reason || localeText("Chưa có mô tả chi tiết cho điểm thiếu này.")));
+    paragraphs.push(inlineMdNode("p", "", gap.reason || localeText("Chưa có mô tả chi tiết cho điểm thiếu này.")));
     const link = node("a", "btn btn--secondary btn--sm", localeText("Tìm bài tập cho kỹ năng này"));
     link.href = `/sessions/${encodeURIComponent(sessionId)}/exercises?skill_id=${encodeURIComponent(gap.skill_id || "")}`;
-    item.append(link);
+    item.append(link, renderGapDisclosure(gap, openGaps, paragraphs));
     return item;
+  }
+
+  function proposalExercises(proposal) {
+    const exercises = [];
+    for (const [index, id] of (proposal.exercise_ids || []).entries()) {
+      const title = proposal.exercise_titles?.[index];
+      if (typeof id !== "string" || !id.trim() || typeof title !== "string" || !title.trim()) continue;
+      exercises.push({ title, href: `${exerciseListUrl}?exercise_id=${encodeURIComponent(id)}` });
+    }
+    return exercises;
+  }
+
+  function renderRecommendedExercise(report) {
+    const recommendation = document.querySelector("#summary-recommended-exercise");
+    if (!recommendation) return false;
+    const exercise = report?.status === "complete"
+      ? (report.proposals || []).flatMap(proposalExercises)[0]
+      : null;
+    recommendation.hidden = !exercise;
+    if (!exercise) return false;
+    document.querySelector("#summary-recommended-title").textContent = exercise.title;
+    document.querySelector("#summary-recommended-cta").href = exercise.href;
+    return true;
+  }
+
+  function renderPriorityGaps(data) {
+    const openGaps = new Set(Array.from(
+      gapsList.querySelectorAll("details[open][data-gap-key]"),
+      (detail) => detail.dataset.gapKey,
+    ));
+    const proposals = data.report?.proposals || [];
+    const firstReason = proposals[0]?.priority_reason;
+    const sharedReason = firstReason && proposals.every((proposal) => proposal.priority_reason === firstReason)
+      ? firstReason : "";
+    if (gapsPriorityReason) {
+      gapsPriorityReason.textContent = sharedReason;
+      gapsPriorityReason.hidden = !sharedReason;
+    }
+
+    gapsList.replaceChildren();
+    for (const proposal of proposals) {
+      const { finding, priority, priority_reason: reason, goal } = proposal;
+      const item = node("li", "gap-card v2-gap-row");
+      const criterion = finding.criterion_label;
+      const title = fmt("display.priority", {n: priority, text: criterion}, `Ưu tiên ${priority}: ${criterion}`);
+      item.append(inlineMdNode("h3", "", title));
+
+      const titles = (proposal.exercise_titles || []).join(" · ");
+      const minutes = proposal.estimated_minutes;
+      const duration = minutes ? fmt("display.estimated_duration", {minutes}, ` (ước tính ${minutes} phút)`) : "";
+      const exercises = proposalExercises(proposal);
+      if (exercises.length) {
+        const links = node("ol", "v2-gap-exercises");
+        for (const exercise of exercises) {
+          const row = node("li", "");
+          const link = inlineMdNode("a", "", exercise.title);
+          link.href = exercise.href;
+          row.append(link);
+          links.append(row);
+        }
+        item.append(links);
+        if (duration) item.append(node("p", "text-secondary", duration.trim()));
+      } else {
+        const nextStep = titles
+          ? fmt("display.exercise_order", {titles, duration}, `Bài luyện theo thứ tự: ${titles}${duration}.`)
+          : proposal.note;
+        item.append(node("p", "text-secondary", nextStep));
+      }
+
+      const explanation = finding.explanation;
+      const evidence = fmt("display.evidence", {text: explanation}, `Căn cứ: ${explanation}`);
+      const paragraphs = [inlineMdNode("p", "", evidence)];
+      if (reason && reason !== sharedReason) paragraphs.push(node("p", "text-secondary", reason));
+      paragraphs.push(inlineMdNode("p", "", fmt("display.goal", {text: goal}, `Mục tiêu: ${goal}`)));
+      item.append(renderGapDisclosure(finding, openGaps, paragraphs));
+      gapsList.append(item);
+    }
+    if (!proposals.length) {
+      for (const gap of data.observed_gaps || []) gapsList.append(renderGap(gap, openGaps));
+    }
+    gapsEmpty.hidden = gapsList.childElementCount > 0;
   }
 
   function hasZeroConfirmedGaps(data) {
@@ -437,7 +537,7 @@
     return !hasObservedGap && !hasProposals && !hasReportGaps && !hasOutcomeGaps;
   }
 
-  function syncNextStepCards(data, readyReplayCount) {
+  function syncNextStepCards(data, readyReplayCount, hasRecommendedExercise) {
     const isEn = (window.__I18N__?.getLocale?.() ?? document.documentElement?.lang) === "en";
     const zeroGaps = hasZeroConfirmedGaps(data);
     const exCard = document.querySelector("#summary-exercises-card");
@@ -501,7 +601,7 @@
       toggleClass(lpCard, "v2-next-card--featured", !promoteReplay);
       if (lpCta) lpCta.className = !promoteReplay ? "btn btn--primary" : "btn btn--secondary";
     } else {
-      toggleClass(exCard, "v2-next-card--featured", true);
+      toggleClass(exCard, "v2-next-card--featured", !hasRecommendedExercise);
       if (exHeading) {
         exHeading.textContent = localeText("Bài ôn tập theo điểm thiếu");
       }
@@ -516,11 +616,11 @@
         );
       }
       if (exCta) {
-        exCta.className = "btn btn--primary";
-        exCta.href = `/sessions/${encodeURIComponent(sessionId)}/exercises`;
+        exCta.className = hasRecommendedExercise ? "btn btn--secondary" : "btn btn--primary";
+        exCta.href = exerciseListUrl;
       }
       if (exCtaLabel) {
-        exCtaLabel.textContent = localeText("Mở bài ôn tập");
+        exCtaLabel.textContent = ui("summary.exercises_all", "Xem tất cả bài luyện");
       }
       toggleClass(replayBanner, "v2-next-card--featured", false);
       if (replayActions && typeof replayActions.querySelectorAll === "function") {
@@ -533,7 +633,7 @@
     }
   }
 
-  function renderReplayBanner(data) {
+  function renderReplayBanner(data, hasRecommendedExercise) {
     const banner = document.querySelector("#summary-replay-banner");
     const textEl = document.querySelector("#summary-replay-text");
     const actionsEl = document.querySelector("#summary-replay-actions");
@@ -549,7 +649,7 @@
       const fallbackLink = node("a", "btn btn--secondary", localeText("Mở Mô phỏng"));
       fallbackLink.href = "/replays";
       actionsEl.append(fallbackLink);
-      syncNextStepCards(data, 0);
+      syncNextStepCards(data, 0, hasRecommendedExercise);
       return;
     }
 
@@ -578,7 +678,7 @@
         form.append(btn);
         actionsEl.append(form);
       });
-      syncNextStepCards(data, readyCases.length);
+      syncNextStepCards(data, readyCases.length, hasRecommendedExercise);
       return;
     }
 
@@ -587,7 +687,7 @@
       const replayHubLink = node("a", "btn btn--secondary", localeText("Mở Mô phỏng"));
       replayHubLink.href = "/replays";
       actionsEl.append(replayHubLink);
-      syncNextStepCards(data, 0);
+      syncNextStepCards(data, 0, hasRecommendedExercise);
       return;
     }
 
@@ -595,7 +695,7 @@
     const replayHubLink = node("a", "btn btn--secondary", localeText("Mở Mô phỏng"));
     replayHubLink.href = "/replays";
     actionsEl.append(replayHubLink);
-    syncNextStepCards(data, 0);
+    syncNextStepCards(data, 0, hasRecommendedExercise);
   }
 
   function renderSessionFindings(data) {
@@ -690,12 +790,6 @@
         : "badge badge--unresolved";
 
     coverageCount.textContent = fmt("display.results_count", {n:data.completed_question_count,total:data.total_question_count}, `Có kết quả ${data.completed_question_count} / ${data.total_question_count} câu`);
-    if (coverageRatio) {
-      const ratio = data.total_question_count > 0
-        ? Math.round((data.completed_question_count / data.total_question_count) * 100)
-        : 0;
-      coverageRatio.textContent = fmt("display.coverage", {n:ratio}, `(${ratio}% phản hồi đã có kết quả)`);
-    }
     if (unansweredCountEl) {
       unansweredCountEl.textContent = fmt("display.questions", {n:(data.unanswered_categories || []).length}, `${(data.unanswered_categories || []).length} câu`);
     }
@@ -747,7 +841,8 @@
     walkOpenDetails(outcomesList);
 
     const criterionLabels = buildCriterionLabelMap(data.observed_gaps, report && report.details);
-    renderReplayBanner(data);
+    const hasRecommendedExercise = renderRecommendedExercise(report);
+    renderReplayBanner(data, hasRecommendedExercise);
     outcomesList.replaceChildren();
     let hasAnyDetails = false;
     const rawOutcomes = [...(data.outcomes || [])];
@@ -783,43 +878,16 @@
       }
       outcomesList.append(card);
     });
-    if (outcomesCountMeta) {
-      const pending = Boolean(report && report.status === "assessing");
-      outcomesCountMeta.textContent = rawOutcomes.length
-        ? (pending
-            ? fmt("display.provisional_count", { completed: data.completed_question_count, total: rawOutcomes.length }, `· Tạm tính từ ${data.completed_question_count}/${rawOutcomes.length} câu đã chấm`)
-            : fmt("display.session_questions", { n: rawOutcomes.length }, `· ${rawOutcomes.length} câu trong phiên`))
-        : "";
-    }
     updateToggleAllButton(hasAnyDetails);
     outcomesEmpty.hidden = Boolean(rawOutcomes.length);
 
-    gapsList.replaceChildren();
-    if (report && report.proposals && report.proposals.length) {
-      for (const proposal of report.proposals) {
-        const item = node("li", "gap-card v2-gap-row");
-        item.append(inlineMdNode("h3", "", fmt("display.priority", {n:proposal.priority,text:proposal.finding.criterion_label}, `Ưu tiên ${proposal.priority}: ${proposal.finding.criterion_label}`)));
-        item.append(inlineMdNode("p", "", fmt("display.evidence", {text:proposal.finding.explanation}, `Căn cứ: ${proposal.finding.explanation}`)));
-        item.append(node("p", "text-secondary", proposal.priority_reason));
-        item.append(inlineMdNode("p", "", fmt("display.goal", {text:proposal.goal}, `Mục tiêu: ${proposal.goal}`)));
-        item.append(node("p", "text-secondary", proposal.exercise_titles.length
-          ? fmt("display.exercise_order", {titles:proposal.exercise_titles.join(" · "), duration:proposal.estimated_minutes ? fmt("display.estimated_duration", {minutes:proposal.estimated_minutes}, ` (~${proposal.estimated_minutes} phút ước tính)`) : ""}, `Bài luyện theo thứ tự: ${proposal.exercise_titles.join(" · ")}${proposal.estimated_minutes ? ` (~${proposal.estimated_minutes} phút ước tính)` : ""}.`)
-          : proposal.note));
-        const link = node("a", "btn btn--secondary btn--sm", localeText("Xem bài luyện phù hợp"));
-        link.href = `/sessions/${encodeURIComponent(sessionId)}/exercises`;
-        item.append(link);
-        gapsList.append(item);
-      }
-    } else {
-      for (const gap of data.observed_gaps || []) gapsList.append(renderGap(gap));
-    }
-    gapsEmpty.hidden = gapsList.childElementCount > 0;
+    renderPriorityGaps(data);
 
     content.hidden = false;
     const pending = report && report.status === "assessing";
     statusBox.hidden = !pending;
     if (pending) {
-      activity?.start({ kind: "assessment", title: localeText("AI đang đối chiếu phiên phỏng vấn"), description: localeText("Bài làm đã lưu. Kết quả từng câu sẽ xuất hiện ngay khi đối chiếu hoàn tất; bạn có thể quay lại trang này bất cứ lúc nào."), completed: report.overview.evaluated_count, total: report.overview.answered_count, skeleton: false });
+      activity?.stop();
       statusBox.replaceChildren(document.createTextNode(
         fmt("display.assessing_session", {completed:report.overview.evaluated_count,total:report.overview.answered_count}, `Tạm tính từ ${report.overview.evaluated_count}/${report.overview.answered_count} câu đã chấm. Bạn có thể đọc trước các câu đã nộp bên dưới; kết quả sẽ tự cập nhật. `)
       ));

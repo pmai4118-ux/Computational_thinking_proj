@@ -68,8 +68,8 @@
       en: "Every extracted skill group links back to verbatim JD phrases so you can verify which requirements are truly core.",
     },
     {
-      vi: "Các công nghệ nằm ngoài 48 bộ câu hỏi hiện hành sẽ được tách riêng ở mục “Ngoài phạm vi”, không gán ép sang nhóm khác.",
-      en: "Technologies outside the 48 reviewed question sets are listed transparently under “Out of scope”, never force-mapped.",
+      vi: "Các công nghệ nằm ngoài kho câu hỏi hiện hành sẽ được tách riêng ở mục “Ngoài phạm vi”, không gán ép sang nhóm khác.",
+      en: "Technologies outside the current reviewed question bank are listed transparently under “Out of scope”, never force-mapped.",
     },
     {
       vi: "Sau khi có kết quả, hãy ưu tiên luyện 2–3 “Yêu cầu chính” trước khi dành thời gian cho nhóm “Điểm cộng”.",
@@ -246,12 +246,27 @@
       }
     };
 
+    const defaultTitlePlaceholder = titleField
+      ? titleField.getAttribute("placeholder") || ""
+      : "";
+
     const updateCount = () => {
       if (!field || !counter) return;
       const len = field.value.length;
       counter.textContent = isEn()
         ? `${len.toLocaleString("en-US")} / 30,000 chars`
         : `${len.toLocaleString("vi-VN")} / 30.000 ký tự`;
+      if (titleField && !titleField.value.trim()) {
+        const autoHeading = inferHeadingFromJd(field.value);
+        if (autoHeading) {
+          titleField.setAttribute(
+            "placeholder",
+            isEn() ? `Auto-titled from JD: ${autoHeading}` : `Tự động lấy từ JD: ${autoHeading}`
+          );
+        } else if (defaultTitlePlaceholder) {
+          titleField.setAttribute("placeholder", defaultTitlePlaceholder);
+        }
+      }
     };
 
     if (field) {
@@ -310,7 +325,7 @@
       let chipTimeouts = [];
       let elapsedSec = 0;
       let activeTipIdx = 0;
-      let isMotionPaused = prefersReducedMotion();
+      let isMotionPaused = false;
       let latestMetaSnapshot = { company: "", charCount: 0, lineCount: 0, signalCount: 0 };
 
       const saveDraftSnapshot = () => {
@@ -604,7 +619,7 @@
               const chip = document.createElement("span");
               chip.className = "v2-jd-signal-chip";
               chip.textContent = sig;
-              if (prefersReducedMotion() || isMotionPaused) {
+              if (isMotionPaused) {
                 chip.classList.add("is-lit");
               } else {
                 const tid = window.setTimeout(() => {
@@ -628,13 +643,24 @@
 
         elapsedSec = 0;
         if (liveTimerEl) liveTimerEl.textContent = formatElapsedSeconds(0);
-        isMotionPaused = prefersReducedMotion();
+        isMotionPaused = false;
         syncPauseUi();
         renderTipAt(0, false);
         setPipelineStep(0, false);
 
         composerCard.hidden = true;
         analyzerPanel.hidden = false;
+        const scanViewport = analyzerPanel.querySelector(".v2-jd-scanner-viewport");
+        if (scanViewport) {
+          const syncScanTravel = () => {
+            const travel = Math.max(44, Math.round(scanViewport.clientHeight - 28));
+            scanViewport.style.setProperty("--jd-scan-travel", `${travel}px`);
+          };
+          syncScanTravel();
+          if (typeof window.requestAnimationFrame === "function") {
+            window.requestAnimationFrame(syncScanTravel);
+          }
+        }
         if (cancelBtn) {
           cancelBtn.focus({ preventScroll: true });
         }

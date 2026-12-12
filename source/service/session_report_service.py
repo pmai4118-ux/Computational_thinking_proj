@@ -18,6 +18,7 @@ from source.Model.repositories.interfaces import (
     SessionRepository,
 )
 from source.service.interview_service import InterviewService
+from source.service.java_track_adapter import adapt_question_for_track, adapt_rubric_for_track
 from source.service.recommendation_service import RecommendationService
 
 AXES = (
@@ -149,6 +150,7 @@ class SessionReportService:
             question = self._content_repo.get_question(question_ref)
             if question is None:
                 raise RuntimeError(f"Saved session references missing question {question_ref}.")
+            question = adapt_question_for_track(question, session.track)
             answer = latest_answers.get(question_ref)
             result = (
                 self._evaluation_repo.get_latest_evaluation_for_answer(answer.ref)
@@ -160,6 +162,7 @@ class SessionReportService:
                 rubric = self._content_repo.get_rubric(answer.rubric_ref)
                 if rubric is None:
                     raise RuntimeError(f"Saved answer references missing rubric {answer.rubric_ref}.")
+                rubric = adapt_rubric_for_track(rubric, session.track, language=question.language)
                 criteria = {criterion.id: criterion for criterion in rubric.criteria}
                 for check in result.criterion_checks:
                     criterion = criteria[check.criterion_id]
@@ -254,26 +257,42 @@ class SessionReportService:
                     item.criterion_id,
                 ),
             )
+            matches_by_finding: dict[tuple[AnswerRevisionRef, CriterionId], list] = {}
+            for item in recommended.suggestions:
+                key = (item.gap.answer_ref, item.gap.criterion_id)
+                matches_by_finding.setdefault(key, []).append(item)
+
+            def exercise_ids_for(finding: CriterionFinding) -> tuple[str, ...]:
+                matches = matches_by_finding.get((finding.answer_ref, finding.criterion_id), ())
+                return tuple(item.exercise.id for item in matches)
+
             selected: list[CriterionFinding] = []
             selected_axes: set[str | None] = set()
-            for finding in ranked:
-                if finding.axis_id not in selected_axes and len(selected) < 3:
-                    selected.append(finding)
-                    selected_axes.add(finding.axis_id)
+            selected_exercise_sets: set[tuple[str, ...]] = set()
             for finding in ranked:
                 if len(selected) >= 3:
                     break
-                if finding not in selected:
+                exercise_ids = exercise_ids_for(finding)
+                if exercise_ids and exercise_ids in selected_exercise_sets:
+                    continue
+                if finding.axis_id not in selected_axes:
                     selected.append(finding)
+                    selected_axes.add(finding.axis_id)
+                    if exercise_ids:
+                        selected_exercise_sets.add(exercise_ids)
+            for finding in ranked:
+                if len(selected) >= 3:
+                    break
+                if finding in selected:
+                    continue
+                exercise_ids = exercise_ids_for(finding)
+                if exercise_ids and exercise_ids in selected_exercise_sets:
+                    continue
+                selected.append(finding)
+                if exercise_ids:
+                    selected_exercise_sets.add(exercise_ids)
             for priority, finding in enumerate(selected, start=1):
-                matches = [
-                    item
-                    for item in recommended.suggestions
-                    if (
-                        item.gap.answer_ref == finding.answer_ref
-                        and item.gap.criterion_id == finding.criterion_id
-                    )
-                ]
+                matches = matches_by_finding.get((finding.answer_ref, finding.criterion_id), [])
                 proposals.append(
                     ImprovementProposal(
                         priority=priority,

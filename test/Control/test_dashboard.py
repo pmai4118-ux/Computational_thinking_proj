@@ -78,10 +78,17 @@ def test_dashboard_empty_state_top_navigation_and_three_card_layout(tmp_path: Pa
         assert "Vận dụng" in page.text
         assert "Trung bình" in page.text
         assert "Nâng cao" in page.text
-        assert "Chưa mở" in page.text
-        assert '<span data-dash-q-total>48</span>' in page.text
-        assert 'data-diff-total>12<' in page.text
-        assert 'data-diff-total>36<' in page.text
+        assert "Chưa có câu hỏi" in page.text
+        from source.service.question_bank_service import QuestionBankService
+        seed_qs = QuestionBankService().validate()[0].questions
+        expected_total = len(seed_qs)
+        expected_families = sum(1 for q in seed_qs if q.language == "vi")
+        expected_foundational_fams = sum(1 for q in seed_qs if q.language == "vi" and q.difficulty == "foundational")
+        expected_applied_fams = sum(1 for q in seed_qs if q.language == "vi" and q.difficulty == "applied")
+
+        assert f'<span data-dash-q-total>{expected_families}</span>' in page.text
+        assert f'data-diff-total>{expected_foundational_fams}<' in page.text
+        assert f'data-diff-total>{expected_applied_fams}<' in page.text
         assert 'data-diff-total>0<' not in page.text
         assert "dash-kpi-card" not in page.text
         assert "Nhịp luyện tập tuần này" not in page.text
@@ -110,17 +117,17 @@ def test_dashboard_empty_state_top_navigation_and_three_card_layout(tmp_path: Pa
         assert payload["history_total"] == 0
         assert payload["recent_sessions"] == []
         assert payload["kpis"]["unique_questions_solved"] == 0
-        assert payload["kpis"]["question_bank_total"] == 96
-        assert payload["kpis"]["question_family_total"] == 48
+        assert payload["kpis"]["question_bank_total"] == expected_total
+        assert payload["kpis"]["question_family_total"] == expected_families
         assert payload["kpis"]["unique_families_solved"] == 0
         assert payload["kpis"]["unique_families_attempting"] == 0
         assert payload["kpis"]["attempting_questions_count"] == 0
         breakdown = payload["kpis"]["difficulty_breakdown"]
         assert [b["difficulty"] for b in breakdown] == ["foundational", "applied", "intermediate", "advanced"]
-        assert sum(b["total"] for b in breakdown) == payload["kpis"]["question_bank_total"] == 96
+        assert sum(b["total"] for b in breakdown) == payload["kpis"]["question_bank_total"] == expected_total
         assert sum(b["solved"] for b in breakdown) == 0
-        assert [b["family_total"] for b in breakdown] == [12, 36, 0, 0]
-        assert sum(b["family_total"] for b in breakdown) == payload["kpis"]["question_family_total"] == 48
+        assert [b["family_total"] for b in breakdown] == [expected_foundational_fams, expected_applied_fams, 0, 0]
+        assert sum(b["family_total"] for b in breakdown) == payload["kpis"]["question_family_total"] == expected_families
         assert sum(b["family_solved"] for b in breakdown) == 0
         assert payload["kpis"]["rubric_average_percent"] is None
         assert payload["kpis"]["current_streak_days"] == 0
@@ -530,9 +537,11 @@ def test_dashboard_ended_early_unlocks_summary_and_counts_evaluated_answers(
             )
         )
 
+        from source.service.question_bank_service import QuestionBankService
+        expected_total = len(QuestionBankService().validate()[0].questions)
         payload = owner.get("/api/dashboard").json()
         assert payload["resume_session_id"] is None
-        assert payload["kpis"]["question_bank_total"] == 96
+        assert payload["kpis"]["question_bank_total"] == expected_total
         assert payload["kpis"]["unique_questions_solved"] == 2
         assert payload["kpis"]["attempting_questions_count"] == 0
         assert payload["kpis"]["evaluated_answers_count"] == 2
@@ -545,7 +554,7 @@ def test_dashboard_ended_early_unlocks_summary_and_counts_evaluated_answers(
             item["difficulty"]: item
             for item in payload["kpis"]["difficulty_breakdown"]
         }
-        assert sum(item["total"] for item in by_diff.values()) == 96
+        assert sum(item["total"] for item in by_diff.values()) == expected_total
         assert by_diff["foundational"]["solved"] == 1
         assert by_diff["foundational"]["decidable_evaluations_count"] == 1
         assert by_diff["foundational"]["rubric_average_percent"] == 75.0
@@ -595,7 +604,9 @@ def test_dashboard_api_display_locale_en_has_no_vietnamese_leaks(
             updated_at=None,
             evaluation_timing=EvaluationTiming.AFTER_SESSION,
         )
-        store.create_session(expired_single)
+        store.create_session(replace(expired_single, state=SessionState.IN_PROGRESS))
+        store.save_draft(expired_single.id, expired_single.question_refs[0], "Saved before expiry", keep_in_history=True)
+        store.update_session(expired_single)
 
         # 2. Dateless ended-early 4-question session with 1 evaluated answer -> "Xem tổng kết" & "(4 câu hỏi)"
         ended_dateless = Session(
@@ -667,6 +678,7 @@ def test_dashboard_api_display_locale_en_has_no_vietnamese_leaks(
             evaluation_timing=EvaluationTiming.AFTER_SESSION,
         )
         store.create_session(active_sess)
+        store.save_draft(active_sess.id, active_sess.question_refs[0], "Saved session", keep_in_history=True)
 
         # Verify direct _format_session_title + content_localization_service.present(..., "en")
         title_four, _, _ = _format_session_title(ended_dateless, ordinal=2)
@@ -773,18 +785,22 @@ def test_dashboard_deduplicates_bilingual_family_progress_and_falls_back_for_syn
             )
             store.advance_session(sess.id, idx)
 
+        from source.service.question_bank_service import QuestionBankService
+        seed_qs = QuestionBankService().validate()[0].questions
+        base_total = len(seed_qs)
+        base_families = sum(1 for q in seed_qs if q.language == "vi")
         payload = owner.get("/api/dashboard").json()
         kpis = payload["kpis"]
-        # 96 seeded + 1 synthetic approved question = 97 raw items, 48 + 1 = 49 families
-        assert kpis["question_bank_total"] == 97
-        assert kpis["question_family_total"] == 49
+        # Seeded catalog + 1 synthetic approved question
+        assert kpis["question_bank_total"] == base_total + 1
+        assert kpis["question_family_total"] == base_families + 1
         # 3 distinct question IDs answered, but vi_q + en_q share 1 family -> 2 families solved!
         assert kpis["unique_questions_solved"] == 3
         assert kpis["unique_families_solved"] == 2
         assert kpis["unique_families_attempting"] == 1
         by_diff = {item["difficulty"]: item for item in kpis["difficulty_breakdown"]}
-        assert sum(item["total"] for item in by_diff.values()) == 97
-        assert sum(item["family_total"] for item in by_diff.values()) == 49
+        assert sum(item["total"] for item in by_diff.values()) == base_total + 1
+        assert sum(item["family_total"] for item in by_diff.values()) == base_families + 1
         assert sum(item["family_solved"] for item in by_diff.values()) == 2
 
 
@@ -815,7 +831,7 @@ def test_dashboard_past_year_includes_full_calendar_window(
                 role="backend_developer",
                 level="intern_fresher",
                 language="vi",
-                state=SessionState.IN_PROGRESS,
+                state=SessionState.COMPLETED,
                 question_refs=(VersionedRef(QuestionId("question.dash.boundary"), 1),),
                 created_at=created_at,
             )

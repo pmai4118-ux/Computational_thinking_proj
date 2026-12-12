@@ -42,7 +42,10 @@ def test_question_bank_valid_difficulty_options_and_system_only_i18n(tmp_path: P
         # the raw API, while eight legacy questions use display adaptations.
         assert "Validate brackets using a stack" in en_resp.text
         assert 'data-language="en"' in en_resp.text
-        assert en_resp.text.count('class="qb-card"') == 48
+        from source.service.question_bank_service import QuestionBankService
+        expected_en_cards = sum(1 for q in QuestionBankService().validate()[0].questions if q.language == "en")
+        assert expected_en_cards >= 48
+        assert en_resp.text.count('class="qb-card"') == expected_en_cards
 
 
 def test_notifications_page_renders_in_vi_and_en_with_search_clear(tmp_path: Path) -> None:
@@ -95,9 +98,9 @@ def test_notifications_page_renders_in_vi_and_en_with_search_clear(tmp_path: Pat
 
         en_interview = client.get("/interview")
         assert en_interview.status_code == 200
-        assert "Adaptive interviews for your strengths" in en_interview.text
-        assert "Start adaptive practice" in en_interview.text
-        assert "4 Question Categories per Session" in en_interview.text
+        assert 'data-i18n="interview.hero_title">Mock interview</h1>' in en_interview.text
+        assert 'data-i18n="interview.cta_adaptive">Start practice</span>' in en_interview.text
+        assert 'data-i18n="interview.spec_rubric_value">Feedback based on your answers</span>' in en_interview.text
 
         en_jd = client.get("/jd")
         assert en_jd.status_code == 200
@@ -125,5 +128,5 @@ def test_notifications_page_renders_in_vi_and_en_with_search_clear(tmp_path: Pat
 
         en_setup = client.get("/setup")
         assert en_setup.status_code == 200
-        assert "Mock Interview Room" in en_setup.text
+        assert "Set up your interview" in en_setup.text
         assert "Start interview session" in en_setup.text

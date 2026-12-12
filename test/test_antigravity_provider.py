@@ -386,3 +386,58 @@ def test_antigravity_provider_generate_hint_uses_isolated_cli_and_parses_levels(
     assert batch.hints[0].level == 2
     assert batch.hints[0].kind == "approach"
     assert "transaction" in batch.hints[0].content
+
+
+def test_antigravity_provider_paces_quota_retries_with_backoff(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    question, rubric = _sample_question_and_rubric()
+    sleeps: list[float] = []
+    attempts = 0
+    ok_stdout = json.dumps(
+        {
+            "event": "result",
+            "result": {
+                "status": "SUCCESS",
+                "structured_output": {
+                    "criterion_checks": {
+                        "c03.race": {
+                            "status": "unmet",
+                            "observation": "Omitted",
+                            "explanation": "Omitted",
+                            "satisfied_expected_indexes": [],
+                        },
+                        "c03.concurrent_tests": {
+                            "status": "unmet",
+                            "observation": "Omitted",
+                            "explanation": "Omitted",
+                            "satisfied_expected_indexes": [],
+                        },
+                    }
+                },
+            },
+        }
+    )
+
+    def quota_then_ok_runner(command: list[str], **options: object) -> subprocess.CompletedProcess[str]:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            return subprocess.CompletedProcess(
+                command,
+                1,
+                "",
+                'AGY_ERROR: {"status":"RESOURCE_EXHAUSTED","message":"quota limit reached"}',
+            )
+        return subprocess.CompletedProcess(command, 0, ok_stdout, "")
+
+    provider = AntigravityProvider(
+        runner=quota_then_ok_runner,
+        quota_retry_delay_seconds=5.0,
+        sleep_fn=sleeps.append,
+    )
+    monkeypatch.setattr(provider, "executable_path", lambda: "agy.exe")
+    result = provider.interpret_answer(question=question, rubric=rubric, answer_text="Short answer.")
+    assert attempts == 2
+    assert sleeps == [5.0]
+    assert len(result.observations) == 2

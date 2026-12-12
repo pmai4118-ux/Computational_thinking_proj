@@ -1,0 +1,498 @@
+{
+  "schema_version": "staged-question-pack/1.0",
+  "pack_id": "pack_20261210_prog_asyncio_task_cancellation_cleanup",
+  "slug": "prog.auto.asyncio_task_cancellation_cleanup",
+  "category": "programming_knowledge",
+  "difficulty": "applied",
+  "status": "approved",
+  "created_at": "2026-12-10T06:14:35Z",
+  "generator_model": "gemini:gemini-3.5-flash-lite",
+  "candidate_id": "cpython.asyncio_task_cancellation",
+  "source_record": {
+    "schema_version": "source-record/0.1-proposal",
+    "example_only": false,
+    "id": "source.auto.cpython_asyncio_task_cancellation",
+    "title": "python/cpython — Asyncio task cancellation, CancelledError handling, and cleanup invariants during upstream timeouts",
+    "url": "https://github.com/python/cpython/blob/90acf7155497286abfe02d5ea8c8563da63cdbc5/Doc/library/asyncio-task.rst",
+    "file_path": "Doc/library/asyncio-task.rst",
+    "revision": "90acf7155497286abfe02d5ea8c8563da63cdbc5",
+    "authors": [
+      "Python Software Foundation",
+      "CPython Documentation Contributors"
+    ],
+    "collected_at": "2026-12-10T06:14:22Z",
+    "original_language": "en",
+    "original_content": {
+      "question_text": "es that a\n:exc:`asyncio.CancelledError` will be raised at the next\n:keyword:`await`, so the cancellation is not lost.  Task groups also\npreserve the cancellation count reported by\n:meth:`asyncio.Task.cancelling`.\n\n.. versionchanged:: 3.13\n\n   Improved handling of simultaneous internal and external cancellations\n   and correct preservation of cancellation counts.\n\n.. versionchanged:: 3.15\n\n   Addition of the special case for :exc:`GeneratorExit`.\n\nSleeping\n========\n\n.. function:: sleep(delay, result=None)\n   :async:\n\n   Block for *delay* seconds.\n\n   If *result* is provided, it is returned to the caller\n   when the coroutine completes.\n\n   ``sleep()`` always suspends the current task, allowing other tasks\n   to run.\n\n   Setting the delay to 0 provides an optimized path to allow other\n   tasks to run. This can be used by long-running functions to avoid\n   blocking the event loop for the full duration of the function call.\n\n   .. _asyncio_example_sleep:\n\n   Example of coroutine displaying the current date every second\n   for 5 seconds::\n\n    import asyncio\n    import datetime as dt\n\n    async def display_date():\n        loop = asyncio.get_running_loop()\n        end_time = loop.time() + 5.0\n        while True:\n            print(dt.datetime.now())\n            if (loop.time() + 1.0) >= end_time:\n                break\n            await asyncio.sleep(1)\n\n    asyncio.run(display_date())\n\n\n   .. versionchanged:: 3.10\n      Removed the *loop* parameter.\n\n   .. versionchanged:: 3.13\n      Raises :exc:`ValueError` if *delay* is :data:`~math.nan`.\n\n\nRunning tasks concurrently\n==========================\n\n.. awaitablefunction:: gather(*aws, return_exceptions=False)\n\n   Run :ref:`awaitable objects <asyncio-awaitables>` in the *aws*\n   sequence *concurrently*.\n\n   If any awaitable in *aws* is a coroutine, it is automatically\n   scheduled as a Task.\n\n   If all awaitables are completed successfully, the result is an\n   aggregate list of returned values.  The order of result values\n   corresponds to the order of awaitables in *aws*.\n\n   If *return_exceptions* is ``False`` (default), the first\n   raised exception is immediately propagated to the task that\n   awaits on ``gather()``.  Other awaitables in the *aws* sequence\n   **won't be cancelled** and will continue to run.\n\n   If *return_exceptions* is ``True``, exceptions are treated the\n   same as successful results, and aggregated in the result list.\n\n   If ``gather()`` is *cancelled*, all submitted awaitables\n   (that have not completed yet) are also *cancelled*.\n\n   If any Task or Future from the *aws* sequence is *cancel"
+    },
+    "license": {
+      "spdx_id": "PSF-2.0",
+      "url": "https://github.com/python/cpython/blob/90acf7155497286abfe02d5ea8c8563da63cdbc5/LICENSE",
+      "required_notice": "Copyright (c) 2001-2026 Python Software Foundation; All Rights Reserved. Licensed under the PSF License Agreement Version 2.",
+      "status": "verified"
+    }
+  },
+  "question_vi": {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.auto.asyncio_task_cancellation_cleanup.vi.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.auto.cpython_asyncio_task_cancellation",
+    "prompt": "Xét đoạn mã Python 3.11 sử dụng `asyncio` dưới đây khi một task bị hủy giữa chừng (`task.cancel()`). \n\n1. Giải thích chi tiết hành vi runtime khi hàm `fetch_data_worker` bắt ngoại lệ `asyncio.CancelledError` nhưng lại trả về `None` thay vì truyền lại (re-raise) hoặc lan truyền ngoại lệ lên.\n2. Sửa lại đoạn mã sao cho vẫn thực hiện được logic dọn dẹp tài nguyên (cleanup) khi bị hủy, đồng thời bảo toàn hợp đồng (contract) của asyncio về ngoại lệ `CancelledError`.\n3. Thiết kế các ca kiểm thử (unit test) bằng `pytest` và `asyncio` để kiểm tra trường hợp task bị hủy và xác thực ngoại lệ được lan truyền chính xác.",
+    "code": "import asyncio\n\nasync def fetch_data_worker(resource):\n    try:\n        await asyncio.sleep(2.0)\n        return f\"data:{resource}\"\n    except asyncio.CancelledError:\n        # Bug: Suppressing CancelledError without re-raising or wrapping improperly\n        # breaks task group and task cancellation invariants in asyncio.\n        print(\"Task was cancelled, but cleanup finished.\")\n        return None\n\nasync def main():\n    task = asyncio.create_task(fetch_data_worker(\"db\"))\n    await asyncio.sleep(0.5)\n    task.cancel()\n    try:\n        await task\n    except asyncio.CancelledError:\n        print(\"Main caught CancelledError\")\n\nif __name__ == \"__main\":\n    asyncio.run(main())",
+    "code_language": "python",
+    "constraints": [
+      "Không được làm thay đổi thời gian chờ thông thường khi không có hủy tác vụ.",
+      "Phải giữ nguyên chữ ký hàm `fetch_data_worker(resource)`.",
+      "Phải đảm bảo ngoại lệ `asyncio.CancelledError` được truyền lại đúng chuẩn sau khi dọn dẹp tài nguyên."
+    ],
+    "coding_config": {
+      "mode": "required",
+      "language": "python",
+      "starter_code": "import asyncio\n\nasync def fetch_data_worker(resource):\n    try:\n        await asyncio.sleep(2.0)\n        return f\"data:{resource}\"\n    except asyncio.CancelledError:\n        # TODO: Sửa lỗi nuốt CancelledError tại đây\n        print(\"Cleanup resources...\")\n        return None\n",
+      "placeholder": "# Viết giải thích, mã sửa lỗi và unit test ở đây..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_prog",
+      "summary": "Được điều chỉnh từ tài liệu chính thức CPython (Doc/library/asyncio-task.rst, revision 90acf7155497286abfe02d5ea8c8563da63cdbc5) tập trung vào các bất biến khi hủy task và xử lý CancelledError.",
+      "translator_id": "auto-ingestion-bot"
+    },
+    "rubric": {
+      "id": "rubric.auto.asyncio_task_cancellation_cleanup.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "auto.asyncio_task_cancellation_cleanup.vi.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Giải thích hành vi CancelledError",
+          "expected_evidence": [
+            "Nêu rõ việc bắt CancelledError và trả về giá trị thông thường (như None) sẽ khiến asyncio hiểu nhầm task hoàn thành thành công thay vì bị hủy.",
+            "Giải thích ảnh hưởng đến Task Groups hoặc các lệnh await bên trên khi tín hiệu hủy bị nuốt mất."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không giải thích được cơ chế hoạt động của CancelledError hoặc cho rằng việc nuốt ngoại lệ là an toàn."
+            },
+            {
+              "score": 1,
+              "description": "Hiểu rằng task kết thúc bình thường nhưng chưa mô tả rõ ảnh hưởng đến các cấu trúc điều phối task bất đồng bộ."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích chính xác cơ chế lan truyền ngoại lệ hủy trong CPython asyncio và hậu quả khi nuốt CancelledError."
+            }
+          ],
+          "equivalent_answers": "Mô tả rõ việc nuốt CancelledError làm hỏng cơ chế hủy task và chuỗi await."
+        },
+        {
+          "id": "auto.asyncio_task_cancellation_cleanup.vi.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Bảo toàn hợp đồng và Sửa lỗi mã nguồn",
+          "expected_evidence": [
+            "Áp dụng cú pháp `raise` hoặc khối `try...finally` để thực hiện cleanup mà không làm mất ngoại lệ hủy.",
+            "Giữ nguyên chữ ký hàm và hành vi trả về kết quả hợp lệ khi không có hủy."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không sửa được lỗi hoặc làm hỏng kết quả trả về khi task chạy thành công."
+            },
+            {
+              "score": 1,
+              "description": "Sử dụng try...finally đúng cách cho việc dọn dẹp nhưng chưa gọi `raise` tường minh khi dùng cấu trúc `except`."
+            },
+            {
+              "score": 2,
+              "description": "Sửa mã hoàn hảo bằng khối `try...finally` hoặc gọi lại `raise` sau khi bắt `CancelledError`, bảo toàn 100% hợp đồng asyncio."
+            }
+          ],
+          "equivalent_answers": "Sử dụng try-finally để cleanup hoặc re-raise CancelledError."
+        },
+        {
+          "id": "auto.asyncio_task_cancellation_cleanup.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Thiết kế Unit Test góc khuất",
+          "expected_evidence": [
+            "Sử dụng `pytest.mark.asyncio` và `asyncio.Task` để gọi `.cancel()` trên task đang chạy.",
+            "Kiểm tra tường minh rằng ngoại lệ `asyncio.CancelledError` được ném ra khi await task bị hủy."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không viết unit test hoặc test không kiểm tra trạng thái hủy của task."
+            },
+            {
+              "score": 1,
+              "description": "Viết test gọi cancel nhưng thiếu assertion kiểm tra ngoại lệ `CancelledError`."
+            },
+            {
+              "score": 2,
+              "description": "Thiết kế test hoàn chỉnh kiểm chứng task chuyển sang trạng thái cancelled và raise đúng ngoại lệ."
+            }
+          ],
+          "equivalent_answers": "Viết pytest kiểm tra asyncio.CancelledError với task.cancel()."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable"
+      }
+    },
+    "review": {
+      "status": "pending_review",
+      "curator_id": "auto-ingestion-bot",
+      "reviewer_id": null,
+      "reviewed_at": null,
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": false,
+        "rubric_levels_distinct": false,
+        "equivalent_answers_checked": false,
+        "review_cases_checked": false
+      }
+    }
+  },
+  "question_en": {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.auto.asyncio_task_cancellation_cleanup.en.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.auto.cpython_asyncio_task_cancellation",
+    "prompt": "Examine the following Python 3.11 `asyncio` code snippet where a task is prematurely cancelled via `task.cancel()`.\n\n1. Explain in detail the runtime behavior when `fetch_data_worker` catches `asyncio.CancelledError` but returns `None` instead of propagating or re-raising the exception.\n2. Fix the code so that resource cleanup still executes upon cancellation while fully preserving the asyncio contract regarding `asyncio.CancelledError`.\n3. Design robust unit tests using `pytest` and `asyncio` to verify that the task correctly propagates cancellation.",
+    "code": "import asyncio\n\nasync def fetch_data_worker(resource):\n    try:\n        await asyncio.sleep(2.0)\n        return f\"data:{resource}\"\n    except asyncio.CancelledError:\n        # Bug: Suppressing CancelledError without re-raising or wrapping improperly\n        # breaks task group and task cancellation invariants in asyncio.\n        print(\"Task was cancelled, but cleanup finished.\")\n        return None\n\nasync def main():\n    task = asyncio.create_task(fetch_data_worker(\"db\"))\n    await asyncio.sleep(0.5)\n    task.cancel()\n    try:\n        await task\n    except asyncio.CancelledError:\n        print(\"Main caught CancelledError\")\n\nif __name__ == \"__main\":\n    asyncio.run(main())",
+    "code_language": "python",
+    "constraints": [
+      "Do not alter normal execution latency when no cancellation occurs.",
+      "Keep the `fetch_data_worker(resource)` function signature strictly unchanged.",
+      "Ensure `asyncio.CancelledError` is correctly re-raised or handled so task coordination invariants remain intact."
+    ],
+    "coding_config": {
+      "mode": "required",
+      "language": "python",
+      "starter_code": "import asyncio\n\nasync def fetch_data_worker(resource):\n    try:\n        await asyncio.sleep(2.0)\n        return f\"data:{resource}\"\n    except asyncio.CancelledError:\n        # TODO: Fix CancelledError swallowing bug here\n        print(\"Cleanup resources...\")\n        return None\n",
+      "placeholder": "# Write explanation, fixed code, and unit tests here..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_prog",
+      "summary": "Adapted from CPython upstream documentation (Doc/library/asyncio-task.rst, revision 90acf7155497286abfe02d5ea8c8563da63cdbc5) focusing on task cancellation and CancelledError invariants.",
+      "translator_id": "auto-ingestion-bot"
+    },
+    "rubric": {
+      "id": "rubric.auto.asyncio_task_cancellation_cleanup.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "auto.asyncio_task_cancellation_cleanup.en.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "CancelledError Behavior Explanation",
+          "expected_evidence": [
+            "State clearly that catching CancelledError and returning a normal value tricks asyncio into treating the task as successfully completed rather than cancelled.",
+            "Explain the adverse impact on Task Groups or upstream awaiters when cancellation signals are swallowed."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Fails to explain CancelledError mechanics or mistakenly claims swallowing exceptions is safe."
+            },
+            {
+              "score": 1,
+              "description": "Recognizes the task finishes normally but misses explaining the impact on async task orchestrations."
+            },
+            {
+              "score": 2,
+              "description": "Accurately explains CPython asyncio cancellation propagation rules and the severe consequences of swallowing CancelledError."
+            }
+          ],
+          "equivalent_answers": "Explaining that swallowing CancelledError breaks task cancellation propagation and corrupts task state."
+        },
+        {
+          "id": "auto.asyncio_task_cancellation_cleanup.en.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Contract Preservation and Code Fix",
+          "expected_evidence": [
+            "Use a `try...finally` block or explicit `raise` statement to perform cleanup without suppressing the cancellation exception.",
+            "Maintain the exact function signature and correct return values during successful execution."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Fails to fix the bug or breaks normal successful return values."
+            },
+            {
+              "score": 1,
+              "description": "Uses try...finally for cleanup but omits explicit propagation when catching exceptions."
+            },
+            {
+              "score": 2,
+              "description": "Provides a flawless fix using `try...finally` or re-raising `CancelledError`, fully preserving the asyncio contract."
+            }
+          ],
+          "equivalent_answers": "Using try-finally blocks for resource teardown or re-raising CancelledError."
+        },
+        {
+          "id": "auto.asyncio_task_cancellation_cleanup.en.c3",
+          "criterion_type": "test_design",
+          "label": "Edge-case Unit Test Design",
+          "expected_evidence": [
+            "Use `pytest.mark.asyncio` and `asyncio.Task` to invoke `.cancel()` on an active running task.",
+            "Assert explicitly that `asyncio.CancelledError` is raised when awaiting the cancelled task."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Provides no unit tests or tests that fail to check task cancellation states."
+            },
+            {
+              "score": 1,
+              "description": "Writes a test invoking cancel but omits assertions for `asyncio.CancelledError`."
+            },
+            {
+              "score": 2,
+              "description": "Designs a comprehensive test validating that the task transitions to cancelled and raises the expected exception."
+            }
+          ],
+          "equivalent_answers": "Writing pytest tests checking for asyncio.CancelledError upon task cancellation."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable"
+      }
+    },
+    "review": {
+      "status": "pending_review",
+      "curator_id": "auto-ingestion-bot",
+      "reviewer_id": null,
+      "reviewed_at": null,
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": false,
+        "rubric_levels_distinct": false,
+        "equivalent_answers_checked": false,
+        "review_cases_checked": false
+      }
+    }
+  },
+  "hints_vi": [
+    {
+      "question_id": "prog.auto.asyncio_task_cancellation_cleanup.vi.v1",
+      "level": 1,
+      "title": "Hiểu về ngoại lệ CancelledError",
+      "content": "Trong Python asyncio, khi một task bị hủy, CancelledError sẽ được ném vào coroutine tại điểm await tiếp theo. Nếu bạn bắt ngoại lệ này và trả về một giá trị thay vì truyền lại, task sẽ được coi là đã hoàn thành thành công.",
+      "kind": "concept",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "prog.auto.asyncio_task_cancellation_cleanup.vi.v1",
+      "level": 2,
+      "title": "Sử dụng try...finally cho việc dọn dẹp",
+      "content": "Thay vì dùng `except asyncio.CancelledError:`, hãy cân nhắc sử dụng khối `try...finally` để thực hiện các thao tác đóng kết nối hoặc giải phóng tài nguyên một cách an toàn mà không làm mất ngoại lệ.",
+      "kind": "approach",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "prog.auto.asyncio_task_cancellation_cleanup.vi.v1",
+      "level": 3,
+      "title": "Truyền lại ngoại lệ (Re-raising)",
+      "content": "Nếu bạn bắt buộc phải dùng khối `except asyncio.CancelledError:`, hãy nhớ gọi lệnh `raise` ở cuối khối đó để asyncio tiếp tục nhận biết trạng thái hủy của task.",
+      "kind": "syntax_edge_case",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    }
+  ],
+  "hints_en": [
+    {
+      "question_id": "prog.auto.asyncio_task_cancellation_cleanup.en.v1",
+      "level": 1,
+      "title": "Understanding CancelledError",
+      "content": "In Python asyncio, when a task is cancelled, CancelledError is injected at the next await point. Catching it and returning a normal value makes asyncio believe the task succeeded.",
+      "kind": "concept",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "prog.auto.asyncio_task_cancellation_cleanup.en.v1",
+      "level": 2,
+      "title": "Leveraging try...finally",
+      "content": "Instead of catching `asyncio.CancelledError` explicitly in an except block, use a `try...finally` block to guarantee cleanup logic runs safely without suppressing exceptions.",
+      "kind": "approach",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "prog.auto.asyncio_task_cancellation_cleanup.en.v1",
+      "level": 3,
+      "title": "Explicit Re-raising",
+      "content": "If you must catch `asyncio.CancelledError`, always include a `raise` statement inside the except block so the event loop recognizes the cancellation.",
+      "kind": "syntax_edge_case",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    }
+  ],
+  "catalog_meta": {
+    "slug": "prog.auto.asyncio_task_cancellation_cleanup",
+    "question_id_vi": "prog.auto.asyncio_task_cancellation_cleanup.vi.v1",
+    "question_id_en": "prog.auto.asyncio_task_cancellation_cleanup.en.v1",
+    "card_title_vi": "Xử lý hủy Task Asyncio và Ngoại lệ CancelledError",
+    "card_summary_vi": "Phân tích và khắc phục lỗi nuốt ngoại lệ CancelledError trong tác vụ bất đồng bộ Python asyncio, đảm bảo duy trì cơ chế hủy task chuẩn.",
+    "card_title_en": "Asyncio Task Cancellation and CancelledError Hygiene",
+    "card_summary_en": "Analyze and fix bug patterns involving swallowed CancelledError in Python asyncio tasks to preserve robust cancellation invariants.",
+    "jd_topic_ids": [
+      "topic.python.async_concurrency_gil"
+    ],
+    "python_runtime_specific": true,
+    "supported_tracks": [
+      "python_backend"
+    ]
+  },
+  "java_override": null,
+  "calibration_samples": [
+    {
+      "tier": "strong",
+      "answer_text_vi": "1. Giải thích: Khi `fetch_data_worker` bắt ngoại lệ `asyncio.CancelledError` và trả về `None`, asyncio coi như coroutine kết thúc thành công bình thường. Điều này làm hỏng các cấu trúc quản lý task như `TaskGroup` hoặc các coroutine đang `await` task đó vì chúng không nhận được tín hiệu hủy.\n2. Sửa mã:\n```python\nasync def fetch_data_worker(resource):\n    try:\n        await asyncio.sleep(2.0)\n        return f\"data:{resource}\"\n    finally:\n        # Đảm bảo cleanup luôn chạy mà không nuốt CancelledError\n        print(\"Cleanup resources securely...\")\n```\nHoặc dùng `except asyncio.CancelledError: raise`.\n3. Unit Test:\n```python\nimport pytest\n\n@pytest.mark.asyncio\nasync def test_worker_cancellation():\n    task = asyncio.create_task(fetch_data_worker(\"db\"))\n    await asyncio.sleep(0.1)\n    task.cancel()\n    with pytest.raises(asyncio.CancelledError):\n        await task\n```",
+      "answer_text_en": "1. Explanation: Catching `asyncio.CancelledError` and returning `None` causes asyncio to treat the task as successfully completed. This breaks upstream awaiters and task groups (`TaskGroup`) since the cancellation signal is swallowed.\n2. Code Fix:\n```python\nasync def fetch_data_worker(resource):\n    try:\n        await asyncio.sleep(2.0)\n        return f\"data:{resource}\"\n    finally:\n        # Ensure cleanup runs without swallowing CancelledError\n        print(\"Cleanup resources securely...\")\n```\nAlternatively, use `except asyncio.CancelledError: raise`.\n3. Unit Test:\n```python\nimport pytest\n\n@pytest.mark.asyncio\nasync def test_worker_cancellation():\n    task = asyncio.create_task(fetch_data_worker(\"db\"))\n    await asyncio.sleep(0.1)\n    task.cancel()\n    with pytest.raises(asyncio.CancelledError):\n        await task\n```",
+      "expected_min_ratio": 0.7,
+      "expected_max_ratio": 1.0
+    },
+    {
+      "tier": "partial",
+      "answer_text_vi": "Khi task bị hủy, asyncio ném ngoại lệ CancelledError. Nếu hàm trả về None thì code có thể bị lỗi logic ở nơi gọi. Nên dùng try finally để dọn dẹp tài nguyên.",
+      "answer_text_en": "When a task is cancelled, asyncio raises CancelledError. Returning None causes issues for callers. We should use try finally blocks for cleanup.",
+      "expected_min_ratio": 0.15,
+      "expected_max_ratio": 0.85
+    },
+    {
+      "tier": "nonsense",
+      "answer_text_vi": "Python asyncio dùng GIL để quản lý thread nên chúng ta cần ăn phở bò mỗi sáng.",
+      "answer_text_en": "Python asyncio uses the GIL for threading so we should eat fast food every morning.",
+      "expected_min_ratio": 0.0,
+      "expected_max_ratio": 0.2
+    }
+  ],
+  "validation_report": {
+    "pack_id": "pack_20261210_prog_asyncio_task_cancellation_cleanup",
+    "passed": true,
+    "checks": [
+      {
+        "layer": 1,
+        "name": "question_bank_schema_blueprint",
+        "passed": true,
+        "severity": "info",
+        "details": "Passed QuestionBankService.validate() (provenance, license, rubric 0-2, coding_config, blueprint slots)."
+      },
+      {
+        "layer": 1,
+        "name": "pack_supplemental_metadata",
+        "passed": true,
+        "severity": "info",
+        "details": "Card copy, JD topics, 3-level hints, and calibration samples valid."
+      },
+      {
+        "layer": 2,
+        "name": "bilingual_parity",
+        "passed": true,
+        "severity": "info",
+        "details": "VI and EN records have strict structural & rubric parity."
+      },
+      {
+        "layer": 2,
+        "name": "deduplication",
+        "passed": true,
+        "severity": "info",
+        "details": "No ID, prompt (>=0.70), or code duplicates."
+      },
+      {
+        "layer": 3,
+        "name": "code_syntax_ast",
+        "passed": true,
+        "severity": "info",
+        "details": "All Python code and starter_code blocks parse cleanly via ast.parse."
+      },
+      {
+        "layer": 3,
+        "name": "java_track_leak_guard",
+        "passed": true,
+        "severity": "info",
+        "details": "Skipped Java check (python_runtime_specific=true)."
+      },
+      {
+        "layer": 4,
+        "name": "rubric_smoke_calibration",
+        "passed": true,
+        "severity": "info",
+        "details": "Live rubric calibration passed: Strong > Partial >= Nonsense with anti-nonsense ceiling respected."
+      },
+      {
+        "layer": 5,
+        "name": "sqlite_atomic_dry_run",
+        "passed": true,
+        "severity": "info",
+        "details": "Atomic SQLite dry-run succeeded cleanly: imported={'skills': 0, 'sources': 1, 'rubrics': 2, 'questions': 2, 'exercises': 0} with zero version conflicts."
+      }
+    ],
+    "calibration_scores": [
+      {
+        "tier": "strong",
+        "language": "vi",
+        "earned_score": 6,
+        "max_score": 6,
+        "score_ratio": 1.0,
+        "unresolved_count": 0,
+        "passed": true,
+        "note": "OK"
+      },
+      {
+        "tier": "partial",
+        "language": "vi",
+        "earned_score": 2,
+        "max_score": 6,
+        "score_ratio": 0.3333,
+        "unresolved_count": 0,
+        "passed": true,
+        "note": "OK"
+      },
+      {
+        "tier": "nonsense",
+        "language": "vi",
+        "earned_score": 0,
+        "max_score": 6,
+        "score_ratio": 0.0,
+        "unresolved_count": 0,
+        "passed": true,
+        "note": "OK"
+      }
+    ]
+  },
+  "notes": []
+}

@@ -43,17 +43,17 @@
   color: var(--text-secondary);
 }
 
-.v2-summary-header__badges {
+.v2-summary-header__meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 16px;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
 }
 
 .v2-summary-page .badge,
-.v2-summary-header__badges .badge,
 .v2-coverage-card .badge,
-.v2-finding-group-head .badge,
 .outcome-card__right .badge {
   width: fit-content;
   max-width: 100%;
@@ -161,6 +161,34 @@
   color: var(--text-secondary);
 }
 
+.v2-summary-recommendation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.v2-summary-recommendation__copy {
+  flex: 1 1 18rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.v2-summary-recommendation h3 {
+  margin: 0 0 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.v2-summary-recommendation p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
 .v2-axes-wrap {
   padding-top: 14px;
   border-top: 1px solid var(--border-hairline);
@@ -212,13 +240,6 @@
 .v2-outcome-row:last-child {
   border-bottom: 0;
   padding-bottom: 2px;
-}
-
-.outcome-skeleton {
-  height: 6px;
-  width: 148px;
-  border-radius: 999px;
-  background: var(--border-default);
 }
 
 .outcome-card__main {
@@ -282,13 +303,7 @@
 }
 
 .v2-status-assessing {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 6px;
-  background: var(--primary-soft, #E6F4F1);
-  color: var(--primary-default);
+  color: var(--text-secondary);
   font-family: var(--font-sans);
   font-size: 0.78125rem;
   font-weight: 500;
@@ -401,10 +416,9 @@
 }
 
 .v2-finding-group-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  margin: 0;
+  font-size: var(--text-base, 1rem);
+  font-weight: 650;
 }
 
 .finding-list,
@@ -508,6 +522,64 @@
   font-size: 0.875rem;
 }
 
+.v2-gap-exercises {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 1.25em;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}
+
+.v2-gap-exercises a {
+  color: var(--primary-default);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.v2-gap-disclosure {
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+}
+
+.v2-gap-disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 32px;
+  list-style: none;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.v2-gap-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.v2-gap-disclosure > summary::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.v2-gap-disclosure[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.v2-gap-disclosure__body {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--border-hairline);
+}
+
 /* 3 Equal-Height Next-Step Cards (Figma D06 NextStepsSection) */
 .v2-next-steps-section {
   display: flex;
@@ -604,6 +676,12 @@
   .outcome-card__main {
     align-items: flex-start;
     flex-direction: column;
+    gap: 8px;
+  }
+
+  .outcome-card__summary {
+    flex: 0 1 auto;
+    width: 100%;
   }
 
   .outcome-card__right {

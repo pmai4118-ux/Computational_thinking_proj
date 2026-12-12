@@ -242,32 +242,6 @@
   animation: result-enter 240ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
 }
 
-.outcome-card[data-evaluation-state="pending"],
-.outcome-card[data-evaluation-state="processing"] {
-  border-color: var(--color-border);
-  background: var(--color-surface-low);
-}
-
-.outcome-skeleton {
-  margin: 14px 0;
-  display: grid;
-  gap: 8px;
-  max-width: 430px;
-}
-
-.outcome-skeleton::before,
-.outcome-skeleton::after {
-  content: '';
-  height: 8px;
-  border-radius: 9999px;
-  background: var(--color-surface-high);
-  animation: activity-pulse 1.8s ease-in-out infinite;
-}
-
-.outcome-skeleton::after {
-  width: 68%;
-}
-
 @keyframes activity-spin {
   to { transform: rotate(360deg); }
 }
@@ -363,9 +337,7 @@
   .activity-meter:indeterminate,
   .skeleton-line,
   .btn[aria-busy="true"]::before,
-  .result-reveal,
-  .outcome-skeleton::before,
-  .outcome-skeleton::after {
+  .result-reveal {
     animation: none;
   }
 

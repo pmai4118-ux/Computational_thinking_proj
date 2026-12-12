@@ -42,206 +42,6 @@
       "english_display_adaptation_only": false
     },
     {
-      "family_id": "review.bt.asyncio_gather_timeout_leak.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "review.bt.asyncio_gather_timeout_leak.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.review.bt.asyncio_gather_timeout_leak.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "review.bt.asyncio_gather_timeout_leak.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.review.bt.asyncio_gather_timeout_leak.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "review.bt.mutable_class_attribute_bug.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "review.bt.mutable_class_attribute_bug.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.review.bt.mutable_class_attribute_bug.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "review.bt.mutable_class_attribute_bug.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.review.bt.mutable_class_attribute_bug.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "review.bt.n_plus_one_loop_query.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "review.bt.n_plus_one_loop_query.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.review.bt.n_plus_one_loop_query.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "review.bt.n_plus_one_loop_query.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.review.bt.n_plus_one_loop_query.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "review.bt.jwt_none_algorithm_bypass.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "review.bt.jwt_none_algorithm_bypass.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.review.bt.jwt_none_algorithm_bypass.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "review.bt.jwt_none_algorithm_bypass.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.review.bt.jwt_none_algorithm_bypass.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "review.bt.float_money_precision_bug.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "review.bt.float_money_precision_bug.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.review.bt.float_money_precision_bug.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "review.bt.float_money_precision_bug.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.review.bt.float_money_precision_bug.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "review.bt.bare_except_swallowing_errors.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "review.bt.bare_except_swallowing_errors.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.review.bt.bare_except_swallowing_errors.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "review.bt.bare_except_swallowing_errors.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.review.bt.bare_except_swallowing_errors.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "review.bt.path_traversal_file_upload.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "review.bt.path_traversal_file_upload.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.review.bt.path_traversal_file_upload.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "review.bt.path_traversal_file_upload.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.review.bt.path_traversal_file_upload.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "review.bt.unbounded_in_memory_read.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "review.bt.unbounded_in_memory_read.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.review.bt.unbounded_in_memory_read.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "review.bt.unbounded_in_memory_read.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.review.bt.unbounded_in_memory_read.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "review.bt.blocking_requests_in_async_route.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "review.bt.blocking_requests_in_async_route.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.review.bt.blocking_requests_in_async_route.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "review.bt.blocking_requests_in_async_route.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.review.bt.blocking_requests_in_async_route.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "review.bt.missing_constant_time_hmac.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "review.bt.missing_constant_time_hmac.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.review.bt.missing_constant_time_hmac.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "review.bt.missing_constant_time_hmac.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.review.bt.missing_constant_time_hmac.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
       "family_id": "algo.c04.bisect_left_bounds.v1",
       "variants": {
         "vi": {
@@ -274,206 +74,6 @@
           "id": "algo.c04.balanced_brackets_stack.en.v1",
           "version": 1,
           "rubric_id": "rubric.c04.balanced_brackets_stack.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "algo.bt.two_sum_hash_map.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "algo.bt.two_sum_hash_map.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.algo.bt.two_sum_hash_map.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "algo.bt.two_sum_hash_map.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.algo.bt.two_sum_hash_map.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "algo.bt.sliding_window_longest_substring.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "algo.bt.sliding_window_longest_substring.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.algo.bt.sliding_window_longest_substring.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "algo.bt.sliding_window_longest_substring.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.algo.bt.sliding_window_longest_substring.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "algo.bt.merge_intervals_sorting.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "algo.bt.merge_intervals_sorting.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.algo.bt.merge_intervals_sorting.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "algo.bt.merge_intervals_sorting.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.algo.bt.merge_intervals_sorting.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "algo.bt.lru_cache_ordered_dict.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "algo.bt.lru_cache_ordered_dict.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.algo.bt.lru_cache_ordered_dict.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "algo.bt.lru_cache_ordered_dict.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.algo.bt.lru_cache_ordered_dict.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "algo.bt.bfs_shortest_path_grid.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "algo.bt.bfs_shortest_path_grid.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.algo.bt.bfs_shortest_path_grid.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "algo.bt.bfs_shortest_path_grid.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.algo.bt.bfs_shortest_path_grid.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "algo.bt.topological_sort_kahn.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "algo.bt.topological_sort_kahn.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.algo.bt.topological_sort_kahn.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "algo.bt.topological_sort_kahn.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.algo.bt.topological_sort_kahn.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "algo.bt.min_heap_top_k_elements.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "algo.bt.min_heap_top_k_elements.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.algo.bt.min_heap_top_k_elements.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "algo.bt.min_heap_top_k_elements.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.algo.bt.min_heap_top_k_elements.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "algo.bt.kadane_max_subarray.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "algo.bt.kadane_max_subarray.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.algo.bt.kadane_max_subarray.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "algo.bt.kadane_max_subarray.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.algo.bt.kadane_max_subarray.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "algo.bt.trie_prefix_autocomplete.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "algo.bt.trie_prefix_autocomplete.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.algo.bt.trie_prefix_autocomplete.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "algo.bt.trie_prefix_autocomplete.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.algo.bt.trie_prefix_autocomplete.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "algo.bt.merge_sort_divide_conquer.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "algo.bt.merge_sort_divide_conquer.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.algo.bt.merge_sort_divide_conquer.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "algo.bt.merge_sort_divide_conquer.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.algo.bt.merge_sort_divide_conquer.en.v1",
           "rubric_version": 1
         }
       },
@@ -522,206 +122,6 @@
       "english_display_adaptation_only": false
     },
     {
-      "family_id": "case.bt.idempotent_payment_webhook.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "case.bt.idempotent_payment_webhook.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.case.bt.idempotent_payment_webhook.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "case.bt.idempotent_payment_webhook.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.case.bt.idempotent_payment_webhook.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "case.bt.cache_aside_invalidation.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "case.bt.cache_aside_invalidation.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.case.bt.cache_aside_invalidation.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "case.bt.cache_aside_invalidation.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.case.bt.cache_aside_invalidation.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "case.bt.rate_limiter_api_gateway.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "case.bt.rate_limiter_api_gateway.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.case.bt.rate_limiter_api_gateway.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "case.bt.rate_limiter_api_gateway.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.case.bt.rate_limiter_api_gateway.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "case.bt.url_shortener_collision.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "case.bt.url_shortener_collision.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.case.bt.url_shortener_collision.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "case.bt.url_shortener_collision.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.case.bt.url_shortener_collision.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "case.bt.n_plus_one_orm_query.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "case.bt.n_plus_one_orm_query.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.case.bt.n_plus_one_orm_query.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "case.bt.n_plus_one_orm_query.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.case.bt.n_plus_one_orm_query.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "case.bt.optimistic_vs_pessimistic_lock.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "case.bt.optimistic_vs_pessimistic_lock.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.case.bt.optimistic_vs_pessimistic_lock.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "case.bt.optimistic_vs_pessimistic_lock.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.case.bt.optimistic_vs_pessimistic_lock.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "case.bt.outbox_pattern_consistency.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "case.bt.outbox_pattern_consistency.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.case.bt.outbox_pattern_consistency.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "case.bt.outbox_pattern_consistency.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.case.bt.outbox_pattern_consistency.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "case.bt.db_connection_pool_exhaustion.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "case.bt.db_connection_pool_exhaustion.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.case.bt.db_connection_pool_exhaustion.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "case.bt.db_connection_pool_exhaustion.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.case.bt.db_connection_pool_exhaustion.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "case.bt.cursor_vs_offset_pagination.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "case.bt.cursor_vs_offset_pagination.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.case.bt.cursor_vs_offset_pagination.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "case.bt.cursor_vs_offset_pagination.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.case.bt.cursor_vs_offset_pagination.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
-      "family_id": "case.bt.async_job_queue_retry.vi.v1",
-      "variants": {
-        "vi": {
-          "id": "case.bt.async_job_queue_retry.vi.v1",
-          "version": 1,
-          "rubric_id": "rubric.case.bt.async_job_queue_retry.vi.v1",
-          "rubric_version": 1
-        },
-        "en": {
-          "id": "case.bt.async_job_queue_retry.en.v1",
-          "version": 1,
-          "rubric_id": "rubric.case.bt.async_job_queue_retry.en.v1",
-          "rubric_version": 1
-        }
-      },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
-      "english_display_adaptation_only": false
-    },
-    {
       "family_id": "prog.c02.mutable_default_arg.v1",
       "variants": {
         "vi": {
@@ -762,23 +162,63 @@
       "english_display_adaptation_only": false
     },
     {
-      "family_id": "prog.bt.gil_multithreading.vi.v1",
+      "family_id": "case.auto.serializable_write_skew_anomaly.vi.v1",
       "variants": {
         "vi": {
-          "id": "prog.bt.gil_multithreading.vi.v1",
+          "id": "case.auto.serializable_write_skew_anomaly.vi.v1",
           "version": 1,
-          "rubric_id": "rubric.prog.bt.gil_multithreading.vi.v1",
+          "rubric_id": "rubric.auto.serializable_write_skew_anomaly.vi.v1",
           "rubric_version": 1
         },
         "en": {
-          "id": "prog.bt.gil_multithreading.en.v1",
+          "id": "case.auto.serializable_write_skew_anomaly.en.v1",
           "version": 1,
-          "rubric_id": "rubric.prog.bt.gil_multithreading.en.v1",
+          "rubric_id": "rubric.auto.serializable_write_skew_anomaly.en.v1",
           "rubric_version": 1
         }
       },
-      "presentation_translation_version": "2026-12-04.2",
-      "seed_equivalence_review": "existing_seed_metadata_only",
+      "presentation_translation_version": "2026-12-10",
+      "seed_equivalence_review": "auto_ingestion_bilingual_pair",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "prog.auto.asyncio_task_cancellation_cleanup.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "prog.auto.asyncio_task_cancellation_cleanup.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.auto.asyncio_task_cancellation_cleanup.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "prog.auto.asyncio_task_cancellation_cleanup.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.auto.asyncio_task_cancellation_cleanup.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-10",
+      "seed_equivalence_review": "auto_ingestion_bilingual_pair",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "review.auto.sql_identifier_interpolation_review.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "review.auto.sql_identifier_interpolation_review.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.auto.sql_identifier_interpolation_review.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "review.auto.sql_identifier_interpolation_review.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.auto.sql_identifier_interpolation_review.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-10",
+      "seed_equivalence_review": "auto_ingestion_bilingual_pair",
       "english_display_adaptation_only": false
     },
     {
@@ -797,27 +237,47 @@
           "rubric_version": 1
         }
       },
-      "presentation_translation_version": "2026-12-04.2",
+      "presentation_translation_version": "2026-12-11.1",
       "seed_equivalence_review": "existing_seed_metadata_only",
       "english_display_adaptation_only": false
     },
     {
-      "family_id": "prog.bt.generators_yield.vi.v1",
+      "family_id": "prog.bt.list_vs_tuple.vi.v1",
       "variants": {
         "vi": {
-          "id": "prog.bt.generators_yield.vi.v1",
+          "id": "prog.bt.list_vs_tuple.vi.v1",
           "version": 1,
-          "rubric_id": "rubric.prog.bt.generators_yield.vi.v1",
+          "rubric_id": "rubric.prog.bt.list_vs_tuple.vi.v1",
           "rubric_version": 1
         },
         "en": {
-          "id": "prog.bt.generators_yield.en.v1",
+          "id": "prog.bt.list_vs_tuple.en.v1",
           "version": 1,
-          "rubric_id": "rubric.prog.bt.generators_yield.en.v1",
+          "rubric_id": "rubric.prog.bt.list_vs_tuple.en.v1",
           "rubric_version": 1
         }
       },
-      "presentation_translation_version": "2026-12-04.2",
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "prog.bt.dict_vs_list_lookup.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "prog.bt.dict_vs_list_lookup.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.prog.bt.dict_vs_list_lookup.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "prog.bt.dict_vs_list_lookup.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.prog.bt.dict_vs_list_lookup.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
       "seed_equivalence_review": "existing_seed_metadata_only",
       "english_display_adaptation_only": false
     },
@@ -837,127 +297,727 @@
           "rubric_version": 1
         }
       },
-      "presentation_translation_version": "2026-12-04.2",
+      "presentation_translation_version": "2026-12-11.1",
       "seed_equivalence_review": "existing_seed_metadata_only",
       "english_display_adaptation_only": false
     },
     {
-      "family_id": "prog.bt.legb_nonlocal_global.vi.v1",
+      "family_id": "prog.bt.oop_inheritance_super.vi.v1",
       "variants": {
         "vi": {
-          "id": "prog.bt.legb_nonlocal_global.vi.v1",
+          "id": "prog.bt.oop_inheritance_super.vi.v1",
           "version": 1,
-          "rubric_id": "rubric.prog.bt.legb_nonlocal_global.vi.v1",
+          "rubric_id": "rubric.prog.bt.oop_inheritance_super.vi.v1",
           "rubric_version": 1
         },
         "en": {
-          "id": "prog.bt.legb_nonlocal_global.en.v1",
+          "id": "prog.bt.oop_inheritance_super.en.v1",
           "version": 1,
-          "rubric_id": "rubric.prog.bt.legb_nonlocal_global.en.v1",
+          "rubric_id": "rubric.prog.bt.oop_inheritance_super.en.v1",
           "rubric_version": 1
         }
       },
-      "presentation_translation_version": "2026-12-04.2",
+      "presentation_translation_version": "2026-12-11.1",
       "seed_equivalence_review": "existing_seed_metadata_only",
       "english_display_adaptation_only": false
     },
     {
-      "family_id": "prog.bt.context_manager_with.vi.v1",
+      "family_id": "prog.bt.oop_encapsulation_property.vi.v1",
       "variants": {
         "vi": {
-          "id": "prog.bt.context_manager_with.vi.v1",
+          "id": "prog.bt.oop_encapsulation_property.vi.v1",
           "version": 1,
-          "rubric_id": "rubric.prog.bt.context_manager_with.vi.v1",
+          "rubric_id": "rubric.prog.bt.oop_encapsulation_property.vi.v1",
           "rubric_version": 1
         },
         "en": {
-          "id": "prog.bt.context_manager_with.en.v1",
+          "id": "prog.bt.oop_encapsulation_property.en.v1",
           "version": 1,
-          "rubric_id": "rubric.prog.bt.context_manager_with.en.v1",
+          "rubric_id": "rubric.prog.bt.oop_encapsulation_property.en.v1",
           "rubric_version": 1
         }
       },
-      "presentation_translation_version": "2026-12-04.2",
+      "presentation_translation_version": "2026-12-11.1",
       "seed_equivalence_review": "existing_seed_metadata_only",
       "english_display_adaptation_only": false
     },
     {
-      "family_id": "prog.bt.decorators_functools_wraps.vi.v1",
+      "family_id": "prog.bt.oop_class_vs_instance_var.vi.v1",
       "variants": {
         "vi": {
-          "id": "prog.bt.decorators_functools_wraps.vi.v1",
+          "id": "prog.bt.oop_class_vs_instance_var.vi.v1",
           "version": 1,
-          "rubric_id": "rubric.prog.bt.decorators_functools_wraps.vi.v1",
+          "rubric_id": "rubric.prog.bt.oop_class_vs_instance_var.vi.v1",
           "rubric_version": 1
         },
         "en": {
-          "id": "prog.bt.decorators_functools_wraps.en.v1",
+          "id": "prog.bt.oop_class_vs_instance_var.en.v1",
           "version": 1,
-          "rubric_id": "rubric.prog.bt.decorators_functools_wraps.en.v1",
+          "rubric_id": "rubric.prog.bt.oop_class_vs_instance_var.en.v1",
           "rubric_version": 1
         }
       },
-      "presentation_translation_version": "2026-12-04.2",
+      "presentation_translation_version": "2026-12-11.1",
       "seed_equivalence_review": "existing_seed_metadata_only",
       "english_display_adaptation_only": false
     },
     {
-      "family_id": "prog.bt.dict_hashability_contract.vi.v1",
+      "family_id": "prog.bt.generators_yield.vi.v1",
       "variants": {
         "vi": {
-          "id": "prog.bt.dict_hashability_contract.vi.v1",
+          "id": "prog.bt.generators_yield.vi.v1",
           "version": 1,
-          "rubric_id": "rubric.prog.bt.dict_hashability_contract.vi.v1",
+          "rubric_id": "rubric.prog.bt.generators_yield.vi.v1",
           "rubric_version": 1
         },
         "en": {
-          "id": "prog.bt.dict_hashability_contract.en.v1",
+          "id": "prog.bt.generators_yield.en.v1",
           "version": 1,
-          "rubric_id": "rubric.prog.bt.dict_hashability_contract.en.v1",
+          "rubric_id": "rubric.prog.bt.generators_yield.en.v1",
           "rubric_version": 1
         }
       },
-      "presentation_translation_version": "2026-12-04.2",
+      "presentation_translation_version": "2026-12-11.1",
       "seed_equivalence_review": "existing_seed_metadata_only",
       "english_display_adaptation_only": false
     },
     {
-      "family_id": "prog.bt.gc_reference_counting.vi.v1",
+      "family_id": "prog.bt.try_except_finally.vi.v1",
       "variants": {
         "vi": {
-          "id": "prog.bt.gc_reference_counting.vi.v1",
+          "id": "prog.bt.try_except_finally.vi.v1",
           "version": 1,
-          "rubric_id": "rubric.prog.bt.gc_reference_counting.vi.v1",
+          "rubric_id": "rubric.prog.bt.try_except_finally.vi.v1",
           "rubric_version": 1
         },
         "en": {
-          "id": "prog.bt.gc_reference_counting.en.v1",
+          "id": "prog.bt.try_except_finally.en.v1",
           "version": 1,
-          "rubric_id": "rubric.prog.bt.gc_reference_counting.en.v1",
+          "rubric_id": "rubric.prog.bt.try_except_finally.en.v1",
           "rubric_version": 1
         }
       },
-      "presentation_translation_version": "2026-12-04.2",
+      "presentation_translation_version": "2026-12-11.1",
       "seed_equivalence_review": "existing_seed_metadata_only",
       "english_display_adaptation_only": false
     },
     {
-      "family_id": "prog.bt.asyncio_blocking_event_loop.vi.v1",
+      "family_id": "prog.bt.str_vs_repr.vi.v1",
       "variants": {
         "vi": {
-          "id": "prog.bt.asyncio_blocking_event_loop.vi.v1",
+          "id": "prog.bt.str_vs_repr.vi.v1",
           "version": 1,
-          "rubric_id": "rubric.prog.bt.asyncio_blocking_event_loop.vi.v1",
+          "rubric_id": "rubric.prog.bt.str_vs_repr.vi.v1",
           "rubric_version": 1
         },
         "en": {
-          "id": "prog.bt.asyncio_blocking_event_loop.en.v1",
+          "id": "prog.bt.str_vs_repr.en.v1",
           "version": 1,
-          "rubric_id": "rubric.prog.bt.asyncio_blocking_event_loop.en.v1",
+          "rubric_id": "rubric.prog.bt.str_vs_repr.en.v1",
           "rubric_version": 1
         }
       },
-      "presentation_translation_version": "2026-12-04.2",
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "case.bt.sql_group_by_having.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "case.bt.sql_group_by_having.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.case.bt.sql_group_by_having.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "case.bt.sql_group_by_having.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.case.bt.sql_group_by_having.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "case.bt.sql_left_join_missing.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "case.bt.sql_left_join_missing.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.case.bt.sql_left_join_missing.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "case.bt.sql_left_join_missing.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.case.bt.sql_left_join_missing.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "case.bt.mean_vs_median_outliers.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "case.bt.mean_vs_median_outliers.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.case.bt.mean_vs_median_outliers.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "case.bt.mean_vs_median_outliers.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.case.bt.mean_vs_median_outliers.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "case.bt.missing_data_handling.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "case.bt.missing_data_handling.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.case.bt.missing_data_handling.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "case.bt.missing_data_handling.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.case.bt.missing_data_handling.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "case.bt.duplicate_records_dedup.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "case.bt.duplicate_records_dedup.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.case.bt.duplicate_records_dedup.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "case.bt.duplicate_records_dedup.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.case.bt.duplicate_records_dedup.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "case.bt.pagination_limit_offset.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "case.bt.pagination_limit_offset.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.case.bt.pagination_limit_offset.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "case.bt.pagination_limit_offset.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.case.bt.pagination_limit_offset.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "case.bt.csv_encoding_utf8.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "case.bt.csv_encoding_utf8.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.case.bt.csv_encoding_utf8.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "case.bt.csv_encoding_utf8.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.case.bt.csv_encoding_utf8.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "case.bt.api_input_validation.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "case.bt.api_input_validation.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.case.bt.api_input_validation.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "case.bt.api_input_validation.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.case.bt.api_input_validation.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "case.bt.percentage_growth_zero_div.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "case.bt.percentage_growth_zero_div.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.case.bt.percentage_growth_zero_div.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "case.bt.percentage_growth_zero_div.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.case.bt.percentage_growth_zero_div.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "case.bt.cache_dictionary_lookup.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "case.bt.cache_dictionary_lookup.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.case.bt.cache_dictionary_lookup.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "case.bt.cache_dictionary_lookup.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.case.bt.cache_dictionary_lookup.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "algo.bt.two_sum_hash_map.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "algo.bt.two_sum_hash_map.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.algo.bt.two_sum_hash_map.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "algo.bt.two_sum_hash_map.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.algo.bt.two_sum_hash_map.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "algo.bt.binary_search_sorted.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "algo.bt.binary_search_sorted.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.algo.bt.binary_search_sorted.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "algo.bt.binary_search_sorted.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.algo.bt.binary_search_sorted.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "algo.bt.valid_palindrome_two_pointers.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "algo.bt.valid_palindrome_two_pointers.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.algo.bt.valid_palindrome_two_pointers.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "algo.bt.valid_palindrome_two_pointers.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.algo.bt.valid_palindrome_two_pointers.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "algo.bt.count_frequency_dict.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "algo.bt.count_frequency_dict.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.algo.bt.count_frequency_dict.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "algo.bt.count_frequency_dict.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.algo.bt.count_frequency_dict.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "algo.bt.find_second_largest.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "algo.bt.find_second_largest.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.algo.bt.find_second_largest.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "algo.bt.find_second_largest.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.algo.bt.find_second_largest.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "algo.bt.merge_two_sorted_lists.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "algo.bt.merge_two_sorted_lists.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.algo.bt.merge_two_sorted_lists.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "algo.bt.merge_two_sorted_lists.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.algo.bt.merge_two_sorted_lists.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "algo.bt.queue_bfs_level_order.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "algo.bt.queue_bfs_level_order.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.algo.bt.queue_bfs_level_order.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "algo.bt.queue_bfs_level_order.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.algo.bt.queue_bfs_level_order.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "algo.bt.gcd_euclidean_math.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "algo.bt.gcd_euclidean_math.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.algo.bt.gcd_euclidean_math.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "algo.bt.gcd_euclidean_math.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.algo.bt.gcd_euclidean_math.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "algo.bt.prime_check_sqrt_n.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "algo.bt.prime_check_sqrt_n.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.algo.bt.prime_check_sqrt_n.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "algo.bt.prime_check_sqrt_n.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.algo.bt.prime_check_sqrt_n.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "algo.bt.max_subarray_kadane.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "algo.bt.max_subarray_kadane.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.algo.bt.max_subarray_kadane.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "algo.bt.max_subarray_kadane.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.algo.bt.max_subarray_kadane.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "review.bt.mutable_default_list.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "review.bt.mutable_default_list.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.review.bt.mutable_default_list.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "review.bt.mutable_default_list.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.review.bt.mutable_default_list.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "review.bt.loop_modify_list.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "review.bt.loop_modify_list.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.review.bt.loop_modify_list.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "review.bt.loop_modify_list.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.review.bt.loop_modify_list.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "review.bt.float_equality_math.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "review.bt.float_equality_math.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.review.bt.float_equality_math.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "review.bt.float_equality_math.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.review.bt.float_equality_math.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "review.bt.division_by_zero_stats.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "review.bt.division_by_zero_stats.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.review.bt.division_by_zero_stats.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "review.bt.division_by_zero_stats.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.review.bt.division_by_zero_stats.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "review.bt.oop_shared_class_list.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "review.bt.oop_shared_class_list.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.review.bt.oop_shared_class_list.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "review.bt.oop_shared_class_list.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.review.bt.oop_shared_class_list.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "review.bt.sql_string_format_injection.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "review.bt.sql_string_format_injection.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.review.bt.sql_string_format_injection.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "review.bt.sql_string_format_injection.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.review.bt.sql_string_format_injection.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "review.bt.off_by_one_binary_search.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "review.bt.off_by_one_binary_search.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.review.bt.off_by_one_binary_search.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "review.bt.off_by_one_binary_search.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.review.bt.off_by_one_binary_search.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "review.bt.file_open_without_with.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "review.bt.file_open_without_with.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.review.bt.file_open_without_with.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "review.bt.file_open_without_with.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.review.bt.file_open_without_with.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "review.bt.bare_except_hiding_bug.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "review.bt.bare_except_hiding_bug.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.review.bt.bare_except_hiding_bug.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "review.bt.bare_except_hiding_bug.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.review.bt.bare_except_hiding_bug.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
+      "seed_equivalence_review": "existing_seed_metadata_only",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "review.bt.list_in_loop_o_n2.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "review.bt.list_in_loop_o_n2.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.review.bt.list_in_loop_o_n2.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "review.bt.list_in_loop_o_n2.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.review.bt.list_in_loop_o_n2.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-11.1",
       "seed_equivalence_review": "existing_seed_metadata_only",
       "english_display_adaptation_only": false
     }

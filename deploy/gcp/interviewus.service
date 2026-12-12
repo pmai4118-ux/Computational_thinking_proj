@@ -1,0 +1,25 @@
+[Unit]
+Description=interviewUS FastAPI Application
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__APP_USER__
+Group=__APP_USER__
+WorkingDirectory=/opt/interviewus
+Environment="HOME=/home/__APP_USER__"
+Environment="PATH=/opt/interviewus/.venv/bin:/home/__APP_USER__/.local/bin:/usr/local/bin:/usr/bin:/bin"
+EnvironmentFile=/etc/interviewus.env
+ExecStart=/opt/interviewus/.venv/bin/uvicorn source.main:create_app --factory --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips=127.0.0.1
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=interviewus
+
+[Install]
+WantedBy=multi-user.target

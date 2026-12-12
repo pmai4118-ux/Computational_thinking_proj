@@ -22,7 +22,7 @@ FREE_FIELDS = frozenset({"explanation", "observation", "unresolved_reason", "out
 VI_TEXT = re.compile(r"[àáạảãăắằặẳẵâấầậẩẫèéẹẻẽêếềệểễìíịỉĩòóọỏõôốồộổỗơớờợởỡùúụủũưứừựửữỳýỵỷỹđ]", re.I)
 TEXT_FIELDS = frozenset({
     "prompt", "question_prompt", "question_title", "title", "label", "skill_label",
-    "criterion_label", "description", "constraints", "expected_evidence", "statement",
+    "criterion_label", "description", "constraints", "question_constraints", "expected_evidence", "statement",
     "equivalent_answers", "equivalent_answers_note", "content", "phase", "instructions",
     "cost_note", "completion_note", "note", "notes", "verification_note", "rights_note",
     "date_policy", "scope_note", "review_note", "compatibility_note", "message",
@@ -91,9 +91,70 @@ def catalog(scope: str = "public") -> dict[str, dict[str, str]]:
     return data["locales"]
 
 
+_DETERMINISTIC_PROSE_PAIRS: tuple[tuple[str, str], ...] = (
+    (
+        "Chưa đủ căn cứ để cho điểm.",
+        "Insufficient evidence to assign a score.",
+    ),
+    (
+        "Bản minh họa ghi nhận câu trả lời viện dẫn tài liệu ngoài chưa có trong phiên.",
+        "Demo mode recorded that the answer references an external document not present in this session.",
+    ),
+    (
+        "Tài liệu được viện dẫn chưa có trong văn bản câu trả lời.",
+        "The referenced document is not included in the answer text.",
+    ),
+    (
+        "Nhận xét đối chiếu mẫu (chế độ ngoại tuyến): câu trả lời còn bỏ ngỏ hoặc chưa nêu khẳng định kỹ thuật đủ rõ để chấm điểm.",
+        "Sample offline feedback: the answer remains open-ended or lacks clear technical claims to assign a score.",
+    ),
+    (
+        "Câu trả lời đang nêu phỏng đoán hoặc chưa đủ chi tiết cơ chế kỹ thuật để xác minh tiêu chí này.",
+        "The answer states a guess or lacks sufficient technical detail to verify this criterion.",
+    ),
+    (
+        "Nhận xét đối chiếu mẫu (chế độ ngoại tuyến): câu trả lời còn khái quát, chưa nêu đủ cơ chế kỹ thuật cụ thể để chấm điểm.",
+        "Sample offline feedback: the answer is too general and lacks concrete technical mechanisms to assign a score.",
+    ),
+    (
+        "Câu trả lời chưa nêu cơ chế hoặc bằng chứng kỹ thuật cụ thể gắn với tiêu chí này.",
+        "The answer does not specify concrete technical mechanisms or evidence tied to this criterion.",
+    ),
+    (
+        "Nhận xét đối chiếu mẫu (chế độ ngoại tuyến) cho tiêu chí này.",
+        "Sample offline feedback for this criterion.",
+    ),
+    (
+        "Nhận xét đối chiếu mẫu (chế độ ngoại tuyến): câu trả lời ngắn chưa bao phủ đủ bằng chứng kỹ thuật.",
+        "Sample offline feedback: this short answer does not yet cover sufficient technical evidence.",
+    ),
+    (
+        "Nhận xét đối chiếu mẫu (chế độ ngoại tuyến): câu trả lời chưa đúng trọng tâm hoặc chưa đủ bằng chứng kỹ thuật cho tiêu chí này.",
+        "Sample offline feedback: the answer is off-topic or lacks sufficient technical evidence for this criterion.",
+    ),
+    (
+        "Kết quả chế độ minh họa offline cho tiêu chí này.",
+        "Offline demo mode result for this criterion.",
+    ),
+    (
+        "Kết quả chế độ minh họa offline: câu trả lời ngắn chưa bao phủ đủ bằng chứng kỹ thuật.",
+        "Offline demo mode result: this short answer does not yet cover sufficient technical evidence.",
+    ),
+    (
+        "Kết quả chế độ minh họa offline: câu trả lời chưa đúng trọng tâm hoặc chưa đủ bằng chứng kỹ thuật cho tiêu chí này.",
+        "Offline demo mode result: the answer is off-topic or lacks sufficient technical evidence for this criterion.",
+    ),
+)
+
+
 @lru_cache(maxsize=2)
 def _prose_parts(locale: str):
     table = {**catalog("public")[locale], **catalog("assessment")[locale]}
+    for vi_text, en_text in _DETERMINISTIC_PROSE_PAIRS:
+        if locale == "en":
+            table[vi_text] = en_text
+        else:
+            table[en_text] = vi_text
     # Reuse exact private feedback translations inside deterministic messages
     # such as "score. rubric level. explanation". These never enter public JSON.
     for path in FEEDBACK_CACHE.glob("*.json"):
@@ -129,8 +190,18 @@ def translate(text: str, locale: str, *, assessment: bool = False, prose: bool =
             result = pattern.sub(lambda match: table[match.group()], text)
             if locale == "en":
                 result = re.sub(r"(?<=\d) điểm\.", " points.", result)
+                result = re.sub(
+                    r"Khi sửa phần (.+?) trong câu này, hãy đối chiếu với yêu cầu sau: ",
+                    r"When revising \1 in this answer, check against the following requirement: ",
+                    result,
+                )
             else:
                 result = re.sub(r"(?<=\d) points\.", " điểm.", result)
+                result = re.sub(
+                    r"When revising (.+?) in this answer, check against the following requirement: ",
+                    r"Khi sửa phần \1 trong câu này, hãy đối chiếu với yêu cầu sau: ",
+                    result,
+                )
             return result
     return text
 

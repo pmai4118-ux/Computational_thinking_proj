@@ -30,24 +30,34 @@ def _edit(path: Path, edit) -> None:
     path.write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def _baseline_counts() -> dict[str, int]:
+    catalog, issues = QuestionBankService().validate(DEFAULT_SEED_DIR)
+    assert issues == ()
+    return catalog.counts()
+
+
+def _baseline_file_len(relative: str) -> int:
+    return len(json.loads((DEFAULT_SEED_DIR / relative).read_text(encoding="utf-8")))
+
+
 def test_normal_app_import_is_reviewed_and_idempotent(tmp_path: Path) -> None:
+    expected = _baseline_counts()
+    expected_per_lang = expected["questions"] // 2
     path = tmp_path / "bank.sqlite3"
     app = create_app(settings=Settings(ProviderMode.FIXTURE, path, 30.0))
     store = SQLiteRepositoryStore(path)
-    assert len(store.list_skills()) == 4
+    assert len(store.list_skills()) == expected["skills"]
     assert len(store.list_approved_questions(
         role="backend_developer", level="intern_fresher", language="vi"
-    )) == 48
+    )) == expected_per_lang
     assert len(store.list_approved_questions(
         role="backend_developer", level="intern_fresher", language="en"
-    )) == 48
-    assert len(store.list_approved_exercises()) == 5
+    )) == expected_per_lang
+    assert len(store.list_approved_exercises()) == expected["exercises"]
     report = QuestionBankService().import_seed(store)
     assert report.blocked is False
     assert report.issues == ()
-    assert report.accepted == {
-        "skills": 4, "sources": 11, "rubrics": 96, "questions": 96, "exercises": 5,
-    }
+    assert report.accepted == expected
     assert all(count == 0 for count in report.imported.values())
     with TestClient(app) as client:
         ensure_authenticated_client(client)
@@ -57,6 +67,8 @@ def test_normal_app_import_is_reviewed_and_idempotent(tmp_path: Path) -> None:
 
 
 def test_bad_unreviewed_record_is_reported_and_not_imported(tmp_path: Path) -> None:
+    expected = _baseline_counts()
+    prog_len = _baseline_file_len("questions/programming.json")
     seed = _seed_copy(tmp_path)
     questions_path = seed / "questions" / "programming.json"
 
@@ -71,19 +83,22 @@ def test_bad_unreviewed_record_is_reported_and_not_imported(tmp_path: Path) -> N
     store = SQLiteRepositoryStore(tmp_path / "partial.sqlite3")
     report = QuestionBankService().import_seed(store, seed)
     assert report.blocked is False
-    assert report.imported["questions"] == 96
-    assert report.imported["rubrics"] == 96
+    assert report.imported["questions"] == expected["questions"]
+    assert report.imported["rubrics"] == expected["rubrics"]
     assert any(issue.code == "INVALID_QUESTION"
                and issue.file == "questions/programming.json"
-               and issue.index == 24
+               and issue.index == prog_len
                and issue.record_id == "prog.c02.unreviewed.v1"
                for issue in report.issues)
     assert len(store.list_approved_questions(
         role="backend_developer", level="intern_fresher", language="vi"
-    )) == 48
+    )) == expected["questions"] // 2
 
 
 def test_extra_question_with_unverified_source_is_excluded(tmp_path: Path) -> None:
+    expected = _baseline_counts()
+    prog_len = _baseline_file_len("questions/programming.json")
+    src_len = _baseline_file_len("source_registry.json")
     seed = _seed_copy(tmp_path)
     source_path = seed / "source_registry.json"
     question_path = seed / "questions" / "programming.json"
@@ -106,19 +121,21 @@ def test_extra_question_with_unverified_source_is_excluded(tmp_path: Path) -> No
     store = SQLiteRepositoryStore(tmp_path / "unlicensed.sqlite3")
     report = QuestionBankService().import_seed(store, seed)
     assert report.blocked is False
-    assert report.imported["sources"] == 11
-    assert report.imported["questions"] == 96
+    assert report.imported["sources"] == expected["sources"]
+    assert report.imported["questions"] == expected["questions"]
     assert report.to_dict()["excluded"]["sources"] == 1
     assert report.to_dict()["excluded"]["questions"] == 1
     assert {(issue.code, issue.index) for issue in report.issues} == {
-        ("INVALID_SOURCE", 11), ("INVALID_QUESTION", 24),
+        ("INVALID_SOURCE", src_len), ("INVALID_QUESTION", prog_len),
     }
     assert len(store.list_approved_questions(
         role="backend_developer", level="intern_fresher", language="vi"
-    )) == 48
+    )) == expected["questions"] // 2
 
 
 def test_bad_rubric_and_prerequisite_have_record_locations(tmp_path: Path) -> None:
+    prog_len = _baseline_file_len("questions/programming.json")
+    ex_len = _baseline_file_len("exercises.json")
     seed = _seed_copy(tmp_path)
     question_path = seed / "questions" / "programming.json"
     exercise_path = seed / "exercises.json"
@@ -143,12 +160,14 @@ def test_bad_rubric_and_prerequisite_have_record_locations(tmp_path: Path) -> No
     )
     assert report.blocked is False
     assert {(issue.code, issue.file, issue.index, issue.record_id) for issue in report.issues} == {
-        ("INVALID_QUESTION", "questions/programming.json", 24, "prog.c02.bad_rubric.v1"),
-        ("INVALID_PREREQUISITE", "exercises.json", 5, "exercise.bad_prerequisite"),
+        ("INVALID_QUESTION", "questions/programming.json", prog_len, "prog.c02.bad_rubric.v1"),
+        ("INVALID_PREREQUISITE", "exercises.json", ex_len, "exercise.bad_prerequisite"),
     }
 
 
 def test_unknown_skill_bad_version_and_example_are_reported(tmp_path: Path) -> None:
+    expected = _baseline_counts()
+    cases_len = _baseline_file_len("questions/cases.json")
     seed = _seed_copy(tmp_path)
     question_path = seed / "questions" / "cases.json"
 
@@ -170,11 +189,11 @@ def test_unknown_skill_bad_version_and_example_are_reported(tmp_path: Path) -> N
 
     _edit(question_path, add_invalid)
     catalog, issues = QuestionBankService().validate(seed)
-    assert len(catalog.questions) == 96
+    assert len(catalog.questions) == expected["questions"]
     assert [(issue.code, issue.index, issue.record_id) for issue in issues] == [
-        ("INVALID_QUESTION", 24, "case.c03.unknown_skill.v1"),
-        ("INVALID_QUESTION", 25, "case.c03.bad_version.v1"),
-        ("EXAMPLE_ONLY", 26, "example.c03.illustration"),
+        ("INVALID_QUESTION", cases_len, "case.c03.unknown_skill.v1"),
+        ("INVALID_QUESTION", cases_len + 1, "case.c03.bad_version.v1"),
+        ("EXAMPLE_ONLY", cases_len + 2, "example.c03.illustration"),
     ]
     assert "unknown" in issues[0].message
     assert "version" in issues[1].message
@@ -252,6 +271,11 @@ def test_import_command_prints_machine_readable_blocked_report(tmp_path: Path, c
 
 
 def test_non_object_seed_records_are_rejected_without_aborting_validation(tmp_path: Path) -> None:
+    expected = _baseline_counts()
+    skills_len = _baseline_file_len("skills.json")
+    src_len = _baseline_file_len("source_registry.json")
+    ex_len = _baseline_file_len("exercises.json")
+    prog_len = _baseline_file_len("questions/programming.json")
     seed = _seed_copy(tmp_path)
     _edit(seed / "skills.json", lambda records: records.extend([None, ["not-an-object"]]))
     _edit(seed / "source_registry.json", lambda records: records.append(None))
@@ -270,26 +294,21 @@ def test_non_object_seed_records_are_rejected_without_aborting_validation(tmp_pa
     store = SQLiteRepositoryStore(tmp_path / "non_object_records.sqlite3")
     report = QuestionBankService().import_seed(store, seed)
     assert report.blocked is False
-    assert report.imported == {
-        "skills": 4,
-        "sources": 11,
-        "rubrics": 96,
-        "questions": 96,
-        "exercises": 5,
-    }
+    assert report.imported == expected
     assert {(issue.code, issue.file, issue.index, issue.record_id) for issue in report.issues} == {
-        ("INVALID_SKILL", "skills.json", 4, None),
-        ("INVALID_SKILL", "skills.json", 5, None),
-        ("INVALID_SOURCE", "source_registry.json", 11, None),
-        ("INVALID_EXERCISE", "exercises.json", 5, None),
-        ("INVALID_QUESTION", "questions/programming.json", 24, None),
-        ("INVALID_QUESTION", "questions/programming.json", 25, "prog.c02.null_criterion.v1"),
+        ("INVALID_SKILL", "skills.json", skills_len, None),
+        ("INVALID_SKILL", "skills.json", skills_len + 1, None),
+        ("INVALID_SOURCE", "source_registry.json", src_len, None),
+        ("INVALID_EXERCISE", "exercises.json", ex_len, None),
+        ("INVALID_QUESTION", "questions/programming.json", prog_len, None),
+        ("INVALID_QUESTION", "questions/programming.json", prog_len + 1, "prog.c02.null_criterion.v1"),
     }
 
 
 def test_pool_import_enforces_coding_config_and_technical_case_replay_grounding(
     tmp_path: Path,
 ) -> None:
+    expected = _baseline_counts()
     seed = _seed_copy(tmp_path)
 
     def add_missing_coding(records):
@@ -312,7 +331,7 @@ def test_pool_import_enforces_coding_config_and_technical_case_replay_grounding(
     store = SQLiteRepositoryStore(tmp_path / "metadata_rules.sqlite3")
     report = QuestionBankService().import_seed(store, seed)
     assert report.blocked is False
-    assert report.imported["questions"] == 96
+    assert report.imported["questions"] == expected["questions"]
     assert any(
         issue.code == "INVALID_QUESTION"
         and issue.record_id == "prog.c02.missing_coding.v1"

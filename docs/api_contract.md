@@ -193,16 +193,20 @@ evaluate. Summary giữ tối đa hai lượt đánh giá đồng thời, gộp 
 thái chồng nhau và giữ nguyên bài gốc khi provider lỗi.
 
 
-## Trang lịch sử phiên — 27/11/2026
+## Trang lịch sử phiên — cập nhật 09/12/2026
 
-- `GET /` và `GET /setup` hiển thị tối đa 3 phiên gần nhất của chủ cookie hiện tại,
-  kèm nút **Xem tất cả** tới `/history`.
-- `GET /history` là tab lịch sử đầy đủ, sắp theo thời điểm tạo giảm dần; cùng thời
-  điểm thì dùng session ID để giữ thứ tự ổn định. Phiên thiếu timestamp xếp cuối.
-- Các trang dùng chung danh sách với trạng thái và link tiếp tục/xem tổng kết.
-  Danh sách trống/ít hơn 3 không thêm phiên minh họa. Không nhận owner từ query.
-- Đây là thay đổi View và chuẩn hóa thứ tự Service, không đổi DTO/DB hoặc tạo
-  lượt đánh giá AI khi liệt kê lịch sử.
+- Danh sách lịch sử hiển thị phiên có câu trả lời đã nộp, phiên đã kết thúc chủ động,
+  hoặc phiên được giữ lại bằng **Lưu và thoát**. Phiên chỉ mới khởi tạo hoặc có
+  nháp tự động sẽ được ẩn khỏi danh sách.
+- `PUT /api/sessions/{session_id}/draft` nhận thêm `keep_in_history` dạng boolean,
+  mặc định `false`. Giao diện gửi `true` khi người học chọn **Lưu và thoát**.
+  Thao tác lưu nháp tiếp theo vẫn giữ quyết định lưu phiên đã có.
+- `GET /history` và phần xem nhanh dùng chung danh sách theo chủ cookie, sắp theo
+  thời điểm tạo giảm dần và session ID để giữ thứ tự ổn định.
+- Nháp được lưu an toàn trong SQLite để khôi phục khi lỗi kết nối. Quyết định
+  đưa phiên vào lịch sử được lưu cùng giao dịch với nháp, trong trường
+  `answer_drafts.keep_in_history`. Migration bổ sung trường cho database cũ.
+
 ## Learning paths: Python and Java (29/11/2026)
 
 The roadmap page defaults to Python for a new browser. `?language=python` or

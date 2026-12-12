@@ -101,7 +101,12 @@ def test_i05_four_question_flow_unlocks_summary_after_all_answers(
             assert session["progress"]["current_index"] == index
             workspace = owner.get(f"/sessions/{session_id}")
             assert workspace.status_code == 200
-            assert "Lưu và thoát" in workspace.text
+            assert 'name="action" value="save_exit"' in workspace.text
+            assert 'id="workspace-leave-confirm"' in workspace.text
+            if index == total_q - 1:
+                assert '>Nộp và xem tổng kết</span>' in workspace.text
+            else:
+                assert '>Nộp và sang câu tiếp</span>' in workspace.text
             if index == 0:
                 blocked = owner.get(f"/sessions/{session_id}/summary", follow_redirects=False)
                 assert blocked.status_code == 303

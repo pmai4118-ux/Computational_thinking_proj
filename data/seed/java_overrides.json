@@ -1,0 +1,60 @@
+{
+  "schema_version": "java-overrides/1.0",
+  "question_overrides": {
+    "case.auto.serializable_write_skew_anomaly": {
+      "prompt_vi": "Triển khai một dịch vụ Spring Boot kết hợp JDBC để xử lý bài toán Write Skew trên bảng `mytab`, cấu hình mức cô lập `SERIALIZABLE` và viết cơ chế retry an toàn khi gặp lỗi `SerializationFailureException`.",
+      "prompt_en": "Implement a Spring Boot JDBC service handling the Write Skew scenario on table `mytab`, configuring `SERIALIZABLE` isolation and a robust retry mechanism for `SerializationFailureException`.",
+      "code": null,
+      "code_language": null,
+      "starter_code_vi": "@Service\npublic class MyTabService {\n    private final JdbcTemplate jdbcTemplate;\n    public MyTabService(JdbcTemplate jdbcTemplate) {\n        this.jdbcTemplate = jdbcTemplate;\n    }\n    @Transactional(isolation = Isolation.SERIALIZABLE)\n    public void executeClassOneOperation() {\n        // TODO: Thực hiện câu lệnh SELECT SUM(value) WHERE class = 1 và INSERT vào class = 2\n    }\n}",
+      "starter_code_en": "@Service\npublic class MyTabService {\n    private final JdbcTemplate jdbcTemplate;\n    public MyTabService(JdbcTemplate jdbcTemplate) {\n        this.jdbcTemplate = jdbcTemplate;\n    }\n    @Transactional(isolation = Isolation.SERIALIZABLE)\n    public void executeClassOneOperation() {\n        // TODO: Execute SELECT SUM(value) WHERE class = 1 and INSERT into class = 2\n    }\n}",
+      "constraints_vi": [
+        "Sử dụng thuần Java 17 và Spring Boot @Transactional.",
+        "Bảo toàn tính tuần tự hóa và tách side effect bên ngoài khỏi phần thân retry."
+      ],
+      "constraints_en": [
+        "Strictly use Java 17 and Spring Boot @Transactional.",
+        "Preserve serializable invariants and keep external side effects outside retryable DB blocks."
+      ],
+      "coding_mode": "optional"
+    },
+    "prog.auto.asyncio_task_cancellation_cleanup": {
+      "prompt_vi": "Xét đoạn mã Java 17 sử dụng `ExecutorService` / `Future.cancel(true)` bên dưới khi một tác vụ nền bị hủy giữa chừng do hết thời gian chờ.\n\n1. Giải thích hành vi runtime khi `fetchDataWorker` bắt `InterruptedException` nhưng lại nuốt ngoại lệ và trả về `null` thay vì khôi phục cờ ngắt (`Thread.currentThread().interrupt()`) hoặc lan truyền ngoại lệ.\n2. Sửa đoạn mã để luôn đóng tài nguyên (`resource.close()`) trong `finally` đồng thời lan truyền đúng trạng thái hủy.\n3. Đề xuất các ca kiểm thử JUnit 5 cho kịch bản hủy tác vụ và xác minh dọn dẹp tài nguyên.",
+      "prompt_en": "Consider the Java 17 `ExecutorService` / `Future.cancel(true)` snippet below when a background task is cancelled mid-flight due to a timeout.\n\n1. Explain the runtime behavior when `fetchDataWorker` catches `InterruptedException`, swallows it, and returns `null` instead of restoring the interrupt status (`Thread.currentThread().interrupt()`) or propagating cancellation.\n2. Fix the implementation so `resource.close()` always runs in a `finally` block while preserving cancellation propagation.\n3. Design JUnit 5 unit tests verifying task cancellation and deterministic resource cleanup.",
+      "code": "import java.util.concurrent.*;\n\npublic class TaskWorker {\n    public static String fetchDataWorker(AutoCloseable resource) {\n        try {\n            Thread.sleep(5000);\n            return \"data\";\n        } catch (InterruptedException e) {\n            // Bug: swallows interruption and skips cleanup!\n            return null;\n        }\n    }\n}",
+      "code_language": "java",
+      "starter_code_vi": "import java.util.concurrent.*;\n\npublic class TaskWorker {\n    public static String fetchDataWorker(AutoCloseable resource) throws Exception {\n        // TODO: Đóng resource trong finally và khôi phục/lan truyền trạng thái ngắt\n        return null;\n    }\n}",
+      "starter_code_en": "import java.util.concurrent.*;\n\npublic class TaskWorker {\n    public static String fetchDataWorker(AutoCloseable resource) throws Exception {\n        // TODO: Always close resource in finally and preserve interrupt/cancellation semantics\n        return null;\n    }\n}",
+      "constraints_vi": [
+        "Áp dụng trên Java 17 (ExecutorService / Future.cancel(true)).",
+        "Tài nguyên phải luôn được đóng kể cả khi tác vụ bị hủy giữa chừng."
+      ],
+      "constraints_en": [
+        "Assume Java 17 (ExecutorService / Future.cancel(true)).",
+        "Resource cleanup must run deterministically even on mid-flight cancellation."
+      ],
+      "coding_mode": "required"
+    },
+    "review.auto.sql_identifier_interpolation_review": {
+      "prompt_vi": "Đoạn mã Spring Boot / JDBC bên dưới nhận tham số `sortCol` và `direction` để xây dựng truy vấn SQL. Hãy phân tích lỗ hổng danh định SQL, đề xuất sửa lỗi bằng allow-list an toàn và viết kiểm thử xác thực.",
+      "prompt_en": "The Spring Boot / JDBC snippet below accepts `sortCol` and `direction` parameters to build an SQL query. Analyze the SQL identifier vulnerability, propose an allow-list safe fix, and write verification tests.",
+      "code": "public List<Item> getItems(String sortCol, String direction) {\n    // Vulnerability: directly concatenating user-controlled strings into ORDER BY\n    String query = \"SELECT id, name, price FROM items ORDER BY \" + sortCol + \" \" + direction;\n    return jdbcTemplate.query(query, new ItemRowMapper());\n}",
+      "code_language": "java",
+      "starter_code_vi": "public List<Item> getItems(String sortCol, String direction) {\n    // TODO: Triển khai allow-list an toàn cho sortCol và direction\n    return Collections.emptyList();\n}",
+      "starter_code_en": "public List<Item> getItems(String sortCol, String direction) {\n    // TODO: Implement safe allow-list for sortCol and direction\n    return Collections.emptyList();\n}",
+      "constraints_vi": [
+        "Không dùng nối chuỗi trực tiếp cho tên cột và hướng sắp giới hạn.",
+        "Sử dụng từ điển hoặc cấu trúc switch kiểm tra danh sách cho phép (Allow-list).",
+        "Giữ nguyên chữ ký phương thức."
+      ],
+      "constraints_en": [
+        "Do not directly concatenate raw strings for column and direction identifiers.",
+        "Use a strict allow-list check via switch or mapping map.",
+        "Preserve the method signature."
+      ],
+      "coding_mode": "required"
+    }
+  },
+  "criterion_label_overrides": {},
+  "hint_overrides": {}
+}

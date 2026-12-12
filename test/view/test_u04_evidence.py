@@ -14,14 +14,23 @@ def test_u04_review_page_is_bound_to_the_owned_session_and_answer(
     complete_ui_session: dict[str, object],
 ) -> None:
     session_id = complete_ui_session["session_id"]
-    answer_id = complete_ui_session["answers"][0]["answer_id"]
+    answer = complete_ui_session["answers"][0]
+    answer_id = answer["answer_id"]
+    revision = answer["revision"]
+    review_path = f"/sessions/{session_id}/review?answer_id={answer_id}&revision={revision}"
 
-    response = ui_client.get(f"/sessions/{session_id}/review?answer_id={answer_id}")
+    response = ui_client.get(review_path + "&lang=vi")
     assert response.status_code == 200
     assert 'data-answer-review' in response.text
     assert f'data-answer-id="{answer_id}"' in response.text
+    assert f'data-answer-revision="{revision}"' in response.text
     assert "Đang tải căn cứ" in response.text or "Tổng điểm" in response.text
     assert "/static/js/evidence.js" in response.text
+    assert 'Trong mục “Theo tiêu chí”' in response.text
+
+    response_en = ui_client.get(review_path + "&lang=en")
+    assert response_en.status_code == 200
+    assert 'In “By criterion”' in response_en.text
 
 
 def test_u04_keeps_null_scores_unresolved_reasons_and_codepoint_offsets() -> None:

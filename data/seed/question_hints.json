@@ -351,8 +351,8 @@
         {
           "question_id": "prog.bt.is_vs_equals.vi.v1",
           "level": 1,
-          "title": "Khái niệm Identity vs Equality",
-          "content": "`is` kiểm tra hai biến có trỏ tới cùng một địa chỉ đối tượng (`id()`) hay không, còn `==` so sánh giá trị qua `__eq__`.",
+          "title": "So sánh giá trị vs ô nhớ",
+          "content": "`==` kiểm tra nội dung có bằng nhau không, còn `is` kiểm tra hai biến có cùng trỏ một vùng nhớ không.",
           "kind": "concept",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
@@ -360,8 +360,8 @@
         {
           "question_id": "prog.bt.is_vs_equals.vi.v1",
           "level": 2,
-          "title": "Cơ chế Small Integer Caching",
-          "content": "CPython tạo sẵn các số nguyên từ -5 đến 256 khi khởi động, nên các biến gán giá trị này trỏ cùng một đối tượng.",
+          "title": "Hai list tạo riêng biệt",
+          "content": "Mỗi lần viết `[1, 2, 3]`, Python tạo một đối tượng `list` mới trong bộ nhớ.",
           "kind": "approach",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
@@ -369,8 +369,8 @@
         {
           "question_id": "prog.bt.is_vs_equals.vi.v1",
           "level": 3,
-          "title": "Quy tắc với None",
-          "content": "Luôn dùng `is None` vì `None` là singleton và `__eq__` có thể bị ghi đè.",
+          "title": "Gợi ý thực hành",
+          "content": "Thử kiểm tra với `id(a)` và `id(b)`, hoặc dùng `is None` khi kiểm tra giá trị rỗng.",
           "kind": "syntax_edge_case",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
@@ -385,8 +385,8 @@
         {
           "question_id": "prog.bt.is_vs_equals.en.v1",
           "level": 1,
-          "title": "Identity vs Equality",
-          "content": "`is` checks whether two references point to the exact same object in memory (`id()`), whereas `==` checks value equality.",
+          "title": "Value vs memory identity",
+          "content": "`==` compares content equality, whereas `is` checks if both names point to the exact same object.",
           "kind": "concept",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
@@ -394,8 +394,8 @@
         {
           "question_id": "prog.bt.is_vs_equals.en.v1",
           "level": 2,
-          "title": "Small Integer Interning",
-          "content": "CPython pre-allocates integers from -5 to 256; outside this range, separate runtime allocations produce distinct objects.",
+          "title": "Separate list instances",
+          "content": "Each `[1, 2, 3]` literal creates a distinct `list` object in memory.",
           "kind": "approach",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
@@ -403,8 +403,8 @@
         {
           "question_id": "prog.bt.is_vs_equals.en.v1",
           "level": 3,
-          "title": "Checking None Safely",
-          "content": "Always use `is None` instead of `== None` so custom `__eq__` overrides cannot break the check.",
+          "title": "Best practice",
+          "content": "Use `is None` / `is not None` for None checks.",
           "kind": "syntax_edge_case",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
@@ -419,8 +419,8 @@
         {
           "question_id": "prog.bt.generators_yield.vi.v1",
           "level": 1,
-          "title": "Khái niệm Lazy Evaluation",
-          "content": "Từ khóa `yield` biến hàm thành generator iterator: hàm tạm dừng và giữ nguyên stack frame sau mỗi lần trả giá trị.",
+          "title": "Vấn đề với 10 triệu dòng",
+          "content": "Tạo một `list` 10 triệu phần tử sẽ ngốn lượng RAM khổng lồ ngay lập tức.",
           "kind": "concept",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
@@ -428,8 +428,8 @@
         {
           "question_id": "prog.bt.generators_yield.vi.v1",
           "level": 2,
-          "title": "Chiến lược bộ nhớ O(1) vs O(n)",
-          "content": "So sánh việc cấp phát toàn bộ `list` trong RAM với việc xử lý từng dòng theo luồng (streaming).",
+          "title": "Lazy evaluation",
+          "content": "`yield` tạm dừng hàm và trả từng phần tử một khi vòng lặp cần.",
           "kind": "approach",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
@@ -437,8 +437,8 @@
         {
           "question_id": "prog.bt.generators_yield.vi.v1",
           "level": 3,
-          "title": "Ca biên Exhaustion & File Handle",
-          "content": "Lưu ý generator không thể lặp lại lần hai và nếu dừng giữa chừng cần gọi `.close()` hoặc dùng `contextlib.closing` để đóng file ngay.",
+          "title": "Giới hạn của generator",
+          "content": "Generator không đánh chỉ số `g[0]` được và chỉ duyệt được một lượt.",
           "kind": "syntax_edge_case",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
@@ -453,8 +453,8 @@
         {
           "question_id": "prog.bt.generators_yield.en.v1",
           "level": 1,
-          "title": "Lazy Evaluation Concept",
-          "content": "`yield` turns the function into a generator that suspends execution and preserves local state between `next()` calls.",
+          "title": "RAM bottleneck",
+          "content": "Building a 10M-element list allocates memory for all items at once.",
           "kind": "concept",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
@@ -462,8 +462,8 @@
         {
           "question_id": "prog.bt.generators_yield.en.v1",
           "level": 2,
-          "title": "Memory Strategy",
-          "content": "Contrast full materialization (`list`) against streaming line-by-line iteration in `O(1)` memory.",
+          "title": "Pausing execution",
+          "content": "`yield` suspends function state and yields one value per `next()` call.",
           "kind": "approach",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
@@ -471,8 +471,8 @@
         {
           "question_id": "prog.bt.generators_yield.en.v1",
           "level": 3,
-          "title": "Exhaustion & Resource Edge Case",
-          "content": "Generators are single-use iterators; if stopped early, `.close()` ensures the `with` block exits promptly.",
+          "title": "Trade-off",
+          "content": "Generators cannot be indexed (`g[0]`) and can only be consumed once.",
           "kind": "syntax_edge_case",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
@@ -487,8 +487,8 @@
         {
           "question_id": "prog.bt.shallow_vs_deep_copy.vi.v1",
           "level": 1,
-          "title": "Khái niệm Shallow Copy",
-          "content": "Shallow copy tạo container mới ở cấp ngoài cùng, nhưng các phần tử bên trong vẫn trỏ tới cùng đối tượng gốc.",
+          "title": "Copy 1 tầng",
+          "content": "`a.copy()` chỉ nhân bản lớp vỏ ngoài cùng của `a`.",
           "kind": "concept",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
@@ -496,8 +496,8 @@
         {
           "question_id": "prog.bt.shallow_vs_deep_copy.vi.v1",
           "level": 2,
-          "title": "Chiến lược dùng deepcopy",
-          "content": "`copy.deepcopy()` sao chép đệ quy toàn bộ cấu trúc lồng nhau để thay đổi trên bản sao không ảnh hưởng bản gốc.",
+          "title": "Tham chiếu lồng nhau",
+          "content": "`a[0]` và `b[0]` vẫn trỏ vào cùng một danh sách `[1, 2]`.",
           "kind": "approach",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
@@ -505,8 +505,8 @@
         {
           "question_id": "prog.bt.shallow_vs_deep_copy.vi.v1",
           "level": 3,
-          "title": "Kiểm chứng Reference Identity",
-          "content": "Dùng toán tử `is` trên thuộc tính lồng nhau `[\"items\"]` để chứng minh sự khác biệt giữa `copy()` và `deepcopy()`.",
+          "title": "Giải pháp",
+          "content": "Module `copy` có hàm `copy.deepcopy()` để sao chép toàn bộ các lớp bên trong.",
           "kind": "syntax_edge_case",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
@@ -521,8 +521,8 @@
         {
           "question_id": "prog.bt.shallow_vs_deep_copy.en.v1",
           "level": 1,
-          "title": "Shallow Copy Concept",
-          "content": "Shallow copying creates a new outer container but keeps references to the original nested objects.",
+          "title": "Outer container only",
+          "content": "`a.copy()` only duplicates the top-level list.",
           "kind": "concept",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
@@ -530,8 +530,8 @@
         {
           "question_id": "prog.bt.shallow_vs_deep_copy.en.v1",
           "level": 2,
-          "title": "Deep Copy Strategy",
-          "content": "`copy.deepcopy()` recursively duplicates all nested mutable objects so mutations stay isolated.",
+          "title": "Shared inner list",
+          "content": "`a[0]` and `b[0]` still point to the same `[1, 2]` list.",
           "kind": "approach",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
@@ -539,8 +539,8 @@
         {
           "question_id": "prog.bt.shallow_vs_deep_copy.en.v1",
           "level": 3,
-          "title": "Identity Assertions",
-          "content": "Use `is` checks on the nested list `order[\"items\"]` to verify independence.",
+          "title": "Deep copy",
+          "content": "Use `copy.deepcopy(a)` when nested mutable objects must be independent.",
           "kind": "syntax_edge_case",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
@@ -1643,8 +1643,8 @@
         {
           "question_id": "algo.bt.two_sum_hash_map.vi.v1",
           "level": 1,
-          "title": "Bất biến của Hash Map `seen`",
-          "content": "Tại bước lặp `idx`, `seen` chỉ lưu các giá trị ở chỉ số nhỏ hơn `idx`, giúp tách biệt hoàn toàn với phần tử hiện tại.",
+          "title": "Ý tưởng chính",
+          "content": "Thay vì tìm `need` bằng vòng lặp thứ hai (`O(n)`), ta tra cứu trong `dict` với thời gian `O(1)`.",
           "kind": "concept",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
@@ -1652,8 +1652,8 @@
         {
           "question_id": "algo.bt.two_sum_hash_map.vi.v1",
           "level": 2,
-          "title": "Thứ tự Check trước, Insert sau",
-          "content": "Kiểm tra `need in seen` trước khi gán `seen[value] = idx` tránh tự ghép một phần tử với chính nó (như `target = 6` khi chỉ có một số `3`).",
+          "title": "Thứ tự kiểm tra",
+          "content": "Kiểm tra `need in seen` trước khi gán `seen[value] = idx` giúp xử lý đúng mảng `[3, 3]` với `target = 6`.",
           "kind": "approach",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
@@ -1661,8 +1661,8 @@
         {
           "question_id": "algo.bt.two_sum_hash_map.vi.v1",
           "level": 3,
-          "title": "Độ phức tạp & Ca biên",
-          "content": "Nêu rõ thời gian trung bình `O(n)`, bộ nhớ `O(n)` và kiểm thử mảng trùng `[3, 3]`, mảng rỗng `[]`, số âm.",
+          "title": "Độ phức tạp",
+          "content": "Thời gian `O(n)`, bộ nhớ phụ `O(n)`.",
           "kind": "syntax_edge_case",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
@@ -1677,8 +1677,8 @@
         {
           "question_id": "algo.bt.two_sum_hash_map.en.v1",
           "level": 1,
-          "title": "Invariant of `seen`",
-          "content": "At iteration `idx`, `seen` only holds indices strictly less than `idx`, preventing self-pairing.",
+          "title": "Core idea",
+          "content": "Replace the inner `O(n)` scan with an `O(1)` hash-map lookup.",
           "kind": "concept",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
@@ -1686,8 +1686,8 @@
         {
           "question_id": "algo.bt.two_sum_hash_map.en.v1",
           "level": 2,
-          "title": "Check-Before-Insert Order",
-          "content": "Looking up `need` before writing `seen[value] = idx` handles duplicates like `[3, 3]` cleanly without reusing one element.",
+          "title": "Check before insert",
+          "content": "Checking `need in seen` before saving `seen[value]` handles `[3, 3]` with `target = 6`.",
           "kind": "approach",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
@@ -1695,8 +1695,8 @@
         {
           "question_id": "algo.bt.two_sum_hash_map.en.v1",
           "level": 3,
-          "title": "Complexity & Edge Cases",
-          "content": "State `O(n)` average time and `O(n)` space, plus tests for empty arrays, duplicates, negatives, and no-match.",
+          "title": "Complexity",
+          "content": "`O(n)` time and `O(n)` auxiliary space.",
           "kind": "syntax_edge_case",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
@@ -3264,6 +3264,2658 @@
           "kind": "syntax_edge_case",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-low"
+        }
+      ]
+    },
+    "case.auto.serializable_write_skew_anomaly.vi.v1": {
+      "question_id": "case.auto.serializable_write_skew_anomaly.vi.v1",
+      "model_id": "gemini:gemini-3.5-flash-lite",
+      "prompt_version": "auto-ingestion/1",
+      "hints": [
+        {
+          "question_id": "case.auto.serializable_write_skew_anomaly.vi.v1",
+          "level": 1,
+          "title": "Hiểu bản chất Write Skew",
+          "content": "Write skew xảy ra khi hai giao dịch đọc cùng một tập dữ liệu, dựa trên đó để đưa ra quyết định chỉnh sửa các bản ghi khác nhau mà không khóa trực tiếp các hàng dữ liệu bị đọc.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "case.auto.serializable_write_skew_anomaly.vi.v1",
+          "level": 2,
+          "title": "Chiến lược Retry trong Spring",
+          "content": "Vì mức Serializable định nghĩa rằng các giao dịch có thể bị hủy đột ngột để đảm bảo tính nhất quán, ứng dụng bắt buộc phải bọc logic giao dịch trong vòng lặp thử lại (retry loop).",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "case.auto.serializable_write_skew_anomaly.vi.v1",
+          "level": 3,
+          "title": "Xử lý mã lỗi SQLSTATE 40001",
+          "content": "Kiểm tra ngoại lệ gốc do JDBC ném ra có chứa mã SQLSTATE '40001' hoặc tương ứng với `SerializationFailureException` trong Spring Framework.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        }
+      ]
+    },
+    "case.auto.serializable_write_skew_anomaly.en.v1": {
+      "question_id": "case.auto.serializable_write_skew_anomaly.en.v1",
+      "model_id": "gemini:gemini-3.5-flash-lite",
+      "prompt_version": "auto-ingestion/1",
+      "hints": [
+        {
+          "question_id": "case.auto.serializable_write_skew_anomaly.en.v1",
+          "level": 1,
+          "title": "Understand Write Skew Nature",
+          "content": "Write skew happens when two transactions read overlapping data sets and make decisions affecting disjoint rows without explicitly locking the read records.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "case.auto.serializable_write_skew_anomaly.en.v1",
+          "level": 2,
+          "title": "Spring Retry Strategy",
+          "content": "Since Serializable isolation dictates that transactions may be aborted to preserve consistency, applications must wrap transaction logic in a retry loop.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "case.auto.serializable_write_skew_anomaly.en.v1",
+          "level": 3,
+          "title": "Handling SQLSTATE 40001",
+          "content": "Check whether the root cause exception thrown by JDBC contains SQLSTATE '40001' or maps to `SerializationFailureException` in the Spring Framework.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        }
+      ]
+    },
+    "prog.auto.asyncio_task_cancellation_cleanup.vi.v1": {
+      "question_id": "prog.auto.asyncio_task_cancellation_cleanup.vi.v1",
+      "model_id": "gemini:gemini-3.5-flash-lite",
+      "prompt_version": "auto-ingestion/1",
+      "hints": [
+        {
+          "question_id": "prog.auto.asyncio_task_cancellation_cleanup.vi.v1",
+          "level": 1,
+          "title": "Hiểu về ngoại lệ CancelledError",
+          "content": "Trong Python asyncio, khi một task bị hủy, CancelledError sẽ được ném vào coroutine tại điểm await tiếp theo. Nếu bạn bắt ngoại lệ này và trả về một giá trị thay vì truyền lại, task sẽ được coi là đã hoàn thành thành công.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "prog.auto.asyncio_task_cancellation_cleanup.vi.v1",
+          "level": 2,
+          "title": "Sử dụng try...finally cho việc dọn dẹp",
+          "content": "Thay vì dùng `except asyncio.CancelledError:`, hãy cân nhắc sử dụng khối `try...finally` để thực hiện các thao tác đóng kết nối hoặc giải phóng tài nguyên một cách an toàn mà không làm mất ngoại lệ.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "prog.auto.asyncio_task_cancellation_cleanup.vi.v1",
+          "level": 3,
+          "title": "Truyền lại ngoại lệ (Re-raising)",
+          "content": "Nếu bạn bắt buộc phải dùng khối `except asyncio.CancelledError:`, hãy nhớ gọi lệnh `raise` ở cuối khối đó để asyncio tiếp tục nhận biết trạng thái hủy của task.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        }
+      ]
+    },
+    "prog.auto.asyncio_task_cancellation_cleanup.en.v1": {
+      "question_id": "prog.auto.asyncio_task_cancellation_cleanup.en.v1",
+      "model_id": "gemini:gemini-3.5-flash-lite",
+      "prompt_version": "auto-ingestion/1",
+      "hints": [
+        {
+          "question_id": "prog.auto.asyncio_task_cancellation_cleanup.en.v1",
+          "level": 1,
+          "title": "Understanding CancelledError",
+          "content": "In Python asyncio, when a task is cancelled, CancelledError is injected at the next await point. Catching it and returning a normal value makes asyncio believe the task succeeded.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "prog.auto.asyncio_task_cancellation_cleanup.en.v1",
+          "level": 2,
+          "title": "Leveraging try...finally",
+          "content": "Instead of catching `asyncio.CancelledError` explicitly in an except block, use a `try...finally` block to guarantee cleanup logic runs safely without suppressing exceptions.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "prog.auto.asyncio_task_cancellation_cleanup.en.v1",
+          "level": 3,
+          "title": "Explicit Re-raising",
+          "content": "If you must catch `asyncio.CancelledError`, always include a `raise` statement inside the except block so the event loop recognizes the cancellation.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        }
+      ]
+    },
+    "review.auto.sql_identifier_interpolation_review.vi.v1": {
+      "question_id": "review.auto.sql_identifier_interpolation_review.vi.v1",
+      "model_id": "gemini:gemini-3.5-flash-lite",
+      "prompt_version": "auto-ingestion/1",
+      "hints": [
+        {
+          "question_id": "review.auto.sql_identifier_interpolation_review.vi.v1",
+          "level": 1,
+          "title": "Hiểu hạn chế của Parameter Binding",
+          "content": "Hãy nhớ rằng các ký hiệu tham số (?) trong cơ sở dữ liệu chỉ đại diện cho giá trị dữ liệu (data values), không bao giờ dùng cho tên bảng, tên cột hoặc từ khóa cấu trúc câu lệnh.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "review.auto.sql_identifier_interpolation_review.vi.v1",
+          "level": 2,
+          "title": "Áp dụng Allow-list Input Validation",
+          "content": "Thay vì nối chuỗi trực tiếp từ dữ liệu người dùng, hãy ánh xạ chuỗi đầu vào (ví dụ 'name', 'price') sang một tập các định danh cố định đã được kiểm duyệt trước.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "review.auto.sql_identifier_interpolation_review.vi.v1",
+          "level": 3,
+          "title": "Xử lý ngoại lệ an toàn",
+          "content": "Khi người dùng truyền sai giá trị không nằm trong danh sách cho phép, hãy ném lỗi HTTPException(status_code=400) thay vì tiếp tục thực thi câu lệnh SQL.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        }
+      ]
+    },
+    "review.auto.sql_identifier_interpolation_review.en.v1": {
+      "question_id": "review.auto.sql_identifier_interpolation_review.en.v1",
+      "model_id": "gemini:gemini-3.5-flash-lite",
+      "prompt_version": "auto-ingestion/1",
+      "hints": [
+        {
+          "question_id": "review.auto.sql_identifier_interpolation_review.en.v1",
+          "level": 1,
+          "title": "Understand Parameter Binding Limits",
+          "content": "Remember that database parameter placeholders (?) represent literal data values, never table names, column names, or structural SQL keywords.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "review.auto.sql_identifier_interpolation_review.en.v1",
+          "level": 2,
+          "title": "Apply Allow-list Input Validation",
+          "content": "Map user requests to a small set of application-owned allowed values rather than appending raw user strings directly to queries.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "review.auto.sql_identifier_interpolation_review.en.v1",
+          "level": 3,
+          "title": "Handle Invalid Inputs Gracefully",
+          "content": "If a user requests an unauthorized column or direction, raise an HTTPException with status 400 instead of executing the query.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        }
+      ]
+    },
+    "prog.bt.list_vs_tuple.vi.v1": {
+      "question_id": "prog.bt.list_vs_tuple.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.list_vs_tuple.vi.v1",
+          "level": 1,
+          "title": "Mutable vs Immutable",
+          "content": "Điểm khác biệt cốt lõi nằm ở việc có sửa được phần tử sau khi khởi tạo hay không.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.list_vs_tuple.vi.v1",
+          "level": 2,
+          "title": "Lợi ích của tuple",
+          "content": "Dữ liệu cố định dùng `tuple` giúp an toàn hơn, tốn ít bộ nhớ hơn và dùng được làm key trong `dict`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.list_vs_tuple.vi.v1",
+          "level": 3,
+          "title": "Ví dụ kiểm tra",
+          "content": "Thử `d = {(10, 20): 'A'}` sẽ chạy được, còn `d = {[10, 20]: 'A'}` sẽ báo `TypeError`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.list_vs_tuple.en.v1": {
+      "question_id": "prog.bt.list_vs_tuple.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.list_vs_tuple.en.v1",
+          "level": 1,
+          "title": "Mutability",
+          "content": "Think about whether elements can be added, removed, or reassigned.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.list_vs_tuple.en.v1",
+          "level": 2,
+          "title": "Hashability",
+          "content": "Because a tuple of immutables is hashable, it can serve as a `dict` key.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.list_vs_tuple.en.v1",
+          "level": 3,
+          "title": "Quick check",
+          "content": "Verify that `coords[0] = 5` raises `TypeError`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.dict_vs_list_lookup.vi.v1": {
+      "question_id": "prog.bt.dict_vs_list_lookup.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.dict_vs_list_lookup.vi.v1",
+          "level": 1,
+          "title": "Độ phức tạp tìm kiếm",
+          "content": "Với `list`, để biết phần tử có tồn tại không bạn có thể phải kiểm tra tới tận phần tử cuối cùng.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.dict_vs_list_lookup.vi.v1",
+          "level": 2,
+          "title": "Hash Table",
+          "content": "`dict` và `set` dùng hàm `hash()` để nhảy thẳng tới ô chứa dữ liệu.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.dict_vs_list_lookup.vi.v1",
+          "level": 3,
+          "title": "Điều kiện key",
+          "content": "Kiểu dữ liệu thay đổi được như `list` không thể làm phần tử của `set`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.dict_vs_list_lookup.en.v1": {
+      "question_id": "prog.bt.dict_vs_list_lookup.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.dict_vs_list_lookup.en.v1",
+          "level": 1,
+          "title": "Linear scan",
+          "content": "Searching a `list` checks items one by one from start to end.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.dict_vs_list_lookup.en.v1",
+          "level": 2,
+          "title": "Hash table",
+          "content": "`set` and `dict` compute a hash to jump directly to the bucket.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.dict_vs_list_lookup.en.v1",
+          "level": 3,
+          "title": "Key rule",
+          "content": "Mutable types like `list` cannot be placed in a `set`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.oop_inheritance_super.vi.v1": {
+      "question_id": "prog.bt.oop_inheritance_super.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.oop_inheritance_super.vi.v1",
+          "level": 1,
+          "title": "Kế thừa __init__",
+          "content": "Khi lớp con định nghĩa lại `__init__`, nó ghi đè `__init__` của lớp cha.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.oop_inheritance_super.vi.v1",
+          "level": 2,
+          "title": "Gọi lại lớp cha",
+          "content": "`super()` giúp gọi phương thức của lớp cha để tái sử dụng logic khởi tạo.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.oop_inheritance_super.vi.v1",
+          "level": 3,
+          "title": "Lỗi thiếu thuộc tính",
+          "content": "Không gọi `__init__` lớp cha thì `self.name` chưa từng được tạo.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.oop_inheritance_super.en.v1": {
+      "question_id": "prog.bt.oop_inheritance_super.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.oop_inheritance_super.en.v1",
+          "level": 1,
+          "title": "Overriding __init__",
+          "content": "Defining `__init__` in a child class overrides the parent's `__init__`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.oop_inheritance_super.en.v1",
+          "level": 2,
+          "title": "Reusing parent setup",
+          "content": "`super()` delegates back to the parent class initialization.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.oop_inheritance_super.en.v1",
+          "level": 3,
+          "title": "Missing attribute",
+          "content": "Without calling it, `self.name` is never assigned.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.oop_encapsulation_property.vi.v1": {
+      "question_id": "prog.bt.oop_encapsulation_property.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.oop_encapsulation_property.vi.v1",
+          "level": 1,
+          "title": "Tính đóng gói (Encapsulation)",
+          "content": "Bảo vệ dữ liệu nội bộ `_balance` khỏi bị sửa tùy tiện thành giá trị vô lý.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.oop_encapsulation_property.vi.v1",
+          "level": 2,
+          "title": "Getter và Setter",
+          "content": "`@property` tạo getter, còn `@balance.setter` chạy logic kiểm tra mỗi khi gán giá trị mới.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.oop_encapsulation_property.vi.v1",
+          "level": 3,
+          "title": "Ưu điểm cú pháp",
+          "content": "Người dùng class vẫn viết `acc.balance` gọn gàng mà không cần gọi `acc.get_balance()`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.oop_encapsulation_property.en.v1": {
+      "question_id": "prog.bt.oop_encapsulation_property.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.oop_encapsulation_property.en.v1",
+          "level": 1,
+          "title": "Encapsulation",
+          "content": "Protect internal state `_balance` from invalid external mutations.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.oop_encapsulation_property.en.v1",
+          "level": 2,
+          "title": "Validation hook",
+          "content": "A setter lets you enforce rules without changing how callers read/write `acc.balance`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.oop_encapsulation_property.en.v1",
+          "level": 3,
+          "title": "Edge check",
+          "content": "Ensure negative values raise `ValueError`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.oop_class_vs_instance_var.vi.v1": {
+      "question_id": "prog.bt.oop_class_vs_instance_var.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.oop_class_vs_instance_var.vi.v1",
+          "level": 1,
+          "title": "Dùng chung vs riêng",
+          "content": "Biến khai báo ngoài `__init__` nằm trên class và được các instance chia sẻ.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.oop_class_vs_instance_var.vi.v1",
+          "level": 2,
+          "title": "Tra cứu thuộc tính",
+          "content": "Nếu instance chưa có biến riêng tên `company`, Python sẽ tìm lên class.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.oop_class_vs_instance_var.vi.v1",
+          "level": 3,
+          "title": "Cẩn thận với list",
+          "content": "Không nên đặt biến `list` hoặc `dict` ở cấp class nếu mỗi đối tượng cần danh sách riêng.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.oop_class_vs_instance_var.en.v1": {
+      "question_id": "prog.bt.oop_class_vs_instance_var.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.oop_class_vs_instance_var.en.v1",
+          "level": 1,
+          "title": "Shared vs per-object",
+          "content": "Attributes defined directly in the class body live on the class itself.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.oop_class_vs_instance_var.en.v1",
+          "level": 2,
+          "title": "Lookup order",
+          "content": "Python checks the instance dictionary first, then falls back to the class.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.oop_class_vs_instance_var.en.v1",
+          "level": 3,
+          "title": "Mutable trap",
+          "content": "Avoid mutable class attributes like `items = []` when each object needs its own list.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.try_except_finally.vi.v1": {
+      "question_id": "prog.bt.try_except_finally.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.try_except_finally.vi.v1",
+          "level": 1,
+          "title": "Khối else",
+          "content": "`else` chỉ thực thi nếu không có exception nào ném ra trong `try`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.try_except_finally.vi.v1",
+          "level": 2,
+          "title": "Khối finally",
+          "content": "`finally` luôn chạy cuối cùng để dọn dẹp tài nguyên, ngay cả khi `try` hoặc `except` có lệnh `return`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.try_except_finally.vi.v1",
+          "level": 3,
+          "title": "Thử với b = 0",
+          "content": "Kiểm tra xem `finally` có chạy trước khi `return None` hoàn tất không.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.try_except_finally.en.v1": {
+      "question_id": "prog.bt.try_except_finally.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.try_except_finally.en.v1",
+          "level": 1,
+          "title": "When else runs",
+          "content": "`else` executes only when no exception occurred in `try`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.try_except_finally.en.v1",
+          "level": 2,
+          "title": "Guaranteed cleanup",
+          "content": "`finally` always executes even when `return` is triggered inside `try` or `except`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.try_except_finally.en.v1",
+          "level": 3,
+          "title": "Check b = 0",
+          "content": "Trace `ZeroDivisionError` into `except`, then `finally`, then return.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.str_vs_repr.vi.v1": {
+      "question_id": "prog.bt.str_vs_repr.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.str_vs_repr.vi.v1",
+          "level": 1,
+          "title": "Hai đối tượng đọc",
+          "content": "Một hàm dành cho người dùng cuối, một hàm dành cho developer lúc debug.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.str_vs_repr.vi.v1",
+          "level": 2,
+          "title": "In danh sách đối tượng",
+          "content": "Khi in `[p1, p2]`, Python luôn gọi `__repr__` của từng phần tử.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.str_vs_repr.vi.v1",
+          "level": 3,
+          "title": "Mẹo thực tế",
+          "content": "Nếu chỉ cài đặt 1 trong 2, hãy luôn ưu tiên cài `__repr__`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "prog.bt.str_vs_repr.en.v1": {
+      "question_id": "prog.bt.str_vs_repr.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "prog.bt.str_vs_repr.en.v1",
+          "level": 1,
+          "title": "Target audience",
+          "content": "Think user-friendly display vs developer debugging.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.str_vs_repr.en.v1",
+          "level": 2,
+          "title": "Containers use __repr__",
+          "content": "Printing a list of objects uses `__repr__` for its items.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "prog.bt.str_vs_repr.en.v1",
+          "level": 3,
+          "title": "Rule of thumb",
+          "content": "Always implement `__repr__` first since `__str__` falls back to it.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.sql_group_by_having.vi.v1": {
+      "question_id": "case.bt.sql_group_by_having.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.sql_group_by_having.vi.v1",
+          "level": 1,
+          "title": "Thứ tự chạy SQL",
+          "content": "Trong SQL, `WHERE` chạy trước `GROUP BY`, còn `HAVING` chạy sau `GROUP BY`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.sql_group_by_having.vi.v1",
+          "level": 2,
+          "title": "Hàm tổng hợp",
+          "content": "`COUNT(*)` chỉ tồn tại sau khi các dòng đã được gom theo `customer_id`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.sql_group_by_having.vi.v1",
+          "level": 3,
+          "title": "Cú pháp chuẩn",
+          "content": "Dùng `GROUP BY customer_id HAVING COUNT(*) >= 3`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.sql_group_by_having.en.v1": {
+      "question_id": "case.bt.sql_group_by_having.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.sql_group_by_having.en.v1",
+          "level": 1,
+          "title": "Execution order",
+          "content": "`WHERE` runs before `GROUP BY`, whereas `HAVING` runs after `GROUP BY`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.sql_group_by_having.en.v1",
+          "level": 2,
+          "title": "Aggregates",
+          "content": "`COUNT(*)` is only available after rows are grouped by `customer_id`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.sql_group_by_having.en.v1",
+          "level": 3,
+          "title": "Boundary check",
+          "content": "Include `>= 3`, not `> 3`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.sql_left_join_missing.vi.v1": {
+      "question_id": "case.bt.sql_left_join_missing.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.sql_left_join_missing.vi.v1",
+          "level": 1,
+          "title": "INNER JOIN không phù hợp",
+          "content": "`INNER JOIN` sẽ bỏ qua những sinh viên không có bản ghi khớp bên `submissions`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.sql_left_join_missing.vi.v1",
+          "level": 2,
+          "title": "Dùng LEFT JOIN",
+          "content": "`LEFT JOIN` giữ lại mọi sinh viên, những ai chưa nộp sẽ có các cột của `submissions` bằng `NULL`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.sql_left_join_missing.vi.v1",
+          "level": 3,
+          "title": "Lọc kết quả",
+          "content": "Thêm `WHERE sub.id IS NULL` để chỉ giữ người chưa nộp.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.sql_left_join_missing.en.v1": {
+      "question_id": "case.bt.sql_left_join_missing.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.sql_left_join_missing.en.v1",
+          "level": 1,
+          "title": "Why not INNER JOIN",
+          "content": "`INNER JOIN` discards students with no matching submissions.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.sql_left_join_missing.en.v1",
+          "level": 2,
+          "title": "Use LEFT JOIN",
+          "content": "`LEFT JOIN` keeps every student and fills unmatched `submissions` columns with `NULL`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.sql_left_join_missing.en.v1",
+          "level": 3,
+          "title": "Filter unmatched",
+          "content": "Check `WHERE sub.id IS NULL` (or `NOT EXISTS`).",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.mean_vs_median_outliers.vi.v1": {
+      "question_id": "case.bt.mean_vs_median_outliers.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.mean_vs_median_outliers.vi.v1",
+          "level": 1,
+          "title": "Tính thử Mean",
+          "content": "Cộng cả 5 số rồi chia 5 sẽ ra gần 50 triệu, cao hơn hẳn lương của 4/5 người.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.mean_vs_median_outliers.vi.v1",
+          "level": 2,
+          "title": "Khái niệm Median",
+          "content": "Trung vị (Median) là giá trị ở chính giữa dãy số đã sắp xếp.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.mean_vs_median_outliers.vi.v1",
+          "level": 3,
+          "title": "Outlier",
+          "content": "Median ít bị méo bởi các giá trị ngoại lai quá lớn hoặc quá nhỏ.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.mean_vs_median_outliers.en.v1": {
+      "question_id": "case.bt.mean_vs_median_outliers.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.mean_vs_median_outliers.en.v1",
+          "level": 1,
+          "title": "Compute Mean",
+          "content": "Sum divided by 5 gives 49.6, higher than 4 out of 5 salaries.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.mean_vs_median_outliers.en.v1",
+          "level": 2,
+          "title": "Median definition",
+          "content": "Median is the middle element after sorting.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.mean_vs_median_outliers.en.v1",
+          "level": 3,
+          "title": "Outlier resistance",
+          "content": "Extreme values at the tail do not shift the Median.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.missing_data_handling.vi.v1": {
+      "question_id": "case.bt.missing_data_handling.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.missing_data_handling.vi.v1",
+          "level": 1,
+          "title": "Missing vs Zero",
+          "content": "Chưa nhập điểm (`None`) hoàn toàn khác với việc thi được `0` điểm.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.missing_data_handling.vi.v1",
+          "level": 2,
+          "title": "Mẫu số đúng",
+          "content": "Chỉ tính trung bình trên 3 sinh viên thực sự có điểm: `(8 + 6 + 10) / 3 = 8.0`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.missing_data_handling.vi.v1",
+          "level": 3,
+          "title": "Ca biên",
+          "content": "Nếu cả danh sách đều là `None`, tránh lỗi `ZeroDivisionError`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.missing_data_handling.en.v1": {
+      "question_id": "case.bt.missing_data_handling.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.missing_data_handling.en.v1",
+          "level": 1,
+          "title": "Missing vs 0",
+          "content": "An absent score (`None`) is not the same as scoring `0`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.missing_data_handling.en.v1",
+          "level": 2,
+          "title": "Valid denominator",
+          "content": "Average only the 3 non-None scores: `(8 + 6 + 10) / 3 = 8.0`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.missing_data_handling.en.v1",
+          "level": 3,
+          "title": "Empty edge case",
+          "content": "Guard against division by zero when no valid scores remain.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.duplicate_records_dedup.vi.v1": {
+      "question_id": "case.bt.duplicate_records_dedup.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.duplicate_records_dedup.vi.v1",
+          "level": 1,
+          "title": "Chuẩn hóa chuỗi",
+          "content": "Email không phân biệt hoa/thường nên cần gọi `.strip().lower()` trước khi so sánh.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.duplicate_records_dedup.vi.v1",
+          "level": 2,
+          "title": "Giữ thứ tự O(n)",
+          "content": "Dùng một `set` tên `seen` để nhớ các email đã gặp khi duyệt `list`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.duplicate_records_dedup.vi.v1",
+          "level": 3,
+          "title": "Tránh list lồng",
+          "content": "Không kiểm tra `not in result` trên `list` vì sẽ chậm thành `O(n^2)`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.duplicate_records_dedup.en.v1": {
+      "question_id": "case.bt.duplicate_records_dedup.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.duplicate_records_dedup.en.v1",
+          "level": 1,
+          "title": "Normalize first",
+          "content": "Apply `.strip().lower()` before checking duplicates.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.duplicate_records_dedup.en.v1",
+          "level": 2,
+          "title": "Preserve order in O(n)",
+          "content": "Use a `seen` `set` alongside your output `list`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.duplicate_records_dedup.en.v1",
+          "level": 3,
+          "title": "Avoid O(n^2)",
+          "content": "Do not use `if norm not in result_list` inside the loop.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.pagination_limit_offset.vi.v1": {
+      "question_id": "case.bt.pagination_limit_offset.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.pagination_limit_offset.vi.v1",
+          "level": 1,
+          "title": "Trang 1 bắt đầu từ đâu?",
+          "content": "Trang 1 bỏ qua 0 dòng (`OFFSET 0`), trang 2 bỏ qua 10 dòng, vậy trang 3 bỏ qua 20 dòng.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.pagination_limit_offset.vi.v1",
+          "level": 2,
+          "title": "Thứ tự cố định",
+          "content": "Luôn đặt `ORDER BY id` trước `LIMIT / OFFSET` để trang sau không bị trùng hàng của trang trước.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.pagination_limit_offset.vi.v1",
+          "level": 3,
+          "title": "Công thức tổng quát",
+          "content": "`OFFSET = (page - 1) * page_size`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.pagination_limit_offset.en.v1": {
+      "question_id": "case.bt.pagination_limit_offset.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.pagination_limit_offset.en.v1",
+          "level": 1,
+          "title": "Offset math",
+          "content": "Page 1 skips 0, page 2 skips 10, so page 3 skips `(3 - 1) * 10 = 20`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.pagination_limit_offset.en.v1",
+          "level": 2,
+          "title": "Deterministic order",
+          "content": "Always include `ORDER BY id` so rows do not shift between requests.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.pagination_limit_offset.en.v1",
+          "level": 3,
+          "title": "Boundary",
+          "content": "Check page 1 (`OFFSET 0`) and pages beyond total rows.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.csv_encoding_utf8.vi.v1": {
+      "question_id": "case.bt.csv_encoding_utf8.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.csv_encoding_utf8.vi.v1",
+          "level": 1,
+          "title": "Encoding mặc định",
+          "content": "Hàm `open()` không truyền `encoding` sẽ dùng bảng mã mặc định của Windows, không đọc được UTF-8.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.csv_encoding_utf8.vi.v1",
+          "level": 2,
+          "title": "BOM là gì?",
+          "content": "Excel hay thêm 3 byte đánh dấu (BOM) ở đầu file CSV UTF-8 khiến tên cột đầu tiên bị dính `\\ufeff`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.csv_encoding_utf8.vi.v1",
+          "level": 3,
+          "title": "Cách khắc phục",
+          "content": "Truyền `encoding='utf-8-sig'` để Python tự bỏ BOM.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.csv_encoding_utf8.en.v1": {
+      "question_id": "case.bt.csv_encoding_utf8.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.csv_encoding_utf8.en.v1",
+          "level": 1,
+          "title": "System default",
+          "content": "Always pass `encoding=...` to `open()` instead of relying on OS defaults.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.csv_encoding_utf8.en.v1",
+          "level": 2,
+          "title": "Leading BOM",
+          "content": "Excel prepends `\\ufeff` to UTF-8 CSVs, corrupting the first header key in `DictReader`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.csv_encoding_utf8.en.v1",
+          "level": 3,
+          "title": "Solution",
+          "content": "`utf-8-sig` decodes UTF-8 and removes the BOM automatically.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.api_input_validation.vi.v1": {
+      "question_id": "case.bt.api_input_validation.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.api_input_validation.vi.v1",
+          "level": 1,
+          "title": "Mã lỗi HTTP",
+          "content": "Lỗi do dữ liệu người dùng gửi sai thuộc nhóm `4xx` (như `400` hoặc `422`), không phải `500`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.api_input_validation.vi.v1",
+          "level": 2,
+          "title": "Các điều kiện cần check",
+          "content": "Kiểm tra kiểu dữ liệu, không rỗng, và miền giá trị hợp lệ (`age >= 0`).",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.api_input_validation.vi.v1",
+          "level": 3,
+          "title": "Công cụ trong Python",
+          "content": "Trong FastAPI, Pydantic tự động validate và trả về `422` kèm chi tiết trường bị lỗi.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.api_input_validation.en.v1": {
+      "question_id": "case.bt.api_input_validation.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.api_input_validation.en.v1",
+          "level": 1,
+          "title": "HTTP status groups",
+          "content": "Client input errors use `4xx` (`400 Bad Request` or `422`), never `500`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.api_input_validation.en.v1",
+          "level": 2,
+          "title": "What to validate",
+          "content": "Check types, required non-empty strings, and numeric bounds (`age >= 0`).",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.api_input_validation.en.v1",
+          "level": 3,
+          "title": "FastAPI helper",
+          "content": "Pydantic models automatically validate types/constraints and return `422`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.percentage_growth_zero_div.vi.v1": {
+      "question_id": "case.bt.percentage_growth_zero_div.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.percentage_growth_zero_div.vi.v1",
+          "level": 1,
+          "title": "Công thức phần trăm",
+          "content": "Lấy `(mới - cũ) / cũ * 100`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.percentage_growth_zero_div.vi.v1",
+          "level": 2,
+          "title": "Trường hợp cũ = 0",
+          "content": "Tháng trước bằng 0 thì phép chia không xác định — không nên trả `0%` vì dễ gây hiểu nhầm là không tăng trưởng.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.percentage_growth_zero_div.vi.v1",
+          "level": 3,
+          "title": "Kiểm tra 3 ca",
+          "content": "Test tăng (`100 -> 150`), giảm (`100 -> 80`), và `prev = 0`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.percentage_growth_zero_div.en.v1": {
+      "question_id": "case.bt.percentage_growth_zero_div.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.percentage_growth_zero_div.en.v1",
+          "level": 1,
+          "title": "Formula",
+          "content": "`(curr - prev) / prev * 100`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.percentage_growth_zero_div.en.v1",
+          "level": 2,
+          "title": "Zero baseline",
+          "content": "When `prev == 0`, growth percentage is undefined (`None`), not `0%`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.percentage_growth_zero_div.en.v1",
+          "level": 3,
+          "title": "Test cases",
+          "content": "Check positive growth, negative growth, and `prev == 0`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.cache_dictionary_lookup.vi.v1": {
+      "question_id": "case.bt.cache_dictionary_lookup.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.cache_dictionary_lookup.vi.v1",
+          "level": 1,
+          "title": "Nhược điểm đệ quy thuần",
+          "content": "Tính `fib(5)` phải tính `fib(3)` 2 lần, tính `fib(2)` 3 lần — cây đệ quy phình theo cấp số nhân `O(2^n)`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.cache_dictionary_lookup.vi.v1",
+          "level": 2,
+          "title": "Tên kỹ thuật",
+          "content": "Lưu kết quả đã tính vào `dict` để dùng lại gọi là **Memoization** (hoặc caching).",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.cache_dictionary_lookup.vi.v1",
+          "level": 3,
+          "title": "Độ phức tạp mới",
+          "content": "Mỗi số `k <= n` chỉ tính 1 lần, nên thời gian chỉ còn `O(n)`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "case.bt.cache_dictionary_lookup.en.v1": {
+      "question_id": "case.bt.cache_dictionary_lookup.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "case.bt.cache_dictionary_lookup.en.v1",
+          "level": 1,
+          "title": "Repeated work",
+          "content": "Naive `fib(5)` computes `fib(3)` twice and `fib(2)` three times (`O(2^n)`).",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.cache_dictionary_lookup.en.v1",
+          "level": 2,
+          "title": "Technique name",
+          "content": "Storing computed subproblem results in a `dict` is called **Memoization**.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "case.bt.cache_dictionary_lookup.en.v1",
+          "level": 3,
+          "title": "New complexity",
+          "content": "Each value `0..n` is calculated once -> `O(n)` time and `O(n)` space.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.binary_search_sorted.vi.v1": {
+      "question_id": "algo.bt.binary_search_sorted.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.binary_search_sorted.vi.v1",
+          "level": 1,
+          "title": "Điều kiện tiên quyết",
+          "content": "Nếu mảng chưa sắp xếp, việc bỏ đi nửa trái hoặc nửa phải sẽ bị sai.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.binary_search_sorted.vi.v1",
+          "level": 2,
+          "title": "Tại sao là O(log n)?",
+          "content": "Mỗi lần lặp chia đôi kích thước vùng tìm kiếm.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.binary_search_sorted.vi.v1",
+          "level": 3,
+          "title": "Ca biên",
+          "content": "Kiểm tra mảng rỗng, mảng 1 phần tử, và giá trị không có trong mảng.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.binary_search_sorted.en.v1": {
+      "question_id": "algo.bt.binary_search_sorted.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.binary_search_sorted.en.v1",
+          "level": 1,
+          "title": "Precondition",
+          "content": "Binary search only works correctly if `nums` is sorted.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.binary_search_sorted.en.v1",
+          "level": 2,
+          "title": "Why O(log n)",
+          "content": "Each iteration cuts the remaining range in half.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.binary_search_sorted.en.v1",
+          "level": 3,
+          "title": "Edge cases",
+          "content": "Test empty list, single-element list, and missing target.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.valid_palindrome_two_pointers.vi.v1": {
+      "question_id": "algo.bt.valid_palindrome_two_pointers.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.valid_palindrome_two_pointers.vi.v1",
+          "level": 1,
+          "title": "Hai con trỏ",
+          "content": "Một chỉ số ở đầu (`0`), một chỉ số ở cuối (`len(s)-1`), dịch dần vào giữa.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.valid_palindrome_two_pointers.vi.v1",
+          "level": 2,
+          "title": "So sánh RAM",
+          "content": "`s[::-1]` phải cấp phát thêm một chuỗi mới dài bằng `s` (`O(n)` bộ nhớ).",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.valid_palindrome_two_pointers.vi.v1",
+          "level": 3,
+          "title": "Dừng sớm",
+          "content": "Nếu ký tự đầu và cuối khác nhau, Two Pointers dừng ngay ở bước đầu tiên.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.valid_palindrome_two_pointers.en.v1": {
+      "question_id": "algo.bt.valid_palindrome_two_pointers.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.valid_palindrome_two_pointers.en.v1",
+          "level": 1,
+          "title": "Two pointers",
+          "content": "Compare `s[left]` and `s[right]` while moving toward the center.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.valid_palindrome_two_pointers.en.v1",
+          "level": 2,
+          "title": "Space savings",
+          "content": "`s[::-1]` creates a full copy of the string in memory (`O(n)`).",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.valid_palindrome_two_pointers.en.v1",
+          "level": 3,
+          "title": "Early exit",
+          "content": "A mismatch at the ends returns `False` immediately.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.count_frequency_dict.vi.v1": {
+      "question_id": "algo.bt.count_frequency_dict.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.count_frequency_dict.vi.v1",
+          "level": 1,
+          "title": "Tránh KeyError",
+          "content": "`counts.get(x, 0)` trả về `0` nếu `x` chưa từng xuất hiện trong `dict`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.count_frequency_dict.vi.v1",
+          "level": 2,
+          "title": "Tìm Mode",
+          "content": "`max(counts, key=counts.get)` tìm key ứng với giá trị đếm lớn nhất.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.count_frequency_dict.vi.v1",
+          "level": 3,
+          "title": "Độ phức tạp",
+          "content": "Chỉ duyệt tuyến tính -> `O(n)` thời gian.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.count_frequency_dict.en.v1": {
+      "question_id": "algo.bt.count_frequency_dict.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.count_frequency_dict.en.v1",
+          "level": 1,
+          "title": "Avoid KeyError",
+          "content": "`counts.get(x, 0)` returns `0` when `x` is not yet in the dictionary.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.count_frequency_dict.en.v1",
+          "level": 2,
+          "title": "Finding the max",
+          "content": "`max(counts, key=counts.get)` compares keys by their frequency values.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.count_frequency_dict.en.v1",
+          "level": 3,
+          "title": "Complexity",
+          "content": "`O(n)` time and `O(n)` worst-case space.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.find_second_largest.vi.v1": {
+      "question_id": "algo.bt.find_second_largest.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.find_second_largest.vi.v1",
+          "level": 1,
+          "title": "Cập nhật dây chuyền",
+          "content": "Khi có số mới lớn hơn `first`, số `first` cũ chính là số lớn nhì mới.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.find_second_largest.vi.v1",
+          "level": 2,
+          "title": "Tránh trùng max",
+          "content": "Với `[5, 5, 3]`, số lớn thứ hai phải là `3` chứ không phải `5`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.find_second_largest.vi.v1",
+          "level": 3,
+          "title": "So với sort",
+          "content": "Không cần sắp xếp lại toàn bộ mảng nên đạt `O(n)` thời gian và `O(1)` bộ nhớ.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.find_second_largest.en.v1": {
+      "question_id": "algo.bt.find_second_largest.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.find_second_largest.en.v1",
+          "level": 1,
+          "title": "Shift down",
+          "content": "Whenever a new maximum arrives, the old maximum becomes the new second largest.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.find_second_largest.en.v1",
+          "level": 2,
+          "title": "Duplicate max",
+          "content": "For `[5, 5, 3]`, the second largest distinct value is `3`, not `5`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.find_second_largest.en.v1",
+          "level": 3,
+          "title": "Complexity",
+          "content": "`O(n)` time, `O(1)` space.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.merge_two_sorted_lists.vi.v1": {
+      "question_id": "algo.bt.merge_two_sorted_lists.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.merge_two_sorted_lists.vi.v1",
+          "level": 1,
+          "title": "Điều kiện dừng while",
+          "content": "Vòng lặp dừng ngay khi `a` hoặc `b` đi hết trước.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.merge_two_sorted_lists.vi.v1",
+          "level": 2,
+          "title": "Phần còn lại",
+          "content": "Phần còn lại của danh sách chưa hết vốn đã được sắp xếp sẵn và lớn hơn mọi phần tử đã đưa vào `res`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.merge_two_sorted_lists.vi.v1",
+          "level": 3,
+          "title": "Độ phức tạp",
+          "content": "`O(n + m)`, nhanh hơn việc nối lại rồi gọi `sort()` (`O((n+m) log(n+m))`).",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.merge_two_sorted_lists.en.v1": {
+      "question_id": "algo.bt.merge_two_sorted_lists.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.merge_two_sorted_lists.en.v1",
+          "level": 1,
+          "title": "Loop termination",
+          "content": "The `while` loop ends as soon as either `i == len(a)` or `j == len(b)`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.merge_two_sorted_lists.en.v1",
+          "level": 2,
+          "title": "Sorted tail",
+          "content": "Remaining elements in the unfinished list are already sorted and >= all merged items.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.merge_two_sorted_lists.en.v1",
+          "level": 3,
+          "title": "Complexity",
+          "content": "`O(n + m)` time instead of `O((n+m) log(n+m))` from sorting.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.queue_bfs_level_order.vi.v1": {
+      "question_id": "algo.bt.queue_bfs_level_order.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.queue_bfs_level_order.vi.v1",
+          "level": 1,
+          "title": "Hiệu năng hàng đợi",
+          "content": "`list.pop(0)` tốn `O(n)` vì phải dời các phần tử phía sau lên trước, còn `deque.popleft()` tốn `O(1)`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.queue_bfs_level_order.vi.v1",
+          "level": 2,
+          "title": "Tránh vòng lặp vô tận",
+          "content": "Đánh dấu `visited` ngay lúc đẩy vào `queue` giúp cùng một đỉnh không bị đẩy vào nhiều lần.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.queue_bfs_level_order.vi.v1",
+          "level": 3,
+          "title": "Độ phức tạp",
+          "content": "`O(V + E)` với `V` là số đỉnh và `E` là số cạnh.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.queue_bfs_level_order.en.v1": {
+      "question_id": "algo.bt.queue_bfs_level_order.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.queue_bfs_level_order.en.v1",
+          "level": 1,
+          "title": "Queue performance",
+          "content": "`list.pop(0)` takes `O(n)` time; `deque.popleft()` is `O(1)`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.queue_bfs_level_order.en.v1",
+          "level": 2,
+          "title": "Cycle protection",
+          "content": "`visited` prevents revisiting nodes in cyclic graphs.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.queue_bfs_level_order.en.v1",
+          "level": 3,
+          "title": "Complexity",
+          "content": "`O(V + E)` time and `O(V)` space.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.gcd_euclidean_math.vi.v1": {
+      "question_id": "algo.bt.gcd_euclidean_math.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.gcd_euclidean_math.vi.v1",
+          "level": 1,
+          "title": "Tính chất số dư",
+          "content": "Nếu `d` chia hết cả `a` và `b` thì `d` cũng chia hết phần dư `a % b`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.gcd_euclidean_math.vi.v1",
+          "level": 2,
+          "title": "Tính dừng",
+          "content": "Phần dư `a % b` luôn nhỏ hơn `b` nên `b` giảm dần về `0`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.gcd_euclidean_math.vi.v1",
+          "level": 3,
+          "title": "Tốc độ",
+          "content": "Giảm rất nhanh theo cấp số logarit: `O(log(min(a, b)))`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.gcd_euclidean_math.en.v1": {
+      "question_id": "algo.bt.gcd_euclidean_math.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.gcd_euclidean_math.en.v1",
+          "level": 1,
+          "title": "Divisor invariant",
+          "content": "If `d` divides both `a` and `b`, `d` also divides `a % b`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.gcd_euclidean_math.en.v1",
+          "level": 2,
+          "title": "Why it stops",
+          "content": "The remainder is strictly smaller than `b`, so `b` reaches `0`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.gcd_euclidean_math.en.v1",
+          "level": 3,
+          "title": "Complexity",
+          "content": "`O(log(min(a, b)))` time, `O(1)` space.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.prime_check_sqrt_n.vi.v1": {
+      "question_id": "algo.bt.prime_check_sqrt_n.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.prime_check_sqrt_n.vi.v1",
+          "level": 1,
+          "title": "Cặp ước số",
+          "content": "Mọi ước lớn hơn `sqrt(n)` luôn đi kèm với một ước đối ứng nhỏ hơn `sqrt(n)`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.prime_check_sqrt_n.vi.v1",
+          "level": 2,
+          "title": "Dấu <=",
+          "content": "Nếu viết `i * i < n` thay vì `<=`, số chính phương như `4` hoặc `9` sẽ bị nhận nhầm là số nguyên tố!",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.prime_check_sqrt_n.vi.v1",
+          "level": 3,
+          "title": "Độ phức tạp",
+          "content": "`O(sqrt(n))` thời gian, `O(1)` bộ nhớ.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.prime_check_sqrt_n.en.v1": {
+      "question_id": "algo.bt.prime_check_sqrt_n.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.prime_check_sqrt_n.en.v1",
+          "level": 1,
+          "title": "Factor pairs",
+          "content": "Any factor larger than `sqrt(n)` has a partner factor smaller than `sqrt(n)`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.prime_check_sqrt_n.en.v1",
+          "level": 2,
+          "title": "Why <=",
+          "content": "Using `<` instead of `<=` would misclassify perfect squares like `9` as prime.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.prime_check_sqrt_n.en.v1",
+          "level": 3,
+          "title": "Complexity",
+          "content": "`O(sqrt(n))` time.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.max_subarray_kadane.vi.v1": {
+      "question_id": "algo.bt.max_subarray_kadane.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.max_subarray_kadane.vi.v1",
+          "level": 1,
+          "title": "Khi nào nên bỏ đoạn cũ?",
+          "content": "Nếu `current < 0`, việc kéo theo đoạn cũ sẽ làm tổng mới nhỏ hơn chính `x`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.max_subarray_kadane.vi.v1",
+          "level": 2,
+          "title": "Mảng toàn số âm",
+          "content": "Khởi tạo `current = best = nums[0]` (thay vì `0`) giúp trả đúng số âm lớn nhất khi cả mảng đều âm.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.max_subarray_kadane.vi.v1",
+          "level": 3,
+          "title": "Độ phức tạp",
+          "content": "`O(n)` thời gian, `O(1)` bộ nhớ.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "algo.bt.max_subarray_kadane.en.v1": {
+      "question_id": "algo.bt.max_subarray_kadane.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "algo.bt.max_subarray_kadane.en.v1",
+          "level": 1,
+          "title": "Discard negative prefix",
+          "content": "When `current < 0`, `x > current + x`, so starting a new subarray at `x` is better.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.max_subarray_kadane.en.v1",
+          "level": 2,
+          "title": "All-negative arrays",
+          "content": "Initializing `best = nums[0]` avoids wrongly returning `0`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "algo.bt.max_subarray_kadane.en.v1",
+          "level": 3,
+          "title": "Complexity",
+          "content": "`O(n)` time, `O(1)` space.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.mutable_default_list.vi.v1": {
+      "question_id": "review.bt.mutable_default_list.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.mutable_default_list.vi.v1",
+          "level": 1,
+          "title": "Thời điểm tạo mặc định",
+          "content": "Python tạo đối tượng mặc định một lần lúc `def`, không phải mỗi lần gọi hàm.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.mutable_default_list.vi.v1",
+          "level": 2,
+          "title": "Cách sửa chuẩn",
+          "content": "Dùng `None` làm giá trị mặc định rồi khởi tạo `[]` bên trong hàm.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.mutable_default_list.vi.v1",
+          "level": 3,
+          "title": "Kiểm thử",
+          "content": "Gọi hàm 2 lần liên tiếp không truyền `bucket` và kiểm tra kết quả tách biệt.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.mutable_default_list.en.v1": {
+      "question_id": "review.bt.mutable_default_list.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.mutable_default_list.en.v1",
+          "level": 1,
+          "title": "Evaluation time",
+          "content": "Default argument expressions run once when `def` executes.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.mutable_default_list.en.v1",
+          "level": 2,
+          "title": "Standard fix",
+          "content": "Default to `None` and create a new `[]` inside the function body.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.mutable_default_list.en.v1",
+          "level": 3,
+          "title": "Test",
+          "content": "Call twice without `bucket` and verify independent lists.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.loop_modify_list.vi.v1": {
+      "question_id": "review.bt.loop_modify_list.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.loop_modify_list.vi.v1",
+          "level": 1,
+          "title": "Dịch chỉ số",
+          "content": "Xóa phần tử khỏi `list` làm các phần tử phía sau bị tụt chỉ số về trước 1 ô.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.loop_modify_list.vi.v1",
+          "level": 2,
+          "title": "Cách viết an toàn",
+          "content": "Không sửa cấu trúc đang duyệt; dùng list comprehension `[x for x in nums if x % 2 != 0]`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.loop_modify_list.vi.v1",
+          "level": 3,
+          "title": "Test ca dễ sai",
+          "content": "Luôn test trường hợp 2 số chẵn nằm liên tiếp như `[2, 4, 5]`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.loop_modify_list.en.v1": {
+      "question_id": "review.bt.loop_modify_list.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.loop_modify_list.en.v1",
+          "level": 1,
+          "title": "Shifting indices",
+          "content": "Removing from a `list` shifts subsequent items left while the loop index moves forward.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.loop_modify_list.en.v1",
+          "level": 2,
+          "title": "Safe fix",
+          "content": "Build a filtered list with `[x for x in nums if x % 2 != 0]`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.loop_modify_list.en.v1",
+          "level": 3,
+          "title": "Test case",
+          "content": "Test consecutive evens like `[2, 4, 5]`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.float_equality_math.vi.v1": {
+      "question_id": "review.bt.float_equality_math.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.float_equality_math.vi.v1",
+          "level": 1,
+          "title": "Số thực nhị phân",
+          "content": "Máy tính lưu `float` ở hệ cơ số 2 nên nhiều số thập phân đơn giản như `0.1` bị làm tròn nhỏ.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.float_equality_math.vi.v1",
+          "level": 2,
+          "title": "So sánh gần đúng",
+          "content": "Dùng `math.isclose(a + b, total)` thay cho `==`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.float_equality_math.vi.v1",
+          "level": 3,
+          "title": "Với tiền tệ",
+          "content": "Khi tính tiền bạc chính xác, dùng `decimal.Decimal` hoặc đơn vị nguyên.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.float_equality_math.en.v1": {
+      "question_id": "review.bt.float_equality_math.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.float_equality_math.en.v1",
+          "level": 1,
+          "title": "Binary rounding",
+          "content": "Base-2 floating point cannot represent `0.1` or `0.2` with infinite precision.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.float_equality_math.en.v1",
+          "level": 2,
+          "title": "Tolerance check",
+          "content": "Use `math.isclose()` instead of `==` for floats.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.float_equality_math.en.v1",
+          "level": 3,
+          "title": "Money",
+          "content": "Use `decimal.Decimal` or integer cents for financial math.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.division_by_zero_stats.vi.v1": {
+      "question_id": "review.bt.division_by_zero_stats.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.division_by_zero_stats.vi.v1",
+          "level": 1,
+          "title": "Ca biên đầu vào",
+          "content": "Điều gì xảy ra nếu danh sách `scores` không có phần tử nào (`[]`)?",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.division_by_zero_stats.vi.v1",
+          "level": 2,
+          "title": "Không gán bừa 0.0",
+          "content": "Nếu trả về `0.0` cho danh sách rỗng sẽ dễ nhầm với sinh viên đạt 0 điểm.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.division_by_zero_stats.vi.v1",
+          "level": 3,
+          "title": "Kiểm thử",
+          "content": "Test riêng `[] -> None` và `[0.0] -> 0.0`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.division_by_zero_stats.en.v1": {
+      "question_id": "review.bt.division_by_zero_stats.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.division_by_zero_stats.en.v1",
+          "level": 1,
+          "title": "Empty input",
+          "content": "What happens when `scores` is `[]`?",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.division_by_zero_stats.en.v1",
+          "level": 2,
+          "title": "Missing vs zero",
+          "content": "Returning `None` avoids confusing no data with an average of `0.0`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.division_by_zero_stats.en.v1",
+          "level": 3,
+          "title": "Tests",
+          "content": "Test both `[]` and `[0.0]`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.oop_shared_class_list.vi.v1": {
+      "question_id": "review.bt.oop_shared_class_list.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.oop_shared_class_list.vi.v1",
+          "level": 1,
+          "title": "Class attribute vs Instance attribute",
+          "content": "Biến `courses = []` nằm ngoài `__init__` được chia sẻ cho mọi `Student`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.oop_shared_class_list.vi.v1",
+          "level": 2,
+          "title": "Cách sửa",
+          "content": "Đưa `self.courses = []` vào trong hàm `__init__`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.oop_shared_class_list.vi.v1",
+          "level": 3,
+          "title": "Kiểm chứng",
+          "content": "Kiểm tra `s2.courses` vẫn rỗng sau khi `s1.enroll(...)`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.oop_shared_class_list.en.v1": {
+      "question_id": "review.bt.oop_shared_class_list.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.oop_shared_class_list.en.v1",
+          "level": 1,
+          "title": "Shared list",
+          "content": "`courses = []` at class scope is shared across all `Student` objects.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.oop_shared_class_list.en.v1",
+          "level": 2,
+          "title": "Fix",
+          "content": "Assign `self.courses = []` inside `__init__`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.oop_shared_class_list.en.v1",
+          "level": 3,
+          "title": "Test",
+          "content": "Assert `s2.courses == []` after enrolling `s1`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.sql_string_format_injection.vi.v1": {
+      "question_id": "review.bt.sql_string_format_injection.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.sql_string_format_injection.vi.v1",
+          "level": 1,
+          "title": "Tên lỗ hổng",
+          "content": "Ghép chuỗi trực tiếp vào câu SQL gây ra **SQL Injection**.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.sql_string_format_injection.vi.v1",
+          "level": 2,
+          "title": "Cách sửa chuẩn",
+          "content": "Truyền tham số dạng tuple `(username,)` vào `cursor.execute(..., params)` thay vì nối chuỗi.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.sql_string_format_injection.vi.v1",
+          "level": 3,
+          "title": "Kiểm thử",
+          "content": "Thử truyền chuỗi có dấu nháy đơn `'` để xác nhận truy vấn không bị phá vỡ.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.sql_string_format_injection.en.v1": {
+      "question_id": "review.bt.sql_string_format_injection.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.sql_string_format_injection.en.v1",
+          "level": 1,
+          "title": "Vulnerability",
+          "content": "Building SQL via string formatting allows **SQL Injection**.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.sql_string_format_injection.en.v1",
+          "level": 2,
+          "title": "Safe pattern",
+          "content": "Pass `(username,)` as a query parameter tuple to `cursor.execute`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.sql_string_format_injection.en.v1",
+          "level": 3,
+          "title": "Test",
+          "content": "Verify payloads containing `'` are treated strictly as literal text.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.off_by_one_binary_search.vi.v1": {
+      "question_id": "review.bt.off_by_one_binary_search.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.off_by_one_binary_search.vi.v1",
+          "level": 1,
+          "title": "Chú ý 2 dòng cập nhật",
+          "content": "Xem lại `left = mid` và `right = mid` khi `left == right`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.off_by_one_binary_search.vi.v1",
+          "level": 2,
+          "title": "Loại trừ mid",
+          "content": "`nums[mid]` đã kiểm tra khác `target` rồi, nên không cần giữ `mid` trong khoảng mới.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.off_by_one_binary_search.vi.v1",
+          "level": 3,
+          "title": "Test ca treo",
+          "content": "Thử chạy tay với `nums = [1], target = 2`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.off_by_one_binary_search.en.v1": {
+      "question_id": "review.bt.off_by_one_binary_search.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.off_by_one_binary_search.en.v1",
+          "level": 1,
+          "title": "Stuck bounds",
+          "content": "Trace `nums = [1], target = 2`: `mid = 0`, `left = 0`, loop repeats forever.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.off_by_one_binary_search.en.v1",
+          "level": 2,
+          "title": "Exclude mid",
+          "content": "Update `left = mid + 1` and `right = mid - 1`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.off_by_one_binary_search.en.v1",
+          "level": 3,
+          "title": "Test",
+          "content": "Verify missing targets on 1-element and 2-element lists.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.file_open_without_with.vi.v1": {
+      "question_id": "review.bt.file_open_without_with.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.file_open_without_with.vi.v1",
+          "level": 1,
+          "title": "Chuyện gì xảy ra khi lỗi?",
+          "content": "Nếu dòng ở giữa ném exception, hàm thoát ra trước khi kịp gọi `f.close()`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.file_open_without_with.vi.v1",
+          "level": 2,
+          "title": "Context manager",
+          "content": "Từ khóa `with` đảm bảo đóng file tự động khi thoát khỏi khối lệnh.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.file_open_without_with.vi.v1",
+          "level": 3,
+          "title": "Kiểm tra",
+          "content": "Thuộc tính `f.closed` luôn là `True` sau khi ra khỏi `with`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.file_open_without_with.en.v1": {
+      "question_id": "review.bt.file_open_without_with.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.file_open_without_with.en.v1",
+          "level": 1,
+          "title": "Skipped close",
+          "content": "An exception before `f.close()` leaves the file open.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.file_open_without_with.en.v1",
+          "level": 2,
+          "title": "Context manager",
+          "content": "`with open(...) as f:` guarantees cleanup on exit.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.file_open_without_with.en.v1",
+          "level": 3,
+          "title": "Check",
+          "content": "Verify `f.closed is True` after an error.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.bare_except_hiding_bug.vi.v1": {
+      "question_id": "review.bt.bare_except_hiding_bug.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.bare_except_hiding_bug.vi.v1",
+          "level": 1,
+          "title": "except trần quá rộng",
+          "content": "`except:` bắt mọi ngoại lệ kể cả `SystemExit` và `KeyboardInterrupt`.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.bare_except_hiding_bug.vi.v1",
+          "level": 2,
+          "title": "Bắt đúng lỗi",
+          "content": "`int('abc')` ném ra `ValueError`, chỉ cần viết `except ValueError:`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.bare_except_hiding_bug.vi.v1",
+          "level": 3,
+          "title": "Gợi ý giá trị trả về",
+          "content": "Nên cân nhắc trả `None` thay vì `0` nếu `0` có thể trùng với dữ liệu hợp lệ.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.bare_except_hiding_bug.en.v1": {
+      "question_id": "review.bt.bare_except_hiding_bug.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.bare_except_hiding_bug.en.v1",
+          "level": 1,
+          "title": "Too broad",
+          "content": "`except:` catches system signals like Ctrl+C (`KeyboardInterrupt`).",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.bare_except_hiding_bug.en.v1",
+          "level": 2,
+          "title": "Specific exception",
+          "content": "`int('abc')` raises `ValueError`, so use `except ValueError:`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.bare_except_hiding_bug.en.v1",
+          "level": 3,
+          "title": "Clarity",
+          "content": "Only catch exceptions you know how to handle.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.list_in_loop_o_n2.vi.v1": {
+      "question_id": "review.bt.list_in_loop_o_n2.vi.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.list_in_loop_o_n2.vi.v1",
+          "level": 1,
+          "title": "Chi phí của `x in list`",
+          "content": "Kiểm tra `x in b` bên trong vòng `for x in a` chính là 2 vòng lặp lồng nhau.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.list_in_loop_o_n2.vi.v1",
+          "level": 2,
+          "title": "Dùng set",
+          "content": "Chuyển `b` thành `set(b)` mất `O(m)`, sau đó mỗi lần kiểm tra `x in b_set` chỉ mất `O(1)`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.list_in_loop_o_n2.vi.v1",
+          "level": 3,
+          "title": "Độ phức tạp mới",
+          "content": "Giảm từ `O(n * m)` xuống `O(n + m)`.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        }
+      ]
+    },
+    "review.bt.list_in_loop_o_n2.en.v1": {
+      "question_id": "review.bt.list_in_loop_o_n2.en.v1",
+      "model_id": "gemini-3.8-flash-medium",
+      "prompt_version": "generate_hint/v1+antigravity/1",
+      "hints": [
+        {
+          "question_id": "review.bt.list_in_loop_o_n2.en.v1",
+          "level": 1,
+          "title": "Hidden nested loop",
+          "content": "`x in list` scans the list linearly on every iteration.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.list_in_loop_o_n2.en.v1",
+          "level": 2,
+          "title": "Hash lookup",
+          "content": "Converting `b` to `set(b)` makes membership checks `O(1)`.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
+        },
+        {
+          "question_id": "review.bt.list_in_loop_o_n2.en.v1",
+          "level": 3,
+          "title": "New complexity",
+          "content": "`O(n + m)` time and space.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini-3.8-flash-medium"
         }
       ]
     }

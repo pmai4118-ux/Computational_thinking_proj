@@ -263,7 +263,11 @@ test("Q06-02: review page on retryable failed evaluation exposes retry and rende
   });
   await flush();
 
-  assert.equal(page.querySelector("#review-content").hidden, true);
+  assert.equal(page.querySelector("#review-content").hidden, false);
+  assert.equal(page.querySelector(".v2-lens-criteria-col").hidden, true);
+  assert.equal(page.querySelector(".v2-lens-guide").hidden, true);
+  assert.equal(page.querySelector(".v2-lens-badges").hidden, true);
+  assert.equal(page.querySelector("#answer-source").textContent, "Câu trả lời đã lưu nguyên văn.");
   assert.equal(page.querySelector("#review-error").hidden, false);
   assert.equal(page.querySelector("#review-error").focused, true);
   assert.equal(page.querySelector("#retry-review-evaluation").hidden, false);
@@ -273,6 +277,9 @@ test("Q06-02: review page on retryable failed evaluation exposes retry and rende
 
   assert.equal(evaluateCalls, 1);
   assert.equal(page.querySelector("#review-content").hidden, false);
+  assert.equal(page.querySelector(".v2-lens-criteria-col").hidden, false);
+  assert.equal(page.querySelector(".v2-lens-guide").hidden, false);
+  assert.equal(page.querySelector(".v2-lens-badges").hidden, false);
   assert.equal(page.querySelector("#retry-review-evaluation").hidden, true);
   assert.equal(page.querySelector("#evaluation-total").textContent, "2 / 2");
 });
@@ -293,7 +300,11 @@ test("Q06-02: review page on permanent failed evaluation hides retry button", as
   });
   await flush();
 
-  assert.equal(page.querySelector("#review-content").hidden, true);
+  assert.equal(page.querySelector("#review-content").hidden, false);
+  assert.equal(page.querySelector(".v2-lens-criteria-col").hidden, true);
+  assert.equal(page.querySelector(".v2-lens-guide").hidden, true);
+  assert.equal(page.querySelector(".v2-lens-badges").hidden, true);
+  assert.equal(page.querySelector("#answer-source").textContent, "Câu trả lời đã lưu.");
   assert.equal(page.querySelector("#retry-review-evaluation").hidden, true);
   assert.match(page.querySelector("#review-error").textContent, /khắc phục lỗi dịch vụ/);
 });
@@ -312,7 +323,11 @@ test("Q06-02: review page on processing evaluation shows status and reload butto
   });
   await flush();
 
-  assert.equal(page.querySelector("#review-content").hidden, true);
+  assert.equal(page.querySelector("#review-content").hidden, false);
+  assert.equal(page.querySelector(".v2-lens-criteria-col").hidden, true);
+  assert.equal(page.querySelector(".v2-lens-guide").hidden, true);
+  assert.equal(page.querySelector(".v2-lens-badges").hidden, true);
+  assert.equal(page.querySelector("#answer-source").textContent, "Câu trả lời đang chờ chấm.");
   assert.equal(page.querySelector("#retry-review-evaluation").hidden, true);
   assert.equal(page.querySelector("#retry-review-load").hidden, false);
   assert.match(page.querySelector("#review-status").textContent, /đang được AI đối chiếu rubric/);

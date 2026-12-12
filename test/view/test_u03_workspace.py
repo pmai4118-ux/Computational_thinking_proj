@@ -96,7 +96,11 @@ def test_u03_draft_and_idempotency_are_bound_to_session_and_question() -> None:
     assert "api.submitAnswer(sessionId" in workspace_js
     assert "api.nextQuestion(sessionId, index)" in workspace_js
     assert 'window.location.assign(`/sessions/' in workspace_js
-    assert "@media (max-width: 48rem)" in workspace_css
+    _, mobile_breakpoint, after_breakpoint = workspace_css.partition("@media (max-width: 899px)")
+    assert mobile_breakpoint
+    mobile_css = after_breakpoint.partition("@media")[0]
+    split_rule = mobile_css.partition(".v2-focus-split {")[2].partition("}")[0]
+    assert "grid-template-columns: minmax(0, 1fr);" in split_rule
 
 
 def test_u03_workspace_renders_coding_box_for_coding_questions_and_merges_form_code(

@@ -150,10 +150,10 @@
   color: var(--text-muted, #6B6E78);
 }
 
-/* D14 5-Column Table Header & Hairline Rows */
+/* History headings and rows share the same four columns. */
 .v2-history-table-head {
   display: grid;
-  grid-template-columns: minmax(170px, 2.1fr) minmax(130px, 1.3fr) minmax(108px, 0.95fr) minmax(105px, 0.9fr) auto;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.25fr) minmax(0, 0.8fr) auto;
   gap: clamp(14px, 1.5vw, 24px);
   align-items: center;
   padding: 6px 6px 10px;
@@ -207,16 +207,9 @@
   display: none !important;
 }
 
-.v2-history-card--full .v2-history-row {
+.v2-history-card .v2-history-row {
   display: grid;
-  grid-template-columns: minmax(170px, 2.1fr) minmax(130px, 1.3fr) minmax(108px, 0.95fr) minmax(105px, 0.9fr) auto;
-  gap: clamp(14px, 1.5vw, 24px);
-  align-items: center;
-}
-
-.v2-history-card:not(.v2-history-card--full) .v2-history-row {
-  display: grid;
-  grid-template-columns: minmax(200px, 2.2fr) minmax(150px, 1.3fr) auto auto;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.25fr) minmax(0, 0.8fr) auto;
   gap: clamp(14px, 1.5vw, 24px);
   align-items: center;
 }
@@ -246,15 +239,10 @@
   color: var(--text-muted, #6B6E78);
 }
 
-.session-history code {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--bg-canvas, #F7F5F0);
-  border: 1px solid var(--border-hairline, #ECE8DE);
-  color: var(--text-muted, #6B6E78);
-  overflow-wrap: anywhere;
+.session-item__meta time,
+.session-item__duration {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .v2-history-col--mode {
@@ -262,15 +250,6 @@
   font-size: 14px;
   line-height: 22px;
   color: var(--text-secondary, #4A4D58);
-}
-
-.v2-history-col--date {
-  font-family: var(--font-sans);
-  font-variant-numeric: tabular-nums;
-  font-size: 13px;
-  line-height: 18px;
-  font-weight: 500;
-  color: var(--text-muted, #6B6E78);
 }
 
 .v2-history-col--action {
@@ -353,8 +332,7 @@
     display: none;
   }
 
-  .v2-history-card--full .v2-history-row,
-  .v2-history-card:not(.v2-history-card--full) .v2-history-row {
+  .v2-history-card .v2-history-row {
     display: flex;
     flex-direction: column;
     align-items: flex-start;

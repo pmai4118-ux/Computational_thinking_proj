@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import inspect
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta, timezone
 import json
 from pathlib import Path
 import re
@@ -32,6 +32,7 @@ from source.Control.interview_controller import (
     ApiControllerError,
     InterviewController,
     OWNER_COOKIE_NAME,
+    SessionTiming,
     apply_owner_cookie,
     ensure_owner_cookie_token,
 )
@@ -40,11 +41,18 @@ from source.Control.job_analysis_controller import (
     JobAnalysisController,
     JobAnalysisDetailDTO,
 )
-from source.Control.schemas import CreateSessionRequest, NextQuestionRequest, SaveDraftRequest, SubmitAnswerRequest
+from source.Control.schemas import (
+    CreateSessionRequest,
+    NextQuestionRequest,
+    SaveDraftRequest,
+    SessionViewDTO,
+    SubmitAnswerRequest,
+)
 from source.Control.saved_evaluation_controller import SavedEvaluationController
 from source.Model.evaluation import AnswerRevisionRef
 from source.Model.ids import AnswerId
 from source.Model.ids import SessionId
+from source.Model.interview import SessionKind
 from source.view.i18n import asset_v, get_current_lang, t, tr, ui_catalogs, ui_error
 from source.Control.localization_controller import localized_bank, present
 
@@ -90,7 +98,7 @@ def _supports_split_session_levels() -> bool:
 def _format_session_display(
     session_dto,
     *,
-    created_at: datetime | None,
+    timing: SessionTiming | None,
     index: int | None = None,
 ) -> dict[str, str]:
     """Build learner-friendly labels while keeping technical IDs secondary."""
@@ -105,33 +113,24 @@ def _format_session_display(
     level_label = LEVEL_LABELS.get(raw_level, "Intern / Fresher")
     if is_en:
         kind_label = "Targeted practice" if is_practice else "Mock interview session"
-        subtitle = "Single question · Question Bank" if is_practice else f"{track_label} · {level_label}"
     else:
         kind_label = "Lượt luyện bổ trợ" if is_practice else "Phiên luyện phỏng vấn"
-        subtitle = "Câu hỏi đơn · Kho câu hỏi" if is_practice else f"{track_label} · {level_label}"
+    subtitle = "" if is_practice else f"{track_label} · {level_label}"
     ordinal = f" #{index}" if index is not None else ""
     short_title = f"{kind_label}{ordinal}"
-    role_meta = "" if is_practice else f" · {track_label} ({level_label})"
-    created_label = ""
-    if created_at is not None:
-        aware = (
-            created_at.replace(tzinfo=timezone.utc)
-            if created_at.tzinfo is None
-            else created_at
+    started = timing.started_at.astimezone(VIETNAM_TZ) if timing and timing.started_at else None
+    duration_label = ""
+    if timing and timing.elapsed is not None:
+        minutes = timing.elapsed // timedelta(minutes=1)
+        duration_label = (
+            t("history.duration_minutes", n=minutes) if minutes else t("history.duration_short")
         )
-        created_label = aware.astimezone(VIETNAM_TZ).strftime("%d/%m/%Y %H:%M")
-        title = f"{kind_label}{ordinal}{role_meta} · {created_label}"
-    else:
-        unit = "questions" if is_en else "câu"
-        title = f"{kind_label}{ordinal}{role_meta} ({session_dto.progress.total_questions} {unit})"
     return {
-        "title": title,
         "short_title": short_title,
         "subtitle": subtitle,
-        "kind_label": kind_label,
-        "track_label": track_label,
-        "level_label": level_label,
-        "created_label": created_label,
+        "started_label": started.strftime("%d/%m/%Y %H:%M") if started else "",
+        "started_iso": started.isoformat() if started else "",
+        "duration_label": duration_label,
     }
 
 
@@ -141,7 +140,7 @@ def _build_session_labels(
     *,
     owner_token: str | None,
 ) -> dict[str, dict[str, str]]:
-    created_map = controller.list_session_created_at_for_owner(owner_token=owner_token)
+    timings = controller.list_session_timing_for_owner(owner_token=owner_token)
     total = len(sessions)
     labels: dict[str, dict[str, str]] = {}
     for position, item in enumerate(sessions):
@@ -149,7 +148,7 @@ def _build_session_labels(
         ordinal = total - position if total > 1 else 1
         labels[str(item.session_id)] = _format_session_display(
             item,
-            created_at=created_map.get(item.session_id),
+            timing=timings.get(item.session_id),
             index=ordinal,
         )
     return labels
@@ -394,12 +393,34 @@ def _get_jd_detail_localized(
     return ja_controller.get(analysis_id, **get_kwargs)
 
 
+def _list_jd_history_localized(
+    ja_controller: JobAnalysisController,
+    *,
+    owner_token: str | None,
+    preferred_language: str,
+) -> tuple[object, ...]:
+    lang = "en" if preferred_language == "en" else "vi"
+    kwargs: dict[str, object] = {"owner_token": owner_token}
+    try:
+        sig_params = inspect.signature(ja_controller.list_for_owner).parameters
+        accepts_var_kw = any(
+            p.kind is inspect.Parameter.VAR_KEYWORD for p in sig_params.values()
+        )
+    except (TypeError, ValueError):
+        sig_params = {}
+        accepts_var_kw = False
+    if "preferred_language" in sig_params or accepts_var_kw:
+        kwargs["preferred_language"] = lang
+    return ja_controller.list_for_owner(**kwargs).analyses
+
+
 def _extract_jd_setup_context(detail: JobAnalysisDetailDTO) -> dict[str, object]:
     is_en = get_current_lang() == "en"
     meta = detail.detected_metadata
     pack = detail.preparation_pack
     display_title = (
-        detail.title
+        detail.display_title
+        or detail.title
         or (meta.inferred_title if meta is not None else None)
         or ("Job Description" if is_en else "Bản mô tả công việc (JD)")
     ).strip()
@@ -837,6 +858,23 @@ def build_pages_router(
 
         return session_dto, None
 
+    def _render_workspace(session: SessionViewDTO, **context: object) -> str:
+        # Older one-question sessions may have been migrated with kind `standard`.
+        is_practice = (
+            session.session_kind == SessionKind.PRACTICE_SINGLE
+            or session.session_id.startswith("session.practice.")
+            or session.progress.total_questions == 1
+        )
+        question_language = get_current_lang() if is_practice else session.language
+        return workspace_template.render(
+            demo_mode_label=controller.demo_mode_label,
+            session=session,
+            workspace_question=present(session.current_question, question_language),
+            question_language=question_language,
+            is_practice=is_practice,
+            **context,
+        )
+
     @router.get("/sessions/{session_id}", response_class=HTMLResponse)
     def session_workspace_page(session_id: str, request: Request) -> HTMLResponse:
         session_dto, error_response = _get_owned_session_page_data(session_id, request)
@@ -847,11 +885,10 @@ def build_pages_router(
         if session_dto.progress.answered_count >= session_dto.progress.total_questions:
             return RedirectResponse(url=f"/sessions/{session_id}/summary", status_code=303)
         owner_token = request.cookies.get(OWNER_COOKIE_NAME)
-        created_at = controller.get_session_created_at(SessionId(session_id), owner_token=owner_token)
-        html = workspace_template.render(
-            demo_mode_label=controller.demo_mode_label,
-            session=session_dto,
-            session_display=_format_session_display(session_dto, created_at=created_at),
+        timing = controller.get_session_timing(SessionId(session_id), owner_token=owner_token)
+        html = _render_workspace(
+            session_dto,
+            session_started_at=timing.started_at.isoformat() if timing and timing.started_at else "",
             submission_id=token_urlsafe(16),
             answer_text=session_dto.current_draft or "",
         )
@@ -877,9 +914,8 @@ def build_pages_router(
             )
             if error_response is not None:
                 return error_response
-            html = workspace_template.render(
-                demo_mode_label=controller.demo_mode_label,
-                session=session_dto,
+            html = _render_workspace(
+                session_dto,
                 submission_id=token_urlsafe(16),
                 answer_text=session_dto.current_draft or "",
                 error_message="Yêu cầu gửi câu trả lời quá lớn hoặc có quá nhiều trường.",
@@ -917,7 +953,7 @@ def build_pages_router(
             try:
                 await run_in_threadpool(
                     controller.save_draft, SessionId(session_id),
-                    SaveDraftRequest(question_id=question_id, question_version=int(question_version), text=answer_text),
+                    SaveDraftRequest(question_id=question_id, question_version=int(question_version), text=answer_text, keep_in_history=True),
                     owner_token=owner_token,
                 )
                 return RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
@@ -925,8 +961,8 @@ def build_pages_router(
                 session_dto, error_response = await run_in_threadpool(_get_owned_session_page_data, session_id, request)
                 if error_response is not None:
                     return error_response
-                html = workspace_template.render(
-                    demo_mode_label=controller.demo_mode_label, session=session_dto,
+                html = _render_workspace(
+                    session_dto,
                     submission_id=submission_id or token_urlsafe(16), answer_text=answer_text,
                     error_message="Chưa lưu được bản nháp.",
                     recovery_action="Nội dung vẫn ở ô trả lời; hãy thử lại.",
@@ -959,9 +995,8 @@ def build_pages_router(
                 message = "Câu trả lời chưa hợp lệ (không được để trống và tối đa 20.000 ký tự)."
                 recovery = "Giữ nguyên bản nháp tại ô nhập và chỉnh sửa nội dung trước khi gửi lại."
                 code = status.HTTP_422_UNPROCESSABLE_CONTENT
-            html = workspace_template.render(
-                demo_mode_label=controller.demo_mode_label,
-                session=session_dto,
+            html = _render_workspace(
+                session_dto,
                 submission_id=submission_id or token_urlsafe(16),
                 answer_text=answer_text,
                 error_message=message,
@@ -1084,7 +1119,7 @@ def build_pages_router(
         if not _session_can_open_results(session_dto):
             return RedirectResponse(url=f"/sessions/{session_id}", status_code=303)
         owner_token = request.cookies.get(OWNER_COOKIE_NAME)
-        created_at = controller.get_session_created_at(
+        timing = controller.get_session_timing(
             SessionId(session_id),
             owner_token=owner_token,
         )
@@ -1093,7 +1128,7 @@ def build_pages_router(
             session=session_dto,
             session_display=_format_session_display(
                 session_dto,
-                created_at=created_at,
+                timing=timing,
             ),
         )
         return HTMLResponse(content=html)
@@ -1117,7 +1152,11 @@ def build_pages_router(
     def jd_index_page(request: Request) -> HTMLResponse:
         owner_token = request.cookies.get(OWNER_COOKIE_NAME)
         history = (
-            job_analysis_controller.list_for_owner(owner_token=owner_token).analyses
+            _list_jd_history_localized(
+                job_analysis_controller,
+                owner_token=owner_token,
+                preferred_language=get_current_lang(),
+            )
             if job_analysis_controller is not None
             else ()
         )
@@ -1138,9 +1177,11 @@ def build_pages_router(
         if body is None:
             html = jd_template.render(
                 demo_mode_label=controller.demo_mode_label,
-                history=job_analysis_controller.list_for_owner(
-                    owner_token=request.cookies.get(OWNER_COOKIE_NAME)
-                ).analyses,
+                history=_list_jd_history_localized(
+                    job_analysis_controller,
+                    owner_token=request.cookies.get(OWNER_COOKIE_NAME),
+                    preferred_language=get_current_lang(),
+                ),
                 detail=None,
                 highlighted_segments=(),
                 form_values={},
@@ -1181,7 +1222,11 @@ def build_pages_router(
             )
             html = jd_template.render(
                 demo_mode_label=controller.demo_mode_label,
-                history=job_analysis_controller.list_for_owner(owner_token=token).analyses,
+                history=_list_jd_history_localized(
+                    job_analysis_controller,
+                    owner_token=token,
+                    preferred_language=get_current_lang(),
+                ),
                 detail=None,
                 highlighted_segments=(),
                 form_values=form_values,
@@ -1204,7 +1249,11 @@ def build_pages_router(
         if job_analysis_controller is None:
             return HTMLResponse("Tính năng phân tích JD chưa được cấu hình.", status_code=503)
         owner_token = request.cookies.get(OWNER_COOKIE_NAME)
-        history = job_analysis_controller.list_for_owner(owner_token=owner_token).analyses
+        history = _list_jd_history_localized(
+            job_analysis_controller,
+            owner_token=owner_token,
+            preferred_language=get_current_lang(),
+        )
         try:
             detail = _get_jd_detail_localized(
                 job_analysis_controller,

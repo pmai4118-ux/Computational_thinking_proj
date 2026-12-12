@@ -344,7 +344,7 @@
         const l = lessons.get(id);
         unitCount += l.units.length;
         practiceCount += l.practices.length;
-        if (!completed.has(id)) estMinutes += Number(l.estimated_minutes) || 0;
+        estMinutes += computeEffectiveLessonDuration(l).minutes;
       }
       const availMinutes = hours * weeks * 60;
       const baseSummary = isEn
@@ -360,6 +360,95 @@
         $("settings-preview").textContent = baseSummary;
       }
     }
+  }
+
+  const PRACTICE_KIND_WEIGHTS = {
+    official_assignment: 1.3,
+    guided_source: 1.2,
+    project_original: 1.0,
+    public_reading_exercises: 0.85,
+  };
+
+  function apportionMinutesJs(totalMinutes, weights) {
+    if (!weights.length || totalMinutes <= 0) return weights.map(() => 0);
+    const safe = weights.map((w) => Math.max(0.01, Number(w) || 1));
+    const sum = safe.reduce((a, b) => a + b, 0);
+    const exact = safe.map((w) => (totalMinutes * w) / sum);
+    const floors = exact.map((v) => Math.floor(v));
+    let rem = totalMinutes - floors.reduce((a, b) => a + b, 0);
+    const order = weights.map((_, i) => i).sort((a, b) => (exact[b] - floors[b]) - (exact[a] - floors[a]) || a - b);
+    for (let k = 0; k < rem; k += 1) floors[order[k]] += 1;
+    return floors;
+  }
+
+  function computeEffectiveLessonDuration(lesson, planItem = null) {
+    if (!lesson) return { minutes: 0, note: "" };
+    if (completed.has(lesson.id)) {
+      return {
+        minutes: 0,
+        note: isEn
+          ? `Completed (base ~${lesson.estimated_minutes} min)`
+          : `Đã hoàn thành (gốc ~${lesson.estimated_minutes} phút)`,
+      };
+    }
+    const baseTotal = Number(lesson.estimated_minutes) || 60;
+    const verifyBase = baseTotal >= 60 ? 15 : Math.max(5, Math.floor(baseTotal / 6));
+    const contentPool = Math.max(0, baseTotal - verifyBase);
+    const readingPool = Math.round(contentPool * 0.35);
+    const practicePool = contentPool - readingPool;
+
+    const unitAlloc = apportionMinutesJs(
+      readingPool,
+      (lesson.units || []).map((u) => Math.max(1, (u.reading_ids || []).length))
+    );
+    const practiceAlloc = apportionMinutesJs(
+      practicePool,
+      (lesson.practices || []).map((p) => PRACTICE_KIND_WEIGHTS[p.kind] || 1.0)
+    );
+
+    let remReading = 0;
+    (lesson.units || []).forEach((u, idx) => {
+      const uDone =
+        (resources && unitIsChecked(lesson, u, idx)) ||
+        itemChecks.has(`unit:${u.id}`) ||
+        itemChecks.has(u.id);
+      if (!uDone) remReading += unitAlloc[idx] || 0;
+    });
+    let remPractice = 0;
+    (lesson.practices || []).forEach((p, idx) => {
+      const pDone =
+        itemChecks.has(`${lesson.id}:p:${idx}`) ||
+        itemChecks.has(`practice:${p.id}`) ||
+        itemChecks.has(p.id);
+      if (!pDone) remPractice += practiceAlloc[idx] || 0;
+    });
+    const remVerify = remReading > 0 || remPractice > 0 ? verifyBase : 0;
+    const localRemaining = remReading + remPractice + remVerify;
+
+    if (planItem && typeof planItem.estimated_minutes === "number") {
+      const bd = planItem.duration_breakdown || {};
+      const mult = Number(bd.competency_multiplier) || 1.0;
+      const serverDeduct = Number(bd.completed_deduction_minutes) || 0;
+      const localDeduct = Math.max(0, baseTotal - localRemaining);
+      let mins = Number(planItem.estimated_minutes);
+      if (localDeduct !== serverDeduct) {
+        if (localRemaining === 0) mins = 0;
+        else if (bd.calibration_mode === "fast_track_cap") mins = Math.min(60, localRemaining);
+        else if (mult !== 1.0) mins = Math.max(15, 5 * Math.round((localRemaining * mult) / 5));
+        else mins = localRemaining;
+      }
+      const note = (!isEn && bd.formula_note_vi)
+        ? bd.formula_note_vi
+        : isEn
+          ? `Reading ${remReading}m + Practice ${remPractice}m + Verification ${remVerify}m${mult !== 1 ? ` × ${mult}x` : ""} = ~${mins} min`
+          : `Đọc ${remReading}p + Thực hành ${remPractice}p + Kiểm chứng ${remVerify}p${mult !== 1 ? ` × ${mult}x` : ""} = ~${mins} phút`;
+      return { minutes: mins, note };
+    }
+
+    const note = isEn
+      ? `Reading ${remReading}m + Practice ${remPractice}m + Verification ${remVerify}m = ~${localRemaining} min`
+      : `Đọc ${remReading}p + Thực hành ${remPractice}p + Kiểm chứng ${remVerify}p = ~${localRemaining} phút`;
+    return { minutes: localRemaining, note };
   }
 
   function renderProfileBanner(profile) {
@@ -573,9 +662,9 @@
 
       button.addEventListener("click", () => {
         activePhase = phase;
-        if ($("lesson-search")) $("lesson-search").value = "";
         renderPhases();
         filterLessons();
+        $("phase-list")?.querySelectorAll('[role="tab"]')[index]?.focus();
       });
       button.addEventListener("keydown", (event) => {
         let nextIdx = null;
@@ -586,7 +675,6 @@
         if (nextIdx === null) return;
         event.preventDefault();
         activePhase = phases[nextIdx];
-        if ($("lesson-search")) $("lesson-search").value = "";
         renderPhases();
         filterLessons();
         $("phase-list")?.querySelectorAll('[role="tab"]')[nextIdx]?.focus();
@@ -707,7 +795,12 @@
 
       const footer = node('div', null, 'lesson-card-footer');
       const duration = node('span', null, 'lesson-duration-tag');
-      duration.append(glyph('schedule'), node('span', isEn ? `${lesson.estimated_minutes} min est.` : `${lesson.estimated_minutes} phút ước tính`));
+      const effDur = computeEffectiveLessonDuration(lesson, item);
+      if (effDur.note) duration.title = effDur.note;
+      const durText = done
+        ? (isEn ? `Done (~${lesson.estimated_minutes} min base)` : `Đã học (~${lesson.estimated_minutes} phút gốc)`)
+        : (isEn ? `${effDur.minutes} min est.` : `${effDur.minutes} phút ước tính`);
+      duration.append(glyph('schedule'), node('span', durText));
       const actions = node('div', null, 'lesson-card-actions');
       const action=node('button',done?(isEn?'Review lesson →':localeText('Xem lại bài học →')):(isEn?'Open lesson →':localeText('Mở bài học →')),current?.id===lesson.id?'btn btn--primary':'lesson-open');action.type='button';action.addEventListener('click',()=>openLesson(lesson.id));
       const completeButton = node('button', null, `btn btn--secondary lesson-complete-toggle${done ? ' is-checked' : ''}`);
@@ -776,18 +869,23 @@
 
   function filterLessons() {
     const term = normalize($("lesson-search")?.value?.trim() || "");
+    const acrossStages = Boolean(term) && $("lesson-search-scope")?.value !== "stage";
     const visibleSteps = [];
 
     document.querySelectorAll(".learning-lesson").forEach((row) => {
-      row.hidden = term ? !row.dataset.search.includes(term) : row.dataset.phase !== activePhase;
+      row.hidden = (!acrossStages && row.dataset.phase !== activePhase) || (Boolean(term) && !row.dataset.search.includes(term));
       row.classList.remove("is-left", "is-right", "is-first-visible", "is-last-visible");
       if (!row.hidden) visibleSteps.push(row);
     });
 
     const phases = [...new Set(catalog.lessons.map((x) => x.phase))];
     const phaseIdx = Math.max(0, phases.indexOf(activePhase));
+    const planByIdForPhase = new Map((lastPlan?.ordered_lessons || []).map((it) => [it.lesson_id, it]));
     const group = catalog.lessons.filter((x) => x.phase === activePhase);
-    const groupMinutes = group.reduce((acc, l) => acc + (Number(l.estimated_minutes) || 0), 0);
+    const groupMinutes = group.reduce(
+      (acc, l) => acc + (completed.has(l.id) ? 0 : computeEffectiveLessonDuration(l, planByIdForPhase.get(l.id)).minutes),
+      0
+    );
 
     const milestoneLi = $("stage-milestone-step");
     if (milestoneLi) {
@@ -836,17 +934,18 @@
     }
     if ($("phase-progress-label")) {
       $("phase-progress-label").textContent = term
-        ? isEn
-          ? `${lessonMatchCount} matching lessons across ${phases.length} stages`
-          : `${lessonMatchCount} bài khớp trên toàn bộ ${phases.length} chặng`
+        ? acrossStages
+          ? (isEn ? "Across all stages" : "Trong tất cả các chặng")
+          : phaseLabel(activePhase)
         : isEn
           ? `${group.length} lessons + 1 checkpoint · ${formatHoursEst(groupMinutes)}`
           : `${group.length} bài + 1 mốc kiểm tra · ${formatHoursEst(groupMinutes)}`;
     }
     if ($("lesson-filter-status")) {
+      const scopedLessonCount = acrossStages ? catalog.lessons.length : group.length;
       $("lesson-filter-status").textContent = isEn
-        ? `Showing ${lessonMatchCount}/${catalog.lessons.length} lessons`
-        : `Hiển thị ${lessonMatchCount}/${catalog.lessons.length} bài học`;
+        ? `Showing ${lessonMatchCount}/${scopedLessonCount} lessons`
+        : `Hiển thị ${lessonMatchCount}/${scopedLessonCount} bài học`;
     }
 
     const empty = $("no-lessons");
@@ -885,7 +984,6 @@
         if (advBtn) {
           advBtn.onclick = () => {
             activePhase = targetPhase;
-            if ($("lesson-search")) $("lesson-search").value = "";
             renderPhases();
             filterLessons();
             const prefersReduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
@@ -932,7 +1030,6 @@
       row.append(left, right);
       row.addEventListener("click", () => {
         activePhase = phase;
-        if ($("lesson-search")) $("lesson-search").value = "";
         renderPhases();
         filterLessons();
         renderProgressCard();
@@ -1018,6 +1115,9 @@
           item_key: `lesson:${id}`,
           completed: done,
         })
+        .then((res) => {
+          if (res?.active_plan) renderPlan(res.active_plan);
+        })
         .catch(() => {});
     }
   }
@@ -1029,6 +1129,21 @@
     renderTodaySchedule();
     renderProgressCard();
     if (selectedLesson && $("lesson-complete")) $("lesson-complete").checked = completed.has(selectedLesson);
+    if (selectedLesson && reader?.open && $("lesson-dialog-description")) {
+      const openLessonObj = lessons.get(selectedLesson);
+      if (openLessonObj) {
+        const planItemOpen = (lastPlan?.ordered_lessons || []).find((it) => it.lesson_id === selectedLesson) || null;
+        const openDur = computeEffectiveLessonDuration(openLessonObj, planItemOpen);
+        const durNodes = $("lesson-dialog-description").querySelectorAll(".lesson-spec-item");
+        const lastSpec = durNodes[durNodes.length - 1];
+        const textSpan = lastSpec?.querySelectorAll("span")?.[1];
+        if (textSpan) {
+          textSpan.textContent = completed.has(selectedLesson)
+            ? (isEn ? `Completed (~${openLessonObj.estimated_minutes} min base)` : `Đã hoàn thành (~${openLessonObj.estimated_minutes} phút gốc)`)
+            : (isEn ? `${openDur.minutes} min remaining` : `${openDur.minutes} phút ước tính`);
+        }
+      }
+    }
     reader?.querySelectorAll("[data-check-id]").forEach((button) => {
       const checked = itemChecks.has(button.dataset.checkId);
       button.classList.toggle("is-checked", checked);
@@ -1044,7 +1159,7 @@
     });
   }
 
-  function createCheckButton(checkId, label) {
+  function createCheckButton(checkId, label, serverSync = null) {
     const checked = itemChecks.has(checkId);
     const btn = node(
       "button",
@@ -1068,13 +1183,64 @@
       if (next) itemChecks.add(checkId);
       else itemChecks.delete(checkId);
       const lesson = lessons.get(selectedLesson);
+      const wasLessonDone = completed.has(lesson.id);
       const checkIds = lessonCheckIds(lesson);
-      if (checkIds.length && checkIds.every((id) => itemChecks.has(id))) completed.add(lesson.id);
+      const isLessonDoneNow = Boolean(checkIds.length && checkIds.every((id) => itemChecks.has(id)));
+      if (isLessonDoneNow) completed.add(lesson.id);
       else completed.delete(lesson.id);
+
+      let syncItemKey = null;
+      let syncCompleted = next;
+      if (serverSync?.kind === "unit" && serverSync.unit?.id) {
+        syncItemKey = `unit:${serverSync.unit.id}`;
+        syncCompleted = unitIsChecked(lesson, serverSync.unit, serverSync.unitIndex);
+        if (syncCompleted) itemChecks.add(syncItemKey);
+        else itemChecks.delete(syncItemKey);
+      } else if (serverSync?.kind === "practice" && serverSync.practiceId) {
+        syncItemKey = `practice:${serverSync.practiceId}`;
+        syncCompleted = next;
+        if (syncCompleted) itemChecks.add(syncItemKey);
+        else itemChecks.delete(syncItemKey);
+      }
+
       writeStorage(key(), [...completed]);
       writeStorage(itemChecksKey(), [...itemChecks]);
       refreshCompletion();
       if (next) celebrateCompletion(lesson.id, btn);
+
+      if (api && typeof api.updateLearningProgress === "function") {
+        const calls = [];
+        if (syncItemKey) {
+          calls.push(
+            api
+              .updateLearningProgress({
+                language: roadmapLanguage,
+                item_key: syncItemKey,
+                completed: syncCompleted,
+              })
+              .catch(() => null)
+          );
+        }
+        if (isLessonDoneNow !== wasLessonDone) {
+          calls.push(
+            api
+              .updateLearningProgress({
+                language: roadmapLanguage,
+                item_key: `lesson:${lesson.id}`,
+                completed: isLessonDoneNow,
+              })
+              .catch(() => null)
+          );
+        }
+        if (calls.length) {
+          Promise.all(calls).then((results) => {
+            const latestWithPlan = [...results].reverse().find((r) => r?.active_plan);
+            if (latestWithPlan?.active_plan) {
+              renderPlan(latestWithPlan.active_plan);
+            }
+          });
+        }
+      }
     });
     return btn;
   }
@@ -1112,10 +1278,14 @@
 
     const descHost = $('lesson-dialog-description');
     descHost.replaceChildren();
+    const planItemForModal = (lastPlan?.ordered_lessons || []).find((it) => it.lesson_id === id) || null;
+    const modalDur = computeEffectiveLessonDuration(lesson, planItemForModal);
     const specs = [
       ['auto_stories', isEn ? `${lesson.units.length} sub-lessons` : `${lesson.units.length} bài học nhỏ`],
       ['terminal', isEn ? `${lesson.practices.length} practices` : `${lesson.practices.length} bài thực hành`],
-      ['schedule', isEn ? `${lesson.estimated_minutes} min est.` : `${lesson.estimated_minutes} phút ước tính`],
+      ['schedule', completed.has(id)
+        ? (isEn ? `Completed (~${lesson.estimated_minutes} min base)` : `Đã hoàn thành (~${lesson.estimated_minutes} phút gốc)`)
+        : (isEn ? `${modalDur.minutes} min remaining` : `${modalDur.minutes} phút ước tính`)],
     ];
     specs.forEach(([iconName, text], idx) => {
       const span = node('span', null, 'lesson-spec-item');
@@ -1208,7 +1378,11 @@
         const actions = node('div', null, 'learning-reading__actions');
         actions.append(
           makeExternalButton(r.url, r.title, 'stitch-source-cta'),
-          createCheckButton(`${id}:u:${unit.id || unitIndex}:${r.id || rid}`, isEn ? `Mark ${r.title} as completed` : `Đánh dấu hoàn thành ${r.title}`)
+          createCheckButton(
+            `${id}:u:${unit.id || unitIndex}:${r.id || rid}`,
+            isEn ? `Mark ${r.title} as completed` : `Đánh dấu hoàn thành ${r.title}`,
+            { kind: "unit", unit, unitIndex }
+          )
         );
         block.append(info, actions);
         unitMain.append(block);
@@ -1245,7 +1419,11 @@
       kindPill.append(glyph(kindIcon, 'material-symbols-outlined practice-kind-icon'), node('span', kindText));
       cardHead.append(
         kindPill,
-        createCheckButton(`${id}:p:${pIdx}`, isEn ? `Mark ${practice.title} as completed` : `Đánh dấu hoàn thành ${practice.title}`)
+        createCheckButton(
+          `${id}:p:${pIdx}`,
+          isEn ? `Mark ${practice.title} as completed` : `Đánh dấu hoàn thành ${practice.title}`,
+          { kind: "practice", practiceId: practice.id }
+        )
       );
 
       const copyWrap = node('div', null, 'practice-card-copy');
@@ -1626,6 +1804,7 @@
     const doneCounter = $("today-done-counter");
     const startNextBtn = $("start-next-daily-btn");
     const startNextLabel = $("start-next-daily-label");
+    const weeklyScheduleBtn = $("open-today-schedule");
     const tasksPanel = $("today-panel-tasks");
     const weekPanel = $("today-panel-week");
     if (!catalog || !lessons || !summaryEl) return;
@@ -1642,7 +1821,6 @@
     const pending = candidateLessons.filter((x) => !completed.has(x.lesson.id));
     const nextLessonEntry = pending[0] || candidateLessons[0];
     const focusLesson = nextLessonEntry?.lesson || catalog.lessons[0];
-    const focusOrdinal = focusLesson ? lessonOrdinalById.get(focusLesson.id) || 1 : 1;
     const focusStageIdx = focusLesson ? Math.max(1, phases.indexOf(focusLesson.phase) + 1) : 1;
     const allCompleted = pending.length === 0 && catalog.lessons.length > 0;
 
@@ -1764,51 +1942,54 @@
     }
 
     const doneCount = checklistRows.filter((r) => r.done).length;
-    const lessonEstMins = focusLesson
-      ? Number(focusLesson.estimated_minutes) || 60
-      : checklistRows.reduce((acc, r) => acc + (r.minutes || 15), 0);
+    const dailyTotalMins = checklistRows.length
+      ? checklistRows.reduce((acc, r) => acc + (r.done ? 0 : (Number(r.minutes) || 15)), 0)
+      : 0;
+    const dailyScheduledMins = checklistRows.reduce((acc, r) => acc + (Number(r.minutes) || 15), 0);
+    const displayDailyMins = dailyTotalMins > 0 ? dailyTotalMins : dailyScheduledMins;
+    const nextTask = checklistRows.find((row) => !row.done);
+    const hasNext = Boolean(nextTask) || (!allCompleted && Boolean(focusLesson));
+    const nextTitle = nextTask?.title || focusLesson?.title;
+    const planned = Boolean(lastPlan);
 
     if (stageKicker) {
-      stageKicker.textContent = allCompleted
-        ? isEn
-          ? `Today · Completed all ${catalog.lessons.length} lessons`
-          : `Hôm nay · Đã hoàn thành ${catalog.lessons.length}/${catalog.lessons.length} bài`
-        : isEn
-          ? `Today · Stage ${pad2(focusStageIdx)} ${phaseLabel(focusLesson.phase)}`
-          : `Hôm nay · Chặng ${pad2(focusStageIdx)} ${phaseLabel(focusLesson.phase)}`;
+      stageKicker.hidden = !planned || !hasNext;
+      stageKicker.textContent = isEn ? "Next task" : "Việc tiếp theo";
     }
-    if (headingEl && focusLesson) {
-      headingEl.textContent = isEn
-        ? `Lesson ${pad2(focusOrdinal)} · ${focusLesson.title}`
-        : `Bài ${pad2(focusOrdinal)} · ${focusLesson.title}`;
+    if (headingEl) {
+      headingEl.textContent = !planned
+        ? (isEn ? "Your study plan" : "Kế hoạch học của bạn")
+        : hasNext
+          ? nextTitle
+          : (isEn ? "Study plan completed" : "Đã hoàn thành kế hoạch học");
     }
     if (doneCounter) {
-      doneCounter.textContent = isEn
-        ? `${checklistRows.length || 3} tasks · ~${lessonEstMins} min (estimated) · ${doneCount}/${checklistRows.length || 3} done`
-        : `${checklistRows.length || 3} việc · khoảng ${lessonEstMins} phút (ước tính) · ${doneCount}/${checklistRows.length || 3} đã xong`;
-    }
-    if (startNextLabel) {
-      startNextLabel.textContent = allCompleted
-        ? isEn
-          ? "Review lesson 01"
-          : "Ôn lại bài 01"
+      doneCounter.hidden = planned && (!hasNext || !checklistRows.length);
+      doneCounter.textContent = !planned
+        ? (isEn ? "Set a goal and choose your weekly study hours." : "Chọn mục tiêu và quỹ giờ mỗi tuần.")
         : isEn
-          ? `Start lesson ${pad2(focusOrdinal)}`
-          : `Bắt đầu bài ${pad2(focusOrdinal)}`;
+          ? `${doneCount}/${checklistRows.length} tasks done · ~${displayDailyMins} min (estimated)`
+          : `${doneCount}/${checklistRows.length} việc đã xong · khoảng ${displayDailyMins} phút (ước tính)`;
+    }
+    if (weeklyScheduleBtn) weeklyScheduleBtn.hidden = !planned;
+    if (startNextLabel) {
+      startNextLabel.textContent = !planned
+        ? (isEn ? "Configure roadmap" : "Thiết lập lộ trình")
+        : hasNext
+          ? (isEn ? "Continue studying" : "Tiếp tục học")
+          : (isEn ? "Edit study plan" : "Điều chỉnh lộ trình");
     }
     if (startNextBtn) {
       startNextBtn.onclick = () => {
-        if (focusLesson) openLesson(focusLesson.id);
+        if (!planned || !hasNext) openSettings();
+        else if (nextTask) nextTask.action();
+        else if (focusLesson) openLesson(focusLesson.id);
       };
     }
 
-    summaryEl.textContent = !allCompleted && focusLesson
-      ? isEn
-        ? `Current focus: ${focusLesson.id} — ${focusLesson.title}`
-        : `Trọng tâm hiện tại: ${focusLesson.id} — ${focusLesson.title}`
-      : isEn
-        ? "You have completed every lesson in the roadmap!"
-        : "Bạn đã hoàn thành toàn bộ bài học trong lộ trình!";
+    summaryEl.textContent = planned && hasNext
+      ? (isEn ? `Next task: ${nextTitle}` : `Việc tiếp theo: ${nextTitle}`)
+      : "";
 
     if (tasksPanel) {
       tasksPanel.replaceChildren();
@@ -1831,36 +2012,39 @@
       }
     }
 
-    if (weekPanel) {
-      weekPanel.replaceChildren();
-      if (lastPlan && Array.isArray(lastPlan.schedule) && lastPlan.schedule.length) {
-        for (const slot of lastPlan.schedule.slice(0, 16)) {
-          const l = lessons.get(slot.lesson_id);
-          const row = node("div", null, "v2-reader-resource v2-today-week-card");
-          const left = node("div", null, "v2-today-week-card__main");
-          const weekLabel = node(
-            "span",
-            isEn ? `Week ${slot.week}` : `Tuần ${slot.week}`,
-            "v2-today-week-card__week"
-          );
-          const title = node("strong", l ? `${slot.lesson_id} — ${l.title}` : slot.lesson_id, "v2-today-week-card__title");
-          left.append(weekLabel, title);
-          row.append(
-            left,
-            node("span", isEn ? `~${slot.minutes} min (estimated)` : `~${slot.minutes} phút (ước tính)`, "v2-today-week-card__time text-muted")
-          );
-          weekPanel.append(row);
-        }
-      } else {
-        const empty = node(
-          "p",
-          isEn
-            ? 'No weekly schedule generated yet. Click "Configure roadmap" to allocate lessons by week.'
-            : "Chưa tạo lịch phân bổ tuần. Bấm “Thiết lập lộ trình” để tạo.",
-          "v2-today-empty text-secondary"
-        );
-        weekPanel.append(empty);
+    if (weekPanel) renderWeeklySchedule(weekPanel);
+  }
+
+  function renderWeeklySchedule(weekPanel) {
+    weekPanel.replaceChildren();
+    const schedule = lastPlan?.schedule;
+    if (!Array.isArray(schedule) || !schedule.length) {
+      weekPanel.append(node(
+        "p",
+        isEn ? "No lessons scheduled by week yet." : "Chưa có bài học nào được xếp theo tuần.",
+        "v2-today-empty text-secondary"
+      ));
+      return;
+    }
+
+    const weekLists = new Map();
+    for (const slot of schedule) {
+      if (!weekLists.has(slot.week)) {
+        const group = node("div", null, "v2-today-week");
+        const title = node("h3", isEn ? `Week ${slot.week}` : `Tuần ${slot.week}`, "v2-today-week__heading");
+        const list = node("ol", null, "v2-today-week__items");
+        group.append(title, list);
+        weekLists.set(slot.week, list);
+        weekPanel.append(group);
       }
+
+      const lesson = lessons.get(slot.lesson_id);
+      const row = node("li", null, "v2-reader-resource v2-today-week-card");
+      row.append(
+        node("strong", lesson ? `${slot.lesson_id} — ${lesson.title}` : slot.lesson_id, "v2-today-week-card__title"),
+        node("span", isEn ? `~${slot.minutes} min (estimated)` : `~${slot.minutes} phút (ước tính)`, "v2-today-week-card__time text-muted")
+      );
+      weekLists.get(slot.week).append(row);
     }
   }
 
@@ -2069,6 +2253,9 @@
   $("lesson-search")?.addEventListener("input", () => {
     if (catalog) filterLessons();
   });
+  $("lesson-search-scope")?.addEventListener("change", () => {
+    if (catalog) filterLessons();
+  });
   $("clear-lesson-search")?.addEventListener("click", () => {
     if ($("lesson-search")) {
       $("lesson-search").value = "";
@@ -2148,18 +2335,38 @@
       updateCatalogSummaryLabels();
       renderProfileBanner(profile);
 
-      const saved = readStorage(key(), readStorage(`interviewus.java-lessons.${catalog.version}`, []));
-      completed = new Set(Array.isArray(saved) ? saved.filter((id) => lessons.has(id)) : []);
-      if (activeServerPlan && Array.isArray(activeServerPlan.completed_lesson_ids)) {
+      const hasAuthoritativeServerState = Boolean(
+        activeServerPlan &&
+        typeof activeServerPlan.catalog_version === "string" &&
+        activeServerPlan.catalog_version === catalog.version
+      );
+      const unwrappedServerPlan =
+        activeServerPlan?.active_plan || (Array.isArray(activeServerPlan?.ordered_lessons) ? activeServerPlan : null);
+
+      if (hasAuthoritativeServerState) {
+        completed = new Set();
+        itemChecks = new Set();
+      } else {
+        const legacyLessons =
+          roadmapLanguage === "java" ? readStorage(`interviewus.java-lessons.${catalog.version}`, []) : [];
+        const saved = readStorage(key(), legacyLessons);
+        completed = new Set(Array.isArray(saved) ? saved.filter((id) => lessons.has(id)) : []);
+        const legacyChecks =
+          roadmapLanguage === "java" ? readStorage(`interviewus.java-item-checks.${catalog.version}`, []) : [];
+        const savedChecks = readStorage(itemChecksKey(), legacyChecks);
+        itemChecks = new Set(Array.isArray(savedChecks) ? savedChecks.filter((x) => typeof x === "string") : []);
+      }
+
+      if (Array.isArray(activeServerPlan?.completed_lesson_ids)) {
         for (const cid of activeServerPlan.completed_lesson_ids) {
           if (lessons.has(cid)) completed.add(cid);
         }
       }
-      const savedChecks = readStorage(
-        itemChecksKey(),
-        readStorage(`interviewus.java-item-checks.${catalog.version}`, [])
-      );
-      itemChecks = new Set(Array.isArray(savedChecks) ? savedChecks.filter((x) => typeof x === "string") : []);
+      if (Array.isArray(unwrappedServerPlan?.completed_lesson_ids)) {
+        for (const cid of unwrappedServerPlan.completed_lesson_ids) {
+          if (lessons.has(cid)) completed.add(cid);
+        }
+      }
       if (activeServerPlan && Array.isArray(activeServerPlan.completed_item_keys)) {
         for (const rawKey of activeServerPlan.completed_item_keys) {
           if (typeof rawKey !== "string") continue;
@@ -2176,18 +2383,39 @@
       for (const id of completed) {
         for (const checkId of lessonCheckIds(lessons.get(id))) itemChecks.add(checkId);
       }
+      // Hydrate modal checkIds from server-persisted unit:* and practice:* keys across browsers/sessions.
+      for (const lesson of catalog.lessons) {
+        dedupLessonUnitsReadings(lesson).forEach(({ unit, unitIndex, readingIds }) => {
+          if (itemChecks.has(`unit:${unit.id}`) || itemChecks.has(unit.id)) {
+            for (const rid of readingIds) {
+              itemChecks.add(`${lesson.id}:u:${unit.id || unitIndex}:${resources.get(rid)?.id || rid}`);
+            }
+          }
+        });
+        (lesson.practices || []).forEach((practice, pIdx) => {
+          if (itemChecks.has(`practice:${practice.id}`) || itemChecks.has(practice.id)) {
+            itemChecks.add(`${lesson.id}:p:${pIdx}`);
+          }
+        });
+      }
+      if (hasAuthoritativeServerState) {
+        writeStorage(key(), [...completed]);
+        writeStorage(itemChecksKey(), [...itemChecks]);
+      }
 
       const firstPendingLesson = catalog.lessons.find((l) => !completed.has(l.id));
       activePhase = firstPendingLesson ? firstPendingLesson.phase : catalog.lessons[0].phase;
       renderChecks();
 
-      const stored = readStorage(planKey(), readStorage(`interviewus.java-plan.${catalog.version}`, null));
-      const unwrappedServerPlan =
-        activeServerPlan?.active_plan || (Array.isArray(activeServerPlan?.ordered_lessons) ? activeServerPlan : null);
+      const legacyPlan =
+        roadmapLanguage === "java" ? readStorage(`interviewus.java-plan.${catalog.version}`, null) : null;
+      const stored = readStorage(planKey(), legacyPlan);
       const candidatePlan =
         unwrappedServerPlan && Array.isArray(unwrappedServerPlan.ordered_lessons)
           ? unwrappedServerPlan
-          : stored?.plan;
+          : hasAuthoritativeServerState
+            ? null
+            : stored?.plan;
 
       if (
         candidatePlan &&

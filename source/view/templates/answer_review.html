@@ -3,7 +3,7 @@
 
 {% block title %}{{ 'Kết quả câu trả lời — interviewUS' | tr }}{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="/static/css/results.css?v={{ asset_v | default('20261204-v3') }}">
+<link rel="stylesheet" href="/static/css/results.css?v={{ asset_v | default('20261204-v3') }}&amp;ui=20261209-probe">
 {% endblock %}
 
 {% block content %}
@@ -39,6 +39,10 @@
           <div class="v2-prompt-inline-disclosure__body stack">
             <p id="review-question-prompt" class="review-question-prompt reading-measure" style="margin: 0;"></p>
             <pre id="review-question-code" class="code-block" tabindex="0" hidden></pre>
+            <div id="review-question-constraints-wrap" class="workspace-constraints-box v2-constraints-callout" hidden>
+              <h3 data-i18n-phrase="{{ 'Ràng buộc cần lưu ý' }}">{{ 'Ràng buộc cần lưu ý' | tr }}</h3>
+              <ul id="review-question-constraints" class="constraint-list"></ul>
+            </div>
           </div>
         </details>
       </div>
@@ -73,7 +77,6 @@
           <div class="v2-lens-answer-head">
             <div class="v2-lens-answer-head__title">
               <h2 id="saved-answer-heading" data-i18n-phrase="{{ 'Bài trả lời đã lưu của bạn (chỉ đọc)' }}">{{ 'Bài trả lời đã lưu của bạn (chỉ đọc)' | tr }}</h2>
-              <span class="v2-locked-pill" data-i18n-phrase="{{ 'Bản nộp đã khóa' }}">{{ 'Bản nộp đã khóa' | tr }}</span>
             </div>
             <div class="action-row v2-lens-answer-actions">
               <span class="text-muted v2-lens-word-count" id="detail-answer-meta">0</span>
@@ -88,8 +91,8 @@
             </div>
           </div>
 
-          <p class="v2-lens-guide" data-i18n-phrase="{{ 'Chọn một tiêu chí ở cột phải để làm sáng đoạn trích tương ứng trong bài viết. “Chưa đủ bằng chứng” không được tính thành 0 điểm.' }}">
-            {{ 'Chọn một tiêu chí ở cột phải để làm sáng đoạn trích tương ứng trong bài viết. “Chưa đủ bằng chứng” không được tính thành 0 điểm.' | tr }}
+          <p class="v2-lens-guide" data-i18n="display.evidence_criterion_guide">
+            {{ t('display.evidence_criterion_guide') }}
           </p>
 
           <div class="v2-lens-badges" aria-label="{{ 'Thống kê trích dẫn trên bài làm' | tr }}">
@@ -140,7 +143,7 @@
             <h2 id="criteria-heading" class="sr-only" data-i18n-phrase="{{ 'Tiêu chí rubric' }}">{{ 'Tiêu chí rubric' | tr }}</h2>
             <div id="criteria-list" class="criterion-list v2-criterion-list"></div>
 
-            <section id="active-criterion-panel" class="evidence-panel v2-active-criterion-panel" aria-labelledby="evidence-heading">
+            <section id="active-criterion-panel" class="evidence-panel v2-active-criterion-panel" aria-labelledby="evidence-heading" hidden>
               <div class="v2-active-criterion-panel__head sr-only">
                 <h3 id="evidence-heading" tabindex="-1">
                   <span id="evidence-panel-title" data-i18n-phrase="{{ 'Nhận xét và căn cứ đánh giá' }}">{{ 'Nhận xét và căn cứ đánh giá' | tr }}</span>
@@ -190,21 +193,26 @@
         <div class="v2-section-head">
           <div>
             <h2 id="probe-heading" data-i18n-phrase="{{ 'Hỏi đào sâu có giới hạn' }}">{{ 'Hỏi đào sâu có giới hạn' | tr }}</h2>
-            <p id="probe-policy" class="form-hint" style="margin: 2px 0 0;"></p>
+            <p id="probe-policy" class="form-hint"></p>
           </div>
         </div>
-        <p id="probe-reason" class="text-secondary"></p>
-        <p id="probe-prompt" class="editorial-prompt"></p>
+        <div class="v2-probe-content">
+          <div class="v2-probe-context">
+            <p id="probe-reason" class="text-secondary"></p>
+            <p id="probe-prompt" class="v2-probe-prompt"></p>
+          </div>
         <form id="probe-form" class="stack" hidden>
           <div class="form-field">
             <label class="form-label" for="probe-response" data-i18n-phrase="{{ 'Câu trả lời làm rõ (bài gốc vẫn giữ nguyên)' }}">{{ 'Câu trả lời làm rõ (bài gốc vẫn giữ nguyên)' | tr }}</label>
-            <textarea id="probe-response" class="form-textarea" rows="4" maxlength="5000"
+            <textarea id="probe-response" class="form-textarea" rows="5" maxlength="5000"
+                      aria-describedby="probe-prompt"
                       placeholder="{{ 'Bổ sung giải thích trực tiếp bằng văn bản cho tiêu chí đang hỏi đào sâu...' | tr }}" data-i18n-placeholder-phrase="{{ 'Bổ sung giải thích trực tiếp bằng văn bản cho tiêu chí đang hỏi đào sâu...' }}"></textarea>
           </div>
           <div class="action-row">
-            <button id="probe-submit" class="btn btn--secondary" type="submit" data-i18n-phrase="{{ 'Gửi câu trả lời làm rõ' }}">{{ 'Gửi câu trả lời làm rõ' | tr }}</button>
+            <button id="probe-submit" class="btn btn--primary" type="submit" data-i18n-phrase="{{ 'Gửi câu trả lời làm rõ' }}">{{ 'Gửi câu trả lời làm rõ' | tr }}</button>
           </div>
         </form>
+        </div>
         <div id="probe-error" class="alert alert--error" role="alert" hidden></div>
         <div id="probe-results" class="stack"></div>
         <p id="probe-variant-note" class="form-hint"></p>

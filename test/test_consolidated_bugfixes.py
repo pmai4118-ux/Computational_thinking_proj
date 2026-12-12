@@ -379,8 +379,10 @@ def test_seed_sync_backfills_missing_bilingual_questions_on_partial_sqlite_db(
     )
     with TestClient(app) as client:
         ensure_authenticated_client(client)
-        assert client.get("/api/questions").json()["total"] == 96
-        assert client.get("/api/dashboard").json()["kpis"]["question_bank_total"] == 96
+        expected_total = len(QuestionBankService().validate()[0].questions)
+        assert expected_total >= 96
+        assert client.get("/api/questions").json()["total"] == expected_total
+        assert client.get("/api/dashboard").json()["kpis"]["question_bank_total"] == expected_total
         en_replay = client.post(
             "/api/replays/cases/case.bt.idempotent_payment_webhook.en.v1/runs"
         )
@@ -621,6 +623,12 @@ def test_middleware_preserves_anonymous_cookie_and_never_deletes_fresh_auth_cook
             updated_at=now,
         )
     )
+    app.state.container.session_repo.save_draft(
+        SessionId("session.anon.real.flow"),
+        q0.ref,
+        "Saved pre-auth draft",
+        keep_in_history=True,
+    )
 
     with TestClient(app) as client:
         # 1. Stale/invalid account_* cookie IS purged on public GET when not replaced.
@@ -699,6 +707,17 @@ def test_dashboard_and_replays_hide_mid_session_scores_until_all_questions_answe
         "giao dịch nguyên tử tại cơ sở dữ liệu và viết kiểm thử đồng thời xác nhận kết quả."
     )
 
+    from source.Model.ids import VersionedRef
+    content_repo = app.state.container.content_repo
+
+    def _answer_for(q_dto: dict) -> str:
+        q_obj = content_repo.get_question(VersionedRef(QuestionId(q_dto["id"]), int(q_dto["version"])))
+        assert q_obj is not None
+        rubric = content_repo.get_rubric(q_obj.rubric_ref)
+        assert rubric is not None
+        parts = [f"{crit.label}: {' '.join(crit.expected_evidence)}" for crit in rubric.criteria]
+        return " ".join(parts) + " Đồng thời viết unit test pytest kiểm thử biên xác minh kết quả."
+
     with TestClient(app) as client:
         ensure_authenticated_client(client)
         session = client.post(
@@ -718,7 +737,7 @@ def test_dashboard_and_replays_hide_mid_session_scores_until_all_questions_answe
                     "question_id": q["id"],
                     "question_version": q["version"],
                     "client_submission_id": f"leak-check-{idx}",
-                    "text": long_answer,
+                    "text": _answer_for(q),
                 },
             )
             assert sub.status_code == 201
@@ -757,7 +776,7 @@ def test_dashboard_and_replays_hide_mid_session_scores_until_all_questions_answe
                     "question_id": q["id"],
                     "question_version": q["version"],
                     "client_submission_id": f"leak-check-{idx}",
-                    "text": long_answer,
+                    "text": _answer_for(q),
                 },
             )
             assert sub.status_code == 201
@@ -1206,8 +1225,8 @@ def test_setup_context_aware_from_candidate_profile_and_jd_analysis_plus_shell_d
         assert setup_intern.status_code == 200
         assert re.search(r'<option\b[^>]*value="java_backend"[^>]*selected', setup_intern.text)
         assert re.search(r'<option\b[^>]*value="intern"[^>]*selected', setup_intern.text)
-        assert "6 câu · đủ 4 dạng bài" in setup_intern.text
-        assert "6 câu (đủ 4 dạng)" in setup_intern.text
+        assert '<dd id="summary-count-text">6</dd>' in setup_intern.text
+        assert re.search(r'<li\b[^>]*id="slot-preview-7"[^>]*\bhidden\b', setup_intern.text)
 
         # 2. Create a JD analysis for Python Fresher and open /setup?jd_analysis_id=...
         jd_res = client.post(

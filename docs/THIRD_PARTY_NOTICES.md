@@ -60,3 +60,24 @@ copyright notices are preserved below.
 - License: MIT License (`MIT`) — `https://github.com/fastapi/fastapi/blob/0f7b6fd38a70f53680cc4b78123873c41c6ae04a/LICENSE`
 - Copyright Notice: Copyright (c) 2018 Sebastian Ramirez. Licensed under the MIT License.
 - Adaptation: Adapted into bilingual (VI + EN) async Python code-review questions (`review.bt.*`).
+
+### Auto-ingested Source (`source.auto.postgres_transaction_isolation_serializable`)
+- URL: `https://github.com/postgres/postgres/blob/872b20aa5649f9b90781961cbc404409783dab2b/doc/src/sgml/mvcc.sgml`
+- File: `doc/src/sgml/mvcc.sgml` @ commit `872b20aa5649f9b90781961cbc404409783dab2b`
+- License: `PostgreSQL` — `https://github.com/postgres/postgres/blob/872b20aa5649f9b90781961cbc404409783dab2b/COPYRIGHT`
+- Copyright Notice: Portions Copyright (c) 1996-2026, PostgreSQL Global Development Group. Portions Copyright (c) 1994, The Regents of the University of California. Licensed under The PostgreSQL License.
+- Approved Questions: `case.auto.serializable_write_skew_anomaly.vi.v1`, `case.auto.serializable_write_skew_anomaly.en.v1`
+
+### Auto-ingested Source (`source.auto.cpython_asyncio_task_cancellation`)
+- URL: `https://github.com/python/cpython/blob/90acf7155497286abfe02d5ea8c8563da63cdbc5/Doc/library/asyncio-task.rst`
+- File: `Doc/library/asyncio-task.rst` @ commit `90acf7155497286abfe02d5ea8c8563da63cdbc5`
+- License: `PSF-2.0` — `https://github.com/python/cpython/blob/90acf7155497286abfe02d5ea8c8563da63cdbc5/LICENSE`
+- Copyright Notice: Copyright (c) 2001-2026 Python Software Foundation; All Rights Reserved. Licensed under the PSF License Agreement Version 2.
+- Approved Questions: `prog.auto.asyncio_task_cancellation_cleanup.vi.v1`, `prog.auto.asyncio_task_cancellation_cleanup.en.v1`
+
+### Auto-ingested Source (`source.auto.owasp_sqli_dynamic_order_by_review`)
+- URL: `https://github.com/OWASP/CheatSheetSeries/blob/9a91ba5afc717829ef2dbc1b97feeaad65cc7510/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.md`
+- File: `cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.md` @ commit `9a91ba5afc717829ef2dbc1b97feeaad65cc7510`
+- License: `CC-BY-SA-4.0` — `https://github.com/OWASP/CheatSheetSeries/blob/9a91ba5afc717829ef2dbc1b97feeaad65cc7510/LICENSE`
+- Copyright Notice: Copyright (c) OWASP Foundation. Adapted material is shared under Creative Commons Attribution-ShareAlike 4.0 International (CC-BY-SA-4.0).
+- Approved Questions: `review.auto.sql_identifier_interpolation_review.vi.v1`, `review.auto.sql_identifier_interpolation_review.en.v1`

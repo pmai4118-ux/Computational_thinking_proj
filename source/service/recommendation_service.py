@@ -24,6 +24,7 @@ from source.Model.repositories.interfaces import (
     SessionRepository,
 )
 from source.service.interview_service import InterviewService, SessionExpiredError
+from source.service.java_track_adapter import adapt_question_for_track, adapt_rubric_for_track
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +73,8 @@ class QuestionOutcomeRecord:
     maximum_score: int | None
     unresolved_criteria_count: int
     confirmed_gap_criterion_ids: tuple[CriterionId, ...]
+    question_code_language: str | None = None
+    question_constraints: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -159,6 +162,8 @@ class RecommendationService:
             rubric = self._content_repo.get_rubric(answer.rubric_ref)
             if rubric is None or rubric.review.status is not ReviewStatus.APPROVED:
                 continue
+            question = adapt_question_for_track(question, session.track)
+            rubric = adapt_rubric_for_track(rubric, session.track, language=question.language)
             valid_skills = [sid for sid in dict.fromkeys(question.skill_ids) if sid in skill_labels]
             if not valid_skills:
                 continue
@@ -307,6 +312,7 @@ class RecommendationService:
             question = self._content_repo.get_question(question_ref)
             if question is None:
                 raise RuntimeError(f"Saved session references missing question {question_ref}.")
+            question = adapt_question_for_track(question, session.track)
             primary_skill = question.skill_ids[0]
             answer = latest_answers.get(question_ref)
             if answer is None:
@@ -320,6 +326,8 @@ class RecommendationService:
                         question_ref=question_ref,
                         question_prompt=question.prompt,
                         question_code=question.code,
+                        question_code_language=question.code_language,
+                        question_constraints=question.constraints,
                         answer_text=None,
                         failure_message=None,
                         retryable=False,
@@ -352,6 +360,8 @@ class RecommendationService:
                     question_ref=question_ref,
                     question_prompt=question.prompt,
                     question_code=question.code,
+                    question_code_language=question.code_language,
+                    question_constraints=question.constraints,
                     answer_text=answer.text,
                     failure_message=evaluation.failure_message if evaluation else None,
                     retryable=bool(

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 import json
 import logging
 from pathlib import Path
@@ -42,6 +42,7 @@ from source.service.diagnostic_selection_service import (
     coerce_jd_session_seed,
     resolve_target_question_count,
 )
+from source.service.java_track_adapter import adapt_question_for_track
 from source.service.notification_service import NotificationService
 
 DEFAULT_BLUEPRINTS_PATH = (
@@ -130,6 +131,32 @@ class SessionSnapshot:
     evaluated_count: int
     current_draft: str | None = None
     slot_categories: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class SessionTiming:
+    """Wall-clock timing for a session, including any time spent away."""
+
+    started_at: datetime | None
+    elapsed: timedelta | None
+
+    @classmethod
+    def from_session(cls, session: Session) -> SessionTiming:
+        started_at = session.created_at
+        if started_at is not None and started_at.tzinfo is None:
+            started_at = started_at.replace(tzinfo=UTC)
+        ended_at = session.updated_at
+        if started_at is None or ended_at is None or session.state not in {
+            SessionState.COMPLETED,
+            SessionState.ENDED_EARLY,
+        }:
+            return cls(started_at, None)
+
+        # The terminal transition records updated_at. Grading writes separately.
+        if ended_at.tzinfo is None:
+            ended_at = ended_at.replace(tzinfo=UTC)
+        elapsed = ended_at - started_at
+        return cls(started_at, elapsed if elapsed >= timedelta(0) else None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -697,7 +724,7 @@ class InterviewService:
 
     def list_owner_sessions(self, *, owner_token_hash: str) -> tuple[Session, ...]:
         """Present newest sessions first, consistently across repository adapters."""
-        sessions = self._session_repo.list_sessions_by_owner(owner_token_hash)
+        sessions = self._session_repo.list_history_sessions_by_owner(owner_token_hash)
 
         def history_order(session: Session) -> tuple[datetime, str]:
             created_at = session.created_at or datetime.min.replace(tzinfo=UTC)
@@ -714,6 +741,7 @@ class InterviewService:
         owner_token_hash: str,
         question_ref: VersionedRef[QuestionId],
         text: str,
+        keep_in_history: bool = False,
     ) -> None:
         session = self._require_owned_session(
             session_id=session_id, owner_token_hash=owner_token_hash
@@ -723,7 +751,7 @@ class InterviewService:
         if len(text) > 20_000:
             raise ValueError("Bản nháp tối đa 20.000 ký tự.")
         try:
-            self._session_repo.save_draft(session_id, question_ref, text)
+            self._session_repo.save_draft(session_id, question_ref, text, keep_in_history=keep_in_history)
         except AnswerLockedError as error:
             raise InvalidSessionStateError(str(error)) from error
 
@@ -983,6 +1011,7 @@ class InterviewService:
         if current_q_ref is not None:
             current_question = self._content_repo.get_question(current_q_ref)
             if current_question is not None:
+                current_question = adapt_question_for_track(current_question, session.track)
                 current_source = self._content_repo.get_source(current_question.source_id)
             current_answer = latest_by_q.get(current_q_ref)
             if current_answer is not None and self._evaluation_repo is not None:

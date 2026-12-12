@@ -1,0 +1,159 @@
+name: Weekly Question Bank Auto-Update
+
+on:
+  schedule:
+    # Runs once per week: Monday 02:00 UTC (09:00 AM GMT+7 Vietnam time)
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+    inputs:
+      count:
+        description: "Number of bilingual question pairs (vi + en) to generate"
+        required: false
+        default: "3"
+        type: string
+      category:
+        description: "Target category ('all' balances across all 4 interview categories)"
+        required: false
+        default: "all"
+        type: choice
+        options:
+          - all
+          - programming_knowledge
+          - technical_case
+          - algorithm_explanation
+          - ai_code_review
+      source_url:
+        description: "Optional explicit GitHub blob URL (https://github.com/owner/repo/blob/...)"
+        required: false
+        default: ""
+        type: string
+      run_calibration:
+        description: "Run Layer-4 live AI calibration grading (Strong / Partial / Nonsense)"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: weekly-question-bank-update
+  cancel-in-progress: false
+
+jobs:
+  generate-and-open-pr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout dev branch
+        uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0
+          token: ${{ secrets.AUTO_PR_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.7.12"
+
+      - name: Set up Python 3.11 and sync locked dependencies
+        run: |
+          uv python install 3.11
+          uv sync --locked
+
+      - name: Check AI credentials secret
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [[ -z "${GEMINI_API_KEY}" ]]; then
+            echo "::error::Missing repository secret GEMINI_API_KEY. Add GEMINI_API_KEY under Settings -> Secrets and variables -> Actions to enable weekly automated Question Pack generation and AI rubric calibration."
+            exit 1
+          fi
+
+      - name: Generate and validate 3 bilingual (vi + en) Question Packs
+        id: generate
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_INGESTION_MODEL: ${{ vars.GEMINI_INGESTION_MODEL || 'gemini-3.5-flash-lite' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          COUNT="${{ inputs.count || '3' }}"
+          CATEGORY="${{ inputs.category || 'all' }}"
+          SOURCE_URL="${{ inputs.source_url || '' }}"
+          EVAL_MODE="auto"
+          if [[ "${{ inputs.run_calibration }}" == "false" ]]; then
+            EVAL_MODE="skip"
+          fi
+
+          ARGS=(
+            generate
+            --count "${COUNT}"
+            --category "${CATEGORY}"
+            --generator auto
+            --evaluator "${EVAL_MODE}"
+            --pr-summary-out .local/weekly_pr_summary.md
+          )
+          if [[ -n "${SOURCE_URL}" ]]; then
+            ARGS+=(--source-url "${SOURCE_URL}")
+          fi
+
+          uv run --locked python -m source.service.question_ingestion_service "${ARGS[@]}"
+
+      - name: Run question-bank & ingestion regression tests
+        run: |
+          uv run --locked python -m pytest \
+            test/test_question_ingestion_pipeline.py \
+            test/test_c02_programming_question.py \
+            test/test_session_coverage.py \
+            test/test_api_contract.py \
+            -q
+
+      - name: Create staging branch and open Pull Request for review
+        env:
+          GH_TOKEN: ${{ secrets.AUTO_PR_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ -z "$(git status --porcelain -- 'data/staging/*.json')" ]]; then
+            echo "No new verified staged Question Packs were created; skipping PR."
+            exit 0
+          fi
+
+          DATE_TAG="$(date -u +%Y%m%d)"
+          BRANCH="content/auto-questions-${DATE_TAG}-${GITHUB_RUN_ID}"
+
+          git config user.name "interviewUS Question Bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -b "${BRANCH}"
+          git add data/staging/*.json
+          git commit -m "[AUTO] Stage weekly bilingual Question Packs (${DATE_TAG})"
+          git push -u origin "${BRANCH}"
+
+          if [[ -f .local/weekly_pr_summary.md ]]; then
+            cat .local/weekly_pr_summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          COMPARE_URL="https://github.com/${GITHUB_REPOSITORY}/compare/dev...${BRANCH}?expand=1"
+          set +e
+          PR_OUTPUT="$(gh pr create \
+            --base dev \
+            --head "${BRANCH}" \
+            --title "[AUTO] Weekly Question Bank Update — ${DATE_TAG} (VI + EN)" \
+            --body-file .local/weekly_pr_summary.md 2>&1)"
+          PR_EXIT=$?
+          set -e
+
+          if [[ ${PR_EXIT} -eq 0 ]]; then
+            echo "Pull Request created successfully: ${PR_OUTPUT}"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "**Pull Request:** ${PR_OUTPUT}" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Branch '${BRANCH}' was pushed successfully, but automatic PR creation was blocked (${PR_OUTPUT}). Open PR in 1 click: ${COMPARE_URL}"
+            {
+              echo ""
+              echo "> [!WARNING]"
+              echo "> Nhánh \`${BRANCH}\` đã được push lên GitHub thành công, nhưng GitHub Actions chưa được cấp quyền tự tạo Pull Request."
+              echo "> Tạo PR trong 1 cú bấm tại: [Compare & pull request (${BRANCH} -> dev)](${COMPARE_URL})"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi

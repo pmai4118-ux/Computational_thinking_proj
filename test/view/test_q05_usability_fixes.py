@@ -57,11 +57,14 @@ def test_q05_workspace_compacts_header_separates_secondary_actions_and_styles_co
     assert 'id="app-sidebar"' not in response.text
 
 
-def test_q05_workspace_guards_unsaved_navigation_and_uses_standard_saved_label() -> None:
+def test_q05_workspace_guards_unsaved_navigation_and_uses_a_single_save_toast() -> None:
     workspace_js = (STATIC_JS_DIR / "workspace.js").read_text(encoding="utf-8")
+    workspace_template = (ROOT_DIR / "source" / "view" / "templates" / "workspace.html").read_text(encoding="utf-8")
     assert "beforeunload" in workspace_js
     assert "api.saveDraft(sessionId" in workspace_js
-    assert "Bản nháp chưa lưu xong" in workspace_js
+    assert 'id="server-save-toast"' in workspace_template
+    assert 'id="draft-label"' not in workspace_template
+    assert 'id="save-exit"' not in workspace_template
     assert 'window.location.assign("/")' in workspace_js
 
 
@@ -153,26 +156,30 @@ def test_q05_welcome_and_summary_use_readable_session_labels_instead_of_raw_id_h
     welcome = ui_client.get("/interview")
     assert welcome.status_code == 200
     assert f"<strong>Phiên {session_id}</strong>" not in welcome.text
-    assert "Phiên luyện phỏng vấn" in welcome.text
-    assert f"<code>{session_id}</code>" in welcome.text
+    assert "Phiên phỏng vấn gần đây" in welcome.text
+    assert f'data-session-id="{session_id}"' in welcome.text
+    assert f"<code>{session_id}</code>" not in welcome.text
 
     completed_id = complete_ui_session["session_id"]
     summary = ui_client.get(f"/sessions/{completed_id}/summary")
     assert summary.status_code == 200
     assert f'<p class="eyebrow">Phiên {completed_id}</p>' not in summary.text
-    assert "Phiên luyện phỏng vấn" in summary.text
+    assert "Tổng kết phiên luyện tập" in summary.text
+    assert '<time datetime="' in summary.text
+    assert f"<code>{completed_id}</code>" not in summary.text
     assert f'data-session-id="{completed_id}"' in summary.text
 
 
-def test_q05_workspace_clarifies_persistent_draft_and_scripts_remove_api_jargon(
+def test_q05_workspace_clarifies_saved_exit_and_scripts_remove_api_jargon(
     ui_client: TestClient,
     ui_session: dict[str, object],
 ) -> None:
     session_id = ui_session["session_id"]
     workspace = ui_client.get(f"/sessions/{session_id}")
     assert workspace.status_code == 200
-    assert "Bản nháp được lưu để tiếp tục sau" in workspace.text
-    assert "Lưu và thoát" in workspace.text
+    assert 'name="action" value="save_exit"' in workspace.text
+    assert 'id="workspace-leave-dialog"' in workspace.text
+    assert "Bản nháp sẽ được lưu để bạn làm tiếp sau." in workspace.text
 
     exercise_js = (STATIC_JS_DIR / "exercise.js").read_text(encoding="utf-8")
     summary_js = (STATIC_JS_DIR / "summary.js").read_text(encoding="utf-8")

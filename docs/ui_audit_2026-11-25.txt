@@ -1,0 +1,83 @@
+RÀ SOÁT GIAO DIỆN DEMO - 25/11/2026
+
+Phạm vi
+- Nhánh Demo, commit a2ed9c3; không sửa mã ứng dụng, không làm nhiệm vụ Q06.
+- Chạy ứng dụng cục bộ với EVALUATION_PROVIDER=fixture và SQLite thử nghiệm riêng.
+  Fixture chỉ dùng để kiểm tra giao diện; không chứng minh chất lượng chấm của Antigravity.
+- Thao tác trên Codex In-app Browser ở desktop 1280 px và màn hình hẹp 320 px.
+- Đi qua: bắt đầu -> thiết lập -> câu 1/4 -> nộp bài -> xem tiêu chí/căn cứ ->
+  bài tập -> luyện lại với câu hỏi khác -> câu 2/4 -> kết thúc sớm -> tổng kết,
+  lịch sử và trạng thái không có bài tập khớp.
+- Kiểm tra bàn phím: Tab tới "Chuyển tới nội dung chính", Enter mở vùng nội dung,
+  Escape đóng xác nhận kết thúc sớm và trả focus về nút mở.
+- test/view: 36 passed (pytest, --basetemp riêng, tắt cacheprovider).
+- test/view/workspace_recovery.test.cjs: 7 passed (Node).
+- Ở viewport 320 px, các trang đã đo không tràn ngang toàn trang.
+
+VẤN ĐỀ ĐÃ TÁI HIỆN
+
+UI-01 | P2 | Một bài tập hiện thành nhiều thẻ lặp
+Bước tái hiện: Tạo phiên, trả lời ngắn câu closure Python, nộp bài và mở
+"Xem bài tập theo điểm thiếu". Kết quả: 3 thẻ cùng tiêu đề
+"Thực hành tách trạng thái mặc định và biến tự do trong closure Python",+cùng nguồn/hướng dẫn/nút "Luyện lại với câu hỏi khác". Chỉ phần lý do khác nhau
+theo 3 tiêu chí. Người học dễ hiểu nhầm thành 3 bài tập khác nhau và trang dài
+không cần thiết. Vùng liên quan: source/view/static/js/exercise.js,
+renderRecommendations() hiện tạo một thẻ cho mỗi recommendation.
+Đề xuất: gom theo exercise_id + version, hiển thị nhiều lý do trong một thẻ;
+kiểm tra các nút luyện lại không tạo lựa chọn trùng lặp.
+
+UI-02 | P2 | Liên kết "Về câu hỏi" dẫn tới trang không còn câu hỏi
+Bước tái hiện: Đã chấm câu 1, kết thúc phiên sớm ở câu 2, từ tổng kết mở
+"Xem căn cứ và tiêu chí", rồi bấm "Về câu hỏi". Kết quả: trang workspace
+hiện "Không còn câu hỏi đang chờ" và chỉ có nút mở tổng kết, buộc thêm một
+bước quay lại. Vùng liên quan: trang review và điều hướng theo trạng thái phiên.
+Đề xuất: khi phiên completed/ended_early, đổi liên kết thành "Về tổng kết"
+hoặc dẫn thẳng tới kết quả câu gốc.
+
+UI-03 | P3 | Lịch sử và tổng kết dùng mã phiên kỹ thuật làm nhãn chính
+Trang chủ hiển thị "Phiên session.practice.73eb..." và
+"Phiên session.a851..."; trang tổng kết cũng hiển thị mã tương tự.
+Không thấy thời điểm tạo hay nhãn câu hỏi để phân biệt các phiên cùng vai trò.
+Vùng liên quan: source/view/templates/welcome.html và summary.html.
+Đề xuất: nhãn "Phiên luyện ngày..." hoặc số thứ tự/ngữ cảnh dễ đọc;
+để ID ở chi tiết kỹ thuật nếu cần.
+
+UI-04 | P3 | Thông báo không có bài tập lộ thuật ngữ nội bộ
+Bước tái hiện: mở /exercises?skill_id=skill.unknown. Trang hiển thị
+"Không có bài tập trong phản hồi API khớp với lựa chọn này".
+Nút "Xem toàn bộ bài tập của phiên" hoạt động tốt, nhưng thông báo nên dùng
+ngôn ngữ người học, ví dụ "Chưa có bài tập phù hợp với kỹ năng này".
+
+QUAN SÁT CẦN XÁC NHẬN / GIỚI HẠN KIỂM TRA
+
+UI-05 | Cần xác nhận ở Chrome/Edge | Vị trí cuộn khi mở căn cứ
+Trong In-app Browser, từ thẻ kết quả ở trang tổng kết bấm
+"Xem căn cứ và tiêu chí" thì trang review đôi lần mở giữa nội dung thay vì
+đầu trang. Đã đo scrollY khoảng 1825 px ở viewport 320 px và 260 px ở
+desktop. Có thể liên quan cách trình duyệt khôi phục vị trí cuộn hoặc thao tác
+tự cuộn tới liên kết; chưa kết luận đây là lỗi trên mọi trình duyệt.
+
+UI-06 | Giới hạn thiết kế | Bản nháp chỉ tồn tại trong tab hiện tại
+Nhập bản nháp ở tab A, mở cùng phiên từ lịch sử trong tab B thì ô trả lời trống.
+Mã đang dùng sessionStorage, đúng với docs/ui_direction.md; không phải lỗi
+so với thiết kế hiện hành. Nếu người dùng đóng tab rồi mở lại phiên, bản nháp
+chưa gửi có thể không còn. Cần quyết định có chấp nhận giới hạn này trước
+release và diễn đạt rõ hơn cạnh ô nhập.
+
+UI-07 | Chỉ ở fixture | Phản hồi minh họa có thể trái với câu đã nhập
+Ví dụ nhập "Hai kết quả đều là 16 vì closure đọc giá trị step sau vòng lặp."
+thì fixture cho 0/6 vì câu ngắn, trong khi phần giải thích tiêu chí nêu trường
+hợp trả lời 1 và 9 hoặc sai cơ chế. Giao diện có huy hiệu "Dữ liệu minh họa";
+đây là heuristic fixture, không phải kết luận về Antigravity. Khi demo offline,
+nên dùng câu trả lời fixture khớp kịch bản hoặc tránh lời giải thích mâu thuẫn
+với đoạn trích đã lưu.
+
+KẾT LUẬN PHẠM VI NÀY
+- Không thấy lỗi chặn luồng chính trong các thao tác đã thử bằng fixture.
+- UI-01 và UI-02 là vấn đề trải nghiệm cụ thể; chưa xác định chúng là lỗi
+  chặn bàn giao theo tiêu chí Q06.
+- Chưa kiểm tra browser end-to-end bằng Antigravity thật trong lượt rà soát này;
+  cũng chưa xác nhận zoom trình duyệt 200%, mọi trình duyệt/thiết bị hay độ
+  chính xác của điểm AI. Các bài kiểm tra live trước đó nằm ở docs/DEMO_HANDOFF.md.
+- Lần chạy pytest đầu gặp quyền ghi .pytest_cache/thư mục tạm của môi trường;
+  chạy lại với --basetemp riêng và -p no:cacheprovider cho kết quả 36 passed.

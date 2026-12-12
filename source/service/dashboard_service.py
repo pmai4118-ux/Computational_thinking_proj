@@ -308,7 +308,7 @@ class DashboardService:
         }
 
         raw_sessions: tuple[Session, ...] = (
-            self._session_repo.list_sessions_by_owner(owner_token_hash)
+            self._session_repo.list_history_sessions_by_owner(owner_token_hash)
             if owner_token_hash
             else ()
         )
