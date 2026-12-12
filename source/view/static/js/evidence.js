@@ -71,7 +71,6 @@
   const detailMetBadge = document.querySelector("#detail-met-count-badge");
   const detailUnmetBadge = document.querySelector("#detail-unmet-count-badge");
   const detailUnresolvedBadge = document.querySelector("#detail-unresolved-count-badge");
-  const detailAnswerMeta = document.querySelector("#detail-answer-meta");
   const detailPanelSubtitle = document.querySelector("#detail-panel-subtitle");
   const unifiedFeedback = page.dataset.unifiedFeedback === "true";
   const sideBySideLens = page.dataset.sideBySide === "true";
@@ -176,12 +175,6 @@
     if (displayStatus === "partial") return "◐ ";
     if (displayStatus === "unmet") return "✕ ";
     return "? ";
-  }
-
-  function countWords(text) {
-    const trimmed = String(text || "").trim();
-    if (!trimmed) return 0;
-    return trimmed.split(/\s+/).length;
   }
 
   function truncateAtWordBoundary(value, maxChars = 120) {
@@ -764,10 +757,6 @@
           : "",
       ].filter(Boolean).join(" · ");
     }
-    if (detailAnswerMeta) {
-      const words = countWords(data.answer_text);
-      detailAnswerMeta.textContent = fmt("display.words", {n:words.toLocaleString(document.documentElement?.lang === "en" ? "en-US" : "vi-VN")}, `${words.toLocaleString("vi-VN")} từ`);
-    }
     if (jumpPrimaryUnmetBtn) {
       const hasGap = checks.some((c) => ["unmet", "partial"].includes(resolveDisplayStatus(c)));
       jumpPrimaryUnmetBtn.hidden = !hasGap;
@@ -846,14 +835,6 @@
       window.InterviewAnswerDocument.render(answerSource, data.answer_text || "");
     } else {
       answerSource.textContent = data.answer_text || "";
-    }
-    if (detailAnswerMeta) {
-      const words = countWords(data.answer_text || "");
-      detailAnswerMeta.textContent = fmt(
-        "display.words",
-        { n: words.toLocaleString(document.documentElement?.lang === "en" ? "en-US" : "vi-VN") },
-        `${words.toLocaleString("vi-VN")} từ`
-      );
     }
     highlightedAnswerText = null;
     highlightSegments = [];

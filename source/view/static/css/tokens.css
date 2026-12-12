@@ -592,7 +592,8 @@
   --mobile-topbar-height: 56px;
   --mobile-tabbar-height: 64px;
   --focus-topbar-height: 64px;
-  --layout-max-width: 1360px;
+  --layout-max-width: 100%;
+  --page-gutter: 36px;
   --layout-narrow-breakpoint: 48rem; /* 768px */
   --layout-phase-width: clamp(320px, 25vw, 390px);
   --layout-phase-width-compact: 300px;
@@ -626,6 +627,18 @@
   --dur-modal: 240ms;
   --transition-fast: 150ms var(--ease-out);
   --transition-normal: var(--dur-panel) var(--ease-out);
+}
+
+@media (max-width: 1199.98px) {
+  :root { --page-gutter: 28px; }
+}
+
+@media (max-width: 899.98px) {
+  :root { --page-gutter: 16px; }
+}
+
+@media (max-width: 359.98px) {
+  :root { --page-gutter: 12px; }
 }
 
 @media (max-width: 48rem) {

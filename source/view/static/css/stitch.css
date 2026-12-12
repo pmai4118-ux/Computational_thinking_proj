@@ -237,7 +237,9 @@
   }
 }
 
-body:has(dialog[open]) {
+/* Keep the viewport as the sticky sidebar's scroll container. A docked
+   non-modal dialog leaves the list scrollable. */
+html:has(dialog:modal) {
   overflow: hidden;
 }
 

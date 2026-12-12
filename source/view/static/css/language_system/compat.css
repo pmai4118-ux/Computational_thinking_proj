@@ -440,12 +440,6 @@ html[data-theme="dark"] .qb-chip.is-active {
   color: var(--color-primary);
 }
 
-html[data-theme="dark"] .qb-difficulty-button.is-active {
-  background: var(--color-accent-subtle);
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-}
-
 html[data-theme="dark"] .v2-roadmap-page .v2-lang-switch .v2-lang-btn.is-active,
 html[data-theme="dark"] .v2-roadmap-page .v2-lang-switch .v2-lang-btn[aria-pressed="true"] {
   background: var(--color-accent-subtle);
@@ -466,7 +460,7 @@ body[data-language-system-ui] :is(.lesson-description, .practice-card-copy p, .u
   font-size: 0.9375rem;
 }
 
-body[data-language-system-ui] :is(.stitch-source-cta, .lesson-open, .qb-difficulty-button, .qb-detail-tab) {
+body[data-language-system-ui] :is(.stitch-source-cta, .lesson-open, .qb-detail-tab) {
   font-size: 0.84375rem;
 }
 

@@ -11,6 +11,10 @@
   max-width: 100%;
 }
 
+#review-recovery-actions:not(:has(button:not([hidden]))) {
+  display: none;
+}
+
 .page-shell .v2-evidence-header.app-page-header {
   padding: 0;
   border-bottom: 0;
@@ -183,13 +187,6 @@
   gap: 10px;
 }
 
-.v2-lens-answer-head__title {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
 .v2-lens-answer-head h2 {
   margin: 0;
   font-family: var(--font-sans);
@@ -199,27 +196,11 @@
   color: var(--text-primary);
 }
 
-.v2-locked-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 10px;
-  border-radius: 6px;
-  background: var(--bg-sunken);
-  color: var(--text-secondary);
-  font-family: var(--font-sans);
-  font-size: 0.78125rem; /* 12.5px */
-  font-weight: 500;
-}
-
 .v2-lens-answer-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.v2-lens-word-count {
-  font-size: 0.78125rem;
 }
 
 .v2-lens-guide {

@@ -482,6 +482,7 @@
   {% if show_auth_controls and not is_focus_mode %}
   <script src="/static/js/notifications.js?v={{ asset_v }}" defer></script>
   {% endif %}
+  {% block overlays %}{% endblock %}
   {% block extra_scripts %}{% endblock %}
 </body>
 </html>

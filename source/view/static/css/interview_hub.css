@@ -8,7 +8,6 @@
   flex-direction: column;
   gap: 22px;
   width: 100%;
-  max-width: 1140px;
 }
 
 .page-shell .v2-setup-header.app-page-header {

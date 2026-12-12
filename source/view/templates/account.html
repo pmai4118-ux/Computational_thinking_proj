@@ -72,7 +72,7 @@
 
       <details class="v2-account-more"{% if profile_error %} open{% endif %}>
         <summary class="v2-account-more__summary">
-          <span data-i18n="account.more_details_toggle">{{ t('account.more_details_toggle') }}</span>
+          <span data-i18n="account.education_contact">{{ t('account.education_contact') }}</span>
           {{ icon('chevron-down', 16, 'ui-icon v2-account-more__chev') }}
         </summary>
         <div class="v2-account-form-grid v2-account-more__grid">
@@ -171,21 +171,43 @@
         </div>
       </form>
 
-      <!-- Card 3: Theme & Session Safety -->
       <section class="card v2-account-card" aria-labelledby="account-device-heading">
-        <div class="v2-account-card__head">
-          <h2 id="account-device-heading" data-i18n-phrase="Chế độ giao diện & An toàn phiên">{{ 'Chế độ giao diện & An toàn phiên' | tr }}</h2>
-          <p class="v2-account-card__desc" data-i18n-phrase="Chuyển giữa nền giấy sáng và nền tối. Tùy chọn lưu trên trình duyệt, không ảnh hưởng bài làm đã lưu máy chủ.">{{ 'Chuyển giữa nền giấy sáng và nền tối. Tùy chọn lưu trên trình duyệt, không ảnh hưởng bài làm đã lưu máy chủ.' | tr }}</p>
+        <h2 id="account-device-heading" data-i18n="account.device_heading">{{ t('account.device_heading') }}</h2>
+        <div class="v2-account-pref-row">
+          <div class="v2-account-pref-group">
+            <span class="v2-account-pref-label" data-i18n="settings.quick_theme">{{ t('settings.quick_theme') }}</span>
+            <div class="v2-theme-toggle v2-account-segmented v2-account-segmented--compact" role="group" aria-label="{{ t('settings.theme_group_aria') }}" data-i18n-aria-label="settings.theme_group_aria">
+              <button type="button" class="theme-switch__button v2-theme-btn" data-theme-mode="light" aria-pressed="true">
+                <span data-i18n="settings.theme_light">{{ t('settings.theme_light') }}</span>
+              </button>
+              <button type="button" class="theme-switch__button v2-theme-btn" data-theme-mode="dark" aria-pressed="false">
+                <span data-i18n="settings.theme_dark">{{ t('settings.theme_dark') }}</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="v2-account-pref-group">
+            <span class="v2-account-pref-label" data-i18n="settings.lang_title">{{ t('settings.lang_title') }}</span>
+            <div class="v2-lang-toggle v2-account-segmented v2-account-segmented--compact" role="group" aria-label="{{ t('settings.lang_group_aria') }}" data-i18n-aria-label="settings.lang_group_aria">
+              <button type="button" class="v2-lang-btn{% if active_lang == 'vi' %} is-active{% endif %}" data-lang-mode="vi" aria-pressed="{{ 'true' if active_lang == 'vi' else 'false' }}">Tiếng Việt (VI)</button>
+              <button type="button" class="v2-lang-btn{% if active_lang == 'en' %} is-active{% endif %}" data-lang-mode="en" aria-pressed="{{ 'true' if active_lang == 'en' else 'false' }}">English (EN)</button>
+            </div>
+          </div>
+
+          <div class="v2-account-pref-group">
+            <span class="v2-account-pref-label" data-i18n="settings.sound_title">{{ t('settings.sound_title') }}</span>
+            <div class="v2-theme-toggle v2-account-segmented v2-account-segmented--compact" role="group" aria-label="{{ t('settings.sound_group_aria') }}" data-i18n-aria-label="settings.sound_group_aria">
+              <button type="button" class="theme-switch__button v2-theme-btn" data-sound-mode="on" aria-pressed="true">
+                <span data-i18n="settings.sound_on">{{ t('settings.sound_on') }}</span>
+              </button>
+              <button type="button" class="theme-switch__button v2-theme-btn" data-sound-mode="off" aria-pressed="false">
+                <span data-i18n="settings.sound_off">{{ t('settings.sound_off') }}</span>
+              </button>
+            </div>
+          </div>
         </div>
 
-        <div class="v2-theme-toggle v2-account-segmented" role="group" aria-label="{{ t('settings.theme_group_aria') }}" data-i18n-aria-label="settings.theme_group_aria">
-          <button type="button" class="theme-switch__button v2-theme-btn" data-theme-mode="light" aria-pressed="true">
-            <span data-i18n-phrase="Sáng (Giấy ấm)">{{ 'Sáng (Giấy ấm)' | tr }}</span>
-          </button>
-          <button type="button" class="theme-switch__button v2-theme-btn" data-theme-mode="dark" aria-pressed="false">
-            <span data-i18n-phrase="Tối (Dịu mắt)">{{ 'Tối (Dịu mắt)' | tr }}</span>
-          </button>
-        </div>
+        <p class="v2-account-pref-note" data-i18n="settings.lang_desc">{{ t('settings.lang_desc') }}</p>
 
         <div class="v2-account-card__actions v2-account-card__actions--start">
           <form method="post" action="/auth/logout">
@@ -197,47 +219,6 @@
         </div>
       </section>
     </div>
-
-    <!-- Card 4: F18 / D15v3 Horizontal Preferences Card (Theme, Language & Sound) -->
-    <section class="card v2-account-card v2-account-prefs-card" aria-labelledby="account-prefs-heading">
-      <h2 id="account-prefs-heading" data-i18n="account.prefs_heading">{{ t('account.prefs_heading') }}</h2>
-
-      <div class="v2-account-pref-row">
-        <div class="v2-account-pref-group">
-          <span class="v2-account-pref-label" data-i18n="settings.quick_theme">{{ t('settings.quick_theme') }}</span>
-          <div class="v2-theme-toggle v2-account-segmented v2-account-segmented--compact" role="group" aria-label="{{ t('settings.theme_group_aria') }}" data-i18n-aria-label="settings.theme_group_aria">
-            <button type="button" class="theme-switch__button v2-theme-btn" data-theme-mode="light" aria-pressed="true">
-              <span data-i18n="settings.theme_light">{{ t('settings.theme_light') }}</span>
-            </button>
-            <button type="button" class="theme-switch__button v2-theme-btn" data-theme-mode="dark" aria-pressed="false">
-              <span data-i18n="settings.theme_dark">{{ t('settings.theme_dark') }}</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="v2-account-pref-group">
-          <span class="v2-account-pref-label" data-i18n="settings.lang_title">{{ t('settings.lang_title') }}</span>
-          <div class="v2-lang-toggle v2-account-segmented v2-account-segmented--compact" role="group" aria-label="{{ t('settings.lang_group_aria') }}" data-i18n-aria-label="settings.lang_group_aria">
-            <button type="button" class="v2-lang-btn{% if active_lang == 'vi' %} is-active{% endif %}" data-lang-mode="vi" aria-pressed="{{ 'true' if active_lang == 'vi' else 'false' }}">Tiếng Việt (VI)</button>
-            <button type="button" class="v2-lang-btn{% if active_lang == 'en' %} is-active{% endif %}" data-lang-mode="en" aria-pressed="{{ 'true' if active_lang == 'en' else 'false' }}">English (EN)</button>
-          </div>
-        </div>
-
-        <div class="v2-account-pref-group">
-          <span class="v2-account-pref-label" data-i18n="settings.sound_title">{{ t('settings.sound_title') }}</span>
-          <div class="v2-theme-toggle v2-account-segmented v2-account-segmented--compact" role="group" aria-label="{{ t('settings.sound_group_aria') }}" data-i18n-aria-label="settings.sound_group_aria">
-            <button type="button" class="theme-switch__button v2-theme-btn" data-sound-mode="on" aria-pressed="true">
-              <span data-i18n="settings.sound_on">{{ t('settings.sound_on') }}</span>
-            </button>
-            <button type="button" class="theme-switch__button v2-theme-btn" data-sound-mode="off" aria-pressed="false">
-              <span data-i18n="settings.sound_off">{{ t('settings.sound_off') }}</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <p class="v2-account-pref-note" data-i18n="settings.lang_desc">{{ t('settings.lang_desc') }}</p>
-    </section>
   </div>
 </div>
 {% endblock %}

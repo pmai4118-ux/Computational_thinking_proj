@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-import re
 
 from fastapi.testclient import TestClient
 
@@ -26,8 +25,11 @@ def test_question_bank_valid_difficulty_options_and_system_only_i18n(tmp_path: P
         vi_resp = client.get("/question-bank")
         assert vi_resp.status_code == 200
         assert '<html lang="vi">' in vi_resp.text
-        assert '</option value=' not in vi_resp.text
-        assert re.search(r'<option\b[^>]*value="foundational"[^>]*>Nền tảng</option>', vi_resp.text)
+        assert 'type="range" id="qb-difficulty"' in vi_resp.text
+        assert 'data-level="foundational" data-label="Nền tảng"' in vi_resp.text
+        assert 'for="qb-difficulty">Mọi độ khó</output>' in vi_resp.text
+        assert '>Chưa có câu hỏi đã duyệt ở mức này</h2>' in vi_resp.text
+        assert '>Xem mọi độ khó</button>' in vi_resp.text
         assert "Kho câu hỏi kỹ thuật" in vi_resp.text
         assert "Kiểm tra dấu ngoặc bằng ngăn xếp" in vi_resp.text
 
@@ -36,8 +38,12 @@ def test_question_bank_valid_difficulty_options_and_system_only_i18n(tmp_path: P
         assert '<html lang="en">' in en_resp.text
         assert en_resp.cookies.get("interviewus.lang") == "en"
         assert "Technical Question Bank" in en_resp.text
-        assert re.search(r'<option\b[^>]*value="foundational"[^>]*>Foundational</option>', en_resp.text)
-        assert "View question" in en_resp.text
+        assert 'data-level="foundational" data-label="Foundational"' in en_resp.text
+        assert 'for="qb-difficulty">All difficulties</output>' in en_resp.text
+        assert '>No approved questions at this difficulty yet</h2>' in en_resp.text
+        assert '>Show all difficulties</button>' in en_resp.text
+        assert 'aria-controls="qb-modal"' in en_resp.text
+        assert 'data-i18n="qb.view_question"' not in en_resp.text
         # The display follows the system locale; immutable source data remains in
         # the raw API, while eight legacy questions use display adaptations.
         assert "Validate brackets using a stack" in en_resp.text
@@ -46,6 +52,21 @@ def test_question_bank_valid_difficulty_options_and_system_only_i18n(tmp_path: P
         expected_en_cards = sum(1 for q in QuestionBankService().validate()[0].questions if q.language == "en")
         assert expected_en_cards >= 48
         assert en_resp.text.count('class="qb-card"') == expected_en_cards
+
+
+def test_account_groups_preferences_and_translates_optional_details(tmp_path: Path) -> None:
+    from test.fixtures.session_flow import ensure_authenticated_client
+
+    with _make_client(tmp_path) as client:
+        ensure_authenticated_client(client)
+        for lang, label in (("vi", "Thông tin học tập và liên hệ"), ("en", "Education and contact details")):
+            html = client.get(f"/auth/account?lang={lang}").text
+            assert label in html.split('<details class="v2-account-more"', 1)[1].split("</details>", 1)[0]
+            assert 'id="account-prefs-heading"' not in html
+            panel = html.split('id="account-device-heading"', 1)[1].split("</section>", 1)[0]
+            for key in ("theme", "lang", "sound"):
+                assert panel.count(f"data-{key}-mode=") == 2
+            assert 'action="/auth/logout"' in panel
 
 
 def test_notifications_page_renders_in_vi_and_en_with_search_clear(tmp_path: Path) -> None:

@@ -1,5 +1,6 @@
 {% set history_is_full = history_is_full | default(false) %}
-<section class="card session-history v2-history-card{% if history_is_full %} v2-history-card--full{% endif %}" aria-labelledby="history-heading" data-session-history data-history-scope="{{ 'all' if history_is_full else 'recent' }}">
+<section class="{{ 'card session-history v2-history-card v2-history-card--full' if history_is_full else 'intro-history' }}"
+         aria-labelledby="history-heading" data-session-history data-history-scope="{{ 'all' if history_is_full else 'recent' }}">
   <div class="v2-history-card__inner">
     {% if not history_is_full %}
       <div class="welcome-history__head v2-history-preview-head">
@@ -79,13 +80,6 @@
               {% if display and display.subtitle %}
                 <span class="session-item__meta">{{ display.subtitle }}</span>
               {% endif %}
-              {% if not history_is_full and display and display.started_label %}
-                <span class="session-item__meta">
-                  <span data-i18n="history.started">{{ t('history.started') }}</span>
-                  <time datetime="{{ display.started_iso }}">{{ display.started_label }}</time>
-                  {% if display.duration_label %}<span class="session-item__duration"> · {{ display.duration_label }}</span>{% endif %}
-                </span>
-              {% endif %}
             </div>
 
             <div class="v2-history-col v2-history-col--mode">
@@ -94,7 +88,11 @@
               {% elif item.progress.total_questions > 1 %}
                 <span data-i18n-phrase="Mô phỏng thực tế">{{ 'Mô phỏng thực tế' | tr }}</span>
               {% endif %}
-              <span>{% if item.progress.total_questions > 1 %} · {% endif %}{{ item.progress.answered_count }} / {{ item.progress.total_questions }} {{ 'questions' if current_lang() == 'en' else 'câu' }}{% if item.language is defined and item.language == 'en' %} · English{% endif %}</span>
+              {% set unit = ('question' if item.progress.total_questions == 1 else 'questions') if current_lang() == 'en' else 'câu' %}
+              <span class="session-item__count">{% if history_is_full and item.progress.total_questions > 1 %} · {% endif %}{{ item.progress.answered_count }} / {{ item.progress.total_questions }} {{ unit }}{% if item.language is defined and item.language == 'en' %} · English{% endif %}</span>
+              {% if not history_is_full and item.progress.total_questions > 0 %}
+                <progress aria-hidden="true" value="{{ item.progress.answered_count }}" max="{{ item.progress.total_questions }}"></progress>
+              {% endif %}
             </div>
 
             <div class="v2-history-col v2-history-col--status">
@@ -111,17 +109,15 @@
               {% endif %}
             </div>
 
-            {% if history_is_full %}
-              <div class="v2-history-col v2-history-col--date">
-                {% if display and display.started_label %}
-                  <span class="sr-only" data-i18n="history.started">{{ t('history.started') }}</span>
-                  <time datetime="{{ display.started_iso }}">{{ display.started_label }}</time>
-                  {% if display.duration_label %}<span class="session-item__duration"> · {{ display.duration_label }}</span>{% endif %}
-                {% else %}
-                  <span aria-hidden="true">—</span>
-                {% endif %}
-              </div>
-            {% endif %}
+            <div class="v2-history-col v2-history-col--date">
+              {% if display and display.started_label %}
+                <span class="sr-only" data-i18n="history.started">{{ t('history.started') }}</span>
+                <time datetime="{{ display.started_iso }}">{{ display.started_label }}</time>
+                {% if display.duration_label %}<span class="session-item__duration">{% if history_is_full %} · {% endif %}{{ display.duration_label }}</span>{% endif %}
+              {% else %}
+                <span aria-hidden="true">—</span>
+              {% endif %}
+            </div>
 
             <div class="v2-history-col v2-history-col--action">
               {% if state_val == "in_progress" %}

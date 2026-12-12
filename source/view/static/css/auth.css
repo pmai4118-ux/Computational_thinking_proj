@@ -613,7 +613,7 @@ body.auth-page .v2-auth-showcase-footnote {
    ========================================================================== */
 body.candidate-page-body .v2-account-page {
   width: 100%;
-  max-width: 1120px;
+  max-width: 100%;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -888,22 +888,17 @@ body.candidate-page-body .v2-account-segmented .v2-lang-btn[aria-pressed="true"]
   box-shadow: var(--shadow-e1, 0 1px 2px rgba(23, 24, 31, 0.06));
 }
 
-/* Row 3: Horizontal Preferences Card */
-body.candidate-page-body .v2-account-prefs-card {
-  gap: 14px;
-}
-
 body.candidate-page-body .v2-account-pref-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 16px 24px;
+  display: grid;
+  gap: 12px;
 }
 
 body.candidate-page-body .v2-account-pref-group {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
 }
 
 body.candidate-page-body .v2-account-pref-label {

@@ -51,8 +51,6 @@ body.dashboard-body .sr-only {
 
 body.dashboard-body .dashboard-page {
   width: 100%;
-  max-width: 1180px;
-  margin-inline: auto;
   display: flex;
   flex-direction: column;
   gap: 22px;

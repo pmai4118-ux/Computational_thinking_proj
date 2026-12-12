@@ -81,6 +81,8 @@ def test_recent_preview_shows_latest_three_and_preserves_session_actions(ui_clie
     page = ui_client.get(url)
     assert page.status_code == 200
     assert HistoryRows(page.text).ids == list(reversed(ids[-3:]))
+    assert page.text.index('data-session-history') < page.text.index('id="interview-examples-heading"')
+    assert page.text.count('<progress aria-hidden="true"') == 3
     assert 'href="/history" data-history-all' in page.text
     assert "Xem tất cả" in page.text
     assert f'href="/sessions/{ids[-1]}/summary"' in page.text
@@ -98,6 +100,7 @@ def test_full_history_is_newest_first_and_does_not_leak_another_owners_sessions(
     assert "Lịch sử phiên phỏng vấn" in page.text
     assert 'href="/history" aria-current="page"' in page.text
     assert "data-history-all" not in page.text
+    assert '<progress aria-hidden="true"' not in page.text
     with TestClient(ui_client.app) as stranger:
         from test.fixtures.session_flow import ensure_authenticated_client
 

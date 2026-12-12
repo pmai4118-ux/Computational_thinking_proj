@@ -255,6 +255,8 @@
 }
 
 .qb-chip__count {
+  flex-shrink: 0;
+  white-space: nowrap;
   min-width: 22px;
   padding: 1px 6px;
   border-radius: 999px;
@@ -288,50 +290,109 @@
 
 /* Difficulty Filter Row */
 .qb-difficulty-filter {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0, 19rem) 7.5rem;
+  justify-content: start;
   align-items: center;
-  gap: 8px;
+  gap: clamp(8px, 1vw, 16px);
   min-width: 0;
-}
-
-.qb-difficulty-filter select[hidden] {
-  display: none;
+  font-size: var(--text-body-sm, 0.875rem);
 }
 
 .qb-difficulty-label {
-  font: 500 var(--text-caption, 0.78125rem)/1.4 var(--font-sans);
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
-.qb-difficulty-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.qb-difficulty-button {
-  min-height: 36px;
-  padding: 6px 12px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-xs, 6px);
-  background: var(--bg-surface);
   color: var(--text-secondary);
-  font: 500 var(--text-caption, 0.78125rem)/1.35 var(--font-sans);
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+  font-weight: 500;
 }
 
-.qb-difficulty-button.is-active {
-  background: var(--primary-soft);
-  border-color: var(--primary-default);
+#qb-difficulty-value {
+  border-inline-start: 1px solid var(--border-strong);
+  padding-inline-start: clamp(8px, 1vw, 16px);
   color: var(--primary-default);
   font-weight: 600;
 }
 
-.qb-difficulty-button:focus-visible,
+.qb-scale {
+  --thumb-size: 18px;
+  position: relative;
+  min-width: 0;
+}
+
+/* The native thumb travels between centers, half a thumb in from each end. */
+.qb-scale__ticks {
+  position: absolute;
+  inset-inline: calc(var(--thumb-size) / 2);
+  top: calc(50% - 2px);
+  display: flex;
+  height: 4px;
+  pointer-events: none;
+}
+
+.qb-scale__ticks span {
+  position: relative;
+  flex: 1;
+  background: var(--border-strong);
+  color: var(--text-muted);
+}
+
+.qb-scale__ticks span:last-child {
+  flex: 0;
+}
+
+.qb-scale__ticks span::before {
+  content: "";
+  position: absolute;
+  inset: -3px auto -3px -1px;
+  width: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.qb-scale__ticks .is-past {
+  background: var(--primary-default);
+  color: var(--primary-default);
+}
+
+#qb-difficulty {
+  position: relative;
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+#qb-difficulty::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--thumb-size);
+  height: var(--thumb-size);
+  border: 2px solid var(--bg-surface);
+  border-radius: 50%;
+  background: var(--primary-default);
+  box-shadow: 0 0 0 1px var(--primary-default);
+}
+
+#qb-difficulty::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--thumb-size);
+  height: var(--thumb-size);
+  border: 2px solid var(--bg-surface);
+  border-radius: 50%;
+  background: var(--primary-default);
+  box-shadow: 0 0 0 1px var(--primary-default);
+}
+
+@media (forced-colors: active) {
+  .qb-scale__ticks { display: none; }
+  #qb-difficulty { appearance: auto; }
+  #qb-difficulty::-webkit-slider-thumb { appearance: auto; }
+}
+
+.qb-scale :focus-visible,
+.qb-card:has(:focus-visible),
 .qb-chip:focus-visible {
   outline: 2px solid var(--focus-ring-color);
   outline-offset: 2px;
@@ -423,15 +484,16 @@
 .qb-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 18px;
 }
 
 .qb-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
-  gap: 10px;
-  padding: 16px 18px;
+  gap: 12px;
+  padding: 20px 22px;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg, 14px);
   background: var(--bg-surface);
@@ -447,7 +509,7 @@
 .qb-card.is-selected {
   background: var(--primary-soft);
   border: 2px solid var(--primary-default);
-  padding: 15px 17px;
+  padding: 19px 21px;
 }
 
 .qb-card__head {
@@ -504,8 +566,8 @@
   margin: 0;
   color: var(--text-primary);
   font-weight: 600;
-  font-size: 1.0625rem;
-  line-height: 1.42;
+  font-size: 1.125rem;
+  line-height: 1.45;
   letter-spacing: -0.01em;
 }
 
@@ -532,14 +594,29 @@
 }
 
 .qb-card__excerpt {
-  margin: 2px 0 0;
-  color: var(--text-secondary);
-  font-size: var(--text-body-sm, 0.875rem);
-  line-height: 1.5;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  display: none;
+}
+
+.js-qb-detail {
+  border: 0;
+  background: none;
+  padding: 0;
+  text-align: left;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.js-qb-detail::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-lg);
+}
+
+.qb-card .qb-card__skills {
+  margin-top: auto;
 }
 
 .qb-skill-list {
@@ -565,37 +642,6 @@
 
 .qb-card.is-selected .qb-skill-list li {
   background: color-mix(in srgb, var(--bg-surface) 80%, var(--primary-soft));
-}
-
-.qb-card__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: auto;
-  padding-top: 6px;
-  border-top: 1px solid var(--border-hairline);
-}
-
-.qb-card__actions .btn {
-  flex: 1 1 auto;
-  min-height: 40px;
-  padding: 8px 14px;
-  border-radius: var(--radius-md, 10px);
-  font-size: var(--text-label, 0.8125rem);
-  font-weight: 500;
-  box-shadow: none;
-}
-
-.qb-card__actions .btn--secondary {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-default);
-  color: var(--text-primary);
-  justify-content: space-between;
-}
-
-.qb-card__actions .btn--secondary:hover {
-  background: var(--bg-sunken);
-  border-color: var(--border-strong);
 }
 
 /* ── Empty State & Errors ─────────────────────────────────────────────────── */
@@ -956,12 +1002,6 @@
     color: var(--text-primary);
   }
 
-  .qb-difficulty-button:not(.is-active):hover {
-    border-color: var(--border-strong);
-    background: var(--bg-sunken);
-    color: var(--text-primary);
-  }
-
   .qb-card:hover {
     transform: translateY(-2px);
     border-color: var(--border-strong);
@@ -991,19 +1031,32 @@ html[data-theme="dark"] .qb-chip.is-active .qb-chip__count {
   color: var(--primary-default);
 }
 
-html[data-theme="dark"] .qb-difficulty-button.is-active {
-  background: var(--primary-soft);
-  border-color: var(--primary-default);
-  color: var(--primary-default);
-}
-
 html[data-theme="dark"] .qb-card.is-selected {
   background: var(--primary-soft);
   border-color: var(--primary-default);
 }
 
 /* ── Responsive Breakpoints (Container, Tablet <= 899px, Mobile <= 767px) ─── */
-@container (max-width: 620px) {
+@media (min-width: 1100px) {
+  .qb-container.is-drawer-open {
+    width: calc(100% - min(560px, 40vw));
+  }
+
+  #qb-modal[open] {
+    width: min(560px, 40vw);
+    z-index: 20;
+  }
+}
+
+@container (min-width: 1320px) {
+  .qb-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@container (min-width: 1800px) {
+  .qb-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@container (max-width: 540px) {
   .qb-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1015,8 +1068,6 @@ html[data-theme="dark"] .qb-card.is-selected {
 
 @media (max-width: 899px), (pointer: coarse) {
   .qb-chip,
-  .qb-difficulty-button,
-  .qb-card__actions .btn,
   .qb-modal__nav-btn,
   .qb-modal__close-btn {
     min-height: 44px;
@@ -1056,11 +1107,11 @@ html[data-theme="dark"] .qb-card.is-selected {
   }
 
   .qb-card {
-    padding: 15px 16px;
+    padding: 17px 18px;
   }
 
   .qb-card.is-selected {
-    padding: 14px 15px;
+    padding: 16px 17px;
   }
 
   .qb-modal {
@@ -1101,6 +1152,11 @@ html[data-theme="dark"] .qb-card.is-selected {
 }
 
 @media (max-width: 480px) {
+  .qb-chip svg,
+  .qb-search__shortcut {
+    display: none;
+  }
+
   .qb-toolbar {
     flex-wrap: wrap;
   }
@@ -1117,15 +1173,10 @@ html[data-theme="dark"] .qb-card.is-selected {
   .qb-filter-chips .qb-chip:first-child {
     flex-basis: 100%;
   }
-
-  .qb-difficulty-button {
-    flex: 1 1 auto;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .qb-chip,
-  .qb-difficulty-button,
   .qb-card,
   .qb-search__field,
   .qb-modal__nav-btn,

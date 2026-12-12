@@ -80,20 +80,17 @@
       </section>
 
       <div class="qb-difficulty-filter">
-        <span class="qb-difficulty-label" data-i18n="qb.diff_label">{{ t('qb.diff_label') }}</span>
-        <select id="qb-difficulty" hidden aria-label="{{ t('qb.diff_label') }}">
-          <option value="all" data-i18n="qb.diff.all">{{ t('qb.diff.all') }}</option>
-          <option value="foundational" data-i18n="qb.diff.foundational">{{ t('qb.diff.foundational') }}</option>
-          <option value="applied" data-i18n="qb.diff.applied">{{ t('qb.diff.applied') }}</option>
-          <option value="intermediate" data-i18n="qb.diff.intermediate">{{ t('qb.diff.intermediate') }}</option>
-          <option value="advanced" data-i18n="qb.diff.advanced">{{ t('qb.diff.advanced') }}</option>
-        </select>
-        <div class="qb-difficulty-buttons" role="group" aria-label="{{ t('qb.diff_label') }}" data-i18n-aria-label="qb.diff_label">
-          <button type="button" class="qb-difficulty-button is-active" data-difficulty-pill="all" aria-pressed="true" data-i18n="qb.diff.all">{{ t('qb.diff.all') }}</button>
-          {% for difficulty, label in difficulty_labels.items() %}
-          <button type="button" class="qb-difficulty-button" data-difficulty-pill="{{ difficulty }}" aria-pressed="false" data-i18n="qb.diff.{{ difficulty }}">{{ label }}</button>
-          {% endfor %}
+        <label for="qb-difficulty" class="qb-difficulty-label" data-i18n="qb.diff_label">{{ t('qb.diff_label') }}</label>
+        {% set levels = [('all', t('qb.diff.all'))] + (difficulty_labels.items() | list) %}
+        <div class="qb-scale">
+          <div class="qb-scale__ticks" aria-hidden="true">
+            {% for key, label in levels %}
+            <span data-level="{{ key }}" data-label="{{ label }}"></span>
+            {% endfor %}
+          </div>
+          <input type="range" id="qb-difficulty" min="0" max="{{ levels|length - 1 }}" step="1" value="0" aria-valuetext="{{ levels[0][1] }}">
         </div>
+        <output id="qb-difficulty-value" for="qb-difficulty">{{ levels[0][1] }}</output>
       </div>
     </div>
 
@@ -133,7 +130,9 @@
           <div class="qb-card__question">
             {% set display_title = q.card_title or (card_copy[0] if card_copy else (q.prompt | truncate(90))) %}
             {% set display_excerpt = q.card_summary or (card_copy[1] if card_copy else '') %}
-            <h3 class="qb-card__title">{{ display_title }}</h3>
+            <h3 class="qb-card__title">
+              <button type="button" class="js-qb-detail" data-question-id="{{ q.id }}" aria-controls="qb-modal" aria-expanded="false">{{ display_title }}</button>
+            </h3>
             <p class="qb-card__meta">
               <span class="qb-difficulty" data-i18n="qb.diff.{{ q.difficulty }}">{{ difficulty_labels.get(q.difficulty, q.difficulty) }}</span>
               {% if q.criteria_count %}
@@ -150,17 +149,12 @@
             {% endfor %}
           </ul>
           {% endif %}
-          <div class="qb-card__actions">
-            <button type="button" class="btn btn--secondary js-qb-detail" data-question-id="{{ q.id }}">
-              <span data-i18n="qb.view_question">{{ t('qb.view_question') }}</span>
-              {{ icon('arrow-right', 15) }}
-            </button>
-            {% if account_authenticated %}
-            <button type="button" class="btn btn--primary js-qb-practice" data-question-id="{{ q.id }}" data-i18n="qb.practice_question">{{ t('qb.practice_question') }}</button>
-            {% endif %}
-          </div>
         </article>
         {% endfor %}
+      </div>
+      <div class="qb-empty" id="qb-empty-level" hidden>
+        <h2>{{ 'No approved questions at this difficulty yet' if is_en else 'Chưa có câu hỏi đã duyệt ở mức này' }}</h2>
+        <button class="btn btn--secondary" id="qb-reset-level" type="button">{{ 'Show all difficulties' if is_en else 'Xem mọi độ khó' }}</button>
       </div>
       <div class="qb-empty" id="qb-empty" hidden>
         <span class="qb-empty__icon" aria-hidden="true">{{ icon('search', 24) }}</span>
@@ -173,6 +167,9 @@
   </div>
 </section>
 
+{% endblock %}
+
+{% block overlays %}
 <dialog class="stitch-modal app-dialog qb-modal" id="qb-modal" aria-labelledby="qb-modal-title">
   <header class="app-dialog__header qb-modal__header">
     <div class="qb-drawer-meta" id="qb-drawer-meta">
@@ -189,7 +186,6 @@
   <footer class="app-dialog__footer qb-modal__footer">
     <p class="qb-drawer-footer-note">{{ '1-question practice · Instant results (1/1)' if is_en else 'Phiên luyện 1 câu · Mở kết quả ngay (1/1)' }}</p>
     <div class="qb-modal__footer-actions">
-      <button type="button" class="btn btn--ghost btn--sm" id="qb-modal-done" data-i18n="qb.modal_done">{{ t('qb.modal_done') }}</button>
       {% if account_authenticated %}
       <button type="button" class="btn btn--primary" id="qb-modal-practice-btn" disabled>
         {{ icon('arrow-right', 16) }}
