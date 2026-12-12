@@ -1,10 +1,17 @@
+/* ==========================================================================
+ * F19 · Bộ sưu tập huy hiệu (/badges) — V3 Warm Paper + Editorial Cobalt
+ * Harmonized onto V3 canvas, surface, and Editorial Cobalt progress tokens,
+ * 3-column responsive badge grid, local SVG badge art, and quest milestones.
+ * Flat surface styling only; no legacy teal hexes.
+ * ========================================================================== */
+
 body.badges-body .badges-page {
   width: 100%;
   max-width: var(--layout-max-width, 1520px);
   margin-inline: auto;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 24px;
   color: var(--text-primary);
   font-family: var(--font-sans);
 }
@@ -18,30 +25,32 @@ body.badges-body .badges-hero {
 
 body.badges-body .badges-hero__copy {
   max-width: 650px;
+  min-width: 0;
 }
 
 body.badges-body .badges-kicker {
-  margin: 0 0 8px;
+  margin: 0 0 6px;
   color: var(--primary-default);
-  font-size: 13px;
-  font-weight: 650;
+  font-size: var(--text-label, 13px);
+  line-height: 20px;
+  font-weight: 600;
 }
 
 body.badges-body .badges-hero h1 {
   margin: 0;
   color: var(--text-primary);
-  font-size: clamp(26px, 3vw, 34px);
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  line-height: 1.2;
+  font-size: clamp(26px, 3vw, 32px);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
 }
 
 body.badges-body .badges-hero__description {
   max-width: 58ch;
-  margin: 10px 0 0;
+  margin: 8px 0 0;
   color: var(--text-secondary);
   font-size: 15px;
-  line-height: 1.65;
+  line-height: 1.55;
 }
 
 body.badges-body .badges-hero__actions {
@@ -63,6 +72,7 @@ body.badges-body .badges-count {
   gap: 8px;
   margin: 0;
   color: var(--text-secondary);
+  font-size: var(--text-label, 13px);
   white-space: nowrap;
 }
 
@@ -74,18 +84,21 @@ body.badges-body .badges-count strong {
 }
 
 body.badges-body .badges-start-link {
+  min-height: 44px;
   gap: 8px;
   white-space: nowrap;
+  touch-action: manipulation;
 }
 
 body.badges-body .badges-catalog-note {
   margin: 0;
   padding: 12px 16px;
+  border: 1px solid var(--border-default);
   border-left: 3px solid var(--primary-default);
-  border-radius: 0 var(--radius-md, 10px) var(--radius-md, 10px) 0;
+  border-radius: 8px;
   background: var(--bg-surface);
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: var(--text-body-sm, 14px);
   line-height: 1.55;
 }
 
@@ -104,9 +117,24 @@ body.badges-body .badge-card {
   gap: 12px;
   padding: 20px;
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg, 16px);
+  border-radius: 14px;
   background: var(--bg-surface);
-  box-shadow: 0 2px 8px rgb(23 24 31 / 4%);
+  box-shadow: var(--shadow-e1, 0 1px 2px rgba(23, 24, 31, 0.06));
+  transition: border-color var(--dur-ui, 160ms) var(--ease-out, ease),
+    transform var(--dur-ui, 160ms) var(--ease-out, ease),
+    box-shadow var(--dur-ui, 160ms) var(--ease-out, ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  body.badges-body .badge-card:hover {
+    border-color: var(--border-strong);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(23, 24, 31, 0.08);
+  }
+
+  body.badges-body .badge-card[data-earned="true"]:hover {
+    border-color: var(--status-met-text);
+  }
 }
 
 body.badges-body .badge-card[data-earned="true"] {
@@ -118,8 +146,8 @@ body.badges-body .badge-card__state {
   align-items: center;
   justify-self: start;
   gap: 6px;
-  min-height: 25px;
-  padding: 4px 9px;
+  min-height: 26px;
+  padding: 4px 10px;
   border-radius: 999px;
   background: var(--bg-sunken);
   color: var(--text-secondary);
@@ -136,7 +164,7 @@ body.badges-body .badge-card__art {
   display: grid;
   place-items: center;
   overflow: hidden;
-  border-radius: var(--radius-md, 10px);
+  border-radius: 10px;
   background: var(--bg-sunken);
 }
 
@@ -154,8 +182,13 @@ body.badges-body .badge-card__art img {
 }
 
 body.badges-body .badge-card[data-earned="false"] .badge-card__art img {
-  filter: grayscale(1) brightness(.72);
-  opacity: .52;
+  filter: grayscale(1) brightness(0.76);
+  opacity: 0.56;
+}
+
+html[data-theme="dark"] body.badges-body .badge-card[data-earned="false"] .badge-card__art img {
+  filter: grayscale(1) brightness(0.95);
+  opacity: 0.52;
 }
 
 body.badges-body .badge-card[data-earned="true"] .badge-card__art img {
@@ -166,22 +199,22 @@ body.badges-body .badge-card[data-earned="true"] .badge-card__art img {
 body.badges-body .badge-card__copy h2 {
   margin: 0;
   color: var(--text-primary);
-  font-size: 18px;
-  font-weight: 650;
-  line-height: 1.4;
+  font-size: var(--text-h3, 18px);
+  font-weight: 600;
+  line-height: 1.44;
 }
 
 body.badges-body .badge-card__criteria-label {
-  margin: 12px 0 4px;
+  margin: 8px 0 3px;
   color: var(--text-muted);
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 body.badges-body .badge-card__criteria {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: var(--text-body-sm, 14px);
   line-height: 1.55;
 }
 
@@ -189,8 +222,8 @@ body.badges-body .badge-card__mission {
   align-self: end;
   min-width: 0;
   padding: 12px;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md, 10px);
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
   background: var(--bg-canvas);
 }
 
@@ -201,11 +234,13 @@ body.badges-body .badge-mission__heading {
   gap: 10px;
   color: var(--text-secondary);
   font-size: 12px;
+  font-weight: 500;
 }
 
 body.badges-body .badge-mission__heading strong {
   color: var(--text-primary);
   font-size: 12px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -241,8 +276,8 @@ body.badges-body .badge-mission__markers {
 }
 
 body.badges-body .badge-mission__markers li {
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
   border: 1px solid var(--border-strong);
   border-radius: 50%;
   background: var(--bg-surface);
@@ -264,8 +299,8 @@ body.badges-body .badge-milestone-list {
   margin: 10px 0 0;
   padding: 0;
   color: var(--text-muted);
-  font-size: 11px;
-  line-height: 1.4;
+  font-size: 11.5px;
+  line-height: 1.45;
   list-style: none;
 }
 
@@ -295,7 +330,7 @@ body.badges-body .badge-milestone-list__check {
 body.badges-body .badge-milestone-list li.is-complete .badge-milestone-list__check {
   border-color: var(--status-met-text);
   background: var(--status-met-text);
-  color: var(--bg-surface);
+  color: var(--on-primary);
 }
 
 @media (max-width: 1120px) {
@@ -349,8 +384,10 @@ body.badges-body .badge-milestone-list li.is-complete .badge-milestone-list__che
 }
 
 @media (prefers-reduced-motion: reduce) {
+  body.badges-body .badge-card,
   body.badges-body .badge-card__art img,
   body.badges-body .badge-mission__track > span {
     transition: none;
+    transform: none;
   }
 }

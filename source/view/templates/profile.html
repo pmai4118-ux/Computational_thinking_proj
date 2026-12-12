@@ -133,7 +133,10 @@
                     {% else %}
                       <div class="v2-seq-box">
                         <ol class="v2-seq-dots" aria-label="{{ 'Chuỗi trạng thái qua các phiên' | tr }}">
-                          <li class="v2-seq-dot v2-seq-dot--unresolved" title="{{ 'Chưa đủ bằng chứng' | tr }}">
+                          <li class="v2-seq-dot v2-seq-dot--unresolved"
+                              tabindex="0"
+                              title="{{ 'Chưa đủ bằng chứng' | tr }}"
+                              aria-label="{{ 'Chưa đủ bằng chứng' | tr }}">
                             {{ icon('help-circle', 15) }}
                           </li>
                         </ol>
