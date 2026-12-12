@@ -1,4 +1,4 @@
-/* Notebook V2 Activity Presentation: skeletons, progress meter, and bounded result reveal. */
+/* Figma V3 Activity Presentation: skeletons, progress meter, and bounded result reveal. */
 .activity-card {
   position: relative;
   display: grid;
@@ -29,8 +29,8 @@
   border-radius: var(--radius-lg);
   display: grid;
   place-items: center;
-  color: var(--on-primary, #FFFFFF);
-  background: var(--primary-default, #0B4E4A);
+  color: var(--on-primary);
+  background: var(--primary-default);
   box-shadow: none;
 }
 
@@ -51,7 +51,7 @@
 .activity-orbit--outer {
   inset: 0;
   border: 1px solid var(--border-strong);
-  border-top: 2px solid var(--primary-default, #0B4E4A);
+  border-top: 2px solid var(--primary-default);
   animation: activity-spin 3.8s linear infinite;
 }
 
@@ -68,7 +68,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--primary-default, #0B4E4A);
+  background: var(--primary-default);
   box-shadow: none;
 }
 
@@ -138,7 +138,7 @@
   overflow: hidden;
   background: var(--bg-sunken);
   margin-top: 16px;
-  color: var(--primary-default, #0B4E4A);
+  color: var(--primary-default);
 }
 
 .activity-meter::-webkit-progress-bar {
@@ -148,13 +148,13 @@
 
 .activity-meter::-webkit-progress-value {
   border-radius: 9999px;
-  background: var(--primary-default, #0B4E4A);
+  background: var(--primary-default);
   transition: width 320ms var(--ease-out, ease);
 }
 
 .activity-meter::-moz-progress-bar {
   border-radius: 9999px;
-  background: var(--primary-default, #0B4E4A);
+  background: var(--primary-default);
 }
 
 .activity-meter:indeterminate {
@@ -248,7 +248,7 @@
 
 @keyframes activity-breathe {
   50% {
-    box-shadow: 0 6px 28px rgba(10, 110, 100, 0.32);
+    box-shadow: 0 6px 24px rgba(33, 58, 143, 0.24);
     transform: scale(1.035);
   }
 }
@@ -289,8 +289,9 @@
     border-radius: var(--radius-sm);
   }
 
-  .activity-core .material-symbols-outlined {
-    font-size: 18px;
+  .activity-core svg {
+    width: 18px;
+    height: 18px;
   }
 
   .activity-orbit--inner {

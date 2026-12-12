@@ -4,11 +4,11 @@
 {% set active_lang = lang | default(current_lang()) %}
 {% block title %}{% if mode == 'register' %}{{ 'Tạo tài khoản' | tr }}{% else %}{{ 'Đăng nhập' | tr }}{% endif %} — interviewUS{% endblock %}
 {% block body_class %}auth-page{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/auth.css?v={{ asset_v | default('20261204-v3') }}">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/auth.css?v={{ asset_v | default('20261211-v3') }}">{% endblock %}
 
 {% block content %}
 <div class="v2-auth-shell">
-  <!-- Left Column: Form (D01 640px / 44.44% split) -->
+  <!-- Left Column: Form (F10 / D01v3 640px / 44.44% split) -->
   <section class="v2-auth-form-col" aria-labelledby="auth-heading">
     <div class="v2-auth-form-box">
       <div class="v2-auth-topbar">
@@ -72,16 +72,15 @@
             {% endif %}
           </div>
           <div class="v2-password-wrap">
-            <input id="auth-password" name="password" class="form-input v2-auth-input" type="password" autocomplete="{% if mode == 'register' %}new-password{% else %}current-password{% endif %}" placeholder="{% if mode == 'register' %}{{ 'Ít nhất 8 ký tự' | tr }}{% else %}••••••••••••{% endif %}"{% if mode == 'register' %} data-i18n-placeholder-phrase="Ít nhất 8 ký tự" aria-describedby="auth-password-help"{% endif %} minlength="{% if mode == 'register' %}8{% else %}1{% endif %}" maxlength="256" required>
+            <input id="auth-password" name="password" class="form-input v2-auth-input" type="password" autocomplete="{% if mode == 'register' %}new-password{% else %}current-password{% endif %}" placeholder="{% if mode == 'register' %}{{ 'Ít nhất 8 ký tự' | tr }}{% else %}••••••••••••{% endif %}"{% if mode == 'register' %} data-i18n-placeholder-phrase="Ít nhất 8 ký tự"{% endif %} aria-describedby="auth-password-help" minlength="{% if mode == 'register' %}8{% else %}1{% endif %}" maxlength="256" required>
             <button class="v2-password-toggle" type="button" data-password-toggle="auth-password" data-password-label="{{ 'mật khẩu' | tr }}" data-i18n-data-password-label-phrase="mật khẩu" aria-controls="auth-password" aria-label="{{ 'Hiện mật khẩu' | tr }}" data-i18n-aria-label-phrase="Hiện mật khẩu" aria-pressed="false">
               <span class="v2-eye-icon" data-eye-icon="show">{{ icon('eye', 18) }}</span>
               <span class="v2-eye-icon" data-eye-icon="hide" hidden>{{ icon('eye-off', 18) }}</span>
             </button>
           </div>
           <p class="form-error v2-auth-field-error" id="auth-password-error" role="alert" hidden></p>
-          {% if mode == 'register' %}
-            <p class="v2-auth-hint" id="auth-password-help" data-i18n-phrase="Tối thiểu 8 ký tự · Hỗ trợ trình quản lý mật khẩu trình duyệt.">{{ 'Tối thiểu 8 ký tự · Hỗ trợ trình quản lý mật khẩu trình duyệt.' | tr }}</p>
-          {% else %}
+          <p class="v2-auth-hint" id="auth-password-help" data-i18n-phrase="Tối thiểu 8 ký tự · Hỗ trợ trình quản lý mật khẩu trình duyệt.">{{ 'Tối thiểu 8 ký tự · Hỗ trợ trình quản lý mật khẩu trình duyệt.' | tr }}</p>
+          {% if mode != 'register' %}
             <p class="v2-auth-forgot-note" id="auth-forgot-note" hidden data-i18n-phrase="Trong bản triển khai cục bộ hiện tại, tính năng gửi email đặt lại mật khẩu chưa bật. Hãy liên hệ giảng viên / quản trị môi trường hoặc tạo tài khoản mới để tiếp tục luyện tập.">{{ 'Trong bản triển khai cục bộ hiện tại, tính năng gửi email đặt lại mật khẩu chưa bật. Hãy liên hệ giảng viên / quản trị môi trường hoặc tạo tài khoản mới để tiếp tục luyện tập.' | tr }}</p>
           {% endif %}
         </div>
@@ -108,19 +107,10 @@
           {% endif %}
         </button>
       </form>
-
-      <div class="v2-auth-progressive-note">
-        {% if mode == 'register' %}
-          <a class="v2-auth-progressive-note__link" href="/auth/login?next={{ next_url | urlencode }}" data-i18n-phrase="Đã có tài khoản? Chuyển tab ‘Đăng nhập’">{{ 'Đã có tài khoản? Chuyển tab ‘Đăng nhập’' | tr }}</a>
-        {% else %}
-          <a class="v2-auth-progressive-note__link" href="/auth/register?next={{ next_url | urlencode }}" data-i18n-phrase="Chưa có tài khoản? Chuyển tab ‘Tạo tài khoản’">{{ 'Chưa có tài khoản? Chuyển tab ‘Tạo tài khoản’' | tr }}</a>
-        {% endif %}
-        <p class="v2-auth-progressive-note__desc" data-i18n-phrase="Khi đăng ký chỉ gồm 4 thông tin cơ bản (tên hiển thị, email, mật khẩu và xác nhận mật khẩu) — lộ trình và mục tiêu nghề nghiệp sẽ hỏi sau khi bạn thiết lập phiên.">{{ 'Khi đăng ký chỉ gồm 4 thông tin cơ bản (tên hiển thị, email, mật khẩu và xác nhận mật khẩu) — lộ trình và mục tiêu nghề nghiệp sẽ hỏi sau khi bạn thiết lập phiên.' | tr }}</p>
-      </div>
     </div>
   </section>
 
-  <!-- Right Column: Editorial Showcase Specimen (D01 800px / 1fr split) -->
+  <!-- Right Column: Editorial Showcase Specimen (F10 / D01v3 800px / 1fr split) -->
   <aside class="v2-auth-specimen-col" aria-label="{{ 'Ví dụ đối chiếu tiêu chí trên interviewUS' | tr }}" data-i18n-aria-label-phrase="Ví dụ đối chiếu tiêu chí trên interviewUS">
     <figure class="v2-auth-specimen-inner">
       <h2 class="v2-auth-showcase-title" data-i18n-phrase="Mỗi nhận xét đều chỉ thẳng về câu chữ bạn viết.">{{ 'Mỗi nhận xét đều chỉ thẳng về câu chữ bạn viết.' | tr }}</h2>
@@ -155,4 +145,4 @@
 </div>
 {% endblock %}
 
-{% block extra_scripts %}<script src="/static/js/auth.js?v={{ asset_v | default('20261204-v3') }}" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="/static/js/auth.js?v={{ asset_v | default('20261211-v3') }}" defer></script>{% endblock %}

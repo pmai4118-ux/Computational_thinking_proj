@@ -3,16 +3,14 @@
 {% set active_lang = lang | default(current_lang()) %}
 {% block title %}{{ 'Tài khoản & Mục tiêu — interviewUS' | tr }}{% endblock %}
 {% block body_class %}candidate-page-body{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/auth.css?v={{ asset_v | default('20261204-v3') }}">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/auth.css?v={{ asset_v | default('20261211-v3') }}">{% endblock %}
 
 {% block content %}
 <div class="candidate-page v2-account-page">
   <header class="v2-account-header">
     <div>
       <h1 data-i18n-phrase="Tài khoản & Mục tiêu cá nhân">{{ 'Tài khoản & Mục tiêu cá nhân' | tr }}</h1>
-      <p data-i18n-phrase="Quản lý thông tin học tập, mục tiêu nghề nghiệp, mật khẩu và tùy chọn giao diện trên thiết bị này.">{{ 'Quản lý thông tin học tập, mục tiêu nghề nghiệp, mật khẩu và tùy chọn giao diện trên thiết bị này.' | tr }}</p>
     </div>
-    <span class="badge badge--neutral">{{ email }}</span>
   </header>
 
   {% if profile_error %}<div class="alert alert--error" role="alert"><span data-i18n-error-phrase="{{ profile_error }}">{{ ui_error(profile_error) }}</span></div>{% endif %}
@@ -21,11 +19,10 @@
   {% if password_changed %}<div class="alert alert--status" role="status" data-i18n-phrase="Mật khẩu đã được cập nhật.">{{ 'Mật khẩu đã được cập nhật.' | tr }}</div>{% endif %}
 
   <div class="v2-account-stack">
-    <!-- Card 1: Personal Info & Career Goal (Sole Primary CTA on D15) -->
+    <!-- Card 1: Personal Info & Career Goal (F18 / D15v3 — Sole Primary CTA) -->
     <form class="card v2-account-card" id="candidate-profile" method="post" action="/auth/account/profile">
-      <div>
+      <div class="v2-account-card__head">
         <h2 id="candidate-profile-heading" data-i18n-phrase="Thông tin cá nhân & Mục tiêu nghề nghiệp (tùy chọn)">{{ 'Thông tin cá nhân & Mục tiêu nghề nghiệp (tùy chọn)' | tr }}</h2>
-        <p class="v2-account-card__desc" data-i18n-phrase="Thông tin tùy chọn giúp cá nhân hóa hướng luyện phỏng vấn của bạn.">{{ 'Thông tin tùy chọn giúp cá nhân hóa hướng luyện phỏng vấn của bạn.' | tr }}</p>
       </div>
 
       <div class="v2-account-form-grid">
@@ -40,49 +37,9 @@
           <small class="form-hint" id="profile-email-help" data-i18n-phrase="Email dùng để đăng nhập và chưa thể đổi tại đây.">{{ 'Email dùng để đăng nhập và chưa thể đổi tại đây.' | tr }}</small>
         </div>
 
-        <div class="candidate-field form-field">
+        <div class="candidate-field form-field v2-account-field--full">
           <label class="form-label" for="profile-target-position" data-i18n-phrase="Vị trí mục tiêu">{{ 'Vị trí mục tiêu' | tr }}</label>
           <input id="profile-target-position" name="target_position" class="form-input" type="text" value="{{ values.get('target_position', profile.target_position) }}" maxlength="120" placeholder="{{ 'Ví dụ: Java / Python Backend Intern' | tr }}" data-i18n-placeholder-phrase="Ví dụ: Java / Python Backend Intern">
-        </div>
-
-        <div class="candidate-field form-field">
-          <label class="form-label" for="profile-university" data-i18n-phrase="Trường đại học / học viện">{{ 'Trường đại học / học viện' | tr }}</label>
-          <input id="profile-university" name="university" class="form-input" type="text" value="{{ values.get('university', profile.university) }}" autocomplete="organization" maxlength="200" placeholder="{{ 'Tên trường của bạn' | tr }}" data-i18n-placeholder-phrase="Tên trường của bạn">
-        </div>
-
-        <div class="candidate-field form-field">
-          <label class="form-label" for="profile-major" data-i18n-phrase="Chuyên ngành">{{ 'Chuyên ngành' | tr }}</label>
-          <input id="profile-major" name="major" class="form-input" type="text" value="{{ values.get('major', profile.major) }}" maxlength="120" placeholder="{{ 'Ví dụ: Khoa học máy tính' | tr }}" data-i18n-placeholder-phrase="Ví dụ: Khoa học máy tính">
-        </div>
-
-        <div class="candidate-field form-field">
-          <label class="form-label" for="profile-graduation-year" data-i18n-phrase="Năm tốt nghiệp dự kiến">{{ 'Năm tốt nghiệp dự kiến' | tr }}</label>
-          <input id="profile-graduation-year" name="graduation_year" class="form-input" type="number" min="1950" max="{{ current_year + 10 }}" value="{{ values.get('graduation_year', '') }}" inputmode="numeric" placeholder="{{ current_year + 1 }}">
-        </div>
-
-        <div class="candidate-field form-field">
-          <label class="form-label" for="profile-semester" data-i18n-phrase="Kỳ học hiện tại">{{ 'Kỳ học hiện tại' | tr }}</label>
-          <select id="profile-semester" name="semester" class="form-select">
-            <option value="" data-i18n-phrase="Chưa chọn">{{ 'Chưa chọn' | tr }}</option>
-            {% for semester_option in range(1, 13) %}
-              <option value="{{ semester_option }}"{% if values.get('semester', '') == semester_option|string %} selected{% endif %} data-i18n="account.semester_option" data-i18n-params='{{ {"n": semester_option} | tojson }}'>{{ t('account.semester_option', n=semester_option) }}</option>
-            {% endfor %}
-          </select>
-        </div>
-
-        <div class="candidate-field form-field">
-          <label class="form-label" for="profile-phone" data-i18n-phrase="Số điện thoại">{{ 'Số điện thoại' | tr }}</label>
-          <input id="profile-phone" name="phone" class="form-input" type="tel" value="{{ values.get('phone', profile.phone) }}" autocomplete="tel" inputmode="tel" maxlength="30" placeholder="{{ 'Ví dụ: 0912 345 678' | tr }}" data-i18n-placeholder-phrase="Ví dụ: 0912 345 678">
-        </div>
-
-        <div class="candidate-field form-field">
-          <label class="form-label" for="profile-github" data-i18n-phrase="Hồ sơ GitHub">{{ 'Hồ sơ GitHub' | tr }}</label>
-          <input id="profile-github" name="github_url" class="form-input" type="text" inputmode="url" value="{{ values.get('github_url', profile.github_url) }}" autocomplete="url" maxlength="300" placeholder="github.com/ten-cua-ban">
-        </div>
-
-        <div class="candidate-field form-field">
-          <label class="form-label" for="profile-linkedin" data-i18n-phrase="Hồ sơ LinkedIn">{{ 'Hồ sơ LinkedIn' | tr }}</label>
-          <input id="profile-linkedin" name="linkedin_url" class="form-input" type="text" inputmode="url" value="{{ values.get('linkedin_url', profile.linkedin_url) }}" autocomplete="url" maxlength="300" placeholder="linkedin.com/in/ten-cua-ban">
         </div>
       </div>
 
@@ -113,18 +70,71 @@
         </div>
       </fieldset>
 
+      <details class="v2-account-more"{% if profile_error %} open{% endif %}>
+        <summary class="v2-account-more__summary">
+          <span>
+            {% if active_lang == 'en' %}
+              Education &amp; contact details (optional)
+            {% else %}
+              Thông tin học tập &amp; liên hệ (tùy chọn)
+            {% endif %}
+          </span>
+          {{ icon('chevron-down', 16, 'ui-icon v2-account-more__chev') }}
+        </summary>
+        <div class="v2-account-form-grid v2-account-more__grid">
+          <div class="candidate-field form-field">
+            <label class="form-label" for="profile-university" data-i18n-phrase="Trường đại học / học viện">{{ 'Trường đại học / học viện' | tr }}</label>
+            <input id="profile-university" name="university" class="form-input" type="text" value="{{ values.get('university', profile.university) }}" autocomplete="organization" maxlength="200" placeholder="{{ 'Tên trường của bạn' | tr }}" data-i18n-placeholder-phrase="Tên trường của bạn">
+          </div>
+
+          <div class="candidate-field form-field">
+            <label class="form-label" for="profile-major" data-i18n-phrase="Chuyên ngành">{{ 'Chuyên ngành' | tr }}</label>
+            <input id="profile-major" name="major" class="form-input" type="text" value="{{ values.get('major', profile.major) }}" maxlength="120" placeholder="{{ 'Ví dụ: Khoa học máy tính' | tr }}" data-i18n-placeholder-phrase="Ví dụ: Khoa học máy tính">
+          </div>
+
+          <div class="candidate-field form-field">
+            <label class="form-label" for="profile-graduation-year" data-i18n-phrase="Năm tốt nghiệp dự kiến">{{ 'Năm tốt nghiệp dự kiến' | tr }}</label>
+            <input id="profile-graduation-year" name="graduation_year" class="form-input" type="number" min="1950" max="{{ current_year + 10 }}" value="{{ values.get('graduation_year', '') }}" inputmode="numeric" placeholder="{{ current_year + 1 }}">
+          </div>
+
+          <div class="candidate-field form-field">
+            <label class="form-label" for="profile-semester" data-i18n-phrase="Kỳ học hiện tại">{{ 'Kỳ học hiện tại' | tr }}</label>
+            <select id="profile-semester" name="semester" class="form-select">
+              <option value="" data-i18n-phrase="Chưa chọn">{{ 'Chưa chọn' | tr }}</option>
+              {% for semester_option in range(1, 13) %}
+                <option value="{{ semester_option }}"{% if values.get('semester', '') == semester_option|string %} selected{% endif %} data-i18n="account.semester_option" data-i18n-params='{{ {"n": semester_option} | tojson }}'>{{ t('account.semester_option', n=semester_option) }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="candidate-field form-field">
+            <label class="form-label" for="profile-phone" data-i18n-phrase="Số điện thoại">{{ 'Số điện thoại' | tr }}</label>
+            <input id="profile-phone" name="phone" class="form-input" type="tel" value="{{ values.get('phone', profile.phone) }}" autocomplete="tel" inputmode="tel" maxlength="30" placeholder="{{ 'Ví dụ: 0912 345 678' | tr }}" data-i18n-placeholder-phrase="Ví dụ: 0912 345 678">
+          </div>
+
+          <div class="candidate-field form-field">
+            <label class="form-label" for="profile-github" data-i18n-phrase="Hồ sơ GitHub">{{ 'Hồ sơ GitHub' | tr }}</label>
+            <input id="profile-github" name="github_url" class="form-input" type="text" inputmode="url" value="{{ values.get('github_url', profile.github_url) }}" autocomplete="url" maxlength="300" placeholder="github.com/ten-cua-ban">
+          </div>
+
+          <div class="candidate-field form-field">
+            <label class="form-label" for="profile-linkedin" data-i18n-phrase="Hồ sơ LinkedIn">{{ 'Hồ sơ LinkedIn' | tr }}</label>
+            <input id="profile-linkedin" name="linkedin_url" class="form-input" type="text" inputmode="url" value="{{ values.get('linkedin_url', profile.linkedin_url) }}" autocomplete="url" maxlength="300" placeholder="linkedin.com/in/ten-cua-ban">
+          </div>
+        </div>
+      </details>
+
       <div class="v2-account-card__actions">
         <button class="btn btn--primary" type="submit" data-i18n-phrase="Lưu hồ sơ và mục tiêu">{{ 'Lưu hồ sơ và mục tiêu' | tr }}</button>
       </div>
     </form>
 
-    <!-- D15 2-Column Split: PasswordCard (Left) + Theme & Session Safety Card (Right) -->
+    <!-- Row 2: F18 / D15v3 2-Column Split: PasswordCard (Left) + Theme & Session Safety Card (Right) -->
     <div class="v2-account-split">
-      <!-- Card 2: Password & Security (Secondary CTA) -->
+      <!-- Card 2: Password & Security -->
       <form class="card v2-account-card" id="account-security" method="post" action="/auth/account/password">
-        <div>
+        <div class="v2-account-card__head">
           <h2 data-i18n-phrase="Đổi mật khẩu">{{ 'Đổi mật khẩu' | tr }}</h2>
-          <p class="v2-account-card__desc" data-i18n-phrase="Tối thiểu 8 ký tự. Mật khẩu dễ đoán sẽ bị từ chối.">{{ 'Tối thiểu 8 ký tự. Mật khẩu dễ đoán sẽ bị từ chối.' | tr }}</p>
         </div>
 
         <div class="v2-account-password-fields">
@@ -142,7 +152,7 @@
           <div class="candidate-field form-field">
             <label class="form-label" for="new-password" data-i18n-phrase="Mật khẩu mới">{{ 'Mật khẩu mới' | tr }}</label>
             <div class="v2-password-wrap">
-              <input id="new-password" name="new_password" class="form-input" type="password" autocomplete="new-password" minlength="8" maxlength="256" required>
+              <input id="new-password" name="new_password" class="form-input" type="password" autocomplete="new-password" minlength="8" maxlength="256" placeholder="{{ 'Ít nhất 8 ký tự' | tr }}" data-i18n-placeholder-phrase="Ít nhất 8 ký tự" required>
               <button class="v2-password-toggle" type="button" data-password-toggle="new-password" data-password-label="{{ 'Mật khẩu mới' | tr }}" data-i18n-data-password-label-phrase="Mật khẩu mới" aria-label="{{ 'Hiện mật khẩu mới' | tr }}" data-i18n-aria-label-phrase="Hiện mật khẩu mới" aria-pressed="false">
                 <span class="v2-eye-icon" data-eye-icon="show">{{ icon('eye', 18) }}</span>
                 <span class="v2-eye-icon" data-eye-icon="hide" hidden>{{ icon('eye-off', 18) }}</span>
@@ -167,47 +177,20 @@
         </div>
       </form>
 
-      <!-- Card 3: Theme, Language & Session Safety -->
+      <!-- Card 3: Theme & Session Safety -->
       <section class="card v2-account-card" aria-labelledby="account-device-heading">
-        <div>
+        <div class="v2-account-card__head">
           <h2 id="account-device-heading" data-i18n-phrase="Chế độ giao diện & An toàn phiên">{{ 'Chế độ giao diện & An toàn phiên' | tr }}</h2>
           <p class="v2-account-card__desc" data-i18n-phrase="Chuyển giữa nền giấy sáng và nền tối. Tùy chọn lưu trên trình duyệt, không ảnh hưởng bài làm đã lưu máy chủ.">{{ 'Chuyển giữa nền giấy sáng và nền tối. Tùy chọn lưu trên trình duyệt, không ảnh hưởng bài làm đã lưu máy chủ.' | tr }}</p>
         </div>
 
-        <div class="v2-account-pref-group">
-          <span class="v2-account-pref-label" data-i18n="settings.theme_title">{{ t('settings.theme_title') }}</span>
-          <div class="v2-theme-toggle v2-account-segmented" role="group" aria-label="{{ t('settings.theme_group_aria') }}" data-i18n-aria-label="settings.theme_group_aria">
-            <button type="button" class="theme-switch__button v2-theme-btn" data-theme-mode="light" aria-pressed="true">
-              {{ icon('sun', 15) }}
-              <span data-i18n-phrase="Sáng (Giấy ấm)">{{ 'Sáng (Giấy ấm)' | tr }}</span>
-            </button>
-            <button type="button" class="theme-switch__button v2-theme-btn" data-theme-mode="dark" aria-pressed="false">
-              {{ icon('moon', 15) }}
-              <span data-i18n-phrase="Tối (Dịu mắt)">{{ 'Tối (Dịu mắt)' | tr }}</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="v2-account-pref-group">
-          <span class="v2-account-pref-label" data-i18n="settings.lang_title">{{ t('settings.lang_title') }}</span>
-          <div class="v2-lang-toggle v2-account-segmented" role="group" aria-label="{{ t('settings.lang_group_aria') }}" data-i18n-aria-label="settings.lang_group_aria">
-            <button type="button" class="v2-lang-btn{% if active_lang == 'vi' %} is-active{% endif %}" data-lang-mode="vi" aria-pressed="{{ 'true' if active_lang == 'vi' else 'false' }}">Tiếng Việt</button>
-            <button type="button" class="v2-lang-btn{% if active_lang == 'en' %} is-active{% endif %}" data-lang-mode="en" aria-pressed="{{ 'true' if active_lang == 'en' else 'false' }}">English</button>
-          </div>
-        </div>
-
-        <div class="v2-account-pref-group">
-          <span class="v2-account-pref-label" data-i18n="settings.sound_title">{{ t('settings.sound_title') }}</span>
-          <div class="v2-theme-toggle v2-account-segmented" role="group" aria-label="{{ t('settings.sound_group_aria') }}" data-i18n-aria-label="settings.sound_group_aria">
-            <button type="button" class="theme-switch__button v2-theme-btn" data-sound-mode="on" aria-pressed="true">
-              {{ icon('volume-on', 15) }}
-              <span data-i18n="settings.sound_on">{{ t('settings.sound_on') }}</span>
-            </button>
-            <button type="button" class="theme-switch__button v2-theme-btn" data-sound-mode="off" aria-pressed="false">
-              {{ icon('volume-off', 15) }}
-              <span data-i18n="settings.sound_off">{{ t('settings.sound_off') }}</span>
-            </button>
-          </div>
+        <div class="v2-theme-toggle v2-account-segmented" role="group" aria-label="{{ t('settings.theme_group_aria') }}" data-i18n-aria-label="settings.theme_group_aria">
+          <button type="button" class="theme-switch__button v2-theme-btn" data-theme-mode="light" aria-pressed="true">
+            <span data-i18n-phrase="Sáng (Giấy ấm)">{{ 'Sáng (Giấy ấm)' | tr }}</span>
+          </button>
+          <button type="button" class="theme-switch__button v2-theme-btn" data-theme-mode="dark" aria-pressed="false">
+            <span data-i18n-phrase="Tối (Dịu mắt)">{{ 'Tối (Dịu mắt)' | tr }}</span>
+          </button>
         </div>
 
         <div class="v2-account-card__actions v2-account-card__actions--start">
@@ -220,8 +203,55 @@
         </div>
       </section>
     </div>
+
+    <!-- Card 4: F18 / D15v3 Horizontal Preferences Card (Theme, Language & Sound) -->
+    <section class="card v2-account-card v2-account-prefs-card" aria-labelledby="account-prefs-heading">
+      <h2 id="account-prefs-heading">
+        {% if active_lang == 'en' %}
+          Appearance, language &amp; sound
+        {% else %}
+          Giao diện, ngôn ngữ &amp; âm thanh
+        {% endif %}
+      </h2>
+
+      <div class="v2-account-pref-row">
+        <div class="v2-account-pref-group">
+          <span class="v2-account-pref-label" data-i18n="settings.quick_theme">{{ t('settings.quick_theme') }}</span>
+          <div class="v2-theme-toggle v2-account-segmented v2-account-segmented--compact" role="group" aria-label="{{ t('settings.theme_group_aria') }}" data-i18n-aria-label="settings.theme_group_aria">
+            <button type="button" class="theme-switch__button v2-theme-btn" data-theme-mode="light" aria-pressed="true">
+              <span data-i18n="settings.theme_light">{{ t('settings.theme_light') }}</span>
+            </button>
+            <button type="button" class="theme-switch__button v2-theme-btn" data-theme-mode="dark" aria-pressed="false">
+              <span data-i18n="settings.theme_dark">{{ t('settings.theme_dark') }}</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="v2-account-pref-group">
+          <span class="v2-account-pref-label" data-i18n="settings.lang_title">{{ t('settings.lang_title') }}</span>
+          <div class="v2-lang-toggle v2-account-segmented v2-account-segmented--compact" role="group" aria-label="{{ t('settings.lang_group_aria') }}" data-i18n-aria-label="settings.lang_group_aria">
+            <button type="button" class="v2-lang-btn{% if active_lang == 'vi' %} is-active{% endif %}" data-lang-mode="vi" aria-pressed="{{ 'true' if active_lang == 'vi' else 'false' }}">Tiếng Việt (VI)</button>
+            <button type="button" class="v2-lang-btn{% if active_lang == 'en' %} is-active{% endif %}" data-lang-mode="en" aria-pressed="{{ 'true' if active_lang == 'en' else 'false' }}">English (EN)</button>
+          </div>
+        </div>
+
+        <div class="v2-account-pref-group">
+          <span class="v2-account-pref-label" data-i18n="settings.sound_title">{{ t('settings.sound_title') }}</span>
+          <div class="v2-theme-toggle v2-account-segmented v2-account-segmented--compact" role="group" aria-label="{{ t('settings.sound_group_aria') }}" data-i18n-aria-label="settings.sound_group_aria">
+            <button type="button" class="theme-switch__button v2-theme-btn" data-sound-mode="on" aria-pressed="true">
+              <span data-i18n="settings.sound_on">{{ t('settings.sound_on') }}</span>
+            </button>
+            <button type="button" class="theme-switch__button v2-theme-btn" data-sound-mode="off" aria-pressed="false">
+              <span data-i18n="settings.sound_off">{{ t('settings.sound_off') }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <p class="v2-account-pref-note" data-i18n="settings.lang_desc">{{ t('settings.lang_desc') }}</p>
+    </section>
   </div>
 </div>
 {% endblock %}
 
-{% block extra_scripts %}<script src="/static/js/auth.js?v={{ asset_v | default('20261204-v3') }}" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="/static/js/auth.js?v={{ asset_v | default('20261211-v3') }}" defer></script>{% endblock %}
