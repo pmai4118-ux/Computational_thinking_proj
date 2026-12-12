@@ -45,6 +45,7 @@
   const questionConstraintsWrap = document.querySelector("#review-question-constraints-wrap");
   const questionConstraintsList = document.querySelector("#review-question-constraints");
   const criteriaColumn = document.querySelector(".v2-lens-criteria-col");
+  const gradingStateCard = document.querySelector("#review-grading-state");
   const lensGuide = document.querySelector(".v2-lens-guide");
   const lensBadges = document.querySelector(".v2-lens-badges");
   const mobilePeek = document.querySelector("#mobile-criterion-peek");
@@ -101,7 +102,7 @@
   const statusLabelsBase = {
     met: "Đạt",
     partial: "Cần bổ sung",
-    unmet: "Chưa đạt",
+    unmet: "Cần bổ sung",
     unresolved: "Chưa đủ bằng chứng",
     insufficient_evidence: "Chưa đủ bằng chứng",
   };
@@ -857,11 +858,59 @@
     highlightedAnswerText = null;
     highlightSegments = [];
 
+    const renderGradingStateCard = (stateKind, bodyText, { retryable = false } = {}) => {
+      if (!gradingStateCard) return;
+      const isEn = (window.__I18N__?.getLocale?.() ?? document.documentElement?.lang) === "en";
+      gradingStateCard.replaceChildren();
+      gradingStateCard.hidden = false;
+      const toneClass = stateKind === "failed"
+        ? "v2-grading-state--error"
+        : stateKind === "processing"
+          ? "v2-grading-state--grading"
+          : "";
+      gradingStateCard.className = `v2-grading-state v2-lens-grading-card ${toneClass}`.trim();
+      gradingStateCard.setAttribute("role", stateKind === "failed" ? "alert" : "status");
+
+      const headingLabel = stateKind === "failed"
+        ? (isEn ? "! Grading failed" : "! Chấm lỗi")
+        : stateKind === "processing"
+          ? (isEn ? "◌ Grading…" : "◌ Đang chấm…")
+          : (isEn ? "◷ Queued for grading" : "◷ Chờ chấm");
+      const head = element("div", "v2-grading-state__head");
+      head.append(element("strong", "", headingLabel));
+      gradingStateCard.append(head);
+
+      gradingStateCard.append(element("p", "v2-grading-state__body", bodyText));
+      gradingStateCard.append(element(
+        "span",
+        "v2-grading-state__safe-pill",
+        isEn ? "Saved safely · Readable & copyable on the left" : "Bài đã lưu an toàn · Có thể sao chép bên trái"
+      ));
+
+      const actions = element("div", "v2-grading-state__actions");
+      if (stateKind === "failed" && retryable) {
+        const retryBtn = element("button", "btn btn--primary btn--sm", localeText("Thử đánh giá lại"));
+        retryBtn.type = "button";
+        retryBtn.addEventListener("click", retrySavedEvaluation);
+        actions.append(retryBtn);
+      } else if (stateKind !== "failed") {
+        const reloadBtn = element("button", "btn btn--secondary btn--sm", isEn ? "Reload" : "Tải lại");
+        reloadBtn.type = "button";
+        reloadBtn.addEventListener("click", loadEvaluation);
+        actions.append(reloadBtn);
+      }
+      const summaryLink = element("a", "btn btn--ghost btn--sm", localeText("Về tổng kết phiên"));
+      summaryLink.href = `/sessions/${encodeURIComponent(sessionId)}/summary`;
+      actions.append(summaryLink);
+      gradingStateCard.append(actions);
+    };
+
     const showAnswerOnlyMode = (isAnswerOnly) => {
       if (criteriaColumn) criteriaColumn.hidden = isAnswerOnly;
       if (lensGuide) lensGuide.hidden = isAnswerOnly;
       if (lensBadges) lensBadges.hidden = isAnswerOnly;
       if (mobilePeek) mobilePeek.hidden = isAnswerOnly;
+      if (gradingStateCard && !isAnswerOnly) gradingStateCard.hidden = true;
       if (isAnswerOnly && questionDisclosure) questionDisclosure.open = true;
     };
 
@@ -869,10 +918,12 @@
       stopReviewPolling();
       activity?.stop();
       showAnswerOnlyMode(true);
+      const failureMsg = failureMessageFor(data);
+      renderGradingStateCard("failed", failureMsg, { retryable: Boolean(data.retryable) });
       content.hidden = false;
       if (nextButton) nextButton.hidden = true;
       retryButton.hidden = true;
-      errorBox.textContent = failureMessageFor(data);
+      errorBox.textContent = failureMsg;
       errorBox.hidden = false;
       statusBox.textContent = localeText("Câu trả lời gốc đã được lưu trên máy chủ; chưa có điểm đánh giá.");
       statusBox.hidden = false;
@@ -887,11 +938,13 @@
     if (data.status === "processing" || data.status === "pending") {
       activity?.start({ kind: "assessment", title: localeText("AI đang đối chiếu bài làm"), description: localeText("Câu trả lời gốc đã lưu. Kết quả sẽ tự cập nhật khi đối chiếu hoàn tất.") });
       showAnswerOnlyMode(true);
+      const pendingMsg = localeText("Bài trả lời đã lưu và đang được AI đối chiếu rubric. Kết quả sẽ tự cập nhật; bạn cũng có thể tải lại.");
+      renderGradingStateCard(data.status, pendingMsg);
       content.hidden = false;
       if (nextButton) nextButton.hidden = true;
       errorBox.hidden = true;
       if (retryEvalButton) retryEvalButton.hidden = true;
-      statusBox.textContent = localeText("Bài trả lời đã lưu và đang được AI đối chiếu rubric. Kết quả sẽ tự cập nhật; bạn cũng có thể tải lại.");
+      statusBox.textContent = pendingMsg;
       statusBox.hidden = false;
       retryButton.hidden = false;
       pollSavedResult();

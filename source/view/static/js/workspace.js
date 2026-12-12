@@ -38,6 +38,7 @@
   const ctrlConfirmSubmit = document.querySelector("#ctrl-enter-submit");
   const ctrlConfirmCancel = document.querySelector("#ctrl-enter-cancel");
   const errorActions = document.querySelector("#workspace-error-actions");
+  const retrySaveDraftBtn = document.querySelector("#retry-save-draft-btn");
   const copyDraftBtn = document.querySelector("#copy-draft-btn");
   const copyDraftLabel = document.querySelector("#copy-draft-label");
   const next = document.querySelector("#continue-saved");
@@ -515,6 +516,11 @@
 
   function handleConfirmBoxKeydown(event) {
     if (!event || event._wsShortcutHandled) return;
+    if (event.key === "Escape" && moreMenu?.open) {
+      moreMenu.open = false;
+      moreMenu.querySelector?.("summary")?.focus?.();
+      return;
+    }
     if (!ctrlConfirmBox || ctrlConfirmBox.hidden) return;
     if (event.isComposing || event.keyCode === 229) return;
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
@@ -616,6 +622,32 @@
       field.value = `${current}${snippet}`;
       if (typeof field.focus === "function") field.focus();
       scheduleDraftSave();
+    });
+  }
+
+  if (retrySaveDraftBtn && typeof retrySaveDraftBtn.addEventListener === "function") {
+    retrySaveDraftBtn.addEventListener("click", async () => {
+      if (busy || leaving || page.dataset.answerId) return;
+      retrySaveDraftBtn.disabled = true;
+      try {
+        await saveDraft(composeAnswerText(), false, true);
+        if (error) error.hidden = true;
+        if (errorActions) errorActions.hidden = true;
+      } catch (err) {
+        if (err?.status !== 401) {
+          showError(ui("workspace.autosave_failed", "Chưa lưu được bản nháp. Hãy thử lại, hoặc sao chép câu trả lời."), { allowCopy: true, moveFocus: false });
+        }
+      } finally {
+        retrySaveDraftBtn.disabled = false;
+      }
+    });
+  }
+
+  if (moreMenu && typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener("click", (event) => {
+      if (moreMenu.open && typeof moreMenu.contains === "function" && !moreMenu.contains(event.target)) {
+        moreMenu.open = false;
+      }
     });
   }
 

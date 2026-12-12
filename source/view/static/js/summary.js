@@ -166,12 +166,14 @@
       return {
         cls: "badge badge--unresolved",
         text: isEn ? "Insufficient evidence" : "Chưa đủ bằng chứng",
+        scoreText: isEn ? "Not totalled" : "Chưa tính tổng",
+        scoreMuted: true,
       };
     }
     if (outcome.maximum_score && outcome.total_score === outcome.maximum_score) {
       return {
         cls: "badge badge--met",
-        text: isEn ? "Evaluated" : "Đã đánh giá",
+        text: isEn ? "Met" : "Đạt",
         scoreText: `${outcome.total_score} / ${outcome.maximum_score}`,
         scoreMuted: false,
       };
@@ -179,14 +181,14 @@
     if (outcome.total_score > 0) {
       return {
         cls: "badge badge--partial",
-        text: isEn ? "Needs additions" : "Cần bổ sung",
+        text: isEn ? "Needs detail" : "Cần bổ sung",
         scoreText: `${outcome.total_score} / ${outcome.maximum_score}`,
         scoreMuted: false,
       };
     }
     return {
       cls: "badge badge--unmet",
-      text: isEn ? "Unmet" : "Chưa đạt",
+      text: isEn ? "Needs detail" : "Cần bổ sung",
       scoreText: `0 / ${outcome.maximum_score}`,
       scoreMuted: false,
     };
@@ -204,14 +206,16 @@
       ? fmt("display.question_short", { n: index + 1 }, `Câu ${index + 1}`)
       : localeText("Câu");
     summaryCol.append(node("span", "v2-outcome-index", indexLabel));
+    if (outcome.category && categoryNamesBase[outcome.category]) {
+      const catChip = node("span", "v2-type-chip", categoryName(outcome.category));
+      catChip.setAttribute("data-category", outcome.category);
+      summaryCol.append(catChip);
+    }
 
     const titleWrap = node("div", "v2-outcome-title-wrap");
     const category = categoryName(outcome.category);
     const questionTitle = outcome.question_title?.trim() || category || localeText("Câu trả lời kỹ thuật");
     titleWrap.append(inlineMdNode("h3", "v2-outcome-title", questionTitle));
-    if (category && category.toLowerCase() !== questionTitle.toLowerCase()) {
-      titleWrap.append(node("p", "outcome-note-line", category));
-    }
 
     if (outcome.unresolved_criteria_count > 0) {
       titleWrap.append(node("p", "outcome-note-line", fmt("display.unresolved_count", {n:outcome.unresolved_criteria_count}, `${outcome.unresolved_criteria_count} tiêu chí chưa đủ bằng chứng (không tính 0 điểm).`)));

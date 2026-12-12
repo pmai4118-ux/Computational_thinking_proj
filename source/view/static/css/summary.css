@@ -1,4 +1,6 @@
-/* Notebook V2 Session Summary Styles (D06 / M04) */
+/* Session Summary Styles — Figma Redesign V3 (F6 / F6b / M4 Mobile 390)
+ * Warm Paper cards, Cobalt primary accents, monospace tabular scores, and honest early-ended & unresolved states.
+ */
 
 .v2-summary-page {
   display: flex;
@@ -303,18 +305,24 @@
 }
 
 .v2-status-assessing {
-  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--primary-soft);
+  color: var(--primary-default);
   font-family: var(--font-sans);
-  font-size: 0.78125rem;
+  font-size: 0.8125rem;
   font-weight: 500;
-  line-height: 1.44;
+  line-height: 1.385;
   white-space: nowrap;
 }
 
 .v2-outcome-score {
-  font-family: var(--font-sans);
+  font-family: var(--font-mono);
   font-size: 0.8125rem;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.38;
   font-variant-numeric: tabular-nums;
   color: var(--text-primary);
@@ -322,6 +330,8 @@
 }
 
 .v2-outcome-score--muted {
+  font-family: var(--font-sans);
+  font-weight: 500;
   color: var(--text-secondary);
 }
 
@@ -417,8 +427,27 @@
 
 .v2-finding-group-head {
   margin: 0;
-  font-size: var(--text-base, 1rem);
-  font-weight: 650;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.finding-group--strength .v2-finding-group-head {
+  color: var(--status-met-text);
+}
+
+.finding-group--improvement .v2-finding-group-head {
+  color: var(--status-partial-text);
+}
+
+.finding-group--unresolved {
+  background: var(--status-unresolved-bg);
+  border: 1px dashed var(--status-unresolved-border);
+}
+
+.finding-group--unresolved .v2-finding-group-head {
+  color: var(--status-unresolved-text);
 }
 
 .finding-list,
@@ -697,11 +726,44 @@
     grid-template-columns: 1fr;
   }
 
+  .v2-outcomes-card {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    gap: 10px;
+  }
+
+  .outcome-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .v2-outcome-row {
+    padding: 14px 16px;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-lg, 14px);
+    background: var(--bg-surface);
+    box-shadow: var(--shadow-e1);
+  }
+
+  .v2-outcome-row:last-child {
+    border-bottom: 1px solid var(--border-default);
+    padding-bottom: 14px;
+  }
+
   .outcome-card__right,
+  .outcome-card__aux,
   .outcome-card__subrow,
   .outcome-prompt,
   .outcome-saved-answer {
     padding-left: 0;
+  }
+
+  .outcome-card__right {
+    width: 100%;
+    justify-content: space-between;
   }
 
   .outcome-details {
