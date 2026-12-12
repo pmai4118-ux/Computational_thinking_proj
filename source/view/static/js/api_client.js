@@ -360,10 +360,11 @@
       const path = ["/questions", encode(questionId), "practice"].join("/");
       return request(path, { method: "POST" });
     },
-    getHints(questionId, level, track = null) {
+    getHints(questionId, level, track = null, questionVersion = null) {
       const params = [];
       if (level) params.push(`level=${encode(level)}`);
       if (track) params.push(`track=${encode(track)}`);
+      if (questionVersion) params.push(`question_version=${encode(questionVersion)}`);
       const query = params.length ? `?${params.join("&")}` : "";
       return request(`/questions/${encode(questionId)}/hints${query}`);
     },
@@ -373,14 +374,16 @@
         : "";
       return request(`/dashboard${query}`);
     },
-    generateHint(questionId, level, currentAnswer, track = null) {
+    generateHint(questionId, level, currentAnswer, track = null, questionVersion = null) {
+      const body = {
+        level: Number(level) || 1,
+        current_answer: currentAnswer ? String(currentAnswer).slice(0, 20000) : null,
+        track: track || null,
+      };
+      if (questionVersion) body.question_version = Number(questionVersion);
       return request(`/questions/${encode(questionId)}/hints`, {
         method: "POST",
-        body: {
-          level: Number(level) || 1,
-          current_answer: currentAnswer ? String(currentAnswer).slice(0, 20000) : null,
-          track: track || null,
-        },
+        body,
       });
     },
     createLearningPlan(payload, language, options = {}) {

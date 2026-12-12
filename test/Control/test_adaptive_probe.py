@@ -51,10 +51,12 @@ def test_adaptive_probe_prioritizes_unresolved_preserves_original_and_enforces_s
         assert plan0_data["session_probe_limit"] == 2
         assert plan0_data["alternate_variant_available"] is True
 
-        # Submit bounded clarification matching the active Python identity question.
+        # Submit bounded clarification matching the active slot-0 dict/set vs list lookup question.
         clarification = (
-            "Toán tử `is` so sánh định danh `id(obj)` của đối tượng trong bộ nhớ, còn `==` gọi `__eq__`; "
-            "bắt buộc dùng `x is None` vì singleton và viết unit test kiểm tra `L1 == L2` nhưng `L1 is L2` trả `False`."
+            "`list` phải duyệt tuần tự từng phần tử từ đầu đến cuối mất `O(n)`, còn `set` và `dict` dùng bảng băm (hash table) "
+            "để tính vị trí trực tiếp, tra cứu trung bình chỉ mất `O(1)`. "
+            "Phần tử trong `set` hoặc key của `dict` phải là kiểu hashable (bất biến như `int`, `str`, `tuple`). "
+            "Có thể kiểm chứng bằng cách so sánh thời gian tìm kiếm trên 1 triệu phần tử giữa `list` và `set`."
         )
         submitted = client.post(
             f"/api/sessions/{session_id}/answers/{answers[0]['answer_id']}/follow-up",
@@ -111,8 +113,10 @@ def test_adaptive_probe_stops_immediately_when_all_criteria_met_and_blocks_expir
     app = _app(tmp_path, "probe-met.sqlite3")
     with TestClient(app) as client:
         long_answer = (
-            "Toán tử `is` kiểm tra định danh ô nhớ `id(obj)` trong CPython, còn `==` gọi `__eq__` để so sánh bằng nhau; "
-            "luôn dùng `x is None` cho singleton `None` và viết unit test xác minh `L1 == L2` là `True`, `L1 is L2` là `False`."
+            "`list` phải duyệt tuần tự từng phần tử từ đầu đến cuối mất `O(n)`, còn `set` và `dict` dùng bảng băm (hash table) "
+            "để tính vị trí trực tiếp nên tra cứu trung bình chỉ mất `O(1)`. "
+            "Phần tử trong `set` hoặc key của `dict` phải là kiểu hashable (bất biến như `int`, `str`, `tuple`), "
+            "và ta kiểm chứng bằng cách so sánh thời gian tìm kiếm trên 1 triệu phần tử giữa `list` và `set`."
         )
         session_id, answers = complete_session(
             client,

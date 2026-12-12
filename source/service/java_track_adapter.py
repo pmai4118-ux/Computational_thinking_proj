@@ -1341,6 +1341,75 @@ _JAVA_OVERRIDES: dict[str, _JavaQuestionOverride] = {
         starter_code_en="// Use non-blocking WebClient with an explicit timeout",
         coding_mode="required",
     ),
+    "case.bt.cache_dictionary_lookup": _JavaQuestionOverride(
+        prompt_vi=(
+            "Việc dùng `cache` (kiểu `Map<Integer, Long>`) trong phương thức `fib(int n)` bên dưới giúp giảm độ phức tạp thời gian từ bao nhiêu xuống bao nhiêu? "
+            "Cách lưu tạm kết quả này gọi là gì?"
+        ),
+        prompt_en=(
+            "How does using the `Map<Integer, Long>` cache in `fib(int n)` reduce time complexity from exponential to linear? "
+            "What is this caching technique called?"
+        ),
+        code=(
+            "private final Map<Integer, Long> cache = new HashMap<>();\n"
+            "\n"
+            "public long fib(int n) {\n"
+            "    if (n <= 1) {\n"
+            "        return n;\n"
+            "    }\n"
+            "    return cache.computeIfAbsent(n, k -> fib(k - 1) + fib(k - 2));\n"
+            "}"
+        ),
+        code_language="java",
+        starter_code_vi="// Giải thích độ phức tạp hoặc viết kiểm thử JUnit 5 cho fib(n)",
+        starter_code_en="// Explain complexity or write JUnit 5 tests for fib(n)",
+        coding_mode="optional",
+    ),
+    "case.bt.percentage_growth_zero_div": _JavaQuestionOverride(
+        prompt_vi=(
+            "Viết hoặc giải thích cách tính phần trăm tăng trưởng doanh thu từ tháng trước (`prev`) sang tháng này (`curr`) trong Java. "
+            "Cần xử lý trường hợp đặc biệt nào khi `prev == 0`?"
+        ),
+        prompt_en=(
+            "Explain how to calculate the percentage revenue growth from last month (`prev`) to this month (`curr`) in Java. "
+            "What special case must be handled when `prev == 0`?"
+        ),
+        code=(
+            "public OptionalDouble growthRate(double prev, double curr) {\n"
+            "    if (prev == 0.0) {\n"
+            "        return OptionalDouble.empty();\n"
+            "    }\n"
+            "    return OptionalDouble.of((curr - prev) / prev * 100.0);\n"
+            "}"
+        ),
+        code_language="java",
+        starter_code_vi="// Minh họa kiểm tra prev == 0 hoặc dùng BigDecimal trong Java",
+        starter_code_en="// Illustrate guarding prev == 0 or using BigDecimal in Java",
+        coding_mode="optional",
+    ),
+    "case.bt.csv_encoding_utf8": _JavaQuestionOverride(
+        prompt_vi=(
+            "Khi đọc một file CSV xuất từ Excel có chứa tiếng Việt trong Java, tại sao thường gặp lỗi font chữ hoặc ký tự lạ `\\uFEFF` (BOM) ở cột đầu tiên, "
+            "và cần chỉ định `StandardCharsets.UTF_8` kèm xử lý BOM như thế nào?"
+        ),
+        prompt_en=(
+            "When reading a Vietnamese CSV exported from Excel in Java, why do mojibake errors or a leading `\\uFEFF` (UTF-8 BOM) appear on the first header column, "
+            "and how should `StandardCharsets.UTF_8` plus BOM stripping be handled?"
+        ),
+        code=(
+            "try (BufferedReader reader = Files.newBufferedReader(\n"
+            "        Path.of(\"students.csv\"), StandardCharsets.UTF_8)) {\n"
+            "    String header = reader.readLine();\n"
+            "    if (header != null && header.startsWith(\"\\uFEFF\")) {\n"
+            "        header = header.substring(1);\n"
+            "    }\n"
+            "}"
+        ),
+        code_language="java",
+        starter_code_vi="// Minh họa đọc CSV với StandardCharsets.UTF_8 và loại bỏ UTF-8 BOM",
+        starter_code_en="// Illustrate reading CSV with StandardCharsets.UTF_8 and stripping UTF-8 BOM",
+        coding_mode="optional",
+    ),
 }
 
 
@@ -2114,8 +2183,20 @@ def adapt_question_for_track(
         )
 
     # Generic safeguard for any future question added to the bank if code_language == "python"
-    if question.code_language == "python" or (
-        question.coding_config is not None and question.coding_config.language == "python"
+    # or if a technical_case embeds raw Python syntax without an explicit code_language.
+    has_python_snippet = bool(
+        question.code
+        and (
+            "def " in question.code
+            or "import sqlite3" in question.code
+            or "from fastapi" in question.code
+            or "from collections import" in question.code
+        )
+    )
+    if (
+        question.code_language == "python"
+        or has_python_snippet
+        or (question.coding_config is not None and question.coding_config.language == "python")
     ):
         next_coding = (
             CodingConfig(

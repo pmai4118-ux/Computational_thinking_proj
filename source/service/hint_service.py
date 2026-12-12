@@ -261,48 +261,84 @@ BUILTIN_FALLBACK_HINTS: dict[str, list[HintDTO]] = {
 }
 
 
-def _load_hints_from_file(hints_path: Path) -> dict[str, list[HintDTO]]:
-    """Load pre-generated AI hints from JSON file, merging safely on top of fallbacks."""
+def _parse_hint_items(qid: str, record: dict[str, Any]) -> list[HintDTO]:
+    raw_hints = record.get("hints", [])
+    if not isinstance(raw_hints, list):
+        return []
+    parsed_hints: list[HintDTO] = []
+    for item in raw_hints:
+        if not isinstance(item, dict):
+            continue
+        try:
+            parsed_hints.append(
+                HintDTO(
+                    question_id=str(item.get("question_id") or qid),
+                    level=int(item["level"]),
+                    title=str(item["title"]),
+                    content=str(item["content"]),
+                    kind=str(item["kind"]),
+                    source=str(item.get("source") or "ai_generated"),
+                    model_id=item.get("model_id") or record.get("model_id"),
+                )
+            )
+        except (KeyError, TypeError, ValueError):
+            continue
+    return sorted(parsed_hints, key=lambda h: h.level)
+
+
+def _load_hints_from_file(
+    hints_path: Path,
+) -> tuple[dict[str, list[HintDTO]], dict[tuple[str, int], list[HintDTO]], set[str]]:
+    """Load pre-generated AI hints from JSON file, preserving versioned entries."""
     merged: dict[str, list[HintDTO]] = {
         qid: list(items) for qid, items in BUILTIN_FALLBACK_HINTS.items()
     }
+    versioned: dict[tuple[str, int], list[HintDTO]] = {}
+    versioned_qids: set[str] = set()
     if not hints_path.is_file():
-        return merged
+        return merged, versioned, versioned_qids
     try:
         payload = json.loads(hints_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         logger.warning("Could not parse %s (%s); using built-in hints.", hints_path, exc)
-        return merged
+        return merged, versioned, versioned_qids
 
     questions_map = payload.get("questions", {})
     if not isinstance(questions_map, dict):
-        return merged
+        return merged, versioned, versioned_qids
 
     for qid, record in questions_map.items():
         if not isinstance(record, dict):
             continue
-        raw_hints = record.get("hints", [])
-        parsed_hints: list[HintDTO] = []
-        for item in raw_hints:
-            if not isinstance(item, dict):
-                continue
-            try:
-                parsed_hints.append(
-                    HintDTO(
-                        question_id=str(item.get("question_id") or qid),
-                        level=int(item["level"]),
-                        title=str(item["title"]),
-                        content=str(item["content"]),
-                        kind=str(item["kind"]),
-                        source=str(item.get("source") or "ai_generated"),
-                        model_id=item.get("model_id") or record.get("model_id"),
-                    )
-                )
-            except (KeyError, TypeError, ValueError):
-                continue
+        parsed_hints = _parse_hint_items(qid, record)
+        raw_version = record.get("question_version")
+        raw_versions = record.get("versions")
+        has_explicit_versioning = (
+            (type(raw_version) is int and raw_version >= 1)
+            or (isinstance(raw_versions, dict) and bool(raw_versions))
+        )
         if parsed_hints:
-            merged[qid] = sorted(parsed_hints, key=lambda h: h.level)
-    return merged
+            merged[qid] = parsed_hints
+            if has_explicit_versioning:
+                top_version = raw_version if type(raw_version) is int and raw_version >= 1 else 1
+                versioned[(qid, top_version)] = parsed_hints
+                versioned_qids.add(qid)
+
+        if isinstance(raw_versions, dict):
+            for ver_key, ver_record in raw_versions.items():
+                if not isinstance(ver_record, dict):
+                    continue
+                try:
+                    ver_int = int(ver_key)
+                except (TypeError, ValueError):
+                    continue
+                if ver_int < 1:
+                    continue
+                ver_hints = _parse_hint_items(qid, ver_record)
+                if ver_hints:
+                    versioned[(qid, ver_int)] = ver_hints
+                    versioned_qids.add(qid)
+    return merged, versioned, versioned_qids
 
 
 class HintService:
@@ -315,18 +351,37 @@ class HintService:
     ) -> None:
         self._interpreter = interpreter
         self._hints_path = hints_path
-        self._hints = _load_hints_from_file(hints_path)
+        self._hints, self._versioned_hints, self._versioned_qids = _load_hints_from_file(
+            hints_path
+        )
 
     def get_hints_for_question(
-        self, question_id: str, level: int | None = None
+        self,
+        question_id: str,
+        level: int | None = None,
+        *,
+        question_version: int | None = None,
     ) -> list[HintDTO]:
-        hints = self._hints.get(question_id, [])
+        if question_version is not None and question_id in self._versioned_qids:
+            hints = self._versioned_hints.get((question_id, question_version), [])
+        else:
+            hints = self._hints.get(question_id, [])
         if level is not None:
             hints = [h for h in hints if h.level == level]
         return list(hints)
 
-    def get_hint(self, question_id: str, level: int = 1) -> HintDTO | None:
-        hints = self.get_hints_for_question(question_id, level=level)
+    def get_hint(
+        self,
+        question_id: str,
+        level: int = 1,
+        *,
+        question_version: int | None = None,
+    ) -> HintDTO | None:
+        hints = self.get_hints_for_question(
+            question_id,
+            level=level,
+            question_version=question_version,
+        )
         return hints[0] if hints else None
 
     def generate_ai_hint(
@@ -338,9 +393,19 @@ class HintService:
         rubric: Rubric | None = None,
         prompt_text: str | None = None,
         current_answer: str | None = None,
+        question_version: int | None = None,
     ) -> HintDTO:
         """Generate a contextual AI hint when live HintGenerator is active, or return AI-curated hint."""
-        curated = self.get_hint(question_id, level=level)
+        effective_version = (
+            question_version
+            if question_version is not None
+            else (question.version if question is not None else None)
+        )
+        curated = self.get_hint(
+            question_id,
+            level=level,
+            question_version=effective_version,
+        )
         has_draft = bool(current_answer and current_answer.strip())
         can_call_live = (
             isinstance(self._interpreter, HintGenerator)

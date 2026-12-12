@@ -174,6 +174,7 @@ def build_question_record(category: str, topic: dict[str, Any], lang: str) -> di
     meta = CATEGORY_META[category]
     lang_data = topic[lang]
     qid = f"{meta['prefix']}{topic['slug']}.{lang}.v1"
+    version = int(topic.get("version", 1))
     code = clean_code(topic.get("code"))
     company = topic["company"]
 
@@ -227,7 +228,7 @@ def build_question_record(category: str, topic: dict[str, Any], lang: str) -> di
         "schema_version": "question-record/0.1-proposal",
         "example_only": False,
         "id": qid,
-        "version": 1,
+        "version": version,
         "category": category,
         "language": lang,
         "role": "backend_developer",
@@ -263,7 +264,7 @@ def build_question_record(category: str, topic: dict[str, Any], lang: str) -> di
 
     record["rubric"] = {
         "id": f"rubric.{meta['prefix']}{topic['slug']}.{lang}.v1",
-        "version": 1,
+        "version": version,
         "criteria": criteria_payload,
         "scoring": {
             "allowed_scores": [0, 1, 2],
@@ -307,10 +308,17 @@ def build_question_record(category: str, topic: dict[str, Any], lang: str) -> di
     return record
 
 
-def build_hint_entry(qid: str, hints_data: list[tuple[str, str]]) -> dict[str, Any]:
+def build_hint_entry(
+    qid: str,
+    hints_data: list[tuple[str, str]],
+    *,
+    question_version: int = 1,
+    existing_entry: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     kinds = ["concept", "approach", "syntax_edge_case"]
-    return {
+    current_payload: dict[str, Any] = {
         "question_id": qid,
+        "question_version": question_version,
         "model_id": "gemini-3.8-flash-medium",
         "prompt_version": "generate_hint/v1+antigravity/1",
         "hints": [
@@ -326,6 +334,37 @@ def build_hint_entry(qid: str, hints_data: list[tuple[str, str]]) -> dict[str, A
             for level, (title, content) in enumerate(hints_data, start=1)
         ],
     }
+
+    preserved_versions: dict[str, dict[str, Any]] = {}
+    if isinstance(existing_entry, dict):
+        raw_versions = existing_entry.get("versions")
+        if isinstance(raw_versions, dict):
+            for ver_key, ver_val in raw_versions.items():
+                if isinstance(ver_val, dict) and isinstance(ver_val.get("hints"), list):
+                    preserved_versions[str(ver_key)] = ver_val
+        old_ver = int(existing_entry.get("question_version", 1))
+        if old_ver != question_version and isinstance(existing_entry.get("hints"), list):
+            preserved_versions.setdefault(
+                str(old_ver),
+                {
+                    "question_id": str(existing_entry.get("question_id") or qid),
+                    "question_version": old_ver,
+                    "model_id": existing_entry.get("model_id"),
+                    "prompt_version": existing_entry.get("prompt_version"),
+                    "hints": existing_entry["hints"],
+                },
+            )
+
+    if preserved_versions or question_version > 1:
+        preserved_versions[str(question_version)] = dict(current_payload)
+        current_payload["versions"] = {
+            k: preserved_versions[k]
+            for k in sorted(preserved_versions, key=lambda key: int(key))
+        }
+    else:
+        current_payload.pop("question_version", None)
+
+    return current_payload
 
 
 def update_source_registry() -> None:
@@ -351,21 +390,22 @@ def update_question_families() -> None:
         for topic in meta["topics"]:
             vi_id = f"{prefix}{topic['slug']}.vi.v1"
             en_id = f"{prefix}{topic['slug']}.en.v1"
+            version = int(topic.get("version", 1))
             new_families.append(
                 {
                     "family_id": vi_id,
                     "variants": {
                         "vi": {
                             "id": vi_id,
-                            "version": 1,
+                            "version": version,
                             "rubric_id": f"rubric.{vi_id}",
-                            "rubric_version": 1,
+                            "rubric_version": version,
                         },
                         "en": {
                             "id": en_id,
-                            "version": 1,
+                            "version": version,
                             "rubric_id": f"rubric.{en_id}",
-                            "rubric_version": 1,
+                            "rubric_version": version,
                         },
                     },
                     "presentation_translation_version": "2026-12-11.1",
@@ -454,7 +494,12 @@ def main() -> None:
                 rec = build_question_record(category, topic, lang)
                 generated.append(rec)
                 all_new_qids.append(rec["id"])
-                hints_map[rec["id"]] = build_hint_entry(rec["id"], topic[lang]["hints"])
+                hints_map[rec["id"]] = build_hint_entry(
+                    rec["id"],
+                    topic[lang]["hints"],
+                    question_version=int(rec["version"]),
+                    existing_entry=hints_map.get(rec["id"]),
+                )
 
         combined = preserved + generated
         total_records += len(combined)

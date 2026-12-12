@@ -788,8 +788,8 @@ def test_strict_track_aware_grounding_prevents_python_asyncio_bfs_from_grounding
         profile_repo=store,
     )
 
-    q_asyncio = store.get_question(VersionedRef(QuestionId("prog.bt.asyncio_blocking_event_loop.vi.v1"), 1))
-    q_bfs = store.get_question(VersionedRef(QuestionId("algo.bt.bfs_shortest_path_grid.vi.v1"), 1))
+    q_asyncio = store.get_question(VersionedRef(QuestionId("prog.auto.asyncio_task_cancellation_cleanup.vi.v1"), 1))
+    q_bfs = store.get_question(VersionedRef(QuestionId("algo.bt.queue_bfs_level_order.vi.v1"), 1))
     assert q_asyncio is not None and q_bfs is not None
 
     session = Session(

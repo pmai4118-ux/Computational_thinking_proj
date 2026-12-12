@@ -16,7 +16,7 @@ from source.Control.interview_controller import (
     ensure_owner_cookie_token,
     hash_owner_token,
 )
-from source.Model.ids import SourceId
+from source.Model.ids import QuestionId, SourceId, VersionedRef
 from source.Model.interview import EvaluationTiming, Session
 from source.Model.repositories.interfaces import ContentRepository, SessionRepository
 from source.service.hint_service import HintService
@@ -40,6 +40,7 @@ class HintRequestDTO(BaseModel):
     level: int = Field(default=1, ge=1, le=3)
     current_answer: str | None = Field(default=None, max_length=20000)
     track: str | None = Field(default=None, max_length=64)
+    question_version: int | None = Field(default=None, ge=1)
 
 
 class QuestionController:
@@ -147,7 +148,9 @@ class QuestionController:
             max_score = rubric.maximum_score if rubric else 0
             criteria_count = len(rubric.criteria) if rubric else 0
 
-            hints = self._hint_service.get_hints_for_question(str(q.id))
+            hints = self._hint_service.get_hints_for_question(
+                str(q.id), question_version=q.version
+            )
 
             if q.source_id not in source_cache:
                 source_cache[q.source_id] = self._source_metadata(q.source_id)
@@ -213,7 +216,12 @@ class QuestionController:
 
         rubric = self._content_repo.get_rubric(target.rubric_ref)
         skills_map = {s.id: s.label for s in self._content_repo.list_skills()}
-        hints = [h.to_dict() for h in self._hint_service.get_hints_for_question(question_id)]
+        hints = [
+            h.to_dict()
+            for h in self._hint_service.get_hints_for_question(
+                question_id, question_version=target.version
+            )
+        ]
 
         criteria_list = []
         if rubric:
@@ -285,8 +293,11 @@ class QuestionController:
         level: int | None = None,
         *,
         track: str | None = None,
+        question_version: int | None = None,
     ) -> list[dict[str, Any]]:
-        hints = self._hint_service.get_hints_for_question(question_id, level=level)
+        hints = self._hint_service.get_hints_for_question(
+            question_id, level=level, question_version=question_version
+        )
         return [
             adapt_hint_item_for_track(h.to_dict(), track, question_id=question_id)
             for h in hints
@@ -297,10 +308,15 @@ class QuestionController:
         question_id: str,
         payload: HintRequestDTO,
     ) -> dict[str, Any]:
-        all_questions = self._load_questions_for_languages(
-            role="backend_developer", level="intern_fresher", language="all"
-        )
-        target = next((q for q in all_questions if str(q.id) == question_id), None)
+        if payload.question_version is not None:
+            target = self._content_repo.get_question(
+                VersionedRef(QuestionId(question_id), payload.question_version)
+            )
+        else:
+            all_questions = self._load_questions_for_languages(
+                role="backend_developer", level="intern_fresher", language="all"
+            )
+            target = next((q for q in all_questions if str(q.id) == question_id), None)
         rubric = self._content_repo.get_rubric(target.rubric_ref) if target is not None else None
         if target is not None and payload.track == "java_backend":
             target = adapt_question_for_track(target, payload.track)
@@ -312,6 +328,7 @@ class QuestionController:
             question=target,
             rubric=rubric,
             current_answer=payload.current_answer,
+            question_version=payload.question_version,
         )
         return adapt_hint_item_for_track(
             hint.to_dict(),
@@ -381,8 +398,11 @@ def build_question_router(controller: QuestionController) -> APIRouter:
         question_id: str,
         level: int | None = Query(None, ge=1, le=3),
         track: str | None = Query(None),
+        question_version: int | None = Query(None, ge=1),
     ) -> list[dict[str, Any]]:
-        return controller.get_hints(question_id, level=level, track=track)
+        return controller.get_hints(
+            question_id, level=level, track=track, question_version=question_version
+        )
 
     @router.post("/{question_id}/hints")
     def generate_hint(

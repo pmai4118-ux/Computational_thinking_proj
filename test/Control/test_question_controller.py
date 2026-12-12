@@ -163,3 +163,43 @@ def test_post_hints_invokes_live_hint_generator_when_draft_provided(tmp_path):
         assert calls[0][0] == "case.c03.inventory_race.v1"
         assert calls[0][1] == "rubric.c03.inventory_race.v1"
         assert calls[0][3] == "Em dùng lock để chặn 2 request."
+
+
+def test_versioned_hints_separate_v1_and_v2_and_never_mix_versions(client):
+    qid = "prog.bt.generators_yield.vi.v1"
+
+    detail = client.get(f"/api/questions/{qid}").json()
+    assert detail["version"] == 2
+    assert detail["rubric"]["version"] == 2
+    assert len(detail["hints"]) == 3
+
+    res_v1 = client.get(f"/api/questions/{qid}/hints?level=1&question_version=1")
+    assert res_v1.status_code == 200
+    v1_hints = res_v1.json()
+    assert len(v1_hints) == 1
+    assert "Lazy Evaluation" in v1_hints[0]["title"]
+
+    res_v2 = client.get(f"/api/questions/{qid}/hints?level=1&question_version=2")
+    assert res_v2.status_code == 200
+    v2_hints = res_v2.json()
+    assert len(v2_hints) == 1
+    assert "10 triệu dòng" in v2_hints[0]["title"]
+    assert v1_hints[0]["content"] != v2_hints[0]["content"]
+
+    res_latest = client.get(f"/api/questions/{qid}/hints?level=1")
+    assert res_latest.status_code == 200
+    assert res_latest.json()[0]["title"] == v2_hints[0]["title"]
+
+    # Unknown version must not silently return v2 hints.
+    res_unknown = client.get(f"/api/questions/{qid}/hints?level=1&question_version=99")
+    assert res_unknown.status_code == 200
+    assert res_unknown.json() == []
+
+    # POST endpoint also honors question_version for curated hints.
+    res_post_v1 = client.post(
+        f"/api/questions/{qid}/hints",
+        json={"level": 1, "question_version": 1},
+    )
+    assert res_post_v1.status_code == 200
+    assert res_post_v1.json()["title"] == v1_hints[0]["title"]
+

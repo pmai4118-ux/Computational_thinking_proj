@@ -845,7 +845,7 @@
     "schema_version": "question-record/0.1-proposal",
     "example_only": false,
     "id": "prog.bt.is_vs_equals.vi.v1",
-    "version": 1,
+    "version": 2,
     "category": "programming_knowledge",
     "language": "vi",
     "role": "backend_developer",
@@ -874,7 +874,7 @@
     },
     "rubric": {
       "id": "rubric.prog.bt.is_vs_equals.vi.v1",
-      "version": 1,
+      "version": 2,
       "criteria": [
         {
           "id": "prog.bt.is_vs_equals.vi.c1",
@@ -985,7 +985,7 @@
     "schema_version": "question-record/0.1-proposal",
     "example_only": false,
     "id": "prog.bt.is_vs_equals.en.v1",
-    "version": 1,
+    "version": 2,
     "category": "programming_knowledge",
     "language": "en",
     "role": "backend_developer",
@@ -1014,7 +1014,7 @@
     },
     "rubric": {
       "id": "rubric.prog.bt.is_vs_equals.en.v1",
-      "version": 1,
+      "version": 2,
       "criteria": [
         {
           "id": "prog.bt.is_vs_equals.en.c1",
@@ -1683,7 +1683,7 @@
     "schema_version": "question-record/0.1-proposal",
     "example_only": false,
     "id": "prog.bt.shallow_vs_deep_copy.vi.v1",
-    "version": 1,
+    "version": 2,
     "category": "programming_knowledge",
     "language": "vi",
     "role": "backend_developer",
@@ -1712,7 +1712,7 @@
     },
     "rubric": {
       "id": "rubric.prog.bt.shallow_vs_deep_copy.vi.v1",
-      "version": 1,
+      "version": 2,
       "criteria": [
         {
           "id": "prog.bt.shallow_vs_deep_copy.vi.c1",
@@ -1822,7 +1822,7 @@
     "schema_version": "question-record/0.1-proposal",
     "example_only": false,
     "id": "prog.bt.shallow_vs_deep_copy.en.v1",
-    "version": 1,
+    "version": 2,
     "category": "programming_knowledge",
     "language": "en",
     "role": "backend_developer",
@@ -1851,7 +1851,7 @@
     },
     "rubric": {
       "id": "rubric.prog.bt.shallow_vs_deep_copy.en.v1",
-      "version": 1,
+      "version": 2,
       "criteria": [
         {
           "id": "prog.bt.shallow_vs_deep_copy.en.c1",
@@ -2795,7 +2795,7 @@
     "schema_version": "question-record/0.1-proposal",
     "example_only": false,
     "id": "prog.bt.generators_yield.vi.v1",
-    "version": 1,
+    "version": 2,
     "category": "programming_knowledge",
     "language": "vi",
     "role": "backend_developer",
@@ -2824,7 +2824,7 @@
     },
     "rubric": {
       "id": "rubric.prog.bt.generators_yield.vi.v1",
-      "version": 1,
+      "version": 2,
       "criteria": [
         {
           "id": "prog.bt.generators_yield.vi.c1",
@@ -2934,7 +2934,7 @@
     "schema_version": "question-record/0.1-proposal",
     "example_only": false,
     "id": "prog.bt.generators_yield.en.v1",
-    "version": 1,
+    "version": 2,
     "category": "programming_knowledge",
     "language": "en",
     "role": "backend_developer",
@@ -2963,7 +2963,7 @@
     },
     "rubric": {
       "id": "rubric.prog.bt.generators_yield.en.v1",
-      "version": 1,
+      "version": 2,
       "criteria": [
         {
           "id": "prog.bt.generators_yield.en.c1",

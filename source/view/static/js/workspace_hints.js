@@ -26,9 +26,11 @@
       button.setAttribute('aria-busy', 'true');
       try {
         const track = button.dataset.track || null;
+        const rawVersion = Number(button.dataset.questionVersion);
+        const questionVersion = Number.isInteger(rawVersion) && rawVersion >= 1 ? rawVersion : null;
         const hints = draft && typeof api.generateHint === 'function'
-          ? [await api.generateHint(button.dataset.questionId, Number(button.dataset.level), draft, track)]
-          : await api.getHints(button.dataset.questionId, Number(button.dataset.level), track);
+          ? [await api.generateHint(button.dataset.questionId, Number(button.dataset.level), draft, track, questionVersion)]
+          : await api.getHints(button.dataset.questionId, Number(button.dataset.level), track, questionVersion);
         const hintText = hints.map(hint => hint.content).join('\n\n') || localeText('Hãy nêu rõ giả định, ràng buộc và cách kiểm chứng phương án của bạn.');
         if (window.InterviewMarkdown) {
           window.InterviewMarkdown.formatRichText(content, hintText);

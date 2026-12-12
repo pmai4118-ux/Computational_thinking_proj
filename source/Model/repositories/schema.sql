@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS questions (
     constraints_json TEXT NOT NULL,
     coding_config_json TEXT,
     replay_grounding_json TEXT,
+    is_active INTEGER NOT NULL DEFAULT 1,
     PRIMARY KEY (id, version),
     FOREIGN KEY (rubric_id, rubric_version) REFERENCES rubrics (id, version),
     FOREIGN KEY (source_id) REFERENCES sources (id)
