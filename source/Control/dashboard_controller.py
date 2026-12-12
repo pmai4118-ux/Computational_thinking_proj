@@ -156,6 +156,7 @@ class DashboardResponseDTO(BaseModel):
     progress: PracticeProgressDTO
     suggestion: PracticeSuggestionDTO | None
     has_diagnostic: bool
+    study: dict | None = None
     kpis: DashboardKpisDTO
     heatmap: DashboardHeatmapDTO
     recent_sessions: tuple[DashboardSessionItemDTO, ...] = ()
@@ -175,6 +176,7 @@ def _to_dto(summary: DashboardSummary) -> DashboardResponseDTO:
             PracticeSuggestionDTO.model_validate(summary.suggestion) if summary.suggestion else None
         ),
         has_diagnostic=summary.has_diagnostic,
+        study=summary.study,
         kpis=DashboardKpisDTO(
             answered_questions_total=summary.kpis.answered_questions_total,
             experience_points=summary.kpis.experience_points,

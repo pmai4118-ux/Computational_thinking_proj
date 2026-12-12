@@ -10,7 +10,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="v2-roadmap-page">
+<div class="v2-roadmap-page" id="roadmap" data-preferred="{{ preferred or '' }}">
   <!-- D10b Row 1: Compact Header (Title + Track Meta + Python/Java Switcher) -->
   <header class="v2-roadmap-header">
     <div class="v2-roadmap-header__copy">
@@ -68,6 +68,7 @@
             <button class="v2-today-card__schedule-btn" id="open-today-schedule" type="button" data-i18n-phrase="{{ 'Phân bổ theo tuần' }}" hidden>{{ 'Phân bổ theo tuần' | tr }}</button>
           </div>
           <p id="today-schedule-summary" class="sr-only"></p>
+          <div class="study-context" id="study-context" aria-live="polite"></div>
         </div>
 
         <div class="v2-today-card__cta">
@@ -75,6 +76,7 @@
             <span id="start-next-daily-label">{{ 'Configure roadmap' if is_en else 'Thiết lập lộ trình' }}</span>
             {{ icon('arrow-right', 16) }}
           </button>
+          <button type="button" class="btn btn--ghost" id="study-quick" hidden data-i18n="study.quick">{{ t('study.quick') }}</button>
           <a class="btn btn--ghost v2-today-browse-link" href="#path-canvas-section"
              data-bilingual-vi="Duyệt bài học"
              data-bilingual-en="Browse lessons">{{ 'Browse lessons' if is_en else 'Duyệt bài học' }}</a>
@@ -285,13 +287,15 @@
   <form id="learning-form" class="v2-dialog-form">
     <header class="app-dialog__header">
       <div>
-        <h2 id="plan-heading" data-i18n-phrase="{{ 'Thiết lập mục tiêu & lịch' }}">{{ 'Thiết lập mục tiêu & lịch' | tr }}</h2>
-        <p class="form-hint v2-dialog-subtitle" data-i18n-phrase="{{ 'Sắp xếp bài học theo tiên quyết và quỹ giờ hàng tuần của bạn.' }}">{{ 'Sắp xếp bài học theo tiên quyết và quỹ giờ hàng tuần của bạn.' | tr }}</p>
+        <h2 id="plan-heading" data-i18n="study.settings">{{ t('study.settings') }}</h2>
+        <div class="study-context" id="study-settings-goal"></div>
       </div>
       <button class="icon-button btn btn--ghost btn--sm" id="close-learning-settings" type="button" aria-label="{{ 'Đóng cấu hình' | tr }}" data-i18n-aria-label-phrase="{{ 'Đóng cấu hình' }}">{{ icon('close', 18) }}</button>
     </header>
 
     <div class="app-dialog__body v2-settings-body">
+      <details class="study-options">
+        <summary data-i18n="study.custom">{{ t('study.custom') }}</summary>
       <div class="v2-lp-dialog-profile-bar">
         <div class="v2-chip-row">
           <span class="badge badge--neutral" id="dialog-baseline-status-pill" data-i18n-phrase="{{ 'Chưa có dữ liệu phiên' }}">{{ 'Chưa có dữ liệu phiên' | tr }}</span>
@@ -307,7 +311,7 @@
 
       <section class="v2-settings-section" aria-labelledby="settings-sec-1">
         <div class="v2-settings-section__head">
-          <h3 id="settings-sec-1">1. <span data-i18n-phrase="{{ 'Mục tiêu & Ưu tiên' }}">{{ 'Mục tiêu & Ưu tiên' | tr }}</span></h3>
+          <h3 id="settings-sec-1" data-i18n="study.scope">{{ t('study.scope') }}</h3>
         </div>
 
         <div class="v2-settings-track-grid" role="group" aria-label="{{ 'Mục tiêu lộ trình' | tr }}">
@@ -349,7 +353,7 @@
           <label class="v2-check-row v2-check-row--card">
             <input id="learning-profile" type="checkbox" checked>
             <span class="v2-check-row__copy">
-              <strong data-i18n-phrase="{{ 'Dùng điểm thiếu từ hồ sơ trình duyệt' }}">{{ 'Dùng điểm thiếu từ hồ sơ trình duyệt' | tr }}</strong>
+              <strong data-setup-profile data-bilingual-vi="Dùng kết quả đã đánh giá" data-bilingual-en="Use assessment results">{{ 'Use assessment results' if is_en else 'Dùng kết quả đã đánh giá' }}</strong>
               <span class="form-hint" id="settings-profile-hint" data-i18n-phrase="{{ 'Tự liên kết nếu có bằng chứng.' }}">{{ 'Tự liên kết nếu có bằng chứng.' | tr }}</span>
             </span>
           </label>
@@ -373,9 +377,10 @@
         </div>
       </section>
 
+      </details>
       <section class="v2-settings-section" aria-labelledby="settings-sec-2">
         <div class="v2-settings-section__head">
-          <h3 id="settings-sec-2">2. <span data-i18n-phrase="{{ 'Thời gian dự kiến' }}">{{ 'Thời gian dự kiến' | tr }}</span></h3>
+          <h3 id="settings-sec-2" data-i18n-phrase="Thời gian dự kiến">{{ 'Thời gian dự kiến' | tr }}</h3>
           <span class="badge badge--info" id="settings-weeks-summary" data-i18n-phrase="{{ '12 tuần' }}">{{ '12 tuần' | tr }}</span>
         </div>
         <div class="v2-settings-preset-grid v2-settings-preset-grid--4" role="group" aria-label="{{ 'Mốc gợi ý' | tr }}">
@@ -401,7 +406,7 @@
 
       <section class="v2-settings-section" aria-labelledby="settings-sec-3">
         <div class="v2-settings-section__head">
-          <h3 id="settings-sec-3">3. <span data-i18n-phrase="{{ 'Quỹ giờ mỗi tuần' }}">{{ 'Quỹ giờ mỗi tuần' | tr }}</span></h3>
+          <h3 id="settings-sec-3" data-i18n-phrase="Quỹ giờ mỗi tuần">{{ 'Quỹ giờ mỗi tuần' | tr }}</h3>
           <span class="badge badge--info" id="settings-hours-pill" data-i18n-phrase="{{ '8 giờ / tuần' }}">{{ '8 giờ / tuần' | tr }}</span>
         </div>
         <div class="v2-settings-preset-grid v2-settings-preset-grid--5" role="group" aria-label="{{ 'Giờ học / tuần' | tr }}">
@@ -427,9 +432,10 @@
       </section>
 
       <div class="v2-settings-confirm-box">
-        <label class="v2-check-row v2-check-row--confirm">
-          <input id="learning-confirm" type="checkbox" required>
-          <span data-i18n-phrase="{{ 'Tôi xác nhận mục tiêu và quỹ thời gian (tiến độ tự khai lưu trên trình duyệt này).' }}">{{ 'Tôi xác nhận mục tiêu và quỹ thời gian (tiến độ tự khai lưu trên trình duyệt này).' | tr }}</span>
+        <div id="study-preview" tabindex="-1" role="status" hidden></div>
+        <label class="v2-check-row v2-check-row--confirm" id="study-consent" hidden>
+          <input id="learning-confirm" type="checkbox">
+          <span data-i18n="study.confirm">{{ t('study.confirm') }}</span>
         </label>
         <p class="form-hint v2-settings-preview" id="settings-preview"></p>
       </div>
@@ -439,7 +445,7 @@
 
     <footer class="app-dialog__footer">
       <button class="btn btn--secondary" id="cancel-learning-settings" type="button" data-i18n-phrase="{{ 'Hủy bỏ' }}">{{ 'Hủy bỏ' | tr }}</button>
-      <button class="btn btn--primary" id="create-plan" type="submit" data-i18n-phrase="{{ 'Áp dụng lộ trình' }}">{{ 'Áp dụng lộ trình' | tr }}</button>
+      <button class="btn btn--primary" id="create-plan" type="submit" data-i18n="study.preview">{{ t('study.preview') }}</button>
     </footer>
   </form>
 </dialog>
@@ -457,6 +463,7 @@
       <p id="lesson-dialog-description" class="lesson-specs-bar"></p>
     </div>
   </header>
+  <p id="reader-save-error" class="alert alert--error" role="alert" hidden></p>
   <div id="lesson-dialog-prereq" class="lesson-prereq-host" hidden></div>
   <div class="modal-content lesson-dialog__body" id="lesson-body"></div>
   <footer class="modal-footer lesson-dialog__footer">

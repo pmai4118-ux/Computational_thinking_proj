@@ -29,13 +29,13 @@
           <input type="hidden" name="level" value="{{ selection.level }}">
           <input type="hidden" name="language" value="{{ current_lang() }}">
           <input type="hidden" name="evaluation_timing" value="after_session">
-          <a class="btn btn--secondary" href="/dashboard">{{ t('goal.later') }}</a>
+          <a class="btn btn--secondary" href="{{ '/learning-path?configure=1' if origin == 'learning' else '/dashboard' }}">{{ t('goal.later') }}</a>
           <button class="btn btn--primary" type="submit" data-busy-text="{{ t('goal.starting') }}"><span>{{ t('goal.take_test') }}</span> {{ icon('arrow-right', 18) }}</button>
         </form>
       </section>
     </div>
   {% else %}
-    {% set exit_url = '/auth/account' if origin == 'account' else '/dashboard' %}
+    {% set exit_url = '/auth/account' if origin == 'account' else '/learning-path?configure=1' if origin == 'learning' else '/dashboard' %}
     <div class="goal-wizard">
       <aside class="goal-sidebar">
         {{ brand() }}

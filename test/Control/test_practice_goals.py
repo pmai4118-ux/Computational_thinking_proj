@@ -331,6 +331,91 @@ def test_reaching_weekly_target_links_to_the_submission_that_counted(goal_app) -
         assert historic["heatmap"]["total_active_days_52w"] == 0
 
 
+@pytest.mark.parametrize("language,first", [("python", "PY01"), ("java", "JB01")])
+def test_plan_preview_and_assignment_follow_the_goal(goal_app, language, first) -> None:
+    with TestClient(goal_app) as client:
+        _register(client)
+        track = language + "_backend"
+        saved = client.post("/goals", headers=ORIGIN, data={**CHOICES, "track": track, "origin": "learning"})
+        assert saved.url.path == "/goals/saved"
+        assert "/learning-path?configure=1" in saved.text
+        assert f'data-preferred="{language}"' in client.get("/learning-path").text
+        base = "/api/learning-paths/"
+        url = base + "plan?language=" + language
+        payload = {"hours_per_week": 3, "completed_lesson_ids": [first]}
+        preview = client.post(url + "&preview=true", json=payload).json()
+        assert preview["pace"]["minutes_per_day"] == 60
+        initial = client.get(base + "active").json()
+        assert initial["completed_item_keys"] == [] and not initial["active_plan"]
+        apply_url = url + "&preview_key=" + preview["preview_key"]
+        assert client.post(apply_url, json=payload).status_code == 422
+        payload["confirm_goal"] = True
+        assert client.post(apply_url, json=payload).status_code == 200
+        assert client.post(apply_url, json=payload).status_code == 409
+        active = client.get(base + "active").json()
+        study = client.get("/api/dashboard").json()["study"]
+        assert active["study"] == study and study["state"] == "active"
+        assert study["task"]["item_key"].startswith("unit:")
+        task = study["question"]
+        assert task["question_id"] in client.get("/dashboard").text
+        progress = {"language": language, "plan_id": active["plan_id"]}
+        assert client.put(base + "progress", json={**progress, "item_key": task["item_key"]}).status_code == 422
+        assert client.put(base + "progress", json={**progress, "item_key": study["task"]["item_key"]}).status_code == 200
+        after = client.get(base + "active").json()
+        assert after["progress"]["active_days"] == 0
+        assert after["study"]["task"]["item_key"].startswith("practice:")
+        params = {**progress, "lesson_id": study["lesson_id"], "question_id": task["question_id"],
+                  "version": task["question_version"]}
+        assert client.post(base + "practice", params={**params, "version": 99}).status_code == 409
+        if language == "java":
+            path = client.post("/goals/practice", headers=ORIGIN, data=params, follow_redirects=False).headers["location"]
+        else:
+            path = client.post(base + "practice", params=params).json()["redirect_url"]
+        session = client.get("/api" + path).json()
+        _save_and_exit(client, session)
+        assert client.post(base + "practice", params=params).json()["redirect_url"] == path
+        assert session["track"] == track and session["level"] == "fresher"
+        submission = {"question_id": task["question_id"], "question_version": task["question_version"],
+                      "client_submission_id": "study-one", "text": "Synthetic practice answer."}
+        assert client.post("/api" + path + "/answers", json=submission).status_code == 201
+        client.post("/api" + path + "/next", json={"from_question_index": 0})
+        result = client.get(base + "active").json()
+        assert result["progress"]["active_days"] == result["progress"]["current_streak"] == 1
+        assert result["study"]["question"] is None
+        assert result["study"]["matched_sessions"] == [session["session_id"]]
+        assert result["study"]["task"] == after["study"]["task"]
+        assert "Quay lại bài học" in client.get(path + "/summary").text
+        assert client.get("/api/dashboard").json()["progress"]["active_days"] == 1
+
+
+def test_independent_plan_link_and_track_switch_preserve_pace_and_progress(goal_app) -> None:
+    with TestClient(goal_app) as client:
+        _register(client)
+        base = "/api/learning-paths/"
+        url = base + "plan?language=java"
+        request = {"confirm_goal": True, "hours_per_week": 1}
+        old = client.post(url, json=request).json()
+        client.post("/goals", headers=ORIGIN, data={**CHOICES, "days": "7"})
+        assert client.get("/api/dashboard").json()["study"]["state"] == "independent"
+        link = {"language": "java", "plan_id": old["plan_id"]}
+        linked = client.post(base + "link", params=link).json()
+        assert linked["study"]["state"] == "active"
+        assert linked["study"]["question"] is None
+        assert linked["active_plan"]["pace"]["short_minutes"] == 45
+        preview = client.post(url + "&preview=true", json=request).json()
+        key = linked["study"]["task"]["item_key"]
+        assert client.put(base + "progress", json={**link, "item_key": key}).status_code == 200
+        assert client.post(url + "&preview_key=" + preview["preview_key"], json=request).status_code == 409
+        client.post("/goals", headers=ORIGIN, data={**CHOICES, "track": "python_backend"})
+        assert client.get(base + "active").json()["language"] == "python"
+        assert client.get("/api/dashboard").json()["study"]["state"] == "empty"
+        client.post("/goals", headers=ORIGIN, data=CHOICES)
+        restored = client.get(base + "active").json()
+        assert restored["plan_id"] == old["plan_id"] and key in restored["completed_item_keys"]
+        assert restored["goal"]["weekly_days"] == 7 and restored["goal"]["pending_days"] == 3
+        assert restored["progress"]["active_days"] == 0
+
+
 def test_sqlite_weekly_goal_rollover_and_cancel(tmp_path: Path) -> None:
     path = tmp_path / "accounts.sqlite3"
     repo = SQLiteAccountRepository(path)

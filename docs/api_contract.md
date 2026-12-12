@@ -203,8 +203,33 @@ phiên lấy theo owner đã xác thực. Biểu mẫu ghi dữ liệu phải c�
 | --- | --- |
 | `GET /goals` | Các bước `step=1,2,3` chỉ chọn, xem lại và xem trước câu hỏi. Không ghi mục tiêu. |
 | `POST /goals` | Nhận `track` là `python_backend` hoặc `java_backend`, `level` là `intern` hoặc `fresher`, `days` là số nguyên từ 1 đến 7. Trả 400 nếu sai lựa chọn, 403 nếu sai nguồn và 503 kèm lựa chọn để thử lại nếu không ghi được. Lần đầu chuyển 303 đến `/goals/saved`. Khi sửa, quay về tài khoản hoặc dashboard theo `origin`. |
-| `GET /goals/saved` | Mời làm bài đầu vào. `POST /setup` với `session_kind=diagnostic` tạo bài 6 câu. Chọn để sau chỉ mở dashboard. |
+| `GET /goals/saved` | Mời làm bài đầu vào. `POST /setup` với `session_kind=diagnostic` tạo bài 6 câu. Chọn để sau mở dashboard hoặc quay về thiết lập lộ trình khi `origin=learning`. |
 | `POST /goals/practice` | Đọc lại gợi ý của chính tài khoản. Ưu tiên trở về phiên đang làm. Chỉ tạo phiên một câu khi `question_id` khớp gợi ý hiện tại, nếu đã thay đổi thì chuyển về dashboard có thông báo. |
+
+### Liên kết kế hoạch học
+
+Trang Hôm nay, Lộ trình, Tổng kết và Tài khoản cùng đọc bối cảnh của người đang đăng nhập.
+Ưu tiên liên kết trực tiếp, sau đó đến công nghệ của mục tiêu, rồi kế hoạch gần nhất.
+Mỗi công nghệ có một bản đang dùng. Đổi cấp độ ảnh hưởng phiên mới. Đổi số ngày
+có hiệu lực từ thứ Hai tiếp theo và giữ nguyên số giờ học.
+
+| Yêu cầu | Kết quả |
+| --- | --- |
+| `GET /api/learning-paths/active?language=java` | Giữ các trường cũ, thêm `settings`, `goal`, `progress`, `resume_session_id`, `scope` cho bản nháp và `study`. Có thể bỏ `language`. |
+| `POST /api/learning-paths/plan?language=java&preview=true` | Tính dự kiến, không ghi kế hoạch hoặc tiến độ. Trả `preview_key`, `replaces_plan` và `pace` khi khớp hướng. Cho phép thiếu xác nhận. |
+| `POST /api/learning-paths/plan?language=java&preview_key=…` | Gửi lại lựa chọn với `confirm_goal=true`. Tính lại và trả 409 nếu dữ liệu đã đổi. Áp dụng kế hoạch cùng tiến độ trong một giao dịch. Client cũ gửi xác nhận trực tiếp vẫn tạo được kế hoạch độc lập. |
+| `POST /api/learning-paths/link` | Tham số `language`, `plan_id` chọn bản độc lập cùng hướng và phiên bản danh mục để gắn với mục tiêu. |
+| `POST /api/learning-paths/practice` | Tham số `language`, `plan_id`, `lesson_id`, `question_id`, `version`. Ưu tiên phiên dở đã lưu. Kiểm tra lại nhiệm vụ, trả `redirect_url` hoặc 409 khi đã đổi. Biểu mẫu `/goals/practice` nhận cùng thông tin, suy ra công nghệ từ kế hoạch trên Hôm nay. |
+| `PUT /api/learning-paths/progress` | Hỗ trợ `plan_id`, `catalog_version` để từ chối bản cũ. Chỉ cập nhật tự học. Khóa `question:` do client gửi trả 422. |
+
+`study` trên dashboard và kế hoạch có các trạng thái `empty`, `independent`,
+`active`, `deferred`, `complete`, `outdated`. Dashboard trả `unavailable` nếu
+không đọc được kế hoạch. Khi có bài, `task` là việc kế tiếp, `question` là câu
+còn cần nộp nếu có. `daily_tasks` gồm các mục đọc và thực hành mở được, cùng
+câu đã duyệt nếu khớp chủ đề, kỹ năng, công nghệ và ngôn ngữ. Danh sách có thể rỗng.
+`matched_sessions` chỉ tính bài nộp cùng chủ sở hữu, hướng, mã và phiên bản câu
+trong phiên mở từ lúc giao. Đọc lại dữ liệu đã lưu không cộng ngày lần nữa.
+Lỗi đọc/ghi kế hoạch trả 503. Bản nháp cục bộ tách theo tài khoản, công nghệ và danh mục.
 
 Khi tạo phiên, `session_kind=standard` tường minh giữ chế độ phỏng vấn thường
 kể cả ở lần đầu. Client cũ bỏ qua trường này vẫn dùng quy tắc tự chọn bài đầu vào.

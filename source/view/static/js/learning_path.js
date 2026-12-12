@@ -14,14 +14,182 @@
     if (requested === "python" || requested === "java") return requested;
     if (/^#lesson-JB\d\d$/.test(location.hash)) return "java";
     if (/^#lesson-PY\d\d$/.test(location.hash)) return "python";
+    const preferred = $("roadmap")?.dataset.preferred;
+    if (preferred === "java" || preferred === "python") return preferred;
     try {
       const saved = localStorage.getItem("interviewus.learning-tech");
       if (saved === "java" || saved === "python") return saved;
     } catch (_) {}
     return "python";
   })();
-  const jdAnalysisId = (new URLSearchParams(location.search).get("jd_analysis_id") || "").trim();
+  let jdAnalysisId = (new URLSearchParams(location.search).get("jd_analysis_id") || "").trim();
   const languageName = roadmapLanguage === "python" ? "Python" : "Java";
+  const draftKey = () => ["studyDraft", journey.scope, roadmapLanguage, catalog.version].join(".");
+  let journey = {};
+  let preview = null;
+  let starting = false;
+  const params = new URLSearchParams(location.search);
+  const message = (key) => window.__I18N__.t("study." + key);
+
+  function showStudyError(error) {
+    $("learning-error").textContent = error?.message || message("error");
+    $("learning-error").hidden = false;
+    $("learning-reload").hidden = false;
+  }
+
+  async function startPractice(task) {
+    if (starting || !task) return;
+    starting = true;
+    try {
+      const result = await api.practiceStudyTask(roadmapLanguage, lastPlan.plan_id, task);
+      location.assign(result.redirect_url);
+    } catch (error) {
+      starting = false;
+      showStudyError(error);
+    }
+  }
+
+  function openStudyTask(task) {
+    if (task.kind === "practice_question") return startPractice(task);
+    openLesson(task.lesson_id);
+    const target = [...reader.querySelectorAll("[data-task]")].find(el => el.dataset.task === task.item_key);
+    if (target) {
+      target.tabIndex = -1;
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:"center"});
+    }
+  }
+
+  function renderContext() {
+    const {goal, progress, study} = journey;
+    const host = $("study-context");
+    const settingsGoal = $("study-settings-goal");
+    host.replaceChildren();
+    settingsGoal.replaceChildren();
+    const addLink = (parent, label, url) => {
+      const link = node("a", label);
+      link.href = url;
+      parent.append(link);
+      return link;
+    };
+    const matching = goal?.track === roadmapLanguage + "_backend";
+    const role = goal?.track === "java_backend" ? "Java" : "Python";
+    if (goal) {
+      const label = role + " Backend · " + (goal.level === "intern" ? "Intern" : "Fresher");
+      const days = window.__I18N__.t(goal.weekly_days === 1 ? "goal.weekly_one" : "goal.weekly", {n:goal.weekly_days});
+      settingsGoal.append(node("span", label + " · " + days));
+      if (!matching) {
+        addLink(host, (isEn ? "Return to " : "Về mục tiêu ") + label, "/learning-path");
+      } else if (progress) {
+        const week = isEn ? "This week" : "Tuần này";
+        const status = progress.practiced_today ? window.__I18N__.t("goal.progress_today")
+          : progress.current_streak ? (isEn ? "Submit one answer to keep your streak" : "Nộp 1 câu để nối chuỗi")
+          : (isEn ? "Submit one answer to count today" : "Nộp 1 câu để tính ngày luyện");
+        const daysDone = progress.active_days > goal.weekly_days
+          ? window.__I18N__.t("study.extra", {n:progress.active_days})
+          : progress.active_days + "/" + goal.weekly_days + (isEn ? " days" : " ngày");
+        addLink(host, week + " · " + daysDone, "/dashboard#dash-streak-heading");
+        host.append(node("span", status));
+        if (goal.pending_days) settingsGoal.append(node("span", isEn
+          ? "Next Monday · " + goal.pending_days + " days/week"
+          : "Từ thứ Hai tới · " + goal.pending_days + " ngày/tuần"));
+        if (study?.state === "independent" && lastPlan) {
+          const link = node("button", message("link"), "btn btn--secondary btn--sm");
+          link.type = "button";
+          link.onclick = async () => {
+            link.disabled = true;
+            try {
+              journey = await api.linkStudyPlan(roadmapLanguage, lastPlan.plan_id);
+              renderPlan(journey.active_plan);
+            } catch (e) { link.disabled = false; showStudyError(e); }
+          };
+          host.append(link);
+        }
+        if (study?.level_changed) host.append(node("span", message("level")));
+      }
+    } else {
+      addLink(host, window.__I18N__.t("goal.setting"), "/goals?origin=learning&track="+roadmapLanguage+"_backend");
+    }
+    const changeGoal = addLink(settingsGoal, window.__I18N__.t(goal ? "goal.edit_title" : "goal.setting"),
+      "/goals?origin=learning&track=" + (goal?.track || roadmapLanguage + "_backend"));
+    changeGoal.onclick = () => {
+      try { sessionStorage.setItem(draftKey(), JSON.stringify({...formState(),
+        checked:[...$("completed-lessons").querySelectorAll("input:checked")].map(el=>el.value)})); } catch (_) {}
+    };
+    if (study?.state === "outdated") host.append(node("span", isEn
+      ? "New catalog available. Review your plan." : "Danh mục đã thay đổi. Hãy xem lại kế hoạch."));
+    const question = lastPlan?.daily_tasks?.find(t => t.kind === "practice_question" && !t.completed);
+    const quick = $("study-quick");
+    quick.hidden = !question || !!progress?.practiced_today || !!journey.resume_session_id ||
+      lastPlan?.daily_tasks?.find(t=>!t.completed) === question;
+    quick.onclick = () => startPractice(question);
+    const browse = document.querySelector(".v2-today-browse-link");
+    if (browse) {
+      const general = lastPlan && !question && !progress?.practiced_today && !journey.resume_session_id;
+      browse.hidden = !quick.hidden;
+      browse.href = general ? "/question-bank" : "#path-canvas-section";
+      browse.textContent = general ? message("general") : isEn ? browse.dataset.bilingualEn : browse.dataset.bilingualVi;
+    }
+  }
+
+  function resetPreview() {
+    preview = null;
+    $("study-preview").hidden = true;
+    $("study-consent").hidden = true;
+    $("learning-confirm").checked = false;
+    $("learning-confirm").required = false;
+    $("settings-preview").hidden = false;
+    $("create-plan").dataset.i18n = "study.preview";
+    $("create-plan").textContent = message("preview");
+  }
+
+  function showPreview(data) {
+    const box = $("study-preview");
+    const first = data.ordered_lessons?.[0];
+    const firstTask = data.daily_tasks?.[0];
+    const pace = data.pace;
+    box.replaceChildren(node("strong", isEn ? "Plan preview" : "Kế hoạch dự kiến"));
+    const add = line => box.append(node("p", line));
+    if (pace) add(isEn ? "About " + pace.minutes_per_day + " min per study day" :
+      "Khoảng " + pace.minutes_per_day + " phút/buổi nếu chia đều theo ngày luyện.");
+    if (pace?.short_minutes) add(isEn ? "Practice alone exceeds your weekly budget by about " + pace.short_minutes + " min."
+      : "Riêng phần luyện câu hỏi đã vượt quỹ tuần khoảng " + pace.short_minutes + " phút.");
+    if (first) {
+      add((isEn ? "First lesson · " : "Bài đầu · ") + (lessons.get(first.lesson_id)?.title || first.title));
+      if (firstTask) add((isEn ? "Start with " : "Bắt đầu với ") + localeText(firstTask.title));
+      const reason = node("details");
+      reason.append(node("summary", isEn ? "Why this lesson?" : "Vì sao học bài này?"),
+        node("p", localizePlanReason(first.why_this_lesson)));
+      box.append(reason);
+    } else add(isEn ? "No lessons left in this selection." : "Không còn bài cần học trong phạm vi này.");
+    const short = data.shortfall_minutes;
+    const deferred = data.ordered_lessons?.filter(item => item.remaining_minutes > 0) || [];
+    if (deferred.length) {
+      const list = node("details");
+      list.append(node("summary", isEn
+        ? deferred.length + (deferred.length === 1 ? " lesson needs more time" : " lessons need more time")
+        : deferred.length + " bài chưa xếp đủ thời gian"));
+      for (const item of deferred) {
+        list.append(node("p", (lessons.get(item.lesson_id)?.title || item.title) + " · " +
+          item.remaining_minutes + (isEn ? " min left" : " phút còn lại")));
+      }
+      box.append(list);
+    }
+    if (short) add(isEn ? "Short by about " + short + " min. Increase weekly hours, extend to " + data.estimated_weeks + " weeks or reduce the scope."
+      : "Thiếu khoảng " + short + " phút. Tăng quỹ giờ, kéo dài lên " + data.estimated_weeks + " tuần hoặc thu hẹp phạm vi.");
+    else add(isEn ? "Fits your estimated time budget." : "Đủ thời gian theo ước tính.");
+    if (data.replaces_plan) add(isEn ? "Applying replaces your current " + languageName + " plan."
+      : "Khi áp dụng, lịch này sẽ thay kế hoạch " + languageName + " hiện tại.");
+    $("settings-preview").hidden = true;
+    $("study-consent").hidden = false;
+    $("learning-confirm").required = true;
+    $("create-plan").dataset.i18n = "study.apply";
+    $("create-plan").textContent = message("apply");
+    box.hidden = false;
+    box.focus({preventScroll:true});
+    box.parentElement.scrollIntoView({block:"nearest"});
+  }
+
   const catalogActivity = window.InterviewActivity?.mount("learning-activity", $("learning-loading"));
   const planActivity = window.InterviewActivity?.mount("plan-activity");
 
@@ -289,7 +457,7 @@
   function setupPracticeHref(extraParams = {}) {
     const params = new URLSearchParams();
     const selectedTrack = $("learning-track")?.value || "backend";
-    const defaultLevel = selectedTrack === "advanced" ? "fresher" : "intern";
+    const defaultLevel = journey.goal?.level || (selectedTrack === "advanced" ? "fresher" : "intern");
     params.set("track", `${roadmapLanguage}_backend`);
     params.set("level", defaultLevel);
     if (jdAnalysisId) params.set("jd_analysis_id", jdAnalysisId);
@@ -342,7 +510,8 @@
 
     if ($("settings-weeks-summary")) $("settings-weeks-summary").textContent = isEn ? `${weeks} weeks` : `${weeks} tuần`;
     if ($("settings-hours-pill")) $("settings-hours-pill").textContent = isEn ? `${hours} hrs / week` : `${hours} giờ / tuần`;
-    if ($("settings-total-hours")) $("settings-total-hours").textContent = isEn ? `${hours * weeks} hrs` : `${hours * weeks} giờ`;
+    if ($("settings-total-hours")) $("settings-total-hours").textContent = isEn
+      ? `${hours * weeks} ${hours * weeks === 1 ? "hr" : "hrs"}` : `${hours * weeks} giờ`;
     if ($("learning-weeks-range")) $("learning-weeks-range").value = String(weeks);
     if ($("learning-hours-range")) $("learning-hours-range").value = String(hours);
     const totalLessonsCount = catalog?.lessons?.length || 12;
@@ -535,8 +704,8 @@
       pill.textContent = noDataText;
       if (dialogPill) dialogPill.textContent = isEn ? "No session data yet" : "Chưa có dữ liệu phiên";
       copy.textContent = isEn
-        ? "6–7 interview questions to spot priority skill gaps — your path reorders from the evidence."
-        : "6–7 câu phỏng vấn ngắn để biết kỹ năng nào cần củng cố — lộ trình sẽ sắp lại theo kết quả.";
+        ? "Six questions to help choose what to study first."
+        : "Làm 6 câu để biết nên ưu tiên học phần nào.";
       ctaLabel.textContent = isEn ? "Take diagnostic check" : "Làm kiểm tra đầu vào";
       card?.classList.remove("has-profile-data");
       if (profileHint) {
@@ -589,15 +758,6 @@
     tagIcon.replaceChildren(svgIcon(isConfigured ? "check-circle" : "dashed-circle", 12));
   }
 
-  function invalidate() {
-    if ($("learning-confirm")) $("learning-confirm").checked = false;
-    if (lastPlan && $("plan-status")) {
-      $("plan-status").textContent = isEn
-        ? "Progress changed. Re-apply roadmap settings to refresh weekly allocation."
-        : localeText("Lựa chọn đã đổi. Kế hoạch bên dưới thuộc lần xác nhận trước; hãy tạo lại để cập nhật.");
-      if ($("download-plan")) $("download-plan").hidden = true;
-    }
-  }
 
   function canonicalUrlKey(rawUrl) {
     try {
@@ -609,8 +769,9 @@
 
   function dedupLessonUnitsReadings(lesson) {
     if (!lesson || !Array.isArray(lesson.units)) return [];
-    const seenUrls = new Set();
     return lesson.units.map((unit, unitIndex) => {
+      // Two units may use the same guide for different tasks. Keep each unit reachable.
+      const seenUrls = new Set();
       const uniqueReadingIds = [];
       for (const rid of unit.reading_ids || []) {
         const r = resources?.get(rid);
@@ -1156,6 +1317,29 @@
     }
   }
 
+  let saving = Promise.resolve();
+  function saveChecks(changes) {
+    if (!api?.updateLearningProgress || !changes.length) return;
+    const scope = {language: roadmapLanguage, catalog_version: catalog.version, plan_id: lastPlan?.plan_id};
+    saving = saving.then(async () => {
+      let response;
+      for (const [item_key, completed] of changes) {
+        response = await api.updateLearningProgress({...scope, item_key, completed});
+      }
+      if (!response?.persisted) throw new Error(message("error"));
+      $("reader-save-error").hidden = true;
+      if (response.active_plan) renderPlan(response.active_plan);
+    }).catch(async error => {
+      await load(false);
+      if (reader.open) {
+        refreshCompletion();
+        $("reader-save-error").textContent = error.message || message("error");
+        $("reader-save-error").hidden = false;
+      }
+      showStudyError(error);
+    });
+  }
+
   function setLessonCompleted(id, done) {
     if (done) completed.add(id);
     else completed.delete(id);
@@ -1168,22 +1352,10 @@
     }
     writeStorage(key(), [...completed]);
     writeStorage(itemChecksKey(), [...itemChecks]);
-    if (api && typeof api.updateLearningProgress === "function") {
-      api
-        .updateLearningProgress({
-          language: roadmapLanguage,
-          item_key: `lesson:${id}`,
-          completed: done,
-        })
-        .then((res) => {
-          if (res?.active_plan) renderPlan(res.active_plan);
-        })
-        .catch(() => {});
-    }
+    saveChecks([[`lesson:${id}`, done]]);
   }
 
   function refreshCompletion() {
-    invalidate();
     renderNodes();
     renderPhases();
     renderTodaySchedule();
@@ -1268,39 +1440,9 @@
       refreshCompletion();
       if (next) celebrateCompletion(lesson.id, btn);
 
-      if (api && typeof api.updateLearningProgress === "function") {
-        const calls = [];
-        if (syncItemKey) {
-          calls.push(
-            api
-              .updateLearningProgress({
-                language: roadmapLanguage,
-                item_key: syncItemKey,
-                completed: syncCompleted,
-              })
-              .catch(() => null)
-          );
-        }
-        if (isLessonDoneNow !== wasLessonDone) {
-          calls.push(
-            api
-              .updateLearningProgress({
-                language: roadmapLanguage,
-                item_key: `lesson:${lesson.id}`,
-                completed: isLessonDoneNow,
-              })
-              .catch(() => null)
-          );
-        }
-        if (calls.length) {
-          Promise.all(calls).then((results) => {
-            const latestWithPlan = [...results].reverse().find((r) => r?.active_plan);
-            if (latestWithPlan?.active_plan) {
-              renderPlan(latestWithPlan.active_plan);
-            }
-          });
-        }
-      }
+      const changes = syncItemKey ? [[syncItemKey, syncCompleted]] : [];
+      if (isLessonDoneNow !== wasLessonDone) changes.push([`lesson:${lesson.id}`, isLessonDoneNow]);
+      saveChecks(changes);
     });
     return btn;
   }
@@ -1389,6 +1531,7 @@
     dedupLessonUnitsReadings(lesson).forEach(({ unit, unitIndex, readingIds }) => {
       if (!readingIds.length) return;
       const li = node('li', null, 'unit-card');
+      li.dataset.task = "unit:" + unit.id;
       const idxBadge = node('span', String(unitIndex + 1).padStart(2, '0'), 'unit-index-badge');
       const unitMain = node('div', null, 'unit-card__main');
       unitMain.append(node('h4', unit.title, 'unit-card__title'));
@@ -1466,6 +1609,7 @@
         seenPracticeUrls.add(url); return true;
       });
       const block = node('article', null, 'learning-practice');
+      block.dataset.task = "practice:" + practice.id;
       const cardHead = node('div', null, 'practice-card-head');
       const kindText = practice.kind === 'project_original'
         ? (isEn ? 'Project-authored exercise' : localeText('Bài vận dụng do nhóm biên soạn'))
@@ -1866,6 +2010,7 @@
     const tasksPanel = $("today-panel-tasks");
     const weekPanel = $("today-panel-week");
     if (!catalog || !lessons || !summaryEl) return;
+    renderContext();
 
     const explicitTasks =
       Array.isArray(lastPlan?.daily_tasks) && lastPlan.daily_tasks.length
@@ -1916,12 +2061,9 @@
           meta: isEn ? `${contextLabel} · ~${mins} min (estimated)` : `${contextLabel} · ~${mins} phút (ước tính)`,
           done: tDone,
           action: () => {
-            if (t.kind === "practice_question" && t.question_id && api && typeof api.practiceQuestion === "function") {
-              api
-                .practiceQuestion(t.question_id)
-                .then((res) => location.assign(res.redirect_url || `/sessions/${res.session_id}`))
-                .catch(() => location.assign("/question-bank"));
-              return;
+            if (t.kind === "practice_question" && t.completed) return openLesson(t.lesson_id);
+            if (t.kind === "practice_question" || t.item_key?.startsWith("unit:") || t.item_key?.startsWith("practice:")) {
+              return openStudyTask(t);
             }
             if (t.target_url) location.assign(t.target_url);
             else if (t.lesson_id && lessons.has(t.lesson_id)) openLesson(t.lesson_id);
@@ -1937,68 +2079,7 @@
           },
         };
       });
-    } else if (focusLesson) {
-      const l = focusLesson;
-      const stageIdx = focusStageIdx;
-      const firstReading = l.units[0];
-      const firstPractice = l.practices[0];
-      const rDone = firstReading
-        ? firstReading.reading_ids.every((rid) =>
-            itemChecks.has(`${l.id}:u:${firstReading.id || 0}:${resources.get(rid)?.id || rid}`)
-          )
-        : completed.has(l.id);
-      const pDone = firstPractice ? itemChecks.has(`${l.id}:p:0`) : completed.has(l.id);
-      const rDoneFinal = rDone || completed.has(l.id);
-      const pDoneFinal = pDone || completed.has(l.id);
-      checklistRows = [
-        {
-          title: isEn
-            ? `Read: ${firstReading ? firstReading.title : l.title}`
-            : `Đọc tài liệu: ${firstReading ? firstReading.title : l.title}`,
-          context: rDoneFinal
-            ? isEn
-              ? `Stage ${stageIdx} · Done`
-              : `Chặng ${stageIdx} · Đã xong`
-            : isEn
-              ? `Stage ${stageIdx} · Reading`
-              : `Chặng ${stageIdx} · Tài liệu chính thức`,
-          minutes: 20,
-          duration: isEn ? "~20 min (estimated)" : "~20 phút (ước tính)",
-          meta: isEn ? `${l.id} · ~20 min (estimated)` : `${l.id} · ~20 phút (ước tính)`,
-          done: rDoneFinal,
-          action: () => openLesson(l.id),
-        },
-        {
-          title: isEn
-            ? `Practice: ${firstPractice ? firstPractice.title : l.title}`
-            : `Thực hành: ${firstPractice ? firstPractice.title : l.title}`,
-          context: pDoneFinal
-            ? isEn
-              ? `Stage ${stageIdx} · Done`
-              : `Chặng ${stageIdx} · Đã xong`
-            : isEn
-              ? `Stage ${stageIdx} · Priority`
-              : `Chặng ${stageIdx} · Ưu tiên`,
-          minutes: 20,
-          duration: isEn ? "~20 min (estimated)" : "~20 phút (ước tính)",
-          meta: isEn ? `${l.id} · ~20 min (estimated)` : `${l.id} · ~20 phút (ước tính)`,
-          done: pDoneFinal,
-          action: () => openLesson(l.id),
-        },
-        {
-          title: isEn
-            ? "Practice 1 variant question from the Question Bank"
-            : "Luyện 1 câu biến thể trong Kho câu hỏi",
-          context: isEn ? "Reviewed Question Bank" : "Kho câu hỏi đã duyệt",
-          minutes: 15,
-          duration: isEn ? "~15 min (estimated)" : "~15 phút (ước tính)",
-          meta: isEn ? "~15 min (estimated)" : "~15 phút (ước tính)",
-          done: allCompleted,
-          action: () => location.assign("/question-bank"),
-        },
-      ];
     }
-
     const doneCount = checklistRows.filter((r) => r.done).length;
     const dailyTotalMins = checklistRows.length
       ? checklistRows.reduce((acc, r) => acc + (r.done ? 0 : (Number(r.minutes) || 15)), 0)
@@ -2006,7 +2087,8 @@
     const dailyScheduledMins = checklistRows.reduce((acc, r) => acc + (Number(r.minutes) || 15), 0);
     const displayDailyMins = dailyTotalMins > 0 ? dailyTotalMins : dailyScheduledMins;
     const nextTask = checklistRows.find((row) => !row.done);
-    const hasNext = Boolean(nextTask) || (!allCompleted && Boolean(focusLesson));
+    const deferred = pending[0]?.item?.status === "deferred";
+    const hasNext = !deferred && (Boolean(nextTask) || (!allCompleted && Boolean(focusLesson)));
     const nextTitle = nextTask?.title || focusLesson?.title;
     const planned = Boolean(lastPlan);
 
@@ -2019,12 +2101,13 @@
         ? (isEn ? "Your study plan" : "Kế hoạch học của bạn")
         : hasNext
           ? nextTitle
+          : deferred ? (isEn ? "Review your time budget" : "Điều chỉnh quỹ giờ cho phần còn lại")
           : (isEn ? "Study plan completed" : "Đã hoàn thành kế hoạch học");
     }
     if (doneCounter) {
       doneCounter.hidden = planned && (!hasNext || !checklistRows.length);
       doneCounter.textContent = !planned
-        ? (isEn ? "Set a goal and choose your weekly study hours." : "Chọn mục tiêu và quỹ giờ mỗi tuần.")
+        ? (isEn ? "Choose your weekly hours and duration." : "Chọn quỹ giờ mỗi tuần và thời gian học.")
         : isEn
           ? `${doneCount}/${checklistRows.length} tasks done · ~${displayDailyMins} min (estimated)`
           : `${doneCount}/${checklistRows.length} việc đã xong · khoảng ${displayDailyMins} phút (ước tính)`;
@@ -2049,6 +2132,15 @@
       ? (isEn ? `Next task: ${nextTitle}` : `Việc tiếp theo: ${nextTitle}`)
       : "";
 
+    if (journey.resume_session_id) {
+      stageKicker.hidden = true;
+      headingEl.textContent = isEn ? "Your session is still open" : "Bạn có phiên đang làm dở";
+      doneCounter.hidden = true;
+      startNextLabel.textContent = isEn ? "Resume session" : "Tiếp tục phiên";
+      startNextBtn.onclick = () => location.assign("/sessions/" + encodeURIComponent(journey.resume_session_id));
+    } else if (nextTask && lastPlan.daily_tasks.find(t => !t.completed)?.kind === "practice_question") {
+      startNextLabel.textContent = window.__I18N__.t("goal.practice_one");
+    }
     if (tasksPanel) {
       tasksPanel.replaceChildren();
       for (const row of checklistRows) {
@@ -2155,6 +2247,7 @@
   }
 
   function openSettings() {
+    resetPreview();
     snapshot = formState();
     renderChecks();
     restoreForm(snapshot);
@@ -2165,6 +2258,8 @@
 
   function cancelPlan() {
     planGeneration++;
+    $("create-plan").disabled = false;
+    $("create-plan").removeAttribute("aria-busy");
     planActivity?.stop();
     window.InterviewActivity?.buttonBusy($("create-plan"), false);
   }
@@ -2220,7 +2315,7 @@
     syncSettingsUI();
   });
   $("learning-form")?.addEventListener("change", (event) => {
-    if (event.target.id !== "learning-confirm") $("learning-confirm").checked = false;
+    if (event.target.id !== "learning-confirm") resetPreview();
     syncSettingsUI();
   });
   $("learning-form")?.addEventListener("input", () => syncSettingsUI());
@@ -2254,6 +2349,12 @@
     })
   );
 
+  $("learning-form").addEventListener("input", event => {
+    if (event.target.id !== "learning-confirm") resetPreview();
+  });
+  $("learning-form").addEventListener("click", event => {
+    if (event.target.closest("[data-track-chip],[data-mode-tab],[data-weeks],[data-hours]")) resetPreview();
+  });
   $("learning-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
     if ($("create-plan").disabled || !$("learning-form").reportValidity()) return;
@@ -2273,26 +2374,28 @@
       completed_lesson_ids: [...($("completed-lessons")?.querySelectorAll("input:checked") || [])].map((x) => x.value),
       target_lesson_ids: [...($("target-lessons")?.querySelectorAll("input:checked") || [])].map((x) => x.value),
       use_profile: $("learning-profile").checked,
-      confirm_goal: $("learning-confirm").checked,
       ...(jdAnalysisId ? { jd_analysis_id: jdAnalysisId } : {}),
     };
     $("create-plan").disabled = true;
     $("create-plan").setAttribute("aria-busy", "true");
     $("settings-error").hidden = true;
     try {
-      const plan = await api.createLearningPlan(request, roadmapLanguage);
+      const signature = JSON.stringify(request);
+      const apply = preview?.signature === signature && $("learning-confirm").checked;
+      const plan = await api.createLearningPlan({...request, confirm_goal: apply}, roadmapLanguage,
+        apply ? {preview_key: preview.key} : {preview: true});
       if (generation !== planGeneration) return;
-      const nextCompleted = new Set(request.completed_lesson_ids);
-      for (const lesson of catalog.lessons) {
-        if (completed.has(lesson.id) !== nextCompleted.has(lesson.id)) {
-          setLessonCompleted(lesson.id, nextCompleted.has(lesson.id));
-        }
+      if (!apply) {
+        if (!plan.preview_key) throw new Error(message("error"));
+        preview = {signature, key:plan.preview_key};
+        showPreview(plan);
+        return;
       }
-      writeStorage(planKey(), { request, form: formState(), plan });
-      renderPlan(plan);
-      settings?.close();
+      settings.close();
+      await load(false);
     } catch (error) {
       if (generation !== planGeneration) return;
+      resetPreview();
       $("settings-error").textContent =
         error.message ||
         (isEn
@@ -2364,7 +2467,7 @@
     }
   }
 
-  async function load() {
+  async function load(initialVisit = true) {
     catalogActivity?.start({
       kind: "loading",
       title: isEn ? "Opening learning workspace" : "Đang mở lộ trình học tập",
@@ -2380,9 +2483,12 @@
         api.getLearningCatalog(roadmapLanguage),
         typeof api.getProfile === "function" ? api.getProfile().catch(() => null) : Promise.resolve(null),
         typeof api.getActiveLearningPath === "function"
-          ? api.getActiveLearningPath(roadmapLanguage).catch(() => null)
+          ? api.getActiveLearningPath(roadmapLanguage)
           : Promise.resolve(null),
       ]);
+      journey = activeServerPlan || {};
+      jdAnalysisId = params.get("jd_analysis_id")?.trim() || journey.jd_analysis_id || "";
+      rawLastPlan = lastPlan = null;
       rawCatalog = loadedCatalog;
       catalog = window.__I18N__?.localizeContent(loadedCatalog) || loadedCatalog;
       lessons = new Map(catalog.lessons.map((x) => [x.id, x]));
@@ -2462,7 +2568,7 @@
       }
 
       const firstPendingLesson = catalog.lessons.find((l) => !completed.has(l.id));
-      activePhase = firstPendingLesson ? firstPendingLesson.phase : catalog.lessons[0].phase;
+      if (initialVisit || !activePhase) activePhase = firstPendingLesson ? firstPendingLesson.phase : catalog.lessons[0].phase;
       renderChecks();
 
       const legacyPlan =
@@ -2480,9 +2586,13 @@
         Array.isArray(candidatePlan.ordered_lessons) &&
         candidatePlan.ordered_lessons.every((x) => lessons.has(x.lesson_id))
       ) {
-        if (stored?.form) restoreForm(stored.form);
+        const req = journey.settings;
+        if (req) restoreForm({track:req.track, mode:req.mode, hours:req.hours_per_week,
+          weeks:req.weeks, profile:req.use_profile, targets:req.target_lesson_ids});
+        else if (!hasAuthoritativeServerState && stored?.form) restoreForm(stored.form);
         renderPlan(candidatePlan);
       } else {
+        if (journey.goal) $("learning-mode").value = "confirmed_gaps";
         updatePlanCardState(false);
         renderPhases();
         renderNodes();
@@ -2495,13 +2605,37 @@
       if ($("lesson-search")) $("lesson-search").setAttribute("aria-label", $("lesson-search").placeholder);
       $("learning-content").hidden = false;
 
+      if (!initialVisit) return;
+      if (params.get("configure") === "1" || params.has("focus")) {
+        const nextUrl = new URL(location.href);
+        nextUrl.searchParams.delete("configure");
+        nextUrl.searchParams.delete("focus");
+        nextUrl.searchParams.delete("results");
+        history.replaceState(null, "", nextUrl);
+      }
+      if (params.get("configure") === "1") {
+        if (params.has("results")) $("learning-mode").value = "confirmed_gaps";
+        openSettings();
+        try {
+          const draft = JSON.parse(sessionStorage.getItem(draftKey()));
+          sessionStorage.removeItem(draftKey());
+          if (draft) {
+            restoreForm(draft);
+            for (const input of $("completed-lessons").querySelectorAll("input")) input.checked = draft.checked.includes(input.value);
+            syncSettingsUI();
+          }
+        } catch (_) {}
+        return;
+      }
       const initial = location.hash.match(/^#lesson-((?:JB|PY)\d\d)$/);
       if (initial && lessons.has(initial[1])) {
         activePhase = lessons.get(initial[1]).phase;
         renderPhases();
         filterLessons();
         renderProgressCard();
-        openLesson(initial[1]);
+        const task = lastPlan?.daily_tasks.find(t => !t.completed);
+        if (params.get("focus") === "next" && task?.lesson_id === initial[1] && task.kind !== "practice_question") openStudyTask(task);
+        else openLesson(initial[1]);
       }
     } catch (error) {
       $("learning-error").textContent =
@@ -2591,6 +2725,7 @@
     if (catalog) {
       const previousPhases = [...new Set(catalog.lessons.map((lesson) => lesson.phase))];
       const phaseIndex = previousPhases.indexOf(activePhase);
+      if (settings.open) resetPreview();
       const savedForm = formState();
       const checkedCompleted = new Set(
         [...($("completed-lessons")?.querySelectorAll("input:checked") || [])].map((input) => input.value)
@@ -2627,6 +2762,38 @@
 
   window.__I18N__?.registerGuard(() => !$("create-plan")?.hasAttribute("aria-busy"));
   enhanceSettingsSelects();
-  $("learning-reload")?.addEventListener("click", load);
+  let refreshing = false;
+  let refreshPending = false;
+  for (const dialog of [reader, settings, todayDialog]) {
+    dialog?.addEventListener("close", () => {
+      if (refreshPending) refreshStudy();
+    });
+  }
+  async function refreshStudy() {
+    if (!catalog || refreshing || document.hidden) return;
+    if (settings.open || reader.open || todayDialog?.open) {
+      refreshPending = true;
+      return;
+    }
+    refreshPending = false;
+    refreshing = true;
+    try {
+      await saving;
+      await load(false);
+      filterLessons();
+    } finally { refreshing = false; }
+  }
+  function scheduleDayChange() {
+    const day = 86400000;
+    const vietnamTime = Date.now() + 7 * 3600000;
+    setTimeout(() => {
+      refreshStudy();
+      scheduleDayChange();
+    }, day - vietnamTime % day + 1000);
+  }
+  scheduleDayChange();
+  window.addEventListener("pageshow", event => { if (event.persisted) refreshStudy(); });
+  document.addEventListener("visibilitychange", refreshStudy);
+  $("learning-reload")?.addEventListener("click", () => load(false));
   load();
 })();

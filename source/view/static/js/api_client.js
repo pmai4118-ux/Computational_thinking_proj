@@ -383,9 +383,19 @@
         },
       });
     },
-    createLearningPlan(payload, language) {
-      const query = language ? `?language=${encode(language)}` : "";
-      return request(`/learning-paths/plan${query}`, { method: "POST", body: payload });
+    createLearningPlan(payload, language, options = {}) {
+      const query = new URLSearchParams(options);
+      if (language) query.set("language", language);
+      return request(`/learning-paths/plan?${query}`, { method: "POST", body: payload });
+    },
+    practiceStudyTask(language, planId, task) {
+      const query = new URLSearchParams({language, plan_id: planId, lesson_id: task.lesson_id,
+        question_id: task.question_id, version: task.question_version});
+      return request(`/learning-paths/practice?${query}`, { method: "POST" });
+    },
+    linkStudyPlan(language, planId) {
+      const query = new URLSearchParams({language, plan_id: planId});
+      return request(`/learning-paths/link?${query}`, { method: "POST" });
     },
     retryJdAiPrep(analysisId) {
       return request(`/jd-analyses/${encode(analysisId)}/retry-ai-prep`, { method: "POST" });

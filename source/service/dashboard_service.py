@@ -18,7 +18,10 @@ from source.Model.repositories.interfaces import (
     ContentRepository,
     EvaluationRepository,
     SessionRepository,
+    RepositoryError,
 )
+from source.service.learning_journey import LearningJourney
+from source.service.practice_activity import PracticeActivity
 from source.service.practice_goal_service import (
     VIETNAM_TZ,
     PracticeGoalService,
@@ -164,6 +167,7 @@ class DashboardSummary:
     progress: PracticeProgress
     suggestion: PracticeSuggestion | None
     has_diagnostic: bool
+    study: dict | None = None
     activity_events: tuple[DashboardActivityEvent, ...] = ()
 
 
@@ -285,12 +289,14 @@ class DashboardService:
         evaluation_repo: EvaluationRepository,
         demo_mode_label: str | None = None,
         goal_service: PracticeGoalService | None = None,
+        journey: LearningJourney | None = None,
     ) -> None:
         self._content_repo = content_repo
         self._session_repo = session_repo
         self._evaluation_repo = evaluation_repo
         self._demo_mode_label = demo_mode_label
         self._goals = goal_service
+        self._journey = journey
 
     def build(
         self,
@@ -330,23 +336,8 @@ class DashboardService:
             for qid, q in unique_approved_by_id.items()
         }
 
-        raw_sessions: tuple[Session, ...] = (
-            self._session_repo.list_history_sessions_by_owner(owner_token_hash)
-            if owner_token_hash
-            else ()
-        )
-        sessions = tuple(
-            sorted(
-                raw_sessions,
-                key=lambda s: (
-                    (s.created_at or datetime.min.replace(tzinfo=UTC)).astimezone(UTC)
-                    if (s.created_at is None or s.created_at.tzinfo is not None)
-                    else s.created_at.replace(tzinfo=UTC),
-                    str(s.id),
-                ),
-                reverse=True,
-            )
-        )
+        activity = PracticeActivity.read(self._session_repo, owner_token_hash)
+        sessions = activity.sessions
 
         total_answered = 0
         unique_question_ids: set[QuestionId] = set()
@@ -367,22 +358,19 @@ class DashboardService:
         answers_by_day: dict[date, int] = {}
         last_results: dict[str, tuple[datetime, CriterionId | None]] = {}
         sessions_by_day: dict[date, int] = {}
-        resume_session_id: SessionId | None = None
+        resume_session_id = activity.resume
         recent_items: list[DashboardSessionItem] = []
         raw_activity_events: list[DashboardActivityEvent] = []
 
         total_sessions = len(sessions)
 
         for position, session in enumerate(sessions):
-            if resume_session_id is None and session.state is SessionState.IN_PROGRESS:
-                resume_session_id = session.id
-
             session_vn_dt = _to_vn_datetime(session.created_at) if session.created_at is not None else None
             if session_vn_dt is not None:
                 s_date = session_vn_dt.date()
                 sessions_by_day[s_date] = sessions_by_day.get(s_date, 0) + 1
 
-            raw_answers = self._session_repo.list_answers_for_session(session.id)
+            raw_answers = activity.answers[session.id]
             latest_answers: dict[VersionedRef[QuestionId], Answer] = {}
             # Keep prior practice dates when a student revises an answer another day.
             # Same-day edits of the same answer count as a single question.
@@ -744,7 +732,15 @@ class DashboardService:
             available_years=available_years,
         )
 
+        study = None
+        if self._journey and owner_token_hash:
+            try:
+                study = self._journey.dashboard(owner_token_hash, goal, activity)
+            except RepositoryError:
+                study = {"state": "unavailable"}
+
         return DashboardSummary(
+            study=study,
             generated_at=now_vn,
             demo_mode_label=self._demo_mode_label,
             resume_session_id=resume_session_id,

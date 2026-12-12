@@ -121,6 +121,8 @@ body.dashboard-body .dash-focus-info {
   overflow-wrap: anywhere;
 }
 body.dashboard-body .dash-focus form { margin: 0; }
+.dash-study-actions { display: grid; gap: 8px; justify-items: center; flex: none; }
+.dash-focus-info .goal-link { vertical-align: baseline; }
 body.dashboard-body .dash-focus .btn { flex: none; min-width: 184px; min-height: 48px; padding-inline: 24px; }
 body.dashboard-body .dash-foot { flex-wrap: wrap; justify-content: flex-start; }
 body.dashboard-body .dash-foot .dash-sync-bar { margin-left: auto; }

@@ -21,6 +21,7 @@ from source.Control.badge_controller import BadgeController
 from source.Control.competency_profile_controller import CompetencyProfileController
 from source.Control.question_controller import QuestionController
 from source.Control.dashboard_controller import DashboardController
+from source.Control.learning_path_controller import LearningPathController
 from source.Control.practice_goal_controller import PracticeGoalController
 from source.Control.decision_replay_controller import (
     ChooseReplayOptionRequest,
@@ -478,6 +479,7 @@ def build_pages_router(
     decision_replay_controller: DecisionReplayController | None = None,
     question_controller: QuestionController | None = None,
     dashboard_controller: DashboardController | None = None,
+    learning_controller: LearningPathController | None = None,
     goal_controller: PracticeGoalController | None = None,
     auth_controller: AuthController | None = None,
     badge_controller: BadgeController | None = None,
@@ -1124,7 +1126,11 @@ def build_pages_router(
             SessionId(session_id),
             owner_token=owner_token,
         )
+        learning = learning_controller.summary_context(
+            owner_token, getattr(request.state, "account_id", None), session_dto.track,
+        ) if learning_controller else {}
         html = summary_template.render(
+            learning=learning,
             demo_mode_label=controller.demo_mode_label,
             session=session_dto,
             session_display=_format_session_display(

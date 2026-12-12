@@ -158,7 +158,7 @@
   async function syncPersonal(data) {
     if (!$("[data-dash-personal]")) return;
     const key = JSON.stringify([
-      data.goal, data.progress, data.suggestion, data.has_diagnostic,
+      data.goal, data.progress, data.suggestion, data.has_diagnostic, data.study,
       data.resume_session_id, data.recent_sessions?.find((s) => s.session_id === data.resume_session_id),
       data.kpis.answered_questions_total,
       data.kpis.current_streak_days, data.kpis.longest_streak_days, data.generated_at.slice(0, 10),

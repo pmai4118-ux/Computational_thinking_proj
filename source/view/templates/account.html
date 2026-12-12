@@ -42,6 +42,10 @@
         {% if goal %}
           {{ goal_ui.summary(goal) }}
           {{ goal_ui.pending(goal) }}
+          {% set needs_plan = dashboard.study and dashboard.study.state == 'empty' %}
+          <a class="goal-link" href="/learning-path{{ '?configure=1' if needs_plan else '' }}">
+            <span data-i18n="{{ 'study.create' if needs_plan else 'study.view' }}">{{ t('study.create' if needs_plan else 'study.view') }}</span> {{ icon('arrow-right', 16) }}
+          </a>
         {% else %}
           <h3>{{ goal_ui.label('empty_goal') }}</h3>
           <p>{{ goal_ui.label('empty_hint') }}</p>

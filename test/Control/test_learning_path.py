@@ -45,7 +45,8 @@ def test_catalog_page_markdown_and_confirmed_plan(app):
         assert good.status_code == 200 and not good.json()["feasible"]
         assert good.json()["available_minutes"] == 60
         assert "feasibility" in good.json()
-        assert len(good.json()["daily_tasks"]) == 3
+        # The environment setup lesson has no reviewed question about installing a JDK.
+        assert [t["kind"] for t in good.json()["daily_tasks"]] == ["reading", "exercise"]
         assert len(good.json()["stages"]) == 5
         assert (
             client.post(

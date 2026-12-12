@@ -41,7 +41,7 @@ from source.Control.dashboard_controller import (
     DashboardController,
     build_dashboard_router,
 )
-from source.Control.learning_path_controller import build_learning_path_router
+from source.Control.learning_path_controller import LearningPathController, build_learning_path_router
 from source.Control.exercise_controller import ExerciseController, build_exercise_router
 from source.Control.question_controller import QuestionController, build_question_router
 from source.Control.practice_goal_controller import PracticeGoalController
@@ -106,6 +106,7 @@ from source.service.job_analysis_service import JobAnalysisService
 from source.service.recommendation_service import RecommendationService
 from source.service.session_report_service import SessionReportService
 from source.service.learning_path_service import LearningPathService
+from source.service.learning_journey import LearningJourney
 from source.service.hint_service import HintService
 from source.service.auth_service import AuthService
 from source.service.badge_service import BadgeService
@@ -463,7 +464,10 @@ def create_app(
     )
     goal_service = PracticeGoalService(account_repository, resolved_content_repo)
     goal_controller = PracticeGoalController(goal_service)
+    journey = LearningJourney(learning_path_service, goal_service, resolved_session_repo)
+    learning_controller = LearningPathController(learning_path_service, profile_service, journey=journey)
     dashboard_service = DashboardService(
+        journey=journey,
         goal_service=goal_service,
         content_repo=resolved_content_repo,
         session_repo=resolved_session_repo,
@@ -862,10 +866,13 @@ def create_app(
         build_learning_path_router(
             learning_path_service,
             profile_service,
+            journey=journey,
+            questions=question_controller,
+            controller=learning_controller,
             badge_refresh=badge_controller.refresh_after_activity,
         )
     )
-    app.include_router(build_learning_pages_router(demo_mode_label=resolved_settings.demo_label))
+    app.include_router(build_learning_pages_router(learning_controller, demo_mode_label=resolved_settings.demo_label))
     app.include_router(build_question_router(question_controller))
     app.include_router(build_auth_pages_router(auth_controller, dashboard_controller))
     app.include_router(build_goal_pages_router(goal_controller, dashboard_controller, question_controller))
@@ -881,6 +888,7 @@ def create_app(
             dashboard_controller=dashboard_controller,
             auth_controller=auth_controller,
             goal_controller=goal_controller,
+            learning_controller=learning_controller,
             badge_controller=badge_controller,
         )
     )

@@ -182,6 +182,29 @@
   overflow-wrap: anywhere;
 }
 
+.study-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  font-size: .875rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  margin-block-start: 6px;
+  overflow-wrap: anywhere;
+}
+.study-context a { color: var(--primary-default); text-underline-offset: 3px; }
+.study-options > summary { cursor: pointer; font-weight: 600; padding: 10px 0; }
+.study-options[open] > div { margin-bottom: 12px; }
+#study-preview { overflow-wrap: anywhere; font-size: .9rem; line-height: 1.5; }
+#study-preview strong { font-size: 1rem; }
+#study-preview p { margin: 5px 0; }
+#study-preview summary { cursor: pointer; color: var(--primary-default); padding: 6px 0; font-weight: 600; }
+#study-preview details p { margin-inline-start: 1rem; color: var(--text-secondary); }
+#study-consent { border-top: 1px solid var(--border-default); padding-block-start: 12px; }
+.v2-settings-confirm-box { scroll-margin-block: 12px; }
+#study-consent[hidden], #study-quick[hidden] { display: none; }
+#lesson-dialog [data-task]:focus { outline: 2px solid var(--primary-default); outline-offset: 3px; }
 .v2-today-card__meta-row {
   display: flex;
   align-items: center;

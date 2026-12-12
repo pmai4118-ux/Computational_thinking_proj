@@ -33,9 +33,16 @@
       </p>
     </div>
 
+    {% set study = learning.study if learning and learning.study else {} %}
+    {% set matched = study.matched_sessions and session.session_id in study.matched_sessions %}
     <div class="action-row v2-summary-header__actions">
+      {% if matched %}
+        <a class="btn btn--primary" href="/learning-path?language={{ study.language }}#lesson-{{ study.lesson_id }}"><span data-i18n="study.return">{{ t('study.return') }}</span></a>
+      {% elif session.session_kind == 'diagnostic' %}
+        <a class="btn btn--primary" href="/learning-path?configure=1&amp;language={{ session.track.split('_')[0] }}&amp;results=1"><span data-i18n="study.from_test">{{ t('study.from_test') }}</span></a>
+      {% endif %}
       {% if session.session_kind == "diagnostic" or session.session_kind == "practice_single" %}
-        <a class="btn btn--primary" href="/dashboard">{{ icon('home', 16) }} <span data-i18n="goal.home">{{ t('goal.home') }}</span></a>
+        <a class="btn {{ 'btn--secondary' if matched or session.session_kind == 'diagnostic' else 'btn--primary' }}" href="/dashboard">{{ icon('home', 16) }} <span data-i18n="goal.home">{{ t('goal.home') }}</span></a>
       {% endif %}
       <a class="btn btn--secondary" href="/setup">
         <span data-i18n-phrase="{{ 'Bắt đầu phiên mới' }}">{{ 'Bắt đầu phiên mới' | tr }}</span>
@@ -53,6 +60,13 @@
     </div>
   </header>
 
+  {% if matched %}
+    <p class="alert alert--status"><span data-i18n="study.saved">{{ t('study.saved') }}</span>
+      {% if learning.goal %} · {{ t('goal.weekly_title') }} {{ learning.progress.active_days }}/{{ learning.goal.weekly_days }}{% endif %}
+    </p>
+  {% elif learning and learning.unavailable %}
+    <p class="alert"><span data-i18n="study.error">{{ t('study.error') }}</span> <a href="/learning-path">{{ t('study.open') }}</a></p>
+  {% endif %}
   <div id="summary-error" class="alert alert--error" role="alert" tabindex="-1" hidden></div>
   <p id="summary-status" class="alert alert--status" role="status" aria-live="polite" data-i18n-phrase="{{ 'Đang tải kết quả và độ phủ phiên…' }}">{{ 'Đang tải kết quả và độ phủ phiên…' | tr }}</p>
   <section id="summary-activity" aria-label="{{ 'Trạng thái đánh giá phiên' | tr }}" hidden></section>
