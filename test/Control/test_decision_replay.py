@@ -718,6 +718,9 @@ def test_standalone_replay_and_html_studio_page_render_cleanly(tmp_path: Path) -
         assert page.status_code == 200
         assert "Không tính vào điểm phỏng vấn" in page.text
         assert "Xem bài trả lời của bạn" not in page.text
+        assert f'<code>{run["question_id"]}</code>' not in page.text
+        assert 'id="replay-parent-btn"' not in page.text
+        assert 'id="replay-terminal-parent-btn"' in page.text
         assert run["question_prompt"]
 
 

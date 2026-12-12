@@ -21,7 +21,6 @@
   const overviewHint = document.querySelector("#replay-overview-hint");
   const modeCompactBtn = document.querySelector("#replay-mode-compact");
   const overviewBtn = document.querySelector("#replay-overview-btn");
-  const parentBtn = document.querySelector("#replay-parent-btn");
   const overviewLayer = document.querySelector("#replay-overview-layer");
   const genStatus = document.querySelector("#replay-gen-status");
   const genError = document.querySelector("#replay-gen-error");
@@ -1970,11 +1969,6 @@
    * ------------------------------------------------------------------------ */
   function updateStageControls(state) {
     const genState = (state && state.generation_status) || "ready";
-    const nodeMap = getNodeMap(state);
-    const { parentOf } = deriveTreeIndex(state, nodeMap);
-    const currentId = viewMode === "detail" ? focusedNodeId : null;
-    const currentNode = currentId ? nodeMap.get(currentId) : null;
-    const parentId = currentNode ? currentNode.parent_id || parentOf.get(currentNode.id) || null : null;
     const splitMode = isSplitViewport();
     const expandable = getExpandableNonRootParentIds(state);
     const fullExpanded = genState === "ready" && isFullTreeExpanded(state);
@@ -2012,12 +2006,6 @@
         overviewBtn.setAttribute("aria-pressed", fullExpanded ? "true" : "false");
       }
       overviewBtn.disabled = customBusy || genState !== "ready";
-    }
-    if (parentBtn) {
-      const showToolbarParent =
-        viewMode === "detail" && Boolean(parentId) && !(currentNode && currentNode.is_terminal);
-      parentBtn.hidden = !showToolbarParent;
-      parentBtn.disabled = customBusy || !parentId;
     }
   }
 
@@ -2505,35 +2493,23 @@
     updateCustomCharCount();
   }
 
-  function exploreAlternativeBranches() {
-    if (!runState || customBusy) return;
-    const expandable = getExpandableNonRootParentIds(runState);
-    for (const id of expandable) {
-      revealedParents.add(id);
-      collapsedParents.delete(id);
-    }
-    if (isSplitViewport()) {
-      renderOverviewTree(runState, { highlightNodeId: focusedNodeId || lastOpenedNodeId });
-      updateStageControls(runState);
-      const nextUnvisited = Array.from(renderedTreeButtons.entries()).find(
-        ([nId]) => nId !== runState.root_node_id && !isNodeSeen(nId, runState)
-      );
-      const targetFocusId = (nextUnvisited && nextUnvisited[0]) || runState.root_node_id;
-      const focusBtn =
-        (nextUnvisited && nextUnvisited[1]) ||
-        renderedTreeButtons.get(runState.root_node_id) ||
-        null;
-      if (nextUnvisited) {
-        focusTreeOnNode(targetFocusId, { animate: true, highlight: true });
-      } else {
-        scheduleFitTree({ animate: true });
+  // Follow the diagram's option order, including outcomes inside folded branches.
+  function nextAlternative(state, currentId) {
+    const { childrenByParent } = deriveTreeIndex(state, getNodeMap(state));
+    const outcomes = [];
+    const walked = new Set();
+    function visit(id) {
+      if (walked.has(id)) return;
+      walked.add(id);
+      for (const { node } of childrenByParent.get(id) || []) {
+        if (node.is_terminal) outcomes.push(node.id);
+        else visit(node.id);
       }
-      if (focusBtn && typeof focusBtn.focus === "function") {
-        focusBtn.focus({ preventScroll: true });
-      }
-      return;
     }
-    return returnToOverview();
+    visit(state.root_node_id);
+    const index = outcomes.indexOf(currentId);
+    const others = outcomes.slice(index + 1).concat(outcomes.slice(0, Math.max(0, index)));
+    return others.find(id => !isNodeSeen(id, state)) || others[0];
   }
 
   function renderDebriefCard(state, node, dims) {
@@ -2657,7 +2633,8 @@
       card.append(takeawayBlock);
     }
 
-    // 4. Explore alternative branches action
+    const alternative = nextAlternative(state, node.id);
+    if (!alternative) return;
     const actionsRow = el("div", "replay-debrief-card__actions");
     const exploreBtn = el(
       "button",
@@ -2669,7 +2646,7 @@
     if (typeof exploreBtn.setAttribute === "function") {
       exploreBtn.setAttribute("data-debrief-explore", "1");
     }
-    exploreBtn.addEventListener("click", () => exploreAlternativeBranches());
+    exploreBtn.addEventListener("click", () => openNode(alternative));
     actionsRow.append(exploreBtn);
     card.append(actionsRow);
   }
@@ -2750,13 +2727,14 @@
     renderDebriefCard(state, node, dims);
 
     if (terminalActions) {
-      terminalActions.hidden = !node.is_terminal;
+      terminalActions.hidden = !parentId && !node.is_terminal;
     }
     if (terminalParentBtn) {
       terminalParentBtn.hidden = !parentId;
       terminalParentBtn.disabled = customBusy || !parentId;
     }
     if (terminalOverviewBtn) {
+      terminalOverviewBtn.hidden = !node.is_terminal;
       terminalOverviewBtn.disabled = customBusy;
     }
   }
@@ -3019,6 +2997,7 @@
 
     if (nodeTitle && typeof nodeTitle.focus === "function") {
       nodeTitle.focus({ preventScroll: true });
+      if (!isSplitViewport()) nodeTitle.scrollIntoView?.({ block: "nearest" });
     }
 
     const activeNode = getNodeMap(runState).get(resolvedId);
@@ -3281,7 +3260,6 @@
   if (terminalOverviewBtn) terminalOverviewBtn.addEventListener("click", returnToOverview);
   if (detailErrorOverviewBtn) detailErrorOverviewBtn.addEventListener("click", returnToOverview);
 
-  if (parentBtn) parentBtn.addEventListener("click", goToParentNode);
   if (terminalParentBtn) terminalParentBtn.addEventListener("click", goToParentNode);
   if (detailErrorParentBtn) {
     detailErrorParentBtn.addEventListener("click", () => {

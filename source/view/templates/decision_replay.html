@@ -95,15 +95,16 @@
           </div>
         {% endif %}
 
-        <div class="replay-full-prompt__meta">
-          <span><span data-i18n-phrase="{{ 'Mã kịch bản:' }}">{{ 'Mã kịch bản:' | tr }}</span> <code>{{ active_run.question_id }}</code> (v{{ active_run.question_version }})</span>
-          {% if active_run.question_source_id %}
-            <span><span data-i18n-phrase="{{ 'Nguồn:' }}">{{ 'Nguồn:' | tr }}</span> <code>{{ active_run.question_source_id }}</code></span>
-          {% endif %}
-          {% if active_run.demo_mode_label %}
-            <span>{{ active_run.demo_mode_label }}</span>
-          {% endif %}
-        </div>
+        {% if active_run.question_source_id or active_run.demo_mode_label %}
+          <div class="replay-full-prompt__meta">
+            {% if active_run.question_source_id %}
+              <span><span data-i18n-phrase="{{ 'Nguồn:' }}">{{ 'Nguồn:' | tr }}</span> <code>{{ active_run.question_source_id }}</code></span>
+            {% endif %}
+            {% if active_run.demo_mode_label %}
+              <span>{{ active_run.demo_mode_label }}</span>
+            {% endif %}
+          </div>
+        {% endif %}
       </div>
     </details>
   </header>
@@ -120,10 +121,6 @@
         </p>
       </div>
       <div class="replay-stage-controls">
-        <button id="replay-parent-btn" type="button" class="btn btn--ghost btn--sm" hidden>
-          {{ icon('chevron-left', 16) }}
-          <span data-i18n-phrase="{{ 'Về nhánh trước' }}">{{ 'Về nhánh trước' | tr }}</span>
-        </button>
         <div class="replay-segmented" role="group" aria-label="{{ 'Mức mở rộng sơ đồ cây' | tr }}">
           <button id="replay-mode-compact" type="button" class="replay-segmented__btn" aria-pressed="true" data-i18n-phrase="{{ 'Thu gọn' }}">
             {{ 'Thu gọn' | tr }}
@@ -485,10 +482,12 @@
             <p class="replay-case-card__summary" data-md-inline>{{ item.summary }}</p>
           </div>
           <div class="replay-case-card__footer">
-            <details class="tech-meta">
-              <summary data-i18n-phrase="{{ 'Mã câu hỏi & nguồn tham chiếu' }}">{{ 'Mã câu hỏi & nguồn tham chiếu' | tr }}</summary>
-              <p class="form-hint"><code>{{ item.question_id }}</code> · <code>{{ item.source_id }}</code></p>
-            </details>
+            {% if item.source_id %}
+              <details class="tech-meta">
+                <summary>{{ 'Source' if current_lang() == 'en' else 'Nguồn tham chiếu' }}</summary>
+                <p class="form-hint"><code>{{ item.source_id }}</code></p>
+              </details>
+            {% endif %}
             <form method="post" action="/replays/cases/{{ item.question_id }}/start">
               <button type="submit" class="btn btn--secondary btn--sm" data-i18n-phrase="{{ 'Xem thử độc lập' }}">{{ 'Xem thử độc lập' | tr }}</button>
             </form>
