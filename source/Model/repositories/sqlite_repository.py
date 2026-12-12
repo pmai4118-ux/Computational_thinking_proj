@@ -258,6 +258,10 @@ class SQLiteRepositoryStore:
                     conn.execute("ALTER TABLE questions ADD COLUMN coding_config_json TEXT;")
                 if "replay_grounding_json" not in question_cols:
                     conn.execute("ALTER TABLE questions ADD COLUMN replay_grounding_json TEXT;")
+                if "is_active" not in question_cols:
+                    conn.execute(
+                        "ALTER TABLE questions ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1;"
+                    )
                 replay_cols = {
                     row[1] for row in conn.execute("PRAGMA table_info(decision_replay_runs);")
                 }
@@ -391,6 +395,11 @@ class SQLiteRepositoryStore:
                             raise DuplicateRecordError(
                                 f"Question ({question.id}, {question.version}) conflicts with existing content."
                             )
+                    if "is_active" in row.keys() and int(row["is_active"]) != 1:
+                        conn.execute(
+                            "UPDATE questions SET is_active = 1 WHERE id = ? AND version = ?;",
+                            (question.id, question.version),
+                        )
                 for exercise in exercises:
                     cursor = conn.execute(
                         """INSERT INTO exercises (
@@ -418,6 +427,20 @@ class SQLiteRepositoryStore:
                         raise DuplicateRecordError(
                             f"Exercise ({exercise.id}, {exercise.version}) conflicts with existing content."
                         )
+                active_question_refs = {(question.id, question.version) for question in questions}
+                existing_active = conn.execute(
+                    "SELECT id, version FROM questions WHERE is_active = 1;"
+                ).fetchall()
+                retired_refs = [
+                    (row["id"], int(row["version"]))
+                    for row in existing_active
+                    if (QuestionId(row["id"]), int(row["version"])) not in active_question_refs
+                ]
+                if retired_refs:
+                    conn.executemany(
+                        "UPDATE questions SET is_active = 0 WHERE id = ? AND version = ?;",
+                        retired_refs,
+                    )
         except sqlite3.IntegrityError as error:
             raise RepositoryError(f"Atomic seed import failed: {error}") from error
         return inserted
@@ -646,6 +669,7 @@ class SQLiteRepositoryStore:
                   AND q.level = ?
                   AND q.language = ?
                   AND q.review_status = ?
+                  AND q.is_active = 1
                   AND s.license_status = ?
                 ORDER BY q.id ASC, q.version DESC;
                 """,

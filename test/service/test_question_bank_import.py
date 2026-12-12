@@ -345,3 +345,168 @@ def test_pool_import_enforces_coding_config_and_technical_case_replay_grounding(
         for issue in report.issues
     )
 
+
+def test_seed_upgrade_bumps_version_retires_removed_ids_and_preserves_history(
+    tmp_path: Path,
+) -> None:
+    from datetime import UTC, datetime
+    from source.Model.ids import AnswerId, QuestionId, RubricId, SessionId, VersionedRef
+    from source.Model.interview import Answer, Session, SessionState
+    from source.service.seed_loader import sync_seed_catalog_if_needed
+
+    seed_v1 = _seed_copy(tmp_path / "v1")
+    prog_v1_path = seed_v1 / "questions" / "programming.json"
+    prog_v1_records = json.loads(prog_v1_path.read_text(encoding="utf-8"))
+    target_id = prog_v1_records[0]["id"]
+    target_rubric_id = prog_v1_records[0]["rubric"]["id"]
+    original_version = int(prog_v1_records[0]["version"])
+    original_prompt = prog_v1_records[0]["prompt"]
+
+    retired = json.loads(json.dumps(prog_v1_records[0]))
+    retired["id"] = "prog.legacy.retired_in_v2.vi.v1"
+    retired["version"] = 1
+    retired["rubric"]["id"] = "rubric.prog.legacy.retired_in_v2.vi.v1"
+    retired["rubric"]["version"] = 1
+    prog_v1_records.append(retired)
+    prog_v1_path.write_text(json.dumps(prog_v1_records, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    store = SQLiteRepositoryStore(tmp_path / "upgrade.sqlite3")
+    initial_report = sync_seed_catalog_if_needed(store, seed_dir=seed_v1)
+    assert initial_report is not None and not initial_report.blocked
+
+    retired_ref = VersionedRef(QuestionId("prog.legacy.retired_in_v2.vi.v1"), 1)
+    target_v1_ref = VersionedRef(QuestionId(target_id), original_version)
+    target_v1_rubric_ref = VersionedRef(RubricId(target_rubric_id), original_version)
+    retired_rubric_ref = VersionedRef(RubricId("rubric.prog.legacy.retired_in_v2.vi.v1"), 1)
+
+    now = datetime.now(UTC)
+    session = store.create_session(
+        Session(
+            id=SessionId("session.legacy.history.1"),
+            owner_token_hash="owner-history-hash",
+            role="backend_developer",
+            level="intern_fresher",
+            language="vi",
+            state=SessionState.IN_PROGRESS,
+            question_refs=(retired_ref, target_v1_ref),
+            current_index=0,
+            created_at=now,
+            updated_at=now,
+        )
+    )
+    store.save_answer(
+        Answer(
+            id=AnswerId("answer.legacy.1"),
+            revision=1,
+            session_id=session.id,
+            question_ref=retired_ref,
+            rubric_ref=retired_rubric_ref,
+            text="Legacy answer on retired question.",
+            submitted_at=now,
+            client_submission_id="sub-legacy-1",
+        )
+    )
+    store.advance_session(session.id, 0)
+    store.save_answer(
+        Answer(
+            id=AnswerId("answer.legacy.2"),
+            revision=1,
+            session_id=session.id,
+            question_ref=target_v1_ref,
+            rubric_ref=target_v1_rubric_ref,
+            text="Legacy answer on v1 question.",
+            submitted_at=now,
+            client_submission_id="sub-legacy-2",
+        )
+    )
+
+    seed_v2 = _seed_copy(tmp_path / "v2")
+    prog_v2_path = seed_v2 / "questions" / "programming.json"
+    prog_v2_records = json.loads(prog_v2_path.read_text(encoding="utf-8"))
+    next_version = original_version + 1
+    prog_v2_records[0]["version"] = next_version
+    prog_v2_records[0]["prompt"] = original_prompt + " (Revised edition)"
+    prog_v2_records[0]["rubric"]["version"] = next_version
+    prog_v2_records[0]["rubric"]["criteria"][0]["label"] += " (v2)"
+
+    added = json.loads(json.dumps(prog_v2_records[0]))
+    added["id"] = "prog.next.brand_new.vi.v1"
+    added["version"] = 1
+    added["rubric"]["id"] = "rubric.prog.next.brand_new.vi.v1"
+    added["rubric"]["version"] = 1
+    prog_v2_records.append(added)
+    prog_v2_path.write_text(json.dumps(prog_v2_records, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    upgrade_report = sync_seed_catalog_if_needed(store, seed_dir=seed_v2)
+    assert upgrade_report is not None
+    assert upgrade_report.blocked is False
+    assert upgrade_report.issues == ()
+    assert upgrade_report.imported["questions"] == 2
+    assert upgrade_report.imported["rubrics"] == 2
+
+    # Subsequent startup sync is a clean no-op.
+    assert sync_seed_catalog_if_needed(store, seed_dir=seed_v2) is None
+
+    active_vi = store.list_approved_questions(
+        role="backend_developer", level="intern_fresher", language="vi"
+    )
+    active_by_id = {str(q.id): q for q in active_vi}
+    assert "prog.legacy.retired_in_v2.vi.v1" not in active_by_id
+    assert "prog.next.brand_new.vi.v1" in active_by_id
+    assert active_by_id[target_id].version == next_version
+    assert active_by_id[target_id].rubric_ref.version == next_version
+
+    # Historical references remain intact and readable by exact (id, version).
+    preserved_retired = store.get_question(retired_ref)
+    assert preserved_retired is not None
+    assert preserved_retired.id == retired_ref.id
+    preserved_v1 = store.get_question(target_v1_ref)
+    assert preserved_v1 is not None
+    assert preserved_v1.prompt == original_prompt
+    preserved_v1_rubric = store.get_rubric(target_v1_rubric_ref)
+    assert preserved_v1_rubric is not None
+    assert preserved_v1_rubric.version == original_version
+    assert len(store.list_answers_for_session(session.id)) == 2
+
+
+def test_sqlite_migration_adds_is_active_column_to_legacy_questions_table(tmp_path: Path) -> None:
+    import sqlite3
+
+    db_path = tmp_path / "legacy_schema.sqlite3"
+    conn = sqlite3.connect(db_path)
+    conn.executescript(
+        """
+        CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
+        CREATE TABLE skills (id TEXT PRIMARY KEY, label TEXT NOT NULL, description TEXT);
+        CREATE TABLE sources (
+            id TEXT PRIMARY KEY, url TEXT, revision TEXT, author TEXT,
+            license_identifier TEXT, license_url TEXT, license_status TEXT NOT NULL,
+            collected_at TEXT, required_notice TEXT
+        );
+        CREATE TABLE rubrics (
+            id TEXT NOT NULL, version INTEGER NOT NULL, criteria_json TEXT NOT NULL,
+            review_json TEXT NOT NULL, PRIMARY KEY (id, version)
+        );
+        CREATE TABLE questions (
+            id TEXT NOT NULL, version INTEGER NOT NULL, category TEXT NOT NULL,
+            language TEXT NOT NULL, role TEXT NOT NULL, level TEXT NOT NULL,
+            difficulty TEXT NOT NULL, prompt TEXT NOT NULL, skill_ids_json TEXT NOT NULL,
+            rubric_id TEXT NOT NULL, rubric_version INTEGER NOT NULL, source_id TEXT NOT NULL,
+            review_status TEXT NOT NULL, review_json TEXT NOT NULL, original_content TEXT,
+            adaptation_note TEXT, code TEXT, code_language TEXT, constraints_json TEXT NOT NULL,
+            PRIMARY KEY (id, version)
+        );
+        """
+    )
+    conn.commit()
+    conn.close()
+
+    store = SQLiteRepositoryStore(db_path)
+    with sqlite3.connect(db_path) as check_conn:
+        cols = {row[1] for row in check_conn.execute("PRAGMA table_info(questions);")}
+    assert "is_active" in cols
+    report = QuestionBankService().import_seed(store)
+    assert not report.blocked
+    assert not report.issues
+
+

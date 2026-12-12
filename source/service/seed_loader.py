@@ -41,13 +41,17 @@ def sync_seed_catalog_if_needed(
     if not existing_skills:
         return load_seed_catalog_into_repository(content_repo, seed_dir=seed_dir)
 
-    approved_qs = (
-        *content_repo.list_approved_questions(
-            role="backend_developer", level="intern_fresher", language="vi"
-        ),
-        *content_repo.list_approved_questions(
-            role="backend_developer", level="intern_fresher", language="en"
-        ),
+    catalog, _issues = QuestionBankService().validate(seed_dir)
+    scopes = sorted({(q.role, q.level, q.language) for q in catalog.questions}) or [
+        ("backend_developer", "intern_fresher", "vi"),
+        ("backend_developer", "intern_fresher", "en"),
+    ]
+    approved_qs = tuple(
+        q
+        for role, level, language in scopes
+        for q in content_repo.list_approved_questions(
+            role=role, level=level, language=language
+        )
     )
     needs_metadata_backfill = any(
         q.coding_config is None
@@ -57,15 +61,9 @@ def sync_seed_catalog_if_needed(
     if needs_metadata_backfill:
         return load_seed_catalog_into_repository(content_repo, seed_dir=seed_dir)
 
-    existing_by_id = {q.id: q for q in approved_qs}
-    catalog, _issues = QuestionBankService().validate(seed_dir)
-    needs_catalog_sync = any(
-        seed_q.id not in existing_by_id
-        or seed_q.version > existing_by_id[seed_q.id].version
-        or seed_q.rubric_ref.version > existing_by_id[seed_q.id].rubric_ref.version
-        for seed_q in catalog.questions
-    )
-    if needs_catalog_sync:
+    existing_keys = {(q.id, q.version, q.rubric_ref.version) for q in approved_qs}
+    seed_keys = {(q.id, q.version, q.rubric_ref.version) for q in catalog.questions}
+    if existing_keys != seed_keys:
         return load_seed_catalog_into_repository(content_repo, seed_dir=seed_dir)
     return None
 

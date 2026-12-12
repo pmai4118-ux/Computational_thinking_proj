@@ -42,8 +42,10 @@ def test_saved_answer_api_validates_scores_persists_and_replays(tmp_path: Path) 
     provider = Mock(wraps=FixtureProvider())
     app = _app(tmp_path, provider)
     answer_text = (
-        "Operator `is` compares object identity (`id(obj)`) whereas `==` invokes `__eq__` for equality. "
-        "Always check `x is None` for the singleton `None`, and write unit tests comparing `L1 == L2` vs `L1 is L2`."
+        "`list` phải duyệt tuần tự từng phần tử từ đầu đến cuối mất `O(n)`, còn `set` và `dict` dùng bảng băm (hash table) "
+        "để tính vị trí trực tiếp, tra cứu trung bình chỉ mất `O(1)`. "
+        "Phần tử trong `set` hoặc key của `dict` phải là kiểu hashable (bất biến như `int`, `str`, `tuple`), "
+        "và kiểm chứng bằng cách so sánh thời gian tìm kiếm trên 1 triệu phần tử giữa `list` và `set`."
     )
 
     with TestClient(app) as owner, TestClient(app) as stranger:

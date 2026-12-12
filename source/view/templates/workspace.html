@@ -290,7 +290,7 @@
               <div class="v2-hint-buttons">
                 {% for hint_level in [1, 2, 3] %}
                   <div class="v2-hint-row">
-                    <button type="button" class="btn btn--secondary js-load-hint" data-level="{{ hint_level }}" data-question-id="{{ session.current_question.id }}" data-track="{{ session.track or '' }}" aria-expanded="false" aria-controls="hint-content-{{ hint_level }}">{{ ('Hint level ' if active_lang == 'en' else 'Gợi ý cấp ') }}{{ hint_level }}</button>
+                    <button type="button" class="btn btn--secondary js-load-hint" data-level="{{ hint_level }}" data-question-id="{{ session.current_question.id }}" data-question-version="{{ session.current_question.version }}" data-track="{{ session.track or '' }}" aria-expanded="false" aria-controls="hint-content-{{ hint_level }}">{{ ('Hint level ' if active_lang == 'en' else 'Gợi ý cấp ') }}{{ hint_level }}</button>
                     <p id="hint-content-{{ hint_level }}" class="workspace-hint-content" role="status" hidden></p>
                   </div>
                 {% endfor %}

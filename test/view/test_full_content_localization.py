@@ -183,12 +183,12 @@ def test_decision_replay_hub_and_standalone_run_localize_in_english(client):
     hub_res = client.get('/replays?lang=en')
     assert hub_res.status_code == 200
     assert '<html lang="en">' in hub_res.text
-    assert 'case.bt.cursor_vs_offset_pagination.en.v1' in hub_res.text
+    assert 'case.bt.pagination_limit_offset.en.v1' in hub_res.text
     assert 'Inventory race condition with 1 item remaining' in hub_res.text
     assert 'replay-case-card__summary" data-md-inline>' in hub_res.text
     assert 'API bảng tin' not in hub_res.text
 
-    run_res = client.post('/api/replays/cases/case.bt.cursor_vs_offset_pagination.en.v1/runs')
+    run_res = client.post('/api/replays/cases/case.bt.pagination_limit_offset.en.v1/runs')
     assert run_res.status_code == 201
     detail = run_res.json()
     assert detail['generation_status'] == 'ready'
@@ -258,12 +258,10 @@ def test_quick_practice_constraints_follow_display_locale_in_workspace_and_saved
     seed, issues = QuestionBankService().validate()
     assert not issues
     original_constraints = (
-        "Xét trình thông dịch chuẩn CPython 3.11.",
-        "Phân biệt rõ tác vụ CPU-bound và I/O-bound cùng cơ chế giải phóng GIL.",
+        "Tập trung vào bộ nhớ (RAM) và cách sinh dữ liệu từng bước.",
     )
     expected_en = [
-        "Assume standard CPython 3.11.",
-        "Contrast CPU-bound vs I/O-bound behavior and GIL release.",
+        "Focus on memory usage and on-demand evaluation.",
     ]
     question = next(item for item in seed.questions if item.constraints == original_constraints)
     started = client.post(f"/api/questions/{question.id}/practice")

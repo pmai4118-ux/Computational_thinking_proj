@@ -3,6 +3,7 @@
 PROGRAMMING_TOPICS = [
     {
         "slug": "is_vs_equals",
+        "version": 2,
         "company": "Python Core",
         "difficulty": "foundational",
         "source_id": "source.cpython.faq.mutable_defaults",
@@ -148,6 +149,7 @@ PROGRAMMING_TOPICS = [
     },
     {
         "slug": "shallow_vs_deep_copy",
+        "version": 2,
         "company": "Python Core",
         "difficulty": "foundational",
         "source_id": "source.cpython.faq.mutable_defaults",
@@ -336,6 +338,7 @@ PROGRAMMING_TOPICS = [
     },
     {
         "slug": "generators_yield",
+        "version": 2,
         "company": "Data / Python",
         "difficulty": "applied",
         "source_id": "source.cpython.faq.mutable_defaults",

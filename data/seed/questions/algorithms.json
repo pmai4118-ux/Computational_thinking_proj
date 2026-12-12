@@ -575,7 +575,7 @@
     "schema_version": "question-record/0.1-proposal",
     "example_only": false,
     "id": "algo.bt.two_sum_hash_map.vi.v1",
-    "version": 1,
+    "version": 2,
     "category": "algorithm_explanation",
     "language": "vi",
     "role": "backend_developer",
@@ -604,7 +604,7 @@
     },
     "rubric": {
       "id": "rubric.algo.bt.two_sum_hash_map.vi.v1",
-      "version": 1,
+      "version": 2,
       "criteria": [
         {
           "id": "algo.bt.two_sum_hash_map.vi.c1",
@@ -714,7 +714,7 @@
     "schema_version": "question-record/0.1-proposal",
     "example_only": false,
     "id": "algo.bt.two_sum_hash_map.en.v1",
-    "version": 1,
+    "version": 2,
     "category": "algorithm_explanation",
     "language": "en",
     "role": "backend_developer",
@@ -743,7 +743,7 @@
     },
     "rubric": {
       "id": "rubric.algo.bt.two_sum_hash_map.en.v1",
-      "version": 1,
+      "version": 2,
       "criteria": [
         {
           "id": "algo.bt.two_sum_hash_map.en.c1",

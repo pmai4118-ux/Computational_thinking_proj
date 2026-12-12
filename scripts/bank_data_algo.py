@@ -3,6 +3,7 @@
 ALGORITHM_TOPICS = [
     {
         "slug": "two_sum_hash_map",
+        "version": 2,
         "company": "DSA / Array",
         "difficulty": "foundational",
         "source_id": "source.tech_interview_handbook.array_stack",

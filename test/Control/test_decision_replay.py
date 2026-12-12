@@ -599,7 +599,7 @@ def test_deterministic_blind_spot_extraction_covers_all_canonical_tags(tmp_path:
     app = _app(tmp_path, "replay-blindspots.sqlite3")
     content_repo = app.state.container.content_repo
     deadlock_q = content_repo.get_question(VersionedRef(QuestionId("case.c03.transfer_deadlock.v1"), 1))
-    pool_q = content_repo.get_question(VersionedRef(QuestionId("case.bt.db_connection_pool_exhaustion.vi.v1"), 1))
+    pool_q = content_repo.get_question(VersionedRef(QuestionId("case.auto.serializable_write_skew_anomaly.vi.v1"), 1))
     assert deadlock_q is not None and pool_q is not None
 
     sim = FixtureReplaySimulator()

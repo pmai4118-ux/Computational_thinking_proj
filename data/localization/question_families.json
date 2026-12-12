@@ -226,15 +226,15 @@
       "variants": {
         "vi": {
           "id": "prog.bt.is_vs_equals.vi.v1",
-          "version": 1,
+          "version": 2,
           "rubric_id": "rubric.prog.bt.is_vs_equals.vi.v1",
-          "rubric_version": 1
+          "rubric_version": 2
         },
         "en": {
           "id": "prog.bt.is_vs_equals.en.v1",
-          "version": 1,
+          "version": 2,
           "rubric_id": "rubric.prog.bt.is_vs_equals.en.v1",
-          "rubric_version": 1
+          "rubric_version": 2
         }
       },
       "presentation_translation_version": "2026-12-11.1",
@@ -286,15 +286,15 @@
       "variants": {
         "vi": {
           "id": "prog.bt.shallow_vs_deep_copy.vi.v1",
-          "version": 1,
+          "version": 2,
           "rubric_id": "rubric.prog.bt.shallow_vs_deep_copy.vi.v1",
-          "rubric_version": 1
+          "rubric_version": 2
         },
         "en": {
           "id": "prog.bt.shallow_vs_deep_copy.en.v1",
-          "version": 1,
+          "version": 2,
           "rubric_id": "rubric.prog.bt.shallow_vs_deep_copy.en.v1",
-          "rubric_version": 1
+          "rubric_version": 2
         }
       },
       "presentation_translation_version": "2026-12-11.1",
@@ -366,15 +366,15 @@
       "variants": {
         "vi": {
           "id": "prog.bt.generators_yield.vi.v1",
-          "version": 1,
+          "version": 2,
           "rubric_id": "rubric.prog.bt.generators_yield.vi.v1",
-          "rubric_version": 1
+          "rubric_version": 2
         },
         "en": {
           "id": "prog.bt.generators_yield.en.v1",
-          "version": 1,
+          "version": 2,
           "rubric_id": "rubric.prog.bt.generators_yield.en.v1",
-          "rubric_version": 1
+          "rubric_version": 2
         }
       },
       "presentation_translation_version": "2026-12-11.1",
@@ -626,15 +626,15 @@
       "variants": {
         "vi": {
           "id": "algo.bt.two_sum_hash_map.vi.v1",
-          "version": 1,
+          "version": 2,
           "rubric_id": "rubric.algo.bt.two_sum_hash_map.vi.v1",
-          "rubric_version": 1
+          "rubric_version": 2
         },
         "en": {
           "id": "algo.bt.two_sum_hash_map.en.v1",
-          "version": 1,
+          "version": 2,
           "rubric_id": "rubric.algo.bt.two_sum_hash_map.en.v1",
-          "rubric_version": 1
+          "rubric_version": 2
         }
       },
       "presentation_translation_version": "2026-12-11.1",

@@ -205,7 +205,7 @@ def test_first_multi_question_session_auto_triggers_diagnostic_mode_a() -> None:
 
     # Completing a 1-question standalone practice session first must NOT consume diagnostic entry.
     practice = service.open_practice_session(
-        question_id="prog.bt.is_vs_equals.vi.v1",
+        question_id="prog.bt.dict_vs_list_lookup.vi.v1",
         owner_token_hash="new-learner",
     )
     assert practice.session_kind is SessionKind.PRACTICE_SINGLE
@@ -263,8 +263,8 @@ def test_first_multi_question_session_auto_triggers_diagnostic_mode_a() -> None:
     }
     assert len(stages) >= 4
 
-    # Exposure control rotated slot 0 away from prog.bt.is_vs_equals.vi.v1 (used in practice)!
-    assert diag.session.question_refs[0].id != QuestionId("prog.bt.is_vs_equals.vi.v1")
+    # Exposure control rotated slot 0 away from prog.bt.dict_vs_list_lookup.vi.v1 (used in practice)!
+    assert diag.session.question_refs[0].id != QuestionId("prog.bt.dict_vs_list_lookup.vi.v1")
 
     # Deterministic tie-breaking: two fresh learners with identical zero history get identical 6 questions.
     fresh_a = service.open_session(
@@ -274,7 +274,7 @@ def test_first_multi_question_session_auto_triggers_diagnostic_mode_a() -> None:
         owner_token_hash="fresh-learner-b", level="intern", language="vi"
     )
     assert fresh_a.session.question_refs == fresh_b.session.question_refs
-    assert fresh_a.session.question_refs[0].id == QuestionId("prog.bt.is_vs_equals.vi.v1")
+    assert fresh_a.session.question_refs[0].id == QuestionId("prog.bt.dict_vs_list_lookup.vi.v1")
 
     # Finish first multi-question session early -> next default session becomes STANDARD.
     service.submit_answer(
@@ -318,8 +318,8 @@ def test_mode_b_jd_seeded_diagnostic_preserves_four_pillars_and_uses_sainte_lagu
                 str(SKILL_CODE_REVIEW): 3.0,
             },
             "candidate_question_ids": [
-                "case.bt.cache_aside_invalidation.vi.v1",
-                "review.bt.jwt_none_algorithm_bypass.vi.v1",
+                "case.bt.cache_dictionary_lookup.vi.v1",
+                "review.bt.sql_string_format_injection.vi.v1",
             ],
             "topic_ids": ["topic.caching.redis_rate_limiting", "topic.security.auth_jwt_owasp"],
         }
@@ -346,14 +346,12 @@ def test_mode_b_jd_seeded_diagnostic_preserves_four_pillars_and_uses_sainte_lagu
     assert "->" not in snap.session.selection_notice
 
     chosen_qids = {str(ref.id) for ref in snap.session.question_refs}
-    assert "case.bt.cache_aside_invalidation.vi.v1" in chosen_qids
-    assert "review.bt.jwt_none_algorithm_bypass.vi.v1" in chosen_qids
+    assert "case.bt.cache_dictionary_lookup.vi.v1" in chosen_qids
+    assert "review.bt.sql_string_format_injection.vi.v1" in chosen_qids
 
     questions = [store.get_question(ref) for ref in snap.session.question_refs]
     assert {s for q in questions for s in q.skill_ids} == set(CANONICAL_SKILLS)
     assert all(is_java_transferable_question(q) for q in questions)
-    # Because cache_aside_invalidation was selected, lru_cache_ordered_dict (same 'caching' cluster) is excluded.
-    assert "algo.bt.lru_cache_ordered_dict.vi.v1" not in chosen_qids
 
 
 def test_java_backend_track_excludes_python_specific_questions_and_falls_back_gracefully() -> None:

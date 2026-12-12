@@ -39,6 +39,21 @@ jobs:
           mkdir -p .local
           uv run --locked python -m source.service.question_bank_service --database .local/ci_seed_check.sqlite3
 
+      - name: Validate incremental SQLite upgrade from base branch seed catalog
+        if: github.event_name == 'pull_request' && github.base_ref != ''
+        run: |
+          mkdir -p .local/base_seed
+          git fetch --depth=1 origin "${{ github.base_ref }}"
+          if git cat-file -e "origin/${{ github.base_ref }}:data/seed/skills.json" 2>/dev/null; then
+            git archive "origin/${{ github.base_ref }}" data/seed | tar -x -C .local/base_seed
+            uv run --locked python -m source.service.question_bank_service \
+              --seed-dir .local/base_seed/data/seed \
+              --database .local/ci_upgrade_check.sqlite3
+            uv run --locked python -m source.service.question_bank_service \
+              --seed-dir data/seed \
+              --database .local/ci_upgrade_check.sqlite3
+          fi
+
       - name: Validate any staged Question Packs (Layers 1, 2, 3, 5)
         run: |
           uv run --locked python -m source.service.question_ingestion_service validate --evaluator skip
@@ -46,6 +61,10 @@ jobs:
       - name: Run Question Bank and Ingestion Pipeline pytest suite
         run: |
           uv run --locked python -m pytest \
+            test/service/test_question_bank_import.py \
+            test/content/test_bilingual_question_bank.py \
+            test/content/test_seed_catalog.py \
+            test/Control/test_question_controller.py \
             test/test_question_ingestion_pipeline.py \
             test/test_c02_programming_question.py \
             test/test_session_coverage.py \

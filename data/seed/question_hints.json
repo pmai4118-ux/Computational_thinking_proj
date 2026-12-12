@@ -345,6 +345,7 @@
     },
     "prog.bt.is_vs_equals.vi.v1": {
       "question_id": "prog.bt.is_vs_equals.vi.v1",
+      "question_version": 2,
       "model_id": "gemini-3.8-flash-medium",
       "prompt_version": "generate_hint/v1+antigravity/1",
       "hints": [
@@ -375,10 +376,83 @@
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
         }
-      ]
+      ],
+      "versions": {
+        "1": {
+          "question_id": "prog.bt.is_vs_equals.vi.v1",
+          "question_version": 1,
+          "model_id": "gemini-3.8-flash-medium",
+          "prompt_version": "generate_hint/v1+antigravity/1",
+          "hints": [
+            {
+              "question_id": "prog.bt.is_vs_equals.vi.v1",
+              "level": 1,
+              "title": "Khái niệm Identity vs Equality",
+              "content": "`is` kiểm tra hai biến có trỏ tới cùng một địa chỉ đối tượng (`id()`) hay không, còn `==` so sánh giá trị qua `__eq__`.",
+              "kind": "concept",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "prog.bt.is_vs_equals.vi.v1",
+              "level": 2,
+              "title": "Cơ chế Small Integer Caching",
+              "content": "CPython tạo sẵn các số nguyên từ -5 đến 256 khi khởi động, nên các biến gán giá trị này trỏ cùng một đối tượng.",
+              "kind": "approach",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "prog.bt.is_vs_equals.vi.v1",
+              "level": 3,
+              "title": "Quy tắc với None",
+              "content": "Luôn dùng `is None` vì `None` là singleton và `__eq__` có thể bị ghi đè.",
+              "kind": "syntax_edge_case",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            }
+          ]
+        },
+        "2": {
+          "question_id": "prog.bt.is_vs_equals.vi.v1",
+          "question_version": 2,
+          "model_id": "gemini-3.8-flash-medium",
+          "prompt_version": "generate_hint/v1+antigravity/1",
+          "hints": [
+            {
+              "question_id": "prog.bt.is_vs_equals.vi.v1",
+              "level": 1,
+              "title": "So sánh giá trị vs ô nhớ",
+              "content": "`==` kiểm tra nội dung có bằng nhau không, còn `is` kiểm tra hai biến có cùng trỏ một vùng nhớ không.",
+              "kind": "concept",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "prog.bt.is_vs_equals.vi.v1",
+              "level": 2,
+              "title": "Hai list tạo riêng biệt",
+              "content": "Mỗi lần viết `[1, 2, 3]`, Python tạo một đối tượng `list` mới trong bộ nhớ.",
+              "kind": "approach",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "prog.bt.is_vs_equals.vi.v1",
+              "level": 3,
+              "title": "Gợi ý thực hành",
+              "content": "Thử kiểm tra với `id(a)` và `id(b)`, hoặc dùng `is None` khi kiểm tra giá trị rỗng.",
+              "kind": "syntax_edge_case",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            }
+          ]
+        }
+      }
     },
     "prog.bt.is_vs_equals.en.v1": {
       "question_id": "prog.bt.is_vs_equals.en.v1",
+      "question_version": 2,
       "model_id": "gemini-3.8-flash-medium",
       "prompt_version": "generate_hint/v1+antigravity/1",
       "hints": [
@@ -409,10 +483,83 @@
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
         }
-      ]
+      ],
+      "versions": {
+        "1": {
+          "question_id": "prog.bt.is_vs_equals.en.v1",
+          "question_version": 1,
+          "model_id": "gemini-3.8-flash-medium",
+          "prompt_version": "generate_hint/v1+antigravity/1",
+          "hints": [
+            {
+              "question_id": "prog.bt.is_vs_equals.en.v1",
+              "level": 1,
+              "title": "Identity vs Equality",
+              "content": "`is` checks whether two references point to the exact same object in memory (`id()`), whereas `==` checks value equality.",
+              "kind": "concept",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "prog.bt.is_vs_equals.en.v1",
+              "level": 2,
+              "title": "Small Integer Interning",
+              "content": "CPython pre-allocates integers from -5 to 256; outside this range, separate runtime allocations produce distinct objects.",
+              "kind": "approach",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "prog.bt.is_vs_equals.en.v1",
+              "level": 3,
+              "title": "Checking None Safely",
+              "content": "Always use `is None` instead of `== None` so custom `__eq__` overrides cannot break the check.",
+              "kind": "syntax_edge_case",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            }
+          ]
+        },
+        "2": {
+          "question_id": "prog.bt.is_vs_equals.en.v1",
+          "question_version": 2,
+          "model_id": "gemini-3.8-flash-medium",
+          "prompt_version": "generate_hint/v1+antigravity/1",
+          "hints": [
+            {
+              "question_id": "prog.bt.is_vs_equals.en.v1",
+              "level": 1,
+              "title": "Value vs memory identity",
+              "content": "`==` compares content equality, whereas `is` checks if both names point to the exact same object.",
+              "kind": "concept",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "prog.bt.is_vs_equals.en.v1",
+              "level": 2,
+              "title": "Separate list instances",
+              "content": "Each `[1, 2, 3]` literal creates a distinct `list` object in memory.",
+              "kind": "approach",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "prog.bt.is_vs_equals.en.v1",
+              "level": 3,
+              "title": "Best practice",
+              "content": "Use `is None` / `is not None` for None checks.",
+              "kind": "syntax_edge_case",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            }
+          ]
+        }
+      }
     },
     "prog.bt.generators_yield.vi.v1": {
       "question_id": "prog.bt.generators_yield.vi.v1",
+      "question_version": 2,
       "model_id": "gemini-3.8-flash-medium",
       "prompt_version": "generate_hint/v1+antigravity/1",
       "hints": [
@@ -443,10 +590,83 @@
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
         }
-      ]
+      ],
+      "versions": {
+        "1": {
+          "question_id": "prog.bt.generators_yield.vi.v1",
+          "question_version": 1,
+          "model_id": "gemini-3.8-flash-medium",
+          "prompt_version": "generate_hint/v1+antigravity/1",
+          "hints": [
+            {
+              "question_id": "prog.bt.generators_yield.vi.v1",
+              "level": 1,
+              "title": "Khái niệm Lazy Evaluation",
+              "content": "Từ khóa `yield` biến hàm thành generator iterator: hàm tạm dừng và giữ nguyên stack frame sau mỗi lần trả giá trị.",
+              "kind": "concept",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "prog.bt.generators_yield.vi.v1",
+              "level": 2,
+              "title": "Chiến lược bộ nhớ O(1) vs O(n)",
+              "content": "So sánh việc cấp phát toàn bộ `list` trong RAM với việc xử lý từng dòng theo luồng (streaming).",
+              "kind": "approach",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "prog.bt.generators_yield.vi.v1",
+              "level": 3,
+              "title": "Ca biên Exhaustion & File Handle",
+              "content": "Lưu ý generator không thể lặp lại lần hai và nếu dừng giữa chừng cần gọi `.close()` hoặc dùng `contextlib.closing` để đóng file ngay.",
+              "kind": "syntax_edge_case",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            }
+          ]
+        },
+        "2": {
+          "question_id": "prog.bt.generators_yield.vi.v1",
+          "question_version": 2,
+          "model_id": "gemini-3.8-flash-medium",
+          "prompt_version": "generate_hint/v1+antigravity/1",
+          "hints": [
+            {
+              "question_id": "prog.bt.generators_yield.vi.v1",
+              "level": 1,
+              "title": "Vấn đề với 10 triệu dòng",
+              "content": "Tạo một `list` 10 triệu phần tử sẽ ngốn lượng RAM khổng lồ ngay lập tức.",
+              "kind": "concept",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "prog.bt.generators_yield.vi.v1",
+              "level": 2,
+              "title": "Lazy evaluation",
+              "content": "`yield` tạm dừng hàm và trả từng phần tử một khi vòng lặp cần.",
+              "kind": "approach",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "prog.bt.generators_yield.vi.v1",
+              "level": 3,
+              "title": "Giới hạn của generator",
+              "content": "Generator không đánh chỉ số `g[0]` được và chỉ duyệt được một lượt.",
+              "kind": "syntax_edge_case",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            }
+          ]
+        }
+      }
     },
     "prog.bt.generators_yield.en.v1": {
       "question_id": "prog.bt.generators_yield.en.v1",
+      "question_version": 2,
       "model_id": "gemini-3.8-flash-medium",
       "prompt_version": "generate_hint/v1+antigravity/1",
       "hints": [
@@ -477,10 +697,83 @@
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
         }
-      ]
+      ],
+      "versions": {
+        "1": {
+          "question_id": "prog.bt.generators_yield.en.v1",
+          "question_version": 1,
+          "model_id": "gemini-3.8-flash-medium",
+          "prompt_version": "generate_hint/v1+antigravity/1",
+          "hints": [
+            {
+              "question_id": "prog.bt.generators_yield.en.v1",
+              "level": 1,
+              "title": "Lazy Evaluation Concept",
+              "content": "`yield` turns the function into a generator that suspends execution and preserves local state between `next()` calls.",
+              "kind": "concept",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "prog.bt.generators_yield.en.v1",
+              "level": 2,
+              "title": "Memory Strategy",
+              "content": "Contrast full materialization (`list`) against streaming line-by-line iteration in `O(1)` memory.",
+              "kind": "approach",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "prog.bt.generators_yield.en.v1",
+              "level": 3,
+              "title": "Exhaustion & Resource Edge Case",
+              "content": "Generators are single-use iterators; if stopped early, `.close()` ensures the `with` block exits promptly.",
+              "kind": "syntax_edge_case",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            }
+          ]
+        },
+        "2": {
+          "question_id": "prog.bt.generators_yield.en.v1",
+          "question_version": 2,
+          "model_id": "gemini-3.8-flash-medium",
+          "prompt_version": "generate_hint/v1+antigravity/1",
+          "hints": [
+            {
+              "question_id": "prog.bt.generators_yield.en.v1",
+              "level": 1,
+              "title": "RAM bottleneck",
+              "content": "Building a 10M-element list allocates memory for all items at once.",
+              "kind": "concept",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "prog.bt.generators_yield.en.v1",
+              "level": 2,
+              "title": "Pausing execution",
+              "content": "`yield` suspends function state and yields one value per `next()` call.",
+              "kind": "approach",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "prog.bt.generators_yield.en.v1",
+              "level": 3,
+              "title": "Trade-off",
+              "content": "Generators cannot be indexed (`g[0]`) and can only be consumed once.",
+              "kind": "syntax_edge_case",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            }
+          ]
+        }
+      }
     },
     "prog.bt.shallow_vs_deep_copy.vi.v1": {
       "question_id": "prog.bt.shallow_vs_deep_copy.vi.v1",
+      "question_version": 2,
       "model_id": "gemini-3.8-flash-medium",
       "prompt_version": "generate_hint/v1+antigravity/1",
       "hints": [
@@ -511,10 +804,83 @@
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
         }
-      ]
+      ],
+      "versions": {
+        "1": {
+          "question_id": "prog.bt.shallow_vs_deep_copy.vi.v1",
+          "question_version": 1,
+          "model_id": "gemini-3.8-flash-medium",
+          "prompt_version": "generate_hint/v1+antigravity/1",
+          "hints": [
+            {
+              "question_id": "prog.bt.shallow_vs_deep_copy.vi.v1",
+              "level": 1,
+              "title": "Khái niệm Shallow Copy",
+              "content": "Shallow copy tạo container mới ở cấp ngoài cùng, nhưng các phần tử bên trong vẫn trỏ tới cùng đối tượng gốc.",
+              "kind": "concept",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "prog.bt.shallow_vs_deep_copy.vi.v1",
+              "level": 2,
+              "title": "Chiến lược dùng deepcopy",
+              "content": "`copy.deepcopy()` sao chép đệ quy toàn bộ cấu trúc lồng nhau để thay đổi trên bản sao không ảnh hưởng bản gốc.",
+              "kind": "approach",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "prog.bt.shallow_vs_deep_copy.vi.v1",
+              "level": 3,
+              "title": "Kiểm chứng Reference Identity",
+              "content": "Dùng toán tử `is` trên thuộc tính lồng nhau `[\"items\"]` để chứng minh sự khác biệt giữa `copy()` và `deepcopy()`.",
+              "kind": "syntax_edge_case",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            }
+          ]
+        },
+        "2": {
+          "question_id": "prog.bt.shallow_vs_deep_copy.vi.v1",
+          "question_version": 2,
+          "model_id": "gemini-3.8-flash-medium",
+          "prompt_version": "generate_hint/v1+antigravity/1",
+          "hints": [
+            {
+              "question_id": "prog.bt.shallow_vs_deep_copy.vi.v1",
+              "level": 1,
+              "title": "Copy 1 tầng",
+              "content": "`a.copy()` chỉ nhân bản lớp vỏ ngoài cùng của `a`.",
+              "kind": "concept",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "prog.bt.shallow_vs_deep_copy.vi.v1",
+              "level": 2,
+              "title": "Tham chiếu lồng nhau",
+              "content": "`a[0]` và `b[0]` vẫn trỏ vào cùng một danh sách `[1, 2]`.",
+              "kind": "approach",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "prog.bt.shallow_vs_deep_copy.vi.v1",
+              "level": 3,
+              "title": "Giải pháp",
+              "content": "Module `copy` có hàm `copy.deepcopy()` để sao chép toàn bộ các lớp bên trong.",
+              "kind": "syntax_edge_case",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            }
+          ]
+        }
+      }
     },
     "prog.bt.shallow_vs_deep_copy.en.v1": {
       "question_id": "prog.bt.shallow_vs_deep_copy.en.v1",
+      "question_version": 2,
       "model_id": "gemini-3.8-flash-medium",
       "prompt_version": "generate_hint/v1+antigravity/1",
       "hints": [
@@ -545,7 +911,79 @@
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
         }
-      ]
+      ],
+      "versions": {
+        "1": {
+          "question_id": "prog.bt.shallow_vs_deep_copy.en.v1",
+          "question_version": 1,
+          "model_id": "gemini-3.8-flash-medium",
+          "prompt_version": "generate_hint/v1+antigravity/1",
+          "hints": [
+            {
+              "question_id": "prog.bt.shallow_vs_deep_copy.en.v1",
+              "level": 1,
+              "title": "Shallow Copy Concept",
+              "content": "Shallow copying creates a new outer container but keeps references to the original nested objects.",
+              "kind": "concept",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "prog.bt.shallow_vs_deep_copy.en.v1",
+              "level": 2,
+              "title": "Deep Copy Strategy",
+              "content": "`copy.deepcopy()` recursively duplicates all nested mutable objects so mutations stay isolated.",
+              "kind": "approach",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "prog.bt.shallow_vs_deep_copy.en.v1",
+              "level": 3,
+              "title": "Identity Assertions",
+              "content": "Use `is` checks on the nested list `order[\"items\"]` to verify independence.",
+              "kind": "syntax_edge_case",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            }
+          ]
+        },
+        "2": {
+          "question_id": "prog.bt.shallow_vs_deep_copy.en.v1",
+          "question_version": 2,
+          "model_id": "gemini-3.8-flash-medium",
+          "prompt_version": "generate_hint/v1+antigravity/1",
+          "hints": [
+            {
+              "question_id": "prog.bt.shallow_vs_deep_copy.en.v1",
+              "level": 1,
+              "title": "Outer container only",
+              "content": "`a.copy()` only duplicates the top-level list.",
+              "kind": "concept",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "prog.bt.shallow_vs_deep_copy.en.v1",
+              "level": 2,
+              "title": "Shared inner list",
+              "content": "`a[0]` and `b[0]` still point to the same `[1, 2]` list.",
+              "kind": "approach",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "prog.bt.shallow_vs_deep_copy.en.v1",
+              "level": 3,
+              "title": "Deep copy",
+              "content": "Use `copy.deepcopy(a)` when nested mutable objects must be independent.",
+              "kind": "syntax_edge_case",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            }
+          ]
+        }
+      }
     },
     "prog.bt.legb_nonlocal_global.vi.v1": {
       "question_id": "prog.bt.legb_nonlocal_global.vi.v1",
@@ -1637,6 +2075,7 @@
     },
     "algo.bt.two_sum_hash_map.vi.v1": {
       "question_id": "algo.bt.two_sum_hash_map.vi.v1",
+      "question_version": 2,
       "model_id": "gemini-3.8-flash-medium",
       "prompt_version": "generate_hint/v1+antigravity/1",
       "hints": [
@@ -1667,10 +2106,83 @@
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
         }
-      ]
+      ],
+      "versions": {
+        "1": {
+          "question_id": "algo.bt.two_sum_hash_map.vi.v1",
+          "question_version": 1,
+          "model_id": "gemini-3.8-flash-medium",
+          "prompt_version": "generate_hint/v1+antigravity/1",
+          "hints": [
+            {
+              "question_id": "algo.bt.two_sum_hash_map.vi.v1",
+              "level": 1,
+              "title": "Bất biến của Hash Map `seen`",
+              "content": "Tại bước lặp `idx`, `seen` chỉ lưu các giá trị ở chỉ số nhỏ hơn `idx`, giúp tách biệt hoàn toàn với phần tử hiện tại.",
+              "kind": "concept",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "algo.bt.two_sum_hash_map.vi.v1",
+              "level": 2,
+              "title": "Thứ tự Check trước, Insert sau",
+              "content": "Kiểm tra `need in seen` trước khi gán `seen[value] = idx` tránh tự ghép một phần tử với chính nó (như `target = 6` khi chỉ có một số `3`).",
+              "kind": "approach",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "algo.bt.two_sum_hash_map.vi.v1",
+              "level": 3,
+              "title": "Độ phức tạp & Ca biên",
+              "content": "Nêu rõ thời gian trung bình `O(n)`, bộ nhớ `O(n)` và kiểm thử mảng trùng `[3, 3]`, mảng rỗng `[]`, số âm.",
+              "kind": "syntax_edge_case",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            }
+          ]
+        },
+        "2": {
+          "question_id": "algo.bt.two_sum_hash_map.vi.v1",
+          "question_version": 2,
+          "model_id": "gemini-3.8-flash-medium",
+          "prompt_version": "generate_hint/v1+antigravity/1",
+          "hints": [
+            {
+              "question_id": "algo.bt.two_sum_hash_map.vi.v1",
+              "level": 1,
+              "title": "Ý tưởng chính",
+              "content": "Thay vì tìm `need` bằng vòng lặp thứ hai (`O(n)`), ta tra cứu trong `dict` với thời gian `O(1)`.",
+              "kind": "concept",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "algo.bt.two_sum_hash_map.vi.v1",
+              "level": 2,
+              "title": "Thứ tự kiểm tra",
+              "content": "Kiểm tra `need in seen` trước khi gán `seen[value] = idx` giúp xử lý đúng mảng `[3, 3]` với `target = 6`.",
+              "kind": "approach",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "algo.bt.two_sum_hash_map.vi.v1",
+              "level": 3,
+              "title": "Độ phức tạp",
+              "content": "Thời gian `O(n)`, bộ nhớ phụ `O(n)`.",
+              "kind": "syntax_edge_case",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            }
+          ]
+        }
+      }
     },
     "algo.bt.two_sum_hash_map.en.v1": {
       "question_id": "algo.bt.two_sum_hash_map.en.v1",
+      "question_version": 2,
       "model_id": "gemini-3.8-flash-medium",
       "prompt_version": "generate_hint/v1+antigravity/1",
       "hints": [
@@ -1701,7 +2213,79 @@
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-medium"
         }
-      ]
+      ],
+      "versions": {
+        "1": {
+          "question_id": "algo.bt.two_sum_hash_map.en.v1",
+          "question_version": 1,
+          "model_id": "gemini-3.8-flash-medium",
+          "prompt_version": "generate_hint/v1+antigravity/1",
+          "hints": [
+            {
+              "question_id": "algo.bt.two_sum_hash_map.en.v1",
+              "level": 1,
+              "title": "Invariant of `seen`",
+              "content": "At iteration `idx`, `seen` only holds indices strictly less than `idx`, preventing self-pairing.",
+              "kind": "concept",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "algo.bt.two_sum_hash_map.en.v1",
+              "level": 2,
+              "title": "Check-Before-Insert Order",
+              "content": "Looking up `need` before writing `seen[value] = idx` handles duplicates like `[3, 3]` cleanly without reusing one element.",
+              "kind": "approach",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "algo.bt.two_sum_hash_map.en.v1",
+              "level": 3,
+              "title": "Complexity & Edge Cases",
+              "content": "State `O(n)` average time and `O(n)` space, plus tests for empty arrays, duplicates, negatives, and no-match.",
+              "kind": "syntax_edge_case",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            }
+          ]
+        },
+        "2": {
+          "question_id": "algo.bt.two_sum_hash_map.en.v1",
+          "question_version": 2,
+          "model_id": "gemini-3.8-flash-medium",
+          "prompt_version": "generate_hint/v1+antigravity/1",
+          "hints": [
+            {
+              "question_id": "algo.bt.two_sum_hash_map.en.v1",
+              "level": 1,
+              "title": "Core idea",
+              "content": "Replace the inner `O(n)` scan with an `O(1)` hash-map lookup.",
+              "kind": "concept",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "algo.bt.two_sum_hash_map.en.v1",
+              "level": 2,
+              "title": "Check before insert",
+              "content": "Checking `need in seen` before saving `seen[value]` handles `[3, 3]` with `target = 6`.",
+              "kind": "approach",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            },
+            {
+              "question_id": "algo.bt.two_sum_hash_map.en.v1",
+              "level": 3,
+              "title": "Complexity",
+              "content": "`O(n)` time and `O(n)` auxiliary space.",
+              "kind": "syntax_edge_case",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-medium"
+            }
+          ]
+        }
+      }
     },
     "algo.bt.sliding_window_longest_substring.vi.v1": {
       "question_id": "algo.bt.sliding_window_longest_substring.vi.v1",
