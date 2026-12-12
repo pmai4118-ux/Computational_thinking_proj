@@ -10,13 +10,15 @@
   const page = $('qb-page');
   const workspace = $('qb-workspace');
   const cards = [...grid.querySelectorAll('.qb-card')];
+  const availableLevels = new Set(cards.map(card => card.dataset.difficulty));
   const chips = [...document.querySelectorAll('.qb-chip')];
-  const diffPills = [...document.querySelectorAll('[data-difficulty-pill]')];
+  const levels = [...document.querySelectorAll('.qb-scale [data-level]')];
   const rail = $('qb-filter-scroll');
   const input = $('qb-search-input');
   const languageSelect = $('qb-language');
   const clearSearchBtn = $('qb-search-clear');
   const difficulty = $('qb-difficulty');
+  const difficultyValue = $('qb-difficulty-value');
   const filterToggle = $('qb-filter-toggle');
   const filterPanel = $('qb-filter-panel');
   const filterCount = $('qb-filter-count');
@@ -55,15 +57,9 @@
     tabInfo: 'Info & source',
     defaultCategory: 'Technical question',
     sourceMissing: 'Approved bank',
-    provenanceLine: (src, lic, ver) => `Source: ${src}${lic ? ` · License ${lic}` : ''} · Approved v${ver || 1}`,
+    provenanceLine: (src, lic) => `Source: ${src}${lic ? ` · License ${lic}` : ''}`,
     skillsAria: 'Skills',
-    infoHeading: 'Question metadata',
-    infoCode: 'Question ID',
-    infoVersion: 'Version',
     infoSkills: 'Skills',
-    infoDifficulty: 'Difficulty',
-    infoLanguage: 'Question language',
-    infoCompany: 'Reference context',
     infoCriteria: 'Scoring criteria',
     constraintsHeading: 'Key constraints',
     sourceHeading: 'Reference source & license',
@@ -71,8 +67,7 @@
     viewLicense: 'View license',
     authorLabel: 'Author / Source',
     sourceLabel: 'Original link',
-    licenseLabel: 'SPDX License',
-    revisionLabel: 'Source revision',
+    licenseLabel: 'License',
     noLink: 'No link available',
     noSourceInfo: 'No source metadata available for this question.',
     rubricTitle: n => `Scoring criteria (${n})`,
@@ -115,15 +110,9 @@
     tabInfo: 'Thông tin & nguồn',
     defaultCategory: 'Câu hỏi kỹ thuật',
     sourceMissing: 'Ngân hàng đã duyệt',
-    provenanceLine: (src, lic, ver) => `Nguồn: ${src}${lic ? ` · Giấy phép ${lic}` : ''} · Bản duyệt v${ver || 1}`,
+    provenanceLine: (src, lic) => `Nguồn: ${src}${lic ? ` · Giấy phép ${lic}` : ''}`,
     skillsAria: 'Kỹ năng',
-    infoHeading: 'Thông tin câu hỏi',
-    infoCode: 'Mã tham chiếu',
-    infoVersion: 'Phiên bản',
     infoSkills: 'Kỹ năng',
-    infoDifficulty: 'Độ khó',
-    infoLanguage: 'Ngôn ngữ đề',
-    infoCompany: 'Bối cảnh tham khảo',
     infoCriteria: 'Số tiêu chí chấm',
     constraintsHeading: 'Ràng buộc cần lưu ý',
     sourceHeading: 'Nguồn tham khảo & giấy phép',
@@ -131,8 +120,7 @@
     viewLicense: 'Xem giấy phép',
     authorLabel: 'Tác giả / Nguồn',
     sourceLabel: 'Liên kết gốc',
-    licenseLabel: 'Giấy phép SPDX',
-    revisionLabel: 'Phiên bản nguồn',
+    licenseLabel: 'Giấy phép',
     noLink: 'Chưa có liên kết',
     noSourceInfo: 'Chưa có thông tin nguồn cho câu hỏi này.',
     rubricTitle: n => `Tiêu chí chấm (${n})`,
@@ -195,7 +183,7 @@
   }
 
   cards.forEach(card => {
-    card.querySelectorAll('.qb-card__title, .qb-card__excerpt').forEach(text => formatPrompt(text, text.textContent));
+    card.querySelectorAll('.js-qb-detail, .qb-card__excerpt').forEach(text => formatPrompt(text, text.textContent));
   });
 
   let category = 'all', selectedQuestion = null, returnFocus = null, drawerOpen = false;
@@ -222,27 +210,23 @@
 
   function syncSelectedCardHighlight() {
     cards.forEach(card => {
-      card.classList.toggle('is-selected', drawerOpen && card.dataset.id === selectedQuestion);
+      const selected = drawerOpen && card.dataset.id === selectedQuestion;
+      card.classList.toggle('is-selected', selected);
+      card.querySelector('.js-qb-detail').setAttribute('aria-expanded', String(selected));
     });
     updatePrevNextState();
   }
 
-  function syncDifficultyPills() {
-    const val = difficulty ? difficulty.value : 'all';
-    const countsByDiff = new Map();
-    cards.forEach(card => {
-      const d = card.dataset.difficulty || '';
-      countsByDiff.set(d, (countsByDiff.get(d) || 0) + 1);
-    });
-    diffPills.forEach(pill => {
-      const pillDiff = pill.dataset.difficultyPill || 'all';
-      const active = pillDiff === val;
-      pill.classList.toggle('is-active', active);
-      pill.setAttribute('aria-pressed', String(active));
-      if (pillDiff !== 'all') {
-        pill.hidden = (countsByDiff.get(pillDiff) || 0) === 0 && !active;
-      }
-    });
+  function selectedLevel() {
+    return levels[difficulty.value].dataset.level;
+  }
+
+  function syncDifficulty() {
+    const index = Number(difficulty.value);
+    const label = levels[index].dataset.label;
+    difficultyValue.value = label;
+    difficulty.setAttribute('aria-valuetext', label);
+    levels.forEach((level, i) => level.classList.toggle('is-past', i < index));
   }
 
   function updateClearSearch() {
@@ -255,7 +239,7 @@
   }
 
   function updateActiveFilters() {
-    const count = Number(category !== 'all') + Number(difficulty.value !== 'all');
+    const count = Number(category !== 'all') + Number(selectedLevel() !== 'all');
     if (filterCount) {
       filterCount.textContent = count ? `(${count})` : '';
       filterCount.hidden = count === 0;
@@ -268,12 +252,12 @@
     const langVal = document.documentElement.lang;
     updateClearSearch();
     updateActiveFilters();
-    syncDifficultyPills();
+    syncDifficulty();
     let count = 0;
     cards.forEach(card => {
       const visible = (category === 'all' || card.dataset.category === category)
         && (langVal === 'all' || card.dataset.language === langVal)
-        && (difficulty.value === 'all' || card.dataset.difficulty === difficulty.value)
+        && (selectedLevel() === 'all' || card.dataset.difficulty === selectedLevel())
         && (!term || searchable.get(card).includes(term));
       card.hidden = !visible;
       if (visible) count++;
@@ -286,7 +270,13 @@
     if (rail) rail.dataset.category = category;
     $('qb-count-display').textContent = MSG.showingCount(count, cards.length);
     $('qb-results-heading').textContent = category === 'all' ? MSG.allQuestions : MSG.labels[category];
-    $('qb-empty').hidden = count > 0;
+    const emptyLevel = selectedLevel() !== 'all' && !availableLevels.has(selectedLevel());
+    $('qb-empty-level').hidden = !emptyLevel;
+    $('qb-empty').hidden = count > 0 || emptyLevel;
+    if (drawerOpen && cardById.get(selectedQuestion)?.hidden) {
+      returnFocus = document.activeElement;
+      closeDrawer();
+    }
     updatePrevNextState();
 
     if (syncUrl) {
@@ -294,7 +284,7 @@
       if (category === 'all') url.searchParams.delete('category'); else url.searchParams.set('category', category);
       url.searchParams.delete('question_language');
       if (input.value.trim()) url.searchParams.set('q', input.value.trim()); else url.searchParams.delete('q');
-      if (difficulty.value === 'all') url.searchParams.delete('difficulty'); else url.searchParams.set('difficulty', difficulty.value);
+      if (selectedLevel() === 'all') url.searchParams.delete('difficulty'); else url.searchParams.set('difficulty', selectedLevel());
       history.replaceState(null, '', url.pathname + url.search + url.hash);
     }
   }
@@ -304,7 +294,7 @@
     category = chips.some(chip => chip.dataset.category === params.get('category')) ? params.get('category') : 'all';
     if (languageSelect) languageSelect.value = ['vi', 'en'].includes(params.get('question_language')) ? params.get('question_language') : 'all';
     input.value = params.get('q') || '';
-    difficulty.value = [...difficulty.options].some(option => option.value === params.get('difficulty')) ? params.get('difficulty') : 'all';
+    difficulty.value = Math.max(0, levels.findIndex(level => level.dataset.level === params.get('difficulty')));
     filter({ syncUrl: false });
   }
 
@@ -320,13 +310,6 @@
       event.preventDefault();
       chips[next].focus();
       chips[next].click();
-    });
-  });
-
-  diffPills.forEach(pill => {
-    pill.addEventListener('click', () => {
-      difficulty.value = pill.dataset.difficultyPill || 'all';
-      filter();
     });
   });
 
@@ -357,12 +340,18 @@
     });
   }
   if (languageSelect) languageSelect.addEventListener('change', () => filter());
-  difficulty.addEventListener('change', () => filter());
+  difficulty.addEventListener('input', () => filter());
+  $('qb-reset-level').addEventListener('click', () => {
+    difficulty.value = 0;
+    filter();
+    if (difficulty.getClientRects().length) difficulty.focus();
+    else filterToggle.focus();
+  });
   function clearFilters({ clearSearch = false } = {}) {
     if (clearSearch) input.value = '';
     category = 'all';
     if (languageSelect) languageSelect.value = 'all';
-    difficulty.value = 'all';
+    difficulty.value = 0;
     filter();
     input.focus();
   }
@@ -396,18 +385,26 @@
     const active = document.activeElement;
     const tag = active?.tagName;
     const inEditable = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || active?.isContentEditable;
-    if (event.key === '/' && !inEditable && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    if (event.key === '/' && (!drawerOpen || wideScreen.matches) && !inEditable && !event.ctrlKey && !event.metaKey && !event.altKey) {
       event.preventDefault();
       slashPreValue = input.value;
       slashShortcutAt = Date.now();
-      input.focus({ preventScroll: true });
+      input.focus();
     }
   }, true);
+
+  const wideScreen = window.matchMedia('(min-width: 1100px)');
+  wideScreen.addEventListener('change', () => {
+    if (drawerOpen) closeDrawer();
+  });
 
   function openDrawerShell() {
     drawerOpen = true;
     if (drawer) drawer.hidden = false;
-    if (typeof drawer?.showModal === 'function' && !drawer.open) drawer.showModal();
+    if (!drawer.open) {
+      if (wideScreen.matches) drawer.show();
+      else drawer.showModal();
+    }
     if (backdrop) backdrop.hidden = false;
     workspace?.classList.add('is-drawer-open');
     page?.classList.add('is-drawer-open');
@@ -430,7 +427,7 @@
       ? returnFocus
       : (prevSelected ? cardById.get(prevSelected)?.querySelector('.js-qb-detail') : null);
     if (opener && typeof opener.focus === 'function') {
-      opener.focus({ preventScroll: true });
+      opener.focus();
     }
   }
 
@@ -556,12 +553,25 @@
     drawerMeta.replaceChildren();
     const srTitle = element('h2', 'sr-only', displayTitle || MSG.modalFallbackTitle);
     srTitle.id = 'qb-modal-title';
-    const typeChip = element('span', 'v2-type-chip', MSG.labels[q.category] || MSG.defaultCategory);
+    const typeChip = element('span', 'qb-tag v2-type-chip', MSG.labels[q.category] || MSG.defaultCategory);
     typeChip.setAttribute('data-category', q.category || '');
     drawerMeta.append(srTitle, typeChip);
     if (q.difficulty) {
-      drawerMeta.append(element('span', 'badge badge--neutral', MSG.difficultyLabels[q.difficulty] || q.difficulty));
+      drawerMeta.append(element('span', 'qb-drawer-diff-chip', MSG.difficultyLabels[q.difficulty] || q.difficulty));
     }
+  }
+
+  function factList(entries) {
+    const facts = element('dl', 'v2-summary-dl');
+    for (const [label, value] of entries) {
+      if (value == null || value === '') continue;
+      const row = element('div');
+      const description = element('dd');
+      description.append(value);
+      row.append(element('dt', '', label), description);
+      facts.append(row);
+    }
+    return facts;
   }
 
   function renderQuestion(q) {
@@ -580,9 +590,9 @@
     const h2 = element('h3', 'qb-drawer-h2');
     formatPrompt(h2, displayTitle);
 
-    const sourceLabel = q.source?.author?.split(',')[0] || q.source?.id || MSG.sourceMissing;
+    const sourceLabel = q.source?.author?.split(',')[0] || MSG.sourceMissing;
     const licLabel = q.source?.license_identifier || '';
-    const provenance = element('p', 'qb-drawer-provenance', MSG.provenanceLine(sourceLabel, licLabel, q.version));
+    const provenance = element('p', 'qb-drawer-provenance', MSG.provenanceLine(sourceLabel, licLabel));
 
     const prompt = element('p', 'qb-question-prompt');
     formatPrompt(prompt, q.prompt);
@@ -613,59 +623,25 @@
 
     const info = element('section', 'qb-facts-sheet stack');
     info.id = 'qb-information';
-    info.append(element('h3', 'v2-mini-heading', MSG.infoHeading));
-    const facts = element('dl', 'v2-summary-dl');
+    const infoTitle = element('h3', 'v2-mini-heading');
+    formatPrompt(infoTitle, displayTitle);
     const criteriaCount = Number(matchedCard?.dataset.criteriaCount || q.rubric?.criteria?.length || 0);
-    const questionFacts = [
-      [MSG.infoSkills, (q.skill_labels || []).join(' · '), false],
-      [MSG.infoDifficulty, MSG.difficultyLabels[q.difficulty] || q.difficulty, false],
-      [MSG.infoVersion, `v${q.version}`, false],
-      [MSG.infoCode, q.id, true],
-    ];
-    if (q.language) questionFacts.push([MSG.infoLanguage, q.language.toUpperCase(), false]);
-    if (q.company) questionFacts.push([MSG.infoCompany, q.company, false]);
-    if (criteriaCount) questionFacts.push([MSG.infoCriteria, String(criteriaCount), false]);
-    questionFacts.forEach(([label, value, breakOnTokens]) => {
-      const row = element('div');
-      const dd = element('dd');
-      if (breakOnTokens && value) {
-        const codeEl = element('code', '');
-        String(value).split(/([._])/).forEach(part => {
-          if (!part) return;
-          codeEl.append(document.createTextNode(part));
-          if (part === '.' || part === '_') codeEl.append(document.createElement('wbr'));
-        });
-        dd.append(codeEl);
-      } else {
-        dd.textContent = value || MSG.sourceMissing;
-      }
-      if (label === MSG.infoCompany) {
-        const note = window.__I18N__?.t('qb.company_context');
-        if (note) dd.append(element('p', 'form-hint', note));
-      }
-      row.append(element('dt', '', label), dd);
-      facts.append(row);
-    });
-    info.append(facts);
+    info.append(infoTitle, factList([
+      [MSG.infoSkills, q.skill_labels?.join(' · ')],
+      [MSG.infoCriteria, criteriaCount || null],
+    ]));
     tabs.info.append(info);
 
     const sourceCard = element('section', 'qb-facts-sheet qb-source-sheet stack');
     sourceCard.append(element('h3', 'v2-mini-heading', MSG.sourceHeading));
     if (q.source) {
-      const sourceFacts = element('dl', 'v2-summary-dl');
       const sourceLink = webLink(q.source.url, MSG.openOriginal);
       const licenseLink = webLink(q.source.license_url, q.source.license_identifier || MSG.viewLicense);
-      [
-        [MSG.authorLabel, q.source.author || q.source.id],
+      sourceCard.append(factList([
+        [MSG.authorLabel, q.source.author],
         [MSG.sourceLabel, sourceLink || MSG.noLink],
         [MSG.licenseLabel, licenseLink || q.source.license_identifier],
-        [MSG.revisionLabel, q.source.revision],
-      ].forEach(([label, value]) => {
-        const row = element('div'), description = element('dd');
-        if (value instanceof Node) description.append(value); else description.textContent = value || MSG.sourceMissing;
-        row.append(element('dt', '', label), description); sourceFacts.append(row);
-      });
-      sourceCard.append(sourceFacts);
+      ]));
       if (q.source.required_notice) sourceCard.append(element('p', 'form-hint', q.source.required_notice));
     } else sourceCard.append(element('p', 'text-muted', MSG.noSourceInfo));
     tabs.info.append(sourceCard);
@@ -710,6 +686,7 @@
     requestController = new AbortController();
     const version = ++requestVersion;
     selectedQuestion = id;
+    if (wideScreen.matches) cardById.get(id)?.scrollIntoView({ block: 'nearest' });
     syncSelectedCardHighlight();
     if (canViewGuidance && practiceButton.tagName === 'BUTTON') {
       practiceButton.disabled = true;
@@ -757,16 +734,6 @@
     loadQuestion(nextCard.dataset.id);
   }
 
-  cards.forEach(card => {
-    card.addEventListener('click', event => {
-      if (event.target.closest('.js-qb-practice, a')) return;
-      const detailBtn = card.querySelector('.js-qb-detail');
-      returnFocus = detailBtn || card;
-      openDrawerShell();
-      loadQuestion(card.dataset.id);
-    });
-  });
-
   document.querySelectorAll('.js-qb-detail').forEach(button => button.addEventListener('click', event => {
     event.stopPropagation();
     returnFocus = button;
@@ -774,18 +741,14 @@
     loadQuestion(button.dataset.questionId);
     $('qb-modal-close')?.focus({ preventScroll: true });
   }));
-  document.querySelectorAll('.js-qb-practice').forEach(button => button.addEventListener('click', event => {
-    event.stopPropagation();
-    practice(button.dataset.questionId, button);
-  }));
   if (canViewGuidance && practiceButton.tagName === 'BUTTON') {
     practiceButton.addEventListener('click', () => practice(selectedQuestion, practiceButton));
   }
   prevBtn?.addEventListener('click', () => stepDrawerQuestion(-1));
   nextBtn?.addEventListener('click', () => stepDrawerQuestion(1));
   $('qb-modal-close')?.addEventListener('click', closeDrawer);
-  $('qb-modal-done')?.addEventListener('click', closeDrawer);
   drawer?.addEventListener('cancel', event => { event.preventDefault(); closeDrawer(); });
+  drawer?.addEventListener('click', event => { if (event.target === drawer) closeDrawer(); });
   backdrop?.addEventListener('click', closeDrawer);
 
   document.addEventListener?.('ui:locale-changed', () => {

@@ -1,6 +1,10 @@
-/* D14 · Lịch sử phiên phỏng vấn & Embedded Recent Session Preview — Notebook V2
- * Clean hairline rows, 5-column full history layout, status chips, and 1-Primary-CTA restraint.
- */
+/* ==========================================================================
+ * F17 / D14v3 · Lịch sử phiên phỏng vấn & Embedded Recent Session Preview
+ * Warm Paper + Editorial Cobalt tokens, 5-column full table with monospace
+ * created timestamps, status chips (completed / in-progress / early-ended),
+ * responsive mobile cards, and >=44px touch targets.
+ * Zero gradients, zero legacy teal hexes.
+ * ========================================================================== */
 
 .v2-history-page {
   width: 100%;
@@ -30,19 +34,19 @@
 .v2-history-page-header h1 {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 32px;
-  line-height: 40px;
+  font-size: var(--text-h1, 32px);
+  line-height: var(--leading-h1, 40px);
   font-weight: 600;
   letter-spacing: -0.015em;
-  color: var(--text-primary, #17181F);
+  color: var(--text-primary);
 }
 
 .v2-history-page-header p {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 22px;
-  color: var(--text-secondary, #4A4D58);
+  font-size: var(--text-body-sm, 14px);
+  line-height: var(--leading-body-sm, 22px);
+  color: var(--text-secondary);
 }
 
 .v2-history-new-btn {
@@ -50,8 +54,8 @@
   padding: 10px 18px;
   border-radius: 10px;
   font-family: var(--font-sans);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: var(--text-label, 13px);
+  line-height: var(--leading-label, 18px);
   font-weight: 500;
   flex-shrink: 0;
 }
@@ -60,9 +64,9 @@
 .session-history.v2-history-card {
   padding: 22px;
   border-radius: 14px;
-  background: var(--bg-surface, #FFFFFF);
-  border: 1px solid var(--border-default, #E4DFD3);
-  box-shadow: 0 1px 2px rgba(23, 24, 31, 0.06);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-e1, 0 1px 2px rgba(23, 24, 31, 0.06));
   font-family: var(--font-sans);
 }
 
@@ -83,16 +87,16 @@
 .v2-history-preview-head h2 {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 18px;
-  line-height: 26px;
+  font-size: var(--text-h3, 18px);
+  line-height: var(--leading-h3, 26px);
   font-weight: 600;
-  color: var(--text-primary, #17181F);
+  color: var(--text-primary);
 }
 
 .v2-history-preview-head p {
   margin: 2px 0 0;
-  font-size: 14px;
-  line-height: 22px;
+  font-size: var(--text-body-sm, 14px);
+  line-height: var(--leading-body-sm, 22px);
 }
 
 /* Filter Pills Toolbar (Full History Page) */
@@ -119,50 +123,55 @@
   min-height: 30px;
   padding: 5px 12px;
   border-radius: 6px;
-  border: 1px solid var(--border-default, #E4DFD3);
-  background: var(--bg-surface, #FFFFFF);
-  color: var(--text-secondary, #4A4D58);
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
   font-family: var(--font-sans);
-  font-size: 12.5px;
-  line-height: 18px;
+  font-size: var(--text-caption, 12.5px);
+  line-height: var(--leading-caption, 18px);
   font-weight: 500;
   cursor: pointer;
+  touch-action: manipulation;
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
-.history-filter-chip:hover {
-  border-color: var(--border-strong, #CFC8B8);
-  color: var(--text-primary, #17181F);
+@media (hover: hover) and (pointer: fine) {
+  .history-filter-chip:hover {
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+  }
 }
 
 .history-filter-chip.is-active,
 .history-filter-chip[aria-pressed="true"] {
-  background: var(--color-primary-solid, #0B4E4A);
-  border-color: var(--color-primary-solid, #0B4E4A);
-  color: var(--color-on-primary-solid, #FFFFFF);
+  background: var(--primary-soft);
+  border-color: var(--primary-default);
+  color: var(--primary-default);
   font-weight: 600;
 }
 
 .v2-history-count-label {
-  font-size: 12.5px;
-  line-height: 18px;
+  font-family: var(--font-mono);
+  font-size: var(--text-caption, 12.5px);
+  line-height: var(--leading-caption, 18px);
   font-weight: 500;
-  color: var(--text-muted, #6B6E78);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
 }
 
-/* History headings and rows share the same four columns. */
+/* 5-Column Full History Grid (F17 D14v3) */
 .v2-history-table-head {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1.25fr) minmax(0, 0.8fr) auto;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1.1fr) minmax(112px, 0.8fr) minmax(195px, 1.15fr) auto;
   gap: clamp(14px, 1.5vw, 24px);
   align-items: center;
   padding: 6px 6px 10px;
-  border-bottom: 1px solid var(--border-default, #E4DFD3);
+  border-bottom: 1px solid var(--border-default);
   font-family: var(--font-sans);
-  font-size: 12.5px;
-  line-height: 18px;
+  font-size: var(--text-caption, 12.5px);
+  line-height: var(--leading-caption, 18px);
   font-weight: 500;
-  color: var(--text-muted, #6B6E78);
+  color: var(--text-muted);
 }
 
 .v2-history-table-head__action {
@@ -184,17 +193,20 @@
   padding: 15px 6px;
   margin: 0;
   border: 0;
-  border-bottom: 1px solid var(--border-hairline, #ECE8DE);
+  border-bottom: 1px solid var(--border-hairline);
   border-radius: 0;
   background: transparent;
   box-shadow: none;
+  transition: background-color 140ms ease;
 }
 
-.session-history .session-list > li.session-item.v2-history-row:hover,
-.v2-history-row:hover {
-  border-color: var(--border-hairline, #ECE8DE);
-  box-shadow: none;
-  background: color-mix(in srgb, var(--bg-sunken) 48%, transparent);
+@media (hover: hover) and (pointer: fine) {
+  .session-history .session-list > li.session-item.v2-history-row:hover,
+  .v2-history-row:hover {
+    border-color: var(--border-hairline);
+    box-shadow: none;
+    background: color-mix(in srgb, var(--bg-sunken) 48%, transparent);
+  }
 }
 
 .session-history .session-list > li.session-item.v2-history-row:last-child,
@@ -207,11 +219,16 @@
   display: none !important;
 }
 
+/* Embedded Recent Preview (4 columns) vs Full History (5 columns) */
 .v2-history-card .v2-history-row {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1.25fr) minmax(0, 0.8fr) auto;
   gap: clamp(14px, 1.5vw, 24px);
   align-items: center;
+}
+
+.v2-history-card--full .v2-history-row {
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1.1fr) minmax(112px, 0.8fr) minmax(195px, 1.15fr) auto;
 }
 
 .v2-history-col {
@@ -229,14 +246,15 @@
   font-size: 13.5px;
   line-height: 20px;
   font-weight: 500;
-  color: var(--text-primary, #17181F);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
 }
 
 .session-item__meta {
   font-family: var(--font-sans);
   font-size: 12px;
   line-height: 18px;
-  color: var(--text-muted, #6B6E78);
+  color: var(--text-muted);
 }
 
 .session-item__meta time,
@@ -247,9 +265,20 @@
 
 .v2-history-col--mode {
   font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 22px;
-  color: var(--text-secondary, #4A4D58);
+  font-size: var(--text-body-sm, 14px);
+  line-height: var(--leading-body-sm, 22px);
+  color: var(--text-secondary);
+}
+
+.v2-history-col--date {
+  font-family: var(--font-mono);
+  font-size: var(--text-mono-metric, 13px);
+  line-height: 18px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 .v2-history-col--action {
@@ -259,44 +288,46 @@
 
 .v2-history-action-link {
   font-family: var(--font-sans);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: var(--text-label, 13px);
+  line-height: var(--leading-label, 18px);
   font-weight: 500;
+  color: var(--primary-default);
   white-space: nowrap;
+  touch-action: manipulation;
 }
 
-/* Status Chips (Figma D14) */
+/* Status Chips (F17 D14v3) */
 .v2-history-chip {
   display: inline-flex;
   align-items: center;
   padding: 4px 10px;
   border-radius: 6px;
   font-family: var(--font-sans);
-  font-size: 12.5px;
-  line-height: 18px;
+  font-size: var(--text-caption, 12.5px);
+  line-height: var(--leading-caption, 18px);
   font-weight: 500;
   white-space: nowrap;
 }
 
 .v2-history-chip--progress {
-  background: var(--primary-soft, #E6F4F1);
-  color: var(--primary-default, #0B4E4A);
+  background: var(--primary-soft);
+  color: var(--primary-default);
 }
 
 .v2-history-chip--met {
-  background: var(--status-met-bg, #E6F4EC);
-  color: var(--status-met-text, #1E7A46);
+  background: var(--status-met-bg);
+  color: var(--status-met-text);
 }
 
 .v2-history-chip--ended {
-  background: var(--status-unresolved-bg, #F1F0EC);
-  border: 1px dashed var(--status-unresolved-border, #A3A6AE);
-  color: var(--status-unresolved-text, #5B5F6B);
+  background: var(--status-unresolved-bg);
+  border: 1px dashed var(--status-unresolved-border);
+  color: var(--status-unresolved-text);
 }
 
 .v2-history-chip--error {
-  background: var(--status-error-bg, #FCE8EE);
-  color: var(--status-error-text, #9F1D3A);
+  background: var(--status-error-bg);
+  color: var(--status-error-text);
 }
 
 .history-filter-empty {
@@ -307,8 +338,8 @@
   gap: 12px;
   padding: 14px 16px;
   border-radius: 10px;
-  background: var(--bg-canvas, #F7F5F0);
-  border: 1px dashed var(--border-default, #E4DFD3);
+  background: var(--bg-canvas);
+  border: 1px dashed var(--border-default);
 }
 
 .history-filter-empty[hidden] {
@@ -317,8 +348,16 @@
 
 .history-filter-empty p {
   margin: 0;
-  font-size: 14px;
-  color: var(--text-secondary, #4A4D58);
+  font-size: var(--text-body-sm, 14px);
+  color: var(--text-secondary);
+}
+
+@media (max-width: 899px), (pointer: coarse) {
+  .history-filter-chip,
+  .v2-history-action-link,
+  .v2-history-new-btn {
+    min-height: 44px;
+  }
 }
 
 /* Responsive Tablet / Mobile Stacking (< 1060px with 248px sidebar) */
@@ -332,15 +371,44 @@
     display: none;
   }
 
-  .v2-history-card .v2-history-row {
+  .v2-history-card .v2-history-row,
+  .v2-history-card--full .v2-history-row {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: 8px;
+    padding: 16px;
+    margin-bottom: 10px;
+    border: 1px solid var(--border-default);
+    border-radius: 12px;
+    background: var(--bg-canvas);
+  }
+
+  .session-history .session-list > li.session-item.v2-history-row:last-child,
+  .v2-history-row:last-child {
+    margin-bottom: 0;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border-default);
   }
 
   .v2-history-col--action {
     width: 100%;
     justify-content: flex-start;
+    padding-top: 4px;
+    border-top: 1px solid var(--border-hairline);
+  }
+}
+
+@media (max-width: 640px) {
+  .session-history.v2-history-card {
+    padding: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .history-filter-chip,
+  .session-history .session-list > li.session-item.v2-history-row,
+  .v2-history-row {
+    transition: none;
   }
 }

@@ -125,8 +125,20 @@ def test_branching_replay_hub_non_destructive_rewind_custom_branch_and_score_imm
         assert len(hub_data["eligible_answers"]) == len(case_answers)
         assert all(item["eligible"] is True for item in hub_data["eligible_answers"])
         assert all(item["session_id"] == session_id for item in hub_data["eligible_answers"])
-        assert len(hub_data["cases"]) == 24
+        assert len(hub_data["cases"]) == sum(
+            1
+            for lang in ("vi", "en")
+            for q in app.state.container.content_repo.list_approved_questions(
+                role="backend_developer", level="intern_fresher", language=lang,
+            )
+            if q.category == "technical_case"
+        )
         assert client.get("/replays").status_code == 200
+
+        # Capture initial published evaluation before starting replay to verify score immutability.
+        initial_eval = client.get(
+            f"/api/sessions/{session_id}/answers/{case_answer['answer_id']}/evaluations/1"
+        ).json()["result"]
 
         # Starting replay returns cached multi-branch tree with exact quote anchor and blind spots.
         started = client.post(
@@ -137,7 +149,8 @@ def test_branching_replay_hub_non_destructive_rewind_custom_branch_and_score_imm
         run_id = run["run_id"]
         assert run["linked_session_id"] == session_id
         assert run["linked_answer_text"] == case_text
-        assert run["linked_total_score"] == 0
+        assert run["linked_total_score"] == initial_eval["total_score"]
+        assert run["linked_evaluation_id"] == initial_eval["evaluation_id"]
         assert run["linked_evaluation_id"] is not None
         assert len(run["blind_spots"]) >= 1
 
@@ -225,7 +238,8 @@ def test_branching_replay_hub_non_destructive_rewind_custom_branch_and_score_imm
             f"/api/sessions/{session_id}/answers/{case_answer['answer_id']}/evaluations/1"
         ).json()["result"]
         assert orig_eval["answer_text"] == case_text
-        assert orig_eval["total_score"] == 0
+        assert orig_eval["total_score"] == initial_eval["total_score"]
+        assert orig_eval["evaluation_id"] == initial_eval["evaluation_id"]
 
         # Owner isolation on read, select, rewind, and custom-branch.
         assert other.get(f"/api/replays/runs/{run_id}").status_code == 403
@@ -538,7 +552,7 @@ def test_anti_guessing_validator_anchors_multi_depth_quotes_and_downgrades_fabri
     assert "chưa xác định" in by_id["leaf2"].situation.lower()
 
 
-def test_all_22_cases_generate_multi_depth_trees_with_safety_and_operational_invariants_and_zero_arrows(
+def test_all_cases_generate_multi_depth_trees_with_safety_and_operational_invariants_and_zero_arrows(
     tmp_path: Path,
 ) -> None:
     app = _app(tmp_path, "replay-22-cases.sqlite3")
@@ -548,7 +562,8 @@ def test_all_22_cases_generate_multi_depth_trees_with_safety_and_operational_inv
         *content_repo.list_approved_questions(role="backend_developer", level="intern_fresher", language="en"),
     )
     case_questions = [q for q in all_questions if q.category == "technical_case"]
-    assert len(case_questions) == 24
+    # Derived from the reviewed bank, not hard-coded: every case must generate a valid tree.
+    assert len(case_questions) >= 24
 
     sim = FixtureReplaySimulator()
     for q in case_questions:
@@ -703,6 +718,9 @@ def test_standalone_replay_and_html_studio_page_render_cleanly(tmp_path: Path) -
         assert page.status_code == 200
         assert "Không tính vào điểm phỏng vấn" in page.text
         assert "Xem bài trả lời của bạn" not in page.text
+        assert f'<code>{run["question_id"]}</code>' not in page.text
+        assert 'id="replay-parent-btn"' not in page.text
+        assert 'id="replay-terminal-parent-btn"' in page.text
         assert run["question_prompt"]
 
 

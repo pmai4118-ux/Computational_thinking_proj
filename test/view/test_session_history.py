@@ -38,7 +38,9 @@ class HistoryRows(HTMLParser):
 def create_sessions(client: TestClient, count: int) -> list[str]:
     ids = []
     for _ in range(count):
-        response = client.post("/api/sessions", json={"evaluation_timing": "after_session"})
+        response = client.post(
+            "/api/sessions", json={"evaluation_timing": "after_session", "session_kind": "standard"}
+        )
         assert response.status_code == 201
         session = response.json()
         ids.append(session["session_id"])
@@ -78,9 +80,14 @@ def complete_existing_session(client: TestClient, session_id: str) -> None:
 def test_recent_preview_shows_latest_three_and_preserves_session_actions(ui_client, url):
     ids = create_sessions(ui_client, 5)
     complete_existing_session(ui_client, ids[-1])
+    summary = ui_client.get(f"/sessions/{ids[-1]}/summary")
+    assert "Tổng kết phiên luyện tập" in summary.text
+    assert 'data-i18n="goal.results"' not in summary.text
     page = ui_client.get(url)
     assert page.status_code == 200
     assert HistoryRows(page.text).ids == list(reversed(ids[-3:]))
+    assert page.text.index('data-session-history') < page.text.index('id="interview-examples-heading"')
+    assert page.text.count('<progress aria-hidden="true"') == 3
     assert 'href="/history" data-history-all' in page.text
     assert "Xem tất cả" in page.text
     assert f'href="/sessions/{ids[-1]}/summary"' in page.text
@@ -98,6 +105,7 @@ def test_full_history_is_newest_first_and_does_not_leak_another_owners_sessions(
     assert "Lịch sử phiên phỏng vấn" in page.text
     assert 'href="/history" aria-current="page"' in page.text
     assert "data-history-all" not in page.text
+    assert '<progress aria-hidden="true"' not in page.text
     with TestClient(ui_client.app) as stranger:
         from test.fixtures.session_flow import ensure_authenticated_client
 

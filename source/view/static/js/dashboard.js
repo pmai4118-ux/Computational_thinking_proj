@@ -1,5 +1,4 @@
-/* Real-time Dashboard synchronization, 4-Level Progress/Rubric Gauge,
- * Pinned Cobalt Month-Grouped Heatmap, Recent Gaps, & Top 10 Sessions — interviewUS */
+/* Live dashboard, weekly goals, question progress and submission history. */
 (() => {
   "use strict";
   const localeText = (text) => window.__I18N__?.tr?.(text) ?? text;
@@ -20,12 +19,13 @@
 
   let state = null;
   let profileData = null;
-  let accountName = "";
   let selectedYear = null;
   let selectedDate = null;
-  let visibleMonthLimit = 2;
+  let visibleActivityLimit = 3;
   let ringRubricPinned = false;
   let ringHoverPreview = false;
+  let activeProgressTab = "solved";
+  let lastYearModalOpener = null;
   let pollTimer = null;
   let isFetching = false;
   let rangeRevision = 0;
@@ -33,7 +33,6 @@
   let renderedHeatmapKey = null;
   let renderedHeatmapYear;
   let renderedActivityKey = null;
-  const collapsedActivityGroups = new Set();
 
   const DIFFICULTY_ORDER = ["foundational", "applied", "intermediate", "advanced"];
 
@@ -85,10 +84,6 @@
     ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
     : ["Th1", "Th2", "Th3", "Th4", "Th5", "Th6", "Th7", "Th8", "Th9", "Th10", "Th11", "Th12"];
 
-  const getMonthsLong = () => isEn
-    ? ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-    : ["Tháng 1", "Tháng 2", "Tháng 3", "Tháng 4", "Tháng 5", "Tháng 6", "Tháng 7", "Tháng 8", "Tháng 9", "Tháng 10", "Tháng 11", "Tháng 12"];
-
   const $ = (selector) => root.querySelector(selector);
   const $$ = (selector) => Array.from(root.querySelectorAll(selector));
   const enUnit = (count, singular, plural = `${singular}s`) =>
@@ -123,17 +118,6 @@
     return svg;
   }
 
-  function playSvg(size = 15) {
-    if (!document.createElementNS) return el("span", "");
-    const svg = svgEl("svg", {
-      class: "ui-icon", width: size, height: size, viewBox: "0 0 24 24",
-      fill: "none", stroke: "currentColor", "stroke-width": "1.75",
-      "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true",
-    });
-    svg.append(svgEl("path", { d: "m7 4 12 8-12 8V4z" }));
-    return svg;
-  }
-
   function formatDateDmy(isoDate) {
     const parts = String(isoDate).split("-");
     if (parts.length !== 3) return isoDate;
@@ -156,145 +140,51 @@
     });
   }
 
-  function isTargetedPractice(item) {
-    if (!item) return false;
-    const rawKind = String(item.kind_label || "");
-    const rawTitle = String(item.title || "");
-    return (
-      rawKind === "Lượt luyện bổ trợ" ||
-      rawKind === "Targeted practice" ||
-      /^(Lượt luyện bổ trợ|Targeted practice)\b/i.test(rawTitle)
-    );
-  }
-
-  function formatActivityTitle(item) {
-    if (!item) return "";
-    const rawTitle = String(item.title || "");
-    const rawKind = String(item.kind_label || "");
-    const isPractice = isTargetedPractice(item);
-    const isInterview =
-      rawKind === "Phiên luyện phỏng vấn" ||
-      rawKind === "Mock interview session" ||
-      /^(Phiên luyện phỏng vấn|Mock interview session)\b/i.test(rawTitle);
-
-    const ordinalMatch = /#(\d+)/.exec(rawTitle);
-    if ((isPractice || isInterview) && ordinalMatch) {
-      const ordinal = ordinalMatch[1];
-      const kindLabel = isPractice
-        ? ui("dash.kind_practice", isEn ? "Targeted practice" : "Lượt luyện bổ trợ")
-        : ui("dash.kind_interview", isEn ? "Mock interview session" : "Phiên luyện phỏng vấn");
-      const dotIdx = rawTitle.indexOf(" · ");
-      const createdSuffix = dotIdx >= 0 ? rawTitle.slice(dotIdx + 3).trim() : "";
-      if (createdSuffix) {
-        return `${kindLabel} #${ordinal} · ${createdSuffix}`;
-      }
-      return `${kindLabel} #${ordinal}`;
-    }
-    const localized = window.__I18N__?.localizeContent?.(rawTitle, "title") ?? localeText(rawTitle);
-    return String(localized).replace(/\s*\(\d+\s+(?:questions?|câu hỏi)\)\s*$/i, "").trim();
-  }
-
-  function formatSessionTitle(item) {
-    if (!item) return "";
-    const rawTitle = String(item.title || "");
-    const rawKind = String(item.kind_label || "");
-    const isPractice =
-      rawKind === "Lượt luyện bổ trợ" ||
-      rawKind === "Targeted practice" ||
-      /^(Lượt luyện bổ trợ|Targeted practice)\b/i.test(rawTitle);
-    const isInterview =
-      rawKind === "Phiên luyện phỏng vấn" ||
-      rawKind === "Mock interview session" ||
-      /^(Phiên luyện phỏng vấn|Mock interview session)\b/i.test(rawTitle);
-
-    const ordinalMatch = /#(\d+)/.exec(rawTitle);
-    if ((isPractice || isInterview) && ordinalMatch) {
-      const ordinal = ordinalMatch[1];
-      const kindLabel = isPractice
-        ? ui("dash.kind_practice", isEn ? "Targeted practice" : "Lượt luyện bổ trợ")
-        : ui("dash.kind_interview", isEn ? "Mock interview session" : "Phiên luyện phỏng vấn");
-      if (item.created_label) {
-        return `${kindLabel} #${ordinal} · ${item.created_label}`;
-      }
-      const qTotal = Math.max(1, Number(item.total_questions || 1));
-      return isEn
-        ? `${kindLabel} #${ordinal} (${enPlural(qTotal, "question")})`
-        : `${kindLabel} #${ordinal} (${qTotal} câu hỏi)`;
-    }
-    return window.__I18N__?.localizeContent?.(rawTitle, "title") ?? localeText(rawTitle);
-  }
-
-  function formatSessionActionLabel(item) {
-    const raw = String(item?.action_label || "");
-    if (raw === "Tiếp tục phiên" || raw === "Continue session") {
-      return isEn ? "Continue session" : "Tiếp tục phiên";
-    }
-    if (raw === "Xem tổng kết" || raw === "View summary") {
-      return isEn ? "View summary" : "Xem tổng kết";
-    }
-    if (raw === "Xem trạng thái" || raw === "View status") {
-      return isEn ? "View status" : "Xem trạng thái";
-    }
-    return localeText(raw);
-  }
-
   function formatDayReadout(day) {
-    if (!day) {
-      return isEn
-        ? "Hover or select a day cell to inspect activity details."
-        : ui("phrase.f508bd453b16", "Di chuột hoặc chọn một ô ngày để xem chi tiết hoạt động.");
-    }
-    const label = formatDateFull(day.date, day.weekday_index);
-    const prefix = day.is_today
-      ? (isEn ? `Today (${formatDateDmy(day.date)})` : `Hôm nay (${label})`)
-      : label;
-    if (day.count <= 0) {
-      return isEn ? `${prefix}: No practice activity.` : `${prefix}: Chưa có hoạt động luyện tập.`;
-    }
-    const details = [];
-    if (day.answers_count > 0) details.push(isEn ? enPlural(day.answers_count, "answer") : `${day.answers_count} câu trả lời`);
-    if (day.sessions_count > 0) details.push(isEn ? enPlural(day.sessions_count, "session") : `${day.sessions_count} phiên mở`);
-    return isEn
-      ? `${prefix}: ${enPlural(day.count, "activity", "activities")} (${details.join(" · ")})`
-      : `${prefix}: ${day.count} hoạt động (${details.join(" · ")})`;
+    const date = formatDateFull(day.date, day.weekday_index);
+    const label = day.is_today ? (isEn ? `Today (${date})` : `Hôm nay (${date})`) : date;
+    const count = Number(day.answers_count || 0);
+    const submitted = isEn ? enPlural(count, "answer") : `${count} câu đã nộp`;
+    const started = day.sessions_count > 0
+      ? (isEn ? ` · ${enPlural(day.sessions_count, "session")} started` : ` · ${day.sessions_count} phiên đã mở`)
+      : "";
+    return `${label} · ${submitted}${started}`;
   }
 
-  function formatDayTooltip(day) {
-    const dmy = formatDateDmy(day.date);
-    if (day.count <= 0) {
-      return isEn ? `No activities on ${dmy}` : `Chưa có hoạt động ngày ${dmy}`;
-    }
-    return isEn
-      ? `${enPlural(day.count, "activity", "activities")} on ${dmy}`
-      : `${day.count} hoạt động ngày ${dmy}`;
-  }
-
-  /* ---- 1. Greeting, Sync & Priority Card ---- */
-  function renderGreeting() {
-    const heading = $("[data-dash-greeting]");
-    if (!heading) return;
-    if (accountName) {
-      heading.removeAttribute("data-i18n-phrase");
-      heading.textContent = isEn
-        ? `Hello ${accountName} — continue practicing today`
-        : `Chào ${accountName} — tiếp tục luyện tập hôm nay`;
-    } else {
-      heading.textContent = isEn
-        ? "Today — continue practicing"
-        : localeText("Hôm nay — tiếp tục luyện tập");
+  // The recommendation and editor share server-rendered, localized form markup.
+  // Only replace it when the underlying account or practice state changes.
+  let renderedPersonalKey;
+  let fetchingPersonal = false;
+  async function syncPersonal(data) {
+    if (!$("[data-dash-personal]")) return;
+    const key = JSON.stringify([
+      data.goal, data.progress, data.suggestion, data.has_diagnostic, data.study,
+      data.resume_session_id, data.recent_sessions?.find((s) => s.session_id === data.resume_session_id),
+      data.kpis.answered_questions_total,
+      data.kpis.current_streak_days, data.kpis.longest_streak_days, data.generated_at.slice(0, 10),
+    ]);
+    if (!renderedPersonalKey) renderedPersonalKey = key;
+    if (renderedPersonalKey === key || fetchingPersonal || $("#goal-editor")?.open) return;
+    fetchingPersonal = true;
+    try {
+      const response = await window.fetch("/dashboard", { credentials: "same-origin", cache: "no-store" });
+      if (!response.ok || response.redirected) return;
+      const dom = new DOMParser().parseFromString(await response.text(), "text/html");
+      if ($("#goal-editor")?.open || state !== data || document.activeElement?.closest?.("[data-dash-personal]")) return;
+      for (const part of $$("[data-dash-personal]")) {
+        const fresh = dom.querySelector(`[data-dash-personal="${part.dataset.dashPersonal}"]`);
+        if (!fresh) continue;
+        part.replaceWith(fresh);
+      }
+      renderedPersonalKey = key;
+    } catch {
+      // Retry on the next automatic refresh. The last good server state stays usable.
+    } finally {
+      fetchingPersonal = false;
     }
   }
 
-  function renderHeroAndPriority(data) {
-    renderGreeting();
-    const datePrefix = $("[data-dash-date-prefix]");
-    const todayDay = Array.isArray(data.heatmap?.days)
-      ? data.heatmap.days.find((d) => d.is_today)
-      : null;
-    if (datePrefix && todayDay) {
-      datePrefix.textContent = `${formatDateFull(todayDay.date, todayDay.weekday_index)} · `;
-    }
-
+  function renderSync(data) {
     const syncText = $("[data-dash-sync-text]");
     if (syncText) {
       syncText.classList.remove("is-error");
@@ -302,72 +192,6 @@
       syncText.textContent = data.has_pending_evaluations
         ? (isEn ? `Evaluating · ${timeStr}` : `Đang chấm bài · ${timeStr}`)
         : (isEn ? `Synced ${timeStr}` : `Đồng bộ ${timeStr}`);
-    }
-
-    const nextChip = $("[data-dash-next-chip]");
-    const nextTitle = $("[data-dash-next-title]");
-    const nextDesc = $("[data-dash-next-desc]");
-    const nextActions = $("[data-dash-next-actions]");
-
-    const items = Array.isArray(data.recent_sessions) ? data.recent_sessions : [];
-    const resumeItem = data.resume_session_id
-      ? items.find((it) => it.session_id === data.resume_session_id)
-      : null;
-
-    if (data.resume_session_id) {
-      if (nextChip) nextChip.textContent = isEn ? "Next Action · In Progress" : "Việc tiếp theo · Đang thực hiện";
-      if (nextTitle) {
-        if (resumeItem) {
-          const localizedResumeTitle = formatSessionTitle(resumeItem);
-          const prefix = isEn ? `Continue ${localizedResumeTitle} · ` : `Tiếp tục ${localizedResumeTitle} · `;
-          const qChunk = el("span", "", isEn
-            ? `Question ${resumeItem.current_index + 1} / ${resumeItem.total_questions}`
-            : `Câu ${resumeItem.current_index + 1} / ${resumeItem.total_questions}`);
-          qChunk.style.whiteSpace = "nowrap";
-          nextTitle.replaceChildren(document.createTextNode(prefix), qChunk);
-        } else {
-          nextTitle.textContent = isEn ? "Resume interview session in progress" : "Tiếp tục phiên phỏng vấn đang thực hiện";
-        }
-      }
-      if (nextDesc) {
-        nextDesc.textContent = isEn
-          ? "Submitted answers stay saved on the server · Current drafts autosave so you can resume anytime."
-          : "Câu trả lời đã nộp được giữ trên máy chủ · Bản nháp hiện tại được lưu tự động để bạn tiếp tục ngay.";
-      }
-      if (nextActions) {
-        const secBtn = el("a", "btn btn--secondary dash-next-btn-sec", isEn ? "New session" : "Tạo phiên mới");
-        secBtn.href = "/setup";
-        secBtn.setAttribute("data-dash-secondary-link", "");
-        const priBtn = el("a", "btn btn--primary dash-next-btn-pri");
-        priBtn.href = `/sessions/${encodeURIComponent(data.resume_session_id)}`;
-        priBtn.setAttribute("data-dash-resume-link", "");
-        const priLabel = el("span", "", ui("dash.continue_session", isEn ? "Continue session" : "Tiếp tục làm bài"));
-        priLabel.setAttribute("data-dash-resume-label", "");
-        priBtn.append(playSvg(15), priLabel);
-        nextActions.replaceChildren(secBtn, priBtn);
-      }
-    } else {
-      if (nextChip) nextChip.textContent = isEn ? "Next Action · Ready" : "Việc tiếp theo · Sẵn sàng";
-      if (nextTitle) nextTitle.textContent = isEn ? "Start a new mock interview session" : "Bắt đầu phiên phỏng vấn thử mới";
-      if (nextDesc) {
-        nextDesc.textContent = isEn
-          ? "Choose Java Backend or Python Backend to run a mock interview and receive verbatim evidence matching."
-          : "Chọn hướng Java Backend hoặc Python Backend để làm phiên phỏng vấn và nhận đối chiếu trích dẫn sau phiên.";
-      }
-      if (nextActions) {
-        const secBtn = el("a", "btn btn--secondary dash-next-btn-sec");
-        secBtn.href = "/learning-path";
-        secBtn.setAttribute("data-dash-resume-link", "");
-        const secLabel = el("span", "", isEn ? "Learning Path" : "Lộ trình học");
-        secLabel.setAttribute("data-dash-resume-label", "");
-        secBtn.append(secLabel);
-
-        const priBtn = el("a", "btn btn--primary dash-next-btn-pri");
-        priBtn.href = "/setup";
-        priBtn.setAttribute("data-dash-primary-start", "");
-        priBtn.append(el("span", "", isEn ? "Start new session" : "Bắt đầu phiên mới"), arrowSvg(16));
-        nextActions.replaceChildren(secBtn, priBtn);
-      }
     }
   }
 
@@ -416,56 +240,76 @@
     );
     const svg = $("[data-dash-ring-svg]");
 
-    // Allocate horseshoe sweep across tiers with total > 0 so solving all available questions fills 100% of the arc
+    // Allocate horseshoe sweep across tiers (Solved tab) or single Cobalt arc (Rubric tab)
     if (svg && document.createElementNS) {
       const cx = 100;
       const cy = 100;
-      const r = 82;
+      const r = 80;
       const startDeg = 136;
       const totalSweep = 268;
-      const gapDeg = 8;
-
-      const activeTiers = breakdown.filter((item) => getTierTotal(item) > 0);
-      const segments = activeTiers.length > 0 ? activeTiers : breakdown;
-      const gapCount = Math.max(0, segments.length - 1);
-      const usableDeg = Math.max(40, totalSweep - gapDeg * gapCount);
-      const minDeg = Math.min(28, usableDeg / Math.max(1, segments.length));
-      const sumTotals = segments.reduce((acc, item) => acc + getTierTotal(item), 0);
-
-      const rawSpans = segments.map((item) => {
-        const total = getTierTotal(item);
-        if (sumTotals <= 0) return usableDeg / segments.length;
-        return Math.max(minDeg, (total / sumTotals) * usableDeg);
-      });
-      const spanSum = rawSpans.reduce((a, b) => a + b, 0) || usableDeg;
-      const scale = usableDeg / spanSum;
-
       const frag = document.createDocumentFragment();
-      let cursor = startDeg;
+      const showRubricArc = activeProgressTab === "rubric";
 
-      segments.forEach((item, idx) => {
-        const segSpan = rawSpans[idx] * scale;
-        const segStart = cursor;
-        const segEnd = cursor + segSpan;
-        cursor = segEnd + gapDeg;
-
+      if (showRubricArc) {
         frag.append(svgEl("path", {
-          class: `dash-ring-arc-track dash-ring-arc-track--${item.difficulty}`,
-          d: describeArc(cx, cy, r, segStart, segEnd),
-          "stroke-width": "8",
+          class: "dash-ring-arc-track dash-ring-arc-track--rubric",
+          d: describeArc(cx, cy, r, startDeg, startDeg + totalSweep),
+          "stroke-width": "10",
         }));
-
-        const total = getTierTotal(item);
-        const solved = Math.max(0, Math.min(total, getTierSolved(item)));
-        if (total > 0 && solved > 0) {
-          const fillSpan = solved >= total ? segSpan : Math.max(3, segSpan * (solved / total));
-          frag.append(svgEl("path", {
-            class: `dash-ring-arc-fill dash-ring-arc-fill--${item.difficulty}`,
-            d: describeArc(cx, cy, r, segStart, Math.min(segEnd, segStart + fillSpan)),
-            "stroke-width": "8",
-          }));
+        const hasRubric = kpis.rubric_average_percent !== null && kpis.rubric_average_percent !== undefined;
+        if (hasRubric) {
+          const pct = Math.max(0, Math.min(100, Number(kpis.rubric_average_percent)));
+          if (pct > 0) {
+            const fillSpan = Math.max(4, (pct / 100) * totalSweep);
+            frag.append(svgEl("path", {
+              class: "dash-ring-arc-fill dash-ring-arc-fill--rubric",
+              d: describeArc(cx, cy, r, startDeg, Math.min(startDeg + totalSweep, startDeg + fillSpan)),
+              "stroke-width": "10",
+            }));
+          }
         }
-      });
+      } else {
+        const gapDeg = 8;
+        const activeTiers = breakdown.filter((item) => getTierTotal(item) > 0);
+        const segments = activeTiers.length > 0 ? activeTiers : breakdown;
+        const gapCount = Math.max(0, segments.length - 1);
+        const usableDeg = Math.max(40, totalSweep - gapDeg * gapCount);
+        const minDeg = Math.min(28, usableDeg / Math.max(1, segments.length));
+        const sumTotals = segments.reduce((acc, item) => acc + getTierTotal(item), 0);
+
+        const rawSpans = segments.map((item) => {
+          const total = getTierTotal(item);
+          if (sumTotals <= 0) return usableDeg / segments.length;
+          return Math.max(minDeg, (total / sumTotals) * usableDeg);
+        });
+        const spanSum = rawSpans.reduce((a, b) => a + b, 0) || usableDeg;
+        const scale = usableDeg / spanSum;
+
+        let cursor = startDeg;
+        segments.forEach((item, idx) => {
+          const segSpan = rawSpans[idx] * scale;
+          const segStart = cursor;
+          const segEnd = cursor + segSpan;
+          cursor = segEnd + gapDeg;
+
+          frag.append(svgEl("path", {
+            class: `dash-ring-arc-track dash-ring-arc-track--${item.difficulty}`,
+            d: describeArc(cx, cy, r, segStart, segEnd),
+            "stroke-width": "9",
+          }));
+
+          const total = getTierTotal(item);
+          const solved = Math.max(0, Math.min(total, getTierSolved(item)));
+          if (total > 0 && solved > 0) {
+            const fillSpan = solved >= total ? segSpan : Math.max(3, segSpan * (solved / total));
+            frag.append(svgEl("path", {
+              class: `dash-ring-arc-fill dash-ring-arc-fill--${item.difficulty}`,
+              d: describeArc(cx, cy, r, segStart, Math.min(segEnd, segStart + fillSpan)),
+              "stroke-width": "9",
+            }));
+          }
+        });
+      }
 
       svg.replaceChildren(frag);
     }
@@ -504,11 +348,8 @@
 
     if (rubricDisplay) {
       if (hasAvg) {
-        const [intPart, decPart] = clampedAvgStr.split(".");
-        rubricDisplay.replaceChildren(
-          el("strong", "dash-ring-big", intPart),
-          el("span", "dash-ring-dec", `.${decPart}%`),
-        );
+        const rounded = Math.round(Math.max(0, Math.min(100, Number(kpis.rubric_average_percent))));
+        rubricDisplay.replaceChildren(el("strong", "dash-ring-big", `${rounded}%`));
       } else {
         rubricDisplay.replaceChildren(el("strong", "dash-ring-big", "—"));
       }
@@ -540,13 +381,48 @@
 
     if (rubricSub) {
       if (hasAvg) {
-        rubricSub.textContent = ui("dash.stats_rubric", isEn ? "Rubric score" : "Điểm rubric");
+        rubricSub.textContent = isEn ? "Average score" : "Điểm trung bình";
       } else if (pendingCount > 0) {
         rubricSub.textContent = pendingText;
       } else if (unresolvedCount > 0) {
         rubricSub.textContent = insufficientLabel;
       } else {
         rubricSub.textContent = notScoredLabel;
+      }
+    }
+
+    const rubricCountEl = $("[data-dash-rubric-count]");
+    const rubricNoteEl = $("[data-dash-rubric-note]");
+    const isDemo = root.dataset?.demoMode === "true";
+    if (rubricCountEl) {
+      if (decidableCount > 0) {
+        rubricCountEl.textContent = scoredText;
+      } else if (pendingCount > 0) {
+        rubricCountEl.textContent = pendingText;
+      } else if (unresolvedCount > 0) {
+        rubricCountEl.textContent = unresolvedText;
+      } else {
+        rubricCountEl.textContent = notScoredLabel;
+      }
+    }
+    if (rubricNoteEl) {
+      if (hasAvg) {
+        const baseNote = isEn
+          ? "Average score across questions with sufficient rubric evidence."
+          : "Điểm trung bình từ các câu có kết quả đủ căn cứ.";
+        const unresSuffix = unresolvedCount > 0
+          ? (isEn ? ` (${unresolvedText} excluded — not counted as 0.)` : ` (${unresolvedText}, không tính 0 điểm.)`)
+          : "";
+        const demoSuffix = isDemo ? (isEn ? " Demo data." : " Dữ liệu minh họa.") : "";
+        rubricNoteEl.textContent = `${baseNote}${unresSuffix}${demoSuffix}`;
+      } else if (unresolvedCount > 0) {
+        rubricNoteEl.textContent = isEn
+          ? "Unresolved answers stay separate from zero and are excluded until sufficient evidence is observed."
+          : "Các câu chưa đủ căn cứ được tách riêng, không tính 0 điểm vào trung bình.";
+      } else {
+        rubricNoteEl.textContent = isEn
+          ? "Complete and evaluate at least one answer to see your average rubric score here."
+          : "Hoàn thành và chấm ít nhất một câu trả lời để xem điểm rubric trung bình tại đây.";
       }
     }
 
@@ -640,49 +516,20 @@
 
     const gaps = entries
       .filter((entry) => entry.state === "needs_practice")
-      .slice(0, 3);
+      .sort((a, b) => String(b.latest_evaluated_at || "").localeCompare(String(a.latest_evaluated_at || "")))
+      .slice(0, 1);
 
     if (!gaps.length) {
       const empty = el("div", "dash-gaps-empty");
-      const hasAnyEvaluated = entries.length > 0;
-      const hasCompletedSessions = Boolean(state && Number(state.history_total || 0) > 0);
-
-      let message;
-      let linkHref;
-      let linkLabel;
-
-      if (hasAnyEvaluated) {
-        message = isEn
-          ? "No priority rubric gaps detected across your evaluated sessions."
-          : "Chưa phát hiện tiêu chí thiếu cần ưu tiên trong các phiên đã chấm.";
-        linkHref = "/profile";
-        linkLabel = isEn ? "View Competency Profile" : "Xem Năng lực của tôi";
-      } else if (hasCompletedSessions) {
-        message = ui(
-          "dash.gaps_no_evals",
-          isEn
-            ? "You have completed sessions, but no rubric evaluations are finalized yet. Open a session summary to check evaluation status or start a new session."
-            : "Bạn đã có phiên hoàn tất nhưng chưa có bài làm nào được chấm rubric. Mở tổng kết phiên để xem trạng thái chấm hoặc bắt đầu phiên mới.",
-        );
-        linkHref = "/history";
-        linkLabel = isEn ? "View full history" : "Xem tất cả lịch sử";
-      } else {
-        message = isEn
-          ? "Complete at least one interview session to aggregate grounded strengths and practice gaps here."
-          : "Hoàn tất ít nhất một phiên phỏng vấn để hệ thống tổng hợp điểm mạnh và điểm cần luyện thêm tại đây.";
-        linkHref = "/setup";
-        linkLabel = isEn ? "Open Mock Interview" : "Mở Phỏng vấn thử";
-      }
-
+      const message = entries.length
+        ? (isEn ? "No priority gaps in your assessed work." : "Chưa có tiêu chí cần ưu tiên cải thiện trong các bài đã chấm.")
+        : state?.kpis?.answered_questions_total
+          ? (isEn ? "Your feedback will appear when grading is complete." : "Nhận xét sẽ xuất hiện khi bài làm được chấm xong.")
+          : ui("dash.gaps_no_sessions", "Hoàn thành một phiên để xem điểm cần cải thiện.");
       empty.append(el("p", "", message));
-      const link = el("a", "v2-inline-link");
-      link.href = linkHref;
-      link.append(el("span", "", linkLabel), arrowSvg(14));
-      empty.append(link);
       host.replaceChildren(empty);
       return;
     }
-
     const list = el("ul", "dash-gaps-list");
     for (const gap of gaps) {
       const li = el("li", "dash-gap-row");
@@ -785,7 +632,7 @@
 
     const renderKey = JSON.stringify([isEn, heatmap]);
     if (renderedHeatmapKey === renderKey) return;
-    const focusedDate = document.activeElement?.dataset?.date;
+    const focusedDate = gridHost.contains(document.activeElement) ? document.activeElement.dataset.date : null;
     const heatmapYear = heatmap.selected_year ?? null;
     const rangeChanged = renderedHeatmapYear !== heatmapYear;
     renderedHeatmapKey = renderKey;
@@ -795,24 +642,24 @@
     gridHost.setAttribute("role", "group");
 
     const visibleDays = Array.isArray(heatmap.days) ? heatmap.days : [];
-    const totalActs = Number(heatmap.total_activities_52w) || 0;
+    const totalDays = Number(heatmap.total_active_days_52w) || 0;
     const isPastYear = heatmap.selected_year === null || heatmap.selected_year === undefined;
 
-    if (countEl) countEl.textContent = String(totalActs);
+    if (countEl) countEl.textContent = String(totalDays);
     if (phraseEl) {
       if (isPastYear) {
-        const key = totalActs === 1 ? "dash.heatmap_past_year_one" : "dash.heatmap_past_year";
+        const key = totalDays === 1 ? "dash.heatmap_past_year_one" : "dash.heatmap_past_year";
         phraseEl.textContent = ui(
           key,
-          isEn ? (totalActs === 1 ? "activity in the past one year" : "activities in the past one year") : "hoạt động trong 1 năm qua",
+          isEn ? (totalDays === 1 ? "practice day in the past one year" : "practice days in the past one year") : "ngày luyện trong 1 năm qua",
         );
       } else {
-        const key = totalActs === 1 ? "dash.heatmap_in_year_one" : "dash.heatmap_in_year";
+        const key = totalDays === 1 ? "dash.heatmap_in_year_one" : "dash.heatmap_in_year";
         phraseEl.textContent = ui(
           key,
           isEn
-            ? `${totalActs === 1 ? "activity" : "activities"} in ${heatmap.selected_year}`
-            : `hoạt động trong năm ${heatmap.selected_year}`,
+            ? `${totalDays === 1 ? "practice day" : "practice days"} in ${heatmap.selected_year}`
+            : `ngày luyện trong năm ${heatmap.selected_year}`,
           { year: heatmap.selected_year },
         );
       }
@@ -871,7 +718,7 @@
         btn.dataset.sessions = String(day.sessions_count);
 
         const summaryText = formatDayReadout(day);
-        const tooltipText = formatDayTooltip(day);
+        const tooltipText = summaryText;
         btn.setAttribute("aria-label", summaryText);
 
         if (day.is_future) {
@@ -893,9 +740,11 @@
           btn.addEventListener("click", () => {
             setRovingTabindex(entryIdx);
             selectedDate = selectedDate === day.date ? null : day.date;
-            visibleMonthLimit = 2;
+            visibleActivityLimit = 3;
             syncSelectedCells();
-            if (selectedDate === day.date) {
+            if (yearModal && !yearModal.hidden) {
+              setYearModalOpen(false);
+            } else if (selectedDate === day.date) {
               onInspect();
             } else {
               hideTooltip();
@@ -965,13 +814,9 @@
       if (!enabledEntries.length) return;
       setRovingTabindex(targetIdx);
       const target = enabledEntries[rovingIdx];
-      selectedDate = target.day.date;
-      visibleMonthLimit = 2;
-      syncSelectedCells();
       target.btn.focus?.();
       target.btn.scrollIntoView?.({ block: "nearest", inline: "nearest" });
       showTooltipForCell(target.btn, target.tooltipText);
-      if (state) renderContributionActivity(state);
     }
 
     gridHost.replaceChildren(frag);
@@ -995,8 +840,93 @@
     }
   }
 
+  let renderedFourWeeksKey = null;
+  function renderHeatmap4Weeks(heatmap) {
+    const host = $("[data-dash-hm4w-grid]");
+    if (!host || !heatmap || heatmap.selected_year) return;
+
+    // The current-year response ends on Sunday, including disabled future days.
+    const days = (heatmap.days || []).slice(-28);
+    const key = JSON.stringify([isEn, days]);
+    if (renderedFourWeeksKey === key) return;
+    renderedFourWeeksKey = key;
+    const focusedDate = host.contains(document.activeElement) ? document.activeElement.dataset.date : null;
+    const range = $("[data-dash-hm4w-range]");
+    const total = $("[data-dash-hm4w-total]");
+    const hint = $("[data-dash-hm4w-hint]");
+    if (range && days.length) {
+      const short = (day) => formatDateDmy(day.date).slice(0, 5);
+      range.textContent = `${short(days[0])} – ${short(days[days.length - 1])}`;
+    }
+    if (total) {
+      const n = days.filter((day) => !day.is_future && day.answers_count > 0).length;
+      total.textContent = ui(n === 1 ? "goal.active_one" : "goal.active", `${n} ngày luyện`, { n });
+    }
+
+    const frag = document.createDocumentFragment();
+    const labels = isEn ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] : ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+    for (const label of labels) frag.append(el("span", "dash-hm4w__axis", label));
+    const enabled = [];
+    const move = (index, focus) => {
+      const next = Math.max(0, Math.min(index, enabled.length - 1));
+      enabled.forEach((btn, i) => { btn.tabIndex = i === next ? 0 : -1; });
+      if (focus) enabled[next]?.focus({ preventScroll: true });
+    };
+    for (const day of days) {
+      const btn = el("button", `dash-hm4w__cell dash-cell--l${day.level}`, String(Number(day.date.slice(-2))));
+      btn.type = "button";
+      btn.dataset.date = day.date;
+      btn.classList.toggle("is-selected", selectedDate === day.date);
+      if (day.is_today) {
+        btn.classList.add("is-today");
+        btn.setAttribute("aria-current", "date");
+      }
+      frag.append(btn);
+      if (day.is_future) {
+        btn.classList.add("is-future");
+        btn.disabled = true;
+        btn.setAttribute("aria-label", formatDateFull(day.date, day.weekday_index));
+        continue;
+      }
+      const index = enabled.push(btn) - 1;
+      const readout = formatDayReadout(day);
+      btn.setAttribute("aria-label", readout);
+      btn.setAttribute("aria-pressed", String(selectedDate === day.date));
+      const inspect = () => { if (hint) hint.textContent = readout; };
+      const clear = () => { if (hint) hint.textContent = ui("goal.select_date", "Chọn một ngày để lọc lịch sử."); };
+      btn.addEventListener("mouseenter", inspect);
+      btn.addEventListener("focus", inspect);
+      btn.addEventListener("mouseleave", clear);
+      btn.addEventListener("blur", clear);
+      btn.addEventListener("keydown", (event) => {
+        const targets = {
+          ArrowLeft: index - 1, ArrowRight: index + 1, ArrowUp: index - 7, ArrowDown: index + 7,
+          Home: 0, End: enabled.length - 1,
+        };
+        if (!Object.hasOwn(targets, event.key)) return;
+        event.preventDefault();
+        move(targets[event.key], true);
+      });
+      btn.addEventListener("click", () => {
+        move(index, false);
+        selectedDate = selectedDate === day.date ? null : day.date;
+        visibleActivityLimit = 3;
+        syncSelectedCells();
+        if (!restoreRecentYear() && state) renderContributionActivity(state);
+      });
+    }
+    host.replaceChildren(frag);
+    const current = enabled.findIndex((btn) => btn.dataset.date === (focusedDate || selectedDate));
+    move(current < 0 ? enabled.length - 1 : current, Boolean(focusedDate));
+  }
+
   function syncSelectedCells() {
     $$(".dash-cell:not(:disabled)").forEach((cell) => {
+      const isSelected = cell.dataset.date === selectedDate;
+      cell.classList.toggle("is-selected", isSelected);
+      cell.setAttribute("aria-pressed", String(isSelected));
+    });
+    $$(".dash-hm4w__cell:not(:disabled)").forEach((cell) => {
       const isSelected = cell.dataset.date === selectedDate;
       cell.classList.toggle("is-selected", isSelected);
       cell.setAttribute("aria-pressed", String(isSelected));
@@ -1011,158 +941,39 @@
       fill: "none", stroke: "currentColor", "stroke-width": "1.75",
       "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true",
     });
-    let d;
-    if (kind === "completed_interview") {
-      d = "M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4 12 14.01l-3-3";
-    } else if (kind === "completed_practice") {
-      d = "M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z";
-    } else if (kind === "unfinished") {
-      d = "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 7v5l3 2";
-    } else if (kind === "chevron") {
-      d = "m6 9 6 6 6-6";
-    } else {
-      d = "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6";
-    }
+    const d = kind === "book"
+      ? "M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"
+      : "M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6";
     svg.append(svgEl("path", { d }));
     return svg;
   }
 
-  function formatPeriodDate(isoDate) {
-    const parts = String(isoDate).split("-");
-    if (parts.length !== 3) return { primary: isoDate, year: "" };
-    const year = parts[0];
-    const monthIdx = Math.max(0, Math.min(11, Number(parts[1]) - 1));
-    const dayNum = Number(parts[2]);
-    if (isEn) {
-      return { primary: `${getMonthsLong()[monthIdx]} ${dayNum},`, year };
-    }
-    return { primary: `${String(dayNum).padStart(2, "0")}/${parts[1]}/`, year };
-  }
-
-  function formatTrackLabel(ev) {
-    const raw = String(ev?.track_label || "").trim();
-    if (raw === "Java Backend" || raw === "Python Backend") return raw;
-    return "Python Backend";
-  }
-
-  function trackDotClass(trackLabel) {
-    return trackLabel === "Java Backend"
-      ? "dash-act-track-dot dash-act-track-dot--java"
-      : "dash-act-track-dot dash-act-track-dot--python";
-  }
-
-  function buildActivityCategoryGroup(monthKey, iconKind, groupLabel, items) {
-    const groupKey = `${monthKey}-${iconKind}`;
-    const isExpanded = !collapsedActivityGroups.has(groupKey);
-    const group = el("div", "dash-act-group");
-    const iconWrap = el("span", "dash-act-node-icon");
-    iconWrap.append(activityIconSvg(iconKind));
-
-    const head = el("div", "dash-act-group-head");
-    const toggleBtn = el("button", "dash-act-group-toggle");
-    toggleBtn.type = "button";
-    toggleBtn.setAttribute("aria-expanded", String(isExpanded));
-    toggleBtn.setAttribute("aria-controls", `dash-activity-${groupKey}`);
-    toggleBtn.setAttribute(
-      "aria-label",
-      ui("dash.activity_toggle_group", isEn ? "Collapse or expand activity group" : "Thu gọn hoặc mở rộng nhóm hoạt động"),
-    );
-    toggleBtn.append(activityIconSvg("chevron"));
-
-    head.append(el("p", "dash-act-group-title", groupLabel), toggleBtn);
-
-    const sublist = el("ul", "dash-act-sublist");
-    sublist.id = `dash-activity-${groupKey}`;
-    sublist.hidden = !isExpanded;
-    for (const ev of items) {
-      const li = el("li", "dash-act-session-row");
-      const left = el("div", "dash-act-session-row__left");
-      left.append(activityIconSvg(isTargetedPractice(ev) ? "completed_practice" : "completed_interview"));
-      const link = el("a", "dash-act-link", formatActivityTitle(ev));
-      link.href = ev.action_url;
-      left.append(link);
-
-      const right = el("div", "dash-act-session-row__right");
-      const trackLabel = formatTrackLabel(ev);
-      const trackWrap = el("span", "dash-act-track");
-      trackWrap.append(
-        el("span", trackDotClass(trackLabel)),
-        document.createTextNode(trackLabel),
-      );
-      right.append(trackWrap);
-
-      li.append(left, right);
-      sublist.append(li);
-    }
-
-    toggleBtn.addEventListener("click", () => {
-      const open = toggleBtn.getAttribute("aria-expanded") !== "true";
-      if (open) collapsedActivityGroups.delete(groupKey);
-      else collapsedActivityGroups.add(groupKey);
-      toggleBtn.setAttribute("aria-expanded", String(open));
-      sublist.hidden = !open;
-    });
-
-    group.append(iconWrap, head, sublist);
-    return group;
-  }
-
-  function buildActivityMonthBlock(monthKey, sessions) {
-    const monthIdx = Math.max(0, Math.min(11, Number(monthKey.slice(5, 7)) - 1));
-    const yearStr = monthKey.slice(0, 4);
-    const period = el("div", "dash-act-period");
-
-    const heading = el("h3", "dash-act-period-head");
-    heading.append(
-      document.createTextNode(`${getMonthsLong()[monthIdx]} `),
-      el("span", "", yearStr),
-    );
-    period.append(heading);
-
-    const rail = el("div", "dash-act-rail");
-
-    const completedInterviews = sessions.filter((ev) => ev.state === "completed" && !isTargetedPractice(ev));
-    const completedPractice = sessions.filter((ev) => ev.state === "completed" && isTargetedPractice(ev));
-    const unfinishedActivities = sessions.filter((ev) => ev.state !== "completed");
-
-    if (completedInterviews.length > 0) {
-      const n = completedInterviews.length;
-      const label = n === 1
-        ? ui("dash.activity_completed_interviews_one", isEn ? "1 interview session · Now complete" : "1 phiên phỏng vấn · Hiện đã hoàn thành")
-        : ui(
-            "dash.activity_completed_interviews",
-            isEn ? `${n} interview sessions · Now complete` : `${n} phiên phỏng vấn · Hiện đã hoàn thành`,
-            { count: n },
-          );
-      rail.append(buildActivityCategoryGroup(monthKey, "completed_interview", label, completedInterviews));
-    }
-
-    if (completedPractice.length > 0) {
-      const n = completedPractice.length;
-      const label = n === 1
-        ? ui("dash.activity_completed_practice_one", isEn ? "1 targeted practice session · Now complete" : "1 lượt luyện bổ trợ · Hiện đã hoàn thành")
-        : ui(
-            "dash.activity_completed_practice",
-            isEn ? `${n} targeted practice sessions · Now complete` : `${n} lượt luyện bổ trợ · Hiện đã hoàn thành`,
-            { count: n },
-          );
-      rail.append(buildActivityCategoryGroup(monthKey, "completed_practice", label, completedPractice));
-    }
-
-    if (unfinishedActivities.length > 0) {
-      const n = unfinishedActivities.length;
-      const label = n === 1
-        ? ui("dash.activity_unfinished_one", isEn ? "1 activity · Still incomplete" : "1 hoạt động · Hiện chưa hoàn thành")
-        : ui(
-            "dash.activity_unfinished",
-            isEn ? `${n} activities · Still incomplete` : `${n} hoạt động · Hiện chưa hoàn thành`,
-            { count: n },
-          );
-      rail.append(buildActivityCategoryGroup(monthKey, "unfinished", label, unfinishedActivities));
-    }
-
-    period.append(rail);
-    return period;
+  const titles = JSON.parse(document.getElementById("dash-question-titles")?.textContent || "{}");
+  function recentRow(event) {
+    const practice = event.session_kind === "practice_single" || event.total_questions === 1;
+    const diagnostic = event.session_kind === "diagnostic";
+    const done = event.state === "completed";
+    const active = event.state === "in_progress";
+    const row = el("a", "dash-recent-item");
+    row.href = event.action_url;
+    row.dataset.sessionId = event.session_id;
+    const icon = activityIconSvg(practice ? "book" : "mic");
+    const info = el("span", "dash-recent-copy");
+    const copyId = String(event.question_id || "").replace(/\.(vi|en)\.v1$/, ".v1");
+    let name;
+    if (practice) name = titles[copyId] || ui("dash.kind_practice", "Lượt luyện bổ trợ");
+    else name = diagnostic ? ui("goal.diagnostic", "Kiểm tra đầu vào") : ui("goal.interview", "Phỏng vấn thử");
+    if (!practice || !titles[copyId]) name += ` · ${event.track_label}`;
+    const count = Number(event.answers_count || 0);
+    const meta = isEn ? `${enPlural(count, "answer")} submitted` : `${count} câu đã nộp`;
+    const date = formatDateDmy(event.date);
+    info.append(el("strong", "", name), el("small", "", `${date} · ${meta}`));
+    const label = done ? (isEn ? "Completed" : "Hoàn thành")
+      : active ? (isEn ? "In progress" : "Đang làm")
+      : event.state === "expired" ? (isEn ? "Expired" : "Hết hạn")
+      : (isEn ? "Ended early" : "Dừng sớm");
+    row.append(icon, info, el("span", done ? "dash-recent-state is-done" : "dash-recent-state", label));
+    return row;
   }
 
   function renderContributionActivity(data) {
@@ -1171,154 +982,60 @@
     const filterLabel = $("[data-dash-activity-filter-label]");
     const moreBtn = $("[data-dash-activity-more]");
     if (!host) return;
+    const allEvents = data?.activity_events || [];
+    const key = JSON.stringify([isEn, selectedDate, visibleActivityLimit, allEvents]);
+    if (renderedActivityKey === key) return;
+    renderedActivityKey = key;
 
-    const allEvents = Array.isArray(data?.activity_events) ? data.activity_events : [];
-    const renderKey = JSON.stringify([isEn, selectedDate, selectedDate && accountName, visibleMonthLimit, allEvents]);
-    if (renderedActivityKey === renderKey) return;
-    renderedActivityKey = renderKey;
-
-    // Update selected-date filter chip
     if (filterPill && filterLabel) {
-      if (selectedDate) {
-        filterLabel.textContent = ui(
-          "dash.activity_filter_from",
-          isEn ? `Showing from ${formatDateDmy(selectedDate)} backward` : `Từ ngày ${formatDateDmy(selectedDate)} trở về trước`,
-          { date: formatDateDmy(selectedDate) },
-        );
-        filterPill.hidden = false;
-      } else {
-        filterPill.hidden = true;
-      }
+      filterPill.hidden = !selectedDate;
+      filterLabel.textContent = selectedDate ? formatDateDmy(selectedDate) : "";
     }
-
-    // Filter events from clicked date backward (inclusive)
-    const filteredEvents = selectedDate
-      ? allEvents.filter((ev) => String(ev.date || "") <= selectedDate)
-      : allEvents;
-
+    const events = allEvents.filter((event) =>
+      event.event_type === "answers_submitted" && (!selectedDate || event.date === selectedDate)
+    );
     const frag = document.createDocumentFragment();
-
-    // When a specific heatmap date is clicked and has 0 activity on that exact day,
-    // display the empty-date header before listing earlier months backward.
-    if (selectedDate) {
-      const hasOnExactDate = filteredEvents.some((ev) => ev.date === selectedDate);
-      if (!hasOnExactDate) {
-        const emptyPeriod = el("div", "dash-act-period");
-        const formatted = formatPeriodDate(selectedDate);
-        const head = el("h3", "dash-act-period-head");
-        head.append(document.createTextNode(`${formatted.primary} `), el("span", "", formatted.year));
-        const emptyText = accountName
-          ? ui(
-              "dash.activity_empty_day_user",
-              isEn ? `${accountName} has no activity yet for this period.` : `${accountName} chưa có hoạt động nào trong ngày này.`,
-              { name: accountName },
-            )
-          : ui(
-              "dash.activity_empty_day",
-              isEn ? "No activity yet on this date." : "Chưa có hoạt động nào trong ngày này.",
-            );
-        emptyPeriod.append(head, el("p", "dash-act-empty", emptyText));
-        frag.append(emptyPeriod);
-      }
+    if (!events.length) {
+      const empty = selectedDate
+        ? ui("goal.no_answers", "Chưa nộp câu trả lời nào trong ngày này.")
+        : ui("goal.activity_empty", "Khi bạn nộp câu đầu tiên, bài làm sẽ xuất hiện ở đây.");
+      frag.append(el("p", "dash-act-empty", empty));
     }
-
-    // Deduplicate by session_id (keeping each session's most recent activity on or before selectedDate)
-    const uniqueSessions = [];
-    const seenSessionIds = new Set();
-    for (const ev of filteredEvents) {
-      const sid = String(ev.session_id || "");
-      if (!sid || seenSessionIds.has(sid)) continue;
-      seenSessionIds.add(sid);
-      uniqueSessions.push(ev);
-    }
-
-    // Group deduplicated sessions newest-first by calendar month (YYYY-MM)
-    const monthOrder = [];
-    const byMonth = new Map();
-    for (const ev of uniqueSessions) {
-      const mKey = String(ev.date || "").slice(0, 7);
-      if (!mKey) continue;
-      if (!byMonth.has(mKey)) {
-        byMonth.set(mKey, []);
-        monthOrder.push(mKey);
-      }
-      byMonth.get(mKey).push(ev);
-    }
-
-    if (monthOrder.length === 0) {
-      if (!selectedDate) {
-        frag.append(
-          el(
-            "p",
-            "dash-act-empty",
-            ui(
-              "dash.activity_empty_year",
-              isEn
-                ? "No practice activity recorded in this time range yet."
-                : "Chưa có hoạt động luyện tập nào trong khoảng thời gian đang chọn.",
-            ),
-          ),
-        );
-      }
-      host.replaceChildren(frag);
-      if (moreBtn) moreBtn.hidden = true;
-      return;
-    }
-
-    const shownMonths = monthOrder.slice(0, visibleMonthLimit);
-    for (const mKey of shownMonths) {
-      frag.append(buildActivityMonthBlock(mKey, byMonth.get(mKey) || []));
-    }
-
+    const focusedId = document.activeElement?.dataset?.sessionId;
+    const wasMore = moreBtn && document.activeElement === moreBtn;
+    const previousCount = host.childElementCount;
+    const rows = events.slice(0, visibleActivityLimit).map(recentRow);
+    for (const row of rows) frag.append(row);
     host.replaceChildren(frag);
-    if (moreBtn) {
-      moreBtn.hidden = shownMonths.length >= monthOrder.length;
-    }
+    if (moreBtn) moreBtn.hidden = events.length <= visibleActivityLimit;
+    if (focusedId) rows.find((row) => row.dataset.sessionId === focusedId)?.focus?.({ preventScroll: true });
+    if (wasMore) rows[previousCount]?.focus?.({ preventScroll: true });
   }
 
   function renderAll(data) {
     state = data;
-    renderHeroAndPriority(data);
+    renderSync(data);
+    void syncPersonal(data);
     renderStatsCard(data.kpis);
+    renderHeatmap4Weeks(data.heatmap);
     renderHeatmap(data.heatmap);
     renderContributionActivity(data);
     renderRecentGaps();
     scheduleNextPoll();
   }
 
-  async function loadAccountAndGaps() {
-    const displayLocale = window.__I18N__?.getLocale?.() || (isEn ? "en" : "vi");
-    const reqHeaders = { Accept: "application/json" };
-    if (displayLocale === "vi" || displayLocale === "en") {
-      reqHeaders["X-Display-Locale"] = displayLocale;
-    }
-
-    const mePromise = typeof window.fetch === "function"
-      ? window.fetch("/auth/me", { credentials: "same-origin", headers: reqHeaders })
-      : Promise.reject(new Error("no_fetch"));
-
-    const profPromise = api && typeof api.getProfile === "function"
-      ? api.getProfile()
-      : (typeof window.fetch === "function"
-          ? window.fetch("/api/profile", { credentials: "same-origin", headers: reqHeaders }).then((r) => (r.ok ? r.json() : null))
-          : Promise.resolve(null));
-
+  async function loadGaps() {
     try {
-      const [meRes, profRes] = await Promise.allSettled([mePromise, profPromise]);
-      if (meRes.status === "fulfilled" && meRes.value && meRes.value.ok) {
-        const meJson = await meRes.value.json();
-        if (meJson?.authenticated && meJson.display_name) {
-          accountName = String(meJson.display_name).trim();
-          renderGreeting();
-          if (state) renderContributionActivity(state);
-        }
+      if (api?.getProfile) profileData = await api.getProfile();
+      else if (window.fetch) {
+        const result = await window.fetch("/api/profile", {
+          headers: { Accept: "application/json", "X-Display-Locale": isEn ? "en" : "vi" },
+        });
+        if (result.ok) profileData = await result.json();
       }
-      if (profRes.status === "fulfilled" && profRes.value) {
-        profileData = profRes.value;
-        renderRecentGaps();
-      }
-    } catch (_err) {
-      // Non-critical progressive enhancement
+      if (profileData) renderRecentGaps();
+    } catch {
+      // Keep the previous gap list while offline.
     }
   }
 
@@ -1354,11 +1071,11 @@
       selectedYear = fresh.heatmap?.selected_year ?? null;
       if (rangeSelect) rangeSelect.value = selectedYear === null ? "" : String(selectedYear);
       if (selectedYear !== (state?.heatmap?.selected_year ?? null)) {
-        selectedDate = null;
-        visibleMonthLimit = 2;
+        visibleActivityLimit = 3;
       }
+      const refreshGaps = isManual || fresh.kpis.evaluated_answers_count !== state?.kpis?.evaluated_answers_count;
       renderAll(fresh);
-      if (isManual) void loadAccountAndGaps();
+      if (refreshGaps) void loadGaps();
     } catch (_error) {
       if (requestedRevision !== rangeRevision) return;
       selectedYear = state?.heatmap?.selected_year ?? null;
@@ -1384,18 +1101,60 @@
   }
 
   /* ---- Interactive Bindings ---- */
+  const progressTabs = $$("[data-dash-progress-tab]");
+  const diffPanel = $("[data-dash-diff-list]");
+  const rubricPanel = $("[data-dash-rubric-panel]");
   const ringTrigger = $("[data-dash-ring-trigger]");
-  if (ringTrigger) {
-    const solvedView = $("[data-dash-ring-solved-view]");
-    const rubricView = $("[data-dash-ring-rubric-view]");
-    const syncRingVisualState = () => {
-      const showRubric = ringRubricPinned || ringHoverPreview;
+
+  function syncProgressView() {
+    const showRubric = activeProgressTab === "rubric" || ringHoverPreview;
+    if (ringTrigger) {
+      const solvedView = $("[data-dash-ring-solved-view]");
+      const rubricView = $("[data-dash-ring-rubric-view]");
       ringTrigger.classList.toggle("is-rubric-view", showRubric);
-      ringTrigger.setAttribute("aria-pressed", String(ringRubricPinned));
+      ringTrigger.setAttribute("aria-pressed", String(activeProgressTab === "rubric"));
       solvedView?.setAttribute("aria-hidden", String(showRubric));
       rubricView?.setAttribute("aria-hidden", String(!showRubric));
-    };
+    }
+    if (progressTabs.length) {
+      progressTabs.forEach((tab) => {
+        const isActive = tab.dataset.dashProgressTab === activeProgressTab;
+        tab.classList.toggle("is-active", isActive);
+        tab.setAttribute("aria-selected", String(isActive));
+        tab.tabIndex = isActive ? 0 : -1;
+      });
+      if (diffPanel) diffPanel.hidden = activeProgressTab !== "solved";
+      if (rubricPanel) rubricPanel.hidden = activeProgressTab !== "rubric";
+    }
+  }
 
+  function setProgressTab(nextTab) {
+    activeProgressTab = nextTab === "rubric" ? "rubric" : "solved";
+    ringRubricPinned = activeProgressTab === "rubric";
+    ringHoverPreview = false;
+    syncProgressView();
+    if (state?.kpis) renderStatsCard(state.kpis);
+  }
+
+  progressTabs.forEach((tab, index) => {
+    tab.addEventListener("click", () => {
+      setProgressTab(tab.dataset.dashProgressTab);
+    });
+    tab.addEventListener("keydown", (event) => {
+      const count = progressTabs.length;
+      const positions = {
+        ArrowLeft: (index + count - 1) % count, ArrowRight: (index + 1) % count,
+        Home: 0, End: count - 1,
+      };
+      if (!Object.hasOwn(positions, event.key)) return;
+      event.preventDefault();
+      const next = progressTabs[positions[event.key]];
+      setProgressTab(next.dataset.dashProgressTab);
+      next.focus();
+    });
+  });
+
+  if (ringTrigger) {
     const isFinePointer = (ev) => {
       if (ev && typeof ev.pointerType === "string" && ev.pointerType) {
         return ev.pointerType === "mouse";
@@ -1404,20 +1163,67 @@
     };
 
     ringTrigger.addEventListener("pointerenter", (ev) => {
-      if (!isFinePointer(ev)) return;
+      if (!isFinePointer(ev) || progressTabs.length > 0) return;
       ringHoverPreview = true;
-      syncRingVisualState();
+      syncProgressView();
     });
     ringTrigger.addEventListener("pointerleave", (ev) => {
-      if (!isFinePointer(ev)) return;
+      if (!isFinePointer(ev) || progressTabs.length > 0) return;
       ringHoverPreview = false;
-      syncRingVisualState();
+      syncProgressView();
     });
     ringTrigger.addEventListener("click", () => {
-      ringRubricPinned = !ringRubricPinned;
-      syncRingVisualState();
+      setProgressTab(activeProgressTab === "rubric" ? "solved" : "rubric");
     });
   }
+
+  // Year Calendar Modal (V3_year_calendar_returning.png)
+  const yearModal = $("[data-dash-year-modal]");
+  const yearModalOpenBtn = $("[data-dash-year-modal-open]");
+  const yearModalCloseEls = $$("[data-dash-year-modal-close]");
+
+  // A past-year API response only contains submissions in that year.
+  // Restore the current window when there is no longer a past date filter.
+  function restoreRecentYear() {
+    if (selectedYear === null) return false;
+    selectedYear = null;
+    rangeRevision += 1;
+    void refreshLive(false);
+    return true;
+  }
+
+  function setYearModalOpen(open) {
+    if (!yearModal) return;
+    if (open) {
+      lastYearModalOpener = document.activeElement || yearModalOpenBtn;
+      yearModal.hidden = false;
+      yearModal.showModal?.();
+      const closeBtn = yearModal.querySelector?.("button[data-dash-year-modal-close]");
+      closeBtn?.focus?.({ preventScroll: true });
+      const scrollEl = $("[data-dash-heatmap-scroll]");
+      if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth) {
+        scrollEl.scrollLeft = scrollEl.scrollWidth;
+      }
+    } else {
+      yearModal.close?.();
+      yearModal.hidden = true;
+      if (!selectedDate) restoreRecentYear();
+      hideTooltip();
+      setHmInfoOpen(false, false);
+      const returnTarget = lastYearModalOpener || yearModalOpenBtn;
+      returnTarget?.focus?.({ preventScroll: true });
+      lastYearModalOpener = null;
+    }
+  }
+
+  yearModalOpenBtn?.addEventListener("click", () => setYearModalOpen(true));
+  yearModal?.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    setYearModalOpen(false);
+  });
+  yearModalCloseEls.forEach((btn) => {
+    btn.addEventListener("click", () => setYearModalOpen(false));
+  });
 
   // Accessible click/keyboard toggleable Heatmap Info Disclosure + Escape Dismissal for Info & Cell Tooltip
   const hmInfoBtn = $("[data-dash-hm-info-btn]");
@@ -1449,6 +1255,7 @@
   }
 
   document.addEventListener?.("keydown", (ev) => {
+    if ($("#goal-editor")?.open) return;
     if (!ev || ev.key !== "Escape") return;
     let dismissed = false;
     if (hmInfoPanel && !hmInfoPanel.hidden) {
@@ -1463,11 +1270,13 @@
       hideTooltip();
       dismissed = true;
     }
-    if (selectedDate) {
-      selectedDate = null;
-      visibleMonthLimit = 2;
-      syncSelectedCells();
-      if (state) renderContributionActivity(state);
+    if (yearModal && !yearModal.hidden) {
+      if (!dismissed) {
+        setYearModalOpen(false);
+        dismissed = true;
+      }
+    } else if (selectedDate) {
+      clearDateFilter();
       dismissed = true;
     }
     if (dismissed) {
@@ -1487,16 +1296,18 @@
     });
   }
 
-  $("[data-dash-activity-clear]")?.addEventListener("click", () => {
+  function clearDateFilter() {
     selectedDate = null;
-    visibleMonthLimit = 2;
+    visibleActivityLimit = 3;
     syncSelectedCells();
     hideTooltip();
-    if (state) renderContributionActivity(state);
-  });
+    if (!restoreRecentYear() && state) renderContributionActivity(state);
+  }
+
+  $("[data-dash-activity-clear]")?.addEventListener("click", clearDateFilter);
 
   $("[data-dash-activity-more]")?.addEventListener("click", () => {
-    visibleMonthLimit += 2;
+    visibleActivityLimit += 5;
     if (state) renderContributionActivity(state);
   });
 
@@ -1542,5 +1353,5 @@
   } else {
     void refreshLive(false);
   }
-  void loadAccountAndGaps();
+  void loadGaps();
 })();

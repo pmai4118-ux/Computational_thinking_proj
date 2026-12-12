@@ -123,7 +123,7 @@ class LearningCatalog(CatalogRecord):
     topic_bridges: dict[str, tuple[str, ...]] = Field(default_factory=dict)
 
 
-class LearningPlanRequest(CatalogRecord):
+class LearningPlanInputs(CatalogRecord):
     technology: Literal["java", "python"] | None = None
     track: Literal["foundation", "backend", "advanced"] = "backend"
     mode: Literal["full_track", "confirmed_gaps", "personalized", "jd_targeted"] = "full_track"
@@ -138,14 +138,20 @@ class LearningPlanRequest(CatalogRecord):
     confirm_goal: bool = False
 
     @model_validator(mode="after")
-    def confirmed_and_unique(self) -> LearningPlanRequest:
+    def unique_lessons(self) -> LearningPlanInputs:
+        for values in (self.completed_lesson_ids, self.target_lesson_ids):
+            if len(set(values)) != len(values):
+                raise ValueError("Lesson IDs must not be repeated.")
+        return self
+
+
+class LearningPlanRequest(LearningPlanInputs):
+    @model_validator(mode="after")
+    def confirmed(self) -> LearningPlanRequest:
         if not self.confirm_goal:
             raise ValueError(
                 "Hãy xác nhận mục tiêu, quỹ thời gian và các bài tự đánh dấu trước khi tạo lộ trình."
             )
-        for values in (self.completed_lesson_ids, self.target_lesson_ids):
-            if len(set(values)) != len(values):
-                raise ValueError("Lesson IDs must not be repeated.")
         return self
 
 
@@ -257,6 +263,7 @@ __all__ = [
     "FeasibilityReport",
     "LearningCatalog",
     "LearningLesson",
+    "LearningPlanInputs",
     "LearningPlanRequest",
     "LearningPractice",
     "LearningProgressItem",

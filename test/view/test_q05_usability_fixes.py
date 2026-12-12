@@ -164,7 +164,8 @@ def test_q05_welcome_and_summary_use_readable_session_labels_instead_of_raw_id_h
     summary = ui_client.get(f"/sessions/{completed_id}/summary")
     assert summary.status_code == 200
     assert f'<p class="eyebrow">Phiên {completed_id}</p>' not in summary.text
-    assert "Tổng kết phiên luyện tập" in summary.text
+    assert ui_session["session_kind"] == "diagnostic"
+    assert "Kết quả kiểm tra đầu vào" in summary.text
     assert '<time datetime="' in summary.text
     assert f"<code>{completed_id}</code>" not in summary.text
     assert f'data-session-id="{completed_id}"' in summary.text

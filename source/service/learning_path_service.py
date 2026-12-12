@@ -887,6 +887,7 @@ class LearningPathService:
         bridge_map = {b.source_skill_id: b for b in catalog.profile_bridges}
         allowed_track = set(catalog.tracks[request.track])
         profile_targets: set[str] = set()
+        review_criteria: dict[str, set[str]] = defaultdict(set)
         insufficient_targets: set[str] = set()
         observed_strength_skills: set[str] = set()
         has_observed_strength = False
@@ -943,6 +944,8 @@ class LearningPathService:
                     if lid not in allowed_track:
                         continue
                     profile_targets.add(lid)
+                    if ctype:
+                        review_criteria[lid].add(ctype)
                     g_rubric[lid] = max(g_rubric[lid], prio_val)
                     if is_python:
                         reason = f"Khớp trực tiếp điểm thiếu ở {skill_vi} ({ctype_vi})."
@@ -1447,6 +1450,8 @@ class LearningPathService:
             "completed_lesson_ids": sorted(completed),
             "completed_item_keys": sorted(completed_keys_set),
             "confirmed_gap_lesson_ids": sorted(profile_targets),
+            "review_criteria": {lid: sorted(types) for lid, types in review_criteria.items()},
+            "weekly_minutes": weekly,
             "target_lesson_ids": sorted(targets),
             "total_estimated_minutes": total,
             "duration_calculation_model": "component_decomposition_and_competency_calibration/v1",
@@ -1617,7 +1622,15 @@ class LearningPathService:
             if not any_p_done and (l_skills & set(done_ex_skills)):
                 credit = max((done_ex_skills[sk] for sk in (l_skills & set(done_ex_skills))), default=0)
                 rem_p = max(0, rem_p - min(rem_p, credit))
-            rem_v = 0 if (l_skills & done_q_skills) else (v_base if (rem_r > 0 or rem_p > 0) else 0)
+            # A submitted task verifies only the assigned lesson, even for shared skills.
+            if updated.get("question_locale"):
+                verified = any(
+                    task.get("lesson_id") == lid and task.get("question_id") and task["item_key"] in keys_set
+                    for task in existing_daily
+                )
+            else:
+                verified = bool(l_skills & done_q_skills)
+            rem_v = 0 if verified else (v_base if (rem_r > 0 or rem_p > 0) else 0)
             raw_rem = rem_r + rem_p + rem_v
 
             prev_bd = dict(item_copy.get("duration_breakdown") or {})
@@ -1677,8 +1690,21 @@ class LearningPathService:
                 goal_chip_text = str(feas_copy.get("goal_chip_label") or "")
                 hpw_match = re.search(r"(\d+)\s*giờ/tuần", goal_chip_text)
                 hpw = int(hpw_match.group(1)) if hpw_match else 0
-                weekly_min = hpw * 60 if hpw > 0 else 0
+                weekly_min = int(updated.get("weekly_minutes") or hpw * 60)
                 if weekly_min > 0:
+                    hpw = weekly_min // 60
+                    # The weekly view and the cards must use the same remaining allocations.
+                    slots = []
+                    used = 0
+                    for lesson in refreshed_ordered_lessons:
+                        left = lesson["allocated_minutes"]
+                        while left > 0:
+                            amount = min(left, weekly_min - used % weekly_min)
+                            slots.append({"week": used // weekly_min + 1,
+                                          "lesson_id": lesson["lesson_id"], "minutes": amount})
+                            left -= amount
+                            used += amount
+                    updated["schedule"] = slots
                     updated["estimated_weeks"] = (
                         (new_total + weekly_min - 1) // weekly_min if new_total > 0 else 0
                     )
@@ -1740,9 +1766,10 @@ class LearningPathService:
         refreshed_stages: list[dict[str, Any]] = []
         for raw_st in updated.get("stages", ()):
             st = dict(raw_st)
+            st["lessons"] = [dict(item) for item in st.get("lessons", ())]
             st_lessons = [
                 item
-                for item in st.get("lessons", ())
+                for item in st["lessons"]
                 if str(item.get("lesson_id")) not in completed_lessons
             ]
             for st_item in st_lessons:

@@ -1,5 +1,35 @@
 # Thiết kế Tổng quan và Thông báo
 
+## Hôm nay và mục tiêu luyện tập — 12/12/2026
+
+Sau đăng ký, màn hình đặt mục tiêu trình bày một quyết định mỗi bước. Cột xanh
+thể hiện tiến trình, vùng trắng dành cho lựa chọn và nút tiếp tục. Màn hình nhỏ
+dùng chỉ báo bước gọn phía trên. Lời mời làm bài đầu vào xuất hiện sau khi lưu.
+
+Trang Hôm nay đặt việc cần làm tiếp theo lên đầu, ưu tiên phiên đang làm dở.
+Vòng tiến độ đếm các câu riêng biệt. Cạnh đó là thanh tiến độ tuần, chuỗi hiện tại
+và kỷ lục. Lịch bốn tuần chỉ xuất hiện trong Hoạt động luyện tập, chọn một ngày
+để lọc danh sách bài nộp. Lịch cả năm mở khi được yêu cầu. Trên điện thoại, mục
+tiêu tuần nằm trên vòng tiến độ để người học thấy ngay số ngày còn thiếu.
+
+Giữ kiểu chữ hỗ trợ dấu tiếng Việt và các màu chung của ứng dụng. Dùng số lớn
+cho kết quả, xanh đậm cho hành động chính và dấu kiểm kèm chữ khi đạt mục tiêu.
+Hôm nay và Tài khoản dùng chung biểu mẫu chỉnh sửa. Quy tắc đếm ngày nằm trong
+[hợp đồng dashboard](api_contract.md#practice-goals).
+
+## Việc tiếp theo trong kế hoạch
+
+Sau phiên đang làm dở, ưu tiên việc chưa xong trong kế hoạch cùng hướng.
+Nút Học tiếp đi đến đúng mục đọc hoặc bài thực hành. Nếu chưa nộp hôm nay,
+hiện thêm Luyện nhanh theo bài khi có câu phù hợp hoặc liên kết tới kho câu hỏi.
+Hoàn thành tuần chỉ thay đổi ô mục tiêu. Học tiếp vẫn mở được sau khi đạt mục tiêu.
+
+Trang Lộ trình dùng một dòng tiến độ tuần dẫn về Hôm nay. Người học xác nhận sau
+khi xem trước quỹ giờ, bài đầu tiên và phần phải hoãn. Đánh dấu tự học chỉ thay đổi
+lịch học. Tổng kết có đường về bài nếu câu vừa nộp khớp nhiệm vụ.
+
+## Thiết kế trước khi có mục tiêu tuần
+
 1. Thay ô chuỗi ngày ở hàng chỉ số bằng EXP. Mỗi câu hỏi riêng biệt đã trả lời tính 10 EXP. Nộp lại cùng câu không cộng thêm.
 2. Gộp mục tiêu chuỗi ngày với chuỗi hiện tại và kỷ lục ngay dưới lịch hoạt động.
 3. Đặt avatar chữ cái và tên tài khoản bên tiêu đề Tổng quan. Dùng nền xanh họa tiết và viền kép. Bấm avatar để mở hồ sơ.

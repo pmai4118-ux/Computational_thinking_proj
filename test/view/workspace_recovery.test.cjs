@@ -857,14 +857,17 @@ test("question_bank.js blocks stray '/' input within 60ms of '/' shortcut and Es
   };
   card.querySelector = (sel) => (sel === ".js-qb-detail" ? openerBtn : null);
 
-  const diffSelect = makeNode("SELECT", "qb-difficulty");
-  diffSelect.value = "all";
-  diffSelect.options = [{ value: "all" }, { value: "foundational" }, { value: "applied" }, { value: "intermediate" }, { value: "advanced" }];
-
-  const pillFoundational = makeNode("BUTTON");
-  pillFoundational.dataset = { difficultyPill: "foundational" };
-  const pillIntermediate = makeNode("BUTTON");
-  pillIntermediate.dataset = { difficultyPill: "intermediate" };
+  drawer.showModal = () => { drawer.open = true; };
+  drawer.close = () => { drawer.open = false; };
+  const slider = makeNode("INPUT", "qb-difficulty");
+  slider.getClientRects = () => [{}];
+  const difficultyValue = makeNode("OUTPUT", "qb-difficulty-value");
+  const levels = ["all", "foundational", "applied", "intermediate", "advanced"].map((level, i) => {
+    const node = makeNode("SPAN");
+    node.dataset.level = level;
+    node.dataset.label = ["Mọi độ khó", "Nền tảng", "Vận dụng", "Trung bình", "Nâng cao"][i];
+    return node;
+  });
 
   const grid = makeNode("DIV", "qb-grid");
   grid.dataset = { accountAuthenticated: "true" };
@@ -877,7 +880,8 @@ test("question_bank.js blocks stray '/' input within 60ms of '/' shortcut and Es
     "qb-filter-scroll": makeNode("DIV", "qb-filter-scroll"),
     "qb-search-input": searchInput,
     "qb-search-clear": makeNode("BUTTON", "qb-search-clear"),
-    "qb-difficulty": diffSelect,
+    "qb-difficulty": slider,
+    "qb-difficulty-value": difficultyValue,
     "qb-modal": drawer,
     "qb-drawer-meta": makeNode("DIV", "qb-drawer-meta"),
     "qb-drawer-tabs-slot": makeNode("DIV", "qb-drawer-tabs-slot"),
@@ -888,12 +892,15 @@ test("question_bank.js blocks stray '/' input within 60ms of '/' shortcut and Es
     "qb-count-display": makeNode("P", "qb-count-display"),
     "qb-results-heading": makeNode("H2", "qb-results-heading"),
     "qb-empty": makeNode("DIV", "qb-empty"),
+    "qb-empty-level": makeNode("DIV", "qb-empty-level"),
+    "qb-reset-level": makeNode("BUTTON", "qb-reset-level"),
     "qb-reset-filters": makeNode("BUTTON", "qb-reset-filters"),
     "qb-page-error": makeNode("P", "qb-page-error"),
   };
 
   const sandbox = {
     window: {
+      matchMedia: () => ({ matches: false, addEventListener() {} }),
       InterviewApi: { getQuestion: () => new Promise(() => {}) },
       addEventListener() {},
     },
@@ -903,7 +910,7 @@ test("question_bank.js blocks stray '/' input within 60ms of '/' shortcut and Es
       getElementById: (id) => byId[id] || null,
       querySelectorAll: (sel) => {
         if (sel === ".qb-chip") return [];
-        if (sel === "[data-difficulty-pill]") return [pillFoundational, pillIntermediate];
+        if (sel === ".qb-scale [data-level]") return levels;
         if (sel === ".js-qb-detail") return [openerBtn];
         return [];
       },
@@ -925,9 +932,30 @@ test("question_bank.js blocks stray '/' input within 60ms of '/' shortcut and Es
 
   vm.runInNewContext(qbScript, sandbox);
 
-  // Zero-count difficulty pill ('intermediate') is hidden while populated 'foundational' stays visible.
-  assert.equal(pillFoundational.hidden, false);
-  assert.equal(pillIntermediate.hidden, true);
+  assert.equal(difficultyValue.value, "Mọi độ khó");
+  searchInput.value = "mutable";
+  for (const [index, label] of [["3", "Trung bình"], ["4", "Nâng cao"]]) {
+    slider.value = index;
+    slider.emit("input");
+    assert.equal(difficultyValue.value, label);
+    assert.equal(byId["qb-empty-level"].hidden, false);
+    assert.equal(byId["qb-empty"].hidden, true);
+  }
+  byId["qb-reset-level"].emit("click");
+  assert.equal(searchInput.value, "mutable");
+  assert.equal(difficultyValue.value, "Mọi độ khó");
+  assert.equal(byId["qb-empty-level"].hidden, true);
+  assert.equal(activeElement, slider);
+  slider.value = "2";
+  slider.emit("input");
+  assert.equal(difficultyValue.value, "Vận dụng");
+  assert.equal(card.hidden, true);
+  slider.value = "1";
+  slider.emit("input");
+  assert.equal(difficultyValue.value, "Nền tảng");
+  assert.equal(card.hidden, false);
+  byId["qb-reset-filters"].emit("click");
+  assert.equal(difficultyValue.value, "Mọi độ khó");
 
   // Press '/' outside editable -> focuses #qb-search-input and strips stray '/' within 60ms.
   activeElement = openerBtn;
@@ -1001,7 +1029,9 @@ function dashboardBrowser() {
       addEventListener(name, cb) { listeners.set(name, cb); },
       emit(name, ev = {}) { listeners.get(name)?.(ev); },
       focus() { activeElement = node; },
-      contains(other) { return other === node || node.children.includes(other); },
+      contains(other) {
+        return other === node || node.children.some((child) => child === other || child.contains?.(other));
+      },
       closest(sel) { return sel === ".dash-hm-stage" ? hmStage : null; },
       getBoundingClientRect() { return { left: 20, top: 20, bottom: 32, width: 12, height: 12 }; },
       append(...kids) {
@@ -1031,6 +1061,9 @@ function dashboardBrowser() {
   Object.assign(hmScroll, { scrollWidth: 1200, clientWidth: 600, scrollLeft: 0 });
   const rangeSelect = makeNode("SELECT");
   const activityHost = makeNode("DIV");
+  const recentCalendar = makeNode("DIV");
+  const recentTotal = makeNode("STRONG");
+  const clearDate = makeNode("BUTTON");
   const hmStage = makeNode("DIV", "dash-hm-stage");
   hmStage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 600, height: 140 });
   const hmTooltip = makeNode("DIV", "dash-hm-tooltip");
@@ -1050,6 +1083,9 @@ function dashboardBrowser() {
     recent_sessions: [],
     activity_events: [{
       date: "2026-12-05",
+      event_type: "answers_submitted",
+      session_kind: "standard",
+      answers_count: 1,
       session_id: "session.1",
       state: "completed",
       kind_label: "Phiên luyện phỏng vấn",
@@ -1111,6 +1147,9 @@ function dashboardBrowser() {
     "[data-dash-hm-count]": hmCount,
     "[data-dash-range-select]": rangeSelect,
     "[data-dash-activity-host]": activityHost,
+    "[data-dash-hm4w-grid]": recentCalendar,
+    "[data-dash-hm4w-total]": recentTotal,
+    "[data-dash-activity-clear]": clearDate,
     "[data-dash-hm-tooltip]": hmTooltip,
     "[data-dash-hm-info-btn]": hmInfoBtn,
     "[data-dash-hm-info-panel]": hmInfoPanel,
@@ -1122,7 +1161,8 @@ function dashboardBrowser() {
     .filter((node) => node.className.split(" ").includes("dash-cell") && !node.disabled);
   const root = {
     querySelector: (sel) => selectors[sel] || null,
-    querySelectorAll: (sel) => sel === ".dash-cell:not(:disabled)" ? heatmapCells() : [],
+    querySelectorAll: (sel) => sel === ".dash-cell:not(:disabled)" ? heatmapCells()
+      : sel === ".dash-hm4w__cell:not(:disabled)" ? recentCalendar.children.filter((n) => n.tagName === "BUTTON" && !n.disabled) : [],
   };
 
   const sandbox = {
@@ -1166,6 +1206,7 @@ function dashboardBrowser() {
   return {
     qSolved, qTotal, ring, diffList, hmTooltip, hmInfoBtn, hmInfoPanel, heatmapCells,
     initialPayload, hmCount, hmScroll, rangeSelect, activityHost, requests, docHandlers,
+    recentCalendar, recentTotal, clearDate,
     get activeElement() { return activeElement; },
     refresh: () => windowHandlers.get("focus")(),
     selectYear(year) {
@@ -1224,7 +1265,7 @@ test("dashboard honors the latest year after a pending poll and restores the pri
   assert.equal(requests.length, 1);
   assert.equal(requests[0].year, null);
 
-  requests[0].resolve({ ...initialPayload, heatmap: { ...initialPayload.heatmap, total_activities_52w: 99 } });
+  requests[0].resolve({ ...initialPayload, heatmap: { ...initialPayload.heatmap, total_active_days_52w: 99 } });
   await new Promise(setImmediate);
   assert.equal(hmCount.textContent, "1");
   assert.equal(rangeSelect.value, "2024");
@@ -1232,7 +1273,7 @@ test("dashboard honors the latest year after a pending poll and restores the pri
 
   requests[1].resolve({
     ...initialPayload,
-    heatmap: { ...initialPayload.heatmap, selected_year: 2024, total_activities_52w: 3, days: [] },
+    heatmap: { ...initialPayload.heatmap, selected_year: 2024, total_active_days_52w: 3, days: [] },
   });
   await new Promise(setImmediate);
   assert.equal(hmCount.textContent, "3");
@@ -1245,18 +1286,17 @@ test("dashboard honors the latest year after a pending poll and restores the pri
   assert.equal(hmCount.textContent, "3");
 });
 
-test("dashboard refresh keeps heatmap focus and scroll, and preserves collapsed activity groups", async () => {
+test("dashboard refresh keeps calendar focus, scroll, selected day and submission links", async () => {
   const dashboard = dashboardBrowser();
   const { initialPayload, requests, heatmapCells, hmScroll, activityHost } = dashboard;
-  const activityGroup = () => activityHost.children[0].children[1].children[0];
-  const groupToggle = () => activityGroup().children[1].children[1];
-  const groupList = () => activityGroup().children[2];
-  assert.equal(activityGroup().children[1].children[0].textContent, "1 phiên phỏng vấn · Hiện đã hoàn thành");
+  const activity = () => activityHost.children[0];
+  assert.equal(activity().href, "/sessions/session.1/summary");
+  assert.equal(activity().children[1].children[1].textContent, "05/12/2026 · 1 câu đã nộp");
   const [cell] = heatmapCells();
   cell.focus();
   hmScroll.scrollLeft = 300;
-  groupToggle().emit("click");
-  assert.equal(groupList().hidden, true);
+  cell.emit("click");
+  assert.equal(cell.getAttribute("aria-pressed"), "true");
 
   dashboard.refresh();
   requests[0].resolve({ ...initialPayload, generated_at: "2026-12-05T08:00:30Z" });
@@ -1264,7 +1304,7 @@ test("dashboard refresh keeps heatmap focus and scroll, and preserves collapsed 
   assert.equal(heatmapCells()[0], cell);
   assert.equal(dashboard.activeElement, cell);
   assert.equal(hmScroll.scrollLeft, 300);
-  assert.equal(groupList().hidden, true);
+  assert.equal(cell.getAttribute("aria-pressed"), "true");
 
   dashboard.refresh();
   requests[1].resolve({
@@ -1279,5 +1319,88 @@ test("dashboard refresh keeps heatmap focus and scroll, and preserves collapsed 
   await new Promise(setImmediate);
   assert.equal(dashboard.activeElement, heatmapCells()[0]);
   assert.equal(hmScroll.scrollLeft, 300);
-  assert.equal(groupList().hidden, true);
+  assert.equal(heatmapCells()[0].getAttribute("aria-pressed"), "true");
+  assert.equal(activity().children[1].children[1].textContent, "05/12/2026 · 2 câu đã nộp");
+});
+
+test("refresh leaves keyboard focus in the four-week calendar, outside the annual dialog", async () => {
+  const d = dashboardBrowser();
+  const { initialPayload, recentCalendar, requests } = d;
+  recentCalendar.children[7].focus();
+  d.refresh();
+  requests[0].resolve({
+    ...initialPayload,
+    heatmap: {
+      ...initialPayload.heatmap,
+      days: [{ ...initialPayload.heatmap.days[0], count: 2, answers_count: 2 }],
+    },
+  });
+  await new Promise(setImmediate);
+  assert.equal(d.activeElement, recentCalendar.children[7]);
+});
+
+test("clearing a past date restores recent activity and keeps the four-week window current", async () => {
+  const d = dashboardBrowser();
+  const { initialPayload, requests, clearDate, recentCalendar, activityHost } = d;
+  d.selectYear(2025);
+  const date = "2025-08-07";
+  requests[0].resolve({
+    ...initialPayload,
+    heatmap: {
+      ...initialPayload.heatmap,
+      selected_year: 2025,
+      days: [{ ...initialPayload.heatmap.days[0], date, is_today: false }],
+    },
+    activity_events: [{ ...initialPayload.activity_events[0], date, action_url: "/sessions/old/summary" }],
+  });
+  await new Promise(setImmediate);
+  d.heatmapCells()[0].emit("click");
+  assert.equal(activityHost.children[0].href, "/sessions/old/summary");
+  assert.equal(recentCalendar.children[7].dataset.date, "2026-12-05");
+  clearDate.emit("click");
+  assert.equal(requests[1].year, null);
+  requests[1].resolve(initialPayload);
+  await new Promise(setImmediate);
+  assert.equal(activityHost.children[0].href, "/sessions/session.1/summary");
+  assert.equal(d.rangeSelect.value, "");
+});
+
+test("four-week calendar filters to one date, omits session opens, and supports arrow keys", async () => {
+  const d = dashboardBrowser();
+  const { initialPayload, recentCalendar, recentTotal, clearDate, requests, activityHost } = d;
+  const day = initialPayload.heatmap.days[0];
+  const event = initialPayload.activity_events[0];
+  d.refresh();
+  requests[0].resolve({
+    ...initialPayload,
+    heatmap: {
+      ...initialPayload.heatmap,
+      days: [
+        { ...day, date: "2026-12-03", weekday_index: 3, is_today: false },
+        { ...day, date: "2026-12-04", weekday_index: 4, is_today: false, answers_count: 0, sessions_count: 1 },
+        day,
+        { ...day, date: "2026-12-06", weekday_index: 6, is_today: false, is_future: true, answers_count: 0 },
+      ],
+    },
+    activity_events: [
+      event,
+      { ...event, date: "2026-12-04", event_type: "session_started", answers_count: 0 },
+      { ...event, date: "2026-12-03", session_id: "session.2", action_url: "/sessions/session.2/summary" },
+    ],
+  });
+  await new Promise(setImmediate);
+  const [twoDaysAgo, yesterday, today, future] = recentCalendar.children.slice(7);
+  assert.equal(recentTotal.textContent, "2 ngày luyện");
+  assert.equal(future.disabled, true);
+  assert.equal(today.tabIndex, 0);
+  assert.equal(activityHost.children.length, 2);
+  today.emit("keydown", { key: "ArrowLeft", preventDefault() {} });
+  assert.equal(d.activeElement, yesterday);
+  yesterday.emit("click");
+  assert.match(activityHost.children[0].textContent, /Chưa nộp/);
+  twoDaysAgo.emit("click");
+  assert.equal(activityHost.children.length, 1);
+  assert.equal(activityHost.children[0].href, "/sessions/session.2/summary");
+  clearDate.emit("click");
+  assert.equal(activityHost.children.length, 2);
 });

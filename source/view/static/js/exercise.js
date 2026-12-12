@@ -301,15 +301,23 @@
     } catch (error) {
       activity?.stop();
       statusBox.hidden = true;
-      errorBox.textContent = `${error.message || "Chưa tải được bài tập."} ${error.recoveryAction || "Không có bài luyện thay thế nào được tự tạo."}`;
-      errorBox.hidden = false;
       const canRetry = error.status !== 403 && error.code !== "SESSION_FORBIDDEN";
+      const errMsg = `${error.message || "Không thể tải danh sách bài ôn lúc này."} ${error.recoveryAction || "Kết quả phiên phỏng vấn và căn cứ của bạn vẫn được lưu nguyên vẹn."}`;
+      errorBox.replaceChildren();
+      errorBox.append(node("h2", "", "Không thể tải danh sách bài ôn lúc này"));
+      errorBox.append(node("p", "", errMsg));
+      const errActions = node("div", "action-row");
       if (canRetry) {
-        const retry = node("button", "btn btn--secondary", "Tải lại đề xuất");
+        const retry = node("button", "btn btn--primary", "Thử tải lại");
         retry.type = "button";
         retry.addEventListener("click", loadRecommendations);
-        errorBox.replaceChildren(document.createTextNode(`${error.message || "Chưa tải được bài tập."} `), retry);
+        errActions.append(retry);
       }
+      const backSummary = node("a", "btn btn--secondary", "Về tổng kết phiên");
+      backSummary.href = `/sessions/${encodeURIComponent(sessionId)}/summary`;
+      errActions.append(backSummary);
+      errorBox.append(errActions);
+      errorBox.hidden = false;
       errorBox.focus();
     }
   }

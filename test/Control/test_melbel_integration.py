@@ -156,7 +156,8 @@ def test_melbel_unified_dag_jd_diagnostic_s6_replay_and_learning_path_sqlite_rou
         assert plan_res.status_code == 200
         plan = plan_res.json()
         assert plan["plan_id"].startswith("lplan.")
-        assert len(plan["daily_tasks"]) == 3
+        assert [t["kind"] for t in plan["daily_tasks"]] == ["reading", "exercise"]
+        assert all(t["lesson_id"] == "PY01" for t in plan["daily_tasks"])
         assert "feasibility" in plan
         assert "\u2192" not in str(plan)
 

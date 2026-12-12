@@ -1,5 +1,5 @@
-/* Shared Layout, Warm Off-White & Forest Teal Shell & Accessible Components — interviewUS
- * Consumes design tokens from tokens.css. Supports 320px/360px narrow screens and 200% zoom
+/* Shared Layout, Warm Paper & Editorial Cobalt Shell & Accessible Components — interviewUS V3
+ * Consumes design tokens from tokens.css. Supports 320px/360px/390px narrow screens and 200% zoom
  * without horizontal page overflow or clipped interactive controls.
  */
 
@@ -26,7 +26,7 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background-color: var(--color-canvas, #F7F5EF);
+  background-color: var(--color-canvas, #F7F5F0);
   background-image: none;
   color: var(--color-text);
   font-family: var(--font-stitch, var(--font-sans));
@@ -343,9 +343,9 @@ a {
   min-height: 2.75rem;
   padding: 0.25rem 0.75rem 0.25rem 0.3125rem;
   border-radius: 9999px;
-  background-color: rgb(var(--theme-tint-rgb, 247 245 239) / 0.92);
-  border: 1px solid rgb(var(--theme-border-rgb, 223 227 220) / 0.85);
-  color: var(--stitch-on-surface);
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
   text-decoration: none;
   transition:
     background-color var(--dur-ui) ease,
@@ -355,26 +355,26 @@ a {
 
 @media (hover: hover) and (pointer: fine) {
   .session-owner-pill:hover {
-    background-color: var(--color-subtle);
-    border-color: var(--brand-400);
+    background-color: var(--bg-sunken);
+    border-color: var(--border-strong);
   }
 }
 
 .session-owner-pill:active {
-  transform: scale(0.97);
+  transform: scale(0.98);
 }
 
 .session-owner-pill.is-active {
-  background-color: var(--stitch-primary-fixed);
-  border-color: var(--brand-400);
+  background-color: var(--primary-soft);
+  border-color: var(--color-primary-tint-border);
 }
 
 .session-owner-pill__avatar {
   width: 2rem;
   height: 2rem;
   border-radius: 9999px;
-  background: var(--primary-soft, #E6F4F1);
-  color: var(--primary-default, #0B4E4A);
+  background: var(--primary-soft, #EEF1F8);
+  color: var(--primary-default, #213A8F);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -428,7 +428,7 @@ a {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
-  box-shadow: 0 14px 32px rgb(17 53 49 / 0.18);
+  box-shadow: var(--shadow-dialog);
 }
 .account-menu[open] > .account-menu__dropdown { display: block; }
 .header-mode-short, .account-menu .account-menu__notifications { display: none; }
@@ -778,26 +778,26 @@ h3 {
 
 .btn:disabled,
 .btn[aria-disabled="true"] {
-  opacity: 0.6;
+  opacity: 0.45;
   cursor: not-allowed;
   transform: none;
 }
 
 .btn:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(0.98);
 }
 
 .btn--primary {
-  background: var(--primary-default, #0B4E4A);
-  border-color: var(--primary-default, #0B4E4A);
+  background: var(--primary-default, #213A8F);
+  border-color: var(--primary-default, #213A8F);
   color: var(--on-primary, #FFFFFF);
   box-shadow: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .btn--primary:hover:not(:disabled) {
-    background: var(--primary-hover, #073F3C);
-    border-color: var(--primary-hover, #073F3C);
+    background: var(--primary-hover, #192D70);
+    border-color: var(--primary-hover, #192D70);
     box-shadow: none;
   }
 }
@@ -818,32 +818,32 @@ h3 {
 
 .btn--ghost {
   background-color: transparent;
-  color: var(--stitch-on-surface-variant);
-  border-color: var(--color-border);
+  color: var(--primary-default, #213A8F);
+  border-color: transparent;
   font-size: var(--font-size-sm);
-  font-weight: 600;
-  padding: var(--space-1) var(--space-3);
+  font-weight: 500;
+  padding: var(--space-2) var(--space-4);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .btn--ghost:hover:not(:disabled) {
-    background-color: var(--color-subtle);
-    color: var(--stitch-primary);
-    border-color: var(--color-border-strong);
+    background-color: var(--primary-soft, #EEF1F8);
+    color: var(--primary-default, #213A8F);
+    border-color: transparent;
   }
 }
 
 .btn--danger-subtle {
-  color: var(--theme-red-text, #B91C1C);
-  border-color: var(--color-border-strong);
-  background-color: rgb(var(--theme-surface-rgb, 255 255 255) / 0.9);
+  color: var(--status-unmet-text, #B4321F);
+  border-color: var(--status-unmet-text, #B4321F);
+  background-color: var(--bg-surface, #FFFFFF);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .btn--danger-subtle:hover:not(:disabled) {
-    background-color: var(--theme-red-bg, #FEF2F2);
-    border-color: var(--color-status-unmet-border);
-    color: var(--theme-red-text, #B91C1C);
+    background-color: var(--status-unmet-bg, #FBEAE6);
+    border-color: var(--status-unmet-text, #B4321F);
+    color: var(--status-unmet-text, #B4321F);
   }
 }
 
@@ -929,9 +929,9 @@ h3 {
 }
 
 .badge--demo {
-  background-color: var(--stitch-primary-fixed);
-  border-color: rgba(10, 110, 100, 0.32);
-  color: var(--stitch-on-primary-fixed);
+  background-color: var(--status-unresolved-bg);
+  border: 1px dashed var(--status-unresolved-border);
+  color: var(--status-unresolved-text);
   font-family: var(--font-label);
   font-size: var(--font-size-xs);
   white-space: nowrap;
@@ -1086,8 +1086,8 @@ h3 {
 
 @media (hover: hover) and (pointer: fine) {
   .session-item:hover {
-    border-color: var(--brand-300);
-    box-shadow: 0 8px 24px -6px rgba(10, 110, 100, 0.12);
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-card-hover);
   }
 }
 

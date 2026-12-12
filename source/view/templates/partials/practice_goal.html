@@ -1,0 +1,125 @@
+{% from "partials/icons.html" import icon %}
+{% import "partials/question_card_copy.html" as cards %}
+
+{% macro label(key) -%}
+  <span data-i18n="goal.{{ key }}">{{ t('goal.' ~ key) }}</span>
+{%- endmacro %}
+
+{% macro track_name(track) -%}
+  {{ 'Java Backend' if track == 'java_backend' else 'Python Backend' }}
+{%- endmacro %}
+
+{% macro question_title(suggestion) -%}
+  {% set copy_id = suggestion.question_id | replace('.vi.v1', '.v1') | replace('.en.v1', '.v1') %}
+  {% set copy = cards.by_id.get(copy_id, {}).get(current_lang()) %}
+  {{ (suggestion.title or (copy[0] if copy else t('goal.practice_one'))) | replace('`', '') }}
+{%- endmacro %}
+
+{% macro role_fields(selection) %}
+  <fieldset class="goal-field">
+    <legend>{{ label('track') }}</legend>
+    <div class="goal-options">
+      {% for track in ['python_backend', 'java_backend'] %}
+        <label class="goal-option">
+          <input type="radio" name="track" value="{{ track }}" {% if selection.track == track %}checked{% endif %} required>
+          <span class="goal-check">{{ icon('check', 15) }}</span>
+          <img src="/static/img/{{ track.split('_')[0] }}-mark.svg" alt="" width="30" height="30">
+          <strong>{{ track_name(track) }}</strong>
+        </label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <fieldset class="goal-field">
+    <legend>{{ label('level') }}</legend>
+    <div class="goal-options">
+      {% for level in ['intern', 'fresher'] %}
+        <label class="goal-option">
+          <input type="radio" name="level" value="{{ level }}" {% if selection.level == level %}checked{% endif %} required>
+          <span class="goal-check">{{ icon('check', 15) }}</span>
+          <strong>{{ level | capitalize }}</strong>
+          <small>{{ label(level) }}</small>
+        </label>
+      {% endfor %}
+    </div>
+  </fieldset>
+{% endmacro %}
+
+{% macro day_fields(selection, show_count=false) %}
+  {% set days = selection.pending_days or selection.weekly_days %}
+  <fieldset class="goal-field goal-freq">
+    <legend{% if show_count %} class="goal-sr"{% endif %}>{{ label('days') }}</legend>
+    {% if show_count %}
+      <div class="goal-count" aria-hidden="true">
+        <output data-goal-count>{{ days }}</output>
+        <span data-goal-unit data-singular="{{ t('goal.unit_one') }}" data-plural="{{ t('goal.unit') }}">{{ t('goal.unit_one' if days == 1 else 'goal.unit') }}</span>
+      </div>
+    {% endif %}
+    <div class="goal-days">
+      {% for day in range(1, 8) %}
+        <label class="goal-day">
+          <input type="radio" name="days" value="{{ day }}" {% if day == days %}checked{% endif %} required>
+          <span>{{ day }}</span>
+        </label>
+      {% endfor %}
+    </div>
+  </fieldset>
+{% endmacro %}
+
+{% macro summary(selection) %}
+  <dl class="goal-summary">
+    <div><dt>{{ icon('code', 20) }} {{ label('track') }}</dt><dd>{{ track_name(selection.track) }}</dd></div>
+    <div><dt>{{ icon('user', 20) }} {{ label('level') }}</dt><dd>{{ selection.level | capitalize }}</dd></div>
+    <div><dt>{{ icon('calendar', 20) }} {{ label('frequency') }}</dt>
+      <dd data-i18n="{{ 'goal.weekly_one' if selection.weekly_days == 1 else 'goal.weekly' }}" data-i18n-params='{"n":{{ selection.weekly_days }}}'>{{ t('goal.weekly_one' if selection.weekly_days == 1 else 'goal.weekly', n=selection.weekly_days) }}</dd>
+    </div>
+  </dl>
+{% endmacro %}
+
+{% macro pending(selection) %}
+  {% if selection and selection.pending_days %}
+    {% set key = 'goal.pending_one' if selection.pending_days == 1 else 'goal.pending' %}
+    {% set date = selection.pending_from.strftime('%d/%m') %}
+    <p class="goal-pending">{{ icon('calendar', 16) }} <span data-i18n="{{ key }}" data-i18n-params='{"n":{{ selection.pending_days }},"date":"{{ date }}"}'>{{ t(key, date=date, n=selection.pending_days) }}</span></p>
+  {% endif %}
+{% endmacro %}
+
+{% macro edit_link(origin) %}
+  <a class="goal-link" data-goal-open href="/goals?origin={{ origin }}" aria-haspopup="dialog" aria-controls="goal-editor">
+    {{ label('edit') }} {{ icon('edit', 16) }}
+  </a>
+{% endmacro %}
+
+{% macro editor(dashboard, origin) %}
+  {% if dashboard and dashboard.goal %}
+    {% set goal = dashboard.goal %}
+    {% set date = dashboard.progress.next_monday.strftime('%d/%m') %}
+    <dialog class="goal-editor" id="goal-editor" aria-labelledby="goal-editor-title">
+      <form method="post" action="/goals" class="goal-edit-form" data-goal-form>
+        <input type="hidden" name="origin" value="{{ origin }}">
+        <header>
+          <div>
+            <h2 id="goal-editor-title">{{ label('edit_title') }}</h2>
+            <p>{{ label('edit_info') }}</p>
+          </div>
+          <button type="button" class="goal-dismiss" data-goal-close autofocus aria-label="{{ t('goal.close') }}" data-i18n-aria-label="goal.close">{{ icon('close', 20) }}</button>
+        </header>
+        <div class="goal-editor-body">
+          {{ role_fields(goal) }}
+          {{ day_fields(goal) }}
+          <aside class="goal-note goal-note--blue">
+            {{ icon('calendar', 20) }}
+            <div>
+              <strong data-i18n="goal.next_week" data-i18n-params='{"date":"{{ date }}"}'>{{ t('goal.next_week', date=date) }}</strong>
+              {% set key = 'goal.unchanged_one' if goal.weekly_days == 1 else 'goal.unchanged' %}
+              <p data-i18n="{{ key }}" data-i18n-params='{"n":{{ goal.weekly_days }}}'>{{ t(key, n=goal.weekly_days) }}</p>
+            </div>
+          </aside>
+        </div>
+        <footer class="goal-actions">
+          <button class="btn btn--secondary" type="button" data-goal-close>{{ label('cancel') }}</button>
+          <button class="btn btn--primary" type="submit" data-busy-text="{{ t('goal.busy') }}">{{ label('apply') }} {{ icon('check', 17) }}</button>
+        </footer>
+      </form>
+    </dialog>
+  {% endif %}
+{% endmacro %}

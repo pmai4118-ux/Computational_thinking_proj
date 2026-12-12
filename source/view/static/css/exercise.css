@@ -1,4 +1,6 @@
-/* Notebook V2 Targeted Exercise Styles (D07) */
+/* Targeted Exercise Styles — Figma Redesign V3 (F8 / F8b)
+ * Warm Paper cards, terracotta ReasonBox, Editorial Cobalt actions, and clean empty/error states.
+ */
 
 .v2-exercise-page {
   display: flex;
@@ -64,12 +66,12 @@
   border-left: 3px solid var(--primary-default);
 }
 
-/* Reason Box at Top of Each Card (Figma D07) */
+/* Reason Box at Top of Each Card (F8 ReasonBox) */
 .v2-reason-box {
   padding: 12px 16px;
-  border-left: 3px solid var(--status-unmet-text, #B4321F);
-  background: var(--bg-canvas, #F7F5F0);
-  border-radius: 0 var(--radius-md, 8px) var(--radius-md, 8px) 0;
+  border-left: 3px solid var(--status-partial-text);
+  background: var(--bg-canvas);
+  border-radius: 0 var(--radius-sm, 8px) var(--radius-sm, 8px) 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -79,9 +81,9 @@
   margin: 0;
   font-family: var(--font-sans);
   font-size: 0.8125rem;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.4;
-  color: var(--status-unmet-text, #B4321F);
+  color: var(--status-partial-text);
 }
 
 .v2-reason-box p {
@@ -125,8 +127,8 @@
   align-items: center;
   padding: 4px 10px;
   border-radius: 6px;
-  background: var(--type-case-bg, #E6F4F1);
-  color: var(--type-case-text, #0A6E64);
+  background: var(--chip-case-bg);
+  color: var(--chip-case-text);
   font-family: var(--font-sans);
   font-size: 0.78125rem;
   font-weight: 500;
@@ -139,7 +141,7 @@
   gap: 6px;
   padding: 4px 10px;
   border-radius: 6px;
-  background: var(--bg-sunken, #EFECE4);
+  background: var(--bg-sunken);
   color: var(--text-secondary);
   font-family: var(--font-sans);
   font-size: 0.78125rem;
@@ -300,6 +302,61 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+}
+
+/* F8b Empty & Error State Cards */
+.v2-exercise-state-card {
+  padding: 24px 26px;
+  border-radius: var(--radius-lg, 14px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.v2-exercise-state-card[hidden] {
+  display: none;
+}
+
+.v2-exercise-state-card--error {
+  background: var(--status-error-bg);
+  border: 1px solid var(--status-error-border);
+  color: var(--status-error-text);
+}
+
+.v2-exercise-state-card__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-primary);
+}
+
+.v2-exercise-state-card__head svg {
+  color: var(--primary-default);
+  flex-shrink: 0;
+}
+
+.v2-exercise-state-card--error .v2-exercise-state-card__head,
+.v2-exercise-state-card--error .v2-exercise-state-card__head svg {
+  color: var(--status-error-text);
+}
+
+.v2-exercise-state-card h2 {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.44;
+}
+
+.v2-exercise-state-card p {
+  margin: 0;
+  max-width: 68ch;
+  font-size: 0.875rem;
+  line-height: 1.58;
+}
+
+.v2-exercise-state-card--error p {
+  color: var(--text-primary);
 }
 
 @media (max-width: 48rem) {

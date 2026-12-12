@@ -65,7 +65,7 @@ def test_dashboard_empty_state_top_navigation_and_three_card_layout(tmp_path: Pa
         dash_idx = navigation.index('href="/dashboard"')
         interview_idx = navigation.index('href="/interview"')
         assert dash_idx < interview_idx
-        assert "Tổng quan" in navigation
+        assert "Hôm nay" in navigation
 
         # Dashboard SSR page
         page = client.get("/dashboard")
@@ -100,7 +100,10 @@ def test_dashboard_empty_state_top_navigation_and_three_card_layout(tmp_path: Pa
         assert "dash-heatmap-readout" not in page.text
         assert 'value="90d"' not in page.text
         assert "dash-activity-section" in page.text
-        assert page.text.index("dash-heatmap-card") < page.text.index("dash-activity-section")
+        assert "data-dash-hm4w-grid" in page.text
+        assert "data-dash-activity-host" in page.text
+        assert page.text.index("data-dash-hm4w-grid") < page.text.index("data-dash-activity-host")
+        assert 'id="dash-year-modal"' in page.text
         assert "Gamification" not in page.text
         # Public translation catalogs contain arbitrary key hashes; inspect the
         # visible page rather than matching digits inside its JSON bootstrap.
@@ -188,10 +191,10 @@ def test_dashboard_updates_in_real_time_across_session_lifecycle_and_isolates_ow
         assert sum(b["solved"] for b in live["kpis"]["difficulty_breakdown"]) == 1
         assert live["kpis"]["experience_points"] == 10
         assert live["kpis"]["code_answered_count"] == 1
-        assert live["kpis"]["current_streak_days"] == 0
-        assert live["kpis"]["longest_streak_days"] == 0
+        assert live["kpis"]["current_streak_days"] == 1
+        assert live["kpis"]["longest_streak_days"] == 1
         assert live["heatmap"]["total_activities_52w"] >= 2
-        assert live["heatmap"]["total_active_days_52w"] == 0
+        assert live["heatmap"]["total_active_days_52w"] == 1
         today_cells = [d for d in live["heatmap"]["days"] if d["is_today"]]
         assert len(today_cells) == 1
         assert today_cells[0]["answers_count"] == 1
@@ -324,11 +327,12 @@ def test_dashboard_service_keeps_unresolved_distinct_from_zero_and_computes_stre
     assert summary.kpis.decidable_evaluations_count == 1
     assert summary.kpis.unresolved_evaluations_count == 1
     assert summary.kpis.evaluated_answers_count == 2
-    # Active-day and streak counting are intentionally disabled on the Dashboard.
-    assert summary.kpis.current_streak_days == 0
-    assert summary.kpis.longest_streak_days == 0
+    # Submissions count even when rubric evidence remains unresolved.
+    assert summary.kpis.current_streak_days == 2
+    assert summary.kpis.longest_streak_days == 2
     assert summary.kpis.streak_goal_days == 7
-    assert summary.heatmap.total_active_days_52w == 0
+    assert summary.heatmap.total_active_days_52w == 2
+    assert summary.heatmap.total_active_days_90d == 2
 
 
 @pytest.mark.parametrize("scores, expected", [((6, 0), 50.0), ((3, 6), 62.5), ((0, 0), 0.0)])
@@ -953,7 +957,7 @@ def test_dashboard_year_filter_and_activity_events_for_prior_years(
         assert prior_payload["heatmap"]["available_years"] == [prior_year]
         assert len(prior_payload["heatmap"]["days"]) in (365, 366)
         assert prior_payload["heatmap"]["total_activities_52w"] == 2
-        assert prior_payload["heatmap"]["total_active_days_52w"] == 0
+        assert prior_payload["heatmap"]["total_active_days_52w"] == 1
 
         events = prior_payload["activity_events"]
         assert len(events) == 2

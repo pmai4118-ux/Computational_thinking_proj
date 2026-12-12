@@ -31,6 +31,11 @@ def test_u04_review_page_is_bound_to_the_owned_session_and_answer(
     response_en = ui_client.get(review_path + "&lang=en")
     assert response_en.status_code == 200
     assert 'In “By criterion”' in response_en.text
+    for page in (response, response_en):
+        assert 'id="answer-source"' in page.text
+        assert 'id="copy-answer-btn"' in page.text
+        assert 'v2-locked-pill' not in page.text
+        assert 'detail-answer-meta' not in page.text
 
 
 def test_u04_keeps_null_scores_unresolved_reasons_and_codepoint_offsets() -> None:

@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% set nav_active = "setup" %}
 {% set is_retryable_fail = (report and report.result.status.value == "failed" and report.result.retryable) or (not report and can_retry) %}
+{% set active_lang = current_lang() %}
 
 {% block title %}{{ t('page.result_title') }}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/results.css?v={{ asset_v | default('20261204-v3') }}">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/results.css?v={{ asset_v | default('20261212-v3') }}">{% endblock %}
 
 {% block global_alerts %}{% endblock %}
 {% block content %}
@@ -50,7 +51,7 @@
       <div class="v2-evidence-score-box">
         {% if report.result.total_score is not none %}
           <div class="v2-evidence-score-row">
-            <span class="badge badge--met">{{ icon('check-circle', 14) }} {{ 'Đã đánh giá' | tr }}</span>
+            <span class="badge badge--met">{{ icon('check-circle', 14) }} {{ 'Đạt' | tr if report.result.total_score == report.result.maximum_score else ('Đã đánh giá' | tr) }}</span>
             <strong class="v2-evidence-score-total">{{ report.result.total_score }} / {{ report.result.maximum_score }}</strong>
           </div>
           <span class="sr-only">{{ 'Tổng điểm:' | tr }} {{ report.result.total_score }}/{{ report.result.maximum_score }}</span>
@@ -68,51 +69,31 @@
     {% endif %}
   </header>
 
-  {% if report and report.result.status.value == "pending" %}
-    <div class="alert alert--status" role="status">
-      <p style="margin: 0 0 10px;">{{ 'Câu trả lời đang chờ đánh giá nền. Câu trả lời gốc đã được lưu.' | tr }}</p>
-      <a class="btn btn--secondary btn--sm" href="/sessions/{{ session_id }}/answers/{{ answer_id }}/result?revision={{ revision }}">{{ 'Tải lại trạng thái' | tr }}</a>
-    </div>
-  {% elif report and report.result.status.value == "processing" %}
-    <div class="alert alert--status" role="status">
-      <p style="margin: 0 0 10px;">{{ 'Đánh giá đang được xử lý. Câu trả lời gốc đã được lưu.' | tr }}</p>
-      <a class="btn btn--secondary btn--sm" href="/sessions/{{ session_id }}/answers/{{ answer_id }}/result?revision={{ revision }}">{{ 'Tải lại trạng thái' | tr }}</a>
-    </div>
-  {% elif report and report.result.status.value == "failed" %}
-    <div class="alert alert--error stack" role="alert">
-      <div>
-        <p style="margin: 0 0 6px;"><strong>{{ 'Đánh giá chưa hoàn tất. Câu trả lời gốc vẫn được lưu.' | tr }}</strong></p>
-        {% if report.result.failure_message %}<p style="margin: 0;">{{ report.result.failure_message }}</p>{% endif %}
-        {% if report.result.failure_code %}<p class="form-hint" style="margin: 4px 0 0;">{{ 'Mã lỗi:' | tr }} <code>{{ report.result.failure_code }}</code></p>{% endif %}
+  {% if not report %}
+    <div class="v2-grading-state{% if error_message %} v2-grading-state--error{% endif %}" role="{{ 'alert' if error_message else 'status' }}">
+      <div class="v2-grading-state__head">
+        {{ icon('alert-circle' if error_message else 'clock', 18) }}
+        <strong>{{ 'Chưa có kết quả đánh giá hoàn tất cho bài này. Bài gốc vẫn được lưu.' | tr }}</strong>
       </div>
-      {% if report.result.retryable %}
-        <form method="post" action="/sessions/{{ session_id }}/answers/{{ answer_id }}/evaluate?revision={{ revision }}">
-          <button type="submit" class="btn btn--primary">{{ icon('refresh', 15) }} <span>{{ 'Thử đánh giá lại' | tr }}</span></button>
-        </form>
-      {% else %}
-        <p class="form-hint" style="margin: 0;">{{ 'Lượt gửi này không thể chấm lại trực tiếp. Hãy quay lại phiên để chỉnh sửa và gửi bản trả lời mới sau khi khắc phục lỗi, hoặc kết thúc sớm phiên.' | tr }}</p>
+      {% if error_message %}
+        <p class="v2-grading-state__body">{{ error_message }}{% if recovery_action %} {{ recovery_action }}{% endif %}</p>
       {% endif %}
+      <div class="v2-grading-state__actions">
+        {% if can_retry %}
+          <form method="post" action="/sessions/{{ session_id }}/answers/{{ answer_id }}/evaluate?revision={{ revision }}">
+            <button type="submit" class="btn btn--primary">{{ icon('refresh', 15) }} <span>{{ 'Thử đánh giá lại' | tr }}</span></button>
+          </form>
+        {% else %}
+          <p class="form-hint" style="margin: 0;">{{ 'Hãy quay lại phiên để chỉnh sửa và gửi bản trả lời mới sau khi khắc phục lỗi, hoặc kết thúc sớm phiên.' | tr }}</p>
+        {% endif %}
+        <a class="btn btn--ghost" href="/sessions/{{ session_id }}/summary">{{ 'Về tổng kết phiên' | tr }}</a>
+      </div>
     </div>
-  {% elif not report %}
-    <p>{{ 'Chưa có kết quả đánh giá hoàn tất cho bài này. Bài gốc vẫn được lưu.' | tr }}</p>
-    {% if error_message %}<div class="alert alert--error" role="alert">{{ error_message }} {% if recovery_action %}{{ recovery_action }}{% endif %}</div>{% endif %}
-    {% if can_retry %}
-      <form method="post" action="/sessions/{{ session_id }}/answers/{{ answer_id }}/evaluate?revision={{ revision }}">
-        <button type="submit" class="btn btn--primary">{{ icon('refresh', 15) }} <span>{{ 'Thử đánh giá lại' | tr }}</span></button>
-      </form>
-    {% else %}
-      <p class="form-hint">{{ 'Hãy quay lại phiên để chỉnh sửa và gửi bản trả lời mới sau khi khắc phục lỗi, hoặc kết thúc sớm phiên.' | tr }}</p>
-    {% endif %}
-  {% endif %}
-
-  {% if report and report.result.status.value == "completed" %}
+  {% elif report.result.status.value == "completed" %}
     <div class="v2-lens-grid">
       <section class="card v2-lens-answer-card" aria-labelledby="answer-heading">
         <div class="v2-lens-answer-head">
-          <div class="v2-lens-answer-head__title">
-            <h2 id="answer-heading">{{ 'Câu trả lời gốc' | tr }}</h2>
-            <span class="v2-locked-pill">{{ 'Bản nộp đã khóa' | tr }}</span>
-          </div>
+          <h2 id="answer-heading">{{ 'Câu trả lời gốc' | tr }}</h2>
         </div>
         <div class="answer-source answer-document v2-lens-answer-body" data-answer-document>{{ report.result.answer_text }}</div>
       </section>
@@ -127,17 +108,17 @@
                 {% if is_unresolved %}
                   <span class="badge badge--unresolved">{{ icon('help-circle', 14) }} {{ 'Chưa đủ bằng chứng' | tr }}</span>
                   <span class="v2-unresolved-score-note">{{ 'Chưa tính điểm' | tr }}</span>
-                {% elif check.score > 0 and check.max_score > 0 and check.score < check.max_score %}
-                  <span class="badge badge--partial">{{ icon('partial-circle', 14) }} {{ 'Cần bổ sung' | tr }} · {{ check.score }}/{{ check.max_score }}</span>
                 {% elif check.status.value == "met" %}
                   <span class="badge badge--met">{{ icon('check-circle', 14) }} {{ 'Đạt' | tr }} · {{ check.score }}/{{ check.max_score }}</span>
+                {% elif check.score > 0 and check.max_score > 0 and check.score < check.max_score %}
+                  <span class="badge badge--partial">{{ icon('partial-circle', 14) }} {{ 'Cần bổ sung' | tr }} · {{ check.score }}/{{ check.max_score }}</span>
                 {% else %}
-                  <span class="badge badge--unmet">{{ icon('x-circle', 14) }} {{ 'Chưa đạt' | tr }} · {{ check.score }}/{{ check.max_score }}</span>
+                  <span class="badge badge--unmet">{{ icon('partial-circle', 14) }} {{ 'Cần bổ sung' | tr }} · {{ check.score }}/{{ check.max_score }}</span>
                 {% endif %}
               </div>
               <h3 class="criterion-button__title">{{ check.criterion_label }}</h3>
               {% for item in check.evidence %}
-                {% if item.quote %}<blockquote class="evidence-quote">“{{ item.quote }}”</blockquote>
+                {% if item.quote %}<blockquote class="evidence-quote"><strong>{{ 'Trích từ bài làm của bạn' | tr }}</strong><p>“{{ item.quote }}”</p></blockquote>
                 {% elif item.observation %}<p class="form-hint">{{ 'Căn cứ quan sát:' | tr }} {{ item.observation }}</p>{% endif %}
                 {% if item.translation_originals %}
                   <details class="feedback-original"><summary>{{ t('content.original') }}</summary>{% for original in item.translation_originals.values() %}<p>{{ original }}</p>{% endfor %}</details>
@@ -153,16 +134,60 @@
         </div>
       </section>
     </div>
-  {% elif report %}
-    <section class="card v2-lens-answer-card" style="position: static; max-height: none;" aria-labelledby="answer-heading">
-      <div class="v2-lens-answer-head">
-        <div class="v2-lens-answer-head__title">
+  {% else %}
+    <!-- F7c Evidence Lens Split Consolidation: Locked Answer on Left + Grading State Block on Right -->
+    <div class="v2-lens-grid">
+      <section class="card v2-lens-answer-card" aria-labelledby="answer-heading">
+        <div class="v2-lens-answer-head">
           <h2 id="answer-heading">{{ 'Câu trả lời gốc' | tr }}</h2>
-          <span class="v2-locked-pill">{{ 'Bản nộp đã khóa' | tr }}</span>
         </div>
-      </div>
-      <div class="answer-source answer-document v2-lens-answer-body" data-answer-document>{{ report.result.answer_text }}</div>
-    </section>
+        <div class="answer-source answer-document v2-lens-answer-body" data-answer-document>{{ report.result.answer_text }}</div>
+      </section>
+
+      <aside class="v2-grading-state v2-lens-grading-card{% if report.result.status.value == 'processing' %} v2-grading-state--grading{% elif report.result.status.value == 'failed' %} v2-grading-state--error{% endif %}" role="{{ 'alert' if report.result.status.value == 'failed' else 'status' }}">
+        {% if report.result.status.value == "pending" %}
+          <div class="v2-grading-state__head">
+            {{ icon('clock', 18) }}
+            <strong>{{ 'Queued for grading' if active_lang == 'en' else 'Chờ chấm' }}</strong>
+          </div>
+          <p class="v2-grading-state__body">{{ 'Câu trả lời đang chờ đánh giá nền. Câu trả lời gốc đã được lưu.' | tr }}</p>
+          <span class="v2-grading-state__safe-pill">{{ 'Saved safely · Readable & copyable on the left' if active_lang == 'en' else 'Bài đã lưu an toàn · Có thể sao chép bên trái' }}</span>
+          <div class="v2-grading-state__actions">
+            <a class="btn btn--secondary btn--sm" href="/sessions/{{ session_id }}/answers/{{ answer_id }}/result?revision={{ revision }}">{{ icon('refresh', 14) }} <span>{{ 'Tải lại trạng thái' | tr }}</span></a>
+            <a class="btn btn--ghost btn--sm" href="/sessions/{{ session_id }}/summary">{{ 'Về tổng kết phiên' | tr }}</a>
+          </div>
+        {% elif report.result.status.value == "processing" %}
+          <div class="v2-grading-state__head">
+            {{ icon('loader', 18) }}
+            <strong>{{ 'Grading…' if active_lang == 'en' else 'Đang chấm…' }}</strong>
+          </div>
+          <p class="v2-grading-state__body">{{ 'Đánh giá đang được xử lý. Câu trả lời gốc đã được lưu.' | tr }}</p>
+          <span class="v2-grading-state__safe-pill">{{ 'Saved safely · Readable & copyable on the left' if active_lang == 'en' else 'Bài đã lưu an toàn · Có thể sao chép bên trái' }}</span>
+          <div class="v2-grading-state__actions">
+            <a class="btn btn--secondary btn--sm" href="/sessions/{{ session_id }}/answers/{{ answer_id }}/result?revision={{ revision }}">{{ icon('refresh', 14) }} <span>{{ 'Tải lại trạng thái' | tr }}</span></a>
+            <a class="btn btn--ghost btn--sm" href="/sessions/{{ session_id }}/summary">{{ 'Về tổng kết phiên' | tr }}</a>
+          </div>
+        {% elif report.result.status.value == "failed" %}
+          <div class="v2-grading-state__head">
+            {{ icon('alert-circle', 18) }}
+            <strong>{{ 'Grading failed' if active_lang == 'en' else 'Chấm lỗi' }}</strong>
+          </div>
+          <p class="v2-grading-state__body">{{ 'Đánh giá chưa hoàn tất. Câu trả lời gốc vẫn được lưu.' | tr }}{% if report.result.failure_message %} {{ report.result.failure_message }}{% endif %}</p>
+          {% if report.result.failure_code %}<p class="form-hint" style="margin: 0;">{{ 'Mã lỗi:' | tr }} <code>{{ report.result.failure_code }}</code></p>{% endif %}
+          <span class="v2-grading-state__safe-pill">{{ 'Saved safely · Readable & copyable on the left' if active_lang == 'en' else 'Bài đã lưu an toàn · Có thể sao chép bên trái' }}</span>
+          <div class="v2-grading-state__actions">
+            {% if report.result.retryable %}
+              <form method="post" action="/sessions/{{ session_id }}/answers/{{ answer_id }}/evaluate?revision={{ revision }}">
+                <button type="submit" class="btn btn--primary">{{ icon('refresh', 15) }} <span>{{ 'Thử đánh giá lại' | tr }}</span></button>
+              </form>
+            {% else %}
+              <p class="form-hint" style="margin: 0;">{{ 'Lượt gửi này không thể chấm lại trực tiếp. Hãy quay lại phiên để chỉnh sửa và gửi bản trả lời mới sau khi khắc phục lỗi, hoặc kết thúc sớm phiên.' | tr }}</p>
+            {% endif %}
+            <a class="btn btn--ghost" href="/sessions/{{ session_id }}/summary">{{ 'Về tổng kết phiên' | tr }}</a>
+          </div>
+        {% endif %}
+      </aside>
+    </div>
   {% endif %}
 
   <footer class="card v2-evidence-footer">

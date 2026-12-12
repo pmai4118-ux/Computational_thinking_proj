@@ -62,11 +62,18 @@ def _normalize_language(language: str) -> Literal["python", "java"]:
     return "java"
 
 
+class PlanChanged(RepositoryError):
+    """Another tab changed the plan after preview."""
+
+
 @runtime_checkable
 class LearningPathRepository(Protocol):
     """Persistence contract for owner-scoped active learning plans and completed item keys."""
 
-    def save_active_plan(self, record: SavedLearningPlanRecord) -> SavedLearningPlanRecord: ...
+    def save_active_plan(
+        self, record: SavedLearningPlanRecord, *, progress_keys: tuple[str, ...] | None = None,
+        expected: SavedLearningPlanRecord | None = None, check_current: bool = False,
+    ) -> SavedLearningPlanRecord: ...
 
     def get_active_plan(
         self,
@@ -162,7 +169,10 @@ class SQLiteLearningPathRepository:
             updated_at=_iso_to_dt(str(row["updated_at"])),
         )
 
-    def save_active_plan(self, record: SavedLearningPlanRecord) -> SavedLearningPlanRecord:
+    def save_active_plan(
+        self, record: SavedLearningPlanRecord, *, progress_keys: tuple[str, ...] | None = None,
+        expected: SavedLearningPlanRecord | None = None, check_current: bool = False,
+    ) -> SavedLearningPlanRecord:
         lang = _normalize_language(record.language)
         normalized = replace(record, language=lang, is_active=True)
         req_json = json.dumps(normalized.request_payload, ensure_ascii=False)
@@ -171,6 +181,29 @@ class SQLiteLearningPathRepository:
         updated_iso = _dt_to_iso(normalized.updated_at)
         try:
             with self._connect() as conn, conn:
+                conn.execute("BEGIN IMMEDIATE")
+                scope = (normalized.owner_token_hash, lang, normalized.catalog_version)
+                if check_current:
+                    row = conn.execute(
+                        "SELECT * FROM learning_plans WHERE owner_token_hash=? AND language=? AND is_active=1",
+                        scope[:2],
+                    ).fetchone()
+                    if (self._row_to_plan(row) if row else None) != expected:
+                        raise PlanChanged("Plan changed")
+                if progress_keys is not None:
+                    existing = {row[0] for row in conn.execute(
+                        """SELECT item_key FROM learning_progress WHERE owner_token_hash=?
+                           AND language=? AND catalog_version=?""", scope)}
+                    wanted = set(progress_keys)
+                    conn.executemany(
+                        """DELETE FROM learning_progress WHERE owner_token_hash=? AND language=?
+                           AND catalog_version=? AND item_key=?""",
+                        [(*scope, key) for key in existing - wanted],
+                    )
+                    conn.executemany(
+                        "INSERT INTO learning_progress VALUES (?,?,?,?,?)",
+                        [(*scope, key, updated_iso) for key in wanted - existing],
+                    )
                 conn.execute(
                     """
                     UPDATE learning_plans
@@ -361,10 +394,27 @@ class InMemoryLearningPathRepository:
         self._plans: dict[str, SavedLearningPlanRecord] = {}
         self._progress: dict[tuple[str, str, str, str], LearningProgressItem] = {}
 
-    def save_active_plan(self, record: SavedLearningPlanRecord) -> SavedLearningPlanRecord:
+    def save_active_plan(
+        self, record: SavedLearningPlanRecord, *, progress_keys: tuple[str, ...] | None = None,
+        expected: SavedLearningPlanRecord | None = None, check_current: bool = False,
+    ) -> SavedLearningPlanRecord:
         lang = _normalize_language(record.language)
         normalized = replace(record, language=lang, is_active=True)
         with self._lock:
+            scope = (normalized.owner_token_hash, lang, normalized.catalog_version)
+            if check_current:
+                active = next((p for p in self._plans.values() if p.is_active and
+                               (p.owner_token_hash, p.language) == scope[:2]), None)
+                if active != expected:
+                    raise PlanChanged("Plan changed")
+            if progress_keys is not None:
+                wanted = set(progress_keys)
+                for key in list(self._progress):
+                    if key[:3] == scope and key[3] not in wanted:
+                        del self._progress[key]
+                for item_key in wanted:
+                    key = (*scope, item_key)
+                    self._progress.setdefault(key, LearningProgressItem(*key, normalized.updated_at))
             for pid, existing in list(self._plans.items()):
                 if (
                     existing.owner_token_hash == normalized.owner_token_hash

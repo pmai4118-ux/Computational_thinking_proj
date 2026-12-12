@@ -154,6 +154,7 @@ def test_web_provider_timeout_keeps_answer_and_allows_explicit_retry(tmp_path: P
         assert page.status_code == 200
         assert "Mã lỗi:" in page.text
         assert "Thử đánh giá lại" in page.text
+        assert "v2-locked-pill" not in page.text
 
         provider.interpret.side_effect = FixtureProvider().interpret
         retried = client.post(
@@ -163,6 +164,10 @@ def test_web_provider_timeout_keeps_answer_and_allows_explicit_retry(tmp_path: P
         assert retried.status_code == 200
         wait_for_evaluation_queue(app)
         assert client.get(result_url).json()["result"]["status"] == "completed"
+        finished = client.get(f"/sessions/{session_id}/answers/{answer['answer_id']}/result?revision=1")
+        assert finished.status_code == 200
+        assert "Original answer remains saved." in finished.text
+        assert "v2-locked-pill" not in finished.text
 
 
 def test_web_processing_state_offers_refresh_without_duplicate_retry(tmp_path: Path) -> None:

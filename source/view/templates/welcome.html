@@ -5,8 +5,8 @@
 {% block title %}{{ 'Trang chủ — interviewUS' | tr }}{% endblock %}
 {% block body_class %}home-page{% endblock %}
 {% block extra_head %}
-  <link rel="stylesheet" href="/static/css/homepage.css?v={{ asset_v | default('20261204-v3') }}">
-  <link rel="stylesheet" href="/static/css/practice_guide.css?v={{ asset_v | default('20261204-v3') }}">
+  <link rel="stylesheet" href="/static/css/homepage.css?v={{ asset_v | default('20261211-v3') }}">
+  <link rel="stylesheet" href="/static/css/practice_guide.css?v={{ asset_v | default('20261211-v3') }}">
 {% endblock %}
 
 {% block public_header %}
@@ -17,7 +17,6 @@
         {{ brand_symbol('v2-home-brand__mark', 30) }}
         <span class="v2-home-brand__copy">
           <span class="v2-home-brand__name">interviewUS</span>
-          <span class="v2-home-brand__sub" data-i18n-phrase="Sổ tay phỏng vấn">{{ 'Sổ tay phỏng vấn' | tr }}</span>
         </span>
       </a>
       {% if demo_mode_label %}
@@ -27,7 +26,7 @@
 
     {% if account_authenticated %}
       <nav class="v2-public-nav" aria-label="{{ 'Điều hướng nhanh' | tr }}" data-i18n-aria-label-phrase="Điều hướng nhanh" id="app-navigation">
-        <a href="/dashboard" data-i18n-phrase="Hôm nay · Tổng quan">{{ 'Hôm nay · Tổng quan' | tr }}</a>
+        <a href="/dashboard" data-i18n-phrase="Hôm nay">{{ 'Hôm nay' | tr }}</a>
         <a href="/interview" data-i18n-phrase="Phỏng vấn thử">{{ 'Phỏng vấn thử' | tr }}</a>
         <a class="v2-public-nav__primary-link" href="/question-bank" data-i18n="nav.question_bank">{{ t('nav.question_bank') }}</a>
         <a href="/learning-path" data-i18n="nav.learning_path">{{ t('nav.learning_path') }}</a>
@@ -55,12 +54,14 @@
 
 {% block content %}
 <div class="v2-home" aria-labelledby="welcome-heading" data-locale-in-place>
-  <!-- Section 1: D00 Asymmetric Editorial Hero + Evidence Lens Specimen -->
+  <!-- Section 1: F9 / D00v3 Asymmetric Editorial Hero + Evidence Lens Specimen -->
   <section class="v2-home-hero">
     <div class="v2-home-hero__copy">
-      <h1 id="welcome-heading" class="v2-home-hero__title" data-i18n="home.hero_title">{{ t('home.hero_title') }}</h1>
+      <span class="v2-home-eyebrow-chip" data-i18n-phrase="Luyện tự luận phỏng vấn Backend · Tiếng Việt">{{ 'Luyện tự luận phỏng vấn Backend · Tiếng Việt' | tr }}</span>
 
-      <p class="v2-home-hero__lead" data-i18n="home.hero_lead">{{ t('home.hero_lead') }}</p>
+      <h1 id="welcome-heading" class="v2-home-hero__title" data-i18n-phrase="Luyện trả lời kỹ thuật có căn cứ từ chính bài làm của bạn.">{{ 'Luyện trả lời kỹ thuật có căn cứ từ chính bài làm của bạn.' | tr }}</h1>
+
+      <p class="v2-home-hero__lead" data-i18n-phrase="Trả lời tình huống Backend bằng tiếng Việt. Mỗi tiêu chí rubric được đối chiếu với đúng câu chữ bạn viết, nên bạn biết vì sao mình được điểm và cần bổ sung gì.">{{ 'Trả lời tình huống Backend bằng tiếng Việt. Mỗi tiêu chí rubric được đối chiếu với đúng câu chữ bạn viết, nên bạn biết vì sao mình được điểm và cần bổ sung gì.' | tr }}</p>
 
       <div class="v2-home-hero__actions">
         {% if account_authenticated %}
@@ -73,8 +74,17 @@
             {{ icon('arrow-right', 16) }}
             <span data-i18n-phrase="Bắt đầu luyện tập">{{ 'Bắt đầu luyện tập' | tr }}</span>
           </a>
+          <a class="btn btn--secondary v2-home-header-btn" href="/auth/login?next=%2Fdashboard" data-i18n="header.login">{{ t('header.login') }}</a>
         {% endif %}
       </div>
+
+      <p class="v2-home-hero__trust">
+        {% if active_lang == 'en' %}
+          Sign in or create an account to start a session · Questions from reviewed open-source banks.
+        {% else %}
+          Đăng nhập hoặc tạo tài khoản để bắt đầu phiên · Câu hỏi từ nguồn mở đã kiểm duyệt.
+        {% endif %}
+      </p>
 
       {% include "partials/practice_guide.html" %}
     </div>
@@ -117,18 +127,76 @@
     </figure>
   </section>
 
-  <!-- Practice tools -->
+  <!-- Section 2: How It Works in a 6–7 Question Session -->
+  <section class="v2-home-section" aria-labelledby="how-session-heading">
+    <h2 id="how-session-heading" class="v2-home-section__title">
+      {% if active_lang == 'en' %}
+        How a 6–7 question session works
+      {% else %}
+        Cách hoạt động trong một phiên 6–7 câu
+      {% endif %}
+    </h2>
+    <div class="v2-home-how-grid">
+      <article class="v2-home-how-card">
+        <span class="v2-home-how-card__step" data-i18n-phrase="Bước 01">{{ 'Bước 01' | tr }}</span>
+        <h3 data-i18n-phrase="Trả lời tự luận trong Focus Mode">{{ 'Trả lời tự luận trong Focus Mode' | tr }}</h3>
+        <p>
+          {% if active_lang == 'en' %}
+            6–7 questions spanning 4 areas: Knowledge, Technical Case, Algorithms, and AI Code Critique. Each answer saves safely as you go.
+          {% else %}
+            6–7 câu phủ trọn 4 nhóm: Kiến thức, Tình huống, Thuật toán và Phản biện code AI. Bài lưu an toàn từng câu.
+          {% endif %}
+        </p>
+      </article>
+
+      <article class="v2-home-how-card">
+        <span class="v2-home-how-card__step" data-i18n-phrase="Bước 02">{{ 'Bước 02' | tr }}</span>
+        <h3 data-i18n-phrase="Đối chiếu bút dạ trên Evidence Lens">{{ 'Đối chiếu bút dạ trên Evidence Lens' | tr }}</h3>
+        <p>
+          {% if active_lang == 'en' %}
+            Every rubric score links directly to your own sentences. Missing evidence stays flagged separately instead of counting as zero.
+          {% else %}
+            Mọi điểm tiêu chí dẫn thẳng tới câu chữ bạn viết. Chỗ còn thiếu căn cứ được đánh dấu riêng để bạn bổ sung.
+          {% endif %}
+        </p>
+      </article>
+
+      <article class="v2-home-how-card">
+        <span class="v2-home-how-card__step" data-i18n-phrase="Bước 03">{{ 'Bước 03' | tr }}</span>
+        <h3 data-i18n-phrase="Ôn đúng điểm thiếu & rẽ nhánh Replay">{{ 'Ôn đúng điểm thiếu & rẽ nhánh Replay' | tr }}</h3>
+        <p>
+          {% if active_lang == 'en' %}
+            Open open-source practice exercises, explore alternative trade-offs in Decision Replay, or add them to your weekly roadmap.
+          {% else %}
+            Mở bài ôn tập có nguồn mở, thử rẽ nhánh quyết định ở câu Tình huống hoặc thêm vào lộ trình tuần.
+          {% endif %}
+        </p>
+      </article>
+    </div>
+  </section>
+
+  <!-- Section 3: Technical Practice Toolkit -->
   <section class="v2-home-section" aria-labelledby="ecosystem-heading">
     <h2 id="ecosystem-heading" class="v2-home-section__title" data-i18n-phrase="Bộ công cụ luyện tập kỹ thuật">{{ 'Bộ công cụ luyện tập kỹ thuật' | tr }}</h2>
     <div class="v2-home-tools-grid">
       <article class="v2-home-tool-card">
-        <span class="v2-home-tool-card__icon">{{ icon('interview', 22) }}</span>
-        <h3><a class="v2-home-tool-card__link" href="/interview" data-i18n-phrase="Phỏng vấn thử">{{ 'Phỏng vấn thử' | tr }}</a></h3>
-        <p data-i18n="home.tools_interview_desc">{{ t('home.tools_interview_desc') }}</p>
+        <span class="v2-home-tool-card__icon">{{ icon('mic', 22) }}</span>
+        <h3>
+          <a class="v2-home-tool-card__link" href="/interview">
+            {% if active_lang == 'en' %}Mock interview (6–7 Qs){% else %}Phỏng vấn thử 6–7 câu{% endif %}
+          </a>
+        </h3>
+        <p>
+          {% if active_lang == 'en' %}
+            Core track: Java/Python Backend, rubric evaluation grounded in verbatim quotes.
+          {% else %}
+            Luồng chính: Java/Python Backend, chấm rubric có căn cứ trích dẫn.
+          {% endif %}
+        </p>
       </article>
 
       <article class="v2-home-tool-card">
-        <span class="v2-home-tool-card__icon">{{ icon('book', 22) }}</span>
+        <span class="v2-home-tool-card__icon">{{ icon('book-closed', 22) }}</span>
         <h3><a class="v2-home-tool-card__link" href="/question-bank" data-i18n-phrase="Kho câu hỏi đã duyệt">{{ 'Kho câu hỏi đã duyệt' | tr }}</a></h3>
         <p data-i18n-phrase="Tìm kiếm không dấu, lọc 4 dạng câu, đọc đề kèm nguồn & giấy phép.">{{ 'Tìm kiếm không dấu, lọc 4 dạng câu, đọc đề kèm nguồn & giấy phép.' | tr }}</p>
       </article>
@@ -140,9 +208,15 @@
       </article>
 
       <article class="v2-home-tool-card">
-        <span class="v2-home-tool-card__icon">{{ icon('route', 22) }}</span>
-        <h3><a class="v2-home-tool-card__link" href="/learning-path" data-i18n="nav.learning_path">{{ t('nav.learning_path') }}</a></h3>
-        <p data-i18n="home.tools_roadmap_desc">{{ t('home.tools_roadmap_desc') }}</p>
+        <span class="v2-home-tool-card__icon">{{ icon('map', 22) }}</span>
+        <h3><a class="v2-home-tool-card__link" href="/learning-path" data-i18n-phrase="Lộ trình & Phân tích JD">{{ 'Lộ trình & Phân tích JD' | tr }}</a></h3>
+        <p>
+          {% if active_lang == 'en' %}
+            Match JD requirements against your competency profile and build a weekly study plan.
+          {% else %}
+            Đối chiếu kỹ năng JD với hồ sơ và lập kế hoạch ôn tập theo tuần.
+          {% endif %}
+        </p>
       </article>
     </div>
   </section>

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -84,6 +84,8 @@ class DashboardActivityEventDTO(BaseModel):
     date: str
     timestamp: str
     event_type: str
+    session_kind: str
+    question_id: str | None
     session_id: str
     title: str
     kind_label: str
@@ -98,9 +100,11 @@ class DashboardSessionItemDTO(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     session_id: str
+    session_kind: str
     title: str
     kind_label: str
     created_label: str
+    track_label: str
     state: SchemaSessionState
     current_index: int = Field(ge=0)
     answered_count: int = Field(ge=0)
@@ -111,6 +115,36 @@ class DashboardSessionItemDTO(BaseModel):
     action_label: str
 
 
+class PracticeGoalDTO(BaseModel):
+    model_config = ConfigDict(frozen=True, from_attributes=True)
+
+    track: str
+    level: str
+    weekly_days: int = Field(ge=1, le=7)
+    pending_days: int | None = Field(default=None, ge=1, le=7)
+    pending_from: date | None = None
+
+
+class PracticeProgressDTO(BaseModel):
+    model_config = ConfigDict(frozen=True, from_attributes=True)
+
+    active_days: int = Field(ge=0, le=7)
+    available_days: int = Field(ge=0, le=7)
+    remaining_days: int | None = Field(ge=0, le=7)
+    percent: int | None = Field(ge=0, le=100)
+    practiced_today: bool
+    next_monday: date
+
+
+class PracticeSuggestionDTO(BaseModel):
+    model_config = ConfigDict(frozen=True, from_attributes=True)
+
+    question_id: str
+    title: str | None
+    reason: str
+    retry_criterion: str | None
+
+
 class DashboardResponseDTO(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -118,6 +152,11 @@ class DashboardResponseDTO(BaseModel):
     demo_mode_label: str | None = None
     resume_session_id: str | None = None
     has_pending_evaluations: bool
+    goal: PracticeGoalDTO | None
+    progress: PracticeProgressDTO
+    suggestion: PracticeSuggestionDTO | None
+    has_diagnostic: bool
+    study: dict | None = None
     kpis: DashboardKpisDTO
     heatmap: DashboardHeatmapDTO
     recent_sessions: tuple[DashboardSessionItemDTO, ...] = ()
@@ -131,6 +170,13 @@ def _to_dto(summary: DashboardSummary) -> DashboardResponseDTO:
         demo_mode_label=summary.demo_mode_label,
         resume_session_id=str(summary.resume_session_id) if summary.resume_session_id else None,
         has_pending_evaluations=summary.has_pending_evaluations,
+        goal=PracticeGoalDTO.model_validate(summary.goal) if summary.goal else None,
+        progress=PracticeProgressDTO.model_validate(summary.progress),
+        suggestion=(
+            PracticeSuggestionDTO.model_validate(summary.suggestion) if summary.suggestion else None
+        ),
+        has_diagnostic=summary.has_diagnostic,
+        study=summary.study,
         kpis=DashboardKpisDTO(
             answered_questions_total=summary.kpis.answered_questions_total,
             experience_points=summary.kpis.experience_points,
@@ -191,9 +237,11 @@ def _to_dto(summary: DashboardSummary) -> DashboardResponseDTO:
         recent_sessions=tuple(
             DashboardSessionItemDTO(
                 session_id=str(item.session_id),
+                session_kind=item.session_kind.value,
                 title=item.title,
                 kind_label=item.kind_label,
                 created_label=item.created_label,
+                track_label=item.track_label,
                 state=SchemaSessionState(item.state.value),
                 current_index=item.current_index,
                 answered_count=item.answered_count,
@@ -211,6 +259,8 @@ def _to_dto(summary: DashboardSummary) -> DashboardResponseDTO:
                 date=ev.date_iso,
                 timestamp=ev.timestamp_iso,
                 event_type=ev.event_type,
+                session_kind=ev.session_kind.value,
+                question_id=ev.question_id,
                 session_id=str(ev.session_id),
                 title=ev.title,
                 kind_label=ev.kind_label,
@@ -235,6 +285,7 @@ class DashboardController:
         self,
         owner_token: str | None,
         *,
+        account_id: str | None = None,
         locale: str | None = None,
         year: int | None = None,
     ) -> DashboardResponseDTO:
@@ -243,7 +294,10 @@ class DashboardController:
             if owner_token and owner_token.strip()
             else None
         )
-        summary = self._service.build(owner_token_hash=owner_hash, year=year)
+        summary = self._service.build(
+            owner_token_hash=owner_hash, year=year, account_id=account_id,
+            language="en" if (locale or "").casefold() == "en" else "vi",
+        )
         dto = _to_dto(summary)
         normalized_locale = (locale or "").strip().casefold()
         if normalized_locale in ("vi", "en"):
@@ -271,6 +325,7 @@ def build_dashboard_router(controller: DashboardController) -> APIRouter:
         locale = (request.headers.get("x-display-locale") or "").strip().casefold() or None
         return controller.read(
             request.cookies.get(OWNER_COOKIE_NAME),
+            account_id=getattr(request.state, "account_id", None),
             locale=locale,
             year=year,
         )

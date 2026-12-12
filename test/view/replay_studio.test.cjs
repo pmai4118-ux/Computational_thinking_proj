@@ -360,7 +360,6 @@ test("entry starts in overview showing node names and Đã xem (no eval badges),
   assert.equal(studio.querySelector("[data-replay-studio]").dataset.viewMode, "overview");
   assert.equal(studio.querySelector("#replay-overview-layer").hidden, false);
   assert.equal(studio.querySelector("#replay-detail-layer").hidden, true);
-  assert.equal(studio.querySelector("#replay-parent-btn").hidden, true);
 
   // Overview nodes show names + "Đã xem" text, and NEVER show Safety/Operational badges.
   const overviewText = collectText(studio.querySelector("#replay-tree-nav"));
@@ -386,7 +385,9 @@ test("entry starts in overview showing node names and Đã xem (no eval badges),
   assert.equal(studio.querySelector("#replay-detail-layer").hidden, false);
   assert.equal(studio.querySelector("#replay-node-title").textContent, "Khóa theo thứ tự ID");
   assert.equal(studio.querySelector("#replay-node-title").focused, true);
-  assert.equal(studio.querySelector("#replay-parent-btn").hidden, false);
+  assert.equal(studio.querySelector("#replay-terminal-actions").hidden, false);
+  assert.equal(studio.querySelector("#replay-terminal-parent-btn").hidden, false);
+  assert.equal(studio.querySelector("#replay-terminal-overview-btn").hidden, true);
   assert.equal(studio.querySelector("#replay-sim-details").open, false);
   assert.equal(studio.querySelector("#replay-custom-panel").hidden, true);
 
@@ -1089,10 +1090,36 @@ test("t = 9ms safe outcome renders green Commit · Hoàn tất + safe chip, dedu
   );
   assert.match(collectText(debrief), /End-of-branch debrief/);
 
-  // Clicking Explore alternative branches returns cleanly to overview
+  // Exploring opens the next unseen outcome in the inspector, including on narrow screens.
   const exploreBtn = findByTag(debrief, "button").find((b) => b.getAttribute("data-debrief-explore") === "1");
   await exploreBtn.trigger("click");
-  assert.equal(studio.querySelector("[data-replay-studio]").dataset.viewMode, "overview");
+  assert.equal(studio.querySelector("[data-replay-studio]").dataset.viewMode, "detail");
+  assert.equal(studio.querySelector("#replay-node-title").textContent, "Giữ khóa lâu");
+});
+
+test("explore cycles through fully visited outcomes and the inspector can step back to the root", async () => {
+  const run = makeTransferRun();
+  run.visited_node_ids = run.nodes.map(n => n.id);
+  const studio = mountReplayStudio({
+    initialRun: run,
+    splitView: true,
+    api: { selectReplayNode: async (_, id) => ({ ...run, active_node_id: id }) },
+  });
+  const get = studio.querySelector;
+  const last = findByTag(get("#replay-tree-nav"), "button").find(b => b.dataset.nodeId === "n_deadlock");
+  await last.trigger("click");
+  await get("#replay-mode-compact").trigger("click");
+  const explore = findByTag(get("#replay-detail-content"), "button").find(b => b.getAttribute("data-debrief-explore"));
+  await explore.trigger("click");
+  assert.equal(get("#replay-node-title").textContent, "Giao dịch ngắn");
+  assert.equal(get("#replay-detail-layer").hidden, false);
+  const target = findByTag(get("#replay-tree-nav"), "button").find(b => b.dataset.nodeId === "n_safe_leaf");
+  assert.match(target.className, /is-camera-focused/);
+  await get("#replay-terminal-parent-btn").trigger("click");
+  assert.equal(get("#replay-node-title").textContent, "Khóa theo thứ tự ID");
+  assert.equal(get("#replay-terminal-actions").hidden, false);
+  await get("#replay-terminal-parent-btn").trigger("click");
+  assert.equal(get("#replay-terminal-actions").hidden, true);
 });
 
 test("repetitive prefixes are extracted into micro-labels while card labels and detail titles stay crisp", async () => {

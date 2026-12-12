@@ -68,31 +68,52 @@
   });
   document.addEventListener('ui:locale-changed', syncSidebarCollapse);
 
-  const quickToggle = document.querySelector('[data-quick-settings-toggle]');
+  const quickToggles = Array.from(document.querySelectorAll('[data-quick-settings-toggle]'));
   const quickPopover = document.querySelector('#quick-settings-popover');
-  if (quickToggle && quickPopover) {
-    const setQuickOpen = open => {
+  const quickClose = quickPopover?.querySelector('[data-quick-settings-close]');
+  if (quickToggles.length && quickPopover) {
+    let activeQuickTrigger = quickToggles[0];
+    const setQuickOpen = (open, trigger = activeQuickTrigger) => {
+      if (trigger) activeQuickTrigger = trigger;
       quickPopover.hidden = !open;
-      quickToggle.setAttribute('aria-expanded', String(open));
+      quickToggles.forEach(btn => btn.setAttribute('aria-expanded', String(open)));
       if (open) {
-        const rect = quickToggle.getBoundingClientRect();
-        const bottomOffset = Math.max(16, window.innerHeight - rect.bottom + 8);
-        quickPopover.style.bottom = `${bottomOffset}px`;
+        if (window.innerWidth >= 900 && activeQuickTrigger) {
+          const rect = activeQuickTrigger.getBoundingClientRect();
+          const bottomOffset = Math.max(16, window.innerHeight - rect.bottom + 8);
+          quickPopover.style.top = '';
+          quickPopover.style.bottom = `${bottomOffset}px`;
+        } else {
+          quickPopover.style.bottom = '';
+          quickPopover.style.top = '';
+        }
       }
     };
-    quickToggle.addEventListener('click', event => {
-      event.stopPropagation();
-      setQuickOpen(quickPopover.hidden);
+    quickToggles.forEach(toggle => {
+      toggle.addEventListener('click', event => {
+        event.stopPropagation();
+        setQuickOpen(quickPopover.hidden, toggle);
+      });
     });
+    if (quickClose) {
+      quickClose.addEventListener('click', () => {
+        setQuickOpen(false);
+        activeQuickTrigger?.focus();
+      });
+    }
     document.addEventListener('click', event => {
-      if (!quickPopover.hidden && !quickPopover.contains(event.target) && !quickToggle.contains(event.target)) {
+      if (
+        !quickPopover.hidden &&
+        !quickPopover.contains(event.target) &&
+        !quickToggles.some(toggle => toggle.contains(event.target))
+      ) {
         setQuickOpen(false);
       }
     });
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape' && !quickPopover.hidden) {
         setQuickOpen(false);
-        quickToggle.focus();
+        activeQuickTrigger?.focus();
       }
     });
   }

@@ -32,7 +32,14 @@ def test_question_bank_page_renders_ok(client):
     assert "Kho câu hỏi kỹ thuật" in res.text
     assert 'id="start-diagnostic-test-btn"' not in res.text
     assert "Kiến thức lập trình" in res.text
-    assert "js-qb-practice" in res.text
+    assert "qb-card__actions" not in res.text
+    assert res.text.count('class="js-qb-detail"') == res.text.count('class="qb-card"')
+    assert res.text.count('id="qb-modal-practice-btn" disabled') == 1
+    assert 'type="range" id="qb-difficulty"' in res.text
+    assert 'id="qb-difficulty" min="0" max="4"' in res.text
+    levels = ("all", "foundational", "applied", "intermediate", "advanced")
+    positions = [res.text.index(f'data-level="{level}"') for level in levels]
+    assert positions == sorted(positions)
     assert "qb-card" in res.text
 
 

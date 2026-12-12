@@ -1,7 +1,6 @@
-/* Notebook V2 Evidence Lens & Evaluation Result Styles (D05 / D05b / D05 Dark / M03)
- * 2-Column Split: minmax(0, 1.15fr) minmax(360px, 0.85fr)
- * Read-Only Answer Sheet (max-width: 680px measure, #FFF0B3 idle / #FFD43B + 2px #B98900 active)
- * Stacked CriterionCards (Đạt, Cần bổ sung, Chưa đạt, and dashed neutral Chưa đủ bằng chứng).
+/* Evidence Lens & Evaluation Result Styles — Figma Redesign V3 (F7 / F7b / F7c / M3)
+ * 2-Column Split: Read-Only Saved Answer Sheet + Interactive Evidence Highlights (#FFF0B3 / #FFD43B / dark #F5B041)
+ * + Stacked CriterionCards (Đạt, Cần bổ sung, Chưa đủ bằng chứng dashed) + Inline F7c Grading States.
  */
 
 .v2-evidence-page {
@@ -10,6 +9,10 @@
   gap: 20px;
   min-width: 0;
   max-width: 100%;
+}
+
+#review-recovery-actions:not(:has(button:not([hidden]))) {
+  display: none;
 }
 
 .page-shell .v2-evidence-header.app-page-header {
@@ -184,13 +187,6 @@
   gap: 10px;
 }
 
-.v2-lens-answer-head__title {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
 .v2-lens-answer-head h2 {
   margin: 0;
   font-family: var(--font-sans);
@@ -200,27 +196,11 @@
   color: var(--text-primary);
 }
 
-.v2-locked-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 10px;
-  border-radius: 6px;
-  background: var(--bg-sunken);
-  color: var(--text-secondary);
-  font-family: var(--font-sans);
-  font-size: 0.78125rem; /* 12.5px */
-  font-weight: 500;
-}
-
 .v2-lens-answer-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.v2-lens-word-count {
-  font-size: 0.78125rem;
 }
 
 .v2-lens-guide {
@@ -273,6 +253,65 @@
   color: var(--text-primary);
   border-bottom: 2px solid var(--marker-underline);
   box-shadow: 0 0 0 2px var(--marker-active);
+}
+
+/* F7c Inline Right-Column Grading State Card (Pending / Grading / Error) */
+.v2-lens-grading-card {
+  gap: 12px;
+  padding: 20px 22px;
+  border-radius: var(--radius-lg, 14px);
+}
+
+.v2-lens-grading-card[hidden] {
+  display: none;
+}
+
+.v2-grading-state__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.v2-grading-state--grading .v2-grading-state__head {
+  color: var(--primary-default);
+}
+
+.v2-grading-state--error .v2-grading-state__head {
+  color: var(--status-error-text);
+}
+
+.v2-grading-state__body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.58;
+  color: var(--text-secondary);
+}
+
+.v2-grading-state__safe-pill {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.v2-grading-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
 }
 
 /* Right Column: Segmented Tabs + Stacked CriterionCards */
@@ -364,12 +403,12 @@
   border: 1px dashed var(--status-unresolved-border);
 }
 
-/* Active Selected CriterionCard (Figma D05 Crit3Expanded: 2px solid #0B4E4A) */
+/* Active Selected CriterionCard (Figma F7: 2px solid Editorial Cobalt) */
 .page-shell .criterion-card.criterion-card--selected {
-  padding: 17px;
+  padding: 15px 17px;
   border: 2px solid var(--primary-default);
   background: var(--bg-surface);
-  box-shadow: 0 1px 2px rgba(23, 24, 31, 0.06);
+  box-shadow: var(--shadow-e1);
 }
 
 .page-shell .criterion-card.criterion-card--unresolved.criterion-card--selected {
@@ -788,17 +827,26 @@
   }
 
   .v2-mobile-criterion-peek {
-    position: static;
+    position: sticky;
+    bottom: calc(var(--mobile-tabbar-height, 64px) + 8px);
+    z-index: 35;
     margin: 0;
-    display: grid;
-    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 8px 10px;
-    border-radius: var(--radius-lg);
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--radius-lg, 14px);
     border: 1px solid var(--border-strong);
     background: var(--bg-surface);
-    box-shadow: var(--shadow-card);
+    box-shadow: var(--shadow-glass-tier2);
+  }
+
+  .v2-mobile-criterion-peek__nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
   }
 
   #peek-prev-criterion,
@@ -812,19 +860,24 @@
 
   .v2-mobile-criterion-peek__info {
     min-width: 0;
+    flex: 1 1 auto;
     display: flex;
     flex-direction: column;
-    text-align: center;
+    gap: 2px;
+    text-align: left;
+  }
+
+  .v2-mobile-criterion-peek__status {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--status-partial-text);
   }
 
   .v2-mobile-criterion-peek__info strong {
     font-size: 0.8125rem;
+    color: var(--text-primary);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-
-  .v2-mobile-criterion-peek__info span {
-    font-size: 0.75rem;
   }
 }

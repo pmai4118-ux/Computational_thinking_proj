@@ -497,7 +497,9 @@ class InterviewService:
         )
         if requested_kind is SessionKind.PRACTICE_SINGLE:
             resolved_kind = SessionKind.PRACTICE_SINGLE
-        elif requested_kind is SessionKind.DIAGNOSTIC or not finished_multi_sessions:
+        elif requested_kind is SessionKind.DIAGNOSTIC or (
+            requested_kind is None and not finished_multi_sessions
+        ):
             resolved_kind = SessionKind.DIAGNOSTIC
         else:
             resolved_kind = SessionKind.STANDARD

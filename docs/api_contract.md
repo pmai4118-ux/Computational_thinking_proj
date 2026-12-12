@@ -193,6 +193,75 @@ evaluate. Summary giữ tối đa hai lượt đánh giá đồng thời, gộp 
 thái chồng nhau và giữ nguyên bài gốc khi provider lỗi.
 
 
+<a id="practice-goals"></a>
+## Mục tiêu và tiến độ luyện tập — 12/12/2026
+
+Các trang và hành động dưới đây yêu cầu đăng nhập. Tài khoản lấy từ middleware,
+phiên lấy theo owner đã xác thực. Biểu mẫu ghi dữ liệu phải cùng nguồn.
+
+| Đường dẫn | Hành vi |
+| --- | --- |
+| `GET /goals` | Các bước `step=1,2,3` chỉ chọn, xem lại và xem trước câu hỏi. Không ghi mục tiêu. |
+| `POST /goals` | Nhận `track` là `python_backend` hoặc `java_backend`, `level` là `intern` hoặc `fresher`, `days` là số nguyên từ 1 đến 7. Trả 400 nếu sai lựa chọn, 403 nếu sai nguồn và 503 kèm lựa chọn để thử lại nếu không ghi được. Lần đầu chuyển 303 đến `/goals/saved`. Khi sửa, quay về tài khoản hoặc dashboard theo `origin`. |
+| `GET /goals/saved` | Mời làm bài đầu vào. `POST /setup` với `session_kind=diagnostic` tạo bài 6 câu. Chọn để sau mở dashboard hoặc quay về thiết lập lộ trình khi `origin=learning`. |
+| `POST /goals/practice` | Đọc lại gợi ý của chính tài khoản. Ưu tiên trở về phiên đang làm. Chỉ tạo phiên một câu khi `question_id` khớp gợi ý hiện tại, nếu đã thay đổi thì chuyển về dashboard có thông báo. |
+
+### Liên kết kế hoạch học
+
+Trang Hôm nay, Lộ trình, Tổng kết và Tài khoản cùng đọc bối cảnh của người đang đăng nhập.
+Ưu tiên liên kết trực tiếp, sau đó đến công nghệ của mục tiêu, rồi kế hoạch gần nhất.
+Mỗi công nghệ có một bản đang dùng. Đổi cấp độ ảnh hưởng phiên mới. Đổi số ngày
+có hiệu lực từ thứ Hai tiếp theo và giữ nguyên số giờ học.
+
+| Yêu cầu | Kết quả |
+| --- | --- |
+| `GET /api/learning-paths/active?language=java` | Giữ các trường cũ, thêm `settings`, `goal`, `progress`, `resume_session_id`, `scope` cho bản nháp và `study`. Có thể bỏ `language`. |
+| `POST /api/learning-paths/plan?language=java&preview=true` | Tính dự kiến, không ghi kế hoạch hoặc tiến độ. Trả `preview_key`, `replaces_plan` và `pace` khi khớp hướng. Cho phép thiếu xác nhận. |
+| `POST /api/learning-paths/plan?language=java&preview_key=…` | Gửi lại lựa chọn với `confirm_goal=true`. Tính lại và trả 409 nếu dữ liệu đã đổi. Áp dụng kế hoạch cùng tiến độ trong một giao dịch. Client cũ gửi xác nhận trực tiếp vẫn tạo được kế hoạch độc lập. |
+| `POST /api/learning-paths/link` | Tham số `language`, `plan_id` chọn bản độc lập cùng hướng và phiên bản danh mục để gắn với mục tiêu. |
+| `POST /api/learning-paths/practice` | Tham số `language`, `plan_id`, `lesson_id`, `question_id`, `version`. Ưu tiên phiên dở đã lưu. Kiểm tra lại nhiệm vụ, trả `redirect_url` hoặc 409 khi đã đổi. Biểu mẫu `/goals/practice` nhận cùng thông tin, suy ra công nghệ từ kế hoạch trên Hôm nay. |
+| `PUT /api/learning-paths/progress` | Hỗ trợ `plan_id`, `catalog_version` để từ chối bản cũ. Chỉ cập nhật tự học. Khóa `question:` do client gửi trả 422. |
+
+`study` trên dashboard và kế hoạch có các trạng thái `empty`, `independent`,
+`active`, `deferred`, `complete`, `outdated`. Dashboard trả `unavailable` nếu
+không đọc được kế hoạch. Khi có bài, `task` là việc kế tiếp, `question` là câu
+còn cần nộp nếu có. `daily_tasks` gồm các mục đọc và thực hành mở được, cùng
+câu đã duyệt nếu khớp chủ đề, kỹ năng, công nghệ và ngôn ngữ. Danh sách có thể rỗng.
+`matched_sessions` chỉ tính bài nộp cùng chủ sở hữu, hướng, mã và phiên bản câu
+trong phiên mở từ lúc giao. Đọc lại dữ liệu đã lưu không cộng ngày lần nữa.
+Lỗi đọc/ghi kế hoạch trả 503. Bản nháp cục bộ tách theo tài khoản, công nghệ và danh mục.
+
+Khi tạo phiên, `session_kind=standard` tường minh giữ chế độ phỏng vấn thường
+kể cả ở lần đầu. Client cũ bỏ qua trường này vẫn dùng quy tắc tự chọn bài đầu vào.
+
+`GET /api/dashboard` bổ sung các trường sau cho trang Hôm nay và Tài khoản.
+
+- `goal` bằng `null` nếu chưa thiết lập. Khi có mục tiêu, trả `track`, `level`,
+  `weekly_days` đang áp dụng và cặp `pending_days`, `pending_from` (ngày ISO) nếu
+  đổi lịch vào thứ Hai tới. Lịch đến hạn được áp dụng khi đọc.
+- `progress` gồm `active_days`, `available_days` (còn có thể luyện, kể cả hôm nay
+  nếu chưa nộp), `practiced_today`, `next_monday`, `remaining_days` và `percent`.
+  Hai trường cuối bằng `null` khi chưa đặt mục tiêu. Phần trăm làm tròn và tối đa 100.
+- `suggestion` bằng `null` nếu chưa có mục tiêu, đang làm dở hoặc hết câu phù hợp.
+  Nếu có, trả `question_id`, `title` và `reason` thuộc `first`, `retry`, `practice`.
+  Chỉ gợi ý luyện lại khi kết quả đã mở của cùng hướng có tiêu chí chưa đạt kèm
+  bằng chứng. `retry_criterion` là nhãn tiêu chí nếu mã tiêu chí đó vẫn khớp
+  rubric của câu được đề xuất, còn lại trả `null`. Câu hỏi cần có nguồn
+  được xác minh và rubric đã duyệt.
+  `has_diagnostic` cho biết có bài đầu vào đang làm hoặc đã hoàn thành trong lịch sử.
+- Ngày tính theo UTC+7, tuần từ thứ Hai đến Chủ nhật. Mỗi ngày có ít nhất một
+  câu đã nộp được tính một lần, gồm bài đầu vào. Mở phiên, lưu nháp hoặc chỉ xem
+  kết quả không cộng ngày. `kpis.current_streak_days` là chuỗi liên tiếp kết thúc
+  hôm nay hoặc hôm qua. `longest_streak_days` tính trên toàn bộ lịch sử.
+  `streak_goal_days` giữ cho client cũ, ưu tiên đọc `goal.weekly_days` để phân biệt
+  chưa đặt mục tiêu. Lọc năm không thay đổi tiến độ tuần hay chuỗi ngày.
+- `recent_sessions` và `activity_events` bổ sung `session_kind`.
+  `activity_events` có thêm `track_label`, `question_id` (phiên một
+  câu). Lịch và hoạt động gần đây dùng ngày nộp thực tế. Mức màu theo
+  `answers_count` là 0, 1, 2–3, 4–5, 6 trở lên. Một câu sửa nhiều lần trong cùng
+  phiên và cùng ngày tính một lần. Các trường tổng số hoạt động cũ vẫn bao gồm
+  cả lượt mở phiên.
+
 ## Trang lịch sử phiên — cập nhật 09/12/2026
 
 - Danh sách lịch sử hiển thị phiên có câu trả lời đã nộp, phiên đã kết thúc chủ động,

@@ -6,11 +6,12 @@
 {% set selected_language = selected_language | default("vi") %}
 {% set jd_analysis_id = jd_analysis_id | default("") %}
 {% set ui_is_intern = (selected_level == "intern") %}
-{% set initial_q_count = 7 if (jd_analysis_id or not ui_is_intern) else 6 %}
+{% set initial_q_count = 7 if not is_diagnostic and (jd_analysis_id or not ui_is_intern) else 6 %}
+{% set active_lang = current_lang() %}
 
 {% block title %}{{ 'Phòng phỏng vấn ảo — Thiết lập phiên — interviewUS' | tr }}{% endblock %}
 {% block extra_head %}
-  <link rel="stylesheet" href="/static/css/interview_hub.css?v={{ asset_v | default('20261204-v3') }}">
+  <link rel="stylesheet" href="/static/css/interview_hub.css?v={{ asset_v | default('20261212-v3') }}">
 {% endblock %}
 
 {% block global_alerts %}{% endblock %}
@@ -18,11 +19,16 @@
 <div class="hub-stage v2-setup-page" data-interview-hub data-has-jd="{{ 'true' if jd_analysis_id else 'false' }}">
   <header class="app-page-header v2-setup-header" aria-labelledby="setup-heading">
     <div class="app-page-header__copy">
+      <span class="v2-eyebrow-chip" data-i18n="interview.hero_title">{{ t('interview.hero_title') }}</span>
       {% if is_diagnostic %}
         <h1 id="setup-heading" data-i18n-phrase="{{ 'Kiểm tra năng lực đầu vào' }}">{{ 'Kiểm tra năng lực đầu vào' | tr }}</h1>
         <p data-i18n-phrase="{{ 'Hoàn tất phiên phỏng vấn Backend để hình thành hồ sơ năng lực có bằng chứng trước khi xếp lộ trình học.' }}">{{ 'Hoàn tất phiên phỏng vấn Backend để hình thành hồ sơ năng lực có bằng chứng trước khi xếp lộ trình học.' | tr }}</p>
       {% else %}
         <h1 id="setup-heading" data-i18n="setup.title">{{ t('setup.title') }}</h1>
+        <p data-setup-bi-vi="Chọn lộ trình, cấp độ và chế độ phỏng vấn (6 hoặc 7 câu tự luận đã duyệt), chấm bằng rubric có trích dẫn."
+           data-setup-bi-en="Choose your track, target level, and mode (6 or 7 reviewed essay questions), evaluated against an evidence-backed rubric.">
+          {{ 'Choose your track, target level, and mode (6 or 7 reviewed essay questions), evaluated against an evidence-backed rubric.' if active_lang == 'en' else 'Chọn lộ trình, cấp độ và chế độ phỏng vấn (6 hoặc 7 câu tự luận đã duyệt), chấm bằng rubric có trích dẫn.' }}
+        </p>
       {% endif %}
     </div>
   </header>
@@ -37,6 +43,36 @@
 
   <section id="setup-activity" aria-label="{{ 'Trạng thái chuẩn bị phiên' | tr }}" data-i18n-aria-label-phrase="{{ 'Trạng thái chuẩn bị phiên' }}" hidden></section>
 
+  {% if jd_analysis_id %}
+    <section class="v2-setup-jd-strip" role="region" aria-label="{{ 'Ngữ cảnh JD đang áp dụng' | tr }}" data-jd-setup-card>
+      <div class="v2-setup-jd-strip__main">
+        <div class="v2-setup-jd-strip__title-row">
+          <span class="v2-eyebrow-chip v2-setup-jd-strip__badge" data-setup-bi-vi="Phiên 7 câu ưu tiên theo JD" data-setup-bi-en="7-question JD-focused session">{{ '7-question JD-focused session' if active_lang == 'en' else 'Phiên 7 câu ưu tiên theo JD' }}</span>
+          {% if jd_context %}
+            <strong class="v2-setup-jd-strip__title">
+              {{ 'Following JD:' if active_lang == 'en' else 'Theo JD:' }} {{ jd_context.display_title }}{% if jd_context.display_company %} · {{ jd_context.display_company }}{% endif %}
+            </strong>
+          {% else %}
+            <strong class="v2-setup-jd-strip__title" data-i18n-phrase="{{ 'Đang gắn trọng tâm từ bản phân tích JD' }}">{{ 'Đang gắn trọng tâm từ bản phân tích JD' | tr }}</strong>
+          {% endif %}
+        </div>
+        <p class="v2-setup-jd-strip__desc" data-i18n-phrase="{{ 'Bộ câu hỏi sẽ ưu tiên các kỹ năng cần luyện thêm được trích xuất từ JD của bạn.' }}">{{ 'Bộ câu hỏi sẽ ưu tiên các kỹ năng cần luyện thêm được trích xuất từ JD của bạn.' | tr }}</p>
+        {% if jd_context and jd_context.priority_skills %}
+          <div class="v2-setup-jd-strip__skills">
+            <span class="v2-setup-jd-strip__skills-label" data-setup-bi-vi="Kỹ năng ưu tiên:" data-setup-bi-en="Priority skills:">{{ 'Priority skills:' if active_lang == 'en' else 'Kỹ năng ưu tiên:' }}</span>
+            {% for skill_chip in jd_context.priority_skills %}
+              <span class="badge badge--neutral v2-setup-jd-strip__chip">{{ skill_chip }}</span>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+      <div class="v2-setup-jd-strip__actions">
+        <a class="btn btn--secondary btn--sm" href="/jd/{{ jd_analysis_id }}" data-setup-bi-vi="Xem phân tích JD" data-setup-bi-en="View JD analysis">{{ 'View JD analysis' if active_lang == 'en' else 'Xem phân tích JD' }}</a>
+        <a class="btn btn--ghost btn--sm" href="/setup" data-setup-bi-vi="Gỡ JD" data-setup-bi-en="Detach JD">{{ 'Detach JD' if active_lang == 'en' else 'Gỡ JD' }}</a>
+      </div>
+    </section>
+  {% endif %}
+
   <form method="post" action="/setup" class="v2-setup-grid" novalidate id="setup-form">
     <input type="hidden" name="session_kind" id="session-kind-input" value="{{ 'diagnostic' if is_diagnostic else 'standard' }}">
     {% if jd_analysis_id %}
@@ -45,36 +81,6 @@
 
     <!-- Practice choices and optional question preview -->
     <div class="v2-setup-config">
-      {% if jd_analysis_id %}
-        <div class="card v2-priority-card v2-setup-jd-banner" role="status" data-jd-setup-card style="padding: 16px 18px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--bg-surface);">
-          <div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px;">
-            <div style="min-width: 0; flex: 1 1 240px;">
-              <span class="v2-eyebrow-chip" data-setup-bi-vi="Phiên 7 câu ưu tiên theo JD" data-setup-bi-en="7-question JD-focused session">{{ '7-question JD-focused session' if current_lang() == 'en' else 'Phiên 7 câu ưu tiên theo JD' }}</span>
-              {% if jd_context %}
-                <strong style="display: block; margin-top: 6px; font-size: 1rem; line-height: 1.4; color: var(--text-primary);">
-                  {{ jd_context.display_title }}{% if jd_context.display_company %} · {{ jd_context.display_company }}{% endif %}
-                </strong>
-              {% else %}
-                <strong style="display: block; margin-top: 6px; font-size: 1rem; line-height: 1.4; color: var(--text-primary);" data-i18n-phrase="{{ 'Đang gắn trọng tâm từ bản phân tích JD' }}">{{ 'Đang gắn trọng tâm từ bản phân tích JD' | tr }}</strong>
-              {% endif %}
-            </div>
-            <div style="display: inline-flex; flex-wrap: wrap; align-items: center; gap: 12px;">
-              <a class="v2-inline-link" href="/jd/{{ jd_analysis_id }}" style="font-size: 0.8125rem; font-weight: 500;" data-setup-bi-vi="Xem phân tích JD" data-setup-bi-en="View JD analysis">{{ 'View JD analysis' if current_lang() == 'en' else 'Xem phân tích JD' }}</a>
-              <a class="v2-inline-link" href="/setup" style="font-size: 0.8125rem; font-weight: 500; color: var(--text-secondary);" data-setup-bi-vi="Gỡ JD" data-setup-bi-en="Detach JD">{{ 'Detach JD' if current_lang() == 'en' else 'Gỡ JD' }}</a>
-            </div>
-          </div>
-          <p class="text-secondary" style="margin: 6px 0 0; font-size: 0.84375rem; line-height: 1.5;" data-i18n-phrase="{{ 'Bộ câu hỏi sẽ ưu tiên các kỹ năng cần luyện thêm được trích xuất từ JD của bạn.' }}">{{ 'Bộ câu hỏi sẽ ưu tiên các kỹ năng cần luyện thêm được trích xuất từ JD của bạn.' | tr }}</p>
-          {% if jd_context and jd_context.priority_skills %}
-            <div class="v2-chip-row" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px;">
-              <span style="font-size: 0.78125rem; font-weight: 500; color: var(--text-muted);" data-setup-bi-vi="Kỹ năng ưu tiên:" data-setup-bi-en="Priority gaps:">{{ 'Priority gaps:' if current_lang() == 'en' else 'Kỹ năng ưu tiên:' }}</span>
-              {% for skill_chip in jd_context.priority_skills %}
-                <span class="badge badge--neutral" style="font-size: 0.78125rem;">{{ skill_chip }}</span>
-              {% endfor %}
-            </div>
-          {% endif %}
-        </div>
-      {% endif %}
-
       <!-- 1. Chọn lộ trình Backend -->
       <section class="v2-setup-group" aria-labelledby="step-track-heading">
         <div class="v2-setup-group__head">
@@ -124,7 +130,7 @@
         </div>
       </section>
 
-      <!-- 2. Chọn cấp độ mục tiêu -->
+      <!-- 2. Chọn cấp độ mục tiêu & độ dài phiên (6–7 câu) -->
       <section class="v2-setup-group" aria-labelledby="step-level-heading">
         <div class="v2-setup-group__head">
           <h2 id="step-level-heading" data-i18n="setup.step2">{{ t('setup.step2') }}</h2>
@@ -141,6 +147,13 @@
               <span class="v2-radio-dot" aria-hidden="true"></span>
             </span>
             <span class="v2-radio-card__desc" data-i18n-phrase="{{ 'Tập trung nền tảng ngôn ngữ, tư duy thuật toán cơ bản và đọc mã.' }}">{{ 'Tập trung nền tảng ngôn ngữ, tư duy thuật toán cơ bản và đọc mã.' | tr }}</span>
+            <span class="v2-radio-card__meta" data-setup-bi-vi="{{ '7 câu (theo JD) · 30–35 phút (ước tính)' if jd_analysis_id else 'Tiêu chuẩn · 6 câu · 25–35 phút (ước tính)' }}" data-setup-bi-en="{{ '7 questions (JD) · 30–35 min (estimated)' if jd_analysis_id else 'Standard · 6 questions · 25–35 min (estimated)' }}">
+              {% if jd_analysis_id %}
+                {{ '7 questions (JD) · 30–35 min (estimated)' if active_lang == 'en' else '7 câu (theo JD) · 30–35 phút (ước tính)' }}
+              {% else %}
+                {{ 'Standard · 6 questions · 25–35 min (estimated)' if active_lang == 'en' else 'Tiêu chuẩn · 6 câu · 25–35 phút (ước tính)' }}
+              {% endif %}
+            </span>
           </button>
 
           <button type="button"
@@ -153,6 +166,9 @@
               <span class="v2-radio-dot" aria-hidden="true"></span>
             </span>
             <span class="v2-radio-card__desc" data-i18n-phrase="{{ 'Thêm ràng buộc thực tế sản phẩm, giao dịch CSDL và kiểm thử lỗi.' }}">{{ 'Thêm ràng buộc thực tế sản phẩm, giao dịch CSDL và kiểm thử lỗi.' | tr }}</span>
+            <span class="v2-radio-card__meta" data-setup-bi-vi="Chuyên sâu · 7 câu · 30–35 phút (ước tính)" data-setup-bi-en="In-depth · 7 questions · 30–35 min (estimated)">
+              {{ 'In-depth · 7 questions · 30–35 min (estimated)' if active_lang == 'en' else 'Chuyên sâu · 7 câu · 30–35 phút (ước tính)' }}
+            </span>
           </button>
         </div>
 
@@ -209,28 +225,43 @@
         <p class="v2-setup-mode-note" id="setup-mode-note">{{ t('setup.mode_note_guided' if selected_timing == 'per_question' else 'setup.mode_note_realistic') }}</p>
       </section>
 
-      <details class="card v2-setup-structure-card">
-        <summary><span data-i18n="setup.structure_title">{{ t('setup.structure_title') }}</span></summary>
+      <details class="card v2-setup-structure-card" open>
+        <summary>
+          <span data-i18n="setup.structure_title">{{ t('setup.structure_title') }}</span>
+          {{ icon('chevron-down', 16) }}
+        </summary>
         <ul class="v2-structure-slots" role="list">
-          <li data-i18n="setup.cat1">{{ t('setup.cat1') }}</li>
-          <li data-i18n="setup.cat2">{{ t('setup.cat2') }}</li>
-          <li data-i18n="setup.cat3">{{ t('setup.cat3') }}</li>
-          <li data-i18n-phrase="{{ '4. Phản biện code AI' }}">{{ '4. Phản biện code AI' | tr }}</li>
-          <li data-i18n-phrase="{{ '5. Tình huống mở rộng' }}">{{ '5. Tình huống mở rộng' | tr }}</li>
-          <li data-i18n-phrase="{{ '6. Kiểm chứng & bất biến' }}">{{ '6. Kiểm chứng & bất biến' | tr }}</li>
-          <li id="slot-preview-7" {% if initial_q_count < 7 %}hidden{% endif %}>
-            <span data-i18n-phrase="{{ '7. Ràng buộc thực tế / JD' }}">{{ '7. Ràng buộc thực tế / JD' | tr }}</span>
+          {% for kind in ['knowledge', 'case', 'algorithm', 'critique', 'case', 'critique', 'case'] %}
+          {% set key = 'setup.cat' ~ loop.index %}
+          <li id="slot-preview-{{ loop.index }}"{% if loop.index > initial_q_count %} hidden{% endif %}>
+            <button type="button" class="v2-type-chip v2-type-chip--{{ kind }}"
+                    aria-describedby="slot-help-{{ loop.index }}" data-i18n="{{ key }}">{{ t(key) }}</button>
+            <span id="slot-help-{{ loop.index }}" role="tooltip" hidden
+                  data-i18n="{{ key }}_help">{{ t(key ~ '_help') }}</span>
           </li>
+          {% endfor %}
         </ul>
       </details>
     </div>
 
-    <!-- Right Column: Sticky Session Summary Card (340px) -->
+    <!-- Right Column: Sticky Session Summary Card (F3 StickySessionSummary) -->
     <aside class="card v2-setup-summary" aria-labelledby="setup-summary-heading">
       <h2 id="setup-summary-heading" data-i18n="setup.summary_title">{{ t('setup.summary_title') }}</h2>
 
-      <p id="setup-selection-summary" aria-live="polite">{{ "Java Backend" if selected_track == "java_backend" else "Python Backend" }} · {{ "Intern" if ui_is_intern else "Fresher" }}</p>
+      <p class="sr-only" id="setup-selection-summary" aria-live="polite">{{ "Java Backend" if selected_track == "java_backend" else "Python Backend" }} · {{ "Intern" if ui_is_intern else "Fresher" }}</p>
       <dl class="v2-summary-dl">
+        <div>
+          <dt data-setup-bi-vi="Lộ trình" data-setup-bi-en="Track">{{ 'Track' if active_lang == 'en' else 'Lộ trình' }}</dt>
+          <dd id="summary-track-text">{{ 'Java Backend' if selected_track == 'java_backend' else 'Python Backend' }}</dd>
+        </div>
+        <div>
+          <dt data-setup-bi-vi="Cấp độ" data-setup-bi-en="Level">{{ 'Level' if active_lang == 'en' else 'Cấp độ' }}</dt>
+          <dd id="summary-level-text">{{ 'Intern' if ui_is_intern else 'Fresher' }}</dd>
+        </div>
+        <div>
+          <dt data-setup-bi-vi="Chế độ" data-setup-bi-en="Mode">{{ 'Mode' if active_lang == 'en' else 'Chế độ' }}</dt>
+          <dd id="summary-mode-text">{{ ('Luyện có hướng dẫn' if selected_timing == 'per_question' else 'Mô phỏng thực tế') | tr }}</dd>
+        </div>
         <div>
           <dt data-i18n="setup.summary_count">{{ t('setup.summary_count') }}</dt>
           <dd id="summary-count-text">{{ initial_q_count }}</dd>
@@ -239,7 +270,7 @@
           <dt data-i18n="setup.summary_duration">{{ t('setup.summary_duration') }}</dt>
           <dd id="summary-duration-text">
             {% if initial_q_count == 7 %}
-              <span data-setup-bi-vi="30–35 phút" data-setup-bi-en="30–35 minutes">{{ '30–35 minutes' if current_lang() == 'en' else '30–35 phút' }}</span>
+              <span data-setup-bi-vi="30–35 phút (ước tính)" data-setup-bi-en="30–35 min (estimated)">{{ '30–35 min (estimated)' if active_lang == 'en' else '30–35 phút (ước tính)' }}</span>
             {% else %}
               <span data-i18n="setup.summary_duration_val">{{ t('setup.summary_duration_val') }}</span>
             {% endif %}
@@ -256,25 +287,39 @@
         </div>
       </dl>
 
-      <p class="form-hint" id="session-language-help" data-i18n="setup.session_language_help">{{ t('setup.session_language_help') }}</p>
+      <p class="form-hint v2-summary-lang-help" id="session-language-help" data-i18n="setup.session_language_help">{{ t('setup.session_language_help') }}</p>
       <p class="v2-summary-privacy" data-i18n="setup.summary_privacy">{{ t('setup.summary_privacy') }}</p>
 
       <div id="setup-api-error" class="alert alert--error" role="alert" tabindex="-1" hidden></div>
 
-      <button type="submit" id="start-session-btn" class="btn btn--primary v2-setup-submit">
-        <span data-cta-label data-i18n="setup.cta_start">{{ t('setup.cta_start') }}</span>
-        {{ icon('arrow-right', 16) }}
-      </button>
+      <div class="v2-setup-sticky-bar">
+        <span class="v2-setup-sticky-bar__meta" id="setup-mobile-summary-meta">
+          {{ 'Java Backend' if selected_track == 'java_backend' else 'Python Backend' }} · {{ 'Intern' if ui_is_intern else 'Fresher' }} · {{ initial_q_count }} {{ 'questions' if active_lang == 'en' else 'câu' }}
+        </span>
+        <button type="submit" id="start-session-btn" class="btn btn--primary v2-setup-submit">
+          {{ icon('arrow-right', 16) }}
+          <span data-cta-label data-i18n="setup.cta_start">{{ t('setup.cta_start') }}</span>
+        </button>
+      </div>
 
-      <a href="/question-bank" class="v2-setup-quick-note__link">
-        <span data-i18n="setup.quick_link">{{ t('setup.quick_link') }}</span>
-        {{ icon('arrow-right', 15) }}
-      </a>
+      <div class="v2-setup-quick-links">
+        <span class="v2-setup-quick-links__lead" data-setup-bi-vi="Chỉ có 10 phút?" data-setup-bi-en="Only have 10 minutes?">{{ 'Only have 10 minutes?' if active_lang == 'en' else 'Chỉ có 10 phút?' }}</span>
+        <a href="/question-bank" class="v2-setup-quick-note__link">
+          <span data-i18n="setup.quick_link">{{ t('setup.quick_link') }}</span>
+          {{ icon('arrow-right', 15) }}
+        </a>
+        {% if not is_diagnostic %}
+          <a href="/setup?mode=diagnostic" class="v2-setup-quick-note__link">
+            <span data-setup-bi-vi="Làm Kiểm tra năng lực đầu vào (6 câu)" data-setup-bi-en="Take baseline diagnostic (6 questions)">{{ 'Take baseline diagnostic (6 questions)' if active_lang == 'en' else 'Làm Kiểm tra năng lực đầu vào (6 câu)' }}</span>
+            {{ icon('arrow-right', 15) }}
+          </a>
+        {% endif %}
+      </div>
     </aside>
   </form>
 </div>
 {% endblock %}
 
 {% block extra_scripts %}
-  <script src="/static/js/interview_hub.js?v={{ asset_v | default('20261204-v3') }}" defer></script>
+  <script src="/static/js/interview_hub.js?v={{ asset_v | default('20261212-v3') }}" defer></script>
 {% endblock %}

@@ -122,6 +122,11 @@
     if (textEl) textEl.textContent = expanded ? localeText("Thu gọn nhận xét") : localeText("Xem nhận xét");
   }
 
+  function setDocumentExpanded(button, panel, expanded) {
+    panel.hidden = !expanded;
+    button.setAttribute("aria-expanded", String(expanded));
+  }
+
   if (toggleOutcomesBtn && typeof toggleOutcomesBtn.addEventListener === "function") {
     toggleOutcomesBtn.addEventListener("click", () => {
       allDetailsExpanded = !allDetailsExpanded;
@@ -130,8 +135,12 @@
           const drawer = card.querySelector(".outcome-details");
           const trigger = card.querySelector(".outcome-expand-btn");
           if (drawer && trigger) setCardDetailsExpanded(drawer, trigger, allDetailsExpanded);
-          for (const disc of card.querySelectorAll("details.outcome-prompt, details.outcome-saved-answer")) {
-            disc.open = allDetailsExpanded;
+          for (const button of card.querySelectorAll(".outcome-document-toggle")) {
+            const panel = document.getElementById(button.getAttribute("aria-controls"));
+            setDocumentExpanded(button, panel, allDetailsExpanded);
+          }
+          for (const reference of card.querySelectorAll(".outcome-reference")) {
+            reference.open = allDetailsExpanded;
           }
         }
       }
@@ -166,12 +175,14 @@
       return {
         cls: "badge badge--unresolved",
         text: isEn ? "Insufficient evidence" : "Chưa đủ bằng chứng",
+        scoreText: isEn ? "Not totalled" : "Chưa tính tổng",
+        scoreMuted: true,
       };
     }
     if (outcome.maximum_score && outcome.total_score === outcome.maximum_score) {
       return {
         cls: "badge badge--met",
-        text: isEn ? "Evaluated" : "Đã đánh giá",
+        text: isEn ? "Met" : "Đạt",
         scoreText: `${outcome.total_score} / ${outcome.maximum_score}`,
         scoreMuted: false,
       };
@@ -179,17 +190,107 @@
     if (outcome.total_score > 0) {
       return {
         cls: "badge badge--partial",
-        text: isEn ? "Needs additions" : "Cần bổ sung",
+        text: isEn ? "Needs detail" : "Cần bổ sung",
         scoreText: `${outcome.total_score} / ${outcome.maximum_score}`,
         scoreMuted: false,
       };
     }
     return {
       cls: "badge badge--unmet",
-      text: isEn ? "Unmet" : "Chưa đạt",
+      text: isEn ? "Needs detail" : "Cần bổ sung",
       scoreText: `0 / ${outcome.maximum_score}`,
       scoreMuted: false,
     };
+  }
+
+  // Keep both controls above the documents, even when one contains a long answer.
+  function outcomeDocuments(outcome, index, indexLabel, openKeys) {
+    const reader = node("div", "outcome-reader");
+    const toolbar = node("div", "outcome-card__aux");
+    const controls = node("div", "outcome-document-switch");
+    controls.setAttribute("role", "group");
+    controls.setAttribute("aria-label", indexLabel);
+    const panels = node("div", "outcome-documents");
+    const choices = [];
+    const questionKey = outcome.question_ref
+      ? `${outcome.question_ref.id}:${outcome.question_ref.version}`
+      : String(index);
+
+    function addDocument(kind, label, key) {
+      const button = node("button", "outcome-document-toggle", label);
+      button.type = "button";
+      const panel = node("section", `outcome-${kind}`);
+      panel.id = `outcome-${kind}-${index}`;
+      panel.dataset.answerKey = key;
+      button.id = `${panel.id}-toggle`;
+      panel.setAttribute("aria-labelledby", button.id);
+      panel.append(node("h4", "outcome-document-heading", label));
+      button.setAttribute("aria-controls", panel.id);
+      setDocumentExpanded(button, panel, openKeys.has(key));
+      choices.push({ button, panel });
+      button.addEventListener("click", () => {
+        // A pinned toolbar can be far below the start of a long answer. Return
+        // to that start before a shorter document changes the page height.
+        if (toolbar.getBoundingClientRect().top > reader.getBoundingClientRect().top) {
+          reader.scrollIntoView({ block: "start", behavior: "instant" });
+        }
+        // A single choice replaces the current document. Expand all can show both.
+        const opening = panel.hidden;
+        if (opening) {
+          for (const other of choices) {
+            if (other.panel !== panel) setDocumentExpanded(other.button, other.panel, false);
+          }
+        }
+        setDocumentExpanded(button, panel, opening);
+      });
+      controls.append(button);
+      panels.append(panel);
+      return panel;
+    }
+
+    if (outcome.question_prompt || outcome.question_code || outcome.question_constraints?.length) {
+      const prompt = addDocument("prompt", localeText("Đề bài"), `prompt:${questionKey}`);
+      if (outcome.question_prompt) {
+        const body = node("p", "", outcome.question_prompt);
+        window.InterviewMarkdown?.formatRichText(body, outcome.question_prompt);
+        prompt.append(body);
+      }
+      if (outcome.question_constraints?.length) {
+        const box = node("div", "workspace-constraints-box v2-constraints-callout");
+        const list = node("ul", "constraint-list");
+        for (const constraint of outcome.question_constraints) {
+          list.append(inlineMdNode("li", "", constraint));
+        }
+        box.append(node("h5", "", localeText("Ràng buộc cần lưu ý")), list);
+        prompt.append(box);
+      }
+      if (outcome.question_code) {
+        const code = node("pre", "code-block", outcome.question_code);
+        code.tabIndex = 0;
+        if (outcome.question_prompt) {
+          const reference = node("details", "outcome-reference");
+          reference.dataset.answerKey = `reference:${questionKey}`;
+          reference.open = openKeys.has(reference.dataset.answerKey);
+          reference.append(node("summary", "", localeText("Mã tham chiếu")), code);
+          prompt.append(reference);
+        } else {
+          prompt.append(code);
+        }
+      }
+    }
+
+    if (outcome.answer_text !== null && outcome.answer_text !== undefined) {
+      const ref = outcome.answer_ref;
+      const key = ref ? `answer:${ref.id}:${ref.revision}` : `answer:${questionKey}`;
+      const answer = addDocument("saved-answer", ui("phrase.fee50c4328b7", "Bài đã nộp"), key);
+      const body = node("div", "answer-source answer-document", outcome.answer_text);
+      window.InterviewAnswerDocument?.render(body, outcome.answer_text);
+      answer.append(body);
+    }
+    if (controls.childElementCount) toolbar.append(controls);
+    reader.append(toolbar);
+    if (panels.childElementCount) reader.append(panels);
+    return { reader, toolbar };
   }
 
   function renderOutcome(outcome, criterionLabels, detail, index, openAnswerIds) {
@@ -204,14 +305,37 @@
       ? fmt("display.question_short", { n: index + 1 }, `Câu ${index + 1}`)
       : localeText("Câu");
     summaryCol.append(node("span", "v2-outcome-index", indexLabel));
+    if (outcome.category && categoryNamesBase[outcome.category]) {
+      const catChip = node("span", "v2-type-chip", categoryName(outcome.category));
+      catChip.setAttribute("data-category", outcome.category);
+      summaryCol.append(catChip);
+    }
 
     const titleWrap = node("div", "v2-outcome-title-wrap");
     const category = categoryName(outcome.category);
-    const questionTitle = outcome.question_title?.trim() || category || localeText("Câu trả lời kỹ thuật");
-    titleWrap.append(inlineMdNode("h3", "v2-outcome-title", questionTitle));
-    if (category && category.toLowerCase() !== questionTitle.toLowerCase()) {
-      titleWrap.append(node("p", "outcome-note-line", category));
+    const hasCategoryChip = Boolean(outcome.category && categoryNamesBase[outcome.category]);
+    let promptTitle = "";
+    if (typeof outcome.question_prompt === "string" && outcome.question_prompt.trim()) {
+      const firstLine = outcome.question_prompt
+        .trim()
+        .split(/\r?\n/)[0]
+        .replace(/^#+\s*/, "")
+        .replace(/^[-*]\s+/, "")
+        .trim();
+      if (firstLine.length > 104) {
+        const cut = firstLine.slice(0, 104);
+        const lastSpace = cut.lastIndexOf(" ");
+        promptTitle = `${(lastSpace > 48 ? cut.slice(0, lastSpace) : cut).trim()}…`;
+      } else {
+        promptTitle = firstLine;
+      }
     }
+    const questionTitle =
+      outcome.question_title?.trim() ||
+      promptTitle ||
+      (hasCategoryChip ? localeText("Câu trả lời kỹ thuật") : category) ||
+      localeText("Câu trả lời kỹ thuật");
+    titleWrap.append(inlineMdNode("h3", "v2-outcome-title", questionTitle));
 
     if (outcome.unresolved_criteria_count > 0) {
       titleWrap.append(node("p", "outcome-note-line", fmt("display.unresolved_count", {n:outcome.unresolved_criteria_count}, `${outcome.unresolved_criteria_count} tiêu chí chưa đủ bằng chứng (không tính 0 điểm).`)));
@@ -277,52 +401,7 @@
     mainRow.append(rightCol);
     item.append(mainRow);
 
-    const auxRow = node("div", "outcome-card__aux");
-    let prompt = null;
-    if (outcome.question_prompt) {
-      prompt = node("details", "outcome-prompt");
-      const qId = outcome.question_ref ? `${outcome.question_ref.id}:${outcome.question_ref.version}` : String(index);
-      prompt.dataset.answerKey = `prompt:${qId}`;
-      prompt.open = Boolean(openAnswerIds?.has(prompt.dataset.answerKey));
-      const promptBody = node("p", "", outcome.question_prompt);
-      if (window.InterviewMarkdown) window.InterviewMarkdown.formatRichText(promptBody, outcome.question_prompt);
-      prompt.append(node("summary", "", localeText("Đọc đề bài")), promptBody);
-      if (Array.isArray(outcome.question_constraints) && outcome.question_constraints.length) {
-        const cBox = node("div", "workspace-constraints-box v2-constraints-callout");
-        cBox.append(node("h4", "", localeText("Ràng buộc cần lưu ý")));
-        const cList = node("ul", "constraint-list");
-        for (const c of outcome.question_constraints) {
-          cList.append(inlineMdNode("li", "", c));
-        }
-        cBox.append(cList);
-        prompt.append(cBox);
-      }
-    }
-    if (prompt) auxRow.append(prompt);
-
-    if (outcome.question_code) {
-      const reference = node("details", "outcome-prompt");
-      const qId = outcome.question_ref ? `${outcome.question_ref.id}:${outcome.question_ref.version}` : String(index);
-      reference.dataset.answerKey = `reference:${qId}`;
-      reference.open = Boolean(openAnswerIds?.has(reference.dataset.answerKey));
-      reference.append(node("summary", "", localeText("Mã tham chiếu")), node("pre", "code-block", outcome.question_code));
-      if (prompt) prompt.append(reference);
-      else auxRow.append(reference);
-    }
-
-    if (hasAnswerText) {
-      const details = node("details", "outcome-saved-answer");
-      const answerKey = outcome.answer_ref ? `${outcome.answer_ref.id}:${outcome.answer_ref.revision}` : "";
-      if (answerKey) {
-        details.dataset.answerKey = answerKey;
-        if (openAnswerIds && openAnswerIds.has(answerKey)) details.open = true;
-      }
-      details.append(node("summary", "", ui("phrase.fee50c4328b7", "Xem bài đã nộp")));
-      const answerDocument = node("div", "answer-source answer-document", outcome.answer_text);
-      if (window.InterviewAnswerDocument) window.InterviewAnswerDocument.render(answerDocument, outcome.answer_text);
-      details.append(answerDocument);
-      auxRow.append(details);
-    }
+    const { reader, toolbar } = outcomeDocuments(outcome, index, indexLabel, openAnswerIds);
 
     let drawer = null;
     const subActions = node("div", "outcome-card__subrow action-row");
@@ -404,8 +483,8 @@
       exercise.href = `/sessions/${encodeURIComponent(sessionId)}/exercises?skill_id=${encodeURIComponent(outcome.skill_id || "")}`;
       subActions.append(exercise);
     }
-    if (subActions.childElementCount) auxRow.append(subActions);
-    if (auxRow.childElementCount) item.append(auxRow);
+    if (subActions.childElementCount) toolbar.append(subActions);
+    if (toolbar.childElementCount) item.append(reader);
     if (drawer) item.append(drawer);
     return item;
   }
@@ -829,10 +908,11 @@
 
     renderSessionFindings(data);
 
+    const focusedToggle = document.activeElement?.closest(".outcome-document-toggle");
     const openAnswerIds = new Set();
     const walkOpenDetails = (root) => {
       for (const child of (root && root.children) || []) {
-        if ((child.tagName === "DETAILS" || child.tag === "details") && child.open && child.dataset && child.dataset.answerKey) {
+        if (child.dataset?.answerKey && (child.tagName === "DETAILS" ? child.open : !child.hidden)) {
           openAnswerIds.add(child.dataset.answerKey);
         }
         walkOpenDetails(child);
@@ -880,6 +960,7 @@
     });
     updateToggleAllButton(hasAnyDetails);
     outcomesEmpty.hidden = Boolean(rawOutcomes.length);
+    if (focusedToggle) document.getElementById(focusedToggle.id)?.focus({ preventScroll: true });
 
     renderPriorityGaps(data);
 

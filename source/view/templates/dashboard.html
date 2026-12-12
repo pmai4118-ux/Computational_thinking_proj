@@ -1,13 +1,28 @@
 {% extends "base.html" %}
 {% set nav_active = "dashboard" %}
+{% import "partials/practice_goal.html" as goal_ui with context %}
+{% import "partials/question_card_copy.html" as cards %}
 {% set active_lang = lang | default(current_lang()) %}
 
 {% block title %}{{ 'Hôm nay — interviewUS' | tr }}{% endblock %}
 {% block body_class %}dashboard-body{% endblock %}
 {% block extra_head %}
-  <link rel="stylesheet" href="/static/css/dashboard.css?v={{ asset_v | default('20261205-v4') }}">
-  <link rel="stylesheet" href="/static/css/practice_guide.css?v={{ asset_v | default('20261205-v4') }}">
+  <link rel="stylesheet" href="/static/css/dashboard.css?v={{ asset_v | default('20261211-v3') }}">
+  <link rel="stylesheet" href="/static/css/goals.css?v={{ asset_v }}">
+  <link rel="stylesheet" href="/static/css/practice_guide.css?v={{ asset_v | default('20261211-v3') }}">
 {% endblock %}
+
+{% macro practice_task(plan, primary=false) %}
+<form method="post" action="/goals/practice" data-goal-form>
+  <input type="hidden" name="plan_id" value="{{ plan.plan_id }}">
+  <input type="hidden" name="lesson_id" value="{{ plan.lesson_id }}">
+  <input type="hidden" name="question_id" value="{{ plan.question.question_id }}">
+  <input type="hidden" name="version" value="{{ plan.question.question_version }}">
+  <button type="submit" class="{{ 'btn btn--primary' if primary else 'btn btn--ghost btn--sm' }}" data-busy-text="{{ t('goal.starting') }}">
+    {{ t('goal.practice_one' if primary else 'study.quick') }}{% if primary %} {{ icon('arrow-right', 18) }}{% endif %}
+  </button>
+</form>
+{% endmacro %}
 
 {% block content %}
 {% set k = dashboard.kpis %}
@@ -21,111 +36,152 @@
 {% for d in hm.days %}
   {% if d.is_today %}{% set ns.today_day = d %}{% endif %}
 {% endfor %}
-{% macro render_session_title(item) -%}
-  {%- set raw_title = item.title -%}
-  {%- if active_lang == 'en' and ('#' in raw_title) -%}
-    {%- set ordinal_part = raw_title.split('#', 1)[1] -%}
-    {%- set ordinal_num = ordinal_part.split(' ', 1)[0] -%}
-    {%- set kind_en = t('dash.kind_practice') if item.kind_label == 'Lượt luyện bổ trợ' else t('dash.kind_interview') -%}
-    {%- if item.created_label -%}
-      {{ kind_en ~ ' #' ~ ordinal_num ~ ' · ' ~ item.created_label }}
-    {%- else -%}
-      {{ kind_en ~ ' #' ~ ordinal_num ~ ' (' ~ item.total_questions ~ (' question)' if item.total_questions == 1 else ' questions)') }}
-    {%- endif -%}
-  {%- else -%}
-    {{ raw_title | tr }}
-  {%- endif -%}
-{%- endmacro %}
+{% macro activity_legend() %}
+  <div class="dash-heatmap-legend" aria-label="{{ t('goal.count') }}">
+    <span>{{ t('goal.count') }}</span>
+    {% for level in ['0', '1', '2–3', '4–5', '6+'] %}
+      <span class="dash-key"><span class="dash-legend-swatch dash-cell--l{{ loop.index0 }}"></span>{{ level }}</span>
+    {% endfor %}
+  </div>
+{% endmacro %}
 
-<div class="dashboard-page" data-dashboard-root data-locale-in-place>
-  <!-- 1. Editorial Greeting Header -->
-  <header class="dash-hero" aria-labelledby="dashboard-heading">
-    <div class="dash-hero__copy">
-      <h1 id="dashboard-heading" class="dash-hero__title" data-dash-greeting data-i18n-phrase="Hôm nay — tiếp tục luyện tập">{{ 'Hôm nay — tiếp tục luyện tập' | tr }}</h1>
-      <div class="dash-hero__meta-row">
-        <p class="dash-hero__subtitle" data-dash-date-line>
-          {% if ns.today_day %}
-            <span data-dash-date-prefix>{{ (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] if active_lang == 'en' else ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'])[ns.today_day.weekday_index] }}, {{ ns.today_day.date[8:10] }}/{{ ns.today_day.date[5:7] }}/{{ ns.today_day.date[0:4] }} · </span>
-          {% endif %}
-          <span data-dash-target-role data-i18n-phrase="Mục tiêu: Backend Intern / Fresher">{{ 'Mục tiêu: Backend Intern / Fresher' | tr }}</span>
-        </p>
-        <div class="dash-sync-bar" aria-live="polite">
-          <span class="dash-sync-sep" aria-hidden="true">·</span>
-          <span class="dash-sync-status" data-dash-sync-text>{{ 'Synced ' if active_lang == 'en' else 'Đồng bộ ' }}{{ dashboard.generated_at.strftime("%H:%M") }}</span>
-          <button type="button" class="dash-refresh-btn" data-dash-refresh aria-label="{{ 'Làm mới số liệu tổng quan' | tr }}" data-i18n-aria-label-phrase="Làm mới số liệu tổng quan" title="{{ 'Làm mới số liệu tổng quan' | tr }}" data-i18n-title-phrase="Làm mới số liệu tổng quan">
-            {{ icon('refresh', 13) }}
-            <span data-i18n-phrase="Làm mới">{{ 'Làm mới' | tr }}</span>
-          </button>
-        </div>
+{% set use_families = (k.question_family_total is defined and k.question_family_total > 0) %}
+{% set fam_solved = k.unique_families_solved if use_families else k.unique_questions_solved %}
+{% set fam_total = k.question_family_total if use_families else k.question_bank_total %}
+{% set fam_attempting = k.unique_families_attempting if use_families else k.attempting_questions_count %}
+
+<div class="dashboard-page" data-dashboard-root data-locale-reload{% if demo_mode_label %} data-demo-mode="true"{% endif %}>
+  {% set goal = dashboard.goal %}
+  {% set progress = dashboard.progress %}
+  {% set suggestion = dashboard.suggestion %}
+  {% set achieved = goal and progress.remaining_days == 0 %}
+  {% set last_submission = dashboard.activity_events | selectattr("event_type", "equalto", "answers_submitted") | first %}
+  {% set has_resume = dashboard.resume_session_id %}
+  {% if goal_saved %}<div class="alert alert--status" role="status">{{ t('goal.saved') }}</div>{% endif %}
+  {% if practice_error %}<div class="alert alert--error" role="alert">{{ t('goal.practice_error') }} <a href="/question-bank">{{ t('goal.pick') }}</a></div>{% endif %}
+
+  <header class="dash-today" aria-labelledby="dashboard-heading" data-dash-personal="heading">
+    <div>
+      <h1 id="dashboard-heading">{{ t('goal.today') }}</h1>
+      <div class="dash-today-meta">
+        {% if ns.today_day %}
+          <time datetime="{{ ns.today_day.date }}">{{ (['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'] if active_lang == 'en' else ['Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy','Chủ nhật'])[ns.today_day.weekday_index] }}, {{ dashboard.generated_at.strftime('%d/%m/%Y') }}</time>
+        {% endif %}
+        {% if goal %}<span data-dash-target-role>{{ goal_ui.track_name(goal.track) }} · {{ goal.level | capitalize }}</span>{% endif %}
+        {% if demo_mode_label %}<span class="v2-demo-chip">{{ demo_mode_label | tr }}</span>{% endif %}
       </div>
     </div>
-
-    <div class="dash-hero__right">
-      {% if demo_mode_label %}
-        <span class="v2-demo-chip" data-i18n-phrase="{{ demo_mode_label }}">{{ demo_mode_label | tr }}</span>
+    <div class="dash-today-actions">
+      {% if goal and not dashboard.has_diagnostic %}
+        <a class="goal-link" href="/setup?mode=diagnostic">{{ t('goal.diagnostic') }} {{ icon('arrow-right', 16) }}</a>
       {% endif %}
+      <a class="btn btn--secondary" href="/interview">{{ t('goal.interview') }} {{ icon('mic', 18) }}</a>
     </div>
   </header>
 
-  <!-- 2. 3px Cobalt Left-Accented Priority Card (Sole Primary CTA) -->
-  <section class="v2-priority-card dash-next-card" aria-labelledby="dash-next-heading">
-    <div class="dash-next-card__copy">
-      {% if dashboard.resume_session_id %}
-        <span class="dash-next-chip" data-dash-next-chip data-i18n-phrase="Việc tiếp theo · Đang thực hiện">{{ 'Việc tiếp theo · Đang thực hiện' | tr }}</span>
-      {% else %}
-        <span class="dash-next-chip" data-dash-next-chip data-i18n-phrase="Việc tiếp theo · Sẵn sàng">{{ 'Việc tiếp theo · Sẵn sàng' | tr }}</span>
-      {% endif %}
-
-      <h2 id="dash-next-heading" class="dash-next-card__title" data-dash-next-title>
-        {% if ns.resume_item %}
-          {{ ('Continue ' ~ render_session_title(ns.resume_item) ~ ' · ') if active_lang == 'en' else ('Tiếp tục ' ~ render_session_title(ns.resume_item) ~ ' · ') }}<span style="white-space: nowrap;">{{ ('Question ' ~ (ns.resume_item.current_index + 1) ~ ' / ' ~ ns.resume_item.total_questions) if active_lang == 'en' else ('Câu ' ~ (ns.resume_item.current_index + 1) ~ ' / ' ~ ns.resume_item.total_questions) }}</span>
-        {% elif dashboard.resume_session_id %}
-          <span data-i18n-phrase="Tiếp tục phiên phỏng vấn đang thực hiện">{{ 'Tiếp tục phiên phỏng vấn đang thực hiện' | tr }}</span>
-        {% else %}
-          <span data-i18n-phrase="Bắt đầu phiên phỏng vấn thử mới">{{ 'Bắt đầu phiên phỏng vấn thử mới' | tr }}</span>
-        {% endif %}
+  {% set study = dashboard.study or {} %}
+  {% set studying = study.state == 'active' and not has_resume %}
+  <section class="dash-focus{% if achieved and not has_resume and not studying %} is-complete{% endif %}" aria-labelledby="dash-focus-title" data-dash-personal="focus">
+    <div>
+      <p class="dash-focus-label">
+        {% if has_resume %}{{ icon('play', 19) }} {{ t('goal.keep_going') }}
+        {% elif studying %}{{ icon('book', 19) }} {{ t('study.next') }}
+        {% elif achieved %}{{ icon('check-circle', 20) }} {{ t('goal.complete_title') }}
+        {% else %}{{ icon('target', 20) }} {{ t('goal.suggestion') }}{% endif %}
+      </p>
+      <h2 id="dash-focus-title">
+        {% if has_resume %}
+          {% if ns.resume_item and ns.resume_item.session_kind == 'diagnostic' %}{{ t('goal.diagnostic') }}
+          {% elif ns.resume_item and ns.resume_item.total_questions == 1 %}{{ t('dash.kind_practice') }}
+          {% else %}{{ t('goal.interview') }}{% endif %}
+        {% elif studying %}{{ (study.task.title if study.task else study.title) | tr }}
+        {% elif achieved %}{{ t('goal.complete_one' if progress.active_days == 1 else 'goal.complete_days', n=progress.active_days) }}
+        {% elif suggestion %}{{ goal_ui.question_title(suggestion) }}
+        {% else %}{{ t('goal.ready') }}{% endif %}
       </h2>
-
-      {% if dashboard.resume_session_id %}
-        <p class="dash-next-card__desc" data-dash-next-desc data-i18n-phrase="Câu trả lời đã nộp được giữ trên máy chủ · Bản nháp hiện tại được lưu tự động để bạn tiếp tục ngay.">{{ 'Câu trả lời đã nộp được giữ trên máy chủ · Bản nháp hiện tại được lưu tự động để bạn tiếp tục ngay.' | tr }}</p>
-      {% else %}
-        <p class="dash-next-card__desc" data-dash-next-desc data-i18n-phrase="Chọn hướng Java Backend hoặc Python Backend để làm phiên phỏng vấn và nhận đối chiếu trích dẫn sau phiên.">{{ 'Chọn hướng Java Backend hoặc Python Backend để làm phiên phỏng vấn và nhận đối chiếu trích dẫn sau phiên.' | tr }}</p>
-      {% endif %}
+      <p class="dash-focus-info">
+        {% if has_resume %}
+          {{ t('goal.continue_info', n=ns.resume_item.current_index + 1, total=ns.resume_item.total_questions, track=ns.resume_item.track_label) if ns.resume_item else t('goal.continue_generic') }}
+        {% elif studying %}
+          {% if study.task %}{{ t('study.minutes', n=study.task.estimated_minutes) }} · {% endif %}
+          <a class="goal-link" href="/learning-path?language={{ study.language }}">{{ t('study.view') }}</a>
+          {% if study.level_changed %} · {{ t('study.level') }}{% endif %}
+        {% elif achieved %}
+          {{ t('goal.complete_hint') }}
+        {% elif suggestion %}
+          {% if suggestion.retry_criterion %}{{ t('goal.retry_focus', criterion=suggestion.retry_criterion | replace('`', '')) }}
+          {% elif suggestion.reason == 'retry' %}{{ t('goal.retry_question') }}
+          {% elif suggestion.reason == 'first' %}{{ t('goal.first') }}
+          {% else %}{{ t('goal.practice', track=goal_ui.track_name(goal.track)) }}{% endif %}
+        {% else %}{{ t('goal.pick_info') }}{% endif %}
+        {% if not has_resume and not studying %}
+          <a class="goal-link" href="/learning-path{{ '?configure=1' if study.state == 'empty' else '' }}">{{ t('study.create' if study.state == 'empty' else 'study.view') }}</a>
+        {% endif %}
+      </p>
     </div>
-
-    <div class="dash-next-card__actions" data-dash-next-actions>
-      {% if dashboard.resume_session_id %}
-        <a class="btn btn--secondary dash-next-btn-sec" href="/setup" data-dash-secondary-link>
-          <span data-i18n-phrase="Tạo phiên mới">{{ 'Tạo phiên mới' | tr }}</span>
-        </a>
-        <a class="btn btn--primary dash-next-btn-pri" href="/sessions/{{ dashboard.resume_session_id }}" data-dash-resume-link>
-          {{ icon('play', 15) }}
-          <span data-dash-resume-label data-i18n="dash.continue_session">{{ t('dash.continue_session') }}</span>
-        </a>
-      {% else %}
-        <a class="btn btn--secondary dash-next-btn-sec" href="/learning-path" data-dash-resume-link>
-          <span data-dash-resume-label data-i18n="nav.learning_path">{{ t('nav.learning_path') }}</span>
-        </a>
-        <a class="btn btn--primary dash-next-btn-pri" href="/setup" data-dash-primary-start>
-          <span data-i18n-phrase="Bắt đầu phiên mới">{{ 'Bắt đầu phiên mới' | tr }}</span>
-          {{ icon('arrow-right', 16) }}
-        </a>
-      {% endif %}
-    </div>
+    {% if has_resume %}
+      <a class="btn btn--primary" href="/sessions/{{ dashboard.resume_session_id }}" data-dash-resume-link>{{ t('goal.next') }} {{ icon('arrow-right', 18) }}</a>
+    {% elif studying %}
+      <div class="dash-study-actions">
+        {% if study.task and study.task.kind == 'practice_question' %}
+          {{ practice_task(study, true) }}
+        {% else %}
+          <a class="btn btn--primary" href="/learning-path?language={{ study.language }}&amp;focus=next#lesson-{{ study.lesson_id }}">{{ t('study.continue') }} {{ icon('arrow-right', 18) }}</a>
+          {% if study.question and not progress.practiced_today %}
+            {{ practice_task(study) }}
+          {% elif not study.question and not progress.practiced_today %}
+            <a class="goal-link" href="/question-bank">{{ t('study.general') }}</a>
+          {% endif %}
+        {% endif %}
+      </div>
+    {% elif achieved and last_submission %}
+      <a class="btn btn--primary" href="{{ last_submission.action_url }}">{{ t('goal.review_last') }} {{ icon('arrow-right', 18) }}</a>
+    {% elif suggestion %}
+      <form action="/goals/practice" method="post" data-goal-form>
+        <input type="hidden" name="question_id" value="{{ suggestion.question_id }}">
+        <button type="submit" class="btn btn--primary" data-busy-text="{{ t('goal.starting') }}">
+          <span>{{ t('goal.practice_one') }}</span> {{ icon('arrow-right', 18) }}
+        </button>
+      </form>
+    {% else %}
+      <a class="btn btn--primary" href="/question-bank">{{ t('goal.pick') }} {{ icon('arrow-right', 18) }}</a>
+    {% endif %}
   </section>
 
-  {% include "partials/practice_guide.html" %}
-
-  <!-- 3. 2-Column Core Overview: LeetCode-Style 4-Level Statistics Card + Recent Areas to Improve -->
+  <!-- 2. Row 1 — Tổng quan tiến độ (Left: Question Progress / Rubric Tabs | Right: Streak + Recent Gaps) -->
   <div class="dash-mid-grid">
-    <!-- Left: Interactive 4-Level Question Progress & Rubric Gauge Card -->
+    <!-- Left Card: Tiến độ câu hỏi (V3 segmented tabs: Số câu đã giải | Điểm rubric) -->
     <section class="card dash-stats-card" aria-labelledby="dash-stats-heading" data-dash-stats-card>
       <div class="dash-card-head">
-        <h2 id="dash-stats-heading" data-i18n="dash.stats_heading">{{ t('dash.stats_heading') }}</h2>
+        <h2 id="dash-stats-heading" data-i18n="dash.progress_title">{{ t('dash.progress_title') }}</h2>
         <a class="v2-inline-link" href="/question-bank">
           <span data-i18n="nav.question_bank">{{ t('nav.question_bank') }}</span>
           {{ icon('arrow-right', 14) }}
         </a>
+      </div>
+
+      <div class="dash-progress-tabs" role="tablist" aria-label="{{ t('dash.stats_heading') }}">
+        <button type="button"
+                class="dash-progress-tab is-active"
+                role="tab"
+                id="dash-tab-solved"
+                aria-selected="true"
+                aria-controls="dash-panel-solved"
+                data-dash-progress-tab="solved"
+                data-i18n="dash.progress_tab_solved">
+          {{ t('dash.progress_tab_solved') }}
+        </button>
+        <button type="button"
+                class="dash-progress-tab"
+                role="tab"
+                id="dash-tab-rubric"
+                aria-selected="false"
+                tabindex="-1"
+                aria-controls="dash-panel-rubric"
+                data-dash-progress-tab="rubric"
+                data-i18n="dash.stats_rubric">
+          {{ t('dash.stats_rubric') }}
+        </button>
       </div>
 
       {% if k.rubric_average_percent is not none %}
@@ -138,11 +194,6 @@
         {% set rubric_aria_text = t('dash.stats_not_scored') %}
       {% endif %}
 
-      {% set use_families = (k.question_family_total is defined and k.question_family_total > 0) %}
-      {% set fam_solved = k.unique_families_solved if use_families else k.unique_questions_solved %}
-      {% set fam_total = k.question_family_total if use_families else k.question_bank_total %}
-      {% set fam_attempting = k.unique_families_attempting if use_families else k.attempting_questions_count %}
-
       <div class="dash-stats-layout">
         <button type="button"
                 class="dash-ring-trigger"
@@ -151,14 +202,13 @@
                 aria-label="{{ t('dash.ring_aria_summary', solved=fam_solved, total=fam_total, attempting=fam_attempting, rubric=rubric_aria_text) }}"
                 title="{{ t('dash.stats_toggle_hint') }}"
                 data-i18n-title="dash.stats_toggle_hint">
-          <svg class="dash-ring-svg" viewBox="0 0 200 200" width="188" height="188" aria-hidden="true" data-dash-ring-svg></svg>
+          <svg class="dash-ring-svg" viewBox="0 0 200 200" width="160" height="160" aria-hidden="true" data-dash-ring-svg></svg>
 
           <span class="dash-ring-center" data-dash-ring-solved-view>
             <span class="dash-ring-primary">
-              <strong class="dash-ring-big" data-dash-q-solved>{{ fam_solved }}</strong><span class="dash-ring-denom">/<span data-dash-q-total>{{ fam_total }}</span></span>
+              <strong class="dash-ring-big" data-dash-q-solved>{{ fam_solved }}</strong><span class="dash-ring-denom"> / <span data-dash-q-total>{{ fam_total }}</span></span>
             </span>
             <span class="dash-ring-sub dash-ring-sub--solved">
-              {{ icon('check', 14, 'ui-icon dash-ring-check') }}
               <span data-i18n="dash.stats_solved">{{ t('dash.stats_solved') }}</span>
             </span>
           </span>
@@ -166,15 +216,14 @@
           <span class="dash-ring-center dash-ring-center--rubric" data-dash-ring-rubric-view aria-hidden="true">
             <span class="dash-ring-primary" data-dash-rubric-display>
               {% if k.rubric_average_percent is not none %}
-                {% set pct_parts = ("%.1f"|format(k.rubric_average_percent)).split(".") %}
-                <strong class="dash-ring-big">{{ pct_parts[0] }}</strong><span class="dash-ring-dec">.{{ pct_parts[1] }}%</span>
+                <strong class="dash-ring-big">{{ "%.0f"|format(k.rubric_average_percent) }}%</strong>
               {% else %}
                 <strong class="dash-ring-big">—</strong>
               {% endif %}
             </span>
             <span class="dash-ring-sub" data-dash-rubric-sub>
               {% if k.rubric_average_percent is not none %}
-                <span data-i18n="dash.stats_rubric">{{ t('dash.stats_rubric') }}</span>
+                <span data-i18n="dash.rubric_avg_short">{{ t('dash.rubric_avg_short') }}</span>
               {% elif k.pending_evaluations_count > 0 %}
                 <span>{{ t('dash.pending_count', n=k.pending_evaluations_count) }}</span>
               {% elif k.unresolved_evaluations_count > 0 %}
@@ -186,7 +235,13 @@
           </span>
         </button>
 
-        <div class="dash-diff-list" role="list" aria-label="{{ t('dash.diff_list_aria') }}" data-i18n-aria-label="dash.diff_list_aria" data-dash-diff-list>
+        <!-- Right side of Progress Card: Solved Difficulty Breakdown (Tab 1) -->
+        <div id="dash-panel-solved"
+             class="dash-diff-list"
+             role="list"
+             aria-label="{{ t('dash.diff_list_aria') }}"
+             data-i18n-aria-label="dash.diff_list_aria"
+             data-dash-diff-list>
           {% set diff_items = k.difficulty_breakdown if k.difficulty_breakdown else [
             {'difficulty': 'foundational', 'solved': 0, 'total': 0, 'family_solved': 0, 'family_total': 0},
             {'difficulty': 'applied', 'solved': 0, 'total': 0, 'family_solved': 0, 'family_total': 0},
@@ -210,155 +265,255 @@
             </div>
           {% endfor %}
         </div>
-      </div>
-    </section>
 
-    <!-- Right: Recent Areas to Improve -->
-    <section class="card dash-gaps-card" aria-labelledby="dash-gaps-heading">
-      <div class="dash-card-head">
-        <h2 id="dash-gaps-heading" data-i18n-phrase="Điểm cần cải thiện gần đây">{{ 'Điểm cần cải thiện gần đây' | tr }}</h2>
-        <a class="v2-inline-link" href="/profile">
-          <span data-i18n-phrase="Năng lực của tôi">{{ 'Năng lực của tôi' | tr }}</span>
-          {{ icon('arrow-right', 14) }}
-        </a>
-      </div>
-
-      <div class="dash-gaps-host" data-dash-gaps-host>
-        <div class="dash-gaps-empty">
-          {% if dashboard.history_total > 0 %}
-            <p data-i18n="dash.gaps_no_evals">{{ t('dash.gaps_no_evals') }}</p>
-            <a class="v2-inline-link" href="/history">
-              <span data-i18n-phrase="Xem tất cả lịch sử">{{ 'Xem tất cả lịch sử' | tr }}</span>
-              {{ icon('arrow-right', 14) }}
-            </a>
+        <!-- Right side of Progress Card: Rubric Score Interpretation (Tab 2 — V3_progress_rubric.png) -->
+        <div id="dash-panel-rubric" class="dash-rubric-panel" role="tabpanel" aria-labelledby="dash-tab-rubric" data-dash-rubric-panel hidden>
+          <p class="dash-rubric-panel__title" data-dash-rubric-count>
+            {% if k.decidable_evaluations_count > 0 %}
+              {{ t('dash.scored_count', n=k.decidable_evaluations_count) }}
+            {% else %}
+              {{ t('dash.stats_not_scored') }}
+            {% endif %}
+          </p>
+          {% if k.rubric_average_percent is not none %}
+            <p class="dash-rubric-panel__desc" data-dash-rubric-note data-i18n="dash.rubric_note_scored">{{ t('dash.rubric_note_scored') }}</p>
+          {% elif k.unresolved_evaluations_count > 0 %}
+            <p class="dash-rubric-panel__desc" data-dash-rubric-note data-i18n="dash.rubric_note_unresolved">{{ t('dash.rubric_note_unresolved') }}</p>
           {% else %}
-            <p data-i18n-phrase="Hoàn tất ít nhất một phiên phỏng vấn để hệ thống tổng hợp điểm mạnh, điểm cần luyện thêm và hiển thị diễn biến theo từng tiêu chí tại đây.">{{ 'Hoàn tất ít nhất một phiên phỏng vấn để hệ thống tổng hợp điểm mạnh, điểm cần luyện thêm và hiển thị diễn biến theo từng tiêu chí tại đây.' | tr }}</p>
-            <a class="v2-inline-link" href="/setup">
-              <span data-i18n-phrase="Mở Phỏng vấn thử">{{ 'Mở Phỏng vấn thử' | tr }}</span>
-              {{ icon('arrow-right', 14) }}
-            </a>
+            <p class="dash-rubric-panel__desc" data-dash-rubric-note data-i18n="dash.rubric_note_empty">{{ t('dash.rubric_note_empty') }}</p>
           {% endif %}
         </div>
       </div>
+      <p class="dash-unique-note">{{ icon('info', 17) }} {{ t('goal.unique') }}</p>
     </section>
+
+    <div class="dash-right-stack">
+      <section class="card dash-week{% if achieved %} is-complete{% endif %}" aria-labelledby="dash-streak-heading" data-dash-streak-card data-dash-personal="weekly">
+        <div class="dash-card-head">
+          <h2 id="dash-streak-heading">{{ t('goal.weekly_title' if goal else 'goal.habit_title') }}</h2>
+          {% if goal %}{{ goal_ui.edit_link('dashboard') }}{% endif %}
+        </div>
+        {% if goal %}
+          <div class="dash-week-count">
+            <strong>{% if progress.active_days > goal.weekly_days %}{{ t('study.extra', n=progress.active_days) }}{% else %}{{ progress.active_days }}/{{ goal.weekly_days }} {{ t('goal.day_single' if goal.weekly_days == 1 else 'goal.day_total') }}{% endif %}</strong>
+            <span>{{ progress.percent }}%</span>
+          </div>
+          <progress class="dash-week-bar" value="{{ progress.percent }}" max="100" aria-labelledby="dash-streak-heading">{{ progress.percent }}%</progress>
+          <p class="dash-week-detail">
+            {% if progress.practiced_today and not achieved %}{{ t('goal.progress_today') }} {% endif %}
+            {% if achieved %}{{ icon('check-circle', 17) }} {{ t('goal.week_complete') }}
+            {% elif progress.remaining_days > progress.available_days %}
+              {{ t('goal.week_short_none' if not progress.available_days else 'goal.week_short_one' if progress.available_days == 1 else 'goal.week_short', n=progress.available_days) }}
+            {% elif progress.active_days %}{{ t('goal.remaining_one' if progress.remaining_days == 1 else 'goal.remaining', n=progress.remaining_days) }}
+            {% else %}{{ t('goal.week_start') }}{% endif %}
+          </p>
+          {{ goal_ui.pending(goal) }}
+        {% else %}
+          <div class="dash-week-empty">
+            <div><strong>{{ t('goal.empty_goal') }}</strong><p>{{ t('goal.empty_hint') }}</p></div>
+            <a class="btn btn--secondary" href="/goals">{{ t('goal.setting') }} {{ icon('arrow-right', 16) }}</a>
+          </div>
+        {% endif %}
+        <div class="dash-week-streak">
+          <span>{{ icon('flame', 20) }}
+            {% if k.current_streak_days %}{{ t('goal.streak', n=k.current_streak_days) }}
+            {% else %}{{ t('goal.restart' if k.longest_streak_days else 'goal.new_streak') }}{% endif %}
+          </span>
+          {% if k.longest_streak_days %}
+            <span>{{ icon('award', 18) }} {{ t('goal.record_one' if k.longest_streak_days == 1 else 'goal.record_days', n=k.longest_streak_days) }}</span>
+          {% endif %}
+        </div>
+      </section>
+
+      <section class="card dash-gaps-card" aria-labelledby="dash-gaps-heading">
+        <div class="dash-card-head">
+          <h2 id="dash-gaps-heading" data-i18n-phrase="Điểm cần cải thiện gần đây">{{ 'Điểm cần cải thiện gần đây' | tr }}</h2>
+          <a class="v2-inline-link" href="/profile">
+            <span data-i18n-phrase="Năng lực của tôi">{{ 'Năng lực của tôi' | tr }}</span>
+            {{ icon('arrow-right', 14) }}
+          </a>
+        </div>
+
+        <div class="dash-gaps-host" data-dash-gaps-host>
+          <div class="dash-gaps-empty">
+            {% if dashboard.history_total > 0 %}
+              <p data-i18n="dash.gaps_no_evals">{{ t('dash.gaps_no_evals') }}</p>
+            {% else %}
+              <p data-i18n="dash.gaps_no_sessions">{{ t('dash.gaps_no_sessions') }}</p>
+            {% endif %}
+          </div>
+        </div>
+        <div data-dash-personal="assessment"{% if not goal or dashboard.has_diagnostic %} hidden{% endif %}>
+          {% if goal and not dashboard.has_diagnostic %}
+            <a class="goal-link" href="/setup?mode=diagnostic">{{ t('goal.diagnostic') }} {{ icon('arrow-right', 16) }}</a>
+          {% endif %}
+        </div>
+      </section>
+    </div>
   </div>
 
-  <!-- 4. Pinned LeetCode-Style Cobalt Activity Heatmap (Directly above Contribution Activity) -->
-  <section class="card dash-heatmap-card" aria-label="{{ 'Lịch sử hoạt động luyện tập' | tr }}" data-i18n-aria-label-phrase="Lịch sử hoạt động luyện tập" data-dash-heatmap-card>
-    <div class="dash-hm-header">
-      <div class="dash-hm-title-wrap">
-        <h2 class="dash-hm-title">
-          <strong data-dash-hm-count>{{ hm.total_activities_52w }}</strong>
-          <span data-dash-hm-phrase>{{ t('dash.heatmap_past_year_one' if hm.total_activities_52w == 1 else 'dash.heatmap_past_year') }}</span>
-        </h2>
-        <span class="dash-hm-info-wrap" data-dash-hm-info-wrap>
-          <button type="button"
-                  class="dash-hm-info-btn"
-                  data-dash-hm-info-btn
-                  aria-expanded="false"
-                  aria-controls="dash-hm-info-panel"
-                  aria-label="{{ t('dash.heatmap_info_aria') }}"
-                  data-i18n-aria-label="dash.heatmap_info_aria">
-            {{ icon('info', 15) }}
-          </button>
-          <div id="dash-hm-info-panel"
-               class="dash-hm-info-popover"
-               role="region"
-               aria-label="{{ t('dash.heatmap_info_aria') }}"
-               data-i18n-aria-label="dash.heatmap_info_aria"
-               data-dash-hm-info-panel
-               hidden>
-            <p data-i18n="dash.heatmap_info_body">{{ t('dash.heatmap_info_body') }}</p>
+  <!-- 3. Row 2 — Unified Hoạt động luyện tập Card (Left: 4-Week Heatmap | Right: Recent Activity) -->
+  <section class="card dash-activity-card" aria-labelledby="dash-activity-heading" data-dash-activity-section>
+    <div class="dash-activity-split">
+      <div class="dash-hm4w">
+        <h2 id="dash-activity-heading" class="dash-activity-card__title">{{ t('dash.activity_heading') }}</h2>
+        <div class="dash-calendar-meta">
+          <span data-dash-hm4w-range>{{ t('dash.heatmap_4w_title') }}</span>
+          <strong data-dash-hm4w-total></strong>
+        </div>
+        <div class="dash-hm4w__grid" role="group" aria-label="{{ t('dash.heatmap_4w_title') }}" data-dash-hm4w-grid></div>
+        {{ activity_legend() }}
+      </div>
+
+      <!-- Right: Recent Activity Timeline & Interactive Date Filter -->
+      <div class="dash-recent-panel">
+        <div class="dash-activity-head">
+          <div class="dash-activity-head__left">
+            <h3 class="dash-activity-heading" data-i18n="dash.recent_activity_title">{{ t('dash.recent_activity_title') }}</h3>
+            <div class="dash-activity-filter" data-dash-activity-filter hidden>
+              <span class="dash-activity-filter__label" data-dash-activity-filter-label></span>
+              <button type="button"
+                      class="dash-activity-filter__clear"
+                      data-dash-activity-clear
+                      aria-label="{{ t('dash.activity_clear_date') }}"
+                      data-i18n-aria-label="dash.activity_clear_date"
+                      title="{{ t('dash.activity_clear_date') }}"
+                      data-i18n-title="dash.activity_clear_date">
+                {{ icon('close', 13) }}
+              </button>
+            </div>
           </div>
+
+          <button type="button" class="dash-year-trigger" data-dash-year-modal-open aria-haspopup="dialog" aria-controls="dash-year-modal">
+            {{ t('dash.year_modal_open') }} {{ icon('arrow-right', 15) }}
+          </button>
+        </div>
+        <p class="dash-hm4w__hint" data-dash-hm4w-hint>{{ t('goal.select_date') }}</p>
+        <div class="dash-activity-host" data-dash-activity-host aria-live="polite"></div>
+
+        <button type="button"
+                class="dash-act-more-btn"
+                data-dash-activity-more
+                data-i18n="dash.activity_show_more"
+                hidden>{{ t('dash.activity_show_more') }}</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="dash-foot">
+    <div class="dash-guide-footer">{% include "partials/practice_guide.html" %}</div>
+    <a class="v2-inline-link" href="/jd">{{ t('goal.jd') }} {{ icon('arrow-right', 14) }}</a>
+    <a class="v2-inline-link" href="/history">{{ 'Xem tất cả lịch sử' | tr }} {{ icon('arrow-right', 14) }}</a>
+    <div class="dash-sync-bar">
+      <span class="dash-sync-status" aria-live="polite" data-dash-sync-text></span>
+      <button type="button" class="dash-refresh-btn" data-dash-refresh aria-label="{{ 'Làm mới số liệu tổng quan' | tr }}">
+        {{ icon('refresh', 14) }} {{ 'Làm mới' | tr }}
+      </button>
+    </div>
+  </div>
+  <div data-dash-personal="editor">{{ goal_ui.editor(dashboard, 'dashboard') }}</div>
+
+  <!-- 5. 52-Week Year Calendar Modal (V3_year_calendar_returning.png) -->
+  <dialog id="dash-year-modal"
+       class="dash-year-modal"
+       aria-modal="true"
+       aria-labelledby="dash-year-modal-title"
+       data-dash-year-modal
+       hidden>
+    <div class="dash-year-modal__backdrop" data-dash-year-modal-close></div>
+    <div class="dash-year-modal__dialog" data-dash-heatmap-card>
+      <div class="dash-year-modal__top">
+        <h2 id="dash-year-modal-title" class="dash-year-modal__title" data-i18n="dash.year_modal_title">{{ t('dash.year_modal_title') }}</h2>
+        <button type="button"
+                class="btn btn--secondary dash-year-modal__close"
+                data-dash-year-modal-close
+                data-i18n="settings.done">
+          {{ t('settings.done') }}
+        </button>
+      </div>
+
+      <div class="dash-hm-header">
+        <div class="dash-hm-title-wrap">
+          <p class="dash-hm-title">
+            <strong data-dash-hm-count>{{ hm.total_active_days_52w }}</strong>
+            <span data-dash-hm-phrase>{{ t('dash.heatmap_past_year_one' if hm.total_active_days_52w == 1 else 'dash.heatmap_past_year') }}</span>
+          </p>
+          <span class="dash-hm-info-wrap" data-dash-hm-info-wrap>
+            <button type="button"
+                    class="dash-hm-info-btn"
+                    data-dash-hm-info-btn
+                    aria-expanded="false"
+                    aria-controls="dash-hm-info-panel"
+                    aria-label="{{ t('dash.heatmap_info_aria') }}"
+                    data-i18n-aria-label="dash.heatmap_info_aria">
+              {{ icon('info', 15) }}
+            </button>
+            <div id="dash-hm-info-panel"
+                 class="dash-hm-info-popover"
+                 role="region"
+                 aria-label="{{ t('dash.heatmap_info_aria') }}"
+                 data-i18n-aria-label="dash.heatmap_info_aria"
+                 data-dash-hm-info-panel
+                 hidden>
+              <p>{{ t('goal.habit_info') }} {{ t('goal.annual_note') }}</p>
+            </div>
+          </span>
+        </div>
+
+        <div class="dash-hm-controls">
+          <select class="dash-hm-select"
+                  data-dash-range-select
+                  aria-label="{{ 'Chọn phạm vi biểu đồ hoạt động' | tr }}"
+                  data-i18n-aria-label-phrase="Chọn phạm vi biểu đồ hoạt động">
+            <option value=""{% if not hm.selected_year %} selected{% endif %} data-i18n="dash.heatmap_range_current">{{ t('dash.heatmap_range_current') }}</option>
+            {% for yr in hm.available_years %}
+              <option value="{{ yr }}"{% if hm.selected_year == yr %} selected{% endif %}>{{ yr }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="dash-hm-stage">
+        <div class="dash-heatmap-scroll" data-dash-heatmap-scroll>
+          <div class="dash-heatmap-track">
+            <div class="dash-hm-weekdays" aria-hidden="true" data-dash-hm-weekdays>
+              <span data-i18n="dash.weekday_mon">{{ t('dash.weekday_mon') }}</span>
+              <span></span>
+              <span data-i18n="dash.weekday_wed">{{ t('dash.weekday_wed') }}</span>
+              <span></span>
+              <span data-i18n="dash.weekday_fri">{{ t('dash.weekday_fri') }}</span>
+              <span></span>
+              <span data-i18n="dash.weekday_sun">{{ t('dash.weekday_sun') }}</span>
+            </div>
+            <div class="dash-hm-months"
+                 role="group"
+                 aria-label="{{ 'Lịch sử hoạt động theo ngày' | tr }}"
+                 data-i18n-aria-label-phrase="Lịch sử hoạt động theo ngày"
+                 data-dash-heatmap-grid></div>
+          </div>
+        </div>
+        <div class="dash-hm-tooltip" data-dash-hm-tooltip role="tooltip" hidden></div>
+      </div>
+
+      <div class="dash-heatmap-footer">
+        {{ activity_legend() }}
+        <span class="dash-year-modal__caption">
+          <span data-i18n="dash.year_modal_caption">{{ t('dash.year_modal_caption') }}</span>{% if demo_mode_label %} · <span data-i18n-phrase="Dữ liệu minh họa">{{ 'Dữ liệu minh họa' | tr }}</span>{% endif %}
         </span>
       </div>
-
-      <div class="dash-hm-controls">
-        <select class="dash-hm-select"
-                data-dash-range-select
-                aria-label="{{ 'Chọn phạm vi biểu đồ hoạt động' | tr }}"
-                data-i18n-aria-label-phrase="Chọn phạm vi biểu đồ hoạt động">
-          <option value=""{% if not hm.selected_year %} selected{% endif %} data-i18n="dash.heatmap_range_current">{{ t('dash.heatmap_range_current') }}</option>
-          {% for yr in hm.available_years %}
-            <option value="{{ yr }}"{% if hm.selected_year == yr %} selected{% endif %}>{{ yr }}</option>
-          {% endfor %}
-        </select>
-      </div>
     </div>
+  </dialog>
 
-    <div class="dash-hm-stage">
-      <div class="dash-heatmap-scroll" data-dash-heatmap-scroll>
-        <div class="dash-heatmap-track">
-          <div class="dash-hm-weekdays" aria-hidden="true" data-dash-hm-weekdays>
-            <span data-i18n="dash.weekday_mon">{{ t('dash.weekday_mon') }}</span>
-            <span></span>
-            <span data-i18n="dash.weekday_wed">{{ t('dash.weekday_wed') }}</span>
-            <span></span>
-            <span data-i18n="dash.weekday_fri">{{ t('dash.weekday_fri') }}</span>
-            <span></span>
-            <span data-i18n="dash.weekday_sun">{{ t('dash.weekday_sun') }}</span>
-          </div>
-          <div class="dash-hm-months"
-               role="group"
-               aria-label="{{ 'Lịch sử hoạt động theo ngày' | tr }}"
-               data-i18n-aria-label-phrase="Lịch sử hoạt động theo ngày"
-               data-dash-heatmap-grid></div>
-        </div>
-      </div>
-      <div class="dash-hm-tooltip" data-dash-hm-tooltip role="tooltip" hidden></div>
-    </div>
-
-    <div class="dash-heatmap-footer">
-      <div class="dash-heatmap-legend" aria-label="{{ 'Chú thích cường độ hoạt động' | tr }}" data-i18n-aria-label-phrase="Chú thích cường độ hoạt động">
-        <span data-i18n-phrase="Ít">{{ 'Ít' | tr }}</span>
-        <span class="dash-legend-swatch dash-cell--l0" title="0"></span>
-        <span class="dash-legend-swatch dash-cell--l1" title="1–2"></span>
-        <span class="dash-legend-swatch dash-cell--l2" title="3–4"></span>
-        <span class="dash-legend-swatch dash-cell--l3" title="5–7"></span>
-        <span class="dash-legend-swatch dash-cell--l4" title="8+"></span>
-        <span data-i18n-phrase="Nhiều">{{ 'Nhiều' | tr }}</span>
-      </div>
-    </div>
-  </section>
-
-  <!-- 5. GitHub-Style Contribution Activity Timeline -->
-  <section class="dash-activity-section" aria-labelledby="dash-activity-heading" data-dash-activity-section>
-    <div class="dash-activity-head">
-      <div class="dash-activity-head__left">
-        <h2 id="dash-activity-heading" class="dash-activity-heading" data-i18n="dash.activity_heading">{{ t('dash.activity_heading') }}</h2>
-        <div class="dash-activity-filter" data-dash-activity-filter hidden>
-          <span class="dash-activity-filter__label" data-dash-activity-filter-label></span>
-          <button type="button"
-                  class="dash-activity-filter__clear"
-                  data-dash-activity-clear
-                  aria-label="{{ t('dash.activity_clear_date') }}"
-                  data-i18n-aria-label="dash.activity_clear_date"
-                  title="{{ t('dash.activity_clear_date') }}"
-                  data-i18n-title="dash.activity_clear_date">
-            {{ icon('close', 13) }}
-          </button>
-        </div>
-      </div>
-
-      <a class="v2-inline-link" href="/history">
-        <span data-i18n-phrase="Xem tất cả lịch sử">{{ 'Xem tất cả lịch sử' | tr }}</span>
-        {{ icon('arrow-right', 15) }}
-      </a>
-    </div>
-
-    <div class="dash-activity-host" data-dash-activity-host aria-live="polite"></div>
-
-    <button type="button"
-            class="dash-act-more-btn"
-            data-dash-activity-more
-            data-i18n="dash.activity_show_more"
-            hidden>{{ t('dash.activity_show_more') }}</button>
-  </section>
-
+  {% set question_titles = {} %}
+  {% for qid, languages in cards.by_id.items() if languages.get(active_lang) %}
+    {% set _ = question_titles.update({qid: languages[active_lang][0] | replace('`', '')}) %}
+  {% endfor %}
+  <script id="dash-question-titles" type="application/json">{{ question_titles | tojson }}</script>
   <script id="dashboard-initial-data" type="application/json">{{ initial_dashboard_json | safe }}</script>
 </div>
 {% endblock %}
 
 {% block extra_scripts %}
-  <script src="/static/js/dashboard.js?v={{ asset_v | default('20261205-v4') }}" defer></script>
+  <script src="/static/js/goals.js?v={{ asset_v }}" defer></script>
+  <script src="/static/js/dashboard.js?v={{ asset_v | default('20261211-v3') }}" defer></script>
 {% endblock %}

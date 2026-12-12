@@ -5,106 +5,90 @@
 
 {% block title %}{{ t('interview.hero_title') }} — interviewUS{% endblock %}
 {% block extra_head %}
-  <link rel="stylesheet" href="/static/css/language_system/interview_hub.css?v={{ asset_v | default('20261204-v3') }}">
+  <link rel="stylesheet" href="/static/css/language_system/interview_hub.css?v={{ asset_v }}">
 {% endblock %}
 
 {% block content %}
-<section class="card welcome-hero intro-hero app-page-header" aria-labelledby="welcome-heading">
-  <div class="welcome-hero__grid">
-    <div class="stack intro-hero__main app-page-header__copy">
+<div class="v3-intro-stack" data-locale-reload>
+  <header class="intro-hero app-page-header" aria-labelledby="welcome-heading">
+    <div class="intro-hero__copy">
       <h1 id="welcome-heading" data-i18n="interview.hero_title">{{ t('interview.hero_title') }}</h1>
-      <p class="welcome-hero__lead" data-i18n="interview.hero_lead">{{ t('interview.hero_lead') }}</p>
-
-      <div class="intro-cta-stack">
-        <div class="action-row intro-hero__actions">
-          <a class="btn btn--primary intro-adaptive-cta__btn" href="/setup" id="open-interview-setup">
-            <span data-i18n="interview.cta_adaptive">{{ t('interview.cta_adaptive') }}</span>
-            <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
-          </a>
-        </div>
-        {% set counts = adaptive_counts | default({'strength': 0, 'practice': 0}) %}
-        {% if counts.practice > 0 or counts.strength > 0 %}
-          <p class="intro-adaptive-signals">
-            {% if counts.practice > 0 %}
-              <span data-i18n="interview.signal_gap" data-i18n-params='{{ {'count': counts.practice} | tojson }}'>{{ t('interview.signal_gap', count=counts.practice) }}</span>
-            {% endif %}
-            {% if counts.strength > 0 %}
-              <span data-i18n="interview.signal_strength" data-i18n-params='{{ {'count': counts.strength} | tojson }}'>{{ t('interview.signal_strength', count=counts.strength) }}</span>
-            {% endif %}
-          </p>
-        {% endif %}
-      </div>
+      <p data-i18n="interview.hero_lead">{{ t('interview.hero_lead') }}</p>
     </div>
-
-    <div class="welcome-hero__specs intro-specs">
-      <h2 class="welcome-hero__specs-title" data-i18n="language_screen.interview_structure">{{ t('language_screen.interview_structure') }}</h2>
-
-      <ul class="intro-group-chips" role="list" aria-label="{{ 'Bốn nhóm câu hỏi trong phiên' | tr }}" data-i18n-aria-label-phrase="{{ 'Bốn nhóm câu hỏi trong phiên' }}">
-        <li class="intro-group-chip">
-          <span class="material-symbols-outlined" aria-hidden="true">code</span>
-          <span data-i18n-phrase="{{ 'Kiến thức lập trình' }}">{{ 'Kiến thức lập trình' | tr }}</span>
-        </li>
-        <li class="intro-group-chip">
-          <span class="material-symbols-outlined" aria-hidden="true">database</span>
-          <span data-i18n-phrase="{{ 'Tình huống kỹ thuật' }}">{{ 'Tình huống kỹ thuật' | tr }}</span>
-        </li>
-        <li class="intro-group-chip">
-          <span class="material-symbols-outlined" aria-hidden="true">memory</span>
-          <span data-i18n-phrase="{{ 'Giải thích thuật toán' }}">{{ 'Giải thích thuật toán' | tr }}</span>
-        </li>
-        <li class="intro-group-chip">
-          <span class="material-symbols-outlined" aria-hidden="true">rate_review</span>
-          <span data-i18n="qb.cat.ai_code_review">{{ t('qb.cat.ai_code_review') }}</span>
-        </li>
-      </ul>
-
-      <ul class="meta-list intro-compact-specs" role="list">
-        <li>
-          <span class="welcome-spec-icon" aria-hidden="true">
-            <span class="material-symbols-outlined">schedule</span>
-          </span>
-          <div>
-            <strong data-i18n="interview.spec_duration_label">{{ t('interview.spec_duration_label') }}</strong>
-            <span data-i18n="interview.spec_duration_value">{{ t('interview.spec_duration_value') }}</span>
-          </div>
-        </li>
-        <li>
-          <span class="welcome-spec-icon" aria-hidden="true">
-            <span class="material-symbols-outlined">fact_check</span>
-          </span>
-          <span data-i18n="interview.spec_rubric_value">{{ t('interview.spec_rubric_value') }}</span>
-        </li>
-      </ul>
-    </div>
-  </div>
-</section>
-
-<section class="card interview-examples" aria-labelledby="interview-examples-heading" data-locale-reload>
-  {% set examples = [
-    ('programming_knowledge', 'prog.c02.mutable_default_arg'),
-    ('technical_case', 'case.c03.inventory_race'),
-    ('algorithm_explanation', 'algo.c04.bisect_left_bounds'),
-    ('ai_code_review', 'review.c05.binary_search_precheck'),
-  ] %}
-  <div class="interview-examples__header">
-    <h2 id="interview-examples-heading" data-i18n="interview.slides_heading">{{ t('interview.slides_heading') }}</h2>
-    <a class="btn btn--secondary" href="/question-bank" data-i18n="interview.slides_more">{{ t('interview.slides_more') }}</a>
-  </div>
-  <ul class="interview-examples__list">
-    {% for category, question_id in examples %}
-    {% set sample = question_copy.by_id[question_id ~ '.v1'][current_lang()] %}
-    <li>
-      <a class="interview-examples__link" href="/question-bank?category={{ category }}&amp;q={{ sample[0] | urlencode }}">
-        <span>
-          <small data-i18n="qb.cat.{{ category }}">{{ t('qb.cat.' ~ category) }}</small>
-          <strong>{{ sample[0] }}</strong>
-        </span>
-        {{ icon('chevron-right', 16) }}
+    <div class="intro-hero__actions">
+      <a class="btn btn--primary" href="/setup" id="open-interview-setup">
+        {{ icon('play', 17) }}
+        <span data-i18n="interview.cta_adaptive">{{ t('interview.cta_adaptive') }}</span>
       </a>
-    </li>
-    {% endfor %}
-  </ul>
-</section>
+      <a class="btn btn--secondary" href="/setup?mode=diagnostic">
+        <span data-i18n-phrase="Kiểm tra năng lực đầu vào (6 câu)">{{ 'Kiểm tra năng lực đầu vào (6 câu)' | tr }}</span>
+      </a>
+    </div>
 
-{% include "partials/session_history.html" %}
+    {% set counts = adaptive_counts | default({'strength': 0, 'practice': 0}) %}
+    <ul class="intro-specs" role="list" aria-label="{{ t('language_screen.interview_structure') }}">
+      <li>
+        {{ icon('clock', 16) }}
+        <span><span data-i18n="interview.spec_duration_label">{{ t('interview.spec_duration_label') }}</span> <span data-i18n="interview.spec_duration_value">{{ t('interview.spec_duration_value') }}</span></span>
+      </li>
+      <li>
+        {{ icon('check-circle', 16) }}
+        <span data-i18n="interview.spec_rubric_value">{{ t('interview.spec_rubric_value') }}</span>
+      </li>
+      {% if counts.practice > 0 %}
+        <li>
+          {{ icon('target', 16) }}
+          <span data-i18n="interview.signal_gap" data-i18n-params='{{ {'count': counts.practice} | tojson }}'>{{ t('interview.signal_gap', count=counts.practice) }}</span>
+        </li>
+      {% endif %}
+      {% if counts.strength > 0 %}
+        <li>
+          {{ icon('award', 16) }}
+          <span data-i18n="interview.signal_strength" data-i18n-params='{{ {'count': counts.strength} | tojson }}'>{{ t('interview.signal_strength', count=counts.strength) }}</span>
+        </li>
+      {% endif %}
+    </ul>
+  </header>
+
+  {# Keep a saved session within easy reach on phones and in keyboard order. #}
+  {% if sessions %}
+    {% include "partials/session_history.html" %}
+  {% endif %}
+
+  <section class="card interview-examples" aria-labelledby="interview-examples-heading">
+    {% set examples = [
+      ('programming_knowledge', 'code', 'prog.c02.mutable_default_arg.v1'),
+      ('technical_case', 'layers', 'case.c03.inventory_race.v1'),
+      ('algorithm_explanation', 'terminal', 'algo.c04.bisect_left_bounds.v1'),
+      ('ai_code_review', 'check-square', 'review.c05.binary_search_precheck.v1'),
+    ] %}
+    <div class="interview-examples__header">
+      <h2 id="interview-examples-heading" data-i18n="interview.slides_heading">{{ t('interview.slides_heading') }}</h2>
+      <a class="v2-inline-link" href="/question-bank">
+        <span data-i18n="interview.slides_more">{{ t('interview.slides_more') }}</span>
+        {{ icon('arrow-right', 15) }}
+      </a>
+    </div>
+    <ul class="interview-examples__list" role="list" aria-label="{{ 'Bốn nhóm câu hỏi trong phiên' | tr }}">
+      {% for category, symbol, question_id in examples %}
+        {% set title, summary = question_copy.by_id[question_id][current_lang()] %}
+        <li>
+          <a class="interview-examples__link" href="/question-bank?category={{ category }}&amp;q={{ title | urlencode }}">
+            <span class="v2-type-chip" data-category="{{ category }}">
+              {{ icon(symbol, 16) }}
+              <span data-i18n="qb.cat.{{ category }}">{{ t('qb.cat.' ~ category) }}</span>
+            </span>
+            <strong class="interview-examples__title">{{ title }}</strong>
+            <span class="interview-examples__summary">{{ summary }}</span>
+            {{ icon('arrow-right', 18, 'interview-examples__arrow') }}
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  {% if not sessions %}
+    {% include "partials/session_history.html" %}
+  {% endif %}
+</div>
 {% endblock %}
