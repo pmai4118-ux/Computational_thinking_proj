@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from contextlib import closing
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 import sqlite3
 from threading import Event
+from unittest.mock import Mock, call
 
 import pytest
 
@@ -58,6 +59,9 @@ class _StubSessionRepo:
     def list_sessions_by_owner(self, owner_token_hash: str) -> list[Session]:
         return [s for s in self._sessions if s.owner_token_hash == owner_token_hash]
 
+    def list_history_sessions_by_owner(self, owner_token_hash: str) -> tuple[Session, ...]:
+        return tuple(self.list_sessions_by_owner(owner_token_hash))
+
     def list_answers_for_session(self, session_id: SessionId) -> tuple[Answer, ...]:
         return tuple(answer for answer in self._answers if answer.session_id == session_id)
 
@@ -84,7 +88,7 @@ class _StubProfileService:
     class _Report:
         skills = ()
 
-    def build_progression(self, owner_token_hash: str):
+    def build_progression_from_activity(self, activity, evaluations):
         return self._Report()
 
 
@@ -104,6 +108,67 @@ def _completed_session(owner_hash: str) -> Session:
         question_refs=(VersionedRef(QuestionId("q.1"), 1),),
         created_at=datetime.now(UTC),
     )
+
+
+def test_badges_reuse_history_and_completed_results_for_skill_progress(tmp_path: Path, monkeypatch) -> None:
+    app = create_app(settings=load_settings({
+        "EVALUATION_PROVIDER": "fixture", "DATABASE_PATH": str(tmp_path / "history.sqlite3"),
+    }))
+    container = app.state.container
+    repo = container.session_repo
+    question = repo.list_approved_questions(
+        role="backend_developer", level="intern_fresher", language="vi",
+    )[0]
+    criterion = repo.get_rubric(question.rubric_ref).criteria[0]
+    owner = "history-owner"
+    start = datetime(2026, 12, 7, 3, tzinfo=UTC)
+    answers = []
+    for index, status in enumerate((CriterionStatus.UNMET, CriterionStatus.MET)):
+        submitted = start + timedelta(days=index)
+        session = replace(
+            _completed_session(owner), id=SessionId(f"session.history.{index}"),
+            state=SessionState.IN_PROGRESS, question_refs=(question.ref,), created_at=submitted,
+        )
+        repo.create_session(session)
+        answer = Answer(
+            id=AnswerId(f"answer.history.{index}"), revision=1, session_id=session.id,
+            question_ref=question.ref, rubric_ref=question.rubric_ref,
+            text="Synthetic answer", submitted_at=submitted,
+        )
+        repo.save_answer(answer)
+        answers.append(answer)
+        score = criterion.max_score if status is CriterionStatus.MET else 0
+        repo.save_evaluation(EvaluationResult(
+            id=EvaluationId(f"evaluation.history.{index}"), version=1, status=EvaluationStatus.COMPLETED,
+            answer_ref=answer.ref, question_ref=question.ref, rubric_ref=question.rubric_ref,
+            criterion_checks=(CriterionCheck(
+                criterion_id=criterion.id, status=status, score=score, explanation="Synthetic evaluation",
+                evidence=(Evidence(answer_ref=answer.ref, observation="Synthetic observation"),),
+            ),),
+            total_score=score, maximum_score=criterion.max_score, evaluated_at=submitted,
+        ))
+        if index == 0:
+            repo.advance_session(session.id, 0)
+
+    def rising_skill():
+        return next(b for b in container.badge_service.read(owner).badges if b.definition.id == "rising-skill")
+
+    # The second answer counts for days, but its score is still locked.
+    assert rising_skill().progress == 0
+    repo.update_session(replace(repo.get_session(answers[1].session_id), state=SessionState.ENDED_EARLY))
+    reads = {}
+    for name in ("list_history_sessions_by_owner", "list_sessions_by_owner",
+                 "list_answers_for_session", "get_completed_evaluation_for_answer"):
+        reads[name] = Mock(wraps=getattr(repo, name))
+        monkeypatch.setattr(repo, name, reads[name])
+
+    assert rising_skill().earned_at is not None
+    reads["list_history_sessions_by_owner"].assert_called_once_with(owner)
+    reads["list_sessions_by_owner"].assert_not_called()
+    assert reads["list_answers_for_session"].call_count == len(answers)
+    reads["list_answers_for_session"].assert_has_calls([call(a.session_id) for a in answers], any_order=True)
+    assert reads["get_completed_evaluation_for_answer"].call_count == len(answers)
+    reads["get_completed_evaluation_for_answer"].assert_has_calls([call(a.ref) for a in answers], any_order=True)
 
 
 def test_badge_read_emits_notification_once_per_earned_badge() -> None:

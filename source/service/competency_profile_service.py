@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -17,7 +18,7 @@ from source.Model.competency_profile import (
     SkillSummaryState,
     compute_criterion_display_status,
 )
-from source.Model.evaluation import AnswerRevisionRef, CriterionStatus
+from source.Model.evaluation import AnswerRevisionRef, CriterionStatus, EvaluationResult
 from source.Model.ids import CriterionId, EvaluationId, SessionId, SkillId
 from source.Model.interview import Answer, Session, SessionState
 from source.Model.repositories.interfaces import (
@@ -26,6 +27,7 @@ from source.Model.repositories.interfaces import (
     EvaluationRepository,
     SessionRepository,
 )
+from source.service.practice_activity import PracticeActivity
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,14 +100,13 @@ class CompetencyProfileService:
             self.refresh(session.owner_token_hash)
 
     def _collect_observations(
-        self, owner_token_hash: str
+        self,
+        sessions: tuple[Session, ...],
+        answers_for_session: Callable[[SessionId], tuple[Answer, ...]],
+        completed_evaluation: Callable[[AnswerRevisionRef], EvaluationResult | None],
     ) -> tuple[list[Session], list[_Observation]]:
         finished_sessions = sorted(
-            (
-                s
-                for s in self._session_repo.list_sessions_by_owner(owner_token_hash)
-                if s.state in (SessionState.COMPLETED, SessionState.ENDED_EARLY)
-            ),
+            (s for s in sessions if s.state in (SessionState.COMPLETED, SessionState.ENDED_EARLY)),
             key=_session_sort_key,
         )
         all_observations: list[_Observation] = []
@@ -113,7 +114,7 @@ class CompetencyProfileService:
 
         for session in finished_sessions:
             latest_answers: dict[object, Answer] = {}
-            for answer in self._session_repo.list_answers_for_session(session.id):
+            for answer in answers_for_session(session.id):
                 if answer.question_ref not in session.question_refs:
                     continue
                 previous = latest_answers.get(answer.question_ref)
@@ -122,7 +123,7 @@ class CompetencyProfileService:
 
             session_had_completed_eval = False
             for answer in latest_answers.values():
-                evaluation = self._evaluation_repo.get_completed_evaluation_for_answer(answer.ref)
+                evaluation = completed_evaluation(answer.ref)
                 if evaluation is None or evaluation.evaluated_at is None:
                     continue
                 question = self._content_repo.get_question(answer.question_ref)
@@ -171,9 +172,16 @@ class CompetencyProfileService:
 
         return evaluated_sessions, all_observations
 
+    def _read_observations(self, owner_token_hash: str) -> tuple[list[Session], list[_Observation]]:
+        return self._collect_observations(
+            self._session_repo.list_sessions_by_owner(owner_token_hash),
+            self._session_repo.list_answers_for_session,
+            self._evaluation_repo.get_completed_evaluation_for_answer,
+        )
+
     def refresh(self, owner_token_hash: str) -> tuple[CompetencyProfileEntry, ...]:
         """Backfill old results and replace the owner's materialized profile."""
-        _sessions, raw_observations = self._collect_observations(owner_token_hash)
+        _sessions, raw_observations = self._read_observations(owner_token_hash)
         observations: dict[tuple[SkillId, str], list[_Observation]] = defaultdict(list)
         for obs in raw_observations:
             observations[(obs.skill_id, obs.criterion_type)].append(obs)
@@ -220,7 +228,22 @@ class CompetencyProfileService:
 
     def build_progression(self, owner_token_hash: str) -> CompetencyProgressionReport:
         """Build session-by-session status history per skill for Figma D12 (no overall score)."""
-        evaluated_sessions, raw_observations = self._collect_observations(owner_token_hash)
+        return self._build_report(*self._read_observations(owner_token_hash))
+
+    def build_progression_from_activity(
+        self,
+        activity: PracticeActivity,
+        evaluations: Mapping[AnswerRevisionRef, EvaluationResult],
+    ) -> CompetencyProgressionReport:
+        """Reuse one owner's history and completed results from the same badge read."""
+        observations = self._collect_observations(
+            activity.sessions, activity.answers.__getitem__, evaluations.get,
+        )
+        return self._build_report(*observations)
+
+    def _build_report(
+        self, evaluated_sessions: list[Session], raw_observations: list[_Observation],
+    ) -> CompetencyProgressionReport:
         catalog_skills = self._content_repo.list_skills()
         skill_labels: dict[SkillId, str] = {s.id: s.label for s in catalog_skills}
         for obs in raw_observations:
