@@ -46,10 +46,8 @@ async function open(track='python',locale='vi',hash=''){
     }
     const wide=await plan(8,3);
     const small=await plan(1,7);
-    assert.ok(small.study_weeks_needed>wide.study_weeks_needed);
-    const totals={};
-    for(const t of small.weekly_tasks){const k=t.week+':'+t.day;totals[k]=(totals[k]||0)+t.estimated_minutes;}
-    assert.ok(Object.values(totals).every(n=>n<=small.daily_budget_minutes));
+    assert.deepEqual(small.weekly_tasks.map(t=>t.item_key),wide.weekly_tasks.map(t=>t.item_key));
+    assert.equal(new Set(small.weekly_tasks.map(t=>t.item_key)).size,small.weekly_tasks.length);
     assert.ok(small.weekly_tasks.length>small.daily_tasks.length);
     const four=await plan(8,3,4);
     assert.equal(four.configured_weeks,4);
@@ -58,6 +56,7 @@ async function open(track='python',locale='vi',hash=''){
     assert.equal(await page.locator('[data-calendar-week]').count(),4);
     const shortened=await plan(8,3,8);
     assert.equal(shortened.configured_weeks,8);
+    assert.notDeepEqual(four.weekly_tasks.map(t=>[t.item_key,t.week,t.day]),shortened.weekly_tasks.map(t=>[t.item_key,t.week,t.day]));
     await open();
     const scheduled=Array.from({length:8},(_,i)=>i+1);
     assert.deepEqual([...new Set(shortened.weekly_tasks.map(t=>t.week))].filter(w=>w<=8).sort((a,b)=>a-b),scheduled);
@@ -79,7 +78,7 @@ async function open(track='python',locale='vi',hash=''){
     await page.screenshot({path:path.join(out,'configured-eight-weeks.png')});
     await page.keyboard.press('Escape');
     await plan(1,7);
-    checks.push('Small study budget splits work and extends the estimated timeline');
+    checks.push('Study calendar assigns logical tasks instead of enforcing time estimates');
     await open();
     assert.match(await page.locator('.v2-today-browse-link').innerText(),/Duyệt bài học/);
     assert.equal(await page.locator('.v2-today-browse-link').getAttribute('href'),'#path-canvas-section');
@@ -131,6 +130,58 @@ async function open(track='python',locale='vi',hash=''){
     assert.equal(state.goal.weekly_days,7);
     assert.equal(state.goal.pending_days,null);
     checks.push('Updated weekly frequency applies immediately');
+    const beforeDay=(await json(await context.request.get(base+'/api/learning-paths/active?language=python'))).active_plan;
+    const todayKeys=beforeDay.daily_tasks.map(t=>t.item_key);
+    const todaysLessons=new Set(beforeDay.daily_tasks.map(t=>t.lesson_id));
+    const futureTask=[...beforeDay.weekly_tasks].reverse().find(t=>!todaysLessons.has(t.lesson_id));
+    assert.ok(futureTask);
+    await open('python','vi','#lesson-'+futureTask.lesson_id);
+    await page.locator('#lesson-dialog[open]').waitFor();
+    await page.locator('#lesson-complete').check();
+    await page.locator('#study-celebration:popover-open').waitFor();
+    assert.match(await page.locator('#study-celebration-title').innerText(),/hoàn thành bài học/);
+    await page.screenshot({path:path.join(out,'lesson-celebration.png')});
+    const afterFuture=(await json(await context.request.get(base+'/api/learning-paths/active?language=python'))).active_plan;
+    assert.deepEqual(afterFuture.daily_tasks.map(t=>t.item_key),todayKeys);
+    assert.ok(afterFuture.weekly_tasks.filter(t=>t.lesson_id===futureTask.lesson_id).every(t=>t.completed));
+    await page.locator('#study-celebration-close').click();
+    await page.keyboard.press('Escape');
+    await page.locator('[data-calendar-week="'+futureTask.week+'"]').click();
+    await page.locator('[data-session-day="'+futureTask.day+'"]').click();
+    assert.ok(await page.locator('.study-session-task.is-done').count()>0);
+    assert.doesNotMatch(await page.locator('#today-panel-week').innerText(),/~\d+|phút/);
+    await page.screenshot({path:path.join(out,'future-lesson-completed.png')});
+    await page.keyboard.press('Escape');
+    await json(await context.request.put(base+'/api/learning-paths/progress',{data:{language:'python',item_key:'lesson:'+futureTask.lesson_id,completed:false}}));
+    const nextUrl=base+'/api/learning-paths/next-study-day?language=python&plan_id='+beforeDay.plan_id+'&day_index='+beforeDay.study_day_index;
+    assert.equal((await context.request.post(nextUrl)).status(),409);
+    for(const task of beforeDay.daily_tasks){
+      assert.notEqual(task.kind,'practice_question');
+      await json(await context.request.put(base+'/api/learning-paths/progress',{data:{language:'python',item_key:task.item_key,completed:true}}));
+    }
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await open();
+    await page.locator('#study-celebration:popover-open').waitFor();
+    assert.match(await page.locator('#study-celebration-title').innerText(),/nhiệm vụ học tập hôm nay/);
+    assert.equal(await page.locator('.learning-fireworks').count(),0);
+    await page.locator('#start-next-daily-btn').click();
+    await page.locator('#study-next-day').waitFor({state:'visible'});
+    await page.screenshot({path:path.join(out,'daily-completion-next.png')});
+    await page.setViewportSize({width:390,height:844});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    await page.screenshot({path:path.join(out,'daily-completion-mobile.png')});
+    await page.setViewportSize({width:1440,height:1000});
+    await page.locator('#study-next-day').click();
+    await page.locator('#study-next-day').waitFor({state:'hidden'});
+    const advanced=(await json(await context.request.get(base+'/api/learning-paths/active?language=python'))).active_plan;
+    assert.ok(advanced.study_day_index>beforeDay.study_day_index);
+    assert.equal((await context.request.post(nextUrl)).status(),409);
+    await open();
+    const persistedDay=(await json(await context.request.get(base+'/api/learning-paths/active?language=python'))).active_plan;
+    assert.equal(persistedDay.study_day_index,advanced.study_day_index);
+    assert.equal(await page.locator('#study-celebration:popover-open').count(),0);
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    checks.push('Future completion stays in its assigned slot; saved celebrations and explicit next-day advance persist');
     const session=await json(await context.request.post(base+'/api/sessions',{data:{language:'en'}}));
     const url=base+'/api/sessions/'+session.session_id;
     const payload={question_id:session.current_question.id,question_version:session.current_question.version,text:'Temporary **draft**'};

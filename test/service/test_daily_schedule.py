@@ -46,7 +46,7 @@ def test_completed_items_are_not_reassigned_and_reading_alternates_with_practice
     assert plan["daily_tasks"][0]["item_key"] == "practice:p1"
 
 
-def test_configured_horizon_spreads_work_preserving_minutes_and_daily_limits():
+def test_configured_horizon_distributes_logical_tasks_and_preserves_metadata():
     journey, plan = journey_and_plan(60)
     plan["configured_weeks"] = 4
     journey.schedule_work(plan, 3)
@@ -56,18 +56,23 @@ def test_configured_horizon_spreads_work_preserving_minutes_and_daily_limits():
     totals = defaultdict(int)
     for row in rows:
         totals[row["week"], row["day"]] += row["estimated_minutes"]
-    assert max(totals.values()) <= 60
     assert max(day for week, day in totals) <= 3
     plan["configured_weeks"] = 8
     journey.schedule_work(plan, 3)
-    assert {row["week"] for row in plan["weekly_tasks"]} == set(range(1, 9))
+    assert {row["week"] for row in plan["weekly_tasks"]} == {1, 3, 5, 7}
+    assert len(plan["weekly_tasks"]) == 4
     assert sum(row["estimated_minutes"] for row in plan["weekly_tasks"]) == 105
 
 
-def test_horizon_keeps_overflow_when_time_budget_is_insufficient():
+def test_task_distribution_does_not_treat_estimated_time_as_a_hard_limit():
     journey, plan = journey_and_plan(10)
     plan["configured_weeks"] = 2
     journey.schedule_work(plan, 1)
     assert sum(row["estimated_minutes"] for row in plan["weekly_tasks"]) == 105
-    assert max(row["week"] for row in plan["weekly_tasks"]) > 2
-    assert all(row["estimated_minutes"] <= 10 for row in plan["weekly_tasks"])
+    assert max(row["week"] for row in plan["weekly_tasks"]) == 2
+    assert len(plan["weekly_tasks"]) == 4
+    assert plan["schedule_basis"] == "tasks"
+    other = deepcopy(plan)
+    other["pace"]["minutes_per_day"] = 60
+    journey.schedule_work(other, 1)
+    assert [(r["item_key"], r["week"], r["day"]) for r in plan["weekly_tasks"]] == [(r["item_key"], r["week"], r["day"]) for r in other["weekly_tasks"]]

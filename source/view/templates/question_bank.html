@@ -125,21 +125,18 @@
               <button type="button" class="js-qb-detail" data-question-id="{{ q.id }}" aria-controls="qb-modal" aria-expanded="false">{{ display_title }}</button>
             </h3>
             <p class="qb-card__meta">
-              <span class="qb-difficulty" data-i18n="qb.diff.{{ q.difficulty }}">{{ difficulty_labels.get(q.difficulty, q.difficulty) }}</span>
               {% if q.criteria_count %}
-              <span class="qb-card__meta-sep" aria-hidden="true">·</span>
               <span>{{ q.criteria_count }} {{ 'criteria' if is_en else 'tiêu chí' }}</span>
               {% endif %}
             </p>
             {% if display_excerpt %}<p class="qb-card__excerpt">{{ display_excerpt }}</p>{% endif %}
           </div>
-          {% if q.skill_labels %}
-          <ul class="qb-skill-list qb-card__skills" aria-label="{{ 'Skills' if is_en else 'Kỹ năng' }}">
+          <ul class="qb-skill-list qb-card__skills" aria-label="{{ 'Difficulty and skills' if is_en else 'Độ khó và kỹ năng' }}">
+            <li class="qb-difficulty" data-i18n="qb.diff.{{ q.difficulty }}">{{ difficulty_labels.get(q.difficulty, q.difficulty) }}</li>
             {% for skill in q.skill_labels[:3] %}
             <li>{{ skill }}</li>
             {% endfor %}
           </ul>
-          {% endif %}
           <div class="practice-card-footer"><span class="text-secondary">{{ 'Review the prompt and rubric' if is_en else 'Xem đề bài và tiêu chí' }}</span><button type="button" class="btn btn--primary btn--sm js-qb-open-card" data-open-question="{{ q.id }}">{{ 'Open question' if is_en else 'Mở câu hỏi' }} →</button></div>
         </article>
         {% endfor %}

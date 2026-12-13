@@ -28,7 +28,8 @@
     const box = anchor?.getBoundingClientRect();
     const x = whole ? width * 0.5 : Math.max(55, Math.min(width - 55, box ? box.x + box.width / 2 : width / 2));
     const y = whole ? height * 0.38 : Math.max(70, Math.min(height - 100, box ? box.y : height * 0.4));
-    const colors = ['#2DD4BF', '#99F6E4', '#F5CA7A', '#FFF4D7', '#52B9ED'];
+    const tokens = getComputedStyle(document.documentElement);
+    const colors = [tokens.getPropertyValue('--primary-default').trim() || '#233C96', '#86CDA5', '#F5CA7A', '#FFF4D7', '#99B4F0'];
     const bursts = whole
       ? [{ x: x - Math.min(145, width * .23), y: y + 24, delay: 0 }, { x: x + Math.min(145, width * .23), y: y - 35, delay: 140 }, { x, y: y - 70, delay: 280 }]
       : [{ x, y: y - 20, delay: 0 }];

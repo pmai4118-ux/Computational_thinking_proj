@@ -34,3 +34,5 @@ Bằng chứng: [lịch tuần 8](../../outputs/daily-exit-2026-12-13/configured
 - Trạng thái được lưu trong query completion, giữ lại sau reload. Nút xóa bộ lọc đặt lại trạng thái về Tất cả.
 - Nhãn Đã làm dùng token trạng thái xanh lá, Chưa làm dùng token xám; vẫn có chữ để nhận biết ngoài màu sắc. Nhóm nút có aria-pressed và focus bàn phím.
 - Đã đạt 19 test trang/template và 92 test JavaScript. Script trình duyệt kiểm tra đủ ba trạng thái, reload, số lượng thẻ, căn phải và không tràn ngang trên màn hình 390px.
+
+Cập nhật mới nhất: [Hoàn thành bài học và chuyển ngày](STUDY_DAY_COMPLETION.md) thay thế cách phân lịch theo tổng phút nêu phía trên. Hiện chia theo nhiệm vụ thực, số tuần và số buổi; phút chỉ là tham khảo.

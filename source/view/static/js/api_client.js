@@ -346,6 +346,10 @@
       const query = language ? `?language=${encode(language)}` : "";
       return request(`/learning-paths/active${query}`);
     },
+    nextStudyDay(language, planId, dayIndex) {
+      const query = new URLSearchParams({language, plan_id: planId, day_index: dayIndex});
+      return request(`/learning-paths/next-study-day?${query}`, {method: "POST"});
+    },
     updateLearningProgress(payload) {
       return request("/learning-paths/progress", { method: "PUT", body: payload });
     },

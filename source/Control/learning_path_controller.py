@@ -516,6 +516,34 @@ def build_learning_path_router(
         except RepositoryError as exc:
             raise HTTPException(503, "Chưa đọc được kế hoạch. Hãy thử lại.") from exc
 
+    @router.post("/next-study-day")
+    def next_study_day(request: Request, language: Literal["java", "python"], plan_id: str,
+                       day_index: int) -> dict:
+        token = request.cookies.get(OWNER_COOKIE_NAME)
+        repo = controller._repo
+        if not token or not repo or not journey:
+            raise HTTPException(403)
+        owner = hash_owner_token(token)
+        saved = repo.get_active_plan(owner, language=language)
+        if not saved or saved.id != plan_id:
+            raise HTTPException(409, "Kế hoạch đã thay đổi. Hãy tải lại.")
+        state = active_plan(request, language)
+        payload = state.get("active_plan") or {}
+        if payload.get("study_day_index") != day_index or not payload.get("daily_completed"):
+            raise HTTPException(409, "Hãy hoàn thành nhiệm vụ hiện tại và tải lại lộ trình.")
+        following = payload.get("next_study_day")
+        if not following:
+            raise HTTPException(409, "Bạn đã hoàn thành các buổi học trong kế hoạch.")
+        journey.select_study_day(payload, following["index"])
+        try:
+            repo.save_active_plan(replace(saved, plan_payload=payload, updated_at=datetime.now(UTC)),
+                                  expected=saved, check_current=True)
+        except PlanChanged as error:
+            raise HTTPException(409, "Kế hoạch đã thay đổi. Hãy tải lại.") from error
+        except RepositoryError as error:
+            raise HTTPException(503, "Chưa chuyển được ngày học. Hãy thử lại.") from error
+        return active_plan(request, language)
+
     @router.post("/practice")
     def practice(request: Request, language: Literal["java", "python"], plan_id: str,
                  question_id: str, version: int, lesson_id: str) -> dict:

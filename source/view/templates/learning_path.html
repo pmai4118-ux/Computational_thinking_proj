@@ -509,11 +509,26 @@
   </div>
   <footer class="app-dialog__footer">
     <button type="button" class="btn btn--secondary" id="today-close-btn" data-i18n-phrase="{{ 'Đóng' }}">{{ 'Đóng' | tr }}</button>
+    <button type="button" class="btn btn--primary" id="study-next-day" hidden>{{ 'Study the next day' if is_en else 'Sang học ngày tiếp theo' }} →</button>
     <button type="button" class="btn btn--primary" id="today-open-settings" data-i18n-phrase="{{ 'Thiết lập lộ trình' }}">{{ 'Thiết lập lộ trình' | tr }}</button>
   </footer>
 </dialog>
+<aside id="study-celebration" class="study-celebration" popover="manual" aria-label="{{ 'Learning milestone' if is_en else 'Cột mốc học tập' }}">
+  <button id="study-celebration-close" class="icon-button" type="button" aria-label="{{ 'Close' if is_en else 'Đóng' }}">{{ icon('close', 18) }}</button>
+  <svg class="study-celebration-art" viewBox="0 0 200 140" aria-hidden="true">
+    <circle cx="100" cy="68" r="58" fill="var(--primary-soft)"/>
+    <path d="M66 37h68v30c0 24-16 38-34 38S66 91 66 67z" fill="#EDC66D" stroke="#A77526" stroke-width="3"/>
+    <path d="M66 45H48v17c0 16 12 24 27 24M134 45h18v17c0 16-12 24-27 24" fill="none" stroke="#A77526" stroke-width="6" stroke-linecap="round"/>
+    <path d="M100 105v16m-22 2h44" stroke="#A77526" stroke-width="7" stroke-linecap="round"/>
+    <path d="m100 51 5 10 12 2-9 9 2 12-10-6-10 6 2-12-9-9 12-2z" fill="#FFF8DF"/>
+    <path d="m36 28 4 8 8 3-8 3-4 8-3-8-8-3 8-3zm126 60 3 7 8 3-8 3-3 7-3-7-7-3 7-3z" fill="var(--primary-default)"/>
+    <circle cx="157" cy="29" r="4" fill="#EDC66D"/><circle cx="40" cy="102" r="4" fill="#EDC66D"/>
+  </svg>
+  <div role="status" aria-live="polite"><h2 id="study-celebration-title"></h2><p id="study-celebration-copy"></p></div>
+</aside>
 {% endblock %}
 
 {% block extra_scripts %}
+<script src="/static/js/learning_celebration.js?v={{ asset_v }}" defer></script>
 <script src="/static/js/learning_path.js?v={{ asset_v }}" defer></script>
 {% endblock %}
