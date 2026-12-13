@@ -199,7 +199,6 @@
     </nav>
   {% endif %}
 
-  <div id="server-save-notice" class="sr-only" role="status"></div>
   <div id="server-save-toast" class="v2-save-toast" aria-hidden="true" hidden>
     {{ icon('check-circle', 15) }}
     <span id="server-save-toast-text"></span>
@@ -312,7 +311,17 @@
 
         <div class="v2-composer-head">
           <div class="v2-composer-head__labels">
-            <label class="form-label" for="answer-text">Câu trả lời của bạn</label>
+            <div class="v2-answer-heading">
+              <label class="form-label" for="answer-text">{{ 'Câu trả lời của bạn' | tr }}</label>
+              {% if session.current_answer %}
+                {% set draft_status = 'workspace.answer_submitted' %}
+              {% elif session.current_draft and session.current_draft.strip() %}
+                {% set draft_status = 'phrase.b9173fba524f' %}
+              {% else %}
+                {% set draft_status = 'workspace.draft_ready' %}
+              {% endif %}
+              <span id="draft-label" data-draft-label role="status" aria-live="polite">{{ t(draft_status) }}</span>
+            </div>
             {% if not is_practice %}
               {% set answer_guidance_key = 'workspace.answer_guidance_' ~ session.language %}
               <p class="form-hint" id="answer-guidance" data-i18n="{{ answer_guidance_key }}">{{ t(answer_guidance_key) }}</p>
@@ -456,7 +465,7 @@
           <div id="workspace-error-actions" class="action-row v2-draft-error-actions" hidden>
             <button type="button" class="btn btn--secondary btn--sm" id="retry-save-draft-btn">
               {{ icon('refresh', 14) }}
-              <span data-i18n-phrase="{{ 'Thử lưu lại' }}">{{ 'Thử lưu lại' | tr }}</span>
+              <span data-i18n="workspace.retry_draft">{{ t('workspace.retry_draft') }}</span>
             </button>
             <button type="button" class="btn btn--secondary btn--sm" id="copy-draft-btn">
               {{ icon('copy', 14) }}
@@ -492,13 +501,15 @@
               {{ icon('arrow-right', 16) }}
               <span data-i18n="{{ submit_action_label }}">{{ t(submit_action_label) }}</span>
             </button>
-            {% if session.current_answer %}
-              <button class="btn btn--primary v2-submit-btn" id="continue-saved" type="submit" name="action" value="continue_saved">
-                {% set continue_label = 'Xem tổng kết' if is_final_question else 'Câu tiếp theo' %}
-                <span data-i18n-phrase="{{ continue_label }}">{{ continue_label | tr }}</span>
-                {{ icon('arrow-right', 16) }}
-              </button>
-            {% endif %}
+            <button class="btn btn--primary v2-submit-btn" id="reload-session" type="button" hidden>
+              {{ icon('refresh', 16) }}
+              <span data-i18n="phrase.0fb0f1f1bb1e">{{ t('phrase.0fb0f1f1bb1e') }}</span>
+            </button>
+            <button class="btn btn--primary v2-submit-btn" id="continue-saved" type="submit" name="action" value="continue_saved" {% if not session.current_answer %}hidden{% endif %}>
+              {% set continue_label = 'Xem tổng kết' if is_final_question else 'Câu tiếp theo' %}
+              <span data-i18n-phrase="{{ continue_label }}">{{ continue_label | tr }}</span>
+              {{ icon('arrow-right', 16) }}
+            </button>
           </div>
         </div>
       </form>

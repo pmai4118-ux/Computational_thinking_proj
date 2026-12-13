@@ -659,6 +659,22 @@
   min-width: 0;
 }
 
+.v2-answer-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+
+.v2-answer-heading [data-draft-label] {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.v2-composer-card:has(#submit-answer[hidden]) :is(.v2-shortcut-hint, .v2-composer-lock-note, #editor-toolbar) {
+  display: none;
+}
+
 .v2-composer-head__labels .form-label {
   display: block;
   margin: 0 0 3px;
@@ -1219,8 +1235,17 @@
 
   .v2-focus-split {
     grid-template-columns: minmax(0, 1fr);
-    padding-block: 12px 110px;
+    padding-block: 12px calc(9rem + env(safe-area-inset-bottom, 0px));
     gap: 14px;
+  }
+
+  .v2-save-toast {
+    bottom: calc(9rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .v2-draft-error-wrap,
+  .v2-composer-card button {
+    scroll-margin-block-end: calc(9rem + env(safe-area-inset-bottom, 0px));
   }
 
   .v2-question-sheet {
