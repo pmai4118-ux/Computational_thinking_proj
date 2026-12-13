@@ -94,7 +94,7 @@ def test_u03_draft_and_idempotency_are_bound_to_session_and_question() -> None:
     assert "api.saveDraft(sessionId" in workspace_js
     assert "client_submission_id: submissionId(text)" in workspace_js
     assert "api.submitAnswer(sessionId" in workspace_js
-    assert "api.nextQuestion(sessionId, index)" in workspace_js
+    assert "api.nextQuestion(sessionId, index" in workspace_js
     assert 'window.location.assign(`/sessions/' in workspace_js
     _, mobile_breakpoint, after_breakpoint = workspace_css.partition("@media (max-width: 899px)")
     assert mobile_breakpoint
@@ -112,6 +112,7 @@ def test_u03_workspace_renders_coding_box_for_coding_questions_and_merges_form_c
     response = ui_client.get(f"/sessions/{session_id}")
     assert response.status_code == 200
     assert "data-coding-panel" in response.text
+    assert 'id="answer-code-gutter"' in response.text
     assert 'id="answer-code"' in response.text
     assert 'id="insert-starter-code"' in response.text
 

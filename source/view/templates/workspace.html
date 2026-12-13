@@ -27,9 +27,16 @@
   {% set coding_lang = (coding_cfg.language if coding_cfg and coding_cfg.language else (session.current_question.code_language or default_track_lang)) %}
 {% endif %}
 
+{% set initial_elapsed = session_elapsed_seconds | default(session.elapsed_seconds | default(0)) | int %}
+{% set init_hours = initial_elapsed // 3600 %}
+{% set init_mins = (initial_elapsed % 3600) // 60 %}
+{% set init_secs = initial_elapsed % 60 %}
+{% set init_clock = ('%02d:%02d:%02d' | format(init_hours, init_mins, init_secs)) if init_hours > 0 else ('%02d:%02d' | format(init_mins, init_secs)) %}
+
 <section class="workspace-card v2-focus-workspace" aria-labelledby="workspace-heading"
          data-workspace
          data-started-at="{{ session_started_at | default('') }}"
+         data-elapsed-seconds="{{ initial_elapsed }}"
          data-session-id="{{ session.session_id }}"
          data-evaluation-timing="{{ session.evaluation_timing }}"
          data-question-id="{{ session.current_question.id if session.current_question else '' }}"
@@ -124,12 +131,8 @@
       <div class="workspace-elapsed" aria-label="{{ 'Elapsed time' if active_lang == 'en' else 'Thời gian đã làm' }}">
         {{ icon('clock', 14) }}
         <span class="v2-hide-mobile">{{ 'Elapsed' if active_lang == 'en' else 'Đã làm' }}</span>
-        <time id="workspace-elapsed" role="timer" aria-live="off">00:00</time>
+        <time id="workspace-elapsed" role="timer" aria-live="off" datetime="PT{{ initial_elapsed }}S">{{ init_clock }}</time>
       </div>
-
-      {% if demo_mode_label %}
-        <span class="v2-demo-chip v2-demo-chip--compact v2-hide-mobile" data-i18n-phrase="{{ demo_mode_label }}">{{ demo_mode_label | tr }}</span>
-      {% endif %}
 
       <details class="v2-focus-more" id="workspace-more-menu">
         <summary class="v2-options-trigger" aria-label="{{ 'Tùy chọn phiên phỏng vấn' | tr }}" data-i18n-aria-label-phrase="{{ 'Tùy chọn phiên phỏng vấn' }}">
@@ -305,6 +308,7 @@
         <input type="hidden" name="question_id" value="{{ session.current_question.id }}">
         <input type="hidden" name="question_version" value="{{ session.current_question.version }}">
         <input type="hidden" name="client_submission_id" value="{{ submission_id }}">
+        <input type="hidden" name="elapsed_seconds" id="answer-elapsed-seconds" value="{{ initial_elapsed }}">
 
         <div class="v2-composer-head">
           <div class="v2-composer-head__labels">
@@ -405,16 +409,20 @@
                 </div>
               </div>
               {% endif %}
-              <textarea id="answer-code"
-                        name="code_text"
-                        class="coding-box__textarea"
-                        spellcheck="false"
-                        autocomplete="off"
-                        autocapitalize="off"
-                        aria-describedby="{% if not session.current_answer %}coding-esc-hint {% endif %}code-line-count"
-                        placeholder="{{ (coding_cfg.placeholder if coding_cfg and coding_cfg.placeholder else 'Viết đoạn mã, câu lệnh SQL hoặc ca kiểm thử assert tại đây...') | tr }}"
-                        data-i18n-placeholder-phrase="{{ (coding_cfg.placeholder if coding_cfg and coding_cfg.placeholder else 'Viết đoạn mã, câu lệnh SQL hoặc ca kiểm thử assert tại đây...') }}"
-                        {% if session.current_answer %}readonly{% endif %}></textarea>
+              <div class="coding-box__editor">
+                <div class="coding-box__gutter" id="answer-code-gutter" aria-hidden="true"><span>1</span></div>
+                <textarea id="answer-code"
+                          name="code_text"
+                          class="coding-box__textarea"
+                          wrap="off"
+                          spellcheck="false"
+                          autocomplete="off"
+                          autocapitalize="off"
+                          aria-describedby="{% if not session.current_answer %}coding-esc-hint {% endif %}code-line-count"
+                          placeholder="{{ (coding_cfg.placeholder if coding_cfg and coding_cfg.placeholder else 'Viết đoạn mã, câu lệnh SQL hoặc ca kiểm thử assert tại đây...') | tr }}"
+                          data-i18n-placeholder-phrase="{{ (coding_cfg.placeholder if coding_cfg and coding_cfg.placeholder else 'Viết đoạn mã, câu lệnh SQL hoặc ca kiểm thử assert tại đây...') }}"
+                          {% if session.current_answer %}readonly{% endif %}></textarea>
+              </div>
               <div class="coding-box__footer">
                 <span class="form-hint" id="code-line-count">{{ '0 lines' if active_lang == 'en' else '0 dòng mã' }}</span>
                 {% if not session.current_answer %}

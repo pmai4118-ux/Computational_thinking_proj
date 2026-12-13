@@ -46,6 +46,7 @@ from source.Control.job_analysis_controller import (
 from source.Control.schemas import (
     CreateSessionRequest,
     NextQuestionRequest,
+    RecordSessionElapsedRequest,
     SaveDraftRequest,
     SessionViewDTO,
     SubmitAnswerRequest,
@@ -97,6 +98,46 @@ def _supports_split_session_levels() -> bool:
         return False
 
 
+def _format_duration_label(total_seconds: int, *, is_en: bool) -> str:
+    """Format cumulative interview duration in a readable Vietnamese or English string."""
+    safe = max(0, int(total_seconds))
+    hours = safe // 3600
+    minutes = (safe % 3600) // 60
+    seconds = safe % 60
+    if is_en:
+        if hours > 0:
+            parts = [f"{hours}h"]
+            if minutes > 0:
+                parts.append(f"{minutes}m")
+            if seconds > 0:
+                parts.append(f"{seconds}s")
+            return " ".join(parts)
+        if minutes > 0:
+            return f"{minutes}m {seconds}s" if seconds > 0 else f"{minutes}m"
+        return f"{seconds}s"
+    if hours > 0:
+        parts = [f"{hours} giờ"]
+        if minutes > 0:
+            parts.append(f"{minutes} phút")
+        if seconds > 0:
+            parts.append(f"{seconds} giây")
+        return " ".join(parts)
+    if minutes > 0:
+        return f"{minutes} phút {seconds} giây" if seconds > 0 else f"{minutes} phút"
+    return f"{seconds} giây"
+
+
+def _parse_optional_elapsed(raw_value: str) -> int | None:
+    text = raw_value.strip()
+    if not text:
+        return None
+    try:
+        parsed = int(text)
+    except ValueError:
+        return None
+    return max(0, min(parsed, 86400))
+
+
 def _format_session_display(
     session_dto,
     *,
@@ -124,11 +165,13 @@ def _format_session_display(
     short_title = f"{kind_label}{ordinal}"
     started = timing.started_at.astimezone(VIETNAM_TZ) if timing and timing.started_at else None
     duration_label = ""
-    if timing and timing.elapsed is not None:
-        minutes = timing.elapsed // timedelta(minutes=1)
-        duration_label = (
-            t("history.duration_minutes", n=minutes) if minutes else t("history.duration_short")
-        )
+    if timing is not None:
+        if timing.elapsed is not None:
+            duration_label = _format_duration_label(int(timing.elapsed.total_seconds()), is_en=is_en)
+        else:
+            duration_label = _format_duration_label(timing.elapsed_seconds, is_en=is_en)
+    elif hasattr(session_dto, "elapsed_seconds"):
+        duration_label = _format_duration_label(int(session_dto.elapsed_seconds or 0), is_en=is_en)
     return {
         "short_title": short_title,
         "subtitle": subtitle,
@@ -892,6 +935,11 @@ def build_pages_router(
         html = _render_workspace(
             session_dto,
             session_started_at=timing.started_at.isoformat() if timing and timing.started_at else "",
+            session_elapsed_seconds=(
+                timing.elapsed_seconds
+                if timing is not None
+                else int(getattr(session_dto, "elapsed_seconds", 0) or 0)
+            ),
             submission_id=token_urlsafe(16),
             answer_text=session_dto.current_draft or "",
         )
@@ -939,16 +987,27 @@ def build_pages_router(
         else:
             answer_text = raw_text
         action = _first_form_value(parsed, "action", "")
+        elapsed_seconds = _parse_optional_elapsed(_first_form_value(parsed, "elapsed_seconds", ""))
         if action in ("save_exit", "continue_saved"):
             session_dto, error_response = await run_in_threadpool(_get_owned_session_page_data, session_id, request)
             if error_response is not None:
                 return error_response
             if session_dto.current_answer:
                 if action == "save_exit":
+                    if elapsed_seconds is not None:
+                        await run_in_threadpool(
+                            controller.record_elapsed,
+                            SessionId(session_id),
+                            RecordSessionElapsedRequest(elapsed_seconds=elapsed_seconds),
+                            owner_token=owner_token,
+                        )
                     return RedirectResponse(url="/", status_code=303)
                 current = await run_in_threadpool(
                     controller.next_question, SessionId(session_id),
-                    NextQuestionRequest(from_question_index=session_dto.progress.current_index), owner_token=owner_token,
+                    NextQuestionRequest(
+                        from_question_index=session_dto.progress.current_index,
+                        elapsed_seconds=elapsed_seconds,
+                    ), owner_token=owner_token,
                 )
                 suffix = "/summary" if current.progress.answered_count == current.progress.total_questions else ""
                 return RedirectResponse(url=f"/sessions/{session_id}{suffix}", status_code=303)
@@ -956,7 +1015,13 @@ def build_pages_router(
             try:
                 await run_in_threadpool(
                     controller.save_draft, SessionId(session_id),
-                    SaveDraftRequest(question_id=question_id, question_version=int(question_version), text=answer_text, keep_in_history=True),
+                    SaveDraftRequest(
+                        question_id=question_id,
+                        question_version=int(question_version),
+                        text=answer_text,
+                        keep_in_history=True,
+                        elapsed_seconds=elapsed_seconds,
+                    ),
                     owner_token=owner_token,
                 )
                 return RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
@@ -966,6 +1031,7 @@ def build_pages_router(
                     return error_response
                 html = _render_workspace(
                     session_dto,
+                    session_elapsed_seconds=elapsed_seconds if elapsed_seconds is not None else int(getattr(session_dto, "elapsed_seconds", 0) or 0),
                     submission_id=submission_id or token_urlsafe(16), answer_text=answer_text,
                     error_message="Chưa lưu được bản nháp.",
                     recovery_action="Nội dung vẫn ở ô trả lời; hãy thử lại.",
@@ -977,6 +1043,7 @@ def build_pages_router(
                 question_version=int(question_version),
                 client_submission_id=submission_id,
                 text=answer_text,
+                elapsed_seconds=elapsed_seconds,
             )
             saved = await run_in_threadpool(
                 controller.submit_answer,
@@ -1284,6 +1351,9 @@ def build_pages_router(
             demo_mode_label=controller.demo_mode_label,
             history=history,
             detail=detail,
+            jd_has_grounded_tiers=job_analysis_controller.has_grounded_requirement_tiers(
+                detail.raw_text or ""
+            ),
             jd_summary_note=present(synced_summary_note, get_current_lang()),
             jd_total_out_count=total_out_count,
             highlighted_segments=_build_jd_highlight_segments(detail),

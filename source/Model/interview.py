@@ -97,6 +97,7 @@ class Session:
     blueprint_id: str | None = None
     jd_analysis_id: str | None = None
     selection_notice: str | None = None
+    elapsed_seconds: int = 0
 
     def __post_init__(self) -> None:
         require_non_empty_id(self.id, "Session.id")
@@ -123,6 +124,7 @@ class Session:
         if len(set(logical_ids)) != len(logical_ids):
             raise ValueError("Session.question_refs cannot repeat the same logical QuestionId.")
         require_non_negative_int(self.current_index, "Session.current_index")
+        require_non_negative_int(self.elapsed_seconds, "Session.elapsed_seconds")
         if self.current_index > len(self.question_refs):
             raise ValueError("Session.current_index cannot exceed len(question_refs).")
         if self.state is SessionState.IN_PROGRESS and self.current_index >= len(self.question_refs):

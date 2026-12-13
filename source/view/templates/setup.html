@@ -22,13 +22,8 @@
       <span class="v2-eyebrow-chip" data-i18n="interview.hero_title">{{ t('interview.hero_title') }}</span>
       {% if is_diagnostic %}
         <h1 id="setup-heading" data-i18n-phrase="{{ 'Kiểm tra năng lực đầu vào' }}">{{ 'Kiểm tra năng lực đầu vào' | tr }}</h1>
-        <p data-i18n-phrase="{{ 'Hoàn tất phiên phỏng vấn Backend để hình thành hồ sơ năng lực có bằng chứng trước khi xếp lộ trình học.' }}">{{ 'Hoàn tất phiên phỏng vấn Backend để hình thành hồ sơ năng lực có bằng chứng trước khi xếp lộ trình học.' | tr }}</p>
       {% else %}
         <h1 id="setup-heading" data-i18n="setup.title">{{ t('setup.title') }}</h1>
-        <p data-setup-bi-vi="Chọn lộ trình, cấp độ và chế độ phỏng vấn (6 hoặc 7 câu tự luận đã duyệt), chấm bằng rubric có trích dẫn."
-           data-setup-bi-en="Choose your track, target level, and mode (6 or 7 reviewed essay questions), evaluated against an evidence-backed rubric.">
-          {{ 'Choose your track, target level, and mode (6 or 7 reviewed essay questions), evaluated against an evidence-backed rubric.' if active_lang == 'en' else 'Chọn lộ trình, cấp độ và chế độ phỏng vấn (6 hoặc 7 câu tự luận đã duyệt), chấm bằng rubric có trích dẫn.' }}
-        </p>
       {% endif %}
     </div>
   </header>

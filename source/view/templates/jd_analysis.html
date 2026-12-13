@@ -70,7 +70,7 @@
 {% endmacro %}
 
 {# Collapsible JD/SkillRow Accordion Item (D11c 112:48 / 112:97) #}
-{% macro render_skill_accordion_row(row_id, skill_title, tier_kind, profile_state, raw_quotes, role_usage_text, subtopics, rec_questions, rec_exercises, fallback_cta_url, is_expanded=false, cat_kind='train', is_hidden_initially=false) %}
+{% macro render_skill_accordion_row(row_id, skill_title, tier_kind, profile_state, raw_quotes, role_usage_text, subtopics, rec_questions, rec_exercises, fallback_cta_url, is_expanded=false, cat_kind='train', is_hidden_initially=false, show_tier_badge=true) %}
   {# Case-insensitive deduplication of verbatim JD quote chips #}
   {% set seen_norm = [] %}
   {% set dedup_quotes = [] %}
@@ -124,9 +124,9 @@
               {{ icon('check-circle', 13) }}
               <span data-i18n-phrase="{{ 'Đã vững trong hồ sơ' }}">{{ 'Đã vững trong hồ sơ' | tr }}</span>
             </span>
-          {% elif tier_kind == 'core' %}
+          {% elif show_tier_badge and tier_kind == 'core' %}
             <span class="v2-jd-tier-badge v2-jd-tier-badge--core" data-i18n-phrase="{{ 'Yêu cầu chính' }}">{{ 'Yêu cầu chính' | tr }}</span>
-          {% else %}
+          {% elif show_tier_badge %}
             <span class="v2-jd-tier-badge v2-jd-tier-badge--nice">{{ bi('Điểm cộng', 'Nice-to-have') }}</span>
           {% endif %}
           <span class="v2-jd-skill-chevron" aria-hidden="true">{{ icon('chevron-down', 18) }}</span>
@@ -268,13 +268,9 @@
 
 {# D11b & S10 Composer + Right Guide & Recent History #}
 {% macro render_jd_composer_view() %}
-{% set has_opt_meta = form_values and (form_values.company or form_values.source_url or form_values.published_at) %}
 <header class="v2-jd-header v2-jd-header--paste">
   <div class="v2-jd-header__copy">
     <h1 id="jd-form-heading" class="v2-jd-title" data-i18n-phrase="{{ 'Phân tích tin tuyển dụng (JD)' }}">{{ 'Phân tích tin tuyển dụng (JD)' | tr }}</h1>
-    <p class="v2-jd-lead" data-i18n-phrase="{{ 'Đối chiếu kỹ năng trích xuất có căn cứ từ JD gốc với hồ sơ phỏng vấn hiện tại — giữ nguyên phần ngoài phạm vi.' }}">
-      {{ 'Đối chiếu kỹ năng trích xuất có căn cứ từ JD gốc với hồ sơ phỏng vấn hiện tại — giữ nguyên phần ngoài phạm vi.' | tr }}
-    </p>
   </div>
   {% if history %}
     <div class="v2-jd-header__actions">
@@ -327,32 +323,6 @@
                  placeholder="{{ 'Ví dụ: Backend Java · Công ty ABC' | tr }}"
                  data-i18n-placeholder-phrase="{{ 'Ví dụ: Backend Java · Công ty ABC' }}">
         </div>
-
-        <details class="v2-jd-source-disclosure"{% if has_opt_meta %} open{% endif %}>
-          <summary>
-            <span data-i18n-phrase="{{ 'Thông tin nguồn JD (tùy chọn — lưu tách biệt với kết quả phân tích)' }}">{{ 'Thông tin nguồn JD (tùy chọn — lưu tách biệt với kết quả phân tích)' | tr }}</span>
-          </summary>
-          <div class="v2-jd-meta-fields">
-            <div class="form-field">
-              <label class="form-label" for="jd-company" data-i18n-phrase="{{ 'Công ty / Nhóm tuyển dụng' }}">{{ 'Công ty / Nhóm tuyển dụng' | tr }}</label>
-              <input id="jd-company" name="company" class="form-input" type="text" maxlength="200"
-                     value="{{ form_values.company if form_values else '' }}"
-                     placeholder="{{ 'Tùy chọn' | tr }}" data-i18n-placeholder-phrase="{{ 'Tùy chọn' }}">
-            </div>
-            <div class="form-field">
-              <label class="form-label" for="jd-url" data-i18n-phrase="{{ 'Liên kết nguồn (http:// hoặc https://)' }}">{{ 'Liên kết nguồn (http:// hoặc https://)' | tr }}</label>
-              <input id="jd-url" name="source_url" class="form-input" type="url" maxlength="1000"
-                     value="{{ form_values.source_url if form_values else '' }}"
-                     placeholder="https://...">
-            </div>
-            <div class="form-field">
-              <label class="form-label" for="jd-published" data-i18n-phrase="{{ 'Ngày đăng tin (tùy chọn)' }}">{{ 'Ngày đăng tin (tùy chọn)' | tr }}</label>
-              <input id="jd-published" name="published_at" class="form-input" type="text" maxlength="64"
-                     value="{{ form_values.published_at if form_values else '' }}"
-                     placeholder="2026-12-01">
-            </div>
-          </div>
-        </details>
 
         <div class="v2-jd-composer-actions">
           <button type="submit" class="btn btn--primary v2-jd-submit-btn" id="jd-submit-btn">
@@ -490,7 +460,7 @@
 
       <div class="v2-jd-analyzer-footer">
         <p class="v2-jd-analyzer-footer__note">
-          {{ bi('Nội dung JD và thông tin nguồn bạn vừa nhập vẫn được giữ nguyên nếu hủy.', 'Your pasted JD and source fields remain intact if you cancel.') }}
+          {{ bi('Nội dung JD bạn vừa nhập vẫn được giữ nguyên nếu hủy.', 'Your pasted JD remains intact if you cancel.') }}
         </p>
         <button type="button" class="btn btn--secondary v2-jd-cancel-btn" id="jd-cancel-analyze-btn">
           {{ bi('Hủy & sửa lại JD', 'Cancel & edit JD') }}
@@ -542,13 +512,16 @@
     {% set nice_train_rows = [] %}
     {% set in_scope_topic_ids = [] %}
     {% set in_scope_quotes_lc = [] %}
-    {% set ns_counts = namespace(confirmed_gap=0, confirmed_core=0, untested=0, untested_core=0) %}
+    {% set ns_counts = namespace(confirmed_gap=0, confirmed_core=0, untested=0, untested_core=0, has_structured_tiers=false) %}
     {% for s_row in strength_rows %}
       {% if s_row.topic_id is defined and s_row.topic_id %}
         {% set _ = in_scope_topic_ids.append(s_row.topic_id) %}
       {% endif %}
       {% for ev in (s_row.evidence if s_row.evidence is defined else []) %}
         {% set _ = in_scope_quotes_lc.append(((ev.quote if ev.quote is defined else ev) | string | trim | lower)) %}
+        {% if ev.section_kind is defined and ev.section_kind in ('must_have', 'responsibilities', 'nice_to_have') %}
+          {% set ns_counts.has_structured_tiers = true %}
+        {% endif %}
       {% endfor %}
     {% endfor %}
     {% for t_item in raw_train_rows %}
@@ -557,6 +530,9 @@
       {% endif %}
       {% for ev in (t_item.evidence if t_item.evidence is defined else []) %}
         {% set _ = in_scope_quotes_lc.append(((ev.quote if ev.quote is defined else ev) | string | trim | lower)) %}
+        {% if ev.section_kind is defined and ev.section_kind in ('must_have', 'responsibilities', 'nice_to_have') %}
+          {% set ns_counts.has_structured_tiers = true %}
+        {% endif %}
       {% endfor %}
       {% set t_tier = t_item.requirement_tier if t_item.requirement_tier is defined else 'must_have' %}
       {% set is_core_tier = t_tier in ('core', 'must_have') %}
@@ -609,7 +585,7 @@
 
     {% set inferred_heading = detail.detected_metadata.inferred_title if (detail.detected_metadata is defined and detail.detected_metadata and detail.detected_metadata.inferred_title) else none %}
     {% set display_title = (detail.display_title if detail.display_title is defined and detail.display_title else none) or detail.title or inferred_heading %}
-    {% set effective_demo_label = demo_mode_label or (detail.demo_mode_label if detail.demo_mode_label is defined else none) %}
+    {% set has_grounded_tiers = jd_has_grounded_tiers if jd_has_grounded_tiers is defined else ns_counts.has_structured_tiers %}
     {% set raw_line_count = (detail.raw_text.splitlines() | length) if detail.raw_text else 0 %}
 
     {% set default_tab = 'train' if confirmed_gap_count > 0 else ('untested' if untested_count > 0 else ('strengths' if met_count > 0 else ('out' if total_out_count > 0 else 'all'))) %}
@@ -627,9 +603,6 @@
         </h1>
 
         <div class="v2-jd-meta-row">
-          {% if effective_demo_label %}
-            <span class="v2-demo-chip v2-jd-meta-chip v2-jd-meta-chip--demo" data-i18n-phrase="{{ effective_demo_label }}">{{ effective_demo_label | tr }}</span>
-          {% endif %}
           {% if detail.collected_at %}
             <span class="v2-jd-meta-chip">
               {% if detail.collected_at.strftime is defined %}
@@ -650,8 +623,6 @@
               {{ icon('external', 13) }}
               <span data-i18n-phrase="{{ 'Nguồn gốc' }}">{{ 'Nguồn gốc' | tr }}</span>
             </a>
-          {% else %}
-            <span class="v2-jd-meta-chip">{{ bi('Nguồn: dán thủ công', 'Source: pasted manually') }}</span>
           {% endif %}
         </div>
       </div>
@@ -751,7 +722,7 @@
             {{ icon('partial-circle', 16, 'ui-icon v2-jd-stat-icon--partial') }}
             <strong class="v2-jd-stat-num">{{ confirmed_gap_count }}</strong>
             <span>
-              {% if confirmed_core_count > 0 %}
+              {% if has_grounded_tiers and confirmed_core_count > 0 %}
                 {{ bi('Cần luyện thêm (' ~ confirmed_core_count ~ ' yêu cầu chính)', 'Needs practice (' ~ confirmed_core_count ~ ' core)') }}
               {% else %}
                 <span data-i18n-phrase="{{ 'Cần luyện thêm' }}">{{ 'Cần luyện thêm' | tr }}</span>
@@ -786,9 +757,9 @@
       <aside class="v2-jd-next-step" aria-labelledby="jd-next-step-heading">
         <p class="v2-jd-next-step__eyebrow" id="jd-next-step-heading">{{ bi('Bước tiếp theo', 'Next step') }}</p>
         <p class="v2-jd-next-step__title">
-          {% if confirmed_core_count > 0 %}
+          {% if has_grounded_tiers and confirmed_core_count > 0 %}
             {{ bi('Luyện ' ~ confirmed_core_count ~ ' yêu cầu chính cần củng cố', 'Practice ' ~ confirmed_core_count ~ ' core gaps first') }}
-          {% elif untested_core_count > 0 %}
+          {% elif has_grounded_tiers and untested_core_count > 0 %}
             {{ bi('Kiểm tra & ôn ' ~ untested_core_count ~ ' yêu cầu chính trước', 'Check & practice ' ~ untested_core_count ~ ' core requirements first') }}
           {% elif confirmed_gap_count > 0 %}
             {{ bi('Luyện ' ~ confirmed_gap_count ~ ' nhóm kỹ năng cần củng cố', 'Practice ' ~ confirmed_gap_count ~ ' skill groups needing work') }}
@@ -941,6 +912,7 @@
 
             {% if core_train_rows %}
               <div class="v2-jd-tabpanel" data-jd-tier-group="core">
+                {% if has_grounded_tiers %}
                 <div class="v2-jd-tier-divider">
                   <p class="v2-jd-tier-divider__label">
                     <span data-i18n-phrase="{{ 'Yêu cầu chính' }}">{{ 'Yêu cầu chính' | tr }}</span>
@@ -949,6 +921,7 @@
                   </p>
                   <div class="v2-jd-tier-divider__line" aria-hidden="true"></div>
                 </div>
+                {% endif %}
 
                 <ul class="v2-jd-skill-list">
                   {% for item in core_train_rows %}
@@ -963,7 +936,7 @@
                     {% set item_subs = item.subtopics_to_review if (item.subtopics_to_review is defined and item.subtopics_to_review) else (item.subtopics if (item.subtopics is defined and item.subtopics) else []) %}
                     {% set item_qs = item.recommended_questions if (item.recommended_questions is defined and item.recommended_questions) else [] %}
                     {% set item_exs = item.recommended_exercises if (item.recommended_exercises is defined and item.recommended_exercises) else [] %}
-                    {{ render_skill_accordion_row(ns_row.idx, item_title, 'core', item.profile_state, item_quotes, item_role, item_subs, item_qs, item_exs, primary_setup_href, open_now, 'train', row_hidden) }}
+                    {{ render_skill_accordion_row(ns_row.idx, item_title, 'core', item.profile_state, item_quotes, item_role, item_subs, item_qs, item_exs, primary_setup_href, open_now, 'train', row_hidden, has_grounded_tiers) }}
                   {% endfor %}
                 </ul>
               </div>
@@ -971,6 +944,7 @@
 
             {% if nice_train_rows %}
               <div class="v2-jd-tabpanel" data-jd-tier-group="nice">
+                {% if has_grounded_tiers %}
                 <div class="v2-jd-tier-divider">
                   <p class="v2-jd-tier-divider__label">
                     {{ bi('Điểm cộng', 'Nice-to-have') }}
@@ -979,6 +953,7 @@
                   </p>
                   <div class="v2-jd-tier-divider__line" aria-hidden="true"></div>
                 </div>
+                {% endif %}
 
                 <ul class="v2-jd-skill-list">
                   {% for item in nice_train_rows %}
@@ -993,7 +968,7 @@
                     {% set item_subs = item.subtopics_to_review if (item.subtopics_to_review is defined and item.subtopics_to_review) else (item.subtopics if (item.subtopics is defined and item.subtopics) else []) %}
                     {% set item_qs = item.recommended_questions if (item.recommended_questions is defined and item.recommended_questions) else [] %}
                     {% set item_exs = item.recommended_exercises if (item.recommended_exercises is defined and item.recommended_exercises) else [] %}
-                    {{ render_skill_accordion_row(ns_row.idx, item_title, 'nice', item.profile_state, item_quotes, item_role, item_subs, item_qs, item_exs, primary_setup_href, open_now, 'train', row_hidden) }}
+                    {{ render_skill_accordion_row(ns_row.idx, item_title, 'nice', item.profile_state, item_quotes, item_role, item_subs, item_qs, item_exs, primary_setup_href, open_now, 'train', row_hidden, has_grounded_tiers) }}
                   {% endfor %}
                 </ul>
               </div>

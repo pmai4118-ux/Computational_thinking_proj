@@ -258,13 +258,12 @@
   display: none;
 }
 
-/* Difficulty Filter Row */
+/* Difficulty Filter Row (Checkboxes: Foundational & Applied) */
 .qb-difficulty-filter {
-  display: grid;
-  grid-template-columns: auto minmax(0, 19rem) 7.5rem;
-  justify-content: start;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: clamp(8px, 1vw, 16px);
+  gap: 8px 14px;
   min-width: 0;
   font-size: var(--text-body-sm, 0.875rem);
 }
@@ -274,94 +273,47 @@
   font-weight: 500;
 }
 
-#qb-difficulty-value {
-  border-inline-start: 1px solid var(--border-strong);
-  padding-inline-start: clamp(8px, 1vw, 16px);
+.qb-difficulty-checks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.qb-difficulty-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font: 500 var(--text-body-sm, 0.875rem)/1.35 var(--font-sans);
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+.qb-difficulty-option:has(.qb-difficulty-checkbox:checked) {
+  background: var(--primary-soft);
+  border-color: var(--primary-default);
   color: var(--primary-default);
   font-weight: 600;
 }
 
-.qb-scale {
-  --thumb-size: 18px;
-  position: relative;
-  min-width: 0;
-}
-
-/* The native thumb travels between centers, half a thumb in from each end. */
-.qb-scale__ticks {
-  position: absolute;
-  inset-inline: calc(var(--thumb-size) / 2);
-  top: calc(50% - 2px);
-  display: flex;
-  height: 4px;
-  pointer-events: none;
-}
-
-.qb-scale__ticks span {
-  position: relative;
-  flex: 1;
-  background: var(--border-strong);
-  color: var(--text-muted);
-}
-
-.qb-scale__ticks span:last-child {
-  flex: 0;
-}
-
-.qb-scale__ticks span::before {
-  content: "";
-  position: absolute;
-  inset: -3px auto -3px -1px;
-  width: 2px;
-  border-radius: 2px;
-  background: currentColor;
-}
-
-.qb-scale__ticks .is-past {
-  background: var(--primary-default);
-  color: var(--primary-default);
-}
-
-#qb-difficulty {
-  position: relative;
-  display: block;
-  appearance: none;
-  width: 100%;
-  height: 44px;
+.qb-difficulty-checkbox {
+  width: 16px;
+  height: 16px;
   margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
+  accent-color: var(--primary-default);
   cursor: pointer;
+  flex-shrink: 0;
 }
 
-#qb-difficulty::-webkit-slider-thumb {
-  appearance: none;
-  width: var(--thumb-size);
-  height: var(--thumb-size);
-  border: 2px solid var(--bg-surface);
-  border-radius: 50%;
-  background: var(--primary-default);
-  box-shadow: 0 0 0 1px var(--primary-default);
-}
-
-#qb-difficulty::-moz-range-thumb {
-  box-sizing: border-box;
-  width: var(--thumb-size);
-  height: var(--thumb-size);
-  border: 2px solid var(--bg-surface);
-  border-radius: 50%;
-  background: var(--primary-default);
-  box-shadow: 0 0 0 1px var(--primary-default);
-}
-
-@media (forced-colors: active) {
-  .qb-scale__ticks { display: none; }
-  #qb-difficulty { appearance: auto; }
-  #qb-difficulty::-webkit-slider-thumb { appearance: auto; }
-}
-
-.qb-scale :focus-visible,
+.qb-difficulty-option:has(:focus-visible),
 .qb-card:has(:focus-visible),
 .qb-chip:focus-visible {
   outline: 2px solid var(--focus-ring-color);
@@ -956,6 +908,11 @@
     color: var(--text-primary);
   }
 
+  .qb-difficulty-option:hover {
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+  }
+
   .qb-card:hover {
     transform: translateY(-2px);
     border-color: var(--border-strong);
@@ -1019,6 +976,7 @@ html[data-theme="dark"] .qb-card.is-selected {
 
 @media (max-width: 899px), (pointer: coarse) {
   .qb-chip,
+  .qb-difficulty-option,
   .qb-modal__nav-btn,
   .qb-modal__close-btn {
     min-height: 44px;
@@ -1128,6 +1086,7 @@ html[data-theme="dark"] .qb-card.is-selected {
 
 @media (prefers-reduced-motion: reduce) {
   .qb-chip,
+  .qb-difficulty-option,
   .qb-card,
   .qb-search__field,
   .qb-modal__nav-btn,

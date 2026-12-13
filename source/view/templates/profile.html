@@ -12,17 +12,6 @@
     <div class="app-page-header__copy">
       <span class="v2-profile-kicker" data-i18n-phrase="{{ 'Hồ sơ năng lực qua các phiên' }}">{{ 'Hồ sơ năng lực qua các phiên' | tr }}</span>
       <h1 id="profile-heading" data-i18n-phrase="{{ 'Năng lực của tôi qua các phiên' }}">{{ 'Năng lực của tôi qua các phiên' | tr }}</h1>
-      <div class="v2-profile-meta-chip">
-        {% if profile.entries %}
-          <span>
-            {{ ('Observed across ' ~ (profile.entries | length) ~ ' criteria · No aggregate score; insufficient evidence is never counted as 0') if current_lang() == 'en' else ('Dựa trên ' ~ (profile.entries | length) ~ ' tiêu chí đã quan sát · Không quy đổi thành điểm năng lực tổng; chưa đủ bằng chứng không tính 0 điểm') }}
-          </span>
-        {% else %}
-          <span data-i18n-phrase="{{ 'Hệ thống không quy đổi thành điểm năng lực tổng; tiêu chí chưa đủ bằng chứng không bị tính thành 0 điểm.' }}">
-            {{ 'Hệ thống không quy đổi thành điểm năng lực tổng; tiêu chí chưa đủ bằng chứng không bị tính thành 0 điểm.' | tr }}
-          </span>
-        {% endif %}
-      </div>
     </div>
 
     <div class="action-row">

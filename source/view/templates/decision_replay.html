@@ -95,14 +95,9 @@
           </div>
         {% endif %}
 
-        {% if active_run.question_source_id or active_run.demo_mode_label %}
+        {% if active_run.question_source_id %}
           <div class="replay-full-prompt__meta">
-            {% if active_run.question_source_id %}
-              <span><span data-i18n-phrase="{{ 'Nguồn:' }}">{{ 'Nguồn:' | tr }}</span> <code>{{ active_run.question_source_id }}</code></span>
-            {% endif %}
-            {% if active_run.demo_mode_label %}
-              <span>{{ active_run.demo_mode_label }}</span>
-            {% endif %}
+            <span><span data-i18n-phrase="{{ 'Nguồn:' }}">{{ 'Nguồn:' | tr }}</span> <code>{{ active_run.question_source_id }}</code></span>
           </div>
         {% endif %}
       </div>
@@ -343,9 +338,6 @@
     <div class="mvp-hero__copy app-page-header__copy">
       {{ page_meta('replays') }}
       <h1 id="replays-hub-heading" data-i18n-phrase="{{ 'Phòng thí nghiệm rẽ nhánh từ bài làm của bạn' }}">{{ 'Phòng thí nghiệm rẽ nhánh từ bài làm của bạn' | tr }}</h1>
-      <p class="mvp-hero__lead reading-measure" data-i18n-phrase="{{ 'Chọn trực tiếp một câu Tình huống kỹ thuật bạn đã hoàn tất trong phiên phỏng vấn để xem cây quyết định tương tác, tua lại rẽ nhánh thử phương án khác và đối chiếu tính đúng đắn dữ liệu cùng hiệu năng vận hành — hoàn toàn không làm thay đổi điểm đã công bố.' }}">
-        {{ 'Chọn trực tiếp một câu Tình huống kỹ thuật bạn đã hoàn tất trong phiên phỏng vấn để xem cây quyết định tương tác, tua lại rẽ nhánh thử phương án khác và đối chiếu tính đúng đắn dữ liệu cùng hiệu năng vận hành — hoàn toàn không làm thay đổi điểm đã công bố.' | tr }}
-      </p>
     </div>
     <div class="mvp-hero__actions action-row">
       {% if eligible_answers %}

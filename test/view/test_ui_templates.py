@@ -90,7 +90,8 @@ def test_u01_base_template_renders_semantic_vietnamese_landmarks_skip_link_and_d
     assert 'name="viewport" content="width=device-width, initial-scale=1.0"' in rendered
     assert 'href="#main-content"' in rendered
     assert '<main id="main-content"' in rendered
-    assert "Dữ liệu minh họa" in rendered
+    assert "Dữ liệu minh họa" not in rendered
+    assert "site-footer__note" not in rendered
     assert 'role="alert"' in rendered
     assert '<label class="form-label" for="ans">Câu trả lời của bạn</label>' in rendered
 
@@ -211,3 +212,73 @@ def test_learning_settings_modal_sliders_and_checklist_contracts() -> None:
     assert "background: var(--color-primary-solid);" in theme_css
     for legacy_css in (lp_css, qb_lang_css, history_css, features_css):
         assert "#0b4e4a" not in legacy_css.lower()
+
+
+def test_ui_cleanup_and_jd_grounded_tiers(tmp_path) -> None:
+    from fastapi.testclient import TestClient
+
+    from source.config import load_settings
+    from source.main import create_app
+    from test.fixtures.session_flow import ensure_authenticated_client
+
+    settings = load_settings(
+        {
+            "EVALUATION_PROVIDER": "fixture",
+            "DATABASE_PATH": str(tmp_path / "ui_cleanup.sqlite3"),
+        }
+    )
+    app = create_app(settings=settings, auto_seed=True)
+    with TestClient(app) as client:
+        ensure_authenticated_client(client)
+
+        import re
+
+        for path in ("/dashboard", "/interview", "/setup", "/question-bank", "/learning-path", "/jd", "/history", "/profile", "/badges", "/notifications", "/replays"):
+            resp = client.get(path)
+            assert resp.status_code == 200, f"{path} failed with {resp.status_code}"
+            visible_html = re.sub(r"<script\b[^>]*>[\s\S]*?</script>", "", resp.text, flags=re.I)
+            assert "Dữ liệu minh họa" not in visible_html, f"Demo label leaked on {path}"
+            assert "v2-demo-chip" not in visible_html, f"Demo chip leaked on {path}"
+            assert "site-footer__note" not in visible_html, f"Footer note leaked on {path}"
+            assert "data-dash-sync-text" not in visible_html, f"Sync clock leaked on {path}"
+
+        jd_form = client.get("/jd")
+        assert "v2-jd-source-disclosure" not in jd_form.text
+        assert 'id="jd-company"' not in jd_form.text
+        assert 'id="jd-url"' not in jd_form.text
+        assert 'id="jd-published"' not in jd_form.text
+        assert "v2-jd-lead" not in jd_form.text
+
+        # Structured JD (explicit Requirements + Nice-to-have headings) keeps grounded tier badges.
+        structured = client.post(
+            "/api/jd-analyses",
+            json={
+                "raw_text": (
+                    "Python Backend Developer\n"
+                    "Yêu cầu:\n- Thành thạo Python, SQL, PostgreSQL, REST API.\n"
+                    "Điểm cộng:\n- Có kinh nghiệm với Redis và Docker.\n"
+                ),
+                "ai_mode": "deterministic_only",
+            },
+        )
+        assert structured.status_code == 201
+        structured_html = client.get(f"/jd/{structured.json()['analysis_id']}").text
+        assert "Nguồn: dán thủ công" not in structured_html
+        assert "Dữ liệu minh họa" not in structured_html
+        assert "Yêu cầu chính" in structured_html
+        assert "Điểm cộng" in structured_html
+
+        # Unstructured JD (no requirement/bonus section headings) hides ungrounded tier badges.
+        unstructured = client.post(
+            "/api/jd-analyses",
+            json={
+                "raw_text": "Tìm lập trình viên Python biết SQL, PostgreSQL, FastAPI và Redis.",
+                "ai_mode": "deterministic_only",
+            },
+        )
+        assert unstructured.status_code == 201
+        unstructured_html = client.get(f"/jd/{unstructured.json()['analysis_id']}").text
+        assert "Nguồn: dán thủ công" not in unstructured_html
+        assert "v2-jd-tier-badge--core" not in unstructured_html
+        assert "v2-jd-tier-badge--nice" not in unstructured_html
+

@@ -345,9 +345,6 @@
           </a>
 
           <div class="v2-mobile-topbar__actions">
-            {% if demo_mode_label and not hide_shell_demo_chip %}
-              <span class="v2-demo-chip v2-demo-chip--compact" title="{{ demo_tooltip }}" data-demo-tooltip-vi="{{ demo_tooltip_vi }}" data-demo-tooltip-en="{{ demo_tooltip_en }}" data-i18n-phrase="{{ demo_mode_label }}">{{ demo_mode_label | tr }}</span>
-            {% endif %}
             <button type="button"
                     class="v2-mobile-icon-btn v2-mobile-settings-btn"
                     data-quick-settings-toggle
@@ -406,12 +403,6 @@
         {% endif %}
 
         <div class="app-workspace v2-container">
-          {% if demo_mode_label and not hide_shell_demo_chip %}
-            {% set demo_label_text = demo_mode_label | tr %}
-            <div class="v2-top-demo-row">
-              <span class="v2-demo-chip" title="{{ demo_tooltip }}" data-demo-tooltip-vi="{{ demo_tooltip_vi }}" data-demo-tooltip-en="{{ demo_tooltip_en }}" data-i18n-phrase="{{ demo_mode_label }}">{{ demo_label_text }}</span>
-            </div>
-          {% endif %}
           <main id="main-content" class="page-shell" tabindex="-1">
             {% block global_alerts %}
               {% if error_message %}
@@ -429,15 +420,7 @@
             {% block content %}{% endblock %}
           </main>
 
-          {% block site_footer %}
-          <footer class="site-footer">
-            <div class="site-footer__inner">
-              <p class="site-footer__note">
-                <strong>interviewUS</strong> · <span data-i18n="footer.note">{{ t('footer.note') }}</span>
-              </p>
-            </div>
-          </footer>
-          {% endblock %}
+          {% block site_footer %}{% endblock %}
         </div>
       </div>
 

@@ -68,7 +68,6 @@
           <time datetime="{{ ns.today_day.date }}">{{ (['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'] if active_lang == 'en' else ['Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy','Chủ nhật'])[ns.today_day.weekday_index] }}, {{ dashboard.generated_at.strftime('%d/%m/%Y') }}</time>
         {% endif %}
         {% if goal %}<span data-dash-target-role>{{ goal_ui.track_name(goal.track) }} · {{ goal.level | capitalize }}</span>{% endif %}
-        {% if demo_mode_label %}<span class="v2-demo-chip">{{ demo_mode_label | tr }}</span>{% endif %}
       </div>
     </div>
     <div class="dash-today-actions">
@@ -405,7 +404,6 @@
     <a class="v2-inline-link" href="/jd">{{ t('goal.jd') }} {{ icon('arrow-right', 14) }}</a>
     <a class="v2-inline-link" href="/history">{{ 'Xem tất cả lịch sử' | tr }} {{ icon('arrow-right', 14) }}</a>
     <div class="dash-sync-bar">
-      <span class="dash-sync-status" aria-live="polite" data-dash-sync-text></span>
       <button type="button" class="dash-refresh-btn" data-dash-refresh aria-label="{{ 'Làm mới số liệu tổng quan' | tr }}">
         {{ icon('refresh', 14) }} {{ 'Làm mới' | tr }}
       </button>
@@ -498,7 +496,7 @@
       <div class="dash-heatmap-footer">
         {{ activity_legend() }}
         <span class="dash-year-modal__caption">
-          <span data-i18n="dash.year_modal_caption">{{ t('dash.year_modal_caption') }}</span>{% if demo_mode_label %} · <span data-i18n-phrase="Dữ liệu minh họa">{{ 'Dữ liệu minh họa' | tr }}</span>{% endif %}
+          <span data-i18n="dash.year_modal_caption">{{ t('dash.year_modal_caption') }}</span>
         </span>
       </div>
     </div>

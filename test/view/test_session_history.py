@@ -116,24 +116,58 @@ def test_full_history_is_newest_first_and_does_not_leak_another_owners_sessions(
         assert all(session_id not in private.text for session_id in ids)
 
 
-def test_history_shows_start_and_duration_only_for_finished_sessions(ui_client):
-    _, finished_id = create_sessions(ui_client, 2)
+def test_history_shows_interview_duration_column_and_accumulates_across_leave_and_resume(ui_client):
+    active_id, finished_id = create_sessions(ui_client, 2)
+
+    # Active session: user works 45s and leaves mid-session -> duration is recorded as 45 giây.
+    active_sess = ui_client.get(f"/api/sessions/{active_id}").json()
+    q1 = active_sess["current_question"]
+    saved_leave = ui_client.put(
+        f"/api/sessions/{active_id}/draft",
+        json={
+            "question_id": q1["id"],
+            "question_version": q1["version"],
+            "text": "Draft before leaving",
+            "keep_in_history": True,
+            "elapsed_seconds": 45,
+        },
+    )
+    assert saved_leave.status_code == 200
+
+    # User resumes active session -> workspace HTML seeds timer from 45s, NOT 00:00.
+    resumed_page = ui_client.get(f"/sessions/{active_id}")
+    assert resumed_page.status_code == 200
+    assert 'data-elapsed-seconds="45"' in resumed_page.text
+    assert ">00:45</time>" in resumed_page.text
+
+    # User works 32s more (77s cumulative) -> recorded via /elapsed; stale lower value cannot shrink it.
+    rec1 = ui_client.post(f"/api/sessions/{active_id}/elapsed", json={"elapsed_seconds": 77})
+    assert rec1.status_code == 200
+    assert rec1.json()["elapsed_seconds"] == 77
+    rec_stale = ui_client.post(f"/api/sessions/{active_id}/elapsed", json={"elapsed_seconds": 12})
+    assert rec_stale.status_code == 200
+    assert rec_stale.json()["elapsed_seconds"] == 77
+
+    # Second session ends early with 125s accumulated.
     response = ui_client.post(
-        f"/api/sessions/{finished_id}/end", json={"reason": "student_requested"}
+        f"/api/sessions/{finished_id}/end",
+        json={"reason": "student_requested", "elapsed_seconds": 125},
     )
     assert response.status_code == 200
 
     history = ui_client.get("/history")
     assert history.status_code == 200
     assert "Ngày tạo" not in history.text
-    assert history.text.count('class="session-item__duration"') == 1
-    assert history.text.count("Dưới 1 phút") == 1
+    assert "Thời lượng phỏng vấn" in history.text
+    assert history.text.count('class="v2-history-col v2-history-col--duration"') == 2
+    assert "1 phút 17 giây" in history.text
+    assert "2 phút 5 giây" in history.text
     assert history.text.count('data-i18n="history.started"') == 2
 
     summary = ui_client.get(f"/sessions/{finished_id}/summary")
     assert summary.status_code == 200
     assert 'data-i18n="history.started"' in summary.text
-    assert "Dưới 1 phút" in summary.text
+    assert "2 phút 5 giây" in summary.text
 
 
 @pytest.mark.parametrize("count", [0, 1, 2])

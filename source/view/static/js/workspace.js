@@ -16,6 +16,7 @@
   const codingPanel = document.querySelector("[data-coding-panel]");
   const codingBody = document.querySelector("#coding-box-body");
   const codeField = document.querySelector("#answer-code");
+  const codeGutter = document.querySelector("#answer-code-gutter");
   const toggleCodeBtn = document.querySelector("#toggle-coding-box");
   const boldButton = document.querySelector("#bold-answer-btn");
   const insertOutlineBtn = document.querySelector("#insert-outline-btn");
@@ -229,8 +230,35 @@
     return trimmed.split(/\s+/).length;
   }
 
+  let renderedCodeLineCount = 0;
+
+  function syncCodeLineNumbers() {
+    if (!codeGutter || !hasCodeEditor()) return;
+    const raw = codeField.value || "";
+    const count = Math.max(1, raw ? raw.split(/\r?\n/).length : 1);
+    if (count !== renderedCodeLineCount) {
+      renderedCodeLineCount = count;
+      if (typeof document.createDocumentFragment === "function" && typeof codeGutter.replaceChildren === "function") {
+        const frag = document.createDocumentFragment();
+        for (let i = 1; i <= count; i += 1) {
+          const lineEl = document.createElement("span");
+          lineEl.textContent = String(i);
+          frag.append(lineEl);
+        }
+        codeGutter.replaceChildren(frag);
+      } else {
+        codeGutter.textContent = Array.from({ length: count }, (_, idx) => String(idx + 1)).join("\n");
+      }
+    }
+    if (typeof codeField.scrollTop === "number") {
+      codeGutter.scrollTop = codeField.scrollTop;
+    }
+  }
+
   function updateCodeMeta() {
-    if (!codeLineCount || !hasCodeEditor()) return;
+    if (!hasCodeEditor()) return;
+    syncCodeLineNumbers();
+    if (!codeLineCount) return;
     const raw = codeField.value;
     const lines = raw ? raw.split(/\r?\n/).length : 0;
     codeLineCount.textContent = fmt("display.code_lines", {n:lines}, `${lines} dòng mã`);
@@ -350,6 +378,11 @@
     if (!busy && !submissionUncertain) prose?.toggleBold();
   });
 
+  function currentElapsedSeconds() {
+    const val = window.InterviewWorkspaceTimer?.getElapsedSeconds?.();
+    return Number.isFinite(val) && val >= 0 ? Math.floor(val) : null;
+  }
+
   function saveDraft(text, keepInHistory = false, announce = false) {
     if (page.dataset.answerId) return Promise.resolve();
     saveChain = saveChain.catch(() => {}).then(async () => {
@@ -357,8 +390,16 @@
       if (!api || typeof api.saveDraft !== "function") {
         throw new Error(localeText("Phiên bản script trình duyệt đã cũ; hãy nhấn Ctrl+F5 để tải lại trang."));
       }
+      const elapsedSeconds = currentElapsedSeconds();
       try {
-        await api.saveDraft(sessionId, { question_id: questionId, question_version: questionVersion, text, ...(keepInHistory ? { keep_in_history: true } : {}) });
+        await api.saveDraft(sessionId, {
+          question_id: questionId,
+          question_version: questionVersion,
+          text,
+          ...(keepInHistory ? { keep_in_history: true } : {}),
+          ...(elapsedSeconds !== null ? { elapsed_seconds: elapsedSeconds } : {}),
+        });
+        if (elapsedSeconds !== null) window.InterviewWorkspaceTimer?.markSynced?.(elapsedSeconds);
       } catch (err) {
         if (err && err.status === 401) preserveDraftBeforeAuthRedirect();
         throw err;
@@ -379,7 +420,10 @@
   }
 
   async function advance() {
-    const session = await api.nextQuestion(sessionId, index);
+    const elapsedSeconds = currentElapsedSeconds();
+    const session = await api.nextQuestion(sessionId, index, elapsedSeconds);
+    if (elapsedSeconds !== null) window.InterviewWorkspaceTimer?.markSynced?.(elapsedSeconds);
+    window.InterviewWorkspaceTimer?.stop?.();
     leaving = true;
     const done = session.progress.answered_count >= session.progress.total_questions || session.state === "completed" || session.state === "ended_early";
     window.location.assign(`/sessions/${encodeURIComponent(sessionId)}${done ? "/summary" : ""}`);
@@ -676,6 +720,9 @@
       lastEditorFocus = codeField;
       scheduleDraftSave();
     });
+    codeField.addEventListener("scroll", () => {
+      if (codeGutter) codeGutter.scrollTop = codeField.scrollTop;
+    });
     codeField.addEventListener("keydown", handleCodeKeydown);
     codeField.addEventListener("focus", () => {
       lastEditorFocus = codeField;
@@ -804,7 +851,10 @@
       if (endConfirmBtn) endConfirmBtn.disabled = true;
       if (endErr) endErr.hidden = true;
       try {
-        await api.endSession(sessionId, "student_requested");
+        const elapsedSeconds = currentElapsedSeconds();
+        await api.endSession(sessionId, "student_requested", elapsedSeconds);
+        if (elapsedSeconds !== null) window.InterviewWorkspaceTimer?.markSynced?.(elapsedSeconds);
+        window.InterviewWorkspaceTimer?.stop?.();
         leaving = true;
         endDialog.close();
         window.location.assign(`/sessions/${encodeURIComponent(sessionId)}/summary`);
@@ -833,7 +883,9 @@
     window.InterviewActivity?.buttonBusy(leaveConfirm, true);
     try {
       await flushDraft(true);
+      await window.InterviewWorkspaceTimer?.flush?.(false);
       if (leaving) return;
+      window.InterviewWorkspaceTimer?.stop?.();
       leaving = true;
       window.location.assign("/");
     } catch (err) {
@@ -895,7 +947,15 @@
     try {
       await flushDraft();
       submissionSent = true;
-      await api.submitAnswer(sessionId, { question_id: questionId, question_version: questionVersion, client_submission_id: submissionId(text), text });
+      const elapsedSeconds = currentElapsedSeconds();
+      await api.submitAnswer(sessionId, {
+        question_id: questionId,
+        question_version: questionVersion,
+        client_submission_id: submissionId(text),
+        text,
+        ...(elapsedSeconds !== null ? { elapsed_seconds: elapsedSeconds } : {}),
+      });
+      if (elapsedSeconds !== null) window.InterviewWorkspaceTimer?.markSynced?.(elapsedSeconds);
       page.dataset.answerId = "saved";
       storage.remove(draftKey);
       storage.remove(structuredDraftKey);

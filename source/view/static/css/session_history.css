@@ -159,11 +159,11 @@
   color: var(--text-muted);
 }
 
-/* 5-Column Full History Grid (F17 D14v3) */
+/* 6-Column Full History Grid (F17 D14v3 + Interview Duration column) */
 .v2-history-table-head {
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1.1fr) minmax(112px, 0.8fr) minmax(195px, 1.15fr) auto;
-  gap: clamp(14px, 1.5vw, 24px);
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1.1fr) minmax(112px, 0.8fr) minmax(145px, 0.9fr) minmax(135px, 0.85fr) minmax(130px, 0.7fr);
+  gap: clamp(12px, 1.3vw, 22px);
   align-items: center;
   padding: 6px 6px 10px;
   border-bottom: 1px solid var(--border-default);
@@ -228,7 +228,8 @@
 }
 
 .v2-history-card--full .v2-history-row {
-  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1.1fr) minmax(112px, 0.8fr) minmax(195px, 1.15fr) auto;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1.1fr) minmax(112px, 0.8fr) minmax(145px, 0.9fr) minmax(135px, 0.85fr) minmax(130px, 0.7fr);
+  gap: clamp(12px, 1.3vw, 22px);
 }
 
 .v2-history-col {
@@ -270,7 +271,8 @@
   color: var(--text-secondary);
 }
 
-.v2-history-col--date {
+.v2-history-col--date,
+.v2-history-col--duration {
   font-family: var(--font-mono);
   font-size: var(--text-mono-metric, 13px);
   line-height: 18px;
@@ -279,6 +281,14 @@
   color: var(--text-muted);
   white-space: normal;
   overflow-wrap: break-word;
+}
+
+.v2-history-col--duration {
+  color: var(--text-secondary);
+}
+
+.v2-history-col__mobile-label {
+  display: none;
 }
 
 .v2-history-col--action {
@@ -389,6 +399,14 @@
     margin-bottom: 0;
     padding-bottom: 16px;
     border-bottom: 1px solid var(--border-default);
+  }
+
+  .v2-history-col__mobile-label {
+    display: inline;
+    font-family: var(--font-sans);
+    font-weight: 400;
+    color: var(--text-muted);
+    margin-right: 4px;
   }
 
   .v2-history-col--action {

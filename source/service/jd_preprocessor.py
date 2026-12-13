@@ -733,9 +733,29 @@ def preprocess_linkedin_jd(raw_text: str) -> PreprocessedJD:
     )
 
 
+def has_explicit_requirement_tiers(raw_text: str) -> bool:
+    """Return True only when the JD text contains explicit requirement or nice-to-have headings/markers."""
+    if not raw_text or not raw_text.strip():
+        return False
+    preprocessed = preprocess_linkedin_jd(raw_text)
+    return any(
+        (
+            sp.heading_quote is not None
+            and sp.kind in {
+                JDSectionKind.MUST_HAVE,
+                JDSectionKind.RESPONSIBILITIES,
+                JDSectionKind.NICE_TO_HAVE,
+            }
+        )
+        or sp.kind is JDSectionKind.NICE_TO_HAVE
+        for sp in preprocessed.line_spans
+    )
+
+
 __all__ = [
     "NormalizedTextIndex",
     "PreprocessedJD",
     "build_normalized_text_index",
+    "has_explicit_requirement_tiers",
     "preprocess_linkedin_jd",
 ]

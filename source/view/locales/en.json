@@ -1995,6 +1995,7 @@
   "summary.next_exercise": "Recommended next exercise",
   "summary.exercises_all": "View all practice exercises",
   "history.started": "Started",
+  "history.duration_heading": "Interview duration",
   "history.duration_minutes": "{n} min",
   "history.duration_short": "Under 1 min",
   "history.empty": "No practice sessions yet",

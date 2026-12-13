@@ -163,8 +163,24 @@ class InMemoryRepositoryStore:
     def update_session(self, session: Session) -> Session:
         if session.id not in self._sessions:
             raise RecordNotFoundError(f"Session {session.id} does not exist.")
-        self._sessions[session.id] = session
-        return session
+        existing = self._sessions[session.id]
+        merged = replace(
+            session,
+            elapsed_seconds=max(existing.elapsed_seconds, session.elapsed_seconds),
+        )
+        self._sessions[session.id] = merged
+        return merged
+
+    def record_session_elapsed(self, session_id: SessionId, elapsed_seconds: int) -> Session:
+        session = self._sessions.get(session_id)
+        if session is None:
+            raise RecordNotFoundError(f"Session {session_id} does not exist.")
+        if session.state is not SessionState.IN_PROGRESS:
+            return session
+        next_elapsed = max(session.elapsed_seconds, max(0, int(elapsed_seconds)))
+        updated = replace(session, elapsed_seconds=next_elapsed)
+        self._sessions[session_id] = updated
+        return updated
 
     def advance_session(self, session_id: SessionId, from_question_index: int) -> Session:
         session = self._sessions[session_id]

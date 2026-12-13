@@ -20,6 +20,8 @@ from source.Control.schemas import (
     ErrorCode,
     NextQuestionRequest,
     QuestionPromptDTO,
+    RecordSessionElapsedRequest,
+    RecordSessionElapsedResponse,
     SavedAnswerDTO,
     SaveDraftRequest,
     SaveDraftResponse,
@@ -375,6 +377,7 @@ class InterviewController:
                 ),
                 text=payload.text,
                 keep_in_history=payload.keep_in_history,
+                elapsed_seconds=payload.elapsed_seconds,
             )
         except (
             SessionNotFoundError,
@@ -384,6 +387,32 @@ class InterviewController:
         ) as error:
             raise self._session_action_error(error, session_id) from error
         return SaveDraftResponse(text=payload.text)
+
+    def record_elapsed(
+        self,
+        session_id: SessionId,
+        payload: RecordSessionElapsedRequest,
+        *,
+        owner_token: str | None,
+    ) -> RecordSessionElapsedResponse:
+        owner_hash = hash_owner_token(owner_token) if owner_token else ""
+        try:
+            updated = self._service.record_elapsed_seconds(
+                session_id=session_id,
+                owner_token_hash=owner_hash,
+                elapsed_seconds=payload.elapsed_seconds,
+            )
+        except (
+            SessionNotFoundError,
+            SessionForbiddenError,
+            SessionExpiredError,
+            InvalidSessionStateError,
+        ) as error:
+            raise self._session_action_error(error, session_id) from error
+        return RecordSessionElapsedResponse(
+            session_id=updated.id,
+            elapsed_seconds=updated.elapsed_seconds,
+        )
 
     def list_sessions_for_owner(
         self,
@@ -448,6 +477,7 @@ class InterviewController:
                 session_id=session_id,
                 owner_token_hash=owner_hash,
                 from_question_index=request_dto.from_question_index,
+                elapsed_seconds=request_dto.elapsed_seconds,
             )
         except (
             SessionNotFoundError,
@@ -464,6 +494,7 @@ class InterviewController:
         *,
         owner_token: str | None,
         reason: str,
+        elapsed_seconds: int | None = None,
     ) -> None:
         """End an owned session early while preserving all saved answers."""
         if reason != "student_requested":
@@ -482,6 +513,7 @@ class InterviewController:
             self._service.end_session(
                 session_id=session_id,
                 owner_token_hash=owner_hash,
+                elapsed_seconds=elapsed_seconds,
             )
         except (
             SessionNotFoundError,
@@ -548,6 +580,7 @@ class InterviewController:
                 question_ref=question_ref,
                 text=request_dto.text,
                 client_submission_id=request_dto.client_submission_id,
+                elapsed_seconds=request_dto.elapsed_seconds,
             )
         except SessionNotFoundError as error:
             raise ApiControllerError(
@@ -668,6 +701,7 @@ class InterviewController:
             selection_notice=session.selection_notice,
             slot_categories=snapshot.slot_categories,
             evaluation_timing=session.evaluation_timing,
+            elapsed_seconds=session.elapsed_seconds,
             demo_mode_label=self._demo_mode_label,
             progress=SessionProgressDTO(
                 current_index=session.current_index,
@@ -783,6 +817,14 @@ def build_interview_router(controller: InterviewController) -> APIRouter:
         session_id: str, payload: SaveDraftRequest, request: Request
     ) -> SaveDraftResponse:
         return controller.save_draft(
+            SessionId(session_id), payload, owner_token=request.cookies.get(OWNER_COOKIE_NAME)
+        )
+
+    @router.post("/{session_id}/elapsed", response_model=RecordSessionElapsedResponse)
+    def record_elapsed_endpoint(
+        session_id: str, payload: RecordSessionElapsedRequest, request: Request
+    ) -> RecordSessionElapsedResponse:
+        return controller.record_elapsed(
             SessionId(session_id), payload, owner_token=request.cookies.get(OWNER_COOKIE_NAME)
         )
 

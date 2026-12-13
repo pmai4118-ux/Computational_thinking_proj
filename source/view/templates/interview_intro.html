@@ -13,7 +13,6 @@
   <header class="intro-hero app-page-header" aria-labelledby="welcome-heading">
     <div class="intro-hero__copy">
       <h1 id="welcome-heading" data-i18n="interview.hero_title">{{ t('interview.hero_title') }}</h1>
-      <p data-i18n="interview.hero_lead">{{ t('interview.hero_lead') }}</p>
     </div>
     <div class="intro-hero__actions">
       <a class="btn btn--primary" href="/setup" id="open-interview-setup">
@@ -30,10 +29,6 @@
       <li>
         {{ icon('clock', 16) }}
         <span><span data-i18n="interview.spec_duration_label">{{ t('interview.spec_duration_label') }}</span> <span data-i18n="interview.spec_duration_value">{{ t('interview.spec_duration_value') }}</span></span>
-      </li>
-      <li>
-        {{ icon('check-circle', 16) }}
-        <span data-i18n="interview.spec_rubric_value">{{ t('interview.spec_rubric_value') }}</span>
       </li>
       {% if counts.practice > 0 %}
         <li>

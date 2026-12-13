@@ -133,30 +133,42 @@ class SessionSnapshot:
     slot_categories: tuple[str, ...] = ()
 
 
+MAX_SESSION_ELAPSED_SECONDS = 24 * 3600
+
+
 @dataclass(frozen=True, slots=True)
 class SessionTiming:
-    """Wall-clock timing for a session, including any time spent away."""
+    """Start timestamp and cumulative active duration for a session."""
 
     started_at: datetime | None
     elapsed: timedelta | None
+    elapsed_seconds: int = 0
 
     @classmethod
     def from_session(cls, session: Session) -> SessionTiming:
         started_at = session.created_at
         if started_at is not None and started_at.tzinfo is None:
             started_at = started_at.replace(tzinfo=UTC)
+        if session.elapsed_seconds > 0:
+            return cls(
+                started_at=started_at,
+                elapsed=timedelta(seconds=session.elapsed_seconds),
+                elapsed_seconds=session.elapsed_seconds,
+            )
         ended_at = session.updated_at
         if started_at is None or ended_at is None or session.state not in {
             SessionState.COMPLETED,
             SessionState.ENDED_EARLY,
         }:
-            return cls(started_at, None)
+            return cls(started_at, None, 0)
 
-        # The terminal transition records updated_at. Grading writes separately.
+        # Fallback for legacy finished sessions without persisted active elapsed_seconds.
         if ended_at.tzinfo is None:
             ended_at = ended_at.replace(tzinfo=UTC)
         elapsed = ended_at - started_at
-        return cls(started_at, elapsed if elapsed >= timedelta(0) else None)
+        if elapsed >= timedelta(0):
+            return cls(started_at, elapsed, int(elapsed.total_seconds()))
+        return cls(started_at, None, 0)
 
 
 @dataclass(frozen=True, slots=True)
@@ -736,6 +748,33 @@ class InterviewService:
 
         return tuple(sorted(sessions, key=history_order, reverse=True))
 
+    def _persist_elapsed(self, session: Session, elapsed_seconds: int | None) -> Session:
+        if elapsed_seconds is None or session.state is not SessionState.IN_PROGRESS:
+            return session
+        if elapsed_seconds < 0:
+            raise ValueError("elapsed_seconds must be non-negative.")
+        clamped = min(int(elapsed_seconds), MAX_SESSION_ELAPSED_SECONDS)
+        if clamped <= session.elapsed_seconds:
+            return session
+        if hasattr(self._session_repo, "record_session_elapsed"):
+            return self._session_repo.record_session_elapsed(session.id, clamped)
+        return self._session_repo.update_session(replace(session, elapsed_seconds=clamped))
+
+    def record_elapsed_seconds(
+        self,
+        *,
+        session_id: SessionId,
+        owner_token_hash: str,
+        elapsed_seconds: int,
+    ) -> Session:
+        """Persist cumulative active time (in seconds) for an owned active session."""
+        session = self._require_owned_session(
+            session_id=session_id, owner_token_hash=owner_token_hash
+        )
+        if session.state is SessionState.EXPIRED:
+            raise SessionExpiredError(f"Session '{session_id}' has expired.")
+        return self._persist_elapsed(session, elapsed_seconds)
+
     def save_draft(
         self,
         *,
@@ -744,6 +783,7 @@ class InterviewService:
         question_ref: VersionedRef[QuestionId],
         text: str,
         keep_in_history: bool = False,
+        elapsed_seconds: int | None = None,
     ) -> None:
         session = self._require_owned_session(
             session_id=session_id, owner_token_hash=owner_token_hash
@@ -752,6 +792,8 @@ class InterviewService:
             raise InvalidSessionStateError("Bản nháp chỉ được lưu cho câu hỏi hiện tại.")
         if len(text) > 20_000:
             raise ValueError("Bản nháp tối đa 20.000 ký tự.")
+        if elapsed_seconds is not None:
+            self._persist_elapsed(session, elapsed_seconds)
         try:
             self._session_repo.save_draft(session_id, question_ref, text, keep_in_history=keep_in_history)
         except AnswerLockedError as error:
@@ -766,6 +808,7 @@ class InterviewService:
         text: str,
         client_submission_id: str,
         answer_id: AnswerId | None = None,
+        elapsed_seconds: int | None = None,
     ) -> SubmittedAnswerOutcome:
         """Validate active question ownership, persist verbatim Answer before evaluation, and enforce idempotency."""
         session = self._require_owned_session(
@@ -774,6 +817,8 @@ class InterviewService:
         )
         if session.state is SessionState.EXPIRED:
             raise SessionExpiredError(f"Session '{session_id}' has expired.")
+        if elapsed_seconds is not None:
+            session = self._persist_elapsed(session, elapsed_seconds)
 
         existing_answers = self._session_repo.list_answers_for_session(session_id)
         for existing in existing_answers:
@@ -854,6 +899,7 @@ class InterviewService:
         session_id: SessionId,
         owner_token_hash: str,
         from_question_index: int,
+        elapsed_seconds: int | None = None,
     ) -> SessionSnapshot:
         session = self._require_owned_session(
             session_id=session_id,
@@ -861,6 +907,8 @@ class InterviewService:
         )
         if session.state is SessionState.EXPIRED:
             raise SessionExpiredError(f"Session '{session_id}' has expired.")
+        if elapsed_seconds is not None:
+            session = self._persist_elapsed(session, elapsed_seconds)
         if hasattr(self._session_repo, "advance_session"):
             try:
                 advanced = self._session_repo.advance_session(session_id, from_question_index)
@@ -914,6 +962,7 @@ class InterviewService:
         *,
         session_id: SessionId,
         owner_token_hash: str,
+        elapsed_seconds: int | None = None,
     ) -> Session:
         """Transition an active session to ENDED_EARLY (or COMPLETED if all answered) for S6."""
         session = self._require_owned_session(
@@ -924,6 +973,8 @@ class InterviewService:
             raise InvalidSessionStateError("Phiên luyện tập đã hết hạn, không thể kết thúc sớm.")
         if session.state in (SessionState.COMPLETED, SessionState.ENDED_EARLY):
             return session
+        if elapsed_seconds is not None:
+            session = self._persist_elapsed(session, elapsed_seconds)
 
         answered_refs = {
             a.question_ref for a in self._session_repo.list_answers_for_session(session.id)
