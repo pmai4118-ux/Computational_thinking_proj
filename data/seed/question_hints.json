@@ -3844,12 +3844,85 @@
           "question_id": "prog.c02.closure_late_binding.en.v1",
           "level": 3,
           "title": "Function-signature boundaries and independence tests",
-          "content": "When applying the default-argument technique, watch what happens if someone accidentally passes an argument and ensure the zero-argument call contract \u000balidators[i]() remains intact. For testing, verify all 5 functions return [0, 1, 4, 9, 16] and representative indices (\u000balidators[1]() == 1, \u000balidators[3]() == 9) return distinct, consistent results across repeated calls.",
+          "content": "When applying the default-argument technique, watch what happens if someone accidentally passes an argument and ensure the zero-argument call contract validators[i]() remains intact. For testing, verify all 5 functions return [0, 1, 4, 9, 16] and representative indices (validators[1]() == 1, validators[3]() == 9) return distinct, consistent results across repeated calls.",
           "kind": "syntax_edge_case",
           "source": "ai_generated",
           "model_id": "gemini-3.8-flash-low"
         }
-      ]
+      ],
+      "question_version": 2,
+      "versions": {
+        "1": {
+          "question_id": "prog.c02.closure_late_binding.en.v1",
+          "model_id": "gemini-3.8-flash-low",
+          "prompt_version": "generate_hint/v1+antigravity/1",
+          "hints": [
+            {
+              "question_id": "prog.c02.closure_late_binding.en.v1",
+              "level": 1,
+              "title": "Late binding in Python closures",
+              "content": "Python closures refer to free variables in the enclosing lexical scope by name rather than copying their values at definition. When a function executes, it looks up that variable's current value in the outer scope.",
+              "kind": "concept",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-low"
+            },
+            {
+              "question_id": "prog.c02.closure_late_binding.en.v1",
+              "level": 2,
+              "title": "Capture values and isolate scopes",
+              "content": "To remember each iteration's value while keeping no-argument calls, use defaults evaluated at definition time or create a new scope with a closure factory or functools.partial. Test the full function list rather than only isolated elements.",
+              "kind": "approach",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-low"
+            },
+            {
+              "question_id": "prog.c02.closure_late_binding.en.v1",
+              "level": 3,
+              "title": "Function-signature boundaries and independence tests",
+              "content": "When applying the default-argument technique, watch what happens if someone accidentally passes an argument and ensure the zero-argument call contract \u000balidators[i]() remains intact. For testing, verify all 5 functions return [0, 1, 4, 9, 16] and representative indices (\u000balidators[1]() == 1, \u000balidators[3]() == 9) return distinct, consistent results across repeated calls.",
+              "kind": "syntax_edge_case",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-low"
+            }
+          ],
+          "question_version": 1
+        },
+        "2": {
+          "question_id": "prog.c02.closure_late_binding.en.v1",
+          "model_id": "gemini-3.8-flash-low",
+          "prompt_version": "generate_hint/v1+antigravity/1",
+          "hints": [
+            {
+              "question_id": "prog.c02.closure_late_binding.en.v1",
+              "level": 1,
+              "title": "Late binding in Python closures",
+              "content": "Python closures refer to free variables in the enclosing lexical scope by name rather than copying their values at definition. When a function executes, it looks up that variable's current value in the outer scope.",
+              "kind": "concept",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-low"
+            },
+            {
+              "question_id": "prog.c02.closure_late_binding.en.v1",
+              "level": 2,
+              "title": "Capture values and isolate scopes",
+              "content": "To remember each iteration's value while keeping no-argument calls, use defaults evaluated at definition time or create a new scope with a closure factory or functools.partial. Test the full function list rather than only isolated elements.",
+              "kind": "approach",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-low"
+            },
+            {
+              "question_id": "prog.c02.closure_late_binding.en.v1",
+              "level": 3,
+              "title": "Function-signature boundaries and independence tests",
+              "content": "When applying the default-argument technique, watch what happens if someone accidentally passes an argument and ensure the zero-argument call contract validators[i]() remains intact. For testing, verify all 5 functions return [0, 1, 4, 9, 16] and representative indices (validators[1]() == 1, validators[3]() == 9) return distinct, consistent results across repeated calls.",
+              "kind": "syntax_edge_case",
+              "source": "ai_generated",
+              "model_id": "gemini-3.8-flash-low"
+            }
+          ],
+          "question_version": 2
+        }
+      }
     },
     "case.auto.serializable_write_skew_anomaly.vi.v1": {
       "question_id": "case.auto.serializable_write_skew_anomaly.vi.v1",

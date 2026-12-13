@@ -71,6 +71,7 @@ function makeDom() {
   };
 
   const sandbox = {
+    URL,
     document: doc,
     window: {
       document: doc,
@@ -143,4 +144,42 @@ test('hydrateAll stores raw markdown and stays idempotent across locale re-hydra
   api.hydrateAll(doc);
   assert.equal(promptEl.children.filter((c) => c.tagName === 'CODE').length, 1);
   assert.equal(promptEl.textContent, 'Check O(log n) complexity.');
+});
+
+test('learning content renders headings, adjacent lists and safe documentation links', () => {
+  const { api, doc } = makeDom();
+  const div = doc.createElement('div');
+  api.formatRichText(div, '### Learning target\nRead **API authentication**.\n- Send `X-API-Key`\n- Check the response\nThen verify.\n3. Review [Python docs](https://docs.python.org/3/)\n4. Return to [lessons](/learning-path)');
+  assert.deepEqual(div.children.map(n => n.tagName), ['H3', 'P', 'UL', 'P', 'OL']);
+  assert.equal(div.children[2].children[0].children.find(n => n.tagName === 'CODE').textContent, 'X-API-Key');
+  const ordered = div.children[4];
+  assert.equal(ordered.getAttribute('start'), '3');
+  const external = ordered.children[0].children.find(n => n.tagName === 'A');
+  assert.equal(external.getAttribute('href'), 'https://docs.python.org/3/');
+  assert.equal(external.getAttribute('rel'), 'noopener noreferrer');
+  assert.equal(external.getAttribute('target'), '_blank');
+  const internal = ordered.children[1].children.find(n => n.tagName === 'A');
+  assert.equal(internal.getAttribute('href'), '/learning-path');
+  assert.equal(internal.getAttribute('target'), null);
+});
+
+test('Markdown rejects active URLs, protocol-relative paths and raw HTML', () => {
+  const { api, doc } = makeDom();
+  const div = doc.createElement('div');
+  const raw = '[bad](javascript:alert(1)) [bad](data:text/html,test) [bad](//evil.test) [bad](/\\evil.test) <img src=x onerror=alert(1)>';
+  api.formatRichText(div, raw);
+  assert.equal(div.children.some(n => n.tagName === 'A' || n.tagName === 'IMG'), false);
+  assert.equal(div.textContent, raw);
+});
+
+test('fenced technical content remains literal and repeated rendering is stable', () => {
+  const { api, doc } = makeDom();
+  const div = doc.createElement('div');
+  const raw = '### Verify\n\n```python\nvalue = "**literal** [link](javascript:bad)"\n# keep snake_case\n```';
+  api.formatRichText(div, raw);
+  const first = div.textContent;
+  assert.equal(div.children[1].children[0].textContent, 'value = "**literal** [link](javascript:bad)"\n# keep snake_case');
+  api.formatRichText(div, raw);
+  assert.equal(div.textContent, first);
+  assert.equal(div.children.length, 2);
 });

@@ -4,9 +4,18 @@
 ((globalScope) => {
   "use strict";
 
-  const INLINE_TOKEN_RE = /(`[^`\n]+`|\*\*[^*\n]+?\*\*|(?<![\w*])\*[^\s*](?:[^*\n]*?[^\s*])?\*(?![\w*]))/g;
+  const INLINE_TOKEN_RE = /(`[^`\n]+`|(?<!!)\[[^\]\n]+\]\((?:[^\s()]|\([^\s()]*\))*\)|\*\*[^*\n]+?\*\*|(?<![\w*])\*[^\s*](?:[^*\n]*?[^\s*])?\*(?![\w*]))/g;
   const BULLET_LINE_RE = /^\s*[-*]\s+(.*)$/;
   const ORDERED_LINE_RE = /^\s*\d+\.\s+(.*)$/;
+  const HEADING_LINE_RE = /^(#{1,6})\s+(.+?)(?:\s+#+)?$/;
+
+  function safeLink(value) {
+    // Only web URLs and same-site paths/fragments. Never interpret raw HTML.
+    if (/[\s\u0000-\u001f\u007f\\]/.test(value)) return null;
+    if (/^(?:\/(?!\/)|#)/.test(value)) return value;
+    if (!/^https?:\/\//i.test(value)) return null;
+    try { return new URL(value).href; } catch (_) { return null; }
+  }
 
   function createEl(tag, className, text) {
     const el = document.createElement(tag);
@@ -38,6 +47,19 @@
       const token = match[0];
       if (token.startsWith("`") && token.endsWith("`")) {
         frag.append(createEl("code", "md-inline-code", token.slice(1, -1)));
+      } else if (token.startsWith("[")) {
+        const parts = /^\[([^\]]+)\]\((.*)\)$/.exec(token);
+        const href = parts && safeLink(parts[2]);
+        if (href) {
+          const link = createEl("a", "md-link");
+          link.setAttribute("href", href);
+          if (/^https?:/i.test(href)) {
+            link.setAttribute("target", "_blank");
+            link.setAttribute("rel", "noopener noreferrer");
+          }
+          formatInlinePlain(link, parts[1]);
+          frag.append(link);
+        } else frag.append(doc.createTextNode(token));
       } else if (token.startsWith("**") && token.endsWith("**")) {
         const strong = createEl("strong");
         formatInlinePlain(strong, token.slice(2, -2));
@@ -97,39 +119,52 @@
   }
 
   function renderTextBlocks(text, targetTag) {
-    const blocks = text
-      .split(/\n{2,}/)
-      .map((b) => b.trim())
-      .filter(Boolean);
     const nodes = [];
-
-    for (const block of blocks) {
-      const lines = block.split("\n");
-      const allBullets = lines.length > 0 && lines.every((l) => BULLET_LINE_RE.test(l));
-      const allOrdered = lines.length > 0 && lines.every((l) => ORDERED_LINE_RE.test(l));
-
-      if (allBullets) {
-        const ul = createEl("ul", "md-list");
-        for (const line of lines) {
-          const li = createEl("li");
-          formatInline(li, line.replace(BULLET_LINE_RE, "$1"));
-          ul.append(li);
+    let paragraph = [], list = null, listKind = null;
+    const flush = () => {
+      if (paragraph.length) {
+        const p = createEl(targetTag === "P" ? "span" : "p", targetTag === "P" ? "md-block" : "md-paragraph");
+        formatInline(p, paragraph.join("\n"));
+        nodes.push(p);
+        paragraph = [];
+      }
+      list = null;
+      listKind = null;
+    };
+    for (const rawLine of text.split("\n")) {
+      const line = rawLine.trim();
+      if (!line) { flush(); continue; }
+      const heading = HEADING_LINE_RE.exec(line);
+      const bullet = BULLET_LINE_RE.exec(line);
+      const ordered = ORDERED_LINE_RE.exec(line);
+      if (heading) {
+        flush();
+        const el = createEl(targetTag === "P" ? "span" : `h${heading[1].length}`, "md-heading");
+        if (targetTag === "P") {
+          el.setAttribute("role", "heading");
+          el.setAttribute("aria-level", String(heading[1].length));
         }
-        nodes.push(ul);
-      } else if (allOrdered) {
-        const ol = createEl("ol", "md-list md-list--ordered");
-        for (const line of lines) {
-          const li = createEl("li");
-          formatInline(li, line.replace(ORDERED_LINE_RE, "$1"));
-          ol.append(li);
+        formatInline(el, heading[2]);
+        nodes.push(el);
+      } else if (bullet || ordered) {
+        const kind = bullet ? "ul" : "ol";
+        if (paragraph.length || listKind !== kind) {
+          flush();
+          list = createEl(kind, kind === "ul" ? "md-list" : "md-list md-list--ordered");
+          if (ordered) list.setAttribute("start", line.match(/^\d+/)[0]);
+          nodes.push(list);
+          listKind = kind;
         }
-        nodes.push(ol);
+        const li = createEl("li");
+        formatInline(li, (bullet || ordered)[1]);
+        list.append(li);
       } else {
-        const para = createEl(targetTag === "P" ? "span" : "p", targetTag === "P" ? "md-block" : "md-paragraph");
-        formatInline(para, block);
-        nodes.push(para);
+        list = null;
+        listKind = null;
+        paragraph.push(rawLine);
       }
     }
+    flush();
     return nodes;
   }
 
@@ -147,7 +182,7 @@
       segments.length === 1 &&
       segments[0].type === "text" &&
       !trimmed.includes("\n\n") &&
-      !trimmed.split("\n").every((l) => BULLET_LINE_RE.test(l) || ORDERED_LINE_RE.test(l));
+      !trimmed.split("\n").some((l) => HEADING_LINE_RE.test(l) || BULLET_LINE_RE.test(l) || ORDERED_LINE_RE.test(l));
 
     if (isSinglePlainParagraph) {
       return formatInline(node, trimmed);

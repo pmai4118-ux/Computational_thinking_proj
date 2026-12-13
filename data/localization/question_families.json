@@ -152,9 +152,9 @@
         },
         "en": {
           "id": "prog.c02.closure_late_binding.en.v1",
-          "version": 1,
+          "version": 2,
           "rubric_id": "rubric.c02.closure_late_binding.en.v1",
-          "rubric_version": 1
+          "rubric_version": 2
         }
       },
       "presentation_translation_version": "2026-12-04.2",

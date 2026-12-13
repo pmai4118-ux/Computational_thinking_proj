@@ -456,7 +456,7 @@ body[data-language-system-ui] :is(.lesson-trigger, .unit-card__title) {
   font-size: 1.0625rem;
 }
 
-body[data-language-system-ui] :is(.lesson-description, .practice-card-copy p, .unit-card__summary) {
+body[data-language-system-ui] :is(.lesson-description, .practice-card-copy .learning-rich-text, .unit-card__summary) {
   font-size: 0.9375rem;
 }
 

@@ -159,7 +159,7 @@
       if (firstTask) add((isEn ? "Start with " : "Bắt đầu với ") + localeText(firstTask.title));
       const reason = node("details");
       reason.append(node("summary", isEn ? "Why this lesson?" : "Vì sao học bài này?"),
-        node("p", localizePlanReason(first.why_this_lesson)));
+        richNode(localizePlanReason(first.why_this_lesson)));
       box.append(reason);
     } else add(isEn ? "No lessons left in this selection." : "Không còn bài cần học trong phạm vi này.");
     const short = data.shortfall_minutes;
@@ -219,6 +219,18 @@
     if (cls) el.className = cls;
     return el;
   };
+
+  // Learning copy only. Submitted answers and evidence keep their own renderer.
+  function richNode(text, cls = "") {
+    const el = node("div", text, `learning-rich-text ${cls}`.trim());
+    window.InterviewMarkdown?.formatRichText(el, text);
+    return el;
+  }
+  function inlineNode(tag, text, cls = "") {
+    const el = node(tag, text, cls);
+    window.InterviewMarkdown?.formatInline(el, text);
+    return el;
+  }
 
   function svgIcon(name, size = 16, extraClass = "") {
     const ns = "http://www.w3.org/2000/svg";
@@ -1011,7 +1023,7 @@
       card.append(progressBlock);
 
       if (item && Number(item.priority) > 0 && item.why_this_lesson) {
-        card.append(node("p", item.why_this_lesson, "lesson-why-note v2-lesson-card__why"));
+        card.append(richNode(item.why_this_lesson, "lesson-why-note v2-lesson-card__why"));
       }
 
       const footer = node('div', null, 'lesson-card-footer');
@@ -1534,7 +1546,7 @@
       li.dataset.task = "unit:" + unit.id;
       const idxBadge = node('span', String(unitIndex + 1).padStart(2, '0'), 'unit-index-badge');
       const unitMain = node('div', null, 'unit-card__main');
-      unitMain.append(node('h4', unit.title, 'unit-card__title'));
+      unitMain.append(inlineNode('h4', unit.title, 'unit-card__title'));
 
       for (const rid of readingIds) {
         const r = resources.get(rid);
@@ -1629,7 +1641,7 @@
       );
 
       const copyWrap = node('div', null, 'practice-card-copy');
-      copyWrap.append(node('h4', practice.title), node('p', practice.instructions));
+      copyWrap.append(inlineNode('h4', practice.title), richNode(practice.instructions));
 
       block.append(cardHead, copyWrap);
 
@@ -1719,7 +1731,7 @@
 
     if (lesson.completion_note) {
       const note = node('p', null, 'lesson-completion-note learning-note');
-      note.append(glyph('verified', 'practice-note-icon', 15), node('span', lesson.completion_note));
+      note.append(glyph('verified', 'practice-note-icon', 15), inlineNode('span', lesson.completion_note));
       host.append(note);
     }
 
@@ -1956,7 +1968,7 @@
           )
         );
         if (item.why_this_lesson) {
-          li.append(node("p", item.why_this_lesson, "form-hint"));
+          li.append(richNode(item.why_this_lesson, "form-hint"));
         }
         ordered.append(li);
       }

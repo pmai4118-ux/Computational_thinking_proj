@@ -2611,6 +2611,7 @@ body.candidate-page-body .v2-account-page {
   font-family: var(--font-mono);
   font-size: 0.875em;
   color: var(--text-primary);
+  overflow-wrap: anywhere;
 }
 
 .md-paragraph {
@@ -2648,7 +2649,21 @@ body.candidate-page-body .v2-account-page {
   font-size: 0.8125rem;
   line-height: 1.6;
   overflow-x: auto;
+  max-width: 100%;
 }
+
+.md-heading {
+  display: block;
+  margin: 16px 0 8px;
+  font: 600 1em/1.5 var(--font-sans);
+  color: var(--text-primary);
+}
+.md-heading:first-child { margin-top: 0; }
+.md-link { color: var(--color-primary); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.md-link:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; border-radius: 2px; }
+.learning-rich-text { min-width: 0; font-family: var(--font-sans); line-height: 1.65; overflow-wrap: anywhere; }
+.learning-rich-text > :last-child { margin-bottom: 0; }
+.learning-rich-text .md-code-block { white-space: pre; }
 
 /* --------------------------------------------------------------------------
    WCAG 2.2 Target Size (>= 44x44px) on Mobile (< 900px) & Coarse Pointers
