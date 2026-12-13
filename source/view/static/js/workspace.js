@@ -270,6 +270,7 @@
   function updateCodeMeta() {
     if (!hasCodeEditor()) return;
     syncCodeLineNumbers();
+    window.WorkspaceCode?.refresh();
     if (!codeLineCount) return;
     const raw = codeField.value;
     const lines = raw ? raw.split(/\r?\n/).length : 0;
@@ -316,6 +317,7 @@
   }
 
   function updateCounter() {
+    updateCodeMeta();
     if (!counter) return;
     const combined = composeAnswerText();
     const words = countWords(combined);
@@ -333,7 +335,6 @@
     if (counter.classList) {
       counter.classList.toggle("workspace-counter--over", combined.length > 20000);
     }
-    updateCodeMeta();
   }
 
   function setBusy(value) {
@@ -767,6 +768,7 @@
     });
     codeField.addEventListener("scroll", () => {
       if (codeGutter) codeGutter.scrollTop = codeField.scrollTop;
+      window.WorkspaceCode?.syncScroll();
     });
     codeField.addEventListener("keydown", handleCodeKeydown);
     codeField.addEventListener("focus", () => {

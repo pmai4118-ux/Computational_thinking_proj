@@ -416,10 +416,16 @@
                     <p class="form-hint" id="source-file-status" role="status" hidden></p>
                   </div>
                 </div>
+                <div class="coding-box__size" hidden>
+                  <span data-i18n="workspace.code_height">{{ t('workspace.code_height') }}</span>
+                  <button type="button" class="btn btn--secondary btn--sm" id="code-shorter" aria-controls="answer-code" aria-label="{{ t('workspace.code_shorter') }}" data-i18n-aria-label="workspace.code_shorter">−</button>
+                  <button type="button" class="btn btn--secondary btn--sm" id="code-taller" aria-controls="answer-code" aria-label="{{ t('workspace.code_taller') }}" data-i18n-aria-label="workspace.code_taller">+</button>
+                </div>
               </div>
               {% endif %}
               <div class="coding-box__editor">
                 <div class="coding-box__gutter" id="answer-code-gutter" aria-hidden="true"><span>1</span></div>
+                <div class="coding-box__highlight" id="answer-code-highlight" aria-hidden="true" hidden></div>
                 <textarea id="answer-code"
                           name="code_text"
                           class="coding-box__textarea"

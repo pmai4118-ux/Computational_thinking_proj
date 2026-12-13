@@ -1020,7 +1020,7 @@ test("2-step Ctrl+Enter from #answer-code does not insert newline, restores focu
   assert.equal(page.navigation, "/sessions/session-1");
 });
 
-test("question_bank.js blocks stray '/' input within 60ms of '/' shortcut and Escape closes drawer restoring opener focus", () => {
+test("question_bank.js filters by multiple difficulties, handles '/' and restores focus on Escape", () => {
   const qbScript = fs.readFileSync(
     path.join(__dirname, "../../source/view/static/js/question_bank.js"), "utf8"
   );
@@ -1073,13 +1073,13 @@ test("question_bank.js blocks stray '/' input within 60ms of '/' shortcut and Es
 
   drawer.showModal = () => { drawer.open = true; };
   drawer.close = () => { drawer.open = false; };
-  const slider = makeNode("INPUT", "qb-difficulty");
-  slider.getClientRects = () => [{}];
-  const difficultyValue = makeNode("OUTPUT", "qb-difficulty-value");
-  const levels = ["all", "foundational", "applied", "intermediate", "advanced"].map((level, i) => {
-    const node = makeNode("SPAN");
-    node.dataset.level = level;
-    node.dataset.label = ["Mọi độ khó", "Nền tảng", "Vận dụng", "Trung bình", "Nâng cao"][i];
+  const difficulty = makeNode("DETAILS", "qb-difficulty");
+  const trigger = makeNode("SUMMARY", "qb-difficulty-trigger");
+  trigger.getClientRects = () => [{}];
+  const difficultyValue = makeNode("SPAN", "qb-difficulty-value");
+  const levels = ["foundational", "applied"].map(level => {
+    const node = makeNode("INPUT");
+    node.value = level;
     return node;
   });
 
@@ -1094,7 +1094,8 @@ test("question_bank.js blocks stray '/' input within 60ms of '/' shortcut and Es
     "qb-filter-scroll": makeNode("DIV", "qb-filter-scroll"),
     "qb-search-input": searchInput,
     "qb-search-clear": makeNode("BUTTON", "qb-search-clear"),
-    "qb-difficulty": slider,
+    "qb-difficulty": difficulty,
+    "qb-difficulty-trigger": trigger,
     "qb-difficulty-value": difficultyValue,
     "qb-modal": drawer,
     "qb-drawer-meta": makeNode("DIV", "qb-drawer-meta"),
@@ -1124,7 +1125,7 @@ test("question_bank.js blocks stray '/' input within 60ms of '/' shortcut and Es
       getElementById: (id) => byId[id] || null,
       querySelectorAll: (sel) => {
         if (sel === ".qb-chip") return [];
-        if (sel === ".qb-scale [data-level]") return levels;
+        if (sel === ".qb-difficulty-checkbox") return levels;
         if (sel === ".js-qb-detail") return [openerBtn];
         return [];
       },
@@ -1146,30 +1147,35 @@ test("question_bank.js blocks stray '/' input within 60ms of '/' shortcut and Es
 
   vm.runInNewContext(qbScript, sandbox);
 
-  assert.equal(difficultyValue.value, "Mọi độ khó");
+  assert.equal(difficultyValue.textContent, "");
+  difficulty.open = true;
   searchInput.value = "mutable";
-  for (const [index, label] of [["3", "Trung bình"], ["4", "Nâng cao"]]) {
-    slider.value = index;
-    slider.emit("input");
-    assert.equal(difficultyValue.value, label);
-    assert.equal(byId["qb-empty-level"].hidden, false);
-    assert.equal(byId["qb-empty"].hidden, true);
-  }
+  levels[1].checked = true;
+  levels[1].emit("change");
+  assert.equal(difficultyValue.textContent, "Vận dụng");
+  assert.equal(card.hidden, true);
+  assert.equal(byId["qb-empty-level"].hidden, false);
+  assert.equal(byId["qb-empty"].hidden, true);
+  assert.equal(difficulty.open, true);
+  docHandlers.get("keydown")({ key: "Escape", preventDefault() {}, stopPropagation() {} });
+  assert.equal(difficulty.open, false);
+  assert.equal(activeElement, trigger);
+  assert.equal(levels[1].checked, true);
   byId["qb-reset-level"].emit("click");
   assert.equal(searchInput.value, "mutable");
-  assert.equal(difficultyValue.value, "Mọi độ khó");
+  assert.equal(difficultyValue.textContent, "");
   assert.equal(byId["qb-empty-level"].hidden, true);
-  assert.equal(activeElement, slider);
-  slider.value = "2";
-  slider.emit("input");
-  assert.equal(difficultyValue.value, "Vận dụng");
-  assert.equal(card.hidden, true);
-  slider.value = "1";
-  slider.emit("input");
-  assert.equal(difficultyValue.value, "Nền tảng");
+  assert.equal(activeElement, trigger);
+  levels[0].checked = true;
+  levels[0].emit("change");
+  assert.equal(difficultyValue.textContent, "Nền tảng");
+  assert.equal(card.hidden, false);
+  levels[1].checked = true;
+  levels[1].emit("change");
+  assert.equal(difficultyValue.textContent, "Nền tảng, Vận dụng");
   assert.equal(card.hidden, false);
   byId["qb-reset-filters"].emit("click");
-  assert.equal(difficultyValue.value, "Mọi độ khó");
+  assert.equal(difficultyValue.textContent, "");
 
   // Press '/' outside editable -> focuses #qb-search-input and strips stray '/' within 60ms.
   activeElement = openerBtn;

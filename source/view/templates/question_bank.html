@@ -71,19 +71,27 @@
         </div>
       </section>
 
-      <div class="qb-difficulty-filter" role="group" aria-labelledby="qb-difficulty-label">
-        <span id="qb-difficulty-label" class="qb-difficulty-label" data-i18n="qb.diff_label">{{ t('qb.diff_label') }}</span>
-        <div class="qb-difficulty-checks" id="qb-difficulty">
+      <details class="qb-difficulty-filter" id="qb-difficulty">
+        <summary class="qb-difficulty-trigger" id="qb-difficulty-trigger">
+          {{ icon('settings', 16) }}
+          <span id="qb-difficulty-label" data-i18n="qb.diff_label">{{ t('qb.diff_label') }}</span>
+          <span class="qb-difficulty-value" id="qb-difficulty-value"></span>
+          {{ icon('chevron-down', 16, 'ui-icon qb-difficulty-chevron') }}
+        </summary>
+        <div class="qb-difficulty-checks" role="group" aria-labelledby="qb-difficulty-label">
+          {% for level in ('foundational', 'applied') %}
           <label class="qb-difficulty-option">
-            <input type="checkbox" class="qb-difficulty-checkbox" name="difficulty" value="foundational" data-level="foundational">
-            <span data-i18n="qb.diff.foundational">{{ t('qb.diff.foundational') }}</span>
+            <input type="checkbox" class="qb-difficulty-checkbox" name="difficulty" value="{{ level }}" data-level="{{ level }}">
+            <svg class="qb-difficulty-meter" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor">
+              <rect x="1" y="9" width="3" height="5" rx="1"/>
+              <rect x="6.5" y="6" width="3" height="8" rx="1"/>
+              <rect x="12" y="2" width="3" height="12" rx="1"/>
+            </svg>
+            <span data-i18n="qb.diff.{{ level }}">{{ difficulty_labels[level] }}</span>
           </label>
-          <label class="qb-difficulty-option">
-            <input type="checkbox" class="qb-difficulty-checkbox" name="difficulty" value="applied" data-level="applied">
-            <span data-i18n="qb.diff.applied">{{ t('qb.diff.applied') }}</span>
-          </label>
+          {% endfor %}
         </div>
-      </div>
+      </details>
     </div>
 
     <section class="qb-library" aria-labelledby="qb-results-heading">

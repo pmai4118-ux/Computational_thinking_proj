@@ -854,8 +854,29 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  width: 100%;
+  flex: 1 1 auto;
   gap: 6px;
+}
+
+.coding-box__size {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+}
+
+.coding-box__size .btn {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  font: 500 1.0625rem/1 var(--font-sans);
+}
+
+@media (pointer: coarse) {
+  .coding-box__size .btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 
 .source-import { display: contents; }
@@ -875,6 +896,7 @@
 }
 
 .coding-box__editor {
+  --gutter-width: 3.1rem;
   position: relative;
   width: 100%;
   border-radius: 8px;
@@ -892,7 +914,7 @@
 .coding-box__gutter {
   position: absolute;
   inset: 0 auto 0 0;
-  width: 3.1rem;
+  width: var(--gutter-width);
   box-sizing: border-box;
   padding: 12px 10px 40px 6px;
   border-right: 1px solid var(--code-border);
@@ -912,24 +934,65 @@
   display: block;
 }
 
+.coding-box__highlight,
 .coding-box__textarea {
   display: block;
-  width: 100%;
+  width: calc(100% - var(--gutter-width));
+  margin: 0 0 0 var(--gutter-width);
   box-sizing: border-box;
-  min-height: 140px;
   tab-size: 4;
-  padding: 12px 14px 12px calc(3.1rem + 12px);
+  padding: 12px 14px 12px 12px;
   border: 0;
   border-radius: 0;
   background-color: transparent;
   color: var(--code-text);
   font-family: var(--font-mono);
   font-size: var(--text-mono-code, 0.875rem);
+  font-weight: 400;
+  font-variant-ligatures: none;
+  letter-spacing: normal;
   line-height: 1.6;
   white-space: pre;
   overflow-wrap: normal;
+  word-break: normal;
+}
+
+.coding-box__textarea {
+  position: relative;
+  min-height: calc(6lh + 24px);
+  height: calc(13lh + 24px);
+  max-height: calc(32lh + 24px);
   overflow: auto;
   resize: vertical;
+}
+
+.coding-box__highlight {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+  /* Allow the mirror to follow both native scrollbars and a final blank line. */
+  padding-right: 48px;
+  padding-bottom: calc(1lh + 48px);
+}
+
+.coding-box__highlight:not([hidden]) + .coding-box__textarea {
+  color: transparent;
+  caret-color: var(--code-text);
+}
+
+.coding-box__textarea::selection {
+  color: #fff;
+  background: #3853a3;
+}
+
+@media (forced-colors: active) {
+  .coding-box__highlight { display: none; }
+  .coding-box__highlight:not([hidden]) + .coding-box__textarea {
+    color: FieldText;
+    caret-color: auto;
+  }
 }
 
 .coding-box__editor .coding-box__textarea:focus-visible {
