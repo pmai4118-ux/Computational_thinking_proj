@@ -126,16 +126,9 @@
     const browse = document.querySelector(".v2-today-browse-link");
     if (browse) {
       browse.hidden = false;
-      browse.href = "#today-schedule-card";
-      browse.textContent = isEn ? "Today's learning path" : "Lộ trình hôm nay";
-      browse.onclick = (event) => {
-        event.preventDefault();
-        renderTodaySchedule();
-        switchTodayTab("tasks");
-        calendarOpener = null;
-        $("today-dialog-title").textContent = isEn ? "Today's learning path" : "Lộ trình hôm nay";
-        todayDialog?.showModal();
-      };
+      browse.href = "#path-canvas-section";
+      browse.textContent = isEn ? "Browse lessons" : "Duyệt bài học";
+      browse.onclick = null;
     }
   }
 
@@ -2151,14 +2144,15 @@
       ? (isEn ? `Next task: ${nextTitle}` : `Việc tiếp theo: ${nextTitle}`)
       : "";
 
-    if (journey.resume_session_id) {
-      stageKicker.hidden = true;
-      headingEl.textContent = isEn ? "Your session is still open" : "Bạn có phiên đang làm dở";
-      doneCounter.hidden = true;
-      startNextLabel.textContent = isEn ? "Resume session" : "Tiếp tục phiên";
-      startNextBtn.onclick = () => location.assign("/sessions/" + encodeURIComponent(journey.resume_session_id));
-    } else if (nextTask && lastPlan.daily_tasks.find(t => !t.completed)?.kind === "practice_question") {
-      startNextLabel.textContent = window.__I18N__.t("goal.practice_one");
+    if (planned && startNextBtn && startNextLabel) {
+      startNextLabel.textContent = isEn ? "Today's learning path" : "Lộ trình hôm nay";
+      startNextBtn.onclick = () => {
+        renderTodaySchedule();
+        switchTodayTab("tasks");
+        calendarOpener = null;
+        $("today-dialog-title").textContent = isEn ? "Today's learning path" : "Lộ trình hôm nay";
+        todayDialog?.showModal();
+      };
     }
     if (headingEl) window.InterviewMarkdown?.formatInline(headingEl, headingEl.textContent);
     if (tasksPanel) {
@@ -2210,7 +2204,8 @@
     const rows = calendarSchedule();
     const configured = Number(lastPlan?.configured_weeks || journey.settings?.weeks || $("learning-weeks")?.value);
     const count = lastPlan ? Math.max(1, Math.min(52, configured || Math.max(1, ...rows.map(row => Number(row.week))))) : 0;
-    const weeks = Array.from({length: count}, (_, index) => index + 1);
+    const weeks = [...new Set(rows.map(row => Number(row.week)))].filter(week => week >= 1 && week <= count).sort((a,b) => a-b);
+    if (weeks.length && !weeks.includes(selectedCalendarWeek)) selectedCalendarWeek = weeks[0];
     document.querySelector(".week-calendar-card")?.classList.toggle("has-calendar", weeks.length > 0);
     if (!weeks.length) {
       $("week-calendar-pager").hidden = true;
@@ -2257,16 +2252,21 @@
   function configuredWeekCount() {
     return Math.max(1, Math.min(52, Number(lastPlan?.configured_weeks || journey.settings?.weeks || $("learning-weeks")?.value) || 1));
   }
+  function scheduledWeeks() {
+    return [...new Set(calendarSchedule().map(row => Number(row.week)))].filter(week => week >= 1 && week <= configuredWeekCount()).sort((a,b) => a-b);
+  }
   function moveWeek(delta) {
-    selectedCalendarWeek = Math.max(1, Math.min(configuredWeekCount(), selectedCalendarWeek + delta));
-    calendarPage = Math.floor((selectedCalendarWeek - 1) / 12);
+    const weeks = scheduledWeeks();
+    const index = Math.max(0, Math.min(weeks.length - 1, weeks.indexOf(selectedCalendarWeek) + delta));
+    selectedCalendarWeek = weeks[index] || 1;
+    calendarPage = Math.floor(index / 12);
     renderWeekCalendar();
     renderWeeklySchedule($("today-panel-week"));
   }
   $("week-view-prev")?.addEventListener("click", () => moveWeek(-1));
   $("week-view-next")?.addEventListener("click", () => moveWeek(1));
 
-  function renderWeeklySchedule(weekPanel) {
+  function renderWeeklySchedule(weekPanel, selectedDay = null) {
     weekPanel.replaceChildren();
     const rows = calendarSchedule().filter(row => Number(row.week) === selectedCalendarWeek);
     if (!weekPanel.hidden || !todayDialog.open) {
@@ -2276,8 +2276,8 @@
       $("today-dialog-subtitle").removeAttribute("data-i18n-phrase");
       $("today-dialog-subtitle").textContent = isEn ? `${languageName} Backend · ${totalWeeks}-week plan` : `${languageName} Backend · Lộ trình ${totalWeeks} tuần`;
       $("week-view-position").textContent = `${selectedCalendarWeek} / ${totalWeeks}`;
-      $("week-view-prev").disabled = selectedCalendarWeek === 1;
-      $("week-view-next").disabled = selectedCalendarWeek === totalWeeks;
+      $("week-view-prev").disabled = selectedCalendarWeek === scheduledWeeks()[0];
+      $("week-view-next").disabled = selectedCalendarWeek === scheduledWeeks().at(-1);
       const summary = $("week-view-summary");
       summary.replaceChildren();
       const totalMinutes = rows.reduce((sum, row) => sum + Number(row.estimated_minutes ?? row.minutes ?? 0), 0);
@@ -2289,13 +2289,39 @@
       return;
     }
     const days = [...new Set(rows.map(row => Number(row.day || 1)))].sort((a,b) => a-b);
+    const activeDay = days.includes(selectedDay) ? selectedDay : days[0];
+    const navigation = node("nav", null, "study-session-nav");
+    navigation.setAttribute("aria-label", isEn ? "Study sessions" : "Các buổi học");
+    navigation.append(node("h3", isEn ? `${days.length} study sessions` : `${days.length} buổi học`));
     for (const day of days) {
       const tasks = rows.filter(row => Number(row.day || 1) === day);
+      const minutes = tasks.reduce((sum, task) => sum + Number(task.estimated_minutes ?? task.minutes ?? 0), 0);
+      const button = node("button", null, "study-session-select");
+      button.type = "button";
+      button.dataset.sessionDay = day;
+      button.setAttribute("aria-pressed", String(day === activeDay));
+      button.setAttribute("aria-controls", "study-session-detail");
+      button.append(node("strong", isEn ? `Session ${day}` : `Buổi ${day}`),
+        node("span", isEn ? `${tasks.length} tasks · ~${minutes} min` : `${tasks.length} việc · ~${minutes} phút`));
+      button.addEventListener("click", () => {
+        renderWeeklySchedule(weekPanel, day);
+        weekPanel.querySelector(`[data-session-day="${day}"]`)?.focus({preventScroll: true});
+      });
+      navigation.append(button);
+    }
+    weekPanel.append(navigation);
+    {
+      const day = activeDay;
+      const tasks = rows.filter(row => Number(row.day || 1) === day);
       const column = node("section", null, "study-session-column");
+      column.id = "study-session-detail";
+      column.setAttribute("role", "region");
+      column.setAttribute("aria-labelledby", "study-session-detail-title");
       const header = node("header", null, "study-session-heading");
       const minutes = tasks.reduce((sum,task) => sum + Number(task.estimated_minutes ?? task.minutes ?? 0), 0);
       header.append(node("h3", isEn ? `Session ${day}` : `Buổi ${day}`),
         node("span", isEn ? `${tasks.length} tasks · ~${minutes} min` : `${tasks.length} việc · ~${minutes} phút`));
+      header.querySelector("h3").id = "study-session-detail-title";
       column.append(header);
       const list = node("ul", null, "study-session-tasks");
       for (const task of tasks) {

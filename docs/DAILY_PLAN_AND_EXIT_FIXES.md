@@ -63,3 +63,21 @@ Kiểm tra cập nhật: 39 test Python và 92 test JavaScript đạt. Script tr
 Kiểm tra trình duyệt có trường hợp cấu hình 8 tuần, mở tuần trống thứ 8, chuyển 8 → 7 → 8 và kiểm tra giới hạn nút chuyển tuần, mở đúng lesson, layout mobile. Bằng chứng vẫn ở thư mục outputs/daily-exit-2026-12-13, có thêm configured-eight-weeks.png.
 
 Xác nhận sau thiết kế lại: 43 test Python, 92 test JavaScript và 5 nhóm kiểm tra trình duyệt đạt; không có lỗi JavaScript.
+
+## Cập nhật theo yêu cầu: chọn buổi trong giao diện hai cột
+
+- Thay bố cục nhiều thẻ buổi bằng hai cột: trái là danh sách buổi của tuần, phải là nhiệm vụ của buổi được chọn. Mặc định chọn buổi đầu; có trạng thái chọn và thao tác bàn phím.
+- Mỗi nhiệm vụ giữ nguyên Markdown, loại bài, phần học, phút ước tính và nút Mở. Mobile xếp danh sách buổi phía trên nội dung.
+- Theo yêu cầu mới nhất, tuần không có nhiệm vụ được ẩn. Giá trị thời hạn cấu hình vẫn giữ nguyên; không tự thêm bài để lấp tuần trống. Các tuần có việc trong thời hạn vẫn mở riêng được.
+- Nút chính đổi thành Lộ trình hôm nay, mở danh sách hôm nay; nút phụ Duyệt bài học quay về bản đồ bài học.
+- Phần View thay đổi cách điều hướng; lịch và phân bổ nhiệm vụ vẫn lấy từ Service.
+
+### Cá nhân hóa thực tế
+
+Điểm ưu tiên lesson: P = 45 × điểm thiếu rubric + 30 × độ liên quan JD + 15 × tín hiệu Decision Replay + 10 × độ chưa chắc chắn. Các tín hiệu đã chuẩn hóa; không có tín hiệu thì không tự suy diễn người học yếu.
+
+Khi bật sử dụng hồ sơ, Service ánh xạ tiêu chí/kỹ năng sang lesson. Người dùng chọn bài cụ thể thì ưu tiên lựa chọn đó; chế độ toàn lộ trình dùng nội dung track. Các bài tiên quyết được bổ sung và sắp trước bài phụ thuộc bằng thứ tự topo. Bài đã hoàn thành được loại khỏi công việc còn lại.
+
+Nếu chưa đủ bằng chứng, hệ thống đưa bước ôn kiểm chứng ngắn; hồ sơ mạnh dùng ôn tập rút gọn; người mới dùng chặng nền tảng. Thời lượng được chia theo giờ/tuần và ngày học/tuần, công việc dài được chia phần. Đây là lịch ước tính từ dữ liệu hiện có, không phải theo dõi thời gian học thực tế hay dự đoán đậu phỏng vấn.
+
+Kiểm tra cập nhật hai cột: 17 test template Python, 92 test JavaScript và 5 nhóm kiểm tra trình duyệt đạt. Kiểm tra từng buổi đổi nội dung, ẩn tuần trống, Markdown dunder, nút Mở lesson, desktop/mobile và tách nút hôm nay/duyệt bài.

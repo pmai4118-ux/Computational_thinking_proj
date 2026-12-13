@@ -54,21 +54,24 @@ async function open(track='python',locale='vi',hash=''){
     const shortened=await plan(8,3,8);
     assert.equal(shortened.configured_weeks,8);
     await open();
-    assert.equal(await page.locator('[data-calendar-week]').count(),8);
-    await page.locator('[data-calendar-week="8"]').click();
-    assert.match(await page.locator('#today-dialog-title').innerText(),/8/);
-    assert.equal(await page.locator('.study-session-task').count(),0);
+    const scheduled=[...new Set(shortened.weekly_tasks.map(t=>t.week))].filter(w=>w<=8).sort((a,b)=>a-b);
+    assert.equal(await page.locator('[data-calendar-week]').count(),scheduled.length);
+    assert.equal(await page.locator('[data-calendar-week="8"]').count(),scheduled.includes(8)?1:0);
+    await page.locator('[data-calendar-week="'+scheduled.at(-1)+'"]').click();
     assert.equal(await page.locator('#week-view-next').isDisabled(),true);
-    await page.locator('#week-view-prev').click();
-    assert.equal(await page.locator('#week-view-position').innerText(),'7 / 8');
-    await page.locator('#week-view-next').click();
-    assert.equal(await page.locator('#week-view-position').innerText(),'8 / 8');
+    if(scheduled.length>1){
+      await page.locator('#week-view-prev').click();
+      assert.match(await page.locator('#today-dialog-title').innerText(),new RegExp(String(scheduled.at(-2))));
+      await page.locator('#week-view-next').click();
+    }
     await page.screenshot({path:path.join(out,'configured-eight-weeks.png')});
     await page.keyboard.press('Escape');
     await plan(1,7);
     checks.push('Small study budget splits work and extends the estimated timeline');
     await open();
-    await page.locator('.v2-today-browse-link').click();
+    assert.match(await page.locator('.v2-today-browse-link').innerText(),/Duyệt bài học/);
+    assert.equal(await page.locator('.v2-today-browse-link').getAttribute('href'),'#path-canvas-section');
+    await page.locator('#start-next-daily-btn').click();
     await page.locator('#today-schedule-dialog[open]').waitFor();
     assert.equal(await page.locator('#today-panel-tasks').isVisible(),true);
     await page.keyboard.press('Escape');
@@ -76,10 +79,18 @@ async function open(track='python',locale='vi',hash=''){
     assert.equal(await page.locator('.study-context a[href*="dash-streak"]').count(),0);
     assert.ok(await page.locator('.study-week-tag').count()>0);
     await page.locator('[data-calendar-week="2"]').click();
-    assert.equal(await page.locator('.v2-today-week-card').count(),small.weekly_tasks.filter(t=>t.week===2).length);
     assert.match(await page.locator('#today-dialog-title').innerText(),/2/);
-    assert.equal(await page.locator('.study-session-column').count(),new Set(small.weekly_tasks.filter(t=>t.week===2).map(t=>t.day)).size);
-    assert.equal(await page.locator('.study-session-open').count(),small.weekly_tasks.filter(t=>t.week===2).length);
+    const weekRows=small.weekly_tasks.filter(t=>t.week===2);
+    const days=[...new Set(weekRows.map(t=>t.day))].sort((a,b)=>a-b);
+    assert.equal(await page.locator('.study-session-select').count(),days.length);
+    assert.equal(await page.locator('.study-session-column').count(),1);
+    assert.equal(await page.locator('#today-panel-week').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),2);
+    for(const day of days){
+      await page.locator('[data-session-day="'+day+'"]').click();
+      assert.equal(await page.locator('[data-session-day="'+day+'"]').getAttribute('aria-pressed'),'true');
+      assert.equal(await page.locator('.study-session-open').count(),weekRows.filter(t=>t.day===day).length);
+      assert.match(await page.locator('#study-session-detail-title').innerText(),new RegExp(String(day)));
+    }
     const desktopDialog=await page.locator('#today-schedule-dialog').boundingBox();
     assert.ok(desktopDialog.width>1000);
     await page.screenshot({path:path.join(out,'weekly-tasks.png')});
@@ -90,6 +101,7 @@ async function open(track='python',locale='vi',hash=''){
     assert.ok(magic);
     while(!(await page.locator('[data-calendar-week="'+magic.week+'"]').count())) await page.locator('#calendar-next').click();
     await page.locator('[data-calendar-week="'+magic.week+'"]').click();
+    await page.locator('[data-session-day="'+magic.day+'"]').click();
     assert.ok((await page.locator('.study-session-task code').allTextContents()).includes('__enter__'));
     await page.setViewportSize({width:390,height:844});
     assert.equal(await page.locator('#today-panel-week').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),1);
@@ -97,7 +109,7 @@ async function open(track='python',locale='vi',hash=''){
     await page.setViewportSize({width:1440,height:1000});
 
     await page.keyboard.press('Escape');
-    checks.push('Weekly calendar opens only selected week; today opens separately; progress is a non-link tag');
+    checks.push('Weekly two-pane view switches session tasks; empty weeks hidden; today and browse actions separate');
     const state=await json(await context.request.get(base+'/api/dashboard'));
     assert.equal(state.goal.weekly_days,7);
     assert.equal(state.goal.pending_days,null);
@@ -120,6 +132,15 @@ async function open(track='python',locale='vi',hash=''){
     await page.goto(base+'/history');
     assert.ok(await page.locator('a[href*="'+session.session_id+'"]').count()>0);
     checks.push('Save and exit explicitly preserves the session in history');
+    await open();
+    assert.match(await page.locator('#start-next-daily-label').innerText(),/Lộ trình hôm nay/);
+    await page.locator('#start-next-daily-btn').click();
+    await page.locator('#today-schedule-dialog[open]').waitFor();
+    assert.equal(await page.locator('#today-panel-tasks').isVisible(),true);
+    await page.keyboard.press('Escape');
+    await page.locator('.v2-today-browse-link').click();
+    assert.equal(await page.locator('#today-schedule-dialog').isVisible(),false);
+    assert.equal(new URL(page.url()).hash,'#path-canvas-section');
     assert.deepEqual(errors,[]);checks.forEach(x=>console.log('PASS '+x));
   }catch(error){console.error(error.stack+'\n'+logs);process.exitCode=1;}
   finally{
