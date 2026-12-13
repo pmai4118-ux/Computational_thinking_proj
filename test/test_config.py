@@ -182,3 +182,45 @@ def test_email_otp_settings_reject_invalid_values(
 ) -> None:
     with pytest.raises(ConfigurationError, match=match):
         load_settings({"EVALUATION_PROVIDER": "fixture", **variables})
+
+
+def test_gcp_sync_smtp_env_preserves_existing_keys_and_updates_smtp_in_place(tmp_path: Path) -> None:
+    import importlib.util
+
+    script_path = Path(__file__).resolve().parents[1] / "deploy" / "gcp" / "sync_smtp_env.py"
+    spec = importlib.util.spec_from_file_location("sync_smtp_env", script_path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    env_file = tmp_path / "interviewus.env"
+    env_file.write_text(
+        "# Existing VM config\n"
+        "EVALUATION_PROVIDER=antigravity\n"
+        "AUTH_SECRET_KEY=existing-secret-key-keep-untouched\n"
+        "SMTP_USERNAME=old@gmail.com\n",
+        encoding="utf-8",
+    )
+
+    updated = module.sync_env_file(
+        env_file,
+        {
+            "AUTH_REQUIRE_EMAIL_OTP": "true",
+            "SMTP_HOST": "smtp.gmail.com",
+            "SMTP_PORT": "587",
+            "SMTP_USERNAME": "new@gmail.com",
+            "SMTP_PASSWORD": "abcdefghijklmnop\n",
+            "SMTP_FROM_EMAIL": "new@gmail.com",
+        },
+    )
+    assert "SMTP_PASSWORD" in updated
+    text = env_file.read_text(encoding="utf-8")
+    assert "AUTH_SECRET_KEY=existing-secret-key-keep-untouched" in text
+    assert "EVALUATION_PROVIDER=antigravity" in text
+    assert "SMTP_USERNAME=old@gmail.com" not in text
+    assert "SMTP_USERNAME=new@gmail.com" in text
+    assert "SMTP_PASSWORD=abcdefghijklmnop\n" in text
+    assert "\r\n" not in text
+
+    with pytest.raises(ValueError, match="Unsupported key"):
+        module.sync_env_file(env_file, {"AUTH_SECRET_KEY": "should-not-overwrite"})
