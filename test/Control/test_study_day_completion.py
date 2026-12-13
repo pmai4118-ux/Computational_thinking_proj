@@ -62,17 +62,18 @@ def test_old_gapped_schedule_is_repaired_and_completed_plan_remains_visible(tmp_
         repo = app.state.container.learning_path_service.learning_path_repo
         saved = repo.get_active_plan(hash_owner_token(token), language="python")
         payload = deepcopy(saved.plan_payload)
-        mapping = {1: 1, 2: 4, 3: 5, 4: 7}
+        mapping = {w: w*2+1 for w in {r["week"] for r in payload["weekly_tasks"]}}
         for row in payload["weekly_tasks"]:
             row["week"] = mapping[row["week"]]
         payload.update(configured_weeks=8, schedule_signature=["tasks-v2", "python", 8, 3], study_day_index=1)
         repo.save_active_plan(replace(saved, request_payload={**saved.request_payload, "weeks": 8}, plan_payload=payload), expected=saved, check_current=True)
         repaired = active()
-        assert sorted({r["week"] for r in repaired["weekly_tasks"]}) == [1, 2, 3, 4]
-        assert repaired["study_day_index"] == 1
+        occupied=sorted({r["week"] for r in repaired["weekly_tasks"]})
+        assert occupied == list(range(1,len(occupied)+1))
+        assert any(r["item_key"] in {t["item_key"] for t in payload["weekly_tasks"] if (t["week"],t["day"]) == sorted({(t["week"],t["day"]) for t in payload["weekly_tasks"]})[1]} for r in repaired["daily_tasks"])
         assert [r["item_key"] for r in repaired["weekly_tasks"]] == [r["item_key"] for r in payload["weekly_tasks"]]
         assert all(r["completed"] for r in repaired["weekly_tasks"] if r["lesson_id"] == first_lesson)
-        assert any("original_week" in r for r in repaired["weekly_tasks"])
+        assert repaired["schedule_signature"][0] == "tasks-v3-packed-balanced"
         lesson_ids = {r["lesson_id"] for r in repaired["weekly_tasks"]}
         for lesson in lesson_ids:
             result = client.put("/api/learning-paths/progress", json={"language": "python", "item_key": f"lesson:{lesson}", "completed": True})
@@ -89,3 +90,22 @@ def test_old_gapped_schedule_is_repaired_and_completed_plan_remains_visible(tmp_
         assert rebuilt["plan_completed"] is True
         assert len(rebuilt["weekly_tasks"]) == len(completed["weekly_tasks"])
         assert all(r["completed"] for r in rebuilt["weekly_tasks"])
+
+
+def test_daily_hours_and_study_days_are_independent_of_interview_goal(tmp_path):
+    app=create_app(settings=load_settings({"EVALUATION_PROVIDER":"fixture","DATABASE_PATH":str(tmp_path/"daily-settings.sqlite3")}))
+    with TestClient(app) as client:
+        ensure_authenticated_client(client)
+        client.post("/goals",headers={"Origin":"http://testserver"},data={"track":"python_backend","level":"intern","days":"3"})
+        response=client.post("/api/learning-paths/plan?language=python",json={"confirm_goal":True,"daily_study_minutes":120,"study_days_per_week":5,"weeks":12,"mode":"full_track","use_profile":False})
+        assert response.status_code==200
+        active=client.get("/api/learning-paths/active?language=python").json()
+        assert active["active_plan"]["pace"]["minutes_per_day"]==120
+        assert active["settings"]["study_days_per_week"]==5
+        assert active["goal"]["weekly_days"]==3
+        assert len(active["active_plan"]["ordered_lessons"])==12
+        assert max(t["day"] for t in active["active_plan"]["weekly_tasks"])<=5
+        client.post("/goals",headers={"Origin":"http://testserver"},data={"track":"python_backend","level":"intern","days":"7"})
+        active=client.get("/api/learning-paths/active?language=python").json()
+        assert active["active_plan"]["pace"]["minutes_per_day"]==120
+        assert active["active_plan"]["schedule_signature"][3]==5

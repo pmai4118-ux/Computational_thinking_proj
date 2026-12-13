@@ -2682,3 +2682,12 @@
 .study-week-button[data-study-status="completed"], .study-session-select.is-done { background: var(--status-met-bg); border-color: var(--status-met-border); }
 .study-week-button[data-study-status="completed"][aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--primary-default); }
 .study-week-button .study-week-status, .calendar-work-summary.is-complete, .week-view-summary .is-complete { color: var(--status-met-text); font-weight: 600; }
+
+/* Compact session index with a blue underline on the current row. */
+.study-session-nav { gap: 4px; }
+.study-session-select { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 10px 4px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; }
+.study-session-select strong { font: 500 .8125rem/1.5 var(--font-sans); }
+.study-session-select span { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.study-session-select.is-done { background: transparent; border-color: transparent; }
+.study-session-select[aria-pressed="true"] { border-color: var(--primary-default); background: transparent; box-shadow: none; }
+@media (max-width: 600px) { .study-session-nav { grid-template-columns: 1fr; } .study-session-select { padding: 10px 4px; } }

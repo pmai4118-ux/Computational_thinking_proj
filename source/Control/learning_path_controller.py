@@ -221,12 +221,14 @@ class LearningPathController:
                         result["pace"] = self.journey.pace(payload.hours_per_week, goal)
                         if preview or preview_key:
                             result.update(linked_track=goal.track, linked_level=goal.level)
+                    if payload.daily_study_minutes is not None:
+                        result["pace"] = {"minutes_per_day": payload.daily_study_minutes, "short_minutes": 0}
                     activity = PracticeActivity.read(self.journey.sessions, owner_hash)
                     result["configured_weeks"] = payload.weeks
                     result["schedule_start_date"] = now.astimezone(VIETNAM_TZ).date().isoformat()
                     self.journey.prepare(result, activity, locale, now)
-                    if goal and self.journey.matches(goal, resolved_lang):
-                        self.journey.schedule_work(result, goal.weekly_days)
+                    if payload.study_days_per_week or (goal and self.journey.matches(goal, resolved_lang)):
+                        self.journey.schedule_work(result, payload.study_days_per_week or goal.weekly_days)
                     fingerprint = self.journey.preview_key(owner_hash, payload, goal, previous, result)
                     if preview:
                         return dict(result, preview_key=fingerprint, replaces_plan=bool(previous))

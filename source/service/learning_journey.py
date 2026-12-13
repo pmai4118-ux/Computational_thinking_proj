@@ -217,7 +217,7 @@ class LearningJourney:
 
     @staticmethod
     def schedule_signature(plan: dict, days: int) -> list:
-        return ["tasks-v2-contiguous", plan["language"], plan.get("configured_weeks", 12), days]
+        return ["tasks-v3-packed-balanced", plan["language"], plan.get("configured_weeks", 12), days, plan.get("pace", {}).get("minutes_per_day", 60)]
 
     @staticmethod
     def _spread_weeks(rows: list[dict], budget: int, days: int, weeks: int) -> list[dict]:
@@ -230,24 +230,29 @@ class LearningJourney:
             else:
                 jobs[key] = dict(row, segment=1)
         tasks = list(jobs.values())
+        # Keep prerequisite order, read then practise. Questions follow initial learning.
         questions = [task for task in tasks if task["kind"] == "practice_question"]
-        if questions:
-            work = [task for task in tasks if task["kind"] != "practice_question"]
-            tasks = work[:2] + questions + work[2:]
-        first_session = {task["item_key"] for task in tasks[:2 + len(questions)]} if questions else set()
-        from math import ceil
-        active_weeks = min(weeks, max(1, ceil(len(tasks) / max(1, days))))
-        buckets = {}
-        for index, task in enumerate(tasks):
-            week = index * active_weeks // max(1, len(tasks)) + 1
-            buckets.setdefault(week, []).append(task)
+        work = [task for task in tasks if task["kind"] != "practice_question"]
+        tasks = work[:2] + questions + work[2:]
         result = []
-        for week, work in buckets.items():
-            sessions = min(days, len(work))
-            for index, task in enumerate(work):
-                result.append(dict(task, week=1 if task["item_key"] in first_session else week,
-                                   day=1 if task["item_key"] in first_session else index * sessions // len(work) + 1))
-        return LearningJourney.compact_weeks(result)
+        session, used, count, practices = 0, 0, 0, 0
+        lesson_ids = set()
+        for task in tasks:
+            cost = max(1, int(task.get("estimated_minutes") or 20))
+            lesson_id = task.get("lesson_id", "")
+            is_practice = task["kind"] in ("exercise", "practice_question")
+            if count and (used + cost > budget or count >= 3 or (is_practice and practices >= 1)
+                          or (lesson_id not in lesson_ids and len(lesson_ids) >= 2)):
+                session += 1
+                used, count, practices = 0, 0, 0
+                lesson_ids = set()
+            result.append(dict(task, week=session // days + 1, day=session % days + 1,
+                               focused_activity=cost > budget))
+            used += cost
+            count += 1
+            practices += int(is_practice)
+            lesson_ids.add(lesson_id)
+        return result
 
     @staticmethod
     def compact_weeks(rows: list[dict], remember_original: bool = False) -> list[dict]:
@@ -273,7 +278,7 @@ class LearningJourney:
         plan["daily_completed"] = bool(plan["daily_tasks"]) and all(row.get("completed") for row in plan["daily_tasks"])
         completed_count = sum(bool(row.get("completed")) for row in rows)
         plan["completion_summary"] = {"total_count": len(rows), "completed_count": completed_count}
-        plan["plan_completed"] = bool(rows) and completed_count == len(rows)
+        plan["plan_completed"] = (bool(rows) and completed_count == len(rows)) or (not rows and bool(plan.get("completed_lesson_ids")) and not plan.get("ordered_lessons"))
         plan["week_summaries"] = []
         for week in range(1, int(plan.get("configured_weeks") or max((r["week"] for r in rows), default=0)) + 1):
             work = [row for row in rows if row["week"] == week]
@@ -320,11 +325,12 @@ class LearningJourney:
             plan["pace"] = self.pace(saved.request_payload["hours_per_week"], goal)
         else:
             plan.pop("pace", None)
-        days = goal.weekly_days if goal and self.matches(goal, saved.language) else 3
+        if saved.request_payload.get("daily_study_minutes"):
+            plan["pace"] = {"minutes_per_day": saved.request_payload["daily_study_minutes"], "short_minutes": 0}
+        days = saved.request_payload.get("study_days_per_week") or (goal.weekly_days if goal and self.matches(goal, saved.language) else 3)
         signature = self.schedule_signature(plan, days)
         saved_signature = base.get("schedule_signature") or []
-        compatible = (saved_signature == signature or
-                      (saved_signature[:1] == ["tasks-v2"] and saved_signature[1:] == signature[1:]))
+        compatible = saved_signature == signature
         if base.get("weekly_tasks") and compatible:
             # Progress changes status, not the assigned week/day or today's task list.
             plan["weekly_tasks"] = [dict(row, completed=(row["item_key"] in keys or
@@ -336,8 +342,21 @@ class LearningJourney:
         else:
             plan["completed_daily_tasks"] = []
             self.prepare(plan, activity, plan["question_locale"], datetime.now(UTC), base)
-            if goal and self.matches(goal, saved.language):
-                self.schedule_work(plan, days, previous_schedule=base.get("weekly_tasks"))
+            if saved.request_payload.get("study_days_per_week") or (goal and self.matches(goal, saved.language)):
+                if base.get("weekly_tasks") and saved_signature[1:4] == signature[1:4]:
+                    rows = [dict(r, completed=r["item_key"] in keys or (r["kind"] != "practice_question" and r["lesson_id"] in plan["completed_lesson_ids"])) for r in base["weekly_tasks"]]
+                    plan["weekly_tasks"] = self._spread_weeks(rows, plan["pace"]["minutes_per_day"], days, plan["configured_weeks"])
+                    plan["schedule_signature"] = signature
+                    self.select_study_day(plan)
+                else:
+                    self.schedule_work(plan, days, previous_schedule=base.get("weekly_tasks"))
+                old_rows = base.get("weekly_tasks", [])
+                old_slots = sorted({(r["week"], r["day"]) for r in old_rows})
+                old_index = min(base.get("study_day_index", 0), max(0, len(old_slots)-1))
+                current_keys = {r["item_key"] for r in old_rows if old_slots and (r["week"], r["day"]) == old_slots[old_index]}
+                new_slots = sorted({(r["week"], r["day"]) for r in plan["weekly_tasks"]})
+                target = next((i for i, slot in enumerate(new_slots) if any(r["item_key"] in current_keys and (r["week"], r["day"]) == slot for r in plan["weekly_tasks"])), 0)
+                self.select_study_day(plan, target)
         return plan
 
     def summary(self, saved, plan, goal):
@@ -349,7 +368,7 @@ class LearningJourney:
         pending = next((i for i in plan["ordered_lessons"]
                         if i["lesson_id"] not in plan["completed_lesson_ids"]), None)
         remaining = [t for t in plan["daily_tasks"] if not t["completed"]]
-        question = next((t for t in remaining if t["kind"] == "practice_question"), None)
+        question = next((t for t in plan.get("weekly_tasks", remaining) if t["kind"] == "practice_question" and not t.get("completed")), None)
         task = remaining[0] if remaining else None
         return {
             "state": "independent" if not linked else "complete" if plan.get("plan_completed") or not pending else

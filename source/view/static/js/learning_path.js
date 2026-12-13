@@ -493,8 +493,9 @@
   function syncSettingsUI() {
     const track = $("learning-track")?.value || "backend";
     const mode = $("learning-mode")?.value || "full_track";
-    const hours = Math.max(1, Math.min(40, Number($("learning-hours")?.value || 8)));
+    const hours = Math.max(0.5, Math.min(8, Number($("learning-hours")?.value || 2)));
     const weeks = Math.max(1, Math.min(52, Number($("learning-weeks")?.value || 12)));
+    const days = Number($("learning-days")?.value || 3);
 
     document.querySelectorAll("[data-track-chip]").forEach((btn) => {
       const selected = btn.dataset.trackChip === track;
@@ -521,9 +522,9 @@
     });
 
     if ($("settings-weeks-summary")) $("settings-weeks-summary").textContent = isEn ? `${weeks} weeks` : `${weeks} tuần`;
-    if ($("settings-hours-pill")) $("settings-hours-pill").textContent = isEn ? `${hours} hrs / week` : `${hours} giờ / tuần`;
+    if ($("settings-hours-pill")) $("settings-hours-pill").textContent = isEn ? `${hours} hrs / day` : `${hours} giờ / ngày`;
     if ($("settings-total-hours")) $("settings-total-hours").textContent = isEn
-      ? `${hours * weeks} ${hours * weeks === 1 ? "hr" : "hrs"}` : `${hours * weeks} giờ`;
+      ? `${hours * days * weeks} ${hours * days * weeks === 1 ? "hr" : "hrs"}` : `${hours * days * weeks} giờ`;
     if ($("learning-weeks-range")) $("learning-weeks-range").value = String(weeks);
     if ($("learning-hours-range")) $("learning-hours-range").value = String(hours);
     const totalLessonsCount = catalog?.lessons?.length || 12;
@@ -546,8 +547,8 @@
     }
     if (!lastPlan && $("budget-chip")) {
       $("budget-chip").textContent = isEn
-        ? `${hours} hrs/wk · ${weeks} weeks (estimated)`
-        : `${hours} giờ/tuần · ${weeks} tuần (ước tính)`;
+        ? `${hours} hrs/day · ${weeks} weeks (estimated)`
+        : `${hours} giờ/ngày · ${weeks} tuần (ước tính)`;
     }
     if ($("milestone-practice-link")) $("milestone-practice-link").href = setupPracticeHref();
     const hasProfileEntries = Boolean(lastProfile && Array.isArray(lastProfile.entries) && lastProfile.entries.length);
@@ -576,7 +577,7 @@
         ids.add(id);
         for (const dep of lessons.get(id).prerequisite_ids) collect(dep);
       };
-      const roots = selectedTargets.length ? selectedTargets : catalog.tracks[track] || [];
+      const roots = mode === "full_track" ? catalog.lessons.map(l=>l.id) : selectedTargets.length ? selectedTargets : catalog.tracks[track] || [];
       for (const id of roots) collect(id);
       let unitCount = 0;
       let practiceCount = 0;
@@ -587,13 +588,13 @@
         practiceCount += l.practices.length;
         estMinutes += computeEffectiveLessonDuration(l).minutes;
       }
-      const availMinutes = hours * weeks * 60;
+      const availMinutes = hours * days * weeks * 60;
       const baseSummary = isEn
         ? `${ids.size} lessons · ${unitCount} readings · ${practiceCount} practices (~${Math.round(estMinutes / 6) / 10} hrs est.)`
         : `${ids.size} bài học · ${unitCount} bài đọc · ${practiceCount} thực hành (khoảng ${Math.round(estMinutes / 6) / 10} giờ ước tính)`;
       if (estMinutes > availMinutes) {
         const needH = Math.round(estMinutes / 6) / 10;
-        const availH = hours * weeks;
+        const availH = hours * days * weeks;
         $("settings-preview").textContent = isEn
           ? `${baseSummary} — Exceeds ${availH} hrs budget; excess lessons will be deferred with an S9 warning.`
           : `${baseSummary} — Vượt quỹ ${availH} giờ (cần khoảng ${needH} giờ ước tính); bài vượt quỹ giờ sẽ được cảnh báo để điều chỉnh.`;
@@ -2232,6 +2233,7 @@
     if (headingEl) window.InterviewMarkdown?.formatInline(headingEl, headingEl.textContent);
     if (tasksPanel) {
       tasksPanel.replaceChildren();
+      if (!checklistRows.length && lastPlan?.plan_completed) tasksPanel.append(node("p", isEn ? "Study plan completed. Completed lessons remain available on the learning map." : "Đã hoàn thành kế hoạch. Các bài đã học vẫn được giữ trên bản đồ để xem lại.", "v2-today-empty"));
       for (const row of checklistRows) {
         const box = node("div", null, `v2-reader-resource v2-today-task-card${row.done ? " is-done" : ""}`);
         const left = node("div", null, "v2-today-task-card__main");
@@ -2279,14 +2281,17 @@
     const rows = calendarSchedule();
     const configured = Number(lastPlan?.configured_weeks || journey.settings?.weeks || $("learning-weeks")?.value);
     const count = lastPlan ? Math.max(1, Math.min(52, configured || Math.max(1, ...rows.map(row => Number(row.week))))) : 0;
-    const weeks = Array.from({length: count}, (_, index) => index + 1);
-    if (weeks.length && !weeks.includes(selectedCalendarWeek)) selectedCalendarWeek = weeks[0];
+    const weeks = [...new Set(rows.map(r=>Number(r.week)))].sort((a,b)=>a-b);
+    if (weeks.length && !rows.some(r=>Number(r.week)===selectedCalendarWeek)) selectedCalendarWeek = Number(rows[0]?.week || 1);
     const workSummary = $("calendar-work-summary");
     if (workSummary) {
       workSummary.hidden = !lastPlan;
       workSummary.textContent = lastPlan?.plan_completed
         ? (isEn ? "Study plan completed · Lessons remain available" : "Đã hoàn thành kế hoạch · Các bài vẫn được giữ để xem lại")
         : (isEn ? `${count}-week study plan` : `Kế hoạch ${count} tuần`);
+      const lastWeek = Math.max(0, ...rows.map(r=>Number(r.week)));
+      if (!lastPlan?.plan_completed && lastWeek > 0 && lastWeek < count) workSummary.textContent += isEn ? ` · Lessons scheduled through week ${lastWeek}.` : ` · Nội dung được xếp đến tuần ${lastWeek}.`;
+      if (lastWeek > count) workSummary.textContent += isEn ? ` · Estimated work exceeds the target by ${lastWeek-count} weeks.` : ` · Khối lượng dự kiến vượt mục tiêu ${lastWeek-count} tuần.`;
       workSummary.classList.toggle("is-complete", Boolean(lastPlan?.plan_completed));
 
     }
@@ -2310,6 +2315,10 @@
       const work = rows.filter(row => Number(row.week) === week);
       const status = !work.length ? "unassigned" : work.every(row => row.completed) ? "completed" : work.some(row => row.completed) ? "in_progress" : "not_started";
       button.dataset.studyStatus = status;
+      if (status === "unassigned") {
+        button.disabled = true;
+        button.append(node("span", isEn ? "No further lessons planned" : "Không có buổi học được xếp", "study-week-status"));
+      }
       if (status === "completed") button.append(node("span", isEn ? "Completed" : "Đã hoàn thành", "study-week-status"));
       button.setAttribute("aria-label", `${isEn ? "Week" : "Tuần"} ${week}, ${weekDateRange(week)}${status === "completed" ? (isEn ? ", completed" : ", đã hoàn thành") : ""}`);
 
@@ -2351,7 +2360,7 @@
     return `${format.format(date).replaceAll("-", "/")} – ${format.format(end).replaceAll("-", "/")}`;
   }
   function scheduledWeeks() {
-    return Array.from({length: configuredWeekCount()}, (_, index) => index + 1);
+    return [...new Set(calendarSchedule().map(r=>Number(r.week)))].sort((a,b)=>a-b);
   }
   function moveWeek(delta) {
     const weeks = scheduledWeeks();
@@ -2368,7 +2377,7 @@
     weekPanel.replaceChildren();
     const rows = calendarSchedule().filter(row => Number(row.week) === selectedCalendarWeek);
     if (!weekPanel.hidden || !todayDialog.open) {
-      const totalWeeks = configuredWeekCount();
+      const totalWeeks = Math.max(configuredWeekCount(), ...calendarSchedule().map(r=>Number(r.week)));
       $("today-dialog-title").removeAttribute("data-i18n-phrase");
       $("today-dialog-title").textContent = isEn ? `Week ${selectedCalendarWeek}` : `Tuần ${selectedCalendarWeek}`;
       $("today-dialog-subtitle").removeAttribute("data-i18n-phrase");
@@ -2402,8 +2411,8 @@
       button.classList.toggle("is-done", tasks.every(task => task.completed));
       button.setAttribute("aria-pressed", String(day === activeDay));
       button.setAttribute("aria-controls", "study-session-detail");
-      button.append(node("strong", isEn ? `Session ${day}` : `Buổi ${day}`),
-        node("span", tasks.every(task => task.completed) ? (isEn ? "Completed" : "Đã hoàn thành") : (isEn ? `${tasks.length} tasks` : `${tasks.length} việc`)));
+      button.append(node("strong", `${String(day).padStart(2,"0")} ${isEn ? "Session" : "Buổi học"} ${day}`),
+        node("span", `${tasks.filter(task=>task.completed).length}/${tasks.length}`));
       button.addEventListener("click", () => {
         renderWeeklySchedule(weekPanel, day);
         weekPanel.querySelector(`[data-session-day="${day}"]`)?.focus({preventScroll: true});
@@ -2489,6 +2498,7 @@
       track: $("learning-track").value,
       mode: $("learning-mode").value,
       hours: $("learning-hours").value,
+      days: $("learning-days").value,
       weeks: $("learning-weeks").value,
       profile: $("learning-profile").checked,
       targets: [...($("target-lessons")?.querySelectorAll("input:checked") || [])].map((x) => x.value),
@@ -2497,7 +2507,7 @@
 
   function restoreForm(state) {
     if (!state) return;
-    for (const field of ["track", "mode", "hours", "weeks"]) {
+    for (const field of ["track", "mode", "hours", "weeks", "days"]) {
       if ($("learning-" + field) && state[field] !== undefined) $("learning-" + field).value = state[field];
     }
     if ($("learning-profile") && state.profile !== undefined) $("learning-profile").checked = state.profile;
@@ -2570,6 +2580,7 @@
     if ($("learning-confirm")) $("learning-confirm").checked = false;
     syncSettingsUI();
   });
+  $("learning-days")?.addEventListener("change", () => { resetPreview(); syncSettingsUI(); });
   $("learning-hours-range")?.addEventListener("input", () => {
     $("learning-hours").value = $("learning-hours-range").value;
     if ($("learning-confirm")) $("learning-confirm").checked = false;
@@ -2630,10 +2641,11 @@
     const request = {
       track: $("learning-track").value,
       mode: $("learning-mode").value,
-      hours_per_week: Number($("learning-hours").value),
+      daily_study_minutes: Math.round(Number($("learning-hours").value) * 60),
+      study_days_per_week: Number($("learning-days").value),
       weeks: Number($("learning-weeks").value),
       completed_lesson_ids: [...($("completed-lessons")?.querySelectorAll("input:checked") || [])].map((x) => x.value),
-      target_lesson_ids: [...($("target-lessons")?.querySelectorAll("input:checked") || [])].map((x) => x.value),
+      target_lesson_ids: $("learning-mode").value === "full_track" ? [] : [...($("target-lessons")?.querySelectorAll("input:checked") || [])].map((x) => x.value),
       use_profile: $("learning-profile").checked,
       ...(jdAnalysisId ? { jd_analysis_id: jdAnalysisId } : {}),
     };
@@ -2848,8 +2860,8 @@
         candidatePlan.ordered_lessons.every((x) => lessons.has(x.lesson_id))
       ) {
         const req = journey.settings;
-        if (req) restoreForm({track:req.track, mode:req.mode, hours:req.hours_per_week,
-          weeks:req.weeks, profile:req.use_profile, targets:req.target_lesson_ids});
+        if (req) restoreForm({track:req.track, mode:req.mode, hours:req.daily_study_minutes ? req.daily_study_minutes/60 : Math.max(0.5,Math.round(req.hours_per_week/(journey.goal?.weekly_days || 3)*2)/2),
+          days:req.study_days_per_week || journey.goal?.weekly_days || 3, weeks:req.weeks, profile:req.use_profile, targets:req.target_lesson_ids});
         else if (!hasAuthoritativeServerState && stored?.form) restoreForm(stored.form);
         renderPlan(candidatePlan);
       } else {

@@ -363,6 +363,10 @@ def test_plan_preview_and_assignment_follow_the_goal(goal_app, language, first) 
         assert client.put(base + "progress", json={**progress, "item_key": study["task"]["item_key"]}).status_code == 200
         after = client.get(base + "active").json()
         assert after["progress"]["active_days"] == 0
+        if after["active_plan"].get("daily_completed") and after["active_plan"].get("next_study_day"):
+            advanced = client.post(base + "next-study-day", params={"language": language, "plan_id": active["plan_id"], "day_index": after["active_plan"]["study_day_index"]})
+            assert advanced.status_code == 200
+            after = advanced.json()
         assert after["study"]["task"]["item_key"].startswith("practice:")
         params = {**progress, "lesson_id": study["lesson_id"], "question_id": task["question_id"],
                   "version": task["question_version"]}

@@ -49,3 +49,5 @@ Bằng chứng trình duyệt: [kế hoạch đã hoàn thành](../../outputs/da
 - 92 test JavaScript đạt. Sau chỉnh bảo toàn revision câu hỏi đã giao, chạy lại 9 test daily schedule/chuyển buổi đạt.
 - Kiểm tra trình duyệt gồm 7 nhóm luồng: lịch theo nhiệm vụ; tuần có việc liên tiếp và đủ ô cấu hình; cập nhật mục tiêu; bài hoàn thành trước lịch và chuyển buổi; kế hoạch/tuần/buổi đã hoàn thành vẫn hiện sau reload; thoát không lưu; lưu và thoát. Có ảnh desktop/mobile và kiểm tra không tràn ngang.
 - Không có lỗi JavaScript trong các luồng trình duyệt được kiểm tra. Các kết quả này không chứng minh những phần V3 chưa triển khai đã được xử lý.
+
+Cập nhật sau bản này: xem [PACKED_STUDY_SCHEDULE_FIX.md](PACKED_STUDY_SCHEDULE_FIX.md). Đã thêm giờ/ngày và ngày học riêng, đóng buổi có giới hạn số hoạt động/thực hành, full catalog 12/24 và ẩn tuần dư. Danh sách vấn đề phía trên mô tả trạng thái tại thời điểm bản sửa tuần, không phải toàn bộ trạng thái mới nhất.

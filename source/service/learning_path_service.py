@@ -696,7 +696,7 @@ class LearningPathService:
 
         need_h = _format_hours(remaining_estimated_minutes)
         avail_h = _format_hours(available_minutes)
-        weekly_minutes = request.hours_per_week * 60
+        weekly_minutes = (request.daily_study_minutes * request.study_days_per_week if request.daily_study_minutes is not None else request.hours_per_week * 60)
         min_weeks = (
             max(1, math.ceil(remaining_estimated_minutes / weekly_minutes))
             if remaining_estimated_minutes > 0
@@ -885,7 +885,7 @@ class LearningPathService:
         u_uncertainty: dict[str, float] = defaultdict(float)
 
         bridge_map = {b.source_skill_id: b for b in catalog.profile_bridges}
-        allowed_track = set(catalog.tracks[request.track])
+        allowed_track = set(lessons) if request.mode == "full_track" else set(catalog.tracks[request.track])
         profile_targets: set[str] = set()
         review_criteria: dict[str, set[str]] = defaultdict(set)
         insufficient_targets: set[str] = set()
@@ -1074,7 +1074,7 @@ class LearningPathService:
             targets = explicit
             plan_variant = "explicit_targets"
         elif request.mode == "full_track":
-            targets = set(catalog.tracks[request.track]) | jd_targets
+            targets = set(lessons) | jd_targets
             plan_variant = "full_track"
         else:
             if signal_targets:
@@ -1297,7 +1297,7 @@ class LearningPathService:
             lid: _compute_lesson_duration(lid) for lid in ordered
         }
         total = sum(duration_by_lid[lid][0] for lid in ordered)
-        weekly = request.hours_per_week * 60
+        weekly = (request.daily_study_minutes * request.study_days_per_week if request.daily_study_minutes is not None else request.hours_per_week * 60)
 
         effective_days: int | None = None
         if request.target_deadline_date is not None:

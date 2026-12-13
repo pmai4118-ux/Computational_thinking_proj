@@ -57,12 +57,12 @@ async function open(track='python',locale='vi',hash=''){
     assert.equal(four.configured_weeks,4);
     assert.deepEqual([...new Set(four.weekly_tasks.map(t=>t.week))].filter(w=>w<=4).sort((a,b)=>a-b),[1,2,3,4]);
     await open();
-    assert.equal(await page.locator('[data-calendar-week]').count(),4);
+    assert.equal(await page.locator('[data-calendar-week]').count(),new Set(four.weekly_tasks.map(t=>t.week)).size);
     const shortened=await plan(8,3,8);
     assert.equal(shortened.configured_weeks,8);
-    assert.notDeepEqual(four.weekly_tasks.map(t=>[t.item_key,t.week,t.day]),shortened.weekly_tasks.map(t=>[t.item_key,t.week,t.day]));
+    assert.deepEqual(four.weekly_tasks.map(t=>[t.item_key,t.week,t.day]),shortened.weekly_tasks.map(t=>[t.item_key,t.week,t.day]));
     await open();
-    const scheduled=Array.from({length:8},(_,i)=>i+1);
+    const scheduled=[...new Set(shortened.weekly_tasks.map(t=>t.week))].sort((a,b)=>a-b);
     assert.deepEqual([...new Set(shortened.weekly_tasks.map(t=>t.week))].filter(w=>w<=8).sort((a,b)=>a-b),scheduled);
     assert.equal(await page.locator('[data-calendar-week]').count(),scheduled.length);
     assert.match(await page.locator('#calendar-work-summary').innerText(),/Kế hoạch 8 tuần/);
@@ -70,7 +70,7 @@ async function open(track='python',locale='vi',hash=''){
     assert.match(await page.locator('[data-calendar-week="1"] span').innerText(),/\d{2}\/\d{2}.*\d{2}\/\d{2}/);
     const dates=await page.locator('[data-calendar-week="1"] span').innerText();
     await page.reload();
-    await page.locator('[data-calendar-week="8"]').waitFor();
+    await page.locator('[data-calendar-week]').first().waitFor();
     assert.equal(await page.locator('[data-calendar-week="1"] span').innerText(),dates);
     await page.locator('[data-calendar-week="'+scheduled.at(-1)+'"]').click();
     assert.equal(await page.locator('#week-view-next').isDisabled(),true);
@@ -280,6 +280,31 @@ async function open(track='python',locale='vi',hash=''){
     await page.setViewportSize({width:390,height:844});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     await page.screenshot({path:path.join(out,'replay-cards-mobile.png')});
+    await page.setViewportSize({width:1440,height:1000});
+    await open();
+    await page.locator('#open-learning-settings').click();
+    await page.locator('#learning-hours').fill('2');
+    await page.locator('#learning-days').selectOption('5');
+    await page.locator('.study-options > summary').click();
+    await page.locator('[data-mode-tab="full_track"]').click();
+    await page.locator('#create-plan').click();
+    await page.locator('#study-consent').waitFor({state:'visible'});
+    await page.locator('#learning-confirm').check();
+    await page.locator('#create-plan').click();
+    await page.locator('#learning-settings').waitFor({state:'hidden'});
+    const dailyPlan=await json(await context.request.get(base+'/api/learning-paths/active?language=python'));
+    assert.equal(dailyPlan.settings.daily_study_minutes,120);
+    assert.equal(dailyPlan.settings.study_days_per_week,5);
+    assert.equal(new Set([...dailyPlan.active_plan.ordered_lessons.map(l=>l.lesson_id),...dailyPlan.active_plan.completed_lesson_ids]).size,12);
+    assert.equal(await page.locator('[data-calendar-week]:disabled').count(),0);
+    for(const slot of new Set(dailyPlan.active_plan.weekly_tasks.map(t=>t.week+':'+t.day))){
+      const tasks=dailyPlan.active_plan.weekly_tasks.filter(t=>t.week+':'+t.day===slot);
+      assert.ok(tasks.length<=3);
+      assert.ok(tasks.filter(t=>['exercise','practice_question'].includes(t.kind)).length<=1);
+    }
+    await page.locator('#open-learning-settings').click();
+    await page.screenshot({path:path.join(out,'daily-hours-settings.png')});
+    checks.push('Daily-hour settings preview/apply persist independently; no blank week buttons; session workload limits hold');
     assert.deepEqual(errors,[]);checks.forEach(x=>console.log('PASS '+x));
   }catch(error){console.error(error.stack+'\n'+logs);process.exitCode=1;}
   finally{

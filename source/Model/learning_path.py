@@ -127,7 +127,9 @@ class LearningPlanInputs(CatalogRecord):
     technology: Literal["java", "python"] | None = None
     track: Literal["foundation", "backend", "advanced"] = "backend"
     mode: Literal["full_track", "confirmed_gaps", "personalized", "jd_targeted"] = "full_track"
-    hours_per_week: int = Field(default=8, ge=1, le=40, strict=True)
+    hours_per_week: int = Field(default=8, ge=1, le=168, strict=True)
+    daily_study_minutes: int | None = Field(default=None, ge=30, le=480, strict=True)
+    study_days_per_week: int | None = Field(default=None, ge=1, le=7, strict=True)
     weeks: int = Field(default=12, ge=1, le=52, strict=True)
     completed_lesson_ids: tuple[str, ...] = Field(default=(), max_length=100)
     target_lesson_ids: tuple[str, ...] = Field(default=(), max_length=100)
@@ -139,6 +141,11 @@ class LearningPlanInputs(CatalogRecord):
 
     @model_validator(mode="after")
     def unique_lessons(self) -> LearningPlanInputs:
+        if (self.daily_study_minutes is None) != (self.study_days_per_week is None):
+            raise ValueError("Cần chọn cả giờ học/ngày và số ngày học/tuần.")
+        if self.daily_study_minutes is not None:
+            from math import ceil
+            object.__setattr__(self, "hours_per_week", ceil(self.daily_study_minutes * self.study_days_per_week / 60))
         for values in (self.completed_lesson_ids, self.target_lesson_ids):
             if len(set(values)) != len(values):
                 raise ValueError("Lesson IDs must not be repeated.")

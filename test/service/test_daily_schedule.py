@@ -51,7 +51,7 @@ def test_configured_horizon_distributes_logical_tasks_and_preserves_metadata():
     plan["configured_weeks"] = 4
     journey.schedule_work(plan, 3)
     rows = plan["weekly_tasks"]
-    assert {row["week"] for row in rows} == {1, 2}
+    assert {row["week"] for row in rows} == {1}
     assert sum(row["estimated_minutes"] for row in rows) == 105
     totals = defaultdict(int)
     for row in rows:
@@ -59,7 +59,7 @@ def test_configured_horizon_distributes_logical_tasks_and_preserves_metadata():
     assert max(day for week, day in totals) <= 3
     plan["configured_weeks"] = 8
     journey.schedule_work(plan, 3)
-    assert {row["week"] for row in plan["weekly_tasks"]} == {1, 2}
+    assert {row["week"] for row in plan["weekly_tasks"]} == {1}
     assert len(plan["weekly_tasks"]) == 4
     assert sum(row["estimated_minutes"] for row in plan["weekly_tasks"]) == 105
 
@@ -69,13 +69,14 @@ def test_task_distribution_does_not_treat_estimated_time_as_a_hard_limit():
     plan["configured_weeks"] = 2
     journey.schedule_work(plan, 1)
     assert sum(row["estimated_minutes"] for row in plan["weekly_tasks"]) == 105
-    assert max(row["week"] for row in plan["weekly_tasks"]) == 2
+    assert max(row["week"] for row in plan["weekly_tasks"]) == 4
     assert len(plan["weekly_tasks"]) == 4
     assert plan["schedule_basis"] == "tasks"
     other = deepcopy(plan)
     other["pace"]["minutes_per_day"] = 60
     journey.schedule_work(other, 1)
-    assert [(r["item_key"], r["week"], r["day"]) for r in plan["weekly_tasks"]] == [(r["item_key"], r["week"], r["day"]) for r in other["weekly_tasks"]]
+    assert len({(r["week"],r["day"]) for r in other["weekly_tasks"]}) < len({(r["week"],r["day"]) for r in plan["weekly_tasks"]})
+    assert any(sum(1 for r in other["weekly_tasks"] if (r["week"],r["day"])==slot)>1 for slot in {(r["week"],r["day"]) for r in other["weekly_tasks"]})
 
 
 def test_compaction_keeps_task_identity_order_and_completed_flags():
@@ -98,7 +99,8 @@ def test_grouped_interview_does_not_leave_empty_weeks_in_between():
     occupied = sorted({row["week"] for row in result})
     assert occupied == list(range(1, len(occupied) + 1))
     assert len(result) == len(rows)
-    assert [row["item_key"] for row in result if row["week"] == 1 and row["day"] == 1][:3] == ["0", "1", "2"]
+    assert [row["item_key"] for row in result if row["week"] == 1 and row["day"] == 1] == ["0", "1"]
+    assert next(row for row in result if row["item_key"] == "2")["day"] != 1 or next(row for row in result if row["item_key"] == "2")["week"] != 1
 
 
 def test_completed_assigned_question_survives_schedule_rebuild():
@@ -113,3 +115,28 @@ def test_completed_assigned_question_survives_schedule_rebuild():
     assert len(assigned) == 1
     assert assigned[0]["completed"] is True
     assert assigned[0]["question_version"] == 1
+
+
+def test_realistic_session_packs_multiple_activities_and_does_not_stretch_to_12_weeks():
+    rows = [dict(item_key=str(i), kind=kind, completed=False, estimated_minutes=cost)
+            for i, (kind,cost) in enumerate([("reading",20),("exercise",35),("reading",15),("exercise",30)])]
+    result = LearningJourney._spread_weeks(rows,90,6,12)
+    assert [(r["week"],r["day"]) for r in result] == [(1,1),(1,1),(1,1),(1,2)]
+    assert len(result)==4
+    assert sum(r["estimated_minutes"] for r in result)==100
+
+
+def test_six_undervalued_projects_are_never_crammed_into_one_session():
+    rows=[dict(item_key=str(i), kind="exercise", lesson_id=str(i), estimated_minutes=5, completed=False) for i in range(6)]
+    result=LearningJourney._spread_weeks(rows,180,6,12)
+    assert [(r["week"],r["day"]) for r in result]==[(1,i) for i in range(1,7)]
+    assert len(result)==6
+
+
+def test_session_has_at_most_three_activities_and_two_lessons():
+    rows=[dict(item_key=str(i),kind="reading",lesson_id=str(i//2),estimated_minutes=1,completed=False) for i in range(12)]
+    result=LearningJourney._spread_weeks(rows,180,6,12)
+    for slot in {(r["week"],r["day"]) for r in result}:
+        tasks=[r for r in result if (r["week"],r["day"])==slot]
+        assert len(tasks)<=3
+        assert len({r["lesson_id"] for r in tasks})<=2

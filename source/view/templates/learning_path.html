@@ -413,29 +413,31 @@
 
       <section class="v2-settings-section" aria-labelledby="settings-sec-3">
         <div class="v2-settings-section__head">
-          <h3 id="settings-sec-3" data-i18n-phrase="Quỹ giờ mỗi tuần">{{ 'Quỹ giờ mỗi tuần' | tr }}</h3>
-          <span class="badge badge--info" id="settings-hours-pill" data-i18n-phrase="{{ '8 giờ / tuần' }}">{{ '8 giờ / tuần' | tr }}</span>
+          <h3 id="settings-sec-3" >{{ 'Study hours per day' if is_en else 'Giờ học mỗi ngày' }}</h3>
+          <span class="badge badge--info" id="settings-hours-pill" >{{ '2 hours / day' if is_en else '2 giờ / ngày' }}</span>
         </div>
-        <div class="v2-settings-preset-grid v2-settings-preset-grid--5" role="group" aria-label="{{ 'Giờ học / tuần' | tr }}">
-          <button type="button" class="v2-settings-preset" data-hours="4" aria-pressed="false" data-i18n-phrase="{{ '4 giờ' }}">{{ '4 giờ' | tr }}</button>
-          <button type="button" class="v2-settings-preset is-active is-selected" data-hours="8" aria-pressed="true" data-i18n-phrase="{{ '8 giờ' }}">{{ '8 giờ' | tr }}</button>
-          <button type="button" class="v2-settings-preset" data-hours="12" aria-pressed="false" data-i18n-phrase="{{ '12 giờ' }}">{{ '12 giờ' | tr }}</button>
-          <button type="button" class="v2-settings-preset" data-hours="15" aria-pressed="false" data-i18n-phrase="{{ '15 giờ' }}">{{ '15 giờ' | tr }}</button>
-          <button type="button" class="v2-settings-preset" data-hours="20" aria-pressed="false" data-i18n-phrase="{{ '20 giờ' }}">{{ '20 giờ' | tr }}</button>
+        <div class="v2-settings-preset-grid v2-settings-preset-grid--5" role="group" aria-label="{{ 'Study hours per day' if is_en else 'Giờ học / ngày' }}">
+          <button type="button" class="v2-settings-preset" data-hours="0.5" aria-pressed="false">0.5 {{ 'hours' if is_en else 'giờ' }}</button>
+          <button type="button" class="v2-settings-preset" data-hours="1" aria-pressed="false">1 {{ 'hours' if is_en else 'giờ' }}</button>
+          <button type="button" class="v2-settings-preset" data-hours="2" aria-pressed="false">2 {{ 'hours' if is_en else 'giờ' }}</button>
+          <button type="button" class="v2-settings-preset" data-hours="3" aria-pressed="false">3 {{ 'hours' if is_en else 'giờ' }}</button>
+          <button type="button" class="v2-settings-preset" data-hours="4" aria-pressed="false">4 {{ 'hours' if is_en else 'giờ' }}</button>
         </div>
         <div class="v2-slider-control">
           <div class="v2-slider-control__track-row">
-            <input id="learning-hours-range" class="v2-range-slider" type="range" min="1" max="40" step="1" value="8" aria-label="{{ 'Tùy chỉnh (1–40 giờ)' | tr }}">
+            <input id="learning-hours-range" class="v2-range-slider" type="range" min="0.5" max="8" step="0.5" value="2" aria-label="{{ 'Hours per day (0.5–8)' if is_en else 'Giờ mỗi ngày (0.5–8)' }}">
             <div class="v2-slider-number-wrap">
-              <label class="sr-only" for="learning-hours" data-i18n-phrase="{{ 'Tùy chỉnh (1–40 giờ)' }}">{{ 'Tùy chỉnh (1–40 giờ)' | tr }}</label>
-              <input id="learning-hours" class="form-input v2-slider-number" type="number" min="1" max="40" step="1" value="8" required>
+              <label class="sr-only" for="learning-hours" data-i18n-phrase="{{ 'Tùy chỉnh (0.5–8 giờ)' }}">{{ 'Hours per day (0.5–8)' if is_en else 'Giờ mỗi ngày (0.5–8)' }}</label>
+              <input id="learning-hours" class="form-input v2-slider-number" type="number" min="0.5" max="8" step="0.5" value="2" required>
             </div>
           </div>
           <div class="v2-slider-control__meta">
-            <span class="v2-slider-scale">1 – 40</span>
+            <span class="v2-slider-scale">0.5 – 8</span>
             <span class="form-hint"><span data-i18n-phrase="{{ 'Tổng ước tính:' }}">{{ 'Tổng ước tính:' | tr }}</span> <strong id="settings-total-hours" data-i18n-phrase="{{ '96 giờ' }}">{{ '96 giờ' | tr }}</strong></span>
           </div>
         </div>
+        <label for="learning-days">{{ 'Study days per week' if is_en else 'Số ngày học mỗi tuần' }}</label>
+        <select id="learning-days" class="form-select">{% for n in range(1,8) %}<option value="{{ n }}" {{ 'selected' if n == 3 else '' }}>{{ n }} {{ 'days / week' if is_en else 'ngày / tuần' }}</option>{% endfor %}</select>
       </section>
 
       <div class="v2-settings-confirm-box">
