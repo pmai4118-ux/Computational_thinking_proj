@@ -543,6 +543,91 @@ body.auth-page .v2-auth-showcase-footnote {
   color: var(--text-muted);
 }
 
+/* Email OTP Verification (mode == 'verify') */
+body.auth-page .v2-auth-status {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--status-met-bg);
+  color: var(--status-met-text);
+  border: 1px solid var(--border-default);
+  font-size: var(--text-body-sm, 14px);
+  line-height: var(--leading-body-sm, 22px);
+}
+
+body.auth-page .v2-auth-verify-meta {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-default);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--text-body-sm, 14px);
+  line-height: var(--leading-body-sm, 22px);
+  color: var(--text-secondary);
+}
+
+body.auth-page .v2-auth-verify-email {
+  color: var(--text-primary);
+  font-weight: 600;
+  word-break: break-word;
+}
+
+body.auth-page .v2-otp-input {
+  height: 56px;
+  text-align: center;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: 0.42em;
+  padding-inline: 18px 8px;
+}
+
+body.auth-page .v2-auth-verify-actions {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+body.auth-page .v2-auth-resend-form {
+  margin: 0;
+}
+
+body.auth-page .v2-auth-resend-btn,
+body.auth-page .v2-auth-back-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: var(--text-label, 13px);
+  line-height: var(--leading-label, 18px);
+  font-weight: 500;
+  color: var(--primary-default);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+body.auth-page .v2-auth-resend-btn:hover:not(:disabled),
+body.auth-page .v2-auth-back-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+body.auth-page .v2-auth-resend-btn:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
 /* Mobile Auth (< 960px, >=44px targets) */
 @media (max-width: 959px) {
   body.auth-page .v2-auth-shell {

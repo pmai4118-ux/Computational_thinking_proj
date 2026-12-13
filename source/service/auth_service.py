@@ -20,7 +20,7 @@ from zxcvbn import zxcvbn
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 
-from source.Model.account import Account
+from source.Model.account import Account, PendingRegistration
 from source.Model.candidate_profile import CandidateProfile
 from source.Model.identity import hash_owner_token
 from source.Model.repositories.account_repository import (
@@ -28,6 +28,7 @@ from source.Model.repositories.account_repository import (
     AccountRepository,
     SQLiteAccountRepository,
 )
+from source.service.email_sender import EmailDeliveryError, EmailSender
 from source.service.notification_service import NotificationService
 
 EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
@@ -83,6 +84,9 @@ class AuthService:
     PASSWORD_MAX_LENGTH = 256
     LOGIN_LIMIT = 10
     LOGIN_WINDOW = timedelta(minutes=15)
+    OTP_LENGTH = 6
+    OTP_MAX_ATTEMPTS = 5
+    PENDING_RETENTION_GRACE = timedelta(hours=1)
 
     def __init__(
         self,
@@ -91,9 +95,19 @@ class AuthService:
         signing_key: str | None,
         key_file: Path | None,
         notification_service: NotificationService | None = None,
+        email_sender: EmailSender | None = None,
+        require_email_verification: bool = False,
+        otp_ttl_minutes: int = 10,
+        otp_resend_cooldown_seconds: int = 60,
     ) -> None:
+        if require_email_verification and email_sender is None:
+            raise ValueError("EmailSender is required when email verification is enabled.")
         self._repository = repository
         self._notification_service = notification_service
+        self._email_sender = email_sender
+        self._require_email_verification = bool(require_email_verification)
+        self._otp_ttl_minutes = max(1, int(otp_ttl_minutes))
+        self._otp_resend_cooldown_seconds = max(5, int(otp_resend_cooldown_seconds))
         self._signing_key = self._load_signing_key(signing_key, key_file)
         self._hasher = PasswordHasher(
             time_cost=2,
@@ -103,6 +117,18 @@ class AuthService:
             salt_len=16,
         )
         self._dummy_hash = self._hasher.hash(secrets.token_urlsafe(24))
+
+    @property
+    def email_verification_required(self) -> bool:
+        return self._require_email_verification and self._email_sender is not None
+
+    @property
+    def otp_ttl_minutes(self) -> int:
+        return self._otp_ttl_minutes
+
+    @property
+    def otp_resend_cooldown_seconds(self) -> int:
+        return self._otp_resend_cooldown_seconds
 
     @staticmethod
     def _load_signing_key(configured: str | None, key_file: Path | None) -> bytes:
@@ -339,26 +365,15 @@ class AuthService:
                 hash_owner_token(self.owner_token(account)),
             )
 
-    def register(
-        self, display_name_input: str, email_input: str, password: str,
-        anonymous_owner_token: str | None,
+    def _finalize_account(
+        self,
+        account: Account,
+        previous_owner_hash: str | None,
     ) -> tuple[Account, str]:
-        email = normalize_email(email_input)
-        display_name = normalize_display_name(display_name_input)
-        safe_password = self.validate_password(password, email)
-        account = Account(
-            account_id=uuid4().hex,
-            email=email,
-            password_hash=self._hasher.hash(safe_password),
-            created_at=datetime.now(UTC),
-            display_name=display_name,
-        )
         self._repository.create(account)
         owner_token = self.owner_token(account)
         account_owner_hash = hash_owner_token(owner_token)
-        cleaned_anon = (anonymous_owner_token or "").strip()
-        if cleaned_anon and not cleaned_anon.startswith("account_"):
-            previous_owner_hash = hash_owner_token(cleaned_anon)
+        if previous_owner_hash:
             self._repository.claim_anonymous_history(
                 previous_owner_hash, account_owner_hash
             )
@@ -374,6 +389,257 @@ class AuthService:
                 account_owner_hash,
             )
         return account, owner_token
+
+    def register(
+        self, display_name_input: str, email_input: str, password: str,
+        anonymous_owner_token: str | None,
+    ) -> tuple[Account, str]:
+        email = normalize_email(email_input)
+        display_name = normalize_display_name(display_name_input)
+        safe_password = self.validate_password(password, email)
+        account = Account(
+            account_id=uuid4().hex,
+            email=email,
+            password_hash=self._hasher.hash(safe_password),
+            created_at=datetime.now(UTC),
+            display_name=display_name,
+        )
+        cleaned_anon = (anonymous_owner_token or "").strip()
+        previous_owner_hash = (
+            hash_owner_token(cleaned_anon)
+            if cleaned_anon and not cleaned_anon.startswith("account_")
+            else None
+        )
+        return self._finalize_account(account, previous_owner_hash)
+
+    @classmethod
+    def _generate_otp_code(cls) -> str:
+        return f"{secrets.randbelow(10 ** cls.OTP_LENGTH):0{cls.OTP_LENGTH}d}"
+
+    def _hash_otp_code(self, email: str, code: str) -> str:
+        payload = f"interview-otp:{email}:{code}".encode("utf-8")
+        return hmac.new(self._signing_key, payload, hashlib.sha256).hexdigest()
+
+    def _pending_token(self, email: str) -> str:
+        encoded_email = base64.urlsafe_b64encode(email.encode("utf-8")).decode("ascii").rstrip("=")
+        digest = hmac.new(
+            self._signing_key,
+            b"interview-pending-reg:" + email.encode("utf-8"),
+            hashlib.sha256,
+        ).digest()
+        signature = base64.urlsafe_b64encode(digest).decode("ascii").rstrip("=")
+        return f"pending_{encoded_email}.{signature}"
+
+    def pending_email_from_token(self, token: str | None) -> str | None:
+        if not token or not token.startswith("pending_"):
+            return None
+        try:
+            encoded_email, signature = token.removeprefix("pending_").split(".", 1)
+            padding = "=" * (-len(encoded_email) % 4)
+            email = base64.urlsafe_b64decode(encoded_email + padding).decode("utf-8")
+        except (ValueError, UnicodeDecodeError):
+            return None
+        expected = self._pending_token(email).rsplit(".", 1)[1]
+        return email if hmac.compare_digest(signature, expected) else None
+
+    def _remaining_cooldown(self, last_sent_at: datetime, now: datetime) -> int:
+        elapsed = (now - last_sent_at.astimezone(UTC)).total_seconds()
+        remaining = self._otp_resend_cooldown_seconds - elapsed
+        if remaining <= 0:
+            return 0
+        return int(remaining) + (1 if remaining % 1 > 0 else 0)
+
+    def start_registration_verification(
+        self,
+        display_name_input: str,
+        email_input: str,
+        password: str,
+        anonymous_owner_token: str | None,
+        *,
+        language: str = "vi",
+    ) -> tuple[str, str, int]:
+        if self._email_sender is None:
+            raise AuthError(
+                "Không thể gửi email xác nhận lúc này. Vui lòng kiểm tra lại cấu hình SMTP hoặc thử lại sau."
+            )
+        email = normalize_email(email_input)
+        display_name = normalize_display_name(display_name_input)
+        safe_password = self.validate_password(password, email)
+        if self._repository.find_by_email(email) is not None:
+            raise AccountExistsError("That email is already registered.")
+
+        now = datetime.now(UTC)
+        self._repository.purge_expired_pending_registrations(now - self.PENDING_RETENTION_GRACE)
+        existing = self._repository.get_pending_registration(email)
+        if existing is not None and self._remaining_cooldown(existing.last_sent_at, now) > 0:
+            raise AuthError(
+                "Mã xác nhận vừa được gửi tới email này. Hãy kiểm tra hộp thư hoặc đợi ít phút trước khi yêu cầu mã mới."
+            )
+
+        cleaned_anon = (anonymous_owner_token or "").strip()
+        anon_hash = (
+            hash_owner_token(cleaned_anon)
+            if cleaned_anon and not cleaned_anon.startswith("account_")
+            else None
+        )
+        password_hash = self._hasher.hash(safe_password)
+        code = self._generate_otp_code()
+        code_hash = self._hash_otp_code(email, code)
+
+        try:
+            self._email_sender.send_registration_otp(
+                to_email=email,
+                display_name=display_name,
+                code=code,
+                ttl_minutes=self._otp_ttl_minutes,
+                language=language,
+            )
+        except EmailDeliveryError as error:
+            raise AuthError(
+                "Không thể gửi email xác nhận lúc này. Vui lòng kiểm tra lại cấu hình SMTP hoặc thử lại sau."
+            ) from error
+
+        pending = PendingRegistration(
+            email=email,
+            display_name=display_name,
+            password_hash=password_hash,
+            code_hash=code_hash,
+            created_at=now,
+            expires_at=now + timedelta(minutes=self._otp_ttl_minutes),
+            last_sent_at=now,
+            attempts=0,
+            anonymous_owner_token_hash=anon_hash,
+        )
+        self._repository.save_pending_registration(pending)
+        return self._pending_token(email), email, self._otp_resend_cooldown_seconds
+
+    def get_pending_registration_status(
+        self, pending_token: str | None
+    ) -> tuple[str, int] | None:
+        email = self.pending_email_from_token(pending_token)
+        if email is None:
+            return None
+        if self._repository.find_by_email(email) is not None:
+            self._repository.delete_pending_registration(email)
+            return None
+        pending = self._repository.get_pending_registration(email)
+        if pending is None:
+            return None
+        now = datetime.now(UTC)
+        return pending.email, self._remaining_cooldown(pending.last_sent_at, now)
+
+    def verify_registration_otp(
+        self, pending_token: str | None, code_input: str
+    ) -> tuple[Account, str]:
+        email = self.pending_email_from_token(pending_token)
+        if email is None:
+            raise AuthError(
+                "Phiên xác nhận email không hợp lệ hoặc đã hết hạn. Vui lòng đăng ký lại."
+            )
+        pending = self._repository.get_pending_registration(email)
+        if pending is None:
+            raise AuthError(
+                "Phiên xác nhận email không hợp lệ hoặc đã hết hạn. Vui lòng đăng ký lại."
+            )
+        if self._repository.find_by_email(email) is not None:
+            self._repository.delete_pending_registration(email)
+            raise AccountExistsError("That email is already registered.")
+
+        now = datetime.now(UTC)
+        if pending.expires_at.astimezone(UTC) <= now:
+            raise AuthError("Mã xác nhận đã hết hạn. Hãy bấm Gửi lại mã hoặc đăng ký lại.")
+        if pending.attempts >= self.OTP_MAX_ATTEMPTS:
+            raise AuthError(
+                "Bạn đã nhập sai mã quá 5 lần. Hãy bấm Gửi lại mã để nhận mã mới."
+            )
+
+        normalized_code = "".join(code_input.split())
+        if not (
+            len(normalized_code) == self.OTP_LENGTH
+            and normalized_code.isascii()
+            and normalized_code.isdigit()
+        ):
+            raise AuthError("Nhập đúng mã xác nhận gồm 6 chữ số từ email.")
+
+        expected_hash = self._hash_otp_code(email, normalized_code)
+        if not hmac.compare_digest(pending.code_hash, expected_hash):
+            attempts = self._repository.increment_pending_registration_attempts(email)
+            if attempts >= self.OTP_MAX_ATTEMPTS:
+                raise AuthError(
+                    "Bạn đã nhập sai mã quá 5 lần. Hãy bấm Gửi lại mã để nhận mã mới."
+                )
+            raise AuthError(
+                "Mã xác nhận chưa đúng. Vui lòng kiểm tra lại hộp thư và thử lại."
+            )
+
+        account = Account(
+            account_id=uuid4().hex,
+            email=pending.email,
+            password_hash=pending.password_hash,
+            created_at=now,
+            display_name=pending.display_name,
+        )
+        created_account, owner_token = self._finalize_account(
+            account, pending.anonymous_owner_token_hash
+        )
+        self._repository.delete_pending_registration(pending.email)
+        return created_account, owner_token
+
+    def resend_registration_otp(
+        self, pending_token: str | None, *, language: str = "vi"
+    ) -> tuple[str, int]:
+        if self._email_sender is None:
+            raise AuthError(
+                "Không thể gửi email xác nhận lúc này. Vui lòng kiểm tra lại cấu hình SMTP hoặc thử lại sau."
+            )
+        email = self.pending_email_from_token(pending_token)
+        if email is None:
+            raise AuthError(
+                "Phiên xác nhận email không hợp lệ hoặc đã hết hạn. Vui lòng đăng ký lại."
+            )
+        pending = self._repository.get_pending_registration(email)
+        if pending is None:
+            raise AuthError(
+                "Phiên xác nhận email không hợp lệ hoặc đã hết hạn. Vui lòng đăng ký lại."
+            )
+        if self._repository.find_by_email(email) is not None:
+            self._repository.delete_pending_registration(email)
+            raise AccountExistsError("That email is already registered.")
+
+        now = datetime.now(UTC)
+        if self._remaining_cooldown(pending.last_sent_at, now) > 0:
+            raise AuthError(
+                "Vui lòng đợi hết thời gian chờ trước khi gửi lại mã xác nhận."
+            )
+
+        code = self._generate_otp_code()
+        code_hash = self._hash_otp_code(email, code)
+        try:
+            self._email_sender.send_registration_otp(
+                to_email=pending.email,
+                display_name=pending.display_name,
+                code=code,
+                ttl_minutes=self._otp_ttl_minutes,
+                language=language,
+            )
+        except EmailDeliveryError as error:
+            raise AuthError(
+                "Không thể gửi email xác nhận lúc này. Vui lòng kiểm tra lại cấu hình SMTP hoặc thử lại sau."
+            ) from error
+
+        updated = PendingRegistration(
+            email=pending.email,
+            display_name=pending.display_name,
+            password_hash=pending.password_hash,
+            code_hash=code_hash,
+            created_at=pending.created_at,
+            expires_at=now + timedelta(minutes=self._otp_ttl_minutes),
+            last_sent_at=now,
+            attempts=0,
+            anonymous_owner_token_hash=pending.anonymous_owner_token_hash,
+        )
+        self._repository.save_pending_registration(updated)
+        return pending.email, self._otp_resend_cooldown_seconds
 
     def ensure_demo_account(
         self,
