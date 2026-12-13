@@ -21,3 +21,14 @@
 @media (max-width: 800px) { .replay-list { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .qb-grid .qb-card, .replay-cases-grid .replay-case-card { transition: none; } }
 .practice-card-footer button { position: relative; z-index: 2; }
+
+/* Completion filtering is independent of topic and difficulty. */
+.qb-completion-filter { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: auto; padding: 4px; border: 1px solid var(--border-default); border-radius: 9px; background: var(--bg-sunken); }
+.qb-completion-filter button { min-height: 36px; padding: 6px 12px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--text-secondary); font: 500 .8125rem/1.5 var(--font-sans); cursor: pointer; white-space: nowrap; }
+.qb-completion-filter button[aria-pressed="true"] { background: var(--bg-surface); border-color: var(--border-default); color: var(--text-primary); }
+.qb-completion-filter button[data-completion="done"][aria-pressed="true"] { color: var(--status-met-text); background: var(--status-met-bg); border-color: var(--status-met-border); }
+.qb-completion-filter button:focus-visible { outline: 2px solid var(--primary-default); outline-offset: 2px; }
+.qb-card .practice-state { color: var(--status-unresolved-text); background: var(--status-unresolved-bg); border: 1px solid var(--status-unresolved-border); }
+.qb-card .practice-state.is-done { color: var(--status-met-text); background: var(--status-met-bg); border-color: var(--status-met-border); }
+@media (max-width: 600px) { .qb-completion-filter { margin-inline-start: auto; } .qb-completion-filter button { min-height: 44px; padding-inline: 10px; } }
+@media (pointer: coarse) { .qb-completion-filter button { min-height: 44px; } }

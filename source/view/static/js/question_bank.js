@@ -190,6 +190,8 @@
     card.querySelectorAll('.js-qb-detail, .qb-card__excerpt').forEach(text => formatPrompt(text, text.textContent));
   });
 
+  const completionButtons = [...document.querySelectorAll('[data-completion]')];
+  let completion = 'all';
   let category = 'all', selectedQuestion = null, returnFocus = null, drawerOpen = false;
   let requestController = null, requestVersion = 0, practicePending = false;
 
@@ -243,7 +245,7 @@
   }
 
   function updateActiveFilters() {
-    const count = Number(category !== 'all') + Number(selectedLevel() !== 'all');
+    const count = Number(category !== 'all') + Number(selectedLevel() !== 'all') + Number(completion !== 'all');
     if (filterCount) {
       filterCount.textContent = count ? `(${count})` : '';
       filterCount.hidden = count === 0;
@@ -262,6 +264,7 @@
       const visible = (category === 'all' || card.dataset.category === category)
         && (langVal === 'all' || card.dataset.language === langVal)
         && (selectedLevel() === 'all' || card.dataset.difficulty === selectedLevel())
+        && (completion === 'all' || (card.dataset.practiced === 'true') === (completion === 'done'))
         && (!term || searchable.get(card).includes(term));
       card.hidden = !visible;
       if (visible) count++;
@@ -271,6 +274,7 @@
       chip.classList.toggle('is-active', active);
       chip.setAttribute('aria-pressed', String(active));
     });
+    completionButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.completion === completion)));
     if (rail) rail.dataset.category = category;
     $('qb-count-display').textContent = MSG.showingCount(count, cards.length);
     $('qb-results-heading').textContent = category === 'all' ? MSG.allQuestions : MSG.labels[category];
@@ -286,6 +290,7 @@
     if (syncUrl) {
       const url = new URL(location.href);
       if (category === 'all') url.searchParams.delete('category'); else url.searchParams.set('category', category);
+      if (completion === 'all') url.searchParams.delete('completion'); else url.searchParams.set('completion', completion);
       url.searchParams.delete('question_language');
       if (input.value.trim()) url.searchParams.set('q', input.value.trim()); else url.searchParams.delete('q');
       if (selectedLevel() === 'all') url.searchParams.delete('difficulty'); else url.searchParams.set('difficulty', selectedLevel());
@@ -295,6 +300,7 @@
 
   function restoreFilters() {
     const params = new URLSearchParams(location.search);
+    completion = ['done', 'not_done'].includes(params.get('completion')) ? params.get('completion') : 'all';
     category = chips.some(chip => chip.dataset.category === params.get('category')) ? params.get('category') : 'all';
     if (languageSelect) languageSelect.value = ['vi', 'en'].includes(params.get('question_language')) ? params.get('question_language') : 'all';
     input.value = params.get('q') || '';
@@ -316,6 +322,8 @@
       chips[next].click();
     });
   });
+
+  completionButtons.forEach(button => button.addEventListener('click', () => { completion = button.dataset.completion; filter(); }));
 
   let slashShortcutAt = 0;
   let slashPreValue = '';
@@ -354,6 +362,7 @@
   function clearFilters({ clearSearch = false } = {}) {
     if (clearSearch) input.value = '';
     category = 'all';
+    completion = 'all';
     if (languageSelect) languageSelect.value = 'all';
     difficulty.value = 0;
     filter();

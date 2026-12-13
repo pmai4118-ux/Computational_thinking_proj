@@ -26,3 +26,11 @@ Kiểm tra tổng phút không mất, giới hạn buổi, đủ tuần 4/8, ph�
 - Script trình duyệt đạt 5 nhóm kiểm tra, không có lỗi JavaScript; có kiểm tra cấu hình 4/8 tuần, reload giữ ngày, mở bài/câu hỏi và giao diện Replay ở 390px.
 
 Bằng chứng: [lịch tuần 8](../../outputs/daily-exit-2026-12-13/configured-eight-weeks.png), [Kho câu hỏi](../../outputs/daily-exit-2026-12-13/question-bank-cards.png), [Replay](../../outputs/daily-exit-2026-12-13/replay-cards.png), [Replay mobile](../../outputs/daily-exit-2026-12-13/replay-cards-mobile.png).
+
+## Bộ lọc trạng thái Kho câu hỏi
+
+- Thêm nhóm nút Tất cả / Đã làm / Chưa làm căn phải hàng kết quả. Trên mobile nhóm nút tự xuống dòng và vẫn căn phải.
+- Dữ liệu lọc dựa trên practiced từ bài đã nộp; kết hợp với tìm kiếm, dạng câu hỏi và độ khó. Số kết quả và trạng thái rỗng cập nhật theo tất cả điều kiện.
+- Trạng thái được lưu trong query completion, giữ lại sau reload. Nút xóa bộ lọc đặt lại trạng thái về Tất cả.
+- Nhãn Đã làm dùng token trạng thái xanh lá, Chưa làm dùng token xám; vẫn có chữ để nhận biết ngoài màu sắc. Nhóm nút có aria-pressed và focus bàn phím.
+- Đã đạt 19 test trang/template và 92 test JavaScript. Script trình duyệt kiểm tra đủ ba trạng thái, reload, số lượng thẻ, căn phải và không tràn ngang trên màn hình 390px.

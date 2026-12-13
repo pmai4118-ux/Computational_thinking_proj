@@ -90,6 +90,11 @@
       <div class="qb-results-bar">
         <h2 id="qb-results-heading" data-i18n="qb.cat_all">{{ t('qb.cat_all') }}</h2>
         <p id="qb-count-display" role="status" aria-live="polite" data-i18n="qb.summary_count" data-i18n-params='{{ {'count': questions_data.total} | tojson }}'>{{ t('qb.summary_count', count=questions_data.total) }}</p>
+        <div class="qb-completion-filter" role="group" aria-label="{{ 'Completion status' if is_en else 'Trạng thái làm bài' }}">
+          <button type="button" data-completion="all" aria-pressed="true">{{ 'All' if is_en else 'Tất cả' }}</button>
+          <button type="button" data-completion="done" aria-pressed="false">{{ 'Done' if is_en else 'Đã làm' }}</button>
+          <button type="button" data-completion="not_done" aria-pressed="false">{{ 'Not done' if is_en else 'Chưa làm' }}</button>
+        </div>
       </div>
       {% if not account_authenticated %}
       <div class="qb-access-note">
@@ -103,7 +108,7 @@
         {% set copy_id = q.id | replace('.vi.v1', '.v1') | replace('.en.v1', '.v1') %}
         {% set card_copy = question_card_copy.by_id.get(copy_id, {}).get(current_lang()) %}
         {% set source = q.source or {} %}
-        <article class="qb-card" data-category="{{ q.category }}" data-id="{{ q.id }}"
+        <article class="qb-card" data-category="{{ q.category }}" data-id="{{ q.id }}" data-practiced="{{ 'true' if q.practiced else 'false' }}"
           data-difficulty="{{ q.difficulty }}" data-language="{{ q.display_language or q.language }}"
           data-criteria-count="{{ q.criteria_count | default(0) }}"
           data-search-text="{{ [q.prompt, q.skill_labels | join(' '), q.company or '', source.get('author') or '', source.get('id') or ''] | join(' ') }}">
