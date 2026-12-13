@@ -261,6 +261,7 @@ class SessionViewDTO(BaseModel):
     selection_notice: str | None = None
     slot_categories: tuple[str, ...] = ()
     evaluation_timing: EvaluationTiming = EvaluationTiming.PER_QUESTION
+    elapsed_seconds: int = Field(default=0, ge=0)
     demo_mode_label: str | None = None
     progress: SessionProgressDTO
     current_question: QuestionPromptDTO | None = None
@@ -276,12 +277,26 @@ class SaveDraftRequest(BaseModel):
     question_version: int = Field(ge=1)
     text: str = Field(max_length=20000)
     keep_in_history: bool = False
+    elapsed_seconds: int | None = Field(default=None, ge=0, le=86400)
 
 
 class SaveDraftResponse(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     text: str
+
+
+class RecordSessionElapsedRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    elapsed_seconds: int = Field(ge=0, le=86400)
+
+
+class RecordSessionElapsedResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    session_id: SessionId = Field(min_length=1)
+    elapsed_seconds: int = Field(ge=0)
 
 
 class SubmitAnswerRequest(BaseModel):
@@ -291,6 +306,7 @@ class SubmitAnswerRequest(BaseModel):
     question_version: int = Field(ge=1)
     client_submission_id: str = Field(min_length=1, max_length=128)
     text: str = Field(min_length=1, max_length=20000)
+    elapsed_seconds: int | None = Field(default=None, ge=0, le=86400)
 
     @field_validator("text")
     @classmethod
@@ -478,12 +494,14 @@ class NextQuestionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     from_question_index: int = Field(ge=0)
+    elapsed_seconds: int | None = Field(default=None, ge=0, le=86400)
 
 
 class EndSessionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     reason: str = Field(default="student_requested", min_length=1)
+    elapsed_seconds: int | None = Field(default=None, ge=0, le=86400)
 
 
 class QuestionOutcomeSummaryDTO(BaseModel):
@@ -754,6 +772,8 @@ __all__ = [
     "QuestionOutcomeSummaryDTO",
     "QuestionPromptDTO",
     "RecentCriterionScoreDTO",
+    "RecordSessionElapsedRequest",
+    "RecordSessionElapsedResponse",
     "ReportFindingDTO",
     "ReportQuestionDetailDTO",
     "SaveDraftRequest",

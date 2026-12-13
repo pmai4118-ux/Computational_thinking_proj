@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 from fastapi import APIRouter, Request, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from source.Control.auth_controller import (
@@ -30,6 +31,7 @@ from source.view.pages import create_template_environment
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 MAX_AUTH_BODY = 32 * 1024
+PENDING_REG_COOKIE_NAME = "interview_pending_reg"
 CAREER_STAGE_LABELS = {
     "intern": "Sinh viên thực tập",
     "fresher": "Mới tốt nghiệp",
@@ -196,6 +198,31 @@ def _set_owner_cookie(response: Response, request: Request, token: str) -> None:
     )
 
 
+def _set_pending_cookie(
+    response: Response, request: Request, token: str, *, max_age: int
+) -> None:
+    response.headers["Cache-Control"] = "private, no-store"
+    response.set_cookie(
+        PENDING_REG_COOKIE_NAME,
+        token,
+        max_age=max_age,
+        path="/auth",
+        secure=request.url.scheme == "https",
+        httponly=True,
+        samesite="lax",
+    )
+
+
+def _clear_pending_cookie(response: Response, request: Request) -> None:
+    response.delete_cookie(
+        PENDING_REG_COOKIE_NAME,
+        path="/auth",
+        secure=request.url.scheme == "https",
+        httponly=True,
+        samesite="lax",
+    )
+
+
 def _account_response(
     request: Request,
     controller: AuthController,
@@ -255,8 +282,11 @@ def _render_auth(
     *,
     mode: str,
     error_message: str | None = None,
+    status_message: str | None = None,
     display_name: str = "",
     email: str = "",
+    cooldown_seconds: int = 0,
+    otp_ttl_minutes: int | None = None,
     next_url: str = "/auth/account",
     code: int = 200,
 ) -> HTMLResponse:
@@ -269,6 +299,10 @@ def _render_auth(
             display_name=display_name,
             email=email,
             error_message=error_message,
+            status_message=status_message,
+            cooldown_seconds=max(0, int(cooldown_seconds)),
+            otp_ttl_minutes=otp_ttl_minutes or controller.otp_ttl_minutes,
+            email_verification_required=controller.email_verification_required,
             next_url=_safe_next(next_url),
         ),
         status_code=code,
@@ -332,6 +366,25 @@ def build_auth_pages_router(
             form = await _form(request)
             if form.get("password", "") != form.get("password_confirm", ""):
                 raise AuthError("Hai mật khẩu chưa trùng khớp.")
+            if controller.email_verification_required:
+                pending_token, _, _ = await run_in_threadpool(
+                    controller.start_registration_verification,
+                    form.get("display_name", ""),
+                    form.get("email", ""),
+                    form.get("password", ""),
+                    request.cookies.get(OWNER_COOKIE_NAME),
+                    language=get_current_lang(),
+                )
+                safe_next = _safe_next(form.get("next"))
+                verify_url = "/auth/verify-email?" + urlencode({"next": safe_next})
+                response = RedirectResponse(verify_url, status_code=status.HTTP_303_SEE_OTHER)
+                _set_pending_cookie(
+                    response,
+                    request,
+                    pending_token,
+                    max_age=max(controller.otp_ttl_minutes * 60, 3600),
+                )
+                return response
             account, owner_token = controller.register(
                 form.get("display_name", ""), form.get("email", ""), form.get("password", ""),
                 request.cookies.get(OWNER_COOKIE_NAME),
@@ -370,6 +423,199 @@ def build_auth_pages_router(
         response = RedirectResponse(destination, status_code=status.HTTP_303_SEE_OTHER)
         _set_owner_cookie(response, request, owner_token)
         return response
+
+    @router.get("/auth/verify-email", response_class=HTMLResponse)
+    def verify_email_page(
+        request: Request,
+        next: str | None = None,
+        resent: str | None = None,
+    ) -> Response:
+        if controller.account_for_owner_token(request.cookies.get(OWNER_COOKIE_NAME)):
+            return RedirectResponse(
+                _safe_next(next, default="/auth/account"), status_code=status.HTTP_303_SEE_OTHER
+            )
+        pending_token = request.cookies.get(PENDING_REG_COOKIE_NAME)
+        pending_info = controller.get_pending_registration_status(pending_token)
+        if pending_info is None:
+            register_url = "/auth/register?" + urlencode(
+                {"next": _safe_next(next, default="/auth/account")}
+            )
+            response = RedirectResponse(register_url, status_code=status.HTTP_303_SEE_OTHER)
+            _clear_pending_cookie(response, request)
+            return response
+        email, cooldown_seconds = pending_info
+        status_message = (
+            "Đã gửi mã xác nhận mới tới email của bạn." if resent == "1" else None
+        )
+        return _render_auth(
+            request,
+            controller,
+            mode="verify",
+            email=email,
+            status_message=status_message,
+            cooldown_seconds=cooldown_seconds,
+            next_url=next or "/auth/account",
+        )
+
+    @router.post("/auth/verify-email", response_class=HTMLResponse)
+    async def verify_email_submit(request: Request) -> Response:
+        pending_token = request.cookies.get(PENDING_REG_COOKIE_NAME)
+        pending_info = controller.get_pending_registration_status(pending_token)
+        if not _same_origin(request):
+            if pending_info is not None:
+                return _render_auth(
+                    request,
+                    controller,
+                    mode="verify",
+                    email=pending_info[0],
+                    cooldown_seconds=pending_info[1],
+                    error_message="Yêu cầu không hợp lệ. Hãy tải lại trang.",
+                    next_url=_safe_next(
+                        request.query_params.get("next"), default="/auth/account"
+                    ),
+                    code=403,
+                )
+            return _render_auth(
+                request,
+                controller,
+                mode="register",
+                error_message="Yêu cầu không hợp lệ. Hãy tải lại trang.",
+                next_url=_safe_next(request.query_params.get("next"), default="/auth/account"),
+                code=403,
+            )
+        try:
+            form = await _form(request)
+            _, owner_token = controller.verify_registration_otp(
+                pending_token, form.get("code", "")
+            )
+        except AccountExistsError:
+            response = _render_auth(
+                request,
+                controller,
+                mode="login",
+                error_message="Email này đã có tài khoản. Hãy đăng nhập.",
+                email=pending_info[0] if pending_info is not None else "",
+                next_url=_safe_next(
+                    form.get("next") if "form" in locals() else request.query_params.get("next"),
+                    default="/auth/account",
+                ),
+                code=409,
+            )
+            _clear_pending_cookie(response, request)
+            return response
+        except AuthError as error:
+            next_candidate = (
+                form.get("next") if "form" in locals() else request.query_params.get("next")
+            )
+            refreshed = controller.get_pending_registration_status(pending_token)
+            if refreshed is None:
+                response = _render_auth(
+                    request,
+                    controller,
+                    mode="register",
+                    error_message=str(error),
+                    next_url=_safe_next(next_candidate, default="/auth/account"),
+                    code=400,
+                )
+                _clear_pending_cookie(response, request)
+                return response
+            return _render_auth(
+                request,
+                controller,
+                mode="verify",
+                email=refreshed[0],
+                cooldown_seconds=refreshed[1],
+                error_message=str(error),
+                next_url=_safe_next(next_candidate, default="/auth/account"),
+                code=400,
+            )
+
+        destination = _safe_next(form.get("next"))
+        if destination in ("/", "/dashboard", "/auth/account", "/setup", "/interview"):
+            destination = "/goals"
+        response = RedirectResponse(destination, status_code=status.HTTP_303_SEE_OTHER)
+        _set_owner_cookie(response, request, owner_token)
+        _clear_pending_cookie(response, request)
+        return response
+
+    @router.post("/auth/verify-email/resend", response_class=HTMLResponse)
+    async def verify_email_resend(request: Request) -> Response:
+        pending_token = request.cookies.get(PENDING_REG_COOKIE_NAME)
+        pending_info = controller.get_pending_registration_status(pending_token)
+        if not _same_origin(request):
+            if pending_info is not None:
+                return _render_auth(
+                    request,
+                    controller,
+                    mode="verify",
+                    email=pending_info[0],
+                    cooldown_seconds=pending_info[1],
+                    error_message="Yêu cầu không hợp lệ. Hãy tải lại trang.",
+                    next_url=_safe_next(
+                        request.query_params.get("next"), default="/auth/account"
+                    ),
+                    code=403,
+                )
+            return _render_auth(
+                request,
+                controller,
+                mode="register",
+                error_message="Yêu cầu không hợp lệ. Hãy tải lại trang.",
+                next_url=_safe_next(request.query_params.get("next"), default="/auth/account"),
+                code=403,
+            )
+        try:
+            form = await _form(request)
+            await run_in_threadpool(
+                controller.resend_registration_otp,
+                pending_token,
+                language=get_current_lang(),
+            )
+        except AccountExistsError:
+            response = _render_auth(
+                request,
+                controller,
+                mode="login",
+                error_message="Email này đã có tài khoản. Hãy đăng nhập.",
+                email=pending_info[0] if pending_info is not None else "",
+                next_url=_safe_next(
+                    form.get("next") if "form" in locals() else request.query_params.get("next"),
+                    default="/auth/account",
+                ),
+                code=409,
+            )
+            _clear_pending_cookie(response, request)
+            return response
+        except AuthError as error:
+            next_candidate = (
+                form.get("next") if "form" in locals() else request.query_params.get("next")
+            )
+            refreshed = controller.get_pending_registration_status(pending_token)
+            if refreshed is None:
+                response = _render_auth(
+                    request,
+                    controller,
+                    mode="register",
+                    error_message=str(error),
+                    next_url=_safe_next(next_candidate, default="/auth/account"),
+                    code=400,
+                )
+                _clear_pending_cookie(response, request)
+                return response
+            return _render_auth(
+                request,
+                controller,
+                mode="verify",
+                email=refreshed[0],
+                cooldown_seconds=refreshed[1],
+                error_message=str(error),
+                next_url=_safe_next(next_candidate, default="/auth/account"),
+                code=429 if "thời gian chờ" in str(error) else 400,
+            )
+
+        safe_next = _safe_next(form.get("next"))
+        verify_url = "/auth/verify-email?" + urlencode({"next": safe_next, "resent": "1"})
+        return RedirectResponse(verify_url, status_code=status.HTTP_303_SEE_OTHER)
 
     @router.post("/auth/login", response_class=HTMLResponse)
     async def login(request: Request) -> Response:

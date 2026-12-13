@@ -19,9 +19,6 @@
           <span class="v2-home-brand__name">interviewUS</span>
         </span>
       </a>
-      {% if demo_mode_label %}
-        <span class="v2-demo-chip" data-i18n-phrase="{{ demo_mode_label }}">{{ demo_mode_label | tr }}</span>
-      {% endif %}
     </div>
 
     {% if account_authenticated %}
@@ -60,8 +57,6 @@
       <span class="v2-home-eyebrow-chip" data-i18n-phrase="Luyện tự luận phỏng vấn Backend · Tiếng Việt">{{ 'Luyện tự luận phỏng vấn Backend · Tiếng Việt' | tr }}</span>
 
       <h1 id="welcome-heading" class="v2-home-hero__title" data-i18n-phrase="Luyện trả lời kỹ thuật có căn cứ từ chính bài làm của bạn.">{{ 'Luyện trả lời kỹ thuật có căn cứ từ chính bài làm của bạn.' | tr }}</h1>
-
-      <p class="v2-home-hero__lead" data-i18n-phrase="Trả lời tình huống Backend bằng tiếng Việt. Mỗi tiêu chí rubric được đối chiếu với đúng câu chữ bạn viết, nên bạn biết vì sao mình được điểm và cần bổ sung gì.">{{ 'Trả lời tình huống Backend bằng tiếng Việt. Mỗi tiêu chí rubric được đối chiếu với đúng câu chữ bạn viết, nên bạn biết vì sao mình được điểm và cần bổ sung gì.' | tr }}</p>
 
       <div class="v2-home-hero__actions">
         {% if account_authenticated %}
@@ -230,7 +225,6 @@
       {{ brand_symbol('v2-home-brand__mark', 24) }}
       <span><strong>interviewUS</strong> · <span data-i18n="footer.copyright">{{ t('footer.copyright') }}</span></span>
     </div>
-    <p class="v2-public-footer__license" data-i18n-phrase="Ngân hàng câu hỏi và bài tập từ nguồn mở có giấy phép đã xác minh (MIT, CC BY-NC-SA, PostgreSQL).">{{ 'Ngân hàng câu hỏi và bài tập từ nguồn mở có giấy phép đã xác minh (MIT, CC BY-NC-SA, PostgreSQL).' | tr }}</p>
   </div>
 </footer>
 {% endblock %}

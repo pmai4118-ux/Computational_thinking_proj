@@ -13,4 +13,19 @@ class Account:
     display_name: str = ""
 
 
-__all__ = ["Account"]
+@dataclass(frozen=True, slots=True)
+class PendingRegistration:
+    """Short-lived unverified account registration waiting for 6-digit email OTP confirmation."""
+
+    email: str
+    display_name: str
+    password_hash: str
+    code_hash: str
+    created_at: datetime
+    expires_at: datetime
+    last_sent_at: datetime
+    attempts: int = 0
+    anonymous_owner_token_hash: str | None = None
+
+
+__all__ = ["Account", "PendingRegistration"]

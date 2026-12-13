@@ -71,18 +71,18 @@
         </div>
       </section>
 
-      <div class="qb-difficulty-filter">
-        <label for="qb-difficulty" class="qb-difficulty-label" data-i18n="qb.diff_label">{{ t('qb.diff_label') }}</label>
-        {% set levels = [('all', t('qb.diff.all'))] + (difficulty_labels.items() | list) %}
-        <div class="qb-scale">
-          <div class="qb-scale__ticks" aria-hidden="true">
-            {% for key, label in levels %}
-            <span data-level="{{ key }}" data-label="{{ label }}"></span>
-            {% endfor %}
-          </div>
-          <input type="range" id="qb-difficulty" min="0" max="{{ levels|length - 1 }}" step="1" value="0" aria-valuetext="{{ levels[0][1] }}">
+      <div class="qb-difficulty-filter" role="group" aria-labelledby="qb-difficulty-label">
+        <span id="qb-difficulty-label" class="qb-difficulty-label" data-i18n="qb.diff_label">{{ t('qb.diff_label') }}</span>
+        <div class="qb-difficulty-checks" id="qb-difficulty">
+          <label class="qb-difficulty-option">
+            <input type="checkbox" class="qb-difficulty-checkbox" name="difficulty" value="foundational" data-level="foundational">
+            <span data-i18n="qb.diff.foundational">{{ t('qb.diff.foundational') }}</span>
+          </label>
+          <label class="qb-difficulty-option">
+            <input type="checkbox" class="qb-difficulty-checkbox" name="difficulty" value="applied" data-level="applied">
+            <span data-i18n="qb.diff.applied">{{ t('qb.diff.applied') }}</span>
+          </label>
         </div>
-        <output id="qb-difficulty-value" for="qb-difficulty">{{ levels[0][1] }}</output>
       </div>
     </div>
 

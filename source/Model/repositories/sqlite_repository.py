@@ -235,6 +235,10 @@ class SQLiteRepositoryStore:
                     conn.execute("ALTER TABLE sessions ADD COLUMN jd_analysis_id TEXT;")
                 if "selection_notice" not in columns:
                     conn.execute("ALTER TABLE sessions ADD COLUMN selection_notice TEXT;")
+                if "elapsed_seconds" not in columns:
+                    conn.execute(
+                        "ALTER TABLE sessions ADD COLUMN elapsed_seconds INTEGER NOT NULL DEFAULT 0;"
+                    )
 
                 job_cols = {row[1] for row in conn.execute("PRAGMA table_info(job_analyses);")}
                 if "detected_meta_json" not in job_cols:
@@ -807,6 +811,11 @@ class SQLiteRepositoryStore:
             blueprint_id=row["blueprint_id"] if "blueprint_id" in keys else None,
             jd_analysis_id=row["jd_analysis_id"] if "jd_analysis_id" in keys else None,
             selection_notice=row["selection_notice"] if "selection_notice" in keys else None,
+            elapsed_seconds=(
+                max(0, int(row["elapsed_seconds"]))
+                if "elapsed_seconds" in keys and row["elapsed_seconds"] is not None
+                else 0
+            ),
         )
 
     def create_session(self, session: Session) -> Session:
@@ -826,8 +835,9 @@ class SQLiteRepositoryStore:
                         id, owner_token_hash, role, level, language, state,
                         question_refs_json, current_index, answer_refs_json,
                         created_at, updated_at, evaluation_timing,
-                        session_kind, track, blueprint_id, jd_analysis_id, selection_notice
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                        session_kind, track, blueprint_id, jd_analysis_id, selection_notice,
+                        elapsed_seconds
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
                     """,
                     (
                         session.id,
@@ -847,6 +857,7 @@ class SQLiteRepositoryStore:
                         session.blueprint_id,
                         session.jd_analysis_id,
                         session.selection_notice,
+                        session.elapsed_seconds,
                     ),
                 )
         except sqlite3.IntegrityError as error:
@@ -906,7 +917,8 @@ class SQLiteRepositoryStore:
                     track = ?,
                     blueprint_id = ?,
                     jd_analysis_id = ?,
-                    selection_notice = ?
+                    selection_notice = ?,
+                    elapsed_seconds = MAX(elapsed_seconds, ?)
                 WHERE id = ?;
                 """,
                 (
@@ -925,12 +937,33 @@ class SQLiteRepositoryStore:
                     session.blueprint_id,
                     session.jd_analysis_id,
                     session.selection_notice,
+                    session.elapsed_seconds,
                     session.id,
                 ),
             )
             if cursor.rowcount == 0:
                 raise RecordNotFoundError(f"Session {session.id} does not exist.")
         return session
+
+    def record_session_elapsed(self, session_id: SessionId, elapsed_seconds: int) -> Session:
+        """Persist cumulative active interview seconds monotonically while session is in progress."""
+        safe_seconds = max(0, int(elapsed_seconds))
+        with self._connect() as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT * FROM sessions WHERE id = ?;", (session_id,)).fetchone()
+            if row is None:
+                raise RecordNotFoundError(f"Session {session_id} does not exist.")
+            session = self._row_to_session(row)
+            if session.state is not SessionState.IN_PROGRESS:
+                return session
+            next_elapsed = max(session.elapsed_seconds, safe_seconds)
+            if next_elapsed == session.elapsed_seconds:
+                return session
+            conn.execute(
+                "UPDATE sessions SET elapsed_seconds = MAX(elapsed_seconds, ?) WHERE id = ? AND state = 'in_progress';",
+                (next_elapsed, session_id),
+            )
+            return replace(session, elapsed_seconds=next_elapsed)
 
     def resume_ended_session(self, session_id: SessionId) -> Session:
         """Repair a legacy ended session without overwriting concurrent updates."""

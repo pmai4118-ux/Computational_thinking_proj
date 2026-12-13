@@ -38,6 +38,10 @@
       vi: 'Mật khẩu cần có ít nhất 8 ký tự.',
       en: 'Password must be at least 8 characters.',
     },
+    otp_invalid: {
+      vi: 'Nhập đúng mã xác nhận gồm 6 chữ số từ email.',
+      en: 'Enter the 6-digit verification code from your email.',
+    },
   };
 
   function validationText(code) {
@@ -223,11 +227,24 @@
   const passwordError = document.getElementById('auth-password-error');
   const confirmation = document.getElementById('auth-password-confirm');
   const confirmError = document.getElementById('auth-confirm-error');
+  const otpInput = document.getElementById('auth-otp');
+  const otpError = document.getElementById('auth-otp-error');
+  const resendButton = document.querySelector('[data-otp-resend-btn]');
+  const resendLabel = resendButton?.querySelector?.('[data-otp-resend-label]') || null;
   const submit = form.querySelector?.('[type="submit"]') || null;
   const label = submit?.querySelector?.('[data-auth-submit-label]') || null;
-  const defaultLabel = () =>
-    window.__I18N__?.t(form.dataset.authMode === 'register' ? 'header.register' : 'header.login') ||
-    (label ? label.textContent : '');
+  const defaultLabel = () => {
+    if (form.dataset.authMode === 'verify') {
+      return ui('auth.otp_submit', isEnLocale() ? 'Verify & complete registration' : 'Xác nhận & hoàn tất đăng ký');
+    }
+    if (form.dataset.authMode === 'register' && form.dataset.emailOtp === 'true') {
+      return ui('auth.otp_register_submit', isEnLocale() ? 'Continue & send code' : 'Tiếp tục & gửi mã xác nhận');
+    }
+    return (
+      window.__I18N__?.t(form.dataset.authMode === 'register' ? 'header.register' : 'header.login') ||
+      (label ? label.textContent : '')
+    );
+  };
   let submitting = false;
   window.__I18N__?.registerGuard(() => !submitting);
 
@@ -271,8 +288,42 @@
     return Boolean(trimmed) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed);
   }
 
+  let resendRemaining = Math.max(0, Number.parseInt(resendButton?.dataset?.cooldownSeconds || '0', 10) || 0);
+  let resendTimer = null;
+
+  function renderResendState() {
+    if (!resendButton) return;
+    if (resendRemaining > 0) {
+      resendButton.disabled = true;
+      const text =
+        window.__I18N__?.t('auth.otp_resend_wait', { seconds: resendRemaining }) ||
+        (isEnLocale() ? `Resend in ${resendRemaining}s` : `Gửi lại sau ${resendRemaining}s`);
+      if (resendLabel) resendLabel.textContent = text;
+      else resendButton.textContent = text;
+    } else {
+      resendButton.disabled = false;
+      const text = ui('auth.otp_resend', isEnLocale() ? 'Resend code' : 'Gửi lại mã');
+      if (resendLabel) resendLabel.textContent = text;
+      else resendButton.textContent = text;
+    }
+  }
+
+  if (resendButton) {
+    renderResendState();
+    if (resendRemaining > 0) {
+      resendTimer = window.setInterval(() => {
+        resendRemaining = Math.max(0, resendRemaining - 1);
+        renderResendState();
+        if (resendRemaining <= 0 && resendTimer !== null) {
+          window.clearInterval(resendTimer);
+          resendTimer = null;
+        }
+      }, 1000);
+    }
+  }
+
   document.addEventListener('ui:locale-changed', () => {
-    for (const errNode of [nameError, emailError, passwordError]) {
+    for (const errNode of [nameError, emailError, passwordError, otpError]) {
       if (errNode && !errNode.hidden && errNode.dataset.validationCode) {
         errNode.textContent = validationText(errNode.dataset.validationCode);
       }
@@ -283,6 +334,14 @@
         isEnLocale() ? 'The passwords do not match.' : 'Hai mật khẩu chưa trùng khớp.'
       );
     }
+    renderResendState();
+  });
+
+  otpInput?.addEventListener('input', () => {
+    const digits = otpInput.value.replace(/\D+/g, '').slice(0, 6);
+    if (otpInput.value !== digits) otpInput.value = digits;
+    clearServerAlert();
+    clearFieldError(otpInput, otpError);
   });
 
   nameInput?.addEventListener('input', () => {
@@ -311,6 +370,18 @@
 
     let firstInvalid = null;
     const isRegister = form.dataset.authMode === 'register';
+    const isVerify = form.dataset.authMode === 'verify';
+
+    if (isVerify && otpInput) {
+      const digits = otpInput.value.replace(/\D+/g, '').slice(0, 6);
+      otpInput.value = digits;
+      if (!/^\d{6}$/.test(digits)) {
+        showFieldError(otpInput, otpError, 'otp_invalid');
+        firstInvalid = firstInvalid || otpInput;
+      } else {
+        clearFieldError(otpInput, otpError);
+      }
+    }
 
     if (isRegister && nameInput) {
       if (!nameInput.value.trim()) {
@@ -371,10 +442,16 @@
     form.setAttribute('aria-busy', 'true');
     if (submit) submit.disabled = true;
     if (label) {
-      label.textContent =
-        isRegister
-          ? ui('phrase.1f6d46308721', 'Đang tạo tài khoản…')
-          : ui('phrase.354f1c4951bc', 'Đang đăng nhập…');
+      if (isVerify) {
+        label.textContent = ui('auth.otp_submitting', isEnLocale() ? 'Verifying…' : 'Đang xác nhận…');
+      } else if (isRegister && form.dataset.emailOtp === 'true') {
+        label.textContent = ui('auth.otp_sending', isEnLocale() ? 'Sending verification code…' : 'Đang gửi mã xác nhận…');
+      } else {
+        label.textContent =
+          isRegister
+            ? ui('phrase.1f6d46308721', 'Đang tạo tài khoản…')
+            : ui('phrase.354f1c4951bc', 'Đang đăng nhập…');
+      }
     }
   });
 

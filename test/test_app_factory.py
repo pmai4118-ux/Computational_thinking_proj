@@ -65,7 +65,8 @@ def test_f05_create_app_swaps_fake_repositories_and_provider_without_touching_sq
 
         home = client.get("/")
         assert home.status_code == 200
-        assert "Dữ liệu minh họa" in home.text
+        assert "interviewUS" in home.text
+        assert "Dữ liệu minh họa" not in home.text
 
         unauth_created = client.post("/api/sessions", json={})
         assert unauth_created.status_code == 401

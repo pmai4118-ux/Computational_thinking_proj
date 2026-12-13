@@ -10,19 +10,14 @@
   const page = $('qb-page');
   const workspace = $('qb-workspace');
   const cards = [...grid.querySelectorAll('.qb-card')];
-  grid.addEventListener('click', event => {
-    const open = event.target.closest('[data-open-question]');
-    if (open) { event.stopPropagation(); open.closest('.qb-card').querySelector('.js-qb-detail').click(); }
-  });
   const availableLevels = new Set(cards.map(card => card.dataset.difficulty));
   const chips = [...document.querySelectorAll('.qb-chip')];
-  const levels = [...document.querySelectorAll('.qb-scale [data-level]')];
+  const difficultyCheckboxes = [...document.querySelectorAll('.qb-difficulty-checkbox')];
   const rail = $('qb-filter-scroll');
   const input = $('qb-search-input');
   const languageSelect = $('qb-language');
   const clearSearchBtn = $('qb-search-clear');
   const difficulty = $('qb-difficulty');
-  const difficultyValue = $('qb-difficulty-value');
   const filterToggle = $('qb-filter-toggle');
   const filterPanel = $('qb-filter-panel');
   const filterCount = $('qb-filter-count');
@@ -190,8 +185,6 @@
     card.querySelectorAll('.js-qb-detail, .qb-card__excerpt').forEach(text => formatPrompt(text, text.textContent));
   });
 
-  const completionButtons = [...document.querySelectorAll('[data-completion]')];
-  let completion = 'all';
   let category = 'all', selectedQuestion = null, returnFocus = null, drawerOpen = false;
   let requestController = null, requestVersion = 0, practicePending = false;
 
@@ -223,16 +216,8 @@
     updatePrevNextState();
   }
 
-  function selectedLevel() {
-    return levels[difficulty.value].dataset.level;
-  }
-
-  function syncDifficulty() {
-    const index = Number(difficulty.value);
-    const label = levels[index].dataset.label;
-    difficultyValue.value = label;
-    difficulty.setAttribute('aria-valuetext', label);
-    levels.forEach((level, i) => level.classList.toggle('is-past', i < index));
+  function selectedDifficulties() {
+    return difficultyCheckboxes.filter(cb => cb.checked).map(cb => cb.value);
   }
 
   function updateClearSearch() {
@@ -245,7 +230,8 @@
   }
 
   function updateActiveFilters() {
-    const count = Number(category !== 'all') + Number(selectedLevel() !== 'all') + Number(completion !== 'all');
+    const chosenLevels = selectedDifficulties();
+    const count = Number(category !== 'all') + Number(chosenLevels.length > 0);
     if (filterCount) {
       filterCount.textContent = count ? `(${count})` : '';
       filterCount.hidden = count === 0;
@@ -256,15 +242,15 @@
   function filter({ syncUrl = true } = {}) {
     const term = normalize(input.value.trim());
     const langVal = document.documentElement.lang;
+    const chosenLevels = selectedDifficulties();
     updateClearSearch();
     updateActiveFilters();
-    syncDifficulty();
     let count = 0;
     cards.forEach(card => {
+      const matchesDifficulty = chosenLevels.length === 0 || chosenLevels.includes(card.dataset.difficulty);
       const visible = (category === 'all' || card.dataset.category === category)
         && (langVal === 'all' || card.dataset.language === langVal)
-        && (selectedLevel() === 'all' || card.dataset.difficulty === selectedLevel())
-        && (completion === 'all' || (card.dataset.practiced === 'true') === (completion === 'done'))
+        && matchesDifficulty
         && (!term || searchable.get(card).includes(term));
       card.hidden = !visible;
       if (visible) count++;
@@ -274,11 +260,10 @@
       chip.classList.toggle('is-active', active);
       chip.setAttribute('aria-pressed', String(active));
     });
-    completionButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.completion === completion)));
     if (rail) rail.dataset.category = category;
     $('qb-count-display').textContent = MSG.showingCount(count, cards.length);
     $('qb-results-heading').textContent = category === 'all' ? MSG.allQuestions : MSG.labels[category];
-    const emptyLevel = selectedLevel() !== 'all' && !availableLevels.has(selectedLevel());
+    const emptyLevel = chosenLevels.length > 0 && chosenLevels.every(level => !availableLevels.has(level));
     $('qb-empty-level').hidden = !emptyLevel;
     $('qb-empty').hidden = count > 0 || emptyLevel;
     if (drawerOpen && cardById.get(selectedQuestion)?.hidden) {
@@ -290,21 +275,27 @@
     if (syncUrl) {
       const url = new URL(location.href);
       if (category === 'all') url.searchParams.delete('category'); else url.searchParams.set('category', category);
-      if (completion === 'all') url.searchParams.delete('completion'); else url.searchParams.set('completion', completion);
       url.searchParams.delete('question_language');
       if (input.value.trim()) url.searchParams.set('q', input.value.trim()); else url.searchParams.delete('q');
-      if (selectedLevel() === 'all') url.searchParams.delete('difficulty'); else url.searchParams.set('difficulty', selectedLevel());
+      if (chosenLevels.length === 0) url.searchParams.delete('difficulty'); else url.searchParams.set('difficulty', chosenLevels.join(','));
       history.replaceState(null, '', url.pathname + url.search + url.hash);
     }
   }
 
   function restoreFilters() {
     const params = new URLSearchParams(location.search);
-    completion = ['done', 'not_done'].includes(params.get('completion')) ? params.get('completion') : 'all';
     category = chips.some(chip => chip.dataset.category === params.get('category')) ? params.get('category') : 'all';
     if (languageSelect) languageSelect.value = ['vi', 'en'].includes(params.get('question_language')) ? params.get('question_language') : 'all';
     input.value = params.get('q') || '';
-    difficulty.value = Math.max(0, levels.findIndex(level => level.dataset.level === params.get('difficulty')));
+    const requestedLevels = new Set(
+      (params.get('difficulty') || '')
+        .split(',')
+        .map(v => v.trim())
+        .filter(Boolean)
+    );
+    difficultyCheckboxes.forEach(cb => {
+      cb.checked = requestedLevels.has(cb.value);
+    });
     filter({ syncUrl: false });
   }
 
@@ -322,8 +313,6 @@
       chips[next].click();
     });
   });
-
-  completionButtons.forEach(button => button.addEventListener('click', () => { completion = button.dataset.completion; filter(); }));
 
   let slashShortcutAt = 0;
   let slashPreValue = '';
@@ -352,19 +341,19 @@
     });
   }
   if (languageSelect) languageSelect.addEventListener('change', () => filter());
-  difficulty.addEventListener('input', () => filter());
+  difficultyCheckboxes.forEach(cb => cb.addEventListener('change', () => filter()));
   $('qb-reset-level').addEventListener('click', () => {
-    difficulty.value = 0;
+    difficultyCheckboxes.forEach(cb => { cb.checked = false; });
     filter();
-    if (difficulty.getClientRects().length) difficulty.focus();
+    const firstBox = difficultyCheckboxes[0];
+    if (firstBox && firstBox.getClientRects().length) firstBox.focus();
     else filterToggle.focus();
   });
   function clearFilters({ clearSearch = false } = {}) {
     if (clearSearch) input.value = '';
     category = 'all';
-    completion = 'all';
     if (languageSelect) languageSelect.value = 'all';
-    difficulty.value = 0;
+    difficultyCheckboxes.forEach(cb => { cb.checked = false; });
     filter();
     input.focus();
   }

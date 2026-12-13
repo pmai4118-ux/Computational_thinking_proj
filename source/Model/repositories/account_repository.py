@@ -10,7 +10,7 @@ from pathlib import Path
 from threading import Lock
 from typing import Iterator, Protocol
 
-from source.Model.account import Account
+from source.Model.account import Account, PendingRegistration
 from source.Model.candidate_profile import CandidateProfile
 from source.Model.practice_goal import PracticeGoal
 from source.Model.repositories.interfaces import RepositoryError
@@ -35,6 +35,11 @@ class AccountRepository(Protocol):
     def rate_limited(self, fingerprints: tuple[str, ...], cutoff: datetime, limit: int) -> bool: ...
     def record_failed_attempt(self, fingerprints: tuple[str, ...], now: datetime) -> None: ...
     def clear_attempts(self, fingerprints: tuple[str, ...]) -> None: ...
+    def save_pending_registration(self, pending: PendingRegistration) -> None: ...
+    def get_pending_registration(self, email: str) -> PendingRegistration | None: ...
+    def increment_pending_registration_attempts(self, email: str) -> int: ...
+    def delete_pending_registration(self, email: str) -> None: ...
+    def purge_expired_pending_registrations(self, now: datetime) -> None: ...
 
 
 class SQLiteAccountRepository:
@@ -81,6 +86,17 @@ class SQLiteAccountRepository:
                     );
                     CREATE INDEX IF NOT EXISTS idx_auth_attempts_recent
                         ON auth_attempts (fingerprint, attempted_at);
+                    CREATE TABLE IF NOT EXISTS pending_registrations (
+                        email TEXT PRIMARY KEY COLLATE NOCASE,
+                        display_name TEXT NOT NULL,
+                        password_hash TEXT NOT NULL,
+                        code_hash TEXT NOT NULL,
+                        created_at TEXT NOT NULL,
+                        expires_at TEXT NOT NULL,
+                        last_sent_at TEXT NOT NULL,
+                        attempts INTEGER NOT NULL DEFAULT 0,
+                        anonymous_owner_token_hash TEXT
+                    );
                     """
                 )
                 columns = {row[1] for row in connection.execute("PRAGMA table_info(accounts)")}
@@ -320,6 +336,81 @@ class SQLiteAccountRepository:
                 f"DELETE FROM auth_attempts WHERE fingerprint IN ({placeholders})", fingerprints
             )
 
+    @staticmethod
+    def _pending_registration(row: sqlite3.Row | None) -> PendingRegistration | None:
+        if row is None:
+            return None
+        return PendingRegistration(
+            email=row["email"],
+            display_name=row["display_name"],
+            password_hash=row["password_hash"],
+            code_hash=row["code_hash"],
+            created_at=datetime.fromisoformat(row["created_at"]),
+            expires_at=datetime.fromisoformat(row["expires_at"]),
+            last_sent_at=datetime.fromisoformat(row["last_sent_at"]),
+            attempts=int(row["attempts"] or 0),
+            anonymous_owner_token_hash=row["anonymous_owner_token_hash"],
+        )
+
+    def save_pending_registration(self, pending: PendingRegistration) -> None:
+        with self._connect() as connection, connection:
+            connection.execute(
+                """INSERT INTO pending_registrations (
+                       email, display_name, password_hash, code_hash,
+                       created_at, expires_at, last_sent_at, attempts,
+                       anonymous_owner_token_hash
+                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(email) DO UPDATE SET
+                       display_name = excluded.display_name,
+                       password_hash = excluded.password_hash,
+                       code_hash = excluded.code_hash,
+                       created_at = excluded.created_at,
+                       expires_at = excluded.expires_at,
+                       last_sent_at = excluded.last_sent_at,
+                       attempts = excluded.attempts,
+                       anonymous_owner_token_hash = excluded.anonymous_owner_token_hash""",
+                (
+                    pending.email,
+                    pending.display_name,
+                    pending.password_hash,
+                    pending.code_hash,
+                    pending.created_at.astimezone(UTC).isoformat(),
+                    pending.expires_at.astimezone(UTC).isoformat(),
+                    pending.last_sent_at.astimezone(UTC).isoformat(),
+                    pending.attempts,
+                    pending.anonymous_owner_token_hash,
+                ),
+            )
+
+    def get_pending_registration(self, email: str) -> PendingRegistration | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM pending_registrations WHERE email = ?", (email,)
+            ).fetchone()
+        return self._pending_registration(row)
+
+    def increment_pending_registration_attempts(self, email: str) -> int:
+        with self._connect() as connection, connection:
+            connection.execute(
+                "UPDATE pending_registrations SET attempts = attempts + 1 WHERE email = ?",
+                (email,),
+            )
+            row = connection.execute(
+                "SELECT attempts FROM pending_registrations WHERE email = ?", (email,)
+            ).fetchone()
+            return int(row["attempts"]) if row is not None else 0
+
+    def delete_pending_registration(self, email: str) -> None:
+        with self._connect() as connection, connection:
+            connection.execute("DELETE FROM pending_registrations WHERE email = ?", (email,))
+
+    def purge_expired_pending_registrations(self, now: datetime) -> None:
+        with self._connect() as connection, connection:
+            connection.execute(
+                "DELETE FROM pending_registrations WHERE expires_at < ?",
+                (now.astimezone(UTC).isoformat(),),
+            )
+
 
 class MemoryAccountRepository:
     """In-memory account store for composition-root tests with injected fake repositories."""
@@ -331,6 +422,7 @@ class MemoryAccountRepository:
         self._profiles: dict[str, CandidateProfile] = {}
         self._goals: dict[str, PracticeGoal] = {}
         self._attempts: list[tuple[str, datetime]] = []
+        self._pending_registrations: dict[str, PendingRegistration] = {}
 
     def find_by_email(self, email: str) -> Account | None:
         with self._lock:
@@ -418,6 +510,39 @@ class MemoryAccountRepository:
         fp_set = set(fingerprints)
         with self._lock:
             self._attempts = [(fp, ts) for fp, ts in self._attempts if fp not in fp_set]
+
+    def save_pending_registration(self, pending: PendingRegistration) -> None:
+        with self._lock:
+            self._pending_registrations[pending.email.casefold()] = pending
+
+    def get_pending_registration(self, email: str) -> PendingRegistration | None:
+        with self._lock:
+            return self._pending_registrations.get(email.casefold())
+
+    def increment_pending_registration_attempts(self, email: str) -> int:
+        key = email.casefold()
+        with self._lock:
+            existing = self._pending_registrations.get(key)
+            if existing is None:
+                return 0
+            updated = replace(existing, attempts=existing.attempts + 1)
+            self._pending_registrations[key] = updated
+            return updated.attempts
+
+    def delete_pending_registration(self, email: str) -> None:
+        with self._lock:
+            self._pending_registrations.pop(email.casefold(), None)
+
+    def purge_expired_pending_registrations(self, now: datetime) -> None:
+        cutoff = now.astimezone(UTC)
+        with self._lock:
+            expired = [
+                key
+                for key, item in self._pending_registrations.items()
+                if item.expires_at.astimezone(UTC) < cutoff
+            ]
+            for key in expired:
+                self._pending_registrations.pop(key, None)
 
 
 __all__ = [

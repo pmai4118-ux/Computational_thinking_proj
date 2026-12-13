@@ -94,7 +94,8 @@ CREATE TABLE IF NOT EXISTS sessions (
     track TEXT NOT NULL DEFAULT 'python_backend',
     blueprint_id TEXT,
     jd_analysis_id TEXT,
-    selection_notice TEXT
+    selection_notice TEXT,
+    elapsed_seconds INTEGER NOT NULL DEFAULT 0 CHECK (elapsed_seconds >= 0)
 );
 
 CREATE INDEX IF NOT EXISTS idx_sessions_owner ON sessions (owner_token_hash);

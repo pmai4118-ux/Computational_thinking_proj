@@ -109,6 +109,7 @@ from source.service.learning_path_service import LearningPathService
 from source.service.learning_journey import LearningJourney
 from source.service.hint_service import HintService
 from source.service.auth_service import AuthService
+from source.service.email_sender import EmailSender, SmtpEmailSender
 from source.service.badge_service import BadgeService
 from source.service.notification_service import NotificationService
 from source.service.providers.factory import (
@@ -227,6 +228,7 @@ def create_app(
     interpreter: EvidenceInterpreter | None = None,
     jd_advisor: JDPrepAdvisor | None = None,
     replay_simulator: ReplaySimulator | None = None,
+    email_sender: EmailSender | None = None,
     auto_seed: bool = True,
 ) -> FastAPI:
     """Configure and connect MVC-S layers at the composition boundary."""
@@ -401,6 +403,22 @@ def create_app(
         if default_store is not None
         else MemoryAccountRepository()
     )
+    email_cfg = resolved_settings.email_verification
+    resolved_email_sender: EmailSender | None = email_sender
+    if (
+        resolved_email_sender is None
+        and email_cfg.smtp_username
+        and email_cfg.smtp_password
+    ):
+        resolved_email_sender = SmtpEmailSender(
+            host=email_cfg.smtp_host,
+            port=email_cfg.smtp_port,
+            username=email_cfg.smtp_username,
+            password=email_cfg.smtp_password.get_secret_value(),
+            from_email=email_cfg.smtp_from_email,
+            use_tls=email_cfg.smtp_use_tls,
+            timeout_seconds=email_cfg.smtp_timeout_seconds,
+        )
     auth_service = AuthService(
         account_repository,
         signing_key=(
@@ -419,6 +437,10 @@ def create_app(
             else None
         ),
         notification_service=notification_service,
+        email_sender=resolved_email_sender,
+        require_email_verification=email_cfg.require_email_otp,
+        otp_ttl_minutes=email_cfg.otp_ttl_minutes,
+        otp_resend_cooldown_seconds=email_cfg.otp_resend_cooldown_seconds,
     )
     if resolved_settings.demo_account_email and resolved_settings.demo_account_password:
         auth_service.ensure_demo_account(
@@ -496,6 +518,8 @@ def create_app(
         "/health",
         "/auth/login",
         "/auth/register",
+        "/auth/verify-email",
+        "/auth/verify-email/resend",
         "/auth/me",
         "/favicon.ico",
     }
@@ -626,9 +650,25 @@ def create_app(
         norm = ref_path.rstrip("/") or "/"
         if norm == "/api" or norm.startswith("/api/"):
             return False
-        if norm in ("/auth", "/auth/login", "/auth/register", "/auth/logout", "/auth/me"):
+        if norm in (
+            "/auth",
+            "/auth/login",
+            "/auth/register",
+            "/auth/verify-email",
+            "/auth/verify-email/resend",
+            "/auth/logout",
+            "/auth/me",
+        ):
             return False
-        if norm.startswith(("/auth/login/", "/auth/register/", "/auth/logout/", "/auth/me/")):
+        if norm.startswith(
+            (
+                "/auth/login/",
+                "/auth/register/",
+                "/auth/verify-email/",
+                "/auth/logout/",
+                "/auth/me/",
+            )
+        ):
             return False
         if norm == "/notifications/unread-count":
             return False

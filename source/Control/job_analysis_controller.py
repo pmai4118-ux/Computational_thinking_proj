@@ -33,6 +33,7 @@ from source.service.job_analysis_service import (
     derive_default_jd_title,
     resolve_unique_jd_titles,
 )
+from source.service.jd_preprocessor import has_explicit_requirement_tiers
 from source.service.jd_taxonomy import JD_TOPIC_SPECS, TOPIC_SPECS_BY_ID
 from source.service.providers.interfaces import ProviderErrorKind, ProviderFailureError
 
@@ -814,6 +815,11 @@ class JobAnalysisController:
         return self._report_to_dto(
             report, preferred_language=lang, resolved_display_title=display_title
         )
+
+    @staticmethod
+    def has_grounded_requirement_tiers(raw_text: str) -> bool:
+        """Return True when the JD text explicitly defines requirement/nice-to-have tiers."""
+        return has_explicit_requirement_tiers(raw_text)
 
     def list_for_owner(
         self,

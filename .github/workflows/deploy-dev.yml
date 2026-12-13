@@ -40,6 +40,49 @@ jobs:
             "${GCP_VM_USER}@${GCP_VM_HOST}" \
             "bash /opt/interviewus/deploy/gcp/update_app.sh"
 
+      - name: Sync SMTP settings from GitHub Secrets when configured
+        env:
+          GCP_VM_USER: ${{ secrets.GCP_VM_USER }}
+          GCP_VM_HOST: ${{ secrets.GCP_VM_HOST }}
+          SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_FROM_EMAIL: ${{ secrets.SMTP_FROM_EMAIL }}
+        run: |
+          if [[ -n "$SMTP_USERNAME" && -n "$SMTP_PASSWORD" ]]; then
+            python3 - <<'PY' | ssh -i ~/.ssh/deploy_key \
+              -o BatchMode=yes \
+              -o ConnectTimeout=15 \
+              -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile=~/.ssh/known_hosts \
+              "${GCP_VM_USER}@${GCP_VM_HOST}" \
+              'if [ -w /etc/interviewus.env ]; then /opt/interviewus/.venv/bin/python /opt/interviewus/deploy/gcp/sync_smtp_env.py; else sudo /opt/interviewus/.venv/bin/python /opt/interviewus/deploy/gcp/sync_smtp_env.py; fi && sudo systemctl restart interviewus && for i in $(seq 1 15); do curl -fsS http://127.0.0.1:8000/health >/dev/null 2>&1 && exit 0; sleep 2; done; sudo journalctl -u interviewus -n 25 --no-pager >&2; exit 1'
+          import json, os
+          username = os.environ["SMTP_USERNAME"].strip()
+          host = os.environ.get("SMTP_HOST", "").strip() or "smtp.gmail.com"
+          password = os.environ["SMTP_PASSWORD"].strip()
+          if host.casefold() == "smtp.gmail.com":
+              compact = "".join(password.split())
+              if len(compact) == 16 and compact.isascii() and compact.isalpha():
+                  password = compact
+          payload = {
+              "AUTH_REQUIRE_EMAIL_OTP": "true",
+              "SMTP_HOST": host,
+              "SMTP_PORT": os.environ.get("SMTP_PORT", "").strip() or "587",
+              "SMTP_USERNAME": username,
+              "SMTP_PASSWORD": password,
+              "SMTP_FROM_EMAIL": os.environ.get("SMTP_FROM_EMAIL", "").strip() or username,
+              "SMTP_USE_TLS": "true",
+              "EMAIL_OTP_TTL_MINUTES": "10",
+              "EMAIL_OTP_RESEND_COOLDOWN_SECONDS": "60",
+          }
+          print(json.dumps(payload))
+          PY
+          else
+            echo "SMTP secrets not set; skipping SMTP env sync."
+          fi
+
       - name: Verify live HTTPS health endpoint
         run: |
           curl -fsS --retry 3 --retry-delay 2 https://interviewus.duckdns.org/health

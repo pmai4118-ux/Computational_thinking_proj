@@ -2,7 +2,7 @@
 {% set nav_active = "auth" %}
 {% set public_shell = true %}
 {% set active_lang = lang | default(current_lang()) %}
-{% block title %}{% if mode == 'register' %}{{ 'Tạo tài khoản' | tr }}{% else %}{{ 'Đăng nhập' | tr }}{% endif %} — interviewUS{% endblock %}
+{% block title %}{% if mode == 'verify' %}{{ t('auth.otp_title') }}{% elif mode == 'register' %}{{ 'Tạo tài khoản' | tr }}{% else %}{{ 'Đăng nhập' | tr }}{% endif %} — interviewUS{% endblock %}
 {% block body_class %}auth-page{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="/static/css/auth.css?v={{ asset_v | default('20261211-v3') }}">{% endblock %}
 
@@ -28,26 +28,63 @@
         </div>
       </div>
 
-      <nav class="v2-auth-tabs" aria-label="{{ 'Đăng nhập hoặc tạo tài khoản' | tr }}" data-i18n-aria-label-phrase="Đăng nhập hoặc tạo tài khoản">
-        <a class="v2-auth-tab{% if mode == 'login' %} is-active{% endif %}" href="/auth/login?next={{ next_url | urlencode }}"{% if mode == 'login' %} aria-current="page"{% endif %} data-i18n-phrase="Đăng nhập">{{ 'Đăng nhập' | tr }}</a>
-        <a class="v2-auth-tab{% if mode == 'register' %} is-active{% endif %}" href="/auth/register?next={{ next_url | urlencode }}"{% if mode == 'register' %} aria-current="page"{% endif %} data-i18n-phrase="Tạo tài khoản">{{ 'Tạo tài khoản' | tr }}</a>
-      </nav>
+      {% if mode != 'verify' %}
+        <nav class="v2-auth-tabs" aria-label="{{ 'Đăng nhập hoặc tạo tài khoản' | tr }}" data-i18n-aria-label-phrase="Đăng nhập hoặc tạo tài khoản">
+          <a class="v2-auth-tab{% if mode == 'login' %} is-active{% endif %}" href="/auth/login?next={{ next_url | urlencode }}"{% if mode == 'login' %} aria-current="page"{% endif %} data-i18n-phrase="Đăng nhập">{{ 'Đăng nhập' | tr }}</a>
+          <a class="v2-auth-tab{% if mode == 'register' %} is-active{% endif %}" href="/auth/register?next={{ next_url | urlencode }}"{% if mode == 'register' %} aria-current="page"{% endif %} data-i18n-phrase="Tạo tài khoản">{{ 'Tạo tài khoản' | tr }}</a>
+        </nav>
+      {% endif %}
 
       <header class="v2-auth-header">
-        {% if mode == 'register' %}
+        {% if mode == 'verify' %}
+          <h1 id="auth-heading" data-i18n="auth.otp_heading">{{ t('auth.otp_heading') }}</h1>
+        {% elif mode == 'register' %}
           <h1 id="auth-heading" data-i18n-phrase="Tạo tài khoản mới">{{ 'Tạo tài khoản mới' | tr }}</h1>
-          <p class="v2-auth-subtitle" data-i18n-phrase="Lưu lịch sử phiên, đối chiếu bằng chứng và theo dõi diễn biến kỹ năng qua các phiên.">{{ 'Lưu lịch sử phiên, đối chiếu bằng chứng và theo dõi diễn biến kỹ năng qua các phiên.' | tr }}</p>
         {% else %}
           <h1 id="auth-heading" data-i18n-phrase="Chào mừng quay lại">{{ 'Chào mừng quay lại' | tr }}</h1>
-          <p class="v2-auth-subtitle" data-i18n-phrase="Đăng nhập để tiếp tục phiên phỏng vấn và xem lại căn cứ đã lưu.">{{ 'Đăng nhập để tiếp tục phiên phỏng vấn và xem lại căn cứ đã lưu.' | tr }}</p>
         {% endif %}
       </header>
+
+      {% if status_message | default('') %}
+        <div class="alert alert--status v2-auth-alert v2-auth-status" id="auth-status" role="status" aria-live="polite"><span data-i18n-phrase="{{ status_message }}">{{ status_message | tr }}</span></div>
+      {% endif %}
 
       {% if error_message %}
         <div class="alert alert--error v2-auth-alert" id="auth-error" role="alert" aria-live="assertive" tabindex="-1"><span data-i18n-error-phrase="{{ error_message }}">{{ ui_error(error_message) }}</span></div>
       {% endif %}
 
-      <form class="auth-form v2-auth-form" method="post" action="{% if mode == 'register' %}/auth/register{% else %}/auth/login{% endif %}" data-auth-mode="{{ mode }}" novalidate{% if error_message %} aria-describedby="auth-error"{% endif %}>
+      {% if mode == 'verify' %}
+        <div class="v2-auth-verify-meta">
+          <span data-i18n="auth.otp_sent_to">{{ t('auth.otp_sent_to') }}</span>
+          <strong class="v2-auth-verify-email">{{ email }}</strong>
+        </div>
+
+        <form class="auth-form v2-auth-form" method="post" action="/auth/verify-email" data-auth-mode="verify" novalidate{% if error_message %} aria-describedby="auth-error"{% endif %}>
+          <input type="hidden" name="next" value="{{ next_url }}">
+
+          <div class="v2-auth-field">
+            <label class="v2-auth-label" for="auth-otp" data-i18n="auth.otp_label">{{ t('auth.otp_label') }}</label>
+            <input id="auth-otp" name="code" class="form-input v2-auth-input v2-otp-input" type="text" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-describedby="auth-otp-help" autofocus required>
+            <p class="form-error v2-auth-field-error" id="auth-otp-error" role="alert" hidden></p>
+            <p class="v2-auth-hint" id="auth-otp-help" data-i18n="auth.otp_hint" data-i18n-params='{"minutes": {{ otp_ttl_minutes | default(10) }}}'>{{ t('auth.otp_hint', minutes=otp_ttl_minutes | default(10)) }}</p>
+          </div>
+
+          <button class="btn btn--primary auth-submit v2-auth-submit" type="submit">
+            <span data-auth-submit-label data-i18n="auth.otp_submit">{{ t('auth.otp_submit') }}</span>
+          </button>
+        </form>
+
+        <div class="v2-auth-verify-actions">
+          <form class="v2-auth-resend-form" method="post" action="/auth/verify-email/resend" data-otp-resend-form>
+            <input type="hidden" name="next" value="{{ next_url }}">
+            <button class="v2-auth-resend-btn" type="submit" data-otp-resend-btn data-cooldown-seconds="{{ cooldown_seconds | default(0) }}">
+              <span data-otp-resend-label data-i18n="auth.otp_resend">{{ t('auth.otp_resend') }}</span>
+            </button>
+          </form>
+          <a class="v2-auth-back-link" href="/auth/register?next={{ next_url | urlencode }}" data-i18n="auth.otp_change_email">{{ t('auth.otp_change_email') }}</a>
+        </div>
+      {% else %}
+      <form class="auth-form v2-auth-form" method="post" action="{% if mode == 'register' %}/auth/register{% else %}/auth/login{% endif %}" data-auth-mode="{{ mode }}"{% if email_verification_required | default(false) %} data-email-otp="true"{% endif %} novalidate{% if error_message %} aria-describedby="auth-error"{% endif %}>
         <input type="hidden" name="next" value="{{ next_url }}">
 
         {% if mode == 'register' %}
@@ -100,13 +137,16 @@
         {% endif %}
 
         <button class="btn btn--primary auth-submit v2-auth-submit" type="submit">
-          {% if mode == 'register' %}
+          {% if mode == 'register' and (email_verification_required | default(false)) %}
+            <span data-auth-submit-label data-i18n="auth.otp_register_submit">{{ t('auth.otp_register_submit') }}</span>
+          {% elif mode == 'register' %}
             <span data-auth-submit-label data-i18n-phrase="Tạo tài khoản">{{ 'Tạo tài khoản' | tr }}</span>
           {% else %}
             <span data-auth-submit-label data-i18n-phrase="Đăng nhập">{{ 'Đăng nhập' | tr }}</span>
           {% endif %}
         </button>
       </form>
+      {% endif %}
     </div>
   </section>
 

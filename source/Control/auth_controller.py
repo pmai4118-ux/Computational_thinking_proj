@@ -16,10 +16,54 @@ class AuthController:
     def __init__(self, service: AuthService) -> None:
         self._service = service
 
+    @property
+    def email_verification_required(self) -> bool:
+        return self._service.email_verification_required
+
+    @property
+    def otp_ttl_minutes(self) -> int:
+        return self._service.otp_ttl_minutes
+
+    @property
+    def otp_resend_cooldown_seconds(self) -> int:
+        return self._service.otp_resend_cooldown_seconds
+
     def register(
         self, display_name: str, email: str, password: str, anonymous_owner_token: str | None
     ) -> tuple[Account, str]:
         return self._service.register(display_name, email, password, anonymous_owner_token)
+
+    def start_registration_verification(
+        self,
+        display_name: str,
+        email: str,
+        password: str,
+        anonymous_owner_token: str | None,
+        *,
+        language: str = "vi",
+    ) -> tuple[str, str, int]:
+        return self._service.start_registration_verification(
+            display_name,
+            email,
+            password,
+            anonymous_owner_token,
+            language=language,
+        )
+
+    def get_pending_registration_status(
+        self, pending_token: str | None
+    ) -> tuple[str, int] | None:
+        return self._service.get_pending_registration_status(pending_token)
+
+    def verify_registration_otp(
+        self, pending_token: str | None, code: str
+    ) -> tuple[Account, str]:
+        return self._service.verify_registration_otp(pending_token, code)
+
+    def resend_registration_otp(
+        self, pending_token: str | None, *, language: str = "vi"
+    ) -> tuple[str, int]:
+        return self._service.resend_registration_otp(pending_token, language=language)
 
     def authenticate(
         self, email: str, password: str, client_ip: str | None

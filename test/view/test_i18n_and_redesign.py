@@ -25,9 +25,11 @@ def test_question_bank_valid_difficulty_options_and_system_only_i18n(tmp_path: P
         vi_resp = client.get("/question-bank")
         assert vi_resp.status_code == 200
         assert '<html lang="vi">' in vi_resp.text
-        assert 'type="range" id="qb-difficulty"' in vi_resp.text
-        assert 'data-level="foundational" data-label="Nền tảng"' in vi_resp.text
-        assert 'for="qb-difficulty">Mọi độ khó</output>' in vi_resp.text
+        assert 'type="range"' not in vi_resp.text
+        assert 'class="qb-difficulty-checkbox" name="difficulty" value="foundational"' in vi_resp.text
+        assert 'class="qb-difficulty-checkbox" name="difficulty" value="applied"' in vi_resp.text
+        assert 'data-i18n="qb.diff.foundational">Nền tảng</span>' in vi_resp.text
+        assert 'data-i18n="qb.diff.applied">Vận dụng</span>' in vi_resp.text
         assert '>Chưa có câu hỏi đã duyệt ở mức này</h2>' in vi_resp.text
         assert '>Xem mọi độ khó</button>' in vi_resp.text
         assert "Kho câu hỏi kỹ thuật" in vi_resp.text
@@ -38,8 +40,8 @@ def test_question_bank_valid_difficulty_options_and_system_only_i18n(tmp_path: P
         assert '<html lang="en">' in en_resp.text
         assert en_resp.cookies.get("interviewus.lang") == "en"
         assert "Technical Question Bank" in en_resp.text
-        assert 'data-level="foundational" data-label="Foundational"' in en_resp.text
-        assert 'for="qb-difficulty">All difficulties</output>' in en_resp.text
+        assert 'data-i18n="qb.diff.foundational">Foundational</span>' in en_resp.text
+        assert 'data-i18n="qb.diff.applied">Applied</span>' in en_resp.text
         assert '>No approved questions at this difficulty yet</h2>' in en_resp.text
         assert '>Show all difficulties</button>' in en_resp.text
         assert 'aria-controls="qb-modal"' in en_resp.text
@@ -124,7 +126,8 @@ def test_notifications_page_renders_in_vi_and_en_with_search_clear(tmp_path: Pat
         assert en_interview.status_code == 200
         assert 'data-i18n="interview.hero_title">Mock interview</h1>' in en_interview.text
         assert 'data-i18n="interview.cta_adaptive">Start practice</span>' in en_interview.text
-        assert 'data-i18n="interview.spec_rubric_value">Feedback based on your answers</span>' in en_interview.text
+        assert 'data-i18n="interview.spec_duration_label">' in en_interview.text
+        assert 'data-i18n="interview.spec_rubric_value">' not in en_interview.text
 
         en_jd = client.get("/jd")
         assert en_jd.status_code == 200

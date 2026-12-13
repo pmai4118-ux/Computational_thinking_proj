@@ -184,15 +184,8 @@
     }
   }
 
-  function renderSync(data) {
-    const syncText = $("[data-dash-sync-text]");
-    if (syncText) {
-      syncText.classList.remove("is-error");
-      const timeStr = formatTimeHm(data.generated_at);
-      syncText.textContent = data.has_pending_evaluations
-        ? (isEn ? `Evaluating · ${timeStr}` : `Đang chấm bài · ${timeStr}`)
-        : (isEn ? `Synced ${timeStr}` : `Đồng bộ ${timeStr}`);
-    }
+  function renderSync(_data) {
+    // Sync timestamp hidden per UI preference.
   }
 
   /* ---- 2. LeetCode-Style 4-Level SVG Horseshoe Gauge & Difficulty Tiles ---- */
@@ -413,8 +406,7 @@
         const unresSuffix = unresolvedCount > 0
           ? (isEn ? ` (${unresolvedText} excluded — not counted as 0.)` : ` (${unresolvedText}, không tính 0 điểm.)`)
           : "";
-        const demoSuffix = isDemo ? (isEn ? " Demo data." : " Dữ liệu minh họa.") : "";
-        rubricNoteEl.textContent = `${baseNote}${unresSuffix}${demoSuffix}`;
+        rubricNoteEl.textContent = `${baseNote}${unresSuffix}`;
       } else if (unresolvedCount > 0) {
         rubricNoteEl.textContent = isEn
           ? "Unresolved answers stay separate from zero and are excluded until sufficient evidence is observed."

@@ -137,11 +137,19 @@ class SessionSummaryController:
         )
 
     def end_and_summarize(
-        self, session_id: SessionId, *, owner_token: str | None, reason: str
+        self,
+        session_id: SessionId,
+        *,
+        owner_token: str | None,
+        reason: str,
+        elapsed_seconds: int | None = None,
     ) -> SessionSummaryDTO:
         """Transition session to ENDED_EARLY (S6) and return its summary."""
         self._interview_controller.end_session(
-            session_id, owner_token=owner_token, reason=reason
+            session_id,
+            owner_token=owner_token,
+            reason=reason,
+            elapsed_seconds=elapsed_seconds,
         )
         return self.get_summary(session_id, owner_token=owner_token)
 
@@ -163,6 +171,7 @@ def build_session_summary_router(controller: SessionSummaryController) -> APIRou
             SessionId(session_id),
             owner_token=request.cookies.get(OWNER_COOKIE_NAME),
             reason=payload.reason,
+            elapsed_seconds=payload.elapsed_seconds,
         )
 
     return router

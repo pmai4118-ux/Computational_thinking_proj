@@ -421,6 +421,12 @@
     saveDraft(sessionId, payload) {
       return request(`/sessions/${encode(sessionId)}/draft`, { method: "PUT", body: payload });
     },
+    recordSessionElapsed(sessionId, elapsedSeconds) {
+      return request(`/sessions/${encode(sessionId)}/elapsed`, {
+        method: "POST",
+        body: { elapsed_seconds: Math.max(0, Math.floor(Number(elapsedSeconds) || 0)) },
+      });
+    },
     evaluateAnswer(sessionId, answerId, answerRevision) {
       return request(`/sessions/${encode(sessionId)}/answers/${encode(answerId)}/evaluate`, {
         method: "POST",
@@ -430,16 +436,24 @@
     getEvaluation(sessionId, answerId, answerRevision) {
       return request(`/sessions/${encode(sessionId)}/answers/${encode(answerId)}/evaluations/${encode(answerRevision)}`);
     },
-    nextQuestion(sessionId, fromQuestionIndex) {
+    nextQuestion(sessionId, fromQuestionIndex, elapsedSeconds = null) {
+      const body = { from_question_index: fromQuestionIndex };
+      if (Number.isFinite(elapsedSeconds) && elapsedSeconds >= 0) {
+        body.elapsed_seconds = Math.floor(elapsedSeconds);
+      }
       return request(`/sessions/${encode(sessionId)}/next`, {
         method: "POST",
-        body: { from_question_index: fromQuestionIndex },
+        body,
       });
     },
-    endSession(sessionId, reason = "student_requested") {
+    endSession(sessionId, reason = "student_requested", elapsedSeconds = null) {
+      const body = { reason };
+      if (Number.isFinite(elapsedSeconds) && elapsedSeconds >= 0) {
+        body.elapsed_seconds = Math.floor(elapsedSeconds);
+      }
       return request(`/sessions/${encode(sessionId)}/end`, {
         method: "POST",
-        body: { reason },
+        body,
       });
     },
     getSessionSummary(sessionId) {
