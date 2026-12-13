@@ -62,10 +62,41 @@ def test_q05_workspace_guards_unsaved_navigation_and_uses_a_single_save_toast() 
     workspace_template = (ROOT_DIR / "source" / "view" / "templates" / "workspace.html").read_text(encoding="utf-8")
     assert "beforeunload" in workspace_js
     assert "api.saveDraft(sessionId" in workspace_js
-    assert 'id="server-save-toast"' in workspace_template
-    assert 'id="draft-label"' not in workspace_template
+    assert workspace_template.count('id="server-save-toast"') == 1
+    assert 'id="draft-label" data-draft-label role="status"' in workspace_template
+    assert 'id="server-save-notice"' not in workspace_template
     assert 'id="save-exit"' not in workspace_template
     assert 'window.location.assign("/")' in workspace_js
+
+
+def test_workspace_renders_draft_and_submission_states_in_both_languages(
+    ui_client: TestClient, ui_session: dict[str, object]
+) -> None:
+    session_id = ui_session["session_id"]
+    question = ui_session["current_question"]
+    payload = {
+        "question_id": question["id"],
+        "question_version": question["version"],
+        "text": "Synthetic draft",
+    }
+
+    def check_labels(vi: str, en: str) -> None:
+        for locale, label in (("vi", vi), ("en", en)):
+            page = ui_client.get(f"/sessions/{session_id}?lang={locale}")
+            assert page.status_code == 200
+            assert f'id="draft-label" data-draft-label role="status" aria-live="polite">{label}</span>' in page.text
+            retry = "Thử lưu lại" if locale == "vi" else "Retry save"
+            assert f'data-i18n="workspace.retry_draft">{retry}</span>' in page.text
+
+    check_labels("Tự lưu khi nhập", "Autosaves as you type")
+    assert ui_client.put(f"/api/sessions/{session_id}/draft", json=payload).status_code == 200
+    check_labels("Đã khôi phục bản nháp", "Draft restored")
+    response = ui_client.post(
+        f"/api/sessions/{session_id}/answers",
+        json={**payload, "client_submission_id": "workspace-status-test"},
+    )
+    assert response.status_code == 201
+    check_labels("Đã nộp bài", "Answer submitted")
 
 
 def test_q05_review_page_has_single_primary_cta_summary_link_and_vietnamese_wording(
