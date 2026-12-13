@@ -24,9 +24,15 @@
           <h2>{{ t('compare.' ~ key) }} · {{ t('compare.' ~ side.status) }}{% if side.score is not none %} · {{ side.score }}/{{ row.maximum_score }}{% endif %}</h2>
           <small>{{ data.submitted_at[:16] | replace('T',' ') }}{% if pair.kind == "revision" %} · {{ t('compare.version') }} {{ data.answer_ref.revision }}{% endif %}</small>
           {% for ev in side.evidence %}
-            {% if ev.observation %}<p><b>{{ t("compare.note") }}</b> · {{ ev.observation }}</p>{% else %}<blockquote aria-label="{{ t('compare.' ~ key) }}">{{ ev.quote }}</blockquote>{% endif %}
+            {% if ev.observation %}<p><b>{{ t("compare.note") }}</b> · {{ ev.observation }}</p>
+              {% if ev.translation_originals and ev.translation_originals.observation %}
+                <details><summary>{{ t('content.original') }}</summary><p>{{ ev.translation_originals.observation }}</p></details>
+              {% endif %}{% else %}<blockquote aria-label="{{ t('compare.' ~ key) }}">{{ ev.quote }}</blockquote>{% endif %}
           {% else %}<p>{{ t('compare.missing') }}</p>{% endfor %}
           <p>{{ side.explanation }}</p>
+          {% if side.translation_originals and side.translation_originals.explanation %}
+            <details><summary>{{ t('content.original') }}</summary><p>{{ side.translation_originals.explanation }}</p></details>
+          {% endif %}
           <a href="{{ data.url }}" aria-label="{{ t('compare.full') }} · {{ t('compare.' ~ key) }}">{{ t('compare.full') }} →</a>
         </section>
       {% endfor %}

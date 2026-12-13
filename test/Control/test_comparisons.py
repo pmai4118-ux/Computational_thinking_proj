@@ -106,3 +106,40 @@ def test_explicit_revision_pair(practice):
     assert pair["kind"] == "revision" and pair["state"] == "ready"
     assert pair["criteria"][0]["after"]["evidence"] == []
     assert "revision=2" in pair["after"]["url"]
+
+
+def test_claim_transfers_both_sides_and_mismatched_track_disables_comparison(practice):
+    from source.Model.repositories.account_repository import SQLiteAccountRepository
+    from source.service.comparison_service import ComparisonService
+    client, repo, source, url, query = practice
+    target, route = start(practice)
+    grade(repo,target,[2,1,2])
+    pairs = ComparisonService(repo,repo,repo)
+    new = "synthetic.new"
+    SQLiteAccountRepository(repo.database_path).claim_anonymous_history(source.owner_token_hash,new)
+    assert not pairs.page(source.owner_token_hash)["items"]
+    assert client.get("/api"+route).status_code == 404
+    assert pairs.page(new)["items"][0]["state"] == "ready"
+    with repo._connect() as db, db:
+        db.execute("UPDATE sessions SET track='python_backend' WHERE id=?", (target.id,))
+    assert pairs.detail(new,target.id)["criteria"] == []
+    assert not pairs.first_improvement(new)
+
+
+def test_failed_assessment_can_be_retried_without_a_false_pair(practice):
+    from source.Model.evaluation import EvaluationResult, EvaluationStatus
+    from source.Model.interview import Answer
+    from test.Control.test_repractice import NOW
+    client, repo, source, url, query = practice
+    target, route = start(practice)
+    q = repo.get_question(target.question_refs[0])
+    answer = Answer("answer."+target.id,1,target.id,q.ref,q.rubric_ref,"Đoạn 🧩 mã",NOW)
+    repo.save_answer(answer)
+    repo.advance_session(target.id,0)
+    repo.save_evaluation(EvaluationResult("eval."+target.id,1,EvaluationStatus.FAILED,
+        answer.ref,q.ref,q.rubric_ref,failure_code="PROVIDER_TIMEOUT",failure_message="synthetic timeout"))
+    result = client.get("/api"+route).json()
+    assert result["state"] == "failed" and result["retryable"] and not result["criteria"]
+    grade(repo,target,[1,2,2],version=2)
+    assert client.get("/api"+route).json()["after"]["evaluation_ref"]["version"] == 2
+    assert repo.get_answer(answer.ref).text == answer.text

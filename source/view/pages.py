@@ -539,7 +539,7 @@ def build_pages_router(
             self._name = name
 
         def render(self, **context: object) -> str:
-            for key in ("session", "sessions", "report", "rows", "summary", "history", "grouped_entries", "dashboard"):
+            for key in ("session", "sessions", "report", "rows", "summary", "history", "grouped_entries", "dashboard", "timeline", "pair"):
                 if key in context:
                     context[key] = present(context[key], get_current_lang())
             return self._env.get_template(self._name).render(**context)

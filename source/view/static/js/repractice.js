@@ -51,7 +51,7 @@
       button.disabled = true;
       message.replaceChildren();
       pending ??= {
-        request_id:crypto.randomUUID(), criterion_id:finding.criterion_id,
+        request_id:crypto.randomUUID?.() ?? crypto.getRandomValues(new Uint32Array(4)).join("-"), criterion_id:finding.criterion_id,
         mode:options.comparison_eligible ? "same_version" : "updated_independent",
         source_evaluation_ref:options.source_evaluation_ref, exercise_ref:options.exercise_ref,
         expected_question_ref:options.expected_question_ref, expected_rubric_ref:options.expected_rubric_ref,
@@ -102,16 +102,17 @@
     }
     host.replaceChildren();
     host.hidden = f.kind === "none";
-    if (document.querySelector("[data-session-summary][data-compare]") && !f.waiting && !f.failed) {
+    if (document.querySelector("[data-session-summary][data-compare]") && !host.hidden && !f.waiting && !f.failed) {
       api.comparison(sid).then(pair => {
-        if (pair.state !== "ready" || host.contains(document.activeElement)) return;
+        if (pair.state !== "ready") return;
         const row = pair.criteria[0], tr = key => window.__I18N__.t("compare." + key);
         const open = make("a",tr("open"),"btn btn--primary");
         open.href = pair.url;
         const copy = make("div","","retry-copy");
         copy.append(make("small",tr(row.result)),make("h2",row.label));
         host.hidden = false;
-        host.replaceChildren(copy,open);
+        if (host.contains(document.activeElement)) host.append(open);
+        else host.replaceChildren(copy,open);
       }).catch(() => { /* Keep the original summary actions available. */ });
     }
     if (host.hidden) return false;
