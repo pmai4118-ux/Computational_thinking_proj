@@ -104,8 +104,8 @@ def test_goal_wizard_saves_only_on_confirmation_and_keeps_account_scope(goal_app
         assert state["suggestion"]["question_id"].startswith("algo.c04.bisect_left_bounds")
         page = client.get("/dashboard").text
         assert "Java Backend · Fresher" in page
-        assert 'id="goal-editor"' in page and 'data-dash-hm4w-grid' in page
-        assert page.count('data-dash-hm4w-grid') == 1
+        assert 'id="goal-editor"' in page and 'practice-week' in page
+        assert page.count('practice-week') == 1
         assert 'data-dash-personal="assessment" hidden' not in page
         assert "Tìm vị trí chèn bằng tìm kiếm nhị phân" in page
         account = client.get("/auth/account").text
@@ -192,7 +192,7 @@ def test_diagnostic_is_opt_in_and_six_submissions_give_one_day(goal_app, track, 
         assert en_state["recent_sessions"][0]["title"].startswith("Baseline assessment #")
         assert en_state["activity_events"][0]["kind_label"] == "Baseline assessment"
         home = client.get("/dashboard").text
-        assert 'data-dash-personal="assessment" hidden' in home
+        assert 'data-dash-personal="assessment"' in home
         assert 'href="/setup?mode=diagnostic"' not in home
         summary = client.get(path + "/summary").text
         assert 'data-i18n="goal.results"' in summary and 'data-i18n="goal.home"' in summary

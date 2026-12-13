@@ -20,6 +20,7 @@ from source.Control.auth_controller import AuthController
 from source.Control.badge_controller import BadgeController
 from source.Control.competency_profile_controller import CompetencyProfileController
 from source.Control.question_controller import QuestionController
+from source.Model.repositories.interfaces import RepositoryError
 from source.Control.dashboard_controller import DashboardController
 from source.Control.learning_path_controller import LearningPathController
 from source.Control.practice_goal_controller import PracticeGoalController
@@ -630,7 +631,12 @@ def build_pages_router(
             owner_token, account_id=getattr(request.state, "account_id", None),
             locale=get_current_lang(),
         )
+        try:
+            timeline = comparisons.page(owner_token, size=3) if comparisons else None
+        except (ApiControllerError, RepositoryError):
+            timeline = None
         html = dashboard_template.render(
+            timeline=timeline,
             demo_mode_label=controller.demo_mode_label,
             dashboard=dashboard_dto,
             initial_dashboard_json=_safe_inline_json(dashboard_dto.model_dump_json()),
@@ -659,6 +665,16 @@ def build_pages_router(
 
     @router.get("/history", response_class=HTMLResponse)
     def history_page(request: Request) -> HTMLResponse:
+        if request.query_params.get("tab") == "activity" and dashboard_controller:
+            requested = request.query_params.get("year", "")
+            year = int(requested) if len(requested) == 4 and requested.isdecimal() and int(requested) >= 1900 else None
+            data = dashboard_controller.read(request.cookies.get(OWNER_COOKIE_NAME), year=year,
+                                             account_id=getattr(request.state, "account_id", None),
+                                             locale=get_current_lang())
+            return HTMLResponse(history_template.render(
+                activity=True, dashboard=data, demo_mode_label=controller.demo_mode_label,
+                initial_dashboard_json=_safe_inline_json(data.model_dump_json()),
+            ), headers={"Cache-Control": "no-store"})
         return HTMLResponse(history_template.render(
             demo_mode_label=controller.demo_mode_label,
             **history_context(request, recent_only=False),

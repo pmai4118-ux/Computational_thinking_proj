@@ -18,8 +18,8 @@ are never blocked).
 | First session complete | Saved interview session state | At least one session is `completed` |
 | Keep a steady rhythm | Submission dates from `PracticeActivity.days` in Vietnam time (UTC+7) | Three distinct practice days in the same ISO week, Monday through Sunday |
 | Practice consistently | Same submission dates | Seven distinct practice days across all weeks, consecutive or otherwise |
-| Answer with evidence | Completed evaluation evidence and the immutable answer in a finished session | A cited quote exactly matches its saved answer offsets |
-| Improve your answer | Completed evaluations for adjacent revisions using the same rubric in a finished session | At least one shared rubric criterion has a higher score in the later revision |
+| Answer with evidence (retired) | Existing awards only | No new awards. Excluded from both active counts |
+| Improve your answer | Comparable completed results | A higher score on the linked retry target, or any valid increase across adjacent revisions |
 | Explore different topics | Categories of questions with saved answers | At least three distinct categories are represented |
 | Growing capability | Per-skill status history from completed evaluations | One skill has at least two observations and later status improves |
 | Complete a learning stage | Stage status in the active saved learning plan | At least one stage is marked `completed` |
@@ -61,3 +61,10 @@ retains its existing calculation of 10 EXP per distinct solved question.
 Cặp luyện lại chỉ xét điểm tăng hợp lệ trên tiêu chí đã chọn lúc tạo phiên.
 Hai revision liền kề cùng bài vẫn xét từng tiêu chí có căn cứ. Nguồn đi
 cùng lần ghi huy hiệu đầu tiên. Không suy đoán nguồn cho huy hiệu cũ.
+
+## P1.2 · Navigation
+
+The profile links to `/profile?tab=progress` and `/badges`. Notification
+anchors remain stable. Retired awards retain their dates under a separate
+group. Active totals cover nine entries. Habit badges link to
+`/history?tab=activity` where a learner can inspect dates and submissions.

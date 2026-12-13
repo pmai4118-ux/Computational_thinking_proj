@@ -1,0 +1,169 @@
+{% import "partials/question_card_copy.html" as cards %}
+{% set active_lang = lang | default(current_lang()) %}
+{% set k = dashboard.kpis %}
+{% set hm = dashboard.heatmap %}
+{% macro activity_legend() %}
+  <div class="dash-heatmap-legend" aria-label="{{ t('goal.count') }}">
+    <span>{{ t('goal.count') }}</span>
+    {% for level in ['0', '1', '2–3', '4–5', '6+'] %}
+      <span class="dash-key"><span class="dash-legend-swatch dash-cell--l{{ loop.index0 }}"></span>{{ level }}</span>
+    {% endfor %}
+  </div>
+{% endmacro %}
+
+
+<div class="dashboard-page" data-dashboard-root data-locale-reload>
+  <div class="practice-facts">
+    <strong>{{ t('dash.heatmap_current_streak') }} <span data-current_streak_days>{{ k.current_streak_days }}</span></strong>
+    <span>{{ t('dash.heatmap_max_streak') }} <span data-longest_streak_days>{{ k.longest_streak_days }}</span></span>
+    <span>{{ t('practice.days') }} · <span data-active-days>{{ hm.total_active_days_52w }}</span></span>
+  </div>
+  <section class="card dash-activity-card" aria-labelledby="dash-activity-heading" data-dash-activity-section>
+    <div class="dash-activity-split">
+      <div class="dash-hm4w">
+        <h2 id="dash-activity-heading" class="dash-activity-card__title">{{ t('dash.activity_heading') }}</h2>
+        <div class="dash-calendar-meta">
+          <span data-dash-hm4w-range>{{ t('dash.heatmap_4w_title') }}</span>
+          <strong data-dash-hm4w-total></strong>
+        </div>
+        <div class="dash-hm4w__grid" role="group" aria-label="{{ t('dash.heatmap_4w_title') }}" data-dash-hm4w-grid></div>
+        {{ activity_legend() }}
+      </div>
+
+      <!-- Right: Recent Activity Timeline & Interactive Date Filter -->
+      <div class="dash-recent-panel">
+        <div class="dash-activity-head">
+          <div class="dash-activity-head__left">
+            <h3 class="dash-activity-heading" data-i18n="dash.recent_activity_title">{{ t('dash.recent_activity_title') }}</h3>
+            <div class="dash-activity-filter" data-dash-activity-filter hidden>
+              <span class="dash-activity-filter__label" data-dash-activity-filter-label></span>
+              <button type="button"
+                      class="dash-activity-filter__clear"
+                      data-dash-activity-clear
+                      aria-label="{{ t('dash.activity_clear_date') }}"
+                      data-i18n-aria-label="dash.activity_clear_date"
+                      title="{{ t('dash.activity_clear_date') }}"
+                      data-i18n-title="dash.activity_clear_date">
+                {{ icon('close', 13) }}
+              </button>
+            </div>
+          </div>
+
+          <button type="button" class="dash-year-trigger" data-dash-year-modal-open aria-haspopup="dialog" aria-controls="dash-year-modal">
+            {{ t('dash.year_modal_open') }} {{ icon('arrow-right', 15) }}
+          </button>
+        </div>
+        <p class="dash-hm4w__hint" data-dash-hm4w-hint>{{ t('goal.select_date') }}</p>
+        <div class="dash-activity-host" data-dash-activity-host aria-live="polite"></div>
+
+        <button type="button"
+                class="dash-act-more-btn"
+                data-dash-activity-more
+                data-i18n="dash.activity_show_more"
+                hidden>{{ t('dash.activity_show_more') }}</button>
+      </div>
+    </div>
+  </section>
+
+
+  <details class="comparison-row">
+    <summary>{{ t('practice.list') }}</summary>
+    <ol class="practice-days" data-practice-days></ol>
+  </details>
+  <dialog id="dash-year-modal"
+       class="dash-year-modal"
+       aria-modal="true"
+       aria-labelledby="dash-year-modal-title"
+       data-dash-year-modal
+       hidden>
+    <div class="dash-year-modal__backdrop" data-dash-year-modal-close></div>
+    <div class="dash-year-modal__dialog" data-dash-heatmap-card>
+      <div class="dash-year-modal__top">
+        <h2 id="dash-year-modal-title" class="dash-year-modal__title" data-i18n="dash.year_modal_title">{{ t('dash.year_modal_title') }}</h2>
+        <button type="button"
+                class="btn btn--secondary dash-year-modal__close"
+                data-dash-year-modal-close
+                data-i18n="settings.done">
+          {{ t('settings.done') }}
+        </button>
+      </div>
+
+      <div class="dash-hm-header">
+        <div class="dash-hm-title-wrap">
+          <p class="dash-hm-title">
+            <strong data-dash-hm-count>{{ hm.total_active_days_52w }}</strong>
+            <span data-dash-hm-phrase>{{ t('dash.heatmap_past_year_one' if hm.total_active_days_52w == 1 else 'dash.heatmap_past_year') }}</span>
+          </p>
+          <span class="dash-hm-info-wrap" data-dash-hm-info-wrap>
+            <button type="button"
+                    class="dash-hm-info-btn"
+                    data-dash-hm-info-btn
+                    aria-expanded="false"
+                    aria-controls="dash-hm-info-panel"
+                    aria-label="{{ t('dash.heatmap_info_aria') }}"
+                    data-i18n-aria-label="dash.heatmap_info_aria">
+              {{ icon('info', 15) }}
+            </button>
+            <div id="dash-hm-info-panel"
+                 class="dash-hm-info-popover"
+                 role="region"
+                 aria-label="{{ t('dash.heatmap_info_aria') }}"
+                 data-i18n-aria-label="dash.heatmap_info_aria"
+                 data-dash-hm-info-panel
+                 hidden>
+              <p>{{ t('goal.habit_info') }} {{ t('goal.annual_note') }}</p>
+            </div>
+          </span>
+        </div>
+
+        <div class="dash-hm-controls">
+          <select class="dash-hm-select"
+                  data-dash-range-select
+                  aria-label="{{ 'Chọn phạm vi biểu đồ hoạt động' | tr }}"
+                  data-i18n-aria-label-phrase="Chọn phạm vi biểu đồ hoạt động">
+            <option value=""{% if not hm.selected_year %} selected{% endif %} data-i18n="dash.heatmap_range_current">{{ t('dash.heatmap_range_current') }}</option>
+            {% for yr in hm.available_years %}
+              <option value="{{ yr }}"{% if hm.selected_year == yr %} selected{% endif %}>{{ yr }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="dash-hm-stage">
+        <div class="dash-heatmap-scroll" data-dash-heatmap-scroll>
+          <div class="dash-heatmap-track">
+            <div class="dash-hm-weekdays" aria-hidden="true" data-dash-hm-weekdays>
+              <span data-i18n="dash.weekday_mon">{{ t('dash.weekday_mon') }}</span>
+              <span></span>
+              <span data-i18n="dash.weekday_wed">{{ t('dash.weekday_wed') }}</span>
+              <span></span>
+              <span data-i18n="dash.weekday_fri">{{ t('dash.weekday_fri') }}</span>
+              <span></span>
+              <span data-i18n="dash.weekday_sun">{{ t('dash.weekday_sun') }}</span>
+            </div>
+            <div class="dash-hm-months"
+                 role="group"
+                 aria-label="{{ 'Lịch sử hoạt động theo ngày' | tr }}"
+                 data-i18n-aria-label-phrase="Lịch sử hoạt động theo ngày"
+                 data-dash-heatmap-grid></div>
+          </div>
+        </div>
+        <div class="dash-hm-tooltip" data-dash-hm-tooltip role="tooltip" hidden></div>
+      </div>
+
+      <div class="dash-heatmap-footer">
+        {{ activity_legend() }}
+        <span class="dash-year-modal__caption">
+          <span data-i18n="dash.year_modal_caption">{{ t('dash.year_modal_caption') }}</span>
+        </span>
+      </div>
+    </div>
+  </dialog>
+
+  {% set question_titles = {} %}
+  {% for qid, languages in cards.by_id.items() if languages.get(active_lang) %}
+    {% set _ = question_titles.update({qid: languages[active_lang][0] | replace('`', '')}) %}
+  {% endfor %}
+  <script id="dash-question-titles" type="application/json">{{ question_titles | tojson }}</script>
+  <script id="dashboard-initial-data" type="application/json">{{ initial_dashboard_json | safe }}</script>
+</div>

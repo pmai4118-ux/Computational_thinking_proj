@@ -108,7 +108,7 @@ class BadgeService:
 
         signals, source = self._collect_progress(owner_token_hash, "improved-revision" not in stored_awards)
         for definition in BADGE_CATALOG:
-            if definition.id in stored_awards:
+            if definition.id == "evidence-answer" or definition.id in stored_awards:
                 continue
             progress_value = signals[definition.id]
             if progress_value < definition.progress_target:
@@ -128,6 +128,8 @@ class BadgeService:
         progress_items: list[BadgeProgress] = []
         for definition in BADGE_CATALOG:
             award = stored_awards.get(definition.id)
+            if definition.id == "evidence-answer" and not award:
+                continue
             current = (
                 definition.progress_target
                 if award is not None
@@ -153,9 +155,11 @@ class BadgeService:
                 )
             )
 
+        active = tuple(b for b in progress_items if b.definition.id != "evidence-answer")
         return BadgeCollection(
-            badges=tuple(progress_items),
-            earned_count=len(stored_awards),
+            badges=active,
+            earned_count=sum(b.is_earned for b in active),
+            legacy=tuple(b for b in progress_items if b.definition.id == "evidence-answer"),
         )
 
     def award_completed_session(self, owner_token_hash: str) -> None:
@@ -216,11 +220,6 @@ class BadgeService:
             and evaluation.status is EvaluationStatus.COMPLETED
         }
 
-        valid_citation = any(
-            self._has_valid_citation(answer, evaluation)
-            for answer in finished_answers
-            if (evaluation := evaluations.get(answer.ref)) is not None
-        )
         source = self._comparisons.first_improvement(owner_token_hash) if check_improvement and self._comparisons.links else None
         improved_revision = bool(source) if self._comparisons.links else self._has_improved_revision(finished_answers, evaluations)
 
@@ -257,27 +256,11 @@ class BadgeService:
             "first-session": int(completed_session),
             "weekly-rhythm": best_week_days,
             "persistent-practice": len(active_dates),
-            "evidence-answer": int(valid_citation),
             "improved-revision": int(improved_revision),
             "topic-explorer": min(len(categories), 3),
             "rising-skill": skill_progress,
             "learning-milestone": min(completed_stages, 1),
         }, source
-
-    @staticmethod
-    def _has_valid_citation(answer: Answer, evaluation: EvaluationResult) -> bool:
-        for check in evaluation.criterion_checks:
-            for evidence in check.evidence:
-                if (
-                    evidence.answer_ref == answer.ref
-                    and evidence.quote is not None
-                    and evidence.start_offset is not None
-                    and evidence.end_offset is not None
-                    and 0 <= evidence.start_offset < evidence.end_offset <= len(answer.text)
-                    and answer.text[evidence.start_offset:evidence.end_offset] == evidence.quote
-                ):
-                    return True
-        return False
 
     @staticmethod
     def _has_improved_revision(

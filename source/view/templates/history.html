@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% set nav_active = "history" %}
 {% block title %}{{ 'Lịch sử phiên phỏng vấn — interviewUS' | tr }}{% endblock %}
-{% block body_class %}history-page-body{% endblock %}
+{% block body_class %}history-page-body{% if activity %} dashboard-body{% endif %}{% endblock %}
 {% block extra_head %}
+{% if activity %}<link rel="stylesheet" href="/static/css/dashboard.css?v={{ asset_v }}">{% endif %}
 <link rel="stylesheet" href="/static/css/session_history.css?v={{ asset_v | default('20261204-v3') }}">
 {% endblock %}
 
@@ -18,11 +19,17 @@
     </a>
   </header>
 
-  {% include "partials/session_history.html" %}
+  <nav class="practice-nav" aria-label="{{ t('compare.history') }}" data-locale-reload>
+    <a href="/history"{% if not activity %} aria-current="page"{% endif %}>{{ t('practice.sessions') }}</a>
+    <a href="/history?tab=activity"{% if activity %} aria-current="page"{% endif %}>{{ t('practice.activity') }}</a>
+  </nav>
+  {% if activity %}{% include "partials/activity.html" %}
+  {% else %}{% include "partials/session_history.html" %}{% endif %}
 </div>
 {% endblock %}
 
 {% block extra_scripts %}
+{% if activity %}<script src="/static/js/dashboard.js?v={{ asset_v }}" defer></script>{% endif %}
 <script>
 (() => {
   'use strict';
@@ -47,6 +54,10 @@
 
   const applyFilter = (target) => {
     currentFilter = target;
+    const url = new URL(location.href);
+    if (target === "all") url.searchParams.delete("filter");
+    else url.searchParams.set("filter",target);
+    history.replaceState(history.state,"",url);
     let visible = 0;
     for (const row of rows) {
       const state = row.dataset.historyState || '';
@@ -66,6 +77,8 @@
   for (const btn of buttons) {
     btn.addEventListener('click', () => applyFilter(btn.dataset.historyFilter || 'all'));
   }
+  const initial = new URL(location.href).searchParams.get("filter");
+  if (buttons.some(btn => btn.dataset.historyFilter === initial)) applyFilter(initial);
   resetBtn?.addEventListener('click', () => applyFilter('all'));
   document.addEventListener('ui:locale-changed', () => applyFilter(currentFilter));
 })();

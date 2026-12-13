@@ -1031,11 +1031,12 @@ def test_public_guest_flow_dark_mode_no_purple_and_word_boundary_fixture_quotes(
             assert f'name="{field_name}"' in reg_page.text
         assert "chỉ hỏi email và mật khẩu" not in reg_page.text
 
-        # 4. Authenticated /question-bank restores all 9 Sidebar navigation items
+        # 4. Authenticated /question-bank restores 8 top-level links with badges under Profile
         ensure_authenticated_client(client)
         qb_auth = client.get("/question-bank")
         auth_sidebar_nav = qb_auth.text.split('id="app-navigation"', 1)[1].split("</nav>", 1)[0]
-        assert auth_sidebar_nav.count("<a ") == 9
+        assert auth_sidebar_nav.count("<a ") == 8
+        assert 'href="/profile"' in auth_sidebar_nav and 'href="/badges"' not in auth_sidebar_nav
         assert 'class="v2-mobile-tabbar"' in qb_auth.text
 
         # 5. Profile page does not expose raw English "verified_user" to screen readers
@@ -1279,9 +1280,9 @@ def test_setup_context_aware_from_candidate_profile_and_jd_analysis_plus_shell_d
         assert "Decision Replay" in setup_jd_en.text
         # Sidebar account title does not carry data-i18n="header.account" overwrite
         assert 'data-session-owner-title data-i18n="header.account"' not in setup_jd_en.text
-        # AI pages keep .v2-top-demo-row with honest DB-vs-fixture tooltip
-        assert 'class="v2-top-demo-row"' in setup_jd_en.text
-        assert "saved to the real database" in setup_jd_en.text
+        # Q05 removed the global demo chip from both the setup and management shells.
+        assert 'class="v2-top-demo-row"' not in setup_jd_en.text
+        assert 'class="v2-demo-chip' not in setup_jd_en.text
 
         # Non-AI management pages hide .v2-top-demo-row
         for non_ai_path in ("/auth/account", "/question-bank", "/history", "/notifications"):

@@ -20,7 +20,17 @@
   let state = null;
   let profileData = null;
   let selectedYear = null;
-  let selectedDate = null;
+  const historyPage = window.location?.pathname === "/history";
+  let selectedDate = historyPage ? new URL(window.location.href).searchParams.get("day") : null;
+  function rememberActivity() {
+    if (!historyPage) return;
+    const url = new URL(window.location.href);
+    for (const [key,value] of [["day",selectedDate],["year",selectedYear]]) {
+      if (value) url.searchParams.set(key,value);
+      else url.searchParams.delete(key);
+    }
+    window.history.replaceState(window.history.state,"",url);
+  }
   let visibleActivityLimit = 3;
   let ringRubricPinned = false;
   let ringHoverPreview = false;
@@ -160,7 +170,7 @@
     const key = JSON.stringify([
       data.goal, data.progress, data.suggestion, data.has_diagnostic, data.study,
       data.resume_session_id, data.recent_sessions?.find((s) => s.session_id === data.resume_session_id),
-      data.kpis.answered_questions_total,
+      data.kpis.answered_questions_total, data.kpis.evaluated_answers_count,
       data.kpis.current_streak_days, data.kpis.longest_streak_days, data.generated_at.slice(0, 10),
     ]);
     if (!renderedPersonalKey) renderedPersonalKey = key;
@@ -635,6 +645,14 @@
 
     const visibleDays = Array.isArray(heatmap.days) ? heatmap.days : [];
     const totalDays = Number(heatmap.total_active_days_52w) || 0;
+    const activeCount = $("[data-active-days]");
+    if (activeCount) activeCount.textContent = String(totalDays);
+    const list = $("[data-practice-days]");
+    if (list) {
+      const active = visibleDays.filter(day => !day.is_future && day.answers_count > 0);
+      list.replaceChildren(...active.reverse().map(day => el("li","",formatDayReadout(day))));
+      if (!active.length) list.append(el("li","",ui("practice.none","—")));
+    }
     const isPastYear = heatmap.selected_year === null || heatmap.selected_year === undefined;
 
     if (countEl) countEl.textContent = String(totalDays);
@@ -709,7 +727,7 @@
         btn.dataset.answers = String(day.answers_count);
         btn.dataset.sessions = String(day.sessions_count);
 
-        const summaryText = formatDayReadout(day);
+        const summaryText = day.is_future ? formatDateFull(day.date,day.weekday_index) : formatDayReadout(day);
         const tooltipText = summaryText;
         btn.setAttribute("aria-label", summaryText);
 
@@ -974,6 +992,7 @@
     const filterLabel = $("[data-dash-activity-filter-label]");
     const moreBtn = $("[data-dash-activity-more]");
     if (!host) return;
+    rememberActivity();
     const allEvents = data?.activity_events || [];
     const key = JSON.stringify([isEn, selectedDate, visibleActivityLimit, allEvents]);
     if (renderedActivityKey === key) return;
@@ -1008,6 +1027,10 @@
     state = data;
     renderSync(data);
     void syncPersonal(data);
+    for (const key of ["current_streak_days","longest_streak_days"]) {
+      const count = $("[data-" + key + "]");
+      if (count) count.textContent = String(data.kpis[key]);
+    }
     renderStatsCard(data.kpis);
     renderHeatmap4Weeks(data.heatmap);
     renderHeatmap(data.heatmap);
@@ -1017,6 +1040,7 @@
   }
 
   async function loadGaps() {
+    if (!$("[data-dash-gaps-host]")) return;
     try {
       if (api?.getProfile) profileData = await api.getProfile();
       else if (window.fetch) {

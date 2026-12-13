@@ -131,3 +131,12 @@ Một phiên dở luôn ưu tiên. Khi đủ ngày, trạng thái hoàn thành t
 - [ ] Thao tác bàn phím, điện thoại và cả hai ngôn ngữ dùng được. Không có lịch thứ hai hoặc hai nút chính mâu thuẫn.
 
 **Phạm vi đợt đầu** gồm liên kết mục tiêu, kế hoạch, phiên và ngày luyện. Chưa bổ sung lịch cố định, nhắc giờ học, điểm thưởng hay cơ chế bảo vệ chuỗi. Xem [hợp đồng API](api_contract.md#practice-goals) để đối chiếu hành vi đã triển khai.
+
+## P2.1, P2.2 · Kế hoạch đang dùng
+
+Thẻ tiến độ dùng tập ID trong ordered_lessons của kế hoạch đang dùng và
+chỉ đếm các bài đã hoàn tất trong tập này. Khi chưa có kế hoạch, thẻ
+tự học vẫn dùng danh mục. Lượt nộp cũ không thay nhiệm vụ được giao sau.
+Xem trước hiển thị thứ tự tiên quyết, lý do và phần thiếu thời gian.
+Hủy hoặc đổi cấu hình không áp dụng bản xem trước. Chỉ lưu sau khi xác
+nhận với preview_key tương ứng.

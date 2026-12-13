@@ -303,9 +303,9 @@ def test_badge_results_only_appear_after_session_ends() -> None:
     sessions[0] = replace(session, state=SessionState.ENDED_EARLY)
     progress = service.read(owner_hash)
     assert {item.definition.id for item in progress.badges if item.is_earned} == {
-        "first-answer", "first-evaluation", "evidence-answer", "improved-revision",
+        "first-answer", "first-evaluation", "improved-revision",
     }
-    assert notification_service.counts_for_owner(owner_hash)["badge"] == 4
+    assert notification_service.counts_for_owner(owner_hash)["badge"] == 3
 
 
 def test_badge_refresh_reconciles_again_if_activity_arrives_during_read(

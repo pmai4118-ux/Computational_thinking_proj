@@ -248,7 +248,7 @@
           <h2 class="v2-rail-card__eyebrow" id="self-progress-heading"
               data-bilingual-vi="Tiến độ tự học"
               data-bilingual-en="Self-study progress">{{ 'Self-study progress' if is_en else 'Tiến độ tự học' }}</h2>
-          <p class="v2-progress-card__metric" id="self-progress-total">0 / 12 {{ 'lessons' if is_en else 'bài' }}</p>
+          <p class="v2-progress-card__metric" id="self-progress-total">—</p>
           <div class="v2-progress-card__track" aria-hidden="true">
             <div class="v2-progress-card__fill" id="self-progress-fill" style="width: 0%;"></div>
           </div>
@@ -439,7 +439,7 @@
     </div>
 
     <footer class="app-dialog__footer">
-      <button class="btn btn--secondary" id="cancel-learning-settings" type="button" data-i18n-phrase="{{ 'Hủy bỏ' }}">{{ 'Hủy bỏ' | tr }}</button>
+      <button class="btn btn--secondary" id="cancel-learning-settings" type="button">{{ 'Hủy bỏ' | tr }}</button>
       <button class="btn btn--primary" id="create-plan" type="submit" data-i18n="study.preview">{{ t('study.preview') }}</button>
     </footer>
   </form>

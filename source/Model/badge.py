@@ -60,6 +60,7 @@ class BadgeProgress:
 class BadgeCollection:
     badges: tuple[BadgeProgress, ...]
     earned_count: int
+    legacy: tuple[BadgeProgress, ...] = ()
 
 
 BADGE_CATALOG: Final[tuple[BadgeDefinition, ...]] = (

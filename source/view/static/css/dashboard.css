@@ -1427,3 +1427,23 @@ body.dashboard-body [data-dash-personal="assessment"] { display: none; }
 
 /* Neutral tracks separate the available questions from completed progress. */
 body.dashboard-body .dash-ring-arc-track { stroke: var(--border-default); }
+
+.practice-today { display:grid; gap:20px; grid-template-columns:minmax(0,1.5fr) minmax(22rem,1fr); }
+body.dashboard-body .practice-today .dash-focus { flex-direction:column; align-items:flex-start; justify-content:space-between; gap:20px; }
+body.dashboard-body .practice-today .dash-week { order:0; }
+.practice-week { list-style:none; display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; padding:0; margin:16px 0; }
+.practice-week li { padding:5px 0; font-size:.85rem; border-radius:8px; text-align:center; color:var(--text-secondary); background:var(--color-bg); }
+.practice-week b { display:block; font-size:1rem; }
+.practice-week .day-done { background:var(--color-primary-solid); color:var(--color-on-primary-solid); }
+.practice-week [aria-current] { outline:2px solid var(--primary-default); outline-offset:1px; font-weight:700; }
+.practice-week .day-future { background:transparent; border:1px dashed var(--border-default); }
+.practice-recent { padding:clamp(14px,2vw,24px); }
+.practice-recent .practice-stack { margin-bottom:0; }
+.practice-recent .practice-entry { border:0; padding:12px 0; border-top:1px solid var(--border-default); border-radius:0; }
+.practice-today > *, .practice-recent { min-width:0; overflow-wrap:anywhere; }
+body.dashboard-body .practice-recent .dash-card-head { flex-wrap:wrap; }
+@media(max-width:1100px) { .practice-today { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:550px) {
+  body.dashboard-body .practice-today .dash-focus .btn { min-width:0; height:auto; white-space:normal; }
+  .practice-today form, .dash-study-actions { max-width:100%; }
+}

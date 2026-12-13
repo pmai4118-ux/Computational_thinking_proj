@@ -23,14 +23,14 @@ STATIC_CSS_DIR = ROOT_DIR / "source" / "view" / "static" / "css"
     ("jd", "/jd"),
     ("profile", "/profile"),
     ("history", "/history"),
-    ("badges", "/badges"),
+    ("badges", "/profile"),
 ])
 def test_sidebar_navigation_keeps_destinations_and_marks_current_page(nav: str, href: str) -> None:
     env = create_template_environment()
     rendered = env.get_template("base.html").render(account_authenticated=True, nav_active=nav)
     assert 'id="app-sidebar"' in rendered
     navigation = rendered.split('id="app-navigation"', 1)[1].split("</nav>", 1)[0]
-    assert navigation.count("<a ") == 9
+    assert navigation.count("<a ") == 8
     assert navigation.count('aria-current="page"') == 1
     assert f'href="{href}" aria-current="page"' in navigation
     assert 'class="v2-mobile-tabbar"' in rendered
@@ -63,10 +63,12 @@ def test_sidebar_footer_exposes_notifications_language_theme_toggle_and_account_
     assert 'href="/auth/account"' in rendered
 
 
-def test_badge_navigation_is_included_in_in_place_language_switching() -> None:
+def test_badge_navigation_lives_inside_profile() -> None:
     env = create_template_environment()
     rendered = env.get_template("base.html").render(account_authenticated=True, nav_active="profile")
-    assert rendered.count('data-i18n="badges.nav"') == 2
+    assert 'href="/badges"' not in rendered
+    tabs = env.get_template("partials/profile_nav.html").render(section="badges")
+    assert tabs.count('href="/badges" aria-current="page"') == 1
 
 
 def test_u01_base_template_renders_semantic_vietnamese_landmarks_skip_link_and_demo_badge() -> None:

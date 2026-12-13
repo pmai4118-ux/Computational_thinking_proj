@@ -8,7 +8,7 @@
 {% endblock %}
 
 {% block content %}
-<section class="badges-page" aria-labelledby="badges-heading">
+<section class="badges-page" data-locale-reload aria-labelledby="badges-heading">
   <header class="badges-hero">
     <div class="badges-hero__copy">
       <p class="badges-kicker">{{ t('badges.kicker') }}</p>
@@ -28,8 +28,17 @@
 
   <p class="badges-catalog-note">{{ t('badges.catalog_note') }}</p>
 
-  <div class="badges-grid" role="list" aria-label="{{ t('badges.title') }}">
-    {% for badge in badges %}
+  {% set starts = ['first-answer','first-evaluation','first-session'] %}
+  {% set habits = ['weekly-rhythm','persistent-practice'] %}
+  {% for group,items in [('start',badges|selectattr('definition.id','in',starts)|list),
+                          ('habit',badges|selectattr('definition.id','in',habits)|list),
+                          ('growth',badges|rejectattr('definition.id','in',starts+habits)|list),
+                          ('legacy',badge_collection.legacy)] if items %}
+  <details class="badge-group"{% if group != 'start' or not badge_collection.earned_count %} open{% endif %}>
+    <summary>{{ t('practice.' ~ group) }} · {{ items|selectattr('is_earned')|list|length }}/{{ items|length }}</summary>
+    {% if group == 'habit' %}<a href="/history?tab=activity">{{ t('practice.history') }} →</a>{% endif %}
+    <div class="badges-grid" role="list" aria-label="{{ t('practice.' ~ group) }}">
+    {% for badge in items %}
       <article class="badge-card" data-earned="{{ 'true' if badge.is_earned else 'false' }}" role="listitem" aria-labelledby="badge-title-{{ badge.definition.id }}">
         <div class="badge-card__state{% if badge.is_earned %} is-earned{% endif %}">
           {% if badge.is_earned %}
@@ -48,9 +57,10 @@
             decoding="async">
         </div>
         <div class="badge-card__copy">
-          <h2 id="badge-title-{{ badge.definition.id }}">{{ t(badge.definition.name_key) }}</h2>
+          <h2 tabindex="-1" id="badge-title-{{ badge.definition.id }}">{{ t(badge.definition.name_key) }}</h2>
+          {% if badge.earned_at %}<time datetime="{{ badge.earned_at.isoformat() }}">{{ badge.earned_at.strftime('%d/%m/%Y') }}</time>{% endif %}
           {% if badge.comparison_url %}<a href="{{ badge.comparison_url }}">{{ t('compare.open') }}</a>{% endif %}
-          <p class="badge-card__criteria-label">{{ t('badges.criteria_label') }}</p>
+          <p class="badge-card__criteria-label">{{ t('practice.old' if group == 'legacy' else 'badges.criteria_label') }}</p>
           <p class="badge-card__criteria">{{ t(badge.definition.criteria_key) }}</p>
         </div>
         <div class="badge-card__mission">
@@ -81,6 +91,26 @@
         </div>
       </article>
     {% endfor %}
-  </div>
+    </div>
+  </details>
+  {% endfor %}
+  {% if not badge_collection.legacy %}<p id="badge-title-evidence-answer" tabindex="-1" hidden>{{ t('practice.retired') }}</p>{% endif %}
 </section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  function revealAward() {
+    if (!location.hash.startsWith('#badge-title-')) return;
+    const title = document.getElementById(location.hash.slice(1));
+    if (!title) return;
+    const group = title.closest('details');
+    if (group) group.open = true;
+    title.hidden = false;
+    title.focus({preventScroll:true});
+    title.scrollIntoView({block:"center"});
+  }
+  window.addEventListener('hashchange',revealAward);
+  revealAward();
+</script>
 {% endblock %}

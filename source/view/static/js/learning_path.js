@@ -136,6 +136,7 @@
   function resetPreview() {
     preview = null;
     $("study-preview").hidden = true;
+    $("cancel-learning-settings").textContent = isEn ? "Cancel" : "Hủy bỏ";
     $("study-consent").hidden = true;
     $("learning-confirm").checked = false;
     $("learning-confirm").required = false;
@@ -163,6 +164,15 @@
         node("p", localizePlanReason(first.why_this_lesson)));
       box.append(reason);
     } else add(isEn ? "No lessons left in this selection." : "Không còn bài cần học trong phạm vi này.");
+    const sequence = node("details");
+    sequence.append(node("summary",isEn ? "Lessons in prerequisite order" : "Thứ tự học theo tiên quyết"));
+    for (const item of data.ordered_lessons || []) {
+      const lesson = lessons.get(item.lesson_id);
+      const prereqs = (lesson?.prerequisite_ids || []).map(id => lessons.get(id)?.title).filter(Boolean);
+      sequence.append(node("p",(lesson?.title || item.title) + (prereqs.length ?
+        (isEn ? " · After " : " · Học sau ") + prereqs.join(", ") : "")));
+    }
+    if (first) box.append(sequence);
     const short = data.shortfall_minutes;
     const deferred = data.ordered_lessons?.filter(item => item.remaining_minutes > 0) || [];
     if (deferred.length) {
@@ -186,6 +196,7 @@
     $("learning-confirm").required = true;
     $("create-plan").dataset.i18n = "study.apply";
     $("create-plan").textContent = message("apply");
+    if (data.replaces_plan) $("cancel-learning-settings").textContent = window.__I18N__.t("practice.keep");
     box.hidden = false;
     box.focus({preventScroll:true});
     box.parentElement.scrollIntoView({block:"nearest"});
@@ -515,10 +526,10 @@
       ? `${hours * weeks} ${hours * weeks === 1 ? "hr" : "hrs"}` : `${hours * weeks} giờ`;
     if ($("learning-weeks-range")) $("learning-weeks-range").value = String(weeks);
     if ($("learning-hours-range")) $("learning-hours-range").value = String(hours);
-    const totalLessonsCount = catalog?.lessons?.length || 12;
+    const totalLessonsCount = catalog?.lessons?.length;
     const completedCount = $("completed-lessons")?.querySelectorAll("input:checked").length ?? completed.size;
     const targetCount = $("target-lessons")?.querySelectorAll("input:checked").length ?? 0;
-    if ($("completed-lessons-count")) $("completed-lessons-count").textContent = `${completedCount}/${totalLessonsCount}`;
+    if (totalLessonsCount && $("completed-lessons-count")) $("completed-lessons-count").textContent = `${completedCount}/${totalLessonsCount}`;
     if ($("target-lessons-count")) {
       $("target-lessons-count").textContent = isEn ? `${targetCount} selected` : `${targetCount} đã chọn`;
     }
@@ -1219,10 +1230,20 @@
     }
   }
 
+  function lessonsInPlan(catalogLessons, plan) {
+    if (!plan) return catalogLessons;
+    const ids = new Set(plan.ordered_lessons.map(item => item.lesson_id));
+    return catalogLessons.filter(lesson => ids.has(lesson.id));
+  }
+
   function renderProgressCard() {
     if (!catalog) return;
-    const total = catalog.lessons.length;
-    const doneTotal = catalog.lessons.filter((l) => completed.has(l.id)).length;
+    const scope = lessonsInPlan(catalog.lessons, lastPlan);
+    const total = scope.length;
+    const doneTotal = scope.filter(l => completed.has(l.id)).length;
+    const heading = $("self-progress-heading");
+    if (heading) heading.textContent = lastPlan ? (isEn ? "Current plan" : "Kế hoạch đang dùng")
+      : (isEn ? "Self-study progress" : "Tiến độ tự học");
     const pct = total > 0 ? Math.round((doneTotal / total) * 100) : 0;
 
     if ($("self-progress-total")) {
@@ -1237,9 +1258,9 @@
     const phasesHost = $("self-progress-phases");
     if (!phasesHost) return;
     phasesHost.replaceChildren();
-    const phases = [...new Set(catalog.lessons.map((x) => x.phase))];
+    const phases = [...new Set(scope.map((x) => x.phase))];
     phases.forEach((phase, idx) => {
-      const group = catalog.lessons.filter((x) => x.phase === phase);
+      const group = scope.filter((x) => x.phase === phase);
       const done = group.filter((x) => completed.has(x.id)).length;
       const row = node(
         "button",

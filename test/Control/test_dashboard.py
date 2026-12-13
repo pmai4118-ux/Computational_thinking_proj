@@ -72,13 +72,19 @@ def test_dashboard_empty_state_top_navigation_and_three_card_layout(tmp_path: Pa
         assert page.status_code == 200
         assert "no-store" in page.headers.get("cache-control", "")
         assert 'href="/dashboard" aria-current="page"' in page.text
-        assert "data-dash-stats-card" in page.text
-        assert "data-dash-ring-trigger" in page.text
-        assert "Nền tảng" in page.text
-        assert "Vận dụng" in page.text
-        assert "Trung bình" in page.text
-        assert "Nâng cao" in page.text
-        assert "Chưa có câu hỏi" in page.text
+        assert "data-dash-stats-card" not in page.text
+        assert 'data-dash-personal="focus"' in page.text
+        assert 'data-dash-personal="recent"' in page.text
+        assert page.text.count('<li class="day-') == 7
+        assert 'aria-current="date"' in page.text
+        assert 'href="/history?tab=activity"' in page.text
+        assert "data-dash-heatmap-grid" not in page.text
+        history = client.get("/history?tab=activity")
+        assert history.status_code == 200
+        assert 'data-practice-days' in history.text
+        assert 'data-dash-heatmap-grid' in history.text
+        assert 'data-dash-activity-host' in history.text
+        assert 'data-dash-heatmap-grid' not in client.get("/history").text
         from source.service.question_bank_service import QuestionBankService
         seed_qs = QuestionBankService().validate()[0].questions
         expected_total = len(seed_qs)
@@ -86,24 +92,6 @@ def test_dashboard_empty_state_top_navigation_and_three_card_layout(tmp_path: Pa
         expected_foundational_fams = sum(1 for q in seed_qs if q.language == "vi" and q.difficulty == "foundational")
         expected_applied_fams = sum(1 for q in seed_qs if q.language == "vi" and q.difficulty == "applied")
 
-        assert f'<span data-dash-q-total>{expected_families}</span>' in page.text
-        assert f'data-diff-total>{expected_foundational_fams}<' in page.text
-        assert f'data-diff-total>{expected_applied_fams}<' in page.text
-        assert 'data-diff-total>0<' not in page.text
-        assert "dash-kpi-card" not in page.text
-        assert "Nhịp luyện tập tuần này" not in page.text
-        assert "dash-heatmap-card" in page.text
-        assert "dash-history-card" not in page.text
-        assert "dash-stats-footer" not in page.text
-        assert "dash-ring-bottom" not in page.text
-        assert "dash-hm-stats" not in page.text
-        assert "dash-heatmap-readout" not in page.text
-        assert 'value="90d"' not in page.text
-        assert "dash-activity-section" in page.text
-        assert "data-dash-hm4w-grid" in page.text
-        assert "data-dash-activity-host" in page.text
-        assert page.text.index("data-dash-hm4w-grid") < page.text.index("data-dash-activity-host")
-        assert 'id="dash-year-modal"' in page.text
         assert "Gamification" not in page.text
         # Public translation catalogs contain arbitrary key hashes; inspect the
         # visible page rather than matching digits inside its JSON bootstrap.
@@ -945,7 +933,7 @@ def test_dashboard_year_filter_and_activity_events_for_prior_years(
         assert default_payload["heatmap"]["available_years"] == [prior_year]
 
         # SSR page renders the prior year option in the range selector (no 90d option)
-        page = owner.get("/dashboard")
+        page = owner.get("/history?tab=activity")
         assert page.status_code == 200
         assert f'value="{prior_year}"' in page.text
         assert 'value="90d"' not in page.text
