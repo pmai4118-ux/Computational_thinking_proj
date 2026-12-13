@@ -1353,7 +1353,8 @@
     });
   }
   if (window.location?.search) {
-    selectedCriterionId = new URLSearchParams(window.location.search).get("criterion");
+    const query = new URLSearchParams(window.location.search);
+    selectedCriterionId = query.get("criterion_id") || query.get("criterion");
   }
   document.addEventListener?.("ui:locale-changed", () => {
     loadEvaluation();

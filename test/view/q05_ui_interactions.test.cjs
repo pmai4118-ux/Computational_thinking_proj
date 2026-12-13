@@ -6,6 +6,7 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 
+const retryScript = fs.readFileSync(path.join(__dirname, "../../source/view/static/js/repractice.js"), "utf8");
 const exerciseScript = fs.readFileSync(
   path.join(__dirname, "../../source/view/static/js/exercise.js"),
   "utf8"
@@ -121,12 +122,15 @@ function runExercisePage({ payload, skillId = "", exerciseId = "", startPractice
 
   const document = {
     querySelector,
+    querySelectorAll: () => [],
+    addEventListener: () => {},
     createElement: (tag) => new FakeNode(tag),
     createTextNode: (text) => ({ textContent: String(text) }),
   };
 
   let navigatedTo = null;
   const window = {
+    __I18N__: {t: key => key.startsWith("retry.") ? key : undefined},
     InterviewApi: {
       getExerciseRecommendations: async () => payload,
       getExercise: async () => ({}),
@@ -141,7 +145,9 @@ function runExercisePage({ payload, skillId = "", exerciseId = "", startPractice
     },
   };
 
-  vm.runInNewContext(exerciseScript, {
+  vm.runInNewContext(retryScript + "\n" + exerciseScript, {
+    URLSearchParams,
+    location: new URL(window.location.href),
     window,
     document,
     URL,
@@ -271,6 +277,9 @@ test("UI-01: groups duplicate exercise recommendations into one card with all re
     .querySelectorAll("button")
     .filter((btn) => btn.textContent.includes("Luyện lại với câu hỏi khác"));
   assert.equal(practiceButtons.length, 0);
+  const targets = cards[0].querySelectorAll("a").filter(a => a.href?.includes("criterion_id="));
+  assert.deepEqual(targets.map(a => new URL(a.href, "http://localhost").searchParams.get("criterion_id")),
+    ["c02.late_binding", "c02.fix_binding", "c02.test_closure"]);
 });
 
 test("UI-01: preserves prerequisite ordering across distinct exercises when grouping", async () => {

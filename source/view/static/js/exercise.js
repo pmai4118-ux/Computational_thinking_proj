@@ -42,7 +42,7 @@
 
   function formatSkillLabel(id) {
     if (!id) return "Kỹ năng kỹ thuật";
-    if (skillLabels[id]) return skillLabels[id];
+    if (skillLabels[id]) return localeText(skillLabels[id]);
     if (String(id).startsWith("skill.")) return "Kỹ năng Backend liên quan";
     return id;
   }
@@ -80,7 +80,7 @@
     const existing = container.querySelector("[data-reset-exercise-filter]");
     if (existing) existing.remove();
     if (!exerciseId && !skillId) return;
-    const resetLink = node("a", "btn btn--secondary", "Xem toàn bộ bài tập của phiên");
+    const resetLink = node("a", "btn btn--secondary", localeText("Xem toàn bộ bài tập của phiên"));
     resetLink.href = `/sessions/${encodeURIComponent(sessionId)}/exercises`;
     resetLink.setAttribute("data-reset-exercise-filter", "true");
     container.append(resetLink);
@@ -111,7 +111,7 @@
   async function loadExerciseDetail(item, button, detail) {
     button.disabled = true;
     window.InterviewActivity?.buttonBusy(button, true);
-    button.textContent = "Đang tải hướng dẫn…";
+    button.textContent = localeText("Đang tải hướng dẫn…");
     errorBox.hidden = true;
     try {
       const data = await api.getExercise(item.exercise_id, item.version);
@@ -133,7 +133,7 @@
       errorBox.textContent = [error.message || "Không tải được hướng dẫn bài tập.", error.recoveryAction].filter(Boolean).join(" ");
       errorBox.hidden = false;
       errorBox.focus();
-      button.textContent = "Thử tải lại hướng dẫn";
+      button.textContent = localeText("Thử tải lại hướng dẫn");
       button.disabled = false;
     } finally {
       window.InterviewActivity?.buttonBusy(button, false);
@@ -163,7 +163,7 @@
       const label = gap.criterion_label || gap.skill_label || "Điểm thiếu đã xác nhận";
       const detailText = gap.reason || item.recommendation_reason || "Liên quan tới tiêu chí chưa đạt trong phiên.";
       const reasonText = `${label}: ${detailText}`;
-      const reasonKey = `${gap.criterion_id || ""}|${(gap.answer_ref && gap.answer_ref.id) || ""}|${reasonText}`;
+      const reasonKey = String(gap.answer_ref?.revision) + "|" + `${gap.criterion_id || ""}|${(gap.answer_ref && gap.answer_ref.id) || ""}|${reasonText}`;
       if (!group.reasonKeys.has(reasonKey)) {
         group.reasonKeys.add(reasonKey);
         group.reasons.push(reasonText);
@@ -172,7 +172,7 @@
     return Array.from(groups.values());
   }
 
-  function renderExercise(group, groupIndex) {
+  function renderExercise(group, groupIndex, summary) {
     const item = group.primary;
     const cardClass = groupIndex === 0
       ? "card exercise-card v2-exercise-card v2-exercise-card--featured"
@@ -181,7 +181,9 @@
 
     // 1. Reason box AT THE TOP of each exercise card (Figma D07)
     const gapSection = node("section", "exercise-card__reason v2-reason-box");
-    const reasonHeading = group.reasons.length > 1
+    const reasonHeading = window.__I18N__?.getLocale?.() === "en"
+      ? "Why this exercise fits your answer"
+      : group.reasons.length > 1
       ? `Vì sao bài này phù hợp (gom ${group.reasons.length} tiêu chí còn thiếu trong phiên):`
       : "Vì sao bài này phù hợp với điểm thiếu đã quan sát:";
     gapSection.append(node("h3", "v2-reason-heading", reasonHeading));
@@ -196,7 +198,7 @@
     const choices = node("div","retry-actions");
     if (group.items.length === 1 && exerciseId) {
       const gap = item.matched_gap;
-      api.getSessionSummary(sessionId).then(data=>{
+      summary().then(data=>{
         const detail=data.report?.details.find(d=>d.answer_ref?.id===gap.answer_ref.id &&
           d.answer_ref.revision===gap.answer_ref.revision);
         const finding=detail?.findings.find(f=>f.criterion_id===gap.criterion_id && f.evaluation_id===gap.evaluation_id);
@@ -214,9 +216,20 @@
         choices.append(original,window.Repractice.retry(sessionId, gap, option));
       } else {
         const choose = node("a","btn btn--secondary",gap.criterion_label);
+        choose.dataset.answer = gap.answer_ref.id;
+        choose.dataset.revision = String(gap.answer_ref.revision);
         choose.href = window.Repractice.exerciseUrl(sessionId,gap,option.exercise_id,option.version);
         choices.append(choose);
       }
+    }
+    if (group.items.length > 1 && api.getSessionSummary) {
+      summary().then(data => {
+        for (const option of choices.querySelectorAll("a")) {
+          const index = data.report?.details.findIndex(d => d.answer_ref?.id === option.dataset.answer &&
+            String(d.answer_ref.revision) === option.dataset.revision);
+          if (index >= 0) option.textContent = ui("retry.question") + " " + (index+1) + " · " + option.textContent;
+        }
+      }).catch(() => {}); // Exact answer references remain in the links.
     }
     gapSection.append(choices);
     card.append(gapSection);
@@ -224,6 +237,7 @@
     // 2. Top metadata row: Skill chips + Estimated duration on left, License source on right
     const source = item.source || {};
     const sourceTitle = source.title || source.source_id || "Tài liệu tham khảo đã kiểm duyệt";
+    const isEnglish = window.__I18N__?.getLocale?.() === "en";
     const topMeta = node("div", "exercise-meta exercise-card__top");
     const skillBadges = node("div", "exercise-card__badges");
     for (const skill of group.skillIds) {
@@ -234,13 +248,13 @@
       "exercise-duration-chip",
       item.estimated_duration_minutes == null
         ? "Thời lượng ước tính: chưa ghi nhận"
-        : `~${item.estimated_duration_minutes} phút (ước tính)`
+        : isEnglish ? `~${item.estimated_duration_minutes} min (estimate)` : `~${item.estimated_duration_minutes} phút (ước tính)`
     ));
     topMeta.append(skillBadges);
     topMeta.append(node(
       "span",
       "v2-source-inline",
-      `Nguồn: ${sourceTitle}${source.license_spdx ? ` · ${source.license_spdx}` : ""}`
+      `${isEnglish ? "Source" : "Nguồn"} · ${sourceTitle}${source.license_spdx ? ` · ${source.license_spdx}` : ""}`
     ));
     card.append(topMeta);
 
@@ -256,10 +270,10 @@
 
     // 4. Footer: Prerequisites on left, secondary actions on right
     const foot = node("div", "v2-exercise-foot");
-    foot.append(buildPrereqSection(item.prerequisite_ids, "Không yêu cầu bài tiên quyết."));
+    foot.append(buildPrereqSection(item.prerequisite_ids, localeText("Không yêu cầu bài tiên quyết.")));
 
     const actionsRow = node("div", "action-row v2-exercise-actions");
-    const detailButton = node("button", "btn btn--secondary", "Xem hướng dẫn thực hiện");
+    const detailButton = node("button", "btn btn--secondary", localeText("Xem hướng dẫn thực hiện"));
     detailButton.type = "button";
     detailButton.addEventListener("click", () => loadExerciseDetail(item, detailButton, detail));
     actionsRow.append(detailButton);
@@ -267,7 +281,7 @@
 
     const sourceUrl = source.url ? safeExternalUrl(source.url) : null;
     if (sourceUrl) {
-      const link = node("a", "btn btn--secondary", "Mở tài liệu nguồn");
+      const link = node("a", "btn btn--secondary", localeText("Mở tài liệu nguồn"));
       link.href = sourceUrl;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
@@ -308,7 +322,9 @@
       }
     }
     const grouped = groupRecommendations(recommendations);
-    grouped.forEach((group, idx) => list.append(renderExercise(group, idx)));
+    let report;
+    const summary = () => report ??= api.getSessionSummary(sessionId);
+    grouped.forEach((group, idx) => list.append(renderExercise(group, idx,summary)));
     const noMatches = grouped.length === 0;
     empty.hidden = !noMatches;
     list.hidden = noMatches;
@@ -349,12 +365,12 @@
       errorBox.append(node("p", "", errMsg));
       const errActions = node("div", "action-row");
       if (canRetry) {
-        const retry = node("button", "btn btn--primary", "Thử tải lại");
+        const retry = node("button", "btn btn--primary", localeText("Thử tải lại"));
         retry.type = "button";
         retry.addEventListener("click", loadRecommendations);
         errActions.append(retry);
       }
-      const backSummary = node("a", "btn btn--secondary", "Về tổng kết phiên");
+      const backSummary = node("a", "btn btn--secondary", localeText("Về tổng kết phiên"));
       backSummary.href = `/sessions/${encodeURIComponent(sessionId)}/summary`;
       errActions.append(backSummary);
       errorBox.append(errActions);
