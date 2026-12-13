@@ -81,3 +81,12 @@ Khi bật sử dụng hồ sơ, Service ánh xạ tiêu chí/kỹ năng sang les
 Nếu chưa đủ bằng chứng, hệ thống đưa bước ôn kiểm chứng ngắn; hồ sơ mạnh dùng ôn tập rút gọn; người mới dùng chặng nền tảng. Thời lượng được chia theo giờ/tuần và ngày học/tuần, công việc dài được chia phần. Đây là lịch ước tính từ dữ liệu hiện có, không phải theo dõi thời gian học thực tế hay dự đoán đậu phỏng vấn.
 
 Kiểm tra cập nhật hai cột: 17 test template Python, 92 test JavaScript và 5 nhóm kiểm tra trình duyệt đạt. Kiểm tra từng buổi đổi nội dung, ẩn tuần trống, Markdown dunder, nút Mở lesson, desktop/mobile và tách nút hôm nay/duyệt bài.
+
+## Thu gọn thẻ nhiệm vụ và giải thích số tuần
+
+- Desktop đặt loại bài/tên bên trái, phút và nút Mở cùng hàng bên phải; giảm padding còn 10 × 12px và khoảng cách giữa thẻ còn 8px. Mobile giữ tên đủ rộng, hàng thao tác nằm dưới và nút tối thiểu 44px.
+- Thêm chú thích lịch: số tuần có nhiệm vụ so với số tuần mục tiêu, kèm trạng thái ẩn tuần trống.
+- Lịch hiện tại xếp công việc sớm nhất theo quỹ mỗi buổi, không dàn đều công việc cho hết thời hạn. Ví dụ còn 10 giờ công việc với 8 giờ/tuần sẽ chiếm 2 tuần (làm tròn lên), dù thời hạn chọn là 8 tuần; các tuần còn lại không có việc nên bị ẩn theo yêu cầu.
+- Chế độ cá nhân hóa chỉ lấy phần cần học/ôn và tiên quyết, không mặc định lấy toàn bộ catalog. Người mới có thể bắt đầu bằng chặng nền tảng ngắn, hồ sơ mạnh có thể chỉ nhận ôn tập rút gọn. Không thể kết luận nguyên nhân riêng của tài khoản chỉ từ ảnh chụp một thẻ nhiệm vụ.
+
+Thu gọn thêm popup tối đa 1200px, cột chọn buổi 200–240px, mỗi nút buổi tối thiểu 54px thay vì 64px và giảm khoảng cách tiêu đề. Kiểm tra 17 test template đạt; script trình duyệt kiểm tra thẻ desktop dưới 105px, thao tác nằm bên cạnh tiêu đề và chú thích số tuần.

@@ -56,6 +56,7 @@ async function open(track='python',locale='vi',hash=''){
     await open();
     const scheduled=[...new Set(shortened.weekly_tasks.map(t=>t.week))].filter(w=>w<=8).sort((a,b)=>a-b);
     assert.equal(await page.locator('[data-calendar-week]').count(),scheduled.length);
+    assert.match(await page.locator('#calendar-work-summary').innerText(),new RegExp(scheduled.length+' tuần có nhiệm vụ.*8 tuần'));
     assert.equal(await page.locator('[data-calendar-week="8"]').count(),scheduled.includes(8)?1:0);
     await page.locator('[data-calendar-week="'+scheduled.at(-1)+'"]').click();
     assert.equal(await page.locator('#week-view-next').isDisabled(),true);
@@ -93,6 +94,11 @@ async function open(track='python',locale='vi',hash=''){
     }
     const desktopDialog=await page.locator('#today-schedule-dialog').boundingBox();
     assert.ok(desktopDialog.width>1000);
+    const compactCard=await page.locator('.study-session-task').first().boundingBox();
+    assert.ok(compactCard.height<105,'Desktop task card should remain compact');
+    const cardTitle=await page.locator('.study-session-task .v2-today-week-card__title').first().boundingBox();
+    const cardAction=await page.locator('.study-task-footer').first().boundingBox();
+    assert.ok(cardAction.x>cardTitle.x+cardTitle.width,'Action sits beside the title on desktop');
     await page.screenshot({path:path.join(out,'weekly-tasks.png')});
     await page.locator('.study-session-open').first().click();
     await page.locator('#lesson-dialog[open]').waitFor();

@@ -2206,6 +2206,13 @@
     const count = lastPlan ? Math.max(1, Math.min(52, configured || Math.max(1, ...rows.map(row => Number(row.week))))) : 0;
     const weeks = [...new Set(rows.map(row => Number(row.week)))].filter(week => week >= 1 && week <= count).sort((a,b) => a-b);
     if (weeks.length && !weeks.includes(selectedCalendarWeek)) selectedCalendarWeek = weeks[0];
+    const workSummary = $("calendar-work-summary");
+    if (workSummary) {
+      workSummary.hidden = !lastPlan;
+      workSummary.textContent = isEn
+        ? `${weeks.length} weeks with tasks · ${count}-week target. Empty weeks are hidden.`
+        : `${weeks.length} tuần có nhiệm vụ · mục tiêu ${count} tuần. Tuần trống được ẩn.`;
+    }
     document.querySelector(".week-calendar-card")?.classList.toggle("has-calendar", weeks.length > 0);
     if (!weeks.length) {
       $("week-calendar-pager").hidden = true;
