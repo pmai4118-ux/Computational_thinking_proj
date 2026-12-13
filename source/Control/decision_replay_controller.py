@@ -21,6 +21,7 @@ from source.Model.decision_replay import (
     ReplayCaseCatalogItem,
     ReplayTreeNode,
 )
+from source.service.practice_activity import question_family_ids
 from source.Model.evaluation import AnswerRevisionRef
 from source.Model.ids import AnswerId, SessionId
 from source.service.decision_replay_service import (
@@ -201,6 +202,7 @@ class EligibleAnswerReplayDTO(BaseModel):
 
 
 class ReplayCaseCatalogItemDTO(BaseModel):
+    practiced: bool = False
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     question_id: str
@@ -465,8 +467,9 @@ class DecisionReplayController:
             if token_hash
             else ()
         )
+        answered_ids = question_family_ids({item.question_id for item in eligible})
         cases = tuple(
-            self._case_dto(item)
+            self._case_dto(item).model_copy(update={"practiced": item.question_id in answered_ids})
             for item in self._service.list_catalog_cases(language=language)
         )
         return ReplayHubDTO(

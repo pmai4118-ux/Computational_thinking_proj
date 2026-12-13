@@ -20,6 +20,7 @@ from source.Model.ids import QuestionId, SourceId, VersionedRef
 from source.Model.interview import EvaluationTiming, Session
 from source.Model.repositories.interfaces import ContentRepository, SessionRepository
 from source.service.hint_service import HintService
+from source.service.practice_activity import PracticeActivity, question_family_ids
 from source.service.interview_service import InterviewService, QuestionNotFoundError
 from source.service.java_track_adapter import (
     adapt_hint_item_for_track,
@@ -54,6 +55,7 @@ class QuestionController:
         *,
         interview_service: InterviewService | None = None,
     ) -> None:
+        self._session_repo = session_repo
         self._content_repo = content_repo
         self._hint_service = hint_service or HintService()
         self._interview_service = interview_service or (
@@ -112,6 +114,7 @@ class QuestionController:
 
     def list_questions(
         self,
+        owner_token: str | None = None,
         *,
         role: str = "backend_developer",
         level: str = "intern_fresher",
@@ -127,6 +130,11 @@ class QuestionController:
         skills_map = {s.id: s.label for s in self._content_repo.list_skills()}
         source_cache: dict[SourceId, dict[str, Any] | None] = {}
 
+        practiced = set()
+        if owner_token and self._session_repo:
+            activity = PracticeActivity.read(self._session_repo, hash_owner_token(owner_token))
+            practiced = question_family_ids({str(answer.question_ref.id)
+                         for answers in activity.answers.values() for answer in answers})
         filtered = []
         for q in all_questions:
             if category and q.category != category:
@@ -160,6 +168,7 @@ class QuestionController:
                 {
                     "id": str(q.id),
                     "version": q.version,
+                    "practiced": str(q.id) in practiced,
                     "category": q.category,
                     "role": q.role,
                     "level": q.level,
@@ -371,6 +380,7 @@ def build_question_router(controller: QuestionController) -> APIRouter:
 
     @router.get("")
     def list_questions(
+        request: Request,
         category: str | None = Query(None),
         skill_id: str | None = Query(None),
         difficulty: str | None = Query(None),
@@ -378,6 +388,7 @@ def build_question_router(controller: QuestionController) -> APIRouter:
         search: str | None = Query(None),
     ) -> dict[str, Any]:
         return controller.list_questions(
+            owner_token=request.cookies.get(OWNER_COOKIE_NAME),
             category=category,
             skill_id=skill_id,
             difficulty=difficulty,

@@ -10,6 +10,10 @@
   const page = $('qb-page');
   const workspace = $('qb-workspace');
   const cards = [...grid.querySelectorAll('.qb-card')];
+  grid.addEventListener('click', event => {
+    const open = event.target.closest('[data-open-question]');
+    if (open) { event.stopPropagation(); open.closest('.qb-card').querySelector('.js-qb-detail').click(); }
+  });
   const availableLevels = new Set(cards.map(card => card.dataset.difficulty));
   const chips = [...document.querySelectorAll('.qb-chip')];
   const levels = [...document.querySelectorAll('.qb-scale [data-level]')];

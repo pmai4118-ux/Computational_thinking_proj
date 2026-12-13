@@ -22,7 +22,7 @@
   'advanced': t('qb.diff.advanced')
 } %}
 {% block title %}{{ t('qb.page_title') }}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/language_system/question_bank.css?v={{ asset_v }}">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/practice_cards.css?v={{ asset_v }}"><link rel="stylesheet" href="/static/css/language_system/question_bank.css?v={{ asset_v }}">{% endblock %}
 {% block content %}
 <section class="qb-container" id="qb-page" data-question-display-language="{{ current_lang() }}" data-locale-reload aria-labelledby="qb-heading">
   <h1 id="qb-heading" data-i18n="qb.heading">{{ t('qb.heading') }}</h1>
@@ -110,7 +110,7 @@
           <div class="qb-card__head">
             <span class="qb-tag" data-category="{{ q.category }}">{{ category_labels.get(q.category, q.category) }}</span>
             <div class="qb-card__badges">
-              {% if q.practiced is defined and q.practiced %}<span class="v2-qb-practiced-chip">{{ icon('check', 12) }}<span data-i18n="qb.practiced_badge">{{ t('qb.practiced_badge') }}</span></span>{% endif %}
+              <span class="practice-state {{ 'is-done' if q.practiced else '' }}">{% if q.practiced %}{{ icon('check-circle', 13) }}{% endif %}{{ ('Done' if q.practiced else 'Not done') if is_en else ('Đã làm' if q.practiced else 'Chưa làm') }}</span>
             </div>
           </div>
           <div class="qb-card__question">
@@ -135,6 +135,7 @@
             {% endfor %}
           </ul>
           {% endif %}
+          <div class="practice-card-footer"><span class="text-secondary">{{ 'Review the prompt and rubric' if is_en else 'Xem đề bài và tiêu chí' }}</span><button type="button" class="btn btn--primary btn--sm js-qb-open-card" data-open-question="{{ q.id }}">{{ 'Open question' if is_en else 'Mở câu hỏi' }} →</button></div>
         </article>
         {% endfor %}
       </div>

@@ -560,7 +560,7 @@ def build_pages_router(
     @router.get("/question-bank", response_class=HTMLResponse)
     def question_bank_page(request: Request) -> HTMLResponse:
         questions_data = (
-            question_controller.list_questions()
+            question_controller.list_questions(owner_token=request.cookies.get(OWNER_COOKIE_NAME))
             if question_controller is not None
             else {"total": 0, "questions": [], "categories": []}
         )

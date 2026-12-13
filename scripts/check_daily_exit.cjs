@@ -51,13 +51,24 @@ async function open(track='python',locale='vi',hash=''){
     for(const t of small.weekly_tasks){const k=t.week+':'+t.day;totals[k]=(totals[k]||0)+t.estimated_minutes;}
     assert.ok(Object.values(totals).every(n=>n<=small.daily_budget_minutes));
     assert.ok(small.weekly_tasks.length>small.daily_tasks.length);
+    const four=await plan(8,3,4);
+    assert.equal(four.configured_weeks,4);
+    assert.deepEqual([...new Set(four.weekly_tasks.map(t=>t.week))].filter(w=>w<=4).sort((a,b)=>a-b),[1,2,3,4]);
+    await open();
+    assert.equal(await page.locator('[data-calendar-week]').count(),4);
     const shortened=await plan(8,3,8);
     assert.equal(shortened.configured_weeks,8);
     await open();
-    const scheduled=[...new Set(shortened.weekly_tasks.map(t=>t.week))].filter(w=>w<=8).sort((a,b)=>a-b);
+    const scheduled=Array.from({length:8},(_,i)=>i+1);
+    assert.deepEqual([...new Set(shortened.weekly_tasks.map(t=>t.week))].filter(w=>w<=8).sort((a,b)=>a-b),scheduled);
     assert.equal(await page.locator('[data-calendar-week]').count(),scheduled.length);
-    assert.match(await page.locator('#calendar-work-summary').innerText(),new RegExp(scheduled.length+' tuần có nhiệm vụ.*8 tuần'));
+    assert.match(await page.locator('#calendar-work-summary').innerText(),/Kế hoạch 8 tuần/);
     assert.equal(await page.locator('[data-calendar-week="8"]').count(),scheduled.includes(8)?1:0);
+    assert.match(await page.locator('[data-calendar-week="1"] span').innerText(),/\d{2}\/\d{2}.*\d{2}\/\d{2}/);
+    const dates=await page.locator('[data-calendar-week="1"] span').innerText();
+    await page.reload();
+    await page.locator('[data-calendar-week="8"]').waitFor();
+    assert.equal(await page.locator('[data-calendar-week="1"] span').innerText(),dates);
     await page.locator('[data-calendar-week="'+scheduled.at(-1)+'"]').click();
     assert.equal(await page.locator('#week-view-next').isDisabled(),true);
     if(scheduled.length>1){
@@ -103,7 +114,7 @@ async function open(track='python',locale='vi',hash=''){
     await page.locator('.study-session-open').first().click();
     await page.locator('#lesson-dialog[open]').waitFor();
     await page.keyboard.press('Escape');
-    const magic=small.weekly_tasks.find(t=>t.title.includes('__enter__'));
+    const magic=small.weekly_tasks.find(t=>t.title.includes('__enter__') && t.week<=small.configured_weeks);
     assert.ok(magic);
     while(!(await page.locator('[data-calendar-week="'+magic.week+'"]').count())) await page.locator('#calendar-next').click();
     await page.locator('[data-calendar-week="'+magic.week+'"]').click();
@@ -115,7 +126,7 @@ async function open(track='python',locale='vi',hash=''){
     await page.setViewportSize({width:1440,height:1000});
 
     await page.keyboard.press('Escape');
-    checks.push('Weekly two-pane view switches session tasks; empty weeks hidden; today and browse actions separate');
+    checks.push('Weekly two-pane view includes all configured weeks and date ranges; separate today and browse actions');
     const state=await json(await context.request.get(base+'/api/dashboard'));
     assert.equal(state.goal.weekly_days,7);
     assert.equal(state.goal.pending_days,null);
@@ -147,6 +158,23 @@ async function open(track='python',locale='vi',hash=''){
     await page.locator('.v2-today-browse-link').click();
     assert.equal(await page.locator('#today-schedule-dialog').isVisible(),false);
     assert.equal(new URL(page.url()).hash,'#path-canvas-section');
+    const practice=await json(await context.request.post(base+'/api/questions/case.c03.inventory_race.v1/practice'));
+    const attempt=await json(await context.request.get(base+'/api/sessions/'+practice.session_id));
+    const cq=attempt.current_question;
+    await json(await context.request.post(base+'/api/sessions/'+practice.session_id+'/answers',{data:{question_id:cq.id,question_version:cq.version,client_submission_id:'qa-status-answer',text:'Use an atomic update in a transaction, check affected rows and enforce stock nonnegative. **Submitted example**.'}}));
+    await json(await context.request.post(base+'/api/sessions/'+practice.session_id+'/next',{data:{from_question_index:0}}));
+    await page.goto(base+'/question-bank?lang=vi');
+    await page.locator('.qb-card').first().waitFor();
+    assert.ok(await page.locator('.practice-state').count()>0);
+    await page.screenshot({path:path.join(out,'question-bank-cards.png')});
+    await page.locator('[data-open-question]').first().click();
+    await page.locator('#qb-modal').waitFor({state:'visible'});
+    await page.goto(base+'/replays?lang=vi');
+    await page.locator('.replay-case-card').first().waitFor();
+    await page.screenshot({path:path.join(out,'replay-cards.png')});
+    await page.setViewportSize({width:390,height:844});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    await page.screenshot({path:path.join(out,'replay-cards-mobile.png')});
     assert.deepEqual(errors,[]);checks.forEach(x=>console.log('PASS '+x));
   }catch(error){console.error(error.stack+'\n'+logs);process.exitCode=1;}
   finally{

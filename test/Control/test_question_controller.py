@@ -203,3 +203,25 @@ def test_versioned_hints_separate_v1_and_v2_and_never_mix_versions(client):
     assert res_post_v1.status_code == 200
     assert res_post_v1.json()["title"] == v1_hints[0]["title"]
 
+
+
+def test_practiced_status_counts_submissions_not_drafts_and_is_owner_scoped(client):
+    qid = "prog.c02.mutable_default_arg.v1"
+    def practiced():
+        return next(q["practiced"] for q in client.get("/api/questions").json()["questions"] if q["id"] == qid)
+    assert practiced() is False
+    created = client.post(f"/api/questions/{qid}/practice").json()
+    sid = created["session_id"]
+    session = client.get(f"/api/sessions/{sid}").json()
+    q = session["current_question"]
+    payload = {"question_id": q["id"], "question_version": q["version"], "text": "Synthetic submitted answer."}
+    draft = client.put(f"/api/sessions/{sid}/draft", json=payload)
+    assert draft.status_code == 200
+    assert practiced() is False
+    submitted = client.post(f"/api/sessions/{sid}/answers", json={**payload, "client_submission_id": "practiced-check"})
+    assert submitted.status_code == 201
+    assert practiced() is True
+    with TestClient(client.app) as other:
+        ensure_authenticated_client(other)
+        bank = other.get("/api/questions").json()["questions"]
+        assert all(not q["practiced"] for q in bank)

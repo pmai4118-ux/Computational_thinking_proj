@@ -4,6 +4,7 @@
 {% block title %}{{ 'Decision Replay — Cây quyết định tương tác — interviewUS' | tr }}{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="/static/css/features.css?v={{ asset_v | default('20261204-v3') }}">
+<link rel="stylesheet" href="/static/css/practice_cards.css?v={{ asset_v }}">
 {% endblock %}
 
 {% block content %}
@@ -380,6 +381,8 @@
           <li class="replay-hub-card{% if item.eligible %} replay-hub-card--ready{% else %} replay-hub-card--locked{% endif %}">
             <div class="replay-hub-card__body">
               <div class="replay-hub-card__top">
+                <span class="practice-state is-done">{{ icon('check-circle', 13) }}{{ 'Done' if current_lang() == 'en' else 'Đã làm' }}</span>
+                <span class="practice-state {{ 'is-done' if item.existing_run_id else '' }}">{{ ('Replay opened' if item.existing_run_id else 'Replay not opened') if current_lang() == 'en' else ('Đã mở Replay' if item.existing_run_id else 'Chưa mở Replay') }}</span>
                 {% if item.eligible %}
                   <span class="badge badge--met">
                     {{ icon('check-circle', 13) }}
@@ -405,9 +408,7 @@
 
               <h3 class="replay-hub-card__title" data-md-inline>{{ item.question_title }}</h3>
 
-              <p class="replay-hub-card__excerpt">
-                {{ 'Excerpt: ' if current_lang() == 'en' else 'Trích bài làm: ' }}“{{ item.answer_excerpt }}”
-              </p>
+              <details class="practice-answer-preview"><summary>{{ 'View answer excerpt' if current_lang() == 'en' else 'Xem trích bài làm' }}</summary><p class="replay-hub-card__excerpt">“{{ item.answer_excerpt }}”</p></details>
 
               {% if item.lock_reason %}
                 <p class="replay-hub-card__lock-note">
@@ -428,8 +429,8 @@
                     {% if use_primary %}{% set ns.primary_used = true %}{% endif %}
                     <form method="post"
                           action="/sessions/{{ item.session_id }}/answers/{{ item.answer_ref.id }}/replay/start?revision={{ item.answer_ref.revision }}">
-                      <button type="submit" class="btn {{ 'btn--primary' if use_primary else 'btn--secondary' }}" data-i18n-phrase="{{ ('Tiếp tục khám phá cây' if item.existing_run_id else 'Mở Decision Replay từ bài làm này') }}">
-                        {{ ('Tiếp tục khám phá cây' if item.existing_run_id else 'Mở Decision Replay từ bài làm này') | tr }}
+                      <button type="submit" class="btn {{ 'btn--primary' if use_primary else 'btn--secondary' }}">
+                        {{ ('Continue Replay' if item.existing_run_id else 'Open Replay') if current_lang() == 'en' else ('Tiếp tục Replay' if item.existing_run_id else 'Mở Replay') }}
                       </button>
                     </form>
                     <a class="btn btn--secondary" href="/sessions/{{ item.session_id }}/summary" data-i18n-phrase="{{ 'Xem tổng kết' }}">{{ 'Xem tổng kết' | tr }}</a>
@@ -475,6 +476,7 @@
       {% for item in cases %}
         <li class="replay-case-card">
           <div class="replay-case-card__content">
+            <span class="practice-state {{ 'is-done' if item.practiced else '' }}">{{ ('Done' if item.practiced else 'Not done') if current_lang() == 'en' else ('Đã làm' if item.practiced else 'Chưa làm') }}</span>
             <span class="v2-type-chip v2-type-chip--case">
               <span data-i18n-phrase="{{ 'Kịch bản mẫu' }}">{{ 'Kịch bản mẫu' | tr }}</span>
             </span>

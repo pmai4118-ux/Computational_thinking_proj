@@ -188,13 +188,53 @@ class LearningJourney:
         plan["study_weeks_needed"] = ceil(used / (budget * days))
         plan["daily_budget_minutes"] = budget
         # Completed work remains authoritative; previews never mark a segment as done.
-        today = [row.copy() for row in rows if row["week"] == 1 and row["day"] == 1]
         if reserve:
             question = dict(questions[0], week=1, day=1, segment=1, total_minutes=15)
-            today.append(question)
-            rows.insert(0, question.copy())
-        plan["daily_tasks"] = today
+            rows.insert(len(done), question)
+        if plan.get("configured_weeks"):
+            rows = self._spread_weeks(rows, budget, days, int(plan["configured_weeks"]))
+            plan["weekly_tasks"] = rows
+            plan["schedule_overflow_weeks"] = max(0, max((row["week"] for row in rows), default=0) - int(plan["configured_weeks"]))
+            plan["study_sessions_needed"] = len({(row["week"], row["day"]) for row in rows})
+        plan["daily_tasks"] = [row.copy() for row in rows if row["week"] == 1 and row["day"] == 1]
         self._summarize(plan)
+
+    @staticmethod
+    def _spread_weeks(rows: list[dict], budget: int, days: int, weeks: int) -> list[dict]:
+        """Balance remaining minutes over the horizon, preserving work and overflow."""
+        from math import ceil
+        remaining_total = sum(row["estimated_minutes"] for row in rows)
+        week, day, week_used, day_used = 1, 1, 0, 0
+        capacity = budget * days
+        mandatory_today = sum(row["estimated_minutes"] for row in rows
+                              if row.get("completed") or row["kind"] == "practice_question")
+        limit = min(capacity, max(mandatory_today, ceil(remaining_total / max(1, weeks))))
+        result, segments = [], {}
+        for row in rows:
+            remaining = row["estimated_minutes"]
+            while remaining:
+                if week_used == limit:
+                    week += 1
+                    day, week_used, day_used = 1, 0, 0
+                    limit = min(capacity, max(1, ceil(remaining_total / max(1, weeks - week + 1))))
+                if day_used == budget:
+                    day += 1
+                    day_used = 0
+                chunk = min(remaining, budget - day_used, limit - week_used)
+                key = row["item_key"]
+                # Existing segments may be joined/split differently after a setting change.
+                if (result and result[-1]["item_key"] == key and result[-1]["week"] == week
+                        and result[-1]["day"] == day and result[-1].get("completed") == row.get("completed")):
+                    result[-1]["estimated_minutes"] += chunk
+                else:
+                    segments[key] = segments.get(key, 0) + 1
+                    result.append(dict(row, week=week, day=day,
+                                       estimated_minutes=chunk, segment=segments[key]))
+                remaining -= chunk
+                remaining_total -= chunk
+                week_used += chunk
+                day_used += chunk
+        return result
 
     @staticmethod
     def _summarize(plan: dict) -> None:
@@ -225,6 +265,7 @@ class LearningJourney:
             plan_payload=base, completed_item_keys=keys, language=saved.language)
         plan["plan_id"] = saved.id
         plan["configured_weeks"] = saved.request_payload["weeks"]
+        plan["schedule_start_date"] = base.get("schedule_start_date") or saved.created_at.astimezone(VIETNAM_TZ).date().isoformat()
         plan["question_locale"] = base.get("question_locale", "vi")
         today = datetime.now(VIETNAM_TZ).date().isoformat()
         completed_today = {}

@@ -2204,14 +2204,15 @@
     const rows = calendarSchedule();
     const configured = Number(lastPlan?.configured_weeks || journey.settings?.weeks || $("learning-weeks")?.value);
     const count = lastPlan ? Math.max(1, Math.min(52, configured || Math.max(1, ...rows.map(row => Number(row.week))))) : 0;
-    const weeks = [...new Set(rows.map(row => Number(row.week)))].filter(week => week >= 1 && week <= count).sort((a,b) => a-b);
+    const weeks = Array.from({length: count}, (_, index) => index + 1);
     if (weeks.length && !weeks.includes(selectedCalendarWeek)) selectedCalendarWeek = weeks[0];
     const workSummary = $("calendar-work-summary");
     if (workSummary) {
       workSummary.hidden = !lastPlan;
-      workSummary.textContent = isEn
-        ? `${weeks.length} weeks with tasks · ${count}-week target. Empty weeks are hidden.`
-        : `${weeks.length} tuần có nhiệm vụ · mục tiêu ${count} tuần. Tuần trống được ẩn.`;
+      workSummary.textContent = isEn ? `${count}-week study plan` : `Kế hoạch ${count} tuần`;
+      if (lastPlan?.schedule_overflow_weeks) workSummary.textContent += isEn
+        ? ` · ${lastPlan.schedule_overflow_weeks} additional weeks needed. Increase your time budget or duration.`
+        : ` · Cần thêm ${lastPlan.schedule_overflow_weeks} tuần. Hãy tăng quỹ giờ hoặc thời hạn.`;
     }
     document.querySelector(".week-calendar-card")?.classList.toggle("has-calendar", weeks.length > 0);
     if (!weeks.length) {
@@ -2222,8 +2223,6 @@
     calendarPage = Math.max(0, Math.min(calendarPage, Math.ceil(weeks.length / 12) - 1));
     const visible = weeks.slice(calendarPage * 12, calendarPage * 12 + 12);
     for (const week of visible) {
-      const work = rows.filter(row => Number(row.week) === week);
-      const minutes = work.reduce((sum,row) => sum + Number(row.estimated_minutes ?? row.minutes ?? 0), 0);
       const button = node("button", null, "study-week-button");
       button.type = "button";
       button.dataset.calendarWeek = String(week);
@@ -2231,7 +2230,8 @@
       button.setAttribute("aria-haspopup", "dialog");
       button.setAttribute("aria-controls", "today-schedule-dialog");
       button.append(node("strong", isEn ? `Week ${week}` : `Tuần ${week}`),
-        node("span", work.length ? (isEn ? `${work.length} tasks · ~${minutes}m` : `${work.length} việc · ~${minutes}p`) : (isEn ? "No tasks scheduled" : "Chưa xếp việc")));
+        node("span", weekDateRange(week)));
+
       button.addEventListener("click", () => {
         selectedCalendarWeek = week;
         renderWeekCalendar();
@@ -2259,8 +2259,17 @@
   function configuredWeekCount() {
     return Math.max(1, Math.min(52, Number(lastPlan?.configured_weeks || journey.settings?.weeks || $("learning-weeks")?.value) || 1));
   }
+  function weekDateRange(week) {
+    const start = lastPlan?.schedule_start_date || journey.settings?.reference_date || new Intl.DateTimeFormat("en-CA", {timeZone: "Asia/Ho_Chi_Minh"}).format(new Date());
+    const date = new Date(start + "T12:00:00Z");
+    date.setUTCDate(date.getUTCDate() + (week - 1) * 7);
+    const end = new Date(date);
+    end.setUTCDate(end.getUTCDate() + 6);
+    const format = new Intl.DateTimeFormat(isEn ? "en-GB" : "vi-VN", {day: "2-digit", month: "2-digit", timeZone: "UTC"});
+    return `${format.format(date).replaceAll("-", "/")} – ${format.format(end).replaceAll("-", "/")}`;
+  }
   function scheduledWeeks() {
-    return [...new Set(calendarSchedule().map(row => Number(row.week)))].filter(week => week >= 1 && week <= configuredWeekCount()).sort((a,b) => a-b);
+    return Array.from({length: configuredWeekCount()}, (_, index) => index + 1);
   }
   function moveWeek(delta) {
     const weeks = scheduledWeeks();
@@ -2281,7 +2290,7 @@
       $("today-dialog-title").removeAttribute("data-i18n-phrase");
       $("today-dialog-title").textContent = isEn ? `Week ${selectedCalendarWeek}` : `Tuần ${selectedCalendarWeek}`;
       $("today-dialog-subtitle").removeAttribute("data-i18n-phrase");
-      $("today-dialog-subtitle").textContent = isEn ? `${languageName} Backend · ${totalWeeks}-week plan` : `${languageName} Backend · Lộ trình ${totalWeeks} tuần`;
+      $("today-dialog-subtitle").textContent = isEn ? `${languageName} Backend · ${weekDateRange(selectedCalendarWeek)}` : `${languageName} Backend · ${weekDateRange(selectedCalendarWeek)}`;
       $("week-view-position").textContent = `${selectedCalendarWeek} / ${totalWeeks}`;
       $("week-view-prev").disabled = selectedCalendarWeek === scheduledWeeks()[0];
       $("week-view-next").disabled = selectedCalendarWeek === scheduledWeeks().at(-1);

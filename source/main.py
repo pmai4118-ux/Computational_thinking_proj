@@ -391,6 +391,7 @@ def create_app(
     )
     hint_service = HintService(interpreter=resolved_interpreter)
     question_controller = QuestionController(
+        session_repo=resolved_session_repo,
         content_repo=resolved_content_repo,
         hint_service=hint_service,
         interview_service=interview_service,

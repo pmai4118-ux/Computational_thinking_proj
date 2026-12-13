@@ -1,0 +1,23 @@
+/* Lesson-style cards shared by question library and Replay hub. */
+.practice-state { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 999px; background: var(--bg-sunken); color: var(--text-secondary); font: 500 .75rem/1.4 var(--font-sans); }
+.practice-state.is-done { color: var(--primary-default); background: var(--primary-soft); }
+.practice-card-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border-default); font-size: .75rem; }
+.qb-grid .qb-card, .replay-list .replay-hub-card, .replay-cases-grid .replay-case-card { border: 1px solid var(--border-default); border-radius: 14px; padding: 20px; background: var(--bg-surface); box-shadow: none; }
+.qb-grid .qb-card.is-selected { border-color: var(--primary-default); background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--primary-default); }
+.qb-grid .qb-card__title, .replay-list .replay-hub-card__title, .replay-cases-grid .replay-case-card__title { color: var(--primary-default); font: 600 1rem/1.5 var(--font-sans); margin-block: 4px; }
+.qb-grid .qb-card__excerpt, .replay-case-card__summary { font: 400 .875rem/1.6 var(--font-sans); color: var(--text-secondary); }
+.replay-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.replay-list .replay-hub-card { display: flex; min-width: 0; }
+.replay-list .replay-hub-card__body { width: 100%; gap: 12px; }
+.replay-list .replay-hub-card__top { gap: 6px; }
+.replay-list .replay-hub-card__footer { flex-wrap: wrap; margin-top: auto; padding-top: 12px; }
+.replay-hub-card__footer .action-row { flex-wrap: wrap; gap: 8px; }
+.replay-hub-card__footer .btn { font-size: .8125rem; }
+.practice-answer-preview { color: var(--text-secondary); font-size: .8125rem; line-height: 1.5; }
+.practice-answer-preview summary { cursor: pointer; padding-block: 4px; }
+.practice-answer-preview .replay-hub-card__excerpt { white-space: normal; overflow-wrap: anywhere; }
+.replay-cases-grid .replay-case-card { gap: 12px; }
+.replay-cases-grid .replay-case-card__footer { border-top: 1px solid var(--border-default); padding-top: 12px; }
+@media (max-width: 800px) { .replay-list { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .qb-grid .qb-card, .replay-cases-grid .replay-case-card { transition: none; } }
+.practice-card-footer button { position: relative; z-index: 2; }

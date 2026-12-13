@@ -42,3 +42,14 @@ class PracticeActivity:
             and any(str(a.question_ref.id) == question_id and a.question_ref.version == version
                     and utc(a.submitted_at) >= utc(since) for a in self.answers[s.id])
         ]
+
+
+def question_family_ids(question_ids: set[str]) -> set[str]:
+    """Expand only reviewed bilingual family mappings, never guess matching IDs."""
+    from source.service.content_localization_service import families
+    expanded = set(question_ids)
+    for family in families():
+        variants = {ref["id"] for ref in family["variants"].values()}
+        if variants & question_ids:
+            expanded.update(variants)
+    return expanded

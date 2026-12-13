@@ -19,6 +19,7 @@ from source.Control.interview_controller import (
 )
 from source.Control.question_controller import QuestionController
 from source.Model.learning_path import LearningPlanInputs, LearningPlanRequest, SavedLearningPlanRecord
+from source.service.practice_goal_service import VIETNAM_TZ
 from source.service.learning_journey import LearningJourney
 from source.service.practice_activity import PracticeActivity
 from source.Model.repositories.interfaces import RepositoryError
@@ -222,6 +223,7 @@ class LearningPathController:
                             result.update(linked_track=goal.track, linked_level=goal.level)
                     activity = PracticeActivity.read(self.journey.sessions, owner_hash)
                     result["configured_weeks"] = payload.weeks
+                    result["schedule_start_date"] = now.astimezone(VIETNAM_TZ).date().isoformat()
                     self.journey.prepare(result, activity, locale, now)
                     if goal and self.journey.matches(goal, resolved_lang):
                         self.journey.schedule_work(result, goal.weekly_days)
