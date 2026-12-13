@@ -53,7 +53,7 @@ class LearningJourney:
     def pace(hours: int, goal: PracticeGoal | None) -> dict:
         if not goal:
             return {}
-        return {"minutes_per_day": round(hours * 60 / goal.weekly_days),
+        return {"minutes_per_day": max(1, hours * 60 // goal.weekly_days),
                 "short_minutes": max(0, goal.weekly_days * 15 - hours * 60)}
 
     def _question(self, language, lesson, locale, activity, previous, criteria):
@@ -142,6 +142,58 @@ class LearningJourney:
             for task in tasks:
                 task.update(lesson_id=lesson.id, stage_number=item["stage_number"])
         plan["daily_tasks"] = tasks
+        plan["daily_date"] = now.astimezone(VIETNAM_TZ).date().isoformat()
+        self._summarize(plan)
+
+    def schedule_work(self, plan: dict, days: int) -> None:
+        """Split remaining work into estimated study sessions without completing items."""
+        from math import ceil
+        days = max(1, min(7, days))
+        budget = max(1, int(plan.get("pace", {}).get("minutes_per_day") or 60))
+        catalog = self.plans.get_catalog(plan["language"])
+        lessons = {lesson.id: lesson for lesson in catalog.lessons}
+        keys = set(plan["completed_item_keys"])
+        done = [dict(t, completed=True, week=1, day=1) for t in plan.get("completed_daily_tasks", [])]
+        rows = done.copy()
+        questions = [t.copy() for t in plan["daily_tasks"] if t["kind"] == "practice_question" and not t.get("completed")]
+        reserve = 15 if questions and budget - sum(t["estimated_minutes"] for t in done) >= 15 else 0
+        used = sum(t["estimated_minutes"] for t in done) + reserve
+        for item in plan["ordered_lessons"]:
+            lesson = lessons[item["lesson_id"]]
+            parts = decompose_lesson_base_minutes(lesson)
+            jobs = sorted(
+                [(index * 2, "reading", "unit", choice, "unit_minutes") for index, choice in enumerate(lesson.units)] +
+                [(index * 2 + 1, "exercise", "practice", choice, "practice_minutes") for index, choice in enumerate(lesson.practices)],
+                key=lambda job: job[0],
+            )
+            for _, kind, prefix, choice, minutes in jobs:
+                key = f"{prefix}:{choice.id}"
+                if key in keys or lesson.id in plan["completed_lesson_ids"]:
+                    continue
+                remaining = parts[minutes][choice.id]
+                segment = 1
+                while remaining > 0:
+                    session = used // budget
+                    chunk = min(remaining, budget - used % budget)
+                    rows.append(dict(kind=kind, item_key=key, title=choice.title,
+                        lesson_id=lesson.id, stage_number=item["stage_number"],
+                        estimated_minutes=chunk, total_minutes=parts[minutes][choice.id],
+                        segment=segment, week=session // days + 1, day=session % days + 1,
+                        completed=False, action_url=f"/learning-path?language={plan['language']}#lesson-{lesson.id}"))
+                    used += chunk
+                    remaining -= chunk
+                    segment += 1
+        plan["weekly_tasks"] = rows
+        plan["study_sessions_needed"] = ceil(used / budget)
+        plan["study_weeks_needed"] = ceil(used / (budget * days))
+        plan["daily_budget_minutes"] = budget
+        # Completed work remains authoritative; previews never mark a segment as done.
+        today = [row.copy() for row in rows if row["week"] == 1 and row["day"] == 1]
+        if reserve:
+            question = dict(questions[0], week=1, day=1, segment=1, total_minutes=15)
+            today.append(question)
+            rows.insert(0, question.copy())
+        plan["daily_tasks"] = today
         self._summarize(plan)
 
     @staticmethod
@@ -173,6 +225,13 @@ class LearningJourney:
             plan_payload=base, completed_item_keys=keys, language=saved.language)
         plan["plan_id"] = saved.id
         plan["question_locale"] = base.get("question_locale", "vi")
+        today = datetime.now(VIETNAM_TZ).date().isoformat()
+        completed_today = {}
+        if base.get("daily_date") == today:
+            for task in [*base.get("completed_daily_tasks", []), *base.get("daily_tasks", [])]:
+                if task["item_key"] in keys:
+                    completed_today[task["item_key"]] = dict(task, completed=True)
+        plan["completed_daily_tasks"] = list(completed_today.values())
         self.prepare(plan, activity, plan["question_locale"], datetime.now(UTC), base)
         for task in plan["daily_tasks"]:
             if task["kind"] == "practice_question":
@@ -183,6 +242,8 @@ class LearningJourney:
             plan["pace"] = self.pace(saved.request_payload["hours_per_week"], goal)
         else:
             plan.pop("pace", None)
+        if goal and self.matches(goal, saved.language):
+            self.schedule_work(plan, goal.weekly_days)
         return plan
 
     def summary(self, saved, plan, goal):

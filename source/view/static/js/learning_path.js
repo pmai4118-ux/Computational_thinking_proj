@@ -125,10 +125,15 @@
     quick.onclick = () => startPractice(question);
     const browse = document.querySelector(".v2-today-browse-link");
     if (browse) {
-      const general = lastPlan && !question && !progress?.practiced_today && !journey.resume_session_id;
-      browse.hidden = !quick.hidden;
-      browse.href = general ? "/question-bank" : "#path-canvas-section";
-      browse.textContent = general ? message("general") : isEn ? browse.dataset.bilingualEn : browse.dataset.bilingualVi;
+      browse.hidden = false;
+      browse.href = "#today-schedule-card";
+      browse.textContent = isEn ? "Today's learning path" : "Lộ trình hôm nay";
+      browse.onclick = (event) => {
+        event.preventDefault();
+        renderTodaySchedule();
+        switchTodayTab("tasks");
+        todayDialog?.showModal();
+      };
     }
   }
 
@@ -2066,7 +2071,7 @@
                 ? "Priority task"
                 : "Nhiệm vụ ưu tiên";
         return {
-          title: t.title || t.label || (isEn ? "Study task" : "Nhiệm vụ học tập"),
+          title: (t.title || t.label || (isEn ? "Study task" : "Nhiệm vụ học tập")) + (t.total_minutes > t.estimated_minutes ? (isEn ? " · part " : " · phần ") + t.segment : ""),
           context: contextLabel,
           minutes: mins,
           duration: isEn ? `~${mins} min (estimated)` : `~${mins} phút (ước tính)`,
@@ -2160,7 +2165,7 @@
         const left = node("div", null, "v2-today-task-card__main");
         const titleRow = node("div", null, "v2-today-task-card__title-row");
         const badge = node("span", row.done ? "✓" : "•", `v2-today-task-card__status${row.done ? " is-done" : ""}`);
-        const title = node("strong", row.title, "v2-today-task-card__title");
+        const title = inlineNode("strong", row.title, "v2-today-task-card__title");
         titleRow.append(badge, title);
         left.append(titleRow, node("span", row.meta, "v2-today-task-card__meta text-muted"));
         const actBtn = node("button", isEn ? "Open" : "Mở", "btn btn--secondary btn--sm v2-today-task-card__btn");
@@ -2175,11 +2180,18 @@
     }
 
     if (weekPanel) renderWeeklySchedule(weekPanel);
+    const subtitle = $("today-dialog-subtitle");
+    if (subtitle && lastPlan?.daily_budget_minutes) {
+      subtitle.removeAttribute("data-i18n-phrase");
+      subtitle.textContent = isEn
+        ? `~${lastPlan.daily_budget_minutes} min/session · ${lastPlan.study_sessions_needed} sessions · ~${lastPlan.study_weeks_needed} weeks. Estimates; completion is self-marked.`
+        : `~${lastPlan.daily_budget_minutes} phút/buổi · ${lastPlan.study_sessions_needed} buổi · ~${lastPlan.study_weeks_needed} tuần. Ước tính; tiến độ do bạn tự đánh dấu.`;
+    }
   }
 
   function renderWeeklySchedule(weekPanel) {
     weekPanel.replaceChildren();
-    const schedule = lastPlan?.schedule;
+    const schedule = lastPlan?.weekly_tasks || lastPlan?.schedule;
     if (!Array.isArray(schedule) || !schedule.length) {
       weekPanel.append(node(
         "p",
@@ -2192,8 +2204,9 @@
     const weekLists = new Map();
     for (const slot of schedule) {
       if (!weekLists.has(slot.week)) {
-        const group = node("div", null, "v2-today-week");
-        const title = node("h3", isEn ? `Week ${slot.week}` : `Tuần ${slot.week}`, "v2-today-week__heading");
+        const group = node("details", null, "v2-today-week");
+        group.open = slot.week === 1;
+        const title = node("summary", isEn ? `Week ${slot.week}` : `Tuần ${slot.week}`, "v2-today-week__heading");
         const list = node("ol", null, "v2-today-week__items");
         group.append(title, list);
         weekLists.set(slot.week, list);
@@ -2203,8 +2216,8 @@
       const lesson = lessons.get(slot.lesson_id);
       const row = node("li", null, "v2-reader-resource v2-today-week-card");
       row.append(
-        node("strong", lesson ? `${slot.lesson_id} — ${lesson.title}` : slot.lesson_id, "v2-today-week-card__title"),
-        node("span", isEn ? `~${slot.minutes} min (estimated)` : `~${slot.minutes} phút (ước tính)`, "v2-today-week-card__time text-muted")
+        inlineNode("strong", slot.title ? `${isEn ? "Session" : "Buổi"} ${slot.day} · ${slot.title}${slot.total_minutes > slot.estimated_minutes ? (isEn ? " · part " : " · phần ") + slot.segment : ""}` : lesson ? `${slot.lesson_id} — ${lesson.title}` : slot.lesson_id, "v2-today-week-card__title"),
+        node("span", isEn ? `~${slot.estimated_minutes ?? slot.minutes} min (estimated)` : `~${slot.estimated_minutes ?? slot.minutes} phút (ước tính)`, "v2-today-week-card__time text-muted")
       );
       weekLists.get(slot.week).append(row);
     }

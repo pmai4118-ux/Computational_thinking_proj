@@ -516,12 +516,13 @@
     <div class="app-dialog__body stack">
       {% set leave_description = 'workspace.leave_saved' if session.current_answer else 'workspace.leave_draft' %}
       <p id="workspace-leave-description" data-i18n="{{ leave_description }}">
-        {{ t(leave_description) }}
+        {{ 'Save to resume later, or discard the current draft. Submitted answers are kept.' if active_lang == 'en' else 'Lưu để làm tiếp sau, hoặc bỏ bản nháp hiện tại. Bài đã nộp vẫn được giữ.' }}
       </p>
     </div>
     <div class="app-dialog__footer">
       <button type="button" class="btn btn--primary" id="workspace-leave-stay" autofocus data-i18n-phrase="{{ 'Tiếp tục làm bài' }}">{{ 'Tiếp tục làm bài' | tr }}</button>
-      <button type="button" class="btn btn--secondary workspace-leave-dialog__confirm" id="workspace-leave-confirm" data-i18n="workspace.leave">{{ t('workspace.leave') }}</button>
+      <button type="button" class="btn btn--ghost" id="workspace-leave-discard">{{ 'Exit without saving' if active_lang == 'en' else 'Thoát không lưu' }}</button>
+      <button type="button" class="btn btn--secondary workspace-leave-dialog__confirm" id="workspace-leave-confirm">{{ 'Save and exit' if active_lang == 'en' else 'Lưu và thoát' }}</button>
     </div>
   </dialog>
 

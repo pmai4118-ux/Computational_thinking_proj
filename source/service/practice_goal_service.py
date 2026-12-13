@@ -156,8 +156,8 @@ class PracticeGoalService:
     def read(self, account_id: str, *, today: date | None = None) -> PracticeGoal | None:
         goal = self._repository.get_practice_goal(account_id)
         if goal and goal.pending_from and goal.pending_days is not None:
-            if goal.pending_from <= (today or datetime.now(VIETNAM_TZ).date()):
-                # Resolve on read: no timer, write or login on Monday is needed.
+            if goal.pending_days is not None:
+                # Apply legacy queued preferences immediately under the current policy.
                 return PracticeGoal(goal.track, goal.level, goal.pending_days)
         return goal
 
@@ -167,8 +167,5 @@ class PracticeGoalService:
         today = today or datetime.now(VIETNAM_TZ).date()
         goal = self.validate(track, level, days)
         current = self.read(account_id, today=today)
-        # Selecting this week's count again cancels a pending frequency change.
-        if current and current.weekly_days != days:
-            goal = PracticeGoal(track, level, current.weekly_days, days, next_monday(today))
         self._repository.save_practice_goal(account_id, goal)
         return goal

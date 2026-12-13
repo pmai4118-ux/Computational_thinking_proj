@@ -142,7 +142,7 @@ def test_skip_does_not_force_first_standard_interview_and_goal_seeds_setup(goal_
         })
         assert update.url.path == "/auth/account"
         goal = client.get("/api/dashboard").json()["goal"]
-        assert goal["weekly_days"] == 3 and goal["pending_days"] == 5
+        assert goal["weekly_days"] == 5 and goal["pending_days"] is None
         assert goal["level"] == "intern" and goal["track"] == "python_backend"
         assert client.get("/api" + result.url.path).json()["track"] == "java_backend"
         assert 'value="python_backend" selected' in client.get("/setup").text
@@ -230,7 +230,7 @@ def test_goal_survives_sqlite_restart_without_overwriting_experience(tmp_path: P
         })
         assert updated.url.path == "/dashboard"
         previous = client.get("/api/dashboard").json()["goal"]
-        assert previous["weekly_days"] == 3 and previous["pending_days"] == 4
+        assert previous["weekly_days"] == 4 and previous["pending_days"] is None
 
     with TestClient(create_app(settings=settings, auto_seed=True)) as client:
         assert client.get("/goals", follow_redirects=False).status_code == 303
@@ -412,7 +412,7 @@ def test_independent_plan_link_and_track_switch_preserve_pace_and_progress(goal_
         client.post("/goals", headers=ORIGIN, data=CHOICES)
         restored = client.get(base + "active").json()
         assert restored["plan_id"] == old["plan_id"] and key in restored["completed_item_keys"]
-        assert restored["goal"]["weekly_days"] == 7 and restored["goal"]["pending_days"] == 3
+        assert restored["goal"]["weekly_days"] == 3 and restored["goal"]["pending_days"] is None
         assert restored["progress"]["active_days"] == 0
 
 
@@ -425,11 +425,11 @@ def test_sqlite_weekly_goal_rollover_and_cancel(tmp_path: Path) -> None:
     monday = sunday + timedelta(days=1)
     assert goals.save("u", "java_backend", "intern", 3, today=sunday).weekly_days == 3
     scheduled = goals.save("u", "python_backend", "fresher", 7, today=sunday)
-    assert scheduled == PracticeGoal("python_backend", "fresher", 3, 7, monday)
+    assert scheduled == PracticeGoal("python_backend", "fresher", 7)
     other = PracticeGoalService(SQLiteAccountRepository(path), InMemoryRepositoryStore())
     assert other.read("u", today=sunday) == scheduled
     assert other.read("u", today=monday) == PracticeGoal("python_backend", "fresher", 7)
-    assert other.save("u", "java_backend", "intern", 1, today=monday).pending_from == date(2026, 12, 21)
+    assert other.save("u", "java_backend", "intern", 1, today=monday).weekly_days == 1
     assert other.save("u", "java_backend", "intern", 7, today=monday).pending_days is None
     assert goals.read("u", today=date(2026, 12, 21)) == PracticeGoal("java_backend", "intern", 7)
 

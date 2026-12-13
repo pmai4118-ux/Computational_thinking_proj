@@ -2576,3 +2576,11 @@
     transform: none !important;
   }
 }
+
+/* Study schedule: compact hierarchy using the current dev tokens. */
+.v2-today-week > summary { cursor: pointer; min-height: 44px; padding: 10px 12px; border-radius: 8px; background: var(--bg-sunken); }
+.v2-today-week__items { margin-block-start: 8px; }
+.v2-today-task-card__title .md-inline-code { font-size: .9em; }
+
+#today-schedule-dialog { background: var(--bg-surface); color: var(--text-primary); }
+@media (prefers-reduced-motion: reduce) { #today-schedule-dialog { transition: none; } }

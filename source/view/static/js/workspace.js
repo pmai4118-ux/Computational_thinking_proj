@@ -297,6 +297,8 @@
     if (submit) submit.disabled = value;
     if (back) back.disabled = value || submissionUncertain;
     if (leaveConfirm) leaveConfirm.disabled = value || submissionUncertain;
+    const discard = document.querySelector("#workspace-leave-discard");
+    if (discard) discard.disabled = value || submissionUncertain;
     if (leaveStay) leaveStay.disabled = value;
     if (leaveClose) leaveClose.disabled = value;
     if (next) next.disabled = value;
@@ -819,6 +821,24 @@
       }
     });
   }
+
+  document.querySelector("#workspace-leave-discard")?.addEventListener("click", async () => {
+    if (busy || leaving || submissionUncertain || readingSource) return;
+    setBusy(true);
+    if (typeof window.clearTimeout === "function") window.clearTimeout(timer);
+    try {
+      await saveChain.catch(() => {});
+      if (!page.dataset.answerId) {
+        await api.saveDraft(sessionId, {question_id: questionId, question_version: questionVersion, text: ""});
+      }
+      for (const name of [draftKey, structuredDraftKey, authRecoveryKey]) storage.remove(name);
+      leaving = true;
+      window.location.assign("/");
+    } catch (err) {
+      if (leaveDialog?.open) leaveDialog.close("save-failed");
+      showError(err.message || localeText("Chưa thể thoát. Nội dung vẫn được giữ; hãy thử lại."));
+    } finally { setBusy(false); }
+  });
 
   async function saveAndLeave() {
     if (busy || leaving || submissionUncertain) return;
