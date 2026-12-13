@@ -127,7 +127,7 @@ def test_deferred_four_question_flow_and_three_part_report(tmp_path: Path) -> No
 
         report = client.get(f"/api/sessions/{session_id}/summary").json()["report"]
         assert report["status"] == "complete"
-        assert set(report) == {"session_id", "status", "overview", "details", "proposals", "message"}
+        assert set(report) == {"session_id", "status", "overview", "details", "proposals", "message", "focus"}
         assert len(report["details"]) == total_q
         assert [axis["id"] for axis in report["overview"]["axes"]] == [
             "knowledge", "problem_analysis", "solution", "verification",

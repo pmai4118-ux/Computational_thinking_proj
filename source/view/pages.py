@@ -526,6 +526,7 @@ def build_pages_router(
     goal_controller: PracticeGoalController | None = None,
     auth_controller: AuthController | None = None,
     badge_controller: BadgeController | None = None,
+    repractice=None,
 ) -> APIRouter:
     """Mount practice pages and retained server-rendered evaluation routes."""
     router = APIRouter(tags=["pages"])
@@ -904,17 +905,19 @@ def build_pages_router(
 
         return session_dto, None
 
-    def _render_workspace(session: SessionViewDTO, **context: object) -> str:
+    def _render_workspace(session: SessionViewDTO, request: Request, **context: object) -> str:
         # Older one-question sessions may have been migrated with kind `standard`.
         is_practice = (
             session.session_kind == SessionKind.PRACTICE_SINGLE
             or session.session_id.startswith("session.practice.")
             or session.progress.total_questions == 1
         )
-        question_language = get_current_lang() if is_practice else session.language
+        attempt = repractice.context(session.session_id, request.cookies.get(OWNER_COOKIE_NAME)) if repractice else None
+        question_language = get_current_lang() if is_practice and not attempt else session.language
         return workspace_template.render(
             demo_mode_label=controller.demo_mode_label,
             session=session,
+            attempt=attempt,
             workspace_question=present(session.current_question, question_language),
             question_language=question_language,
             is_practice=is_practice,
@@ -933,7 +936,7 @@ def build_pages_router(
         owner_token = request.cookies.get(OWNER_COOKIE_NAME)
         timing = controller.get_session_timing(SessionId(session_id), owner_token=owner_token)
         html = _render_workspace(
-            session_dto,
+            session_dto, request,
             session_started_at=timing.started_at.isoformat() if timing and timing.started_at else "",
             session_elapsed_seconds=(
                 timing.elapsed_seconds
@@ -966,7 +969,7 @@ def build_pages_router(
             if error_response is not None:
                 return error_response
             html = _render_workspace(
-                session_dto,
+                session_dto, request,
                 submission_id=token_urlsafe(16),
                 answer_text=session_dto.current_draft or "",
                 error_message="Yêu cầu gửi câu trả lời quá lớn hoặc có quá nhiều trường.",
@@ -1030,7 +1033,7 @@ def build_pages_router(
                 if error_response is not None:
                     return error_response
                 html = _render_workspace(
-                    session_dto,
+                    session_dto, request,
                     session_elapsed_seconds=elapsed_seconds if elapsed_seconds is not None else int(getattr(session_dto, "elapsed_seconds", 0) or 0),
                     submission_id=submission_id or token_urlsafe(16), answer_text=answer_text,
                     error_message="Chưa lưu được bản nháp.",
@@ -1066,7 +1069,7 @@ def build_pages_router(
                 recovery = "Giữ nguyên bản nháp tại ô nhập và chỉnh sửa nội dung trước khi gửi lại."
                 code = status.HTTP_422_UNPROCESSABLE_CONTENT
             html = _render_workspace(
-                session_dto,
+                session_dto, request,
                 submission_id=submission_id or token_urlsafe(16),
                 answer_text=answer_text,
                 error_message=message,
@@ -1197,6 +1200,7 @@ def build_pages_router(
             owner_token, getattr(request.state, "account_id", None), session_dto.track,
         ) if learning_controller else {}
         html = summary_template.render(
+            attempt=repractice.context(session_id, owner_token) if repractice else None,
             learning=learning,
             demo_mode_label=controller.demo_mode_label,
             session=session_dto,

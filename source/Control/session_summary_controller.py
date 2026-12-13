@@ -22,6 +22,7 @@ from source.Control.schemas import (
     VersionedRefDTO,
 )
 from source.Model.ids import SessionId
+from source.service.repractice_service import practice_focus
 from source.service.recommendation_service import RecommendationService
 from source.service.session_report_service import SessionReportService
 
@@ -48,12 +49,8 @@ class SessionSummaryController:
             session_id=session_id,
             owner_token_hash=owner_hash,
         )
-        three_part = asdict(
-            self._report_service.build(
-                session_id=session_id,
-                owner_token_hash=owner_hash,
-            )
-        )
+        detailed = self._report_service.build(session_id=session_id, owner_token_hash=owner_hash)
+        three_part = asdict(detailed)
         overview = SessionOverviewDTO.model_validate(
             {
                 key: three_part[key]
@@ -130,6 +127,7 @@ class SessionSummaryController:
                 session_id=session_id,
                 status=three_part["status"],
                 overview=overview,
+                focus=practice_focus(detailed, view.state.value == "expired"),
                 details=three_part["details"],
                 proposals=three_part["proposals"],
                 message=three_part["message"],

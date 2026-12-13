@@ -677,8 +677,15 @@ class InterviewService:
         if target is None:
             raise QuestionNotFoundError(f"Question '{question_id}' not found.")
 
+        return self._session_repo.create_session(self.practice_session(
+            target, owner_token_hash, level, track, evaluation_timing,
+        ))
+
+    @staticmethod
+    def practice_session(target: Question, owner_token_hash: str, level: str, track: str,
+                         evaluation_timing: EvaluationTiming = EvaluationTiming.AFTER_SESSION) -> Session:
         now = datetime.now(UTC)
-        session = Session(
+        return Session(
             id=SessionId(f"session.practice.{uuid4().hex[:8]}"),
             owner_token_hash=owner_token_hash,
             role=target.role,
@@ -694,7 +701,6 @@ class InterviewService:
             session_kind=SessionKind.PRACTICE_SINGLE,
             track=track if track in SUPPORTED_TRACKS else "python_backend",
         )
-        return self._session_repo.create_session(session)
 
     def _require_owned_session(
         self,
@@ -864,6 +870,12 @@ class InterviewService:
             raise InvalidSessionStateError(
                 f"Question ({question_ref.id}, v{question_ref.version}) is missing from content store."
             )
+
+        from source.Model.repositories.interfaces import AttemptRepository
+        if session.session_kind == SessionKind.PRACTICE_SINGLE and isinstance(self._session_repo, AttemptRepository):
+            link = self._session_repo.attempt_for(session.id, owner_token_hash)
+            if link and (link.question != question.ref or link.rubric != question.rubric_ref):
+                raise InvalidSessionStateError("The practice version has changed.")
 
         prior_for_question = [
             ans for ans in existing_answers if ans.question_ref == question_ref

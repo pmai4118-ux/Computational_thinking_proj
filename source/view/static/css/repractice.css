@@ -1,0 +1,28 @@
+.practice-totals, .retry-message, .retry-control, .retry-actions {
+  display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-3,12px);
+  min-width:0; overflow-wrap:anywhere;
+}
+.practice-totals { margin-block:16px; gap:12px 28px; }
+.practice-totals span { display:flex; align-items:baseline; gap:8px; }
+.practice-totals strong { font-size:1.35rem; font-variant-numeric:tabular-nums; }
+.retry-copy { min-width:0; overflow-wrap:anywhere; max-width:68ch; }
+.retry-copy small { color:var(--color-primary); font-weight:600; }
+.retry-copy h2 { margin-block:8px; font-size:1.25rem; line-height:1.4; }
+.retry-copy blockquote { border-inline-start:3px solid var(--color-primary); padding-inline:16px; margin:14px 0; white-space:pre-wrap; }
+.retry-message:empty { display:none; }
+.retry-message h3 { flex-basis:100%; font-size:1rem; }
+.retry-actions { margin-top:12px; }
+.retry-control .btn, .retry-actions .btn, .v2-summary-recommendation .btn { white-space:normal; height:auto; max-width:100%; }
+.v2-summary-page .v2-summary-recommendation:not([hidden]) { display:grid; gap:16px; justify-items:start; }
+.v2-summary-page .v2-axes-wrap { margin-top:16px; }
+.v2-summary-page .v2-next-steps-grid { display:flex; flex-wrap:wrap; gap:12px; }
+.v2-summary-page .v2-next-card { padding:0; border:none; background:none; box-shadow:none; }
+.v2-summary-page .v2-next-card > :not(.v2-next-card__foot) { display:none; }
+.v2-summary-page .v2-next-card__foot { margin:0; padding:0; border:none; }
+.retry-details > summary { cursor:pointer; padding-block:12px; font-weight:600; }
+.retry-details[open] > section { margin-bottom:16px; }
+@media(max-width:600px) {
+  .v2-summary-page .v2-coverage-top, .v2-summary-page .v2-coverage-stats { display:grid; grid-template-columns:1fr; }
+  .v2-summary-page .v2-coverage-main { flex-wrap:wrap; }
+  .retry-message, .retry-control, .retry-actions { max-width:100%; }
+}

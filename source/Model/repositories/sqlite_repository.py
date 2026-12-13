@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from source.Model.repositories.sqlite_attempts import SQLiteAttempts
+
 import json
 import sqlite3
 from contextlib import contextmanager
@@ -76,7 +78,7 @@ from source.Model.repositories.interfaces import (
     RETRYABLE_EVALUATION_FAILURES,
 )
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 SCHEMA_PATH = Path(__file__).with_name("schema.sql")
 EVALUATION_LEASE = timedelta(minutes=15)
 
@@ -186,7 +188,7 @@ def _deserialize_review(raw: str) -> ReviewMetadata:
     )
 
 
-class SQLiteRepositoryStore:
+class SQLiteRepositoryStore(SQLiteAttempts):
     """SQLite-backed persistence store with parameterized SQL and atomic transactions."""
 
     def __init__(self, database_path: Path | str) -> None:
@@ -818,7 +820,8 @@ class SQLiteRepositoryStore:
             ),
         )
 
-    def create_session(self, session: Session) -> Session:
+    @staticmethod
+    def _insert_session(conn: sqlite3.Connection, session: Session) -> None:
         q_json = json.dumps(
             [{"id": r.id, "version": r.version} for r in session.question_refs],
             ensure_ascii=False,
@@ -827,39 +830,42 @@ class SQLiteRepositoryStore:
             [{"id": r.id, "revision": r.revision} for r in session.answer_refs],
             ensure_ascii=False,
         )
+        conn.execute(
+            """
+            INSERT INTO sessions (
+                id, owner_token_hash, role, level, language, state,
+                question_refs_json, current_index, answer_refs_json,
+                created_at, updated_at, evaluation_timing,
+                session_kind, track, blueprint_id, jd_analysis_id, selection_notice,
+                elapsed_seconds
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+            """,
+            (
+                session.id,
+                session.owner_token_hash,
+                session.role,
+                session.level,
+                session.language,
+                session.state.value,
+                q_json,
+                session.current_index,
+                a_json,
+                _dt_to_iso(session.created_at),
+                _dt_to_iso(session.updated_at),
+                session.evaluation_timing.value,
+                session.session_kind.value,
+                session.track,
+                session.blueprint_id,
+                session.jd_analysis_id,
+                session.selection_notice,
+                session.elapsed_seconds,
+            ),
+        )
+
+    def create_session(self, session: Session) -> Session:
         try:
             with self._connect() as conn, conn:
-                conn.execute(
-                    """
-                    INSERT INTO sessions (
-                        id, owner_token_hash, role, level, language, state,
-                        question_refs_json, current_index, answer_refs_json,
-                        created_at, updated_at, evaluation_timing,
-                        session_kind, track, blueprint_id, jd_analysis_id, selection_notice,
-                        elapsed_seconds
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-                    """,
-                    (
-                        session.id,
-                        session.owner_token_hash,
-                        session.role,
-                        session.level,
-                        session.language,
-                        session.state.value,
-                        q_json,
-                        session.current_index,
-                        a_json,
-                        _dt_to_iso(session.created_at),
-                        _dt_to_iso(session.updated_at),
-                        session.evaluation_timing.value,
-                        session.session_kind.value,
-                        session.track,
-                        session.blueprint_id,
-                        session.jd_analysis_id,
-                        session.selection_notice,
-                        session.elapsed_seconds,
-                    ),
-                )
+                self._insert_session(conn, session)
         except sqlite3.IntegrityError as error:
             raise DuplicateRecordError(f"Session {session.id} already exists.") from error
         return session
@@ -883,6 +889,7 @@ class SQLiteRepositoryStore:
         with self._connect() as conn:
             rows = conn.execute(
                 "SELECT s.* FROM sessions s WHERE s.owner_token_hash = ? AND ("
+                "EXISTS (SELECT 1 FROM practice_attempt_links l WHERE l.attempt_session_id=s.id) OR "
                 "EXISTS (SELECT 1 FROM answers a WHERE a.session_id = s.id) OR "
                 "EXISTS (SELECT 1 FROM answer_drafts d WHERE d.session_id = s.id AND d.keep_in_history = 1) OR "
                 "s.state IN ('completed', 'ended_early')) ORDER BY s.created_at DESC, s.id DESC",

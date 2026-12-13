@@ -523,7 +523,10 @@
     for (const [index, id] of (proposal.exercise_ids || []).entries()) {
       const title = proposal.exercise_titles?.[index];
       if (typeof id !== "string" || !id.trim() || typeof title !== "string" || !title.trim()) continue;
-      exercises.push({ title, href: `${exerciseListUrl}?exercise_id=${encodeURIComponent(id)}` });
+      const href = proposal.finding?.answer_ref && window.Repractice
+        ? window.Repractice.exerciseUrl(sessionId,proposal.finding,id)
+        : `${exerciseListUrl}?exercise_id=${encodeURIComponent(id)}`;
+      exercises.push({title,href});
     }
     return exercises;
   }
@@ -531,8 +534,9 @@
   function renderRecommendedExercise(report) {
     const recommendation = document.querySelector("#summary-recommended-exercise");
     if (!recommendation) return false;
+    if (report?.focus && window.Repractice) return window.Repractice.focus(sessionId,report,recommendation);
     const exercise = report?.status === "complete"
-      ? (report.proposals || []).flatMap(proposalExercises)[0]
+      ? proposalExercises(report.proposals?.[0] || {})[0]
       : null;
     recommendation.hidden = !exercise;
     if (!exercise) return false;
@@ -599,117 +603,16 @@
     gapsEmpty.hidden = gapsList.childElementCount > 0;
   }
 
-  function hasZeroConfirmedGaps(data) {
-    const report = data && data.report;
-    const isPending =
-      Boolean(report && report.status === "assessing") ||
-      (data.outcomes || []).some((o) => ["pending", "processing"].includes(o.evaluation_status));
-    if (isPending || Number(data.completed_question_count || 0) <= 0) return false;
-    const hasObservedGap = Array.isArray(data.observed_gaps) && data.observed_gaps.length > 0;
-    const hasProposals = Boolean(report && Array.isArray(report.proposals) && report.proposals.length > 0);
-    const hasReportGaps = Boolean(
-      report && report.overview && Array.isArray(report.overview.gaps) && report.overview.gaps.length > 0
-    );
-    const hasOutcomeGaps = (data.outcomes || []).some(
-      (o) => Array.isArray(o.confirmed_gap_criterion_ids) && o.confirmed_gap_criterion_ids.length > 0
-    );
-    return !hasObservedGap && !hasProposals && !hasReportGaps && !hasOutcomeGaps;
-  }
-
-  function syncNextStepCards(data, readyReplayCount, hasRecommendedExercise) {
-    const isEn = (window.__I18N__?.getLocale?.() ?? document.documentElement?.lang) === "en";
-    const zeroGaps = hasZeroConfirmedGaps(data);
-    const exCard = document.querySelector("#summary-exercises-card");
-    const exHeading = document.querySelector("#summary-exercises-heading");
-    const exText = document.querySelector("#summary-exercises-text");
-    const exWhyText = document.querySelector("#summary-exercises-why-text");
-    const exCta = document.querySelector("#summary-exercises-cta");
-    const exCtaLabel = document.querySelector("#summary-exercises-cta-label");
-    const replayBanner = document.querySelector("#summary-replay-banner");
-    const replayActions = document.querySelector("#summary-replay-actions");
-    const lpCard = document.querySelector("#summary-lp-card");
-    const lpCta = document.querySelector("#summary-lp-cta");
-
-    const toggleClass = (elNode, cls, on) => {
-      if (!elNode) return;
-      if (elNode.classList) elNode.classList.toggle(cls, on);
-      else {
-        const parts = (elNode.className || "").split(/\s+/).filter(Boolean).filter((c) => c !== cls);
-        if (on) parts.push(cls);
-        elNode.className = parts.join(" ");
-      }
-    };
-
-    if (zeroGaps) {
-      toggleClass(exCard, "v2-next-card--featured", false);
-      if (exHeading) {
-        exHeading.removeAttribute?.("data-i18n-phrase");
-        exHeading.textContent = isEn
-          ? "No skill gaps detected in this session"
-          : "Không phát hiện điểm thiếu trong phiên này";
-      }
-      if (exText) {
-        exText.removeAttribute?.("data-i18n-phrase");
-        exText.textContent = isEn
-          ? "All evaluated criteria in this session met expectations with zero confirmed gaps. Challenge yourself with harder questions from the bank."
-          : "Các câu đã chấm trong phiên này không ghi nhận điểm thiếu hay tiêu chí chưa đạt. Bạn có thể thử sức với các câu hỏi nâng cao hơn.";
-      }
-      if (exWhyText) {
-        exWhyText.removeAttribute?.("data-i18n-phrase");
-        exWhyText.textContent = isEn
-          ? "Targeted remediation exercises are recommended only when rubric evidence identifies unmet or partial criteria."
-          : "Hệ thống chỉ đề xuất bài ôn tập bổ trợ khi có bằng chứng tiêu chí chưa đạt hoặc cần bổ sung trong phiên.";
-      }
-      if (exCta) {
-        exCta.className = "btn btn--secondary";
-        exCta.href = "/question-bank";
-      }
-      if (exCtaLabel) {
-        exCtaLabel.removeAttribute?.("data-i18n-phrase");
-        exCtaLabel.textContent = isEn ? "Try more advanced questions" : "Thử câu hỏi nâng cao hơn";
-      }
-
-      const promoteReplay = readyReplayCount > 0 && Boolean(replayBanner);
-      toggleClass(replayBanner, "v2-next-card--featured", promoteReplay);
-      if (replayActions && typeof replayActions.querySelectorAll === "function") {
-        const btns = replayActions.querySelectorAll(".btn");
-        btns.forEach((b, idx) => {
-          b.className = promoteReplay && idx === 0 ? "btn btn--primary" : "btn btn--secondary";
-        });
-      }
-      toggleClass(lpCard, "v2-next-card--featured", !promoteReplay);
-      if (lpCta) lpCta.className = !promoteReplay ? "btn btn--primary" : "btn btn--secondary";
-    } else {
-      toggleClass(exCard, "v2-next-card--featured", !hasRecommendedExercise);
-      if (exHeading) {
-        exHeading.textContent = localeText("Bài ôn tập theo điểm thiếu");
-      }
-      if (exText) {
-        exText.textContent = localeText(
-          "Ôn đúng các tiêu chí chưa đạt hoặc cần bổ sung trong phiên này bằng học liệu có nguồn đã duyệt."
-        );
-      }
-      if (exWhyText) {
-        exWhyText.textContent = localeText(
-          "Chỉ gợi ý bài tập gắn trực tiếp với tiêu chí có bằng chứng chưa đạt trong phiên; không tự sinh bài tập ngoài danh mục kiểm duyệt."
-        );
-      }
-      if (exCta) {
-        exCta.className = hasRecommendedExercise ? "btn btn--secondary" : "btn btn--primary";
-        exCta.href = exerciseListUrl;
-      }
-      if (exCtaLabel) {
-        exCtaLabel.textContent = ui("summary.exercises_all", "Xem tất cả bài luyện");
-      }
-      toggleClass(replayBanner, "v2-next-card--featured", false);
-      if (replayActions && typeof replayActions.querySelectorAll === "function") {
-        for (const b of replayActions.querySelectorAll(".btn")) {
-          b.className = "btn btn--secondary";
-        }
-      }
-      toggleClass(lpCard, "v2-next-card--featured", false);
-      if (lpCta) lpCta.className = "btn btn--secondary";
+  function syncNextStepCards(data, readyReplayCount) {
+    const link = document.querySelector("#summary-exercises-cta");
+    if (link) {
+      link.hidden = data.state === "expired" || !(data.report?.proposals || []).some(p=>p.exercise_ids?.length);
+      link.href = exerciseListUrl;
+      link.className = "btn btn--secondary";
+      document.querySelector("#summary-exercises-cta-label").textContent = localeText("Xem tất cả bài luyện");
     }
+    const replay = document.querySelector("#summary-replay-banner");
+    if (replay) replay.hidden = !readyReplayCount;
   }
 
   function renderReplayBanner(data, hasRecommendedExercise) {
@@ -878,7 +781,7 @@
     appendValues(unanswered, data.unanswered_categories);
     appendValues(unresolved, data.unresolved_categories);
 
-    const overviewHost = document.querySelector(".coverage-card");
+    const overviewHost = document.querySelector("#summary-findings");
     if (overviewHost) {
       const previous = overviewHost.querySelector("[data-report-overview]");
       if (previous) previous.remove();
@@ -1016,6 +919,11 @@
     } catch (error) {
       activity?.stop();
       statusBox.hidden = true;
+      if (error.status === 409 && error.code === "INVALID_STATE_TRANSITION") {
+        location.replace("/sessions/" + encodeURIComponent(sessionId));
+        return;
+      }
+      if ([403,404].includes(error.status)) content.hidden = true;
       const missingSummaryRoute = error.status === 404 && error.code === "HTTP_ERROR";
       const message = missingSummaryRoute
         ? localeText("Máy chủ hiện chưa cung cấp giao diện tổng kết phiên. Phiên vẫn được giữ nguyên. Bạn có thể mở bài tập hoặc thử tải lại sau.")

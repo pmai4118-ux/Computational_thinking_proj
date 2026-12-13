@@ -452,6 +452,12 @@
         body,
       });
     },
+    retryOptions(session, answer, params) {
+      return request(`/sessions/${encode(session)}/answers/${encode(answer.id)}/revisions/${answer.revision}/repractice-options?${params}`);
+    },
+    retryQuestion(session, answer, body) {
+      return request(`/sessions/${encode(session)}/answers/${encode(answer.id)}/revisions/${answer.revision}/repractice`, {method:"POST", body});
+    },
     getSessionSummary(sessionId) {
       return request(`/sessions/${encode(sessionId)}/summary`);
     },

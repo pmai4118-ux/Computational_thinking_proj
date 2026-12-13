@@ -302,3 +302,7 @@ Chạy các kiểm tra hiện có liên quan summary, review/evidence, exercise,
 - **Giới hạn:** Các kiểm tra Python cũ dùng fixture chưa đăng nhập vẫn nhận 401: hai bài kiểm tra trang U04/U05 lỗi ở bước tạo session, bốn kiểm tra Controller summary lỗi khi đọc session ID. Chưa sửa fixture xác thực trong phạm vi này; không tuyên bố toàn bộ test suite đã qua. Server riêng với tài khoản thử nghiệm đã chạy được luồng lưu đủ bốn câu và mở kết quả.
 
 Phần triển khai nằm ở View và kiểm tra liên quan. Controller, Service, Model, công thức điểm, quyền truy cập và payload API không thay đổi.
+
+## P0.2 · Tổng kết và ôn nhanh
+
+Phần [3.1 và 3.2](INTERVIEW_PRACTICE_REDESIGN_SPEC.md#states) thay thế thứ tự hành động trước đây. Ưu tiên đầu luôn giữ đúng tiêu chí dù không có học liệu. Ôn nhanh dẫn đến lượt mới có nguồn. Không mở lại API luyện câu thay thế.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Protocol, runtime_checkable
 
 from source.Model.adaptive_probe import FollowUpProbe
@@ -20,12 +21,26 @@ from source.Model.ids import (
     SourceId,
     VersionedRef,
 )
+from source.Model.practice_attempt import Attempt
 from source.Model.interview import Answer, Session
 from source.Model.question import Question, Rubric, Skill, SourceMetadata
 
 
 class RepositoryError(RuntimeError):
     """Base persistence error decoupled from HTTP or database driver types."""
+
+
+class AttemptConflict(RepositoryError):
+    """The idempotency key already belongs to another request."""
+
+
+@runtime_checkable
+class AttemptRepository(Protocol):
+    def active_versions(self, question_id: str) -> tuple[Question, ...]: ...
+    def attempt_for(self, session_id: str, owner: str) -> Attempt | None: ...
+    def open_attempt(self, owner: str, attempt: Attempt) -> Session | None: ...
+    def create_attempt(self, session: Session, attempt: Attempt, request_id: str,
+                       validate: Callable[[], None]) -> tuple[Session, bool]: ...
 
 
 class RecordNotFoundError(RepositoryError):

@@ -63,13 +63,16 @@
 
       <div class="v2-focus-meta">
         <h1 id="workspace-heading" class="v2-focus-title">
-          {% if is_practice %}
+          {% if attempt %}
+            {{ t('retry.independent' if attempt.mode == 'updated_independent' else 'retry.title') }}
+          {% elif is_practice %}
             <span data-i18n-phrase="{{ 'Luyện nhanh 1 câu' }}">{{ 'Luyện nhanh 1 câu' | tr }}</span>
           {% else %}
             {{ track_label ~ (" · " ~ level_label if level_label else "") }}
           {% endif %}
         </h1>
         <p class="v2-focus-subtitle">
+          {% if attempt %}<a href="{{ attempt.back }}">{{ t('retry.back' if attempt.exercise else 'retry.summary') }}</a> · {% endif %}
           {% if mode_label %}
             <span class="v2-hide-mobile">{{ mode_label }}</span>
             <span class="v2-hide-mobile" aria-hidden="true"> · </span>

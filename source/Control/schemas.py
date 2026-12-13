@@ -651,7 +651,21 @@ class SessionOverviewDTO(BaseModel):
     gaps: tuple[ReportFindingDTO, ...] = ()
 
 
+class PracticeFocusDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    kind: Literal["none", "review", "retry", "answer", "choose"]
+    met: int
+    unmet: int
+    unresolved: int
+    waiting: int
+    failed: int
+    finding: ReportFindingDTO | None = None
+    question_number: int | None = None
+    exercise_id: str | None = None
+
+
 class SessionReportDTO(BaseModel):
+    focus: PracticeFocusDTO | None = None
     """Three-part report: overview, per-question details, then recommendations."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)

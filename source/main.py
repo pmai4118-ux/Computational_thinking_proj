@@ -44,6 +44,8 @@ from source.Control.dashboard_controller import (
 from source.Control.learning_path_controller import LearningPathController, build_learning_path_router
 from source.Control.exercise_controller import ExerciseController, build_exercise_router
 from source.Control.question_controller import QuestionController, build_question_router
+from source.Control.repractice_controller import RepracticeController, build_repractice_router
+from source.service.repractice_service import RepracticeService
 from source.Control.practice_goal_controller import PracticeGoalController
 from source.Control.session_summary_controller import (
     SessionSummaryController,
@@ -374,6 +376,9 @@ def create_app(
         evaluation_repo=resolved_eval_repo,
         interview_service=interview_service,
     )
+    repractice = RepracticeController(RepracticeService(
+        resolved_session_repo, resolved_content_repo, resolved_eval_repo, recommendation_service,
+    ))
     report_service = SessionReportService(
         interview_service=interview_service,
         content_repo=resolved_content_repo,
@@ -895,6 +900,7 @@ def create_app(
     app.mount("/static", _RevalidatingStaticFiles(directory=str(STATIC_DIR)), name="static")
     app.include_router(build_interview_router(interview_controller))
     app.include_router(build_saved_evaluation_router(saved_evaluation_controller))
+    app.include_router(build_repractice_router(repractice))
     app.include_router(build_exercise_router(exercise_controller))
     app.include_router(build_session_summary_router(session_summary_controller))
     app.include_router(build_competency_profile_router(profile_controller))
@@ -930,6 +936,7 @@ def create_app(
             goal_controller=goal_controller,
             learning_controller=learning_controller,
             badge_controller=badge_controller,
+            repractice=repractice,
         )
     )
 

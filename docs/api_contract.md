@@ -350,3 +350,7 @@ URLs are limited to HTTP(S). Consumers are the question-bank source tags and its
 - Default SQLite import seed idempotent khi startup; không có migration schema,
   xóa bài, hoặc ghi đè nội dung cùng ID/version. Độc lập review và bias audit VI/EN
   vẫn là việc kiểm định nội dung, không được suy ra từ test giao diện.
+
+## P0.2–P0.3 · Luyện lại
+
+`report.focus` tùy chọn gồm số tiêu chí met/unmet/unresolved, số câu waiting/failed, kind, finding, question_number và exercise_id. Giá trị kind gồm none, review, retry, answer và choose. Client cũ có thể bỏ qua. Xem [đặc tả options và POST](INTERVIEW_PRACTICE_REDESIGN_SPEC.md#api). GET nhận thêm cặp exercise_id và exercise_version. POST trả 201 hoặc 200 khi phát lại. 409 SUBMISSION_CONFLICT nếu đổi tham số cùng khóa, INVALID_STATE_TRANSITION nếu bản đã đổi. Endpoint cũ vẫn trả 410.

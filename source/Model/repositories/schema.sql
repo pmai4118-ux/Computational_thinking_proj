@@ -289,3 +289,35 @@ CREATE TABLE IF NOT EXISTS learning_progress (
     completed_at TEXT NOT NULL,
     PRIMARY KEY (owner_token_hash, language, catalog_version, item_key)
 );
+
+CREATE TABLE IF NOT EXISTS practice_attempt_links (
+    attempt_session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+    source_session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    source_answer_id TEXT NOT NULL,
+    source_revision INTEGER NOT NULL CHECK(source_revision > 0),
+    source_evaluation_id TEXT NOT NULL,
+    source_evaluation_version INTEGER NOT NULL CHECK(source_evaluation_version > 0),
+    criterion_id TEXT NOT NULL,
+    exercise_id TEXT,
+    exercise_version INTEGER,
+    mode TEXT NOT NULL CHECK(mode IN ('same_version','updated_independent')),
+    target_rubric_id TEXT NOT NULL,
+    target_rubric_version INTEGER NOT NULL,
+    request_id TEXT NOT NULL CHECK(length(request_id) BETWEEN 1 AND 128),
+    created_at TEXT NOT NULL,
+    UNIQUE(source_session_id, request_id),
+    CHECK(source_session_id <> attempt_session_id),
+    CHECK((exercise_id IS NULL) = (exercise_version IS NULL)),
+    FOREIGN KEY(source_answer_id,source_revision) REFERENCES answers(id,revision) ON DELETE CASCADE,
+    FOREIGN KEY(source_evaluation_id,source_evaluation_version) REFERENCES evaluations(id,version) ON DELETE CASCADE,
+    FOREIGN KEY(target_rubric_id,target_rubric_version) REFERENCES rubrics(id,version)
+);
+CREATE INDEX IF NOT EXISTS idx_attempt_source ON practice_attempt_links
+    (source_session_id,source_answer_id,source_revision,criterion_id);
+CREATE TABLE IF NOT EXISTS practice_requests (
+    source_session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    request_id TEXT NOT NULL CHECK(length(request_id) BETWEEN 1 AND 128),
+    attempt_session_id TEXT NOT NULL REFERENCES practice_attempt_links(attempt_session_id) ON DELETE CASCADE,
+    signature TEXT NOT NULL,
+    PRIMARY KEY(source_session_id,request_id)
+);

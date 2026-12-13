@@ -256,9 +256,8 @@ test("background summary polling shows progress, avoids auto-evaluate, and prese
 
   const exerciseUrl = "/sessions/session-1/exercises";
   const filteredUrl = (id) => `${exerciseUrl}?exercise_id=${id}`;
-  assert.equal(element("#summary-recommended-exercise").hidden, false);
-  assert.equal(element("#summary-recommended-title").textContent, "Tách trạng thái mặc định");
-  assert.equal(element("#summary-recommended-cta").href, filteredUrl(firstExercise));
+  // B02: the second proposal must not replace a first priority without an exercise.
+  assert.equal(element("#summary-recommended-exercise").hidden, true);
   assert.equal(element("#summary-exercises-cta").href, exerciseUrl);
   assert.equal(element("#summary-exercises-cta").className, "btn btn--secondary");
   assert.equal(element("#summary-exercises-cta-label").textContent, "Xem tất cả bài luyện");

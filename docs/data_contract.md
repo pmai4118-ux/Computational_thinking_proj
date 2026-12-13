@@ -333,3 +333,7 @@ The workspace hides hint controls and displays a lock for multi-question
 `after_session` mock interviews. `per_question` guided sessions and single-question
 practice keep hints available. This is a presentation rule for the session mode;
 the public question-bank hint endpoints remain available for self-study.
+
+## P0.3 · SQLite v5
+
+Bổ sung practice_attempt_links theo [mục 5](INTERVIEW_PRACTICE_REDESIGN_SPEC.md#model) và practice_requests để ghi cả khóa phụ khi hai yêu cầu cùng mở một lượt dở. Chữ ký chỉ chứa các ref, tiêu chí và chế độ. BEGIN IMMEDIATE khóa trước khi kiểm tra lại quyền, phiên bản và ghi cả phiên lẫn liên kết. Phiên kho không có liên kết.

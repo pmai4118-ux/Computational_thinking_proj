@@ -193,6 +193,32 @@
       reasonList.append(node("li", "", reasonText));
     }
     gapSection.append(reasonList);
+    const choices = node("div","retry-actions");
+    if (group.items.length === 1 && exerciseId) {
+      const gap = item.matched_gap;
+      api.getSessionSummary(sessionId).then(data=>{
+        const detail=data.report?.details.find(d=>d.answer_ref?.id===gap.answer_ref.id &&
+          d.answer_ref.revision===gap.answer_ref.revision);
+        const finding=detail?.findings.find(f=>f.criterion_id===gap.criterion_id && f.evaluation_id===gap.evaluation_id);
+        const excerpt=finding?.evidence.find(e=>e.quote && e.start_offset>=0 &&
+          [...detail.answer_text].slice(e.start_offset,e.end_offset).join("")===e.quote);
+        if (excerpt) reasonList.after(node("blockquote","retry-copy",excerpt.quote));
+      }).catch(()=>{}); // The reviewed exercise remains usable without the optional excerpt.
+    }
+    if (group.items.length > 1) choices.append(node("strong","",ui("retry.select")));
+    for (const option of group.items) {
+      const gap = option.matched_gap;
+      if (!gap?.answer_ref) continue;
+      if (group.items.length === 1) {
+        const original = window.Repractice.answer(sessionId, gap);
+        choices.append(original,window.Repractice.retry(sessionId, gap, option));
+      } else {
+        const choose = node("a","btn btn--secondary",gap.criterion_label);
+        choose.href = window.Repractice.exerciseUrl(sessionId,gap,option.exercise_id,option.version);
+        choices.append(choose);
+      }
+    }
+    gapSection.append(choices);
     card.append(gapSection);
 
     // 2. Top metadata row: Skill chips + Estimated duration on left, License source on right
@@ -237,6 +263,7 @@
     detailButton.type = "button";
     detailButton.addEventListener("click", () => loadExerciseDetail(item, detailButton, detail));
     actionsRow.append(detailButton);
+    if (exerciseId && group.items.length === 1) loadExerciseDetail(item,detailButton,detail);
 
     const sourceUrl = source.url ? safeExternalUrl(source.url) : null;
     if (sourceUrl) {
@@ -266,6 +293,20 @@
     if (exerciseId) recommendations = recommendations.filter((item) => item.exercise_id === exerciseId);
     if (skillId) recommendations = recommendations.filter((item) => (item.related_skill_ids || []).includes(skillId));
 
+    const query = new URLSearchParams(location.search);
+    if (query.has("version")) recommendations = recommendations.filter(i=>String(i.version)===query.get("version"));
+    const keys = ["answer_id","revision","criterion_id","evaluation_id"];
+    if (keys.some(k=>query.has(k))) {
+      recommendations = recommendations.filter(i=>{
+        const match=window.Repractice.params(i.matched_gap);
+        return keys.every(k=>String(match[k])===query.get(k));
+      });
+      if (!recommendations.length && query.get("answer_id") && /^[1-9]\d*$/.test(query.get("revision"))) {
+        const original = {answer_ref:{id:query.get("answer_id"), revision:query.get("revision")},
+          criterion_id:query.get("criterion_id"), evaluation_id:query.get("evaluation_id")};
+        empty.append(window.Repractice.answer(sessionId,original,true));
+      }
+    }
     const grouped = groupRecommendations(recommendations);
     grouped.forEach((group, idx) => list.append(renderExercise(group, idx)));
     const noMatches = grouped.length === 0;
@@ -322,5 +363,6 @@
     }
   }
 
+  document.addEventListener("ui:locale-changed",loadRecommendations);
   loadRecommendations();
 })();
