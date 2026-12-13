@@ -24,6 +24,7 @@
       </a>
     </div>
   </header>
+  {% set section = "badges" %}{% include "partials/profile_nav.html" %}
 
   <p class="badges-catalog-note">{{ t('badges.catalog_note') }}</p>
 
@@ -48,6 +49,7 @@
         </div>
         <div class="badge-card__copy">
           <h2 id="badge-title-{{ badge.definition.id }}">{{ t(badge.definition.name_key) }}</h2>
+          {% if badge.comparison_url %}<a href="{{ badge.comparison_url }}">{{ t('compare.open') }}</a>{% endif %}
           <p class="badge-card__criteria-label">{{ t('badges.criteria_label') }}</p>
           <p class="badge-card__criteria">{{ t(badge.definition.criteria_key) }}</p>
         </div>

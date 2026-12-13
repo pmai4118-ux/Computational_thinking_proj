@@ -1,0 +1,5 @@
+<nav class="practice-nav" aria-label="{{ t('compare.profile') }}">
+  {% for key,url in [('overview','/profile'),('progress','/profile?tab=progress'),('badges','/badges')] %}
+    <a href="{{ url }}"{% if section == key %} aria-current="page"{% endif %}>{{ t('compare.' ~ key) }}</a>
+  {% endfor %}
+</nav>

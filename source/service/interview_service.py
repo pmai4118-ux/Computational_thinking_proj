@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 import json
 import logging
 from pathlib import Path
-from typing import Any
+from typing import Any, TYPE_CHECKING
 from uuid import uuid4
 
 from source.Model.competency_profile import CompetencyState
@@ -30,7 +30,8 @@ from source.Model.repositories.interfaces import (
     JobPostingRepository,
     SessionRepository,
 )
-from source.service.badge_service import BadgeService
+if TYPE_CHECKING:
+    from source.service.badge_service import BadgeService
 from source.service.competency_profile_service import CompetencyProfileService
 from source.service.coverage import missing_coverage, missing_slot_coverage
 from source.service.diagnostic_selection_service import (

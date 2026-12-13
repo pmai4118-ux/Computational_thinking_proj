@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 import sqlite3
+import json
 from threading import Lock, RLock
 from typing import Iterator, Protocol, runtime_checkable
 
@@ -61,6 +62,9 @@ class SQLiteBadgeRepository:
                 connection.execute("DROP TABLE badge_awards")
                 connection.execute("ALTER TABLE badge_awards__migrated RENAME TO badge_awards")
 
+            if "comparison_json" not in {r[1] for r in connection.execute("PRAGMA table_info(badge_awards)")}:
+                connection.execute("ALTER TABLE badge_awards ADD COLUMN comparison_json TEXT")
+
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
         if self._shared_connection is not None:
@@ -84,6 +88,7 @@ class SQLiteBadgeRepository:
     def _record(row: sqlite3.Row) -> BadgeAward:
         return BadgeAward(
             badge_id=str(row["badge_id"]),
+            comparison=json.loads(row["comparison_json"]) if row["comparison_json"] else None,
             earned_at=datetime.fromisoformat(str(row["earned_at"])),
         )
 
@@ -93,12 +98,13 @@ class SQLiteBadgeRepository:
             with self._connect() as connection, connection:
                 cursor = connection.execute(
                     """INSERT OR IGNORE INTO badge_awards (
-                        owner_token_hash, badge_id, earned_at
-                    ) VALUES (?, ?, ?)""",
+                        owner_token_hash, badge_id, earned_at, comparison_json
+                    ) VALUES (?, ?, ?, ?)""",
                     (
                         owner_token_hash,
                         award.badge_id,
                         award.earned_at.astimezone(UTC).isoformat(),
+                        json.dumps(award.comparison) if award.comparison else None,
                     ),
                 )
                 return cursor.rowcount == 1
@@ -110,7 +116,7 @@ class SQLiteBadgeRepository:
         try:
             with self._connect() as connection:
                 rows = connection.execute(
-                    "SELECT badge_id, earned_at FROM badge_awards "
+                    "SELECT badge_id, earned_at, comparison_json FROM badge_awards "
                     "WHERE owner_token_hash = ? ORDER BY earned_at, badge_id",
                     (owner_token_hash,),
                 ).fetchall()

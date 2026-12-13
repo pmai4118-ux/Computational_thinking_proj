@@ -321,3 +321,14 @@ CREATE TABLE IF NOT EXISTS practice_requests (
     signature TEXT NOT NULL,
     PRIMARY KEY(source_session_id,request_id)
 );
+
+-- A row exists only after both completion events. Never overwrite a pinned result.
+CREATE TABLE IF NOT EXISTS practice_results (
+    attempt_session_id TEXT PRIMARY KEY REFERENCES practice_attempt_links(attempt_session_id) ON DELETE CASCADE,
+    answer_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    evaluation_id TEXT NOT NULL,
+    evaluation_version INTEGER NOT NULL,
+    FOREIGN KEY(answer_id, revision) REFERENCES answers(id,revision) ON DELETE RESTRICT,
+    FOREIGN KEY(evaluation_id, evaluation_version) REFERENCES evaluations(id,version) ON DELETE RESTRICT
+);

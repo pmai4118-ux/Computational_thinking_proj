@@ -25,6 +25,7 @@ from source.Model.repositories.interfaces import (
     SessionRepository,
 )
 from source.Model.repositories.learning_path_repository import LearningPathRepository
+from source.service.comparison_service import ComparisonService
 from source.service.competency_profile_service import CompetencyProfileService
 from source.service.notification_service import NotificationService
 from source.service.practice_activity import PracticeActivity
@@ -48,6 +49,7 @@ class BadgeService:
         competency_profile_service: CompetencyProfileService,
         notification_service: NotificationService | None = None,
     ) -> None:
+        self._comparisons = ComparisonService(session_repository, content_repository, evaluation_repository)
         self._badge_repository = badge_repository
         self._content_repository = content_repository
         self._session_repository = session_repository
@@ -99,12 +101,12 @@ class BadgeService:
     def read(self, owner_token_hash: str) -> BadgeCollection:
         """Reconcile awards against authoritative records, then build the view model."""
         self._validate_owner(owner_token_hash)
-        signals = self._collect_progress(owner_token_hash)
         stored_awards = {
             award.badge_id: award
             for award in self._badge_repository.list_awards(owner_token_hash)
         }
 
+        signals, source = self._collect_progress(owner_token_hash, "improved-revision" not in stored_awards)
         for definition in BADGE_CATALOG:
             if definition.id in stored_awards:
                 continue
@@ -114,6 +116,7 @@ class BadgeService:
             award = BadgeAward(
                 badge_id=definition.id,
                 earned_at=datetime.now(UTC),
+                comparison=source if definition.id == "improved-revision" else None,
             )
             if self._badge_repository.award_once(owner_token_hash, award):
                 self._notify_badge_earned(owner_token_hash, definition)
@@ -145,6 +148,8 @@ class BadgeService:
                     progress_unit_key=definition.progress_unit_key,
                     earned_at=award.earned_at if award else None,
                     milestones=milestones,
+                    comparison_url=self._comparisons.award_url(owner_token_hash, award.comparison)
+                    if award and award.comparison else None,
                 )
             )
 
@@ -179,7 +184,7 @@ class BadgeService:
         except Exception:
             logger.exception("Could not record notification for badge %s", definition.id)
 
-    def _collect_progress(self, owner_token_hash: str) -> dict[str, int]:
+    def _collect_progress(self, owner_token_hash: str, check_improvement: bool = True) -> tuple[dict[str, int], dict | None]:
         activity = PracticeActivity.read(self._session_repository, owner_token_hash)
         active_dates = activity.days
         finished_answers: list[Answer] = []
@@ -216,7 +221,8 @@ class BadgeService:
             for answer in finished_answers
             if (evaluation := evaluations.get(answer.ref)) is not None
         )
-        improved_revision = self._has_improved_revision(finished_answers, evaluations)
+        source = self._comparisons.first_improvement(owner_token_hash) if check_improvement and self._comparisons.links else None
+        improved_revision = bool(source) if self._comparisons.links else self._has_improved_revision(finished_answers, evaluations)
 
         categories: set[str] = set()
         question_cache = {}
@@ -256,7 +262,7 @@ class BadgeService:
             "topic-explorer": min(len(categories), 3),
             "rising-skill": skill_progress,
             "learning-milestone": min(completed_stages, 1),
-        }
+        }, source
 
     @staticmethod
     def _has_valid_citation(answer: Answer, evaluation: EvaluationResult) -> bool:
@@ -285,7 +291,8 @@ class BadgeService:
         for revisions in revisions_by_answer_id.values():
             revisions.sort(key=lambda answer: answer.revision)
             for previous, current in zip(revisions, revisions[1:]):
-                if previous.rubric_ref != current.rubric_ref:
+                if (previous.rubric_ref != current.rubric_ref or previous.session_id != current.session_id
+                        or previous.question_ref != current.question_ref or current.revision != previous.revision + 1):
                     continue
                 previous_result = evaluations.get(previous.ref)
                 current_result = evaluations.get(current.ref)

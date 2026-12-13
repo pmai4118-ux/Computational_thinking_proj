@@ -27,6 +27,7 @@ class BadgeAward:
 
     badge_id: str
     earned_at: datetime
+    comparison: dict | None = None
 
     def __post_init__(self) -> None:
         require_non_empty_id(self.badge_id, "BadgeAward.badge_id")
@@ -48,6 +49,7 @@ class BadgeProgress:
     progress_unit_key: str
     earned_at: datetime | None
     milestones: tuple[BadgeMilestoneProgress, ...] = ()
+    comparison_url: str | None = None
 
     @property
     def is_earned(self) -> bool:

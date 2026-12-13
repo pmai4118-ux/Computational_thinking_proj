@@ -9,7 +9,7 @@
 {% endblock %}
 
 {% block content %}
-<section class="results-page v2-summary-page" data-session-summary
+<section class="results-page v2-summary-page" data-session-summary{% if attempt and attempt.mode == "same_version" %} data-compare{% endif %}
          data-session-id="{{ session.session_id }}"
          aria-labelledby="summary-heading">
 

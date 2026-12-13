@@ -61,10 +61,10 @@ def test_gemini_request_budget_default_raised_to_120() -> None:
     assert limits.request_budget == 120
 
 
-def test_sqlite_schema_v5_idempotent_migration_and_claim_history_deduplication(
+def test_sqlite_schema_current_idempotent_migration_and_claim_history_deduplication(
     tmp_path: Path,
 ) -> None:
-    assert SCHEMA_VERSION == 5
+    assert SCHEMA_VERSION == 6
     db_path = tmp_path / "v3_upgrade.sqlite3"
 
     # Create a legacy v3-shaped schema lacking the v4 columns and learning tables.

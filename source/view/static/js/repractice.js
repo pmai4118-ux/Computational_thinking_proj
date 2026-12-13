@@ -102,6 +102,18 @@
     }
     host.replaceChildren();
     host.hidden = f.kind === "none";
+    if (document.querySelector("[data-session-summary][data-compare]") && !f.waiting && !f.failed) {
+      api.comparison(sid).then(pair => {
+        if (pair.state !== "ready" || host.contains(document.activeElement)) return;
+        const row = pair.criteria[0], tr = key => window.__I18N__.t("compare." + key);
+        const open = make("a",tr("open"),"btn btn--primary");
+        open.href = pair.url;
+        const copy = make("div","","retry-copy");
+        copy.append(make("small",tr(row.result)),make("h2",row.label));
+        host.hidden = false;
+        host.replaceChildren(copy,open);
+      }).catch(() => { /* Keep the original summary actions available. */ });
+    }
     if (host.hidden) return false;
     if (!f.finding) {
       host.append(link("choose","/question-bank",true));
@@ -125,6 +137,11 @@
     actions.append(answer(sid,finding,f.kind==="answer"));
     host.append(copy,actions);
     return true;
+  }
+  for (const host of document.querySelectorAll("[data-repeat]")) {
+    const d = host.dataset;
+    host.append(retry(d.repeat,{answer_ref:{id:d.answer,revision:Number(d.revision)},
+      evaluation_id:d.evaluation,criterion_id:d.criterion}));
   }
   window.Repractice = {focus, link, answer, retry, exerciseUrl, params};
 })();

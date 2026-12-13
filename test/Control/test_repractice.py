@@ -30,12 +30,13 @@ def grade(repo, session, scores, *, finish=True, suffix="", version=1):
                   CriterionStatus.MET if score == criterion.max_score else CriterionStatus.UNMET)
         checks.append(CriterionCheck(
             criterion_id=criterion.id, status=status, score=score, explanation="Synthetic explanation",
+            unresolved_reason="Missing details" if score is None else None,
             evidence=(Evidence(answer_ref=answer.ref, quote="🧩 mã", start_offset=5, end_offset=9),) if score is not None else (),
         ))
     evaluation = EvaluationResult(
         id="eval." + session.id, version=version, status=EvaluationStatus.COMPLETED,
         answer_ref=answer.ref, question_ref=q.ref, rubric_ref=q.rubric_ref,
-        criterion_checks=tuple(checks), total_score=sum(s or 0 for s in scores),
+        criterion_checks=tuple(checks), total_score=None if None in scores else sum(scores),
         maximum_score=rubric.maximum_score, evaluated_at=NOW + timedelta(minutes=version+1),
     )
     repo.save_evaluation(evaluation)

@@ -55,3 +55,9 @@ Each badge card displays the live count and task markers derived from those same
 rules. Earned cards show the preserved artwork at full color and the earned state;
 locked cards dim the artwork and show incomplete progress. Dashboard question XP
 retains its existing calculation of 10 EXP per distinct solved question.
+
+## P1.1 · Cải thiện câu trả lời
+
+Cặp luyện lại chỉ xét điểm tăng hợp lệ trên tiêu chí đã chọn lúc tạo phiên.
+Hai revision liền kề cùng bài vẫn xét từng tiêu chí có căn cứ. Nguồn đi
+cùng lần ghi huy hiệu đầu tiên. Không suy đoán nguồn cho huy hiệu cũ.

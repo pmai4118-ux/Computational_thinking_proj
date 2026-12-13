@@ -337,3 +337,11 @@ the public question-bank hint endpoints remain available for self-study.
 ## P0.3 · SQLite v5
 
 Bổ sung practice_attempt_links theo [mục 5](INTERVIEW_PRACTICE_REDESIGN_SPEC.md#model) và practice_requests để ghi cả khóa phụ khi hai yêu cầu cùng mở một lượt dở. Chữ ký chỉ chứa các ref, tiêu chí và chế độ. BEGIN IMMEDIATE khóa trước khi kiểm tra lại quyền, phiên bản và ghi cả phiên lẫn liên kết. Phiên kho không có liên kết.
+
+## P1.1 · Schema 6
+
+`practice_results` khóa theo phiên luyện, tham chiếu đúng revision và phiên
+bản evaluation đã hoàn tất. INSERT OR IGNORE khi đóng phiên hoặc chấm xong
+và khi nâng cấp từ v5. Chỉ nhận same_version, kiểm tra lại hai chủ khi đọc.
+`badge_awards.comparison_json` lưu hai bộ ref cùng tiêu chí của lần trao
+improved-revision, không chứa nội dung trả lời. Mốc cũ giữ NULL.

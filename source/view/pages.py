@@ -526,7 +526,7 @@ def build_pages_router(
     goal_controller: PracticeGoalController | None = None,
     auth_controller: AuthController | None = None,
     badge_controller: BadgeController | None = None,
-    repractice=None,
+    repractice=None, comparisons=None,
 ) -> APIRouter:
     """Mount practice pages and retained server-rendered evaluation routes."""
     router = APIRouter(tags=["pages"])
@@ -664,9 +664,22 @@ def build_pages_router(
             **history_context(request, recent_only=False),
         ))
 
+    @router.get("/sessions/{session_id}/comparison", response_class=HTMLResponse)
+    def comparison_page(request: Request, session_id: str, answer_id: str | None = None,
+                        from_revision: int | None = None, to_revision: int | None = None,
+                        criterion_id: str | None = None) -> HTMLResponse:
+        pair = comparisons.read(request.cookies.get(OWNER_COOKIE_NAME), session_id, answer_id,
+                                from_revision, to_revision, criterion_id)
+        return HTMLResponse(_LiveTemplate(env, "comparison.html").render(
+            demo_mode_label=controller.demo_mode_label, pair=pair, sid=session_id))
+
     @router.get("/profile", response_class=HTMLResponse)
-    def profile_page(request: Request) -> HTMLResponse:
+    def profile_page(request: Request, page: int = 1) -> HTMLResponse:
         owner_token = request.cookies.get(OWNER_COOKIE_NAME)
+        if request.query_params.get("tab") == "progress" and comparisons:
+            timeline = comparisons.page(owner_token, min(max(page, 1), 1000000))
+            return HTMLResponse(_LiveTemplate(env, "progress.html").render(
+                demo_mode_label=controller.demo_mode_label, timeline=timeline))
         if profile_controller is None:
             from source.Control.schemas import CompetencyProfileResponseDTO
 

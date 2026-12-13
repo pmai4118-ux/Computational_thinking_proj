@@ -78,7 +78,7 @@ from source.Model.repositories.interfaces import (
     RETRYABLE_EVALUATION_FAILURES,
 )
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 SCHEMA_PATH = Path(__file__).with_name("schema.sql")
 EVALUATION_LEASE = timedelta(minutes=15)
 
@@ -279,6 +279,7 @@ class SQLiteRepositoryStore(SQLiteAttempts):
                     )
                 if "tree_json" not in replay_cols:
                     conn.execute("ALTER TABLE decision_replay_runs ADD COLUMN tree_json TEXT;")
+                self._pin_attempts(conn)
                 conn.execute(
                     "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, ?);",
                     (SCHEMA_VERSION, _dt_to_iso(datetime.now(UTC))),
@@ -950,6 +951,8 @@ class SQLiteRepositoryStore(SQLiteAttempts):
             )
             if cursor.rowcount == 0:
                 raise RecordNotFoundError(f"Session {session.id} does not exist.")
+            if session.state == SessionState.COMPLETED:
+                self._pin_attempts(conn, session.id)
         return session
 
     def record_session_elapsed(self, session_id: SessionId, elapsed_seconds: int) -> Session:
@@ -1021,6 +1024,8 @@ class SQLiteRepositoryStore(SQLiteAttempts):
                 "UPDATE sessions SET current_index=?, state=?, updated_at=? WHERE id=?",
                 (index, next_state.value, _dt_to_iso(now), session_id),
             )
+            if next_state == SessionState.COMPLETED:
+                self._pin_attempts(conn, session.id)
             return replace(session, current_index=index, state=next_state, updated_at=now)
 
     @staticmethod
@@ -1430,6 +1435,11 @@ class SQLiteRepositoryStore(SQLiteAttempts):
                             check.unresolved_reason,
                         ),
                     )
+                if result.status == EvaluationStatus.COMPLETED:
+                    row = conn.execute("SELECT session_id FROM answers WHERE id=? AND revision=?",
+                                       (result.answer_ref.id, result.answer_ref.revision)).fetchone()
+                    if row:
+                        self._pin_attempts(conn, row[0])
         except sqlite3.IntegrityError as error:
             raise RepositoryError(f"Cannot persist Evaluation {result.id}: {error}") from error
         return result

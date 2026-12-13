@@ -110,3 +110,55 @@ class SQLiteAttempts:
             db.execute("INSERT INTO practice_requests VALUES (?,?,?,?)",
                        (src.session_id, request_id, session.id, signature))
             return session, existing is None
+
+    @staticmethod
+    def _pin_attempts(db, session_id=None):
+        # Also reconciles completed v5 attempts during initialization.
+        where = "AND l.attempt_session_id=?" if session_id else ""
+        db.execute(f"""
+            INSERT OR IGNORE INTO practice_results
+            SELECT t.id,a.id,a.revision,e.id,e.version
+            FROM practice_attempt_links l
+            JOIN sessions t ON t.id=l.attempt_session_id
+            JOIN sessions s ON s.id=l.source_session_id AND s.owner_token_hash=t.owner_token_hash
+            JOIN answers a ON a.session_id=t.id
+            JOIN evaluations e ON e.answer_id=a.id AND e.answer_revision=a.revision
+            WHERE l.mode='same_version' AND t.state='completed' AND t.session_kind='practice_single'
+              AND a.rubric_id=l.target_rubric_id AND a.rubric_version=l.target_rubric_version
+              AND e.status='completed' AND (a.question_id,a.question_version)=(e.question_id,e.question_version)
+              AND (a.rubric_id,a.rubric_version)=(e.rubric_id,e.rubric_version)
+              AND a.revision=(SELECT max(revision) FROM answers WHERE id=a.id)
+              AND NOT EXISTS (SELECT 1 FROM practice_results p WHERE p.attempt_session_id=t.id)
+              {where}
+            ORDER BY e.version DESC, e.evaluated_at DESC, e.id
+        """, (session_id,) if session_id else ())
+
+    def pinned_result(self, sid, owner):
+        with self._connect() as db:
+            row = db.execute("""
+                SELECT r.* FROM practice_results r
+                JOIN practice_attempt_links l ON l.attempt_session_id=r.attempt_session_id
+                JOIN sessions t ON t.id=l.attempt_session_id JOIN sessions s ON s.id=l.source_session_id
+                WHERE t.id=? AND s.owner_token_hash=? AND t.owner_token_hash=?
+            """, (sid,owner,owner)).fetchone()
+            if row:
+                return (AnswerRevisionRef(row["answer_id"],row["revision"]),
+                        VersionedRef(row["evaluation_id"],row["evaluation_version"]))
+            return None
+
+    def comparison_keys(self, owner, limit, offset):
+        with self._connect() as db:
+            rows = db.execute("""
+                SELECT t.id AS sid, NULL AS aid, NULL AS rev, t.created_at AS stamp
+                FROM practice_attempt_links l JOIN sessions t ON t.id=l.attempt_session_id
+                JOIN sessions s ON s.id=l.source_session_id
+                WHERE t.owner_token_hash=? AND s.owner_token_hash=?
+                UNION ALL
+                SELECT t.id,a.id,a.revision,a.submitted_at
+                FROM answers a JOIN answers b ON b.id=a.id AND b.revision=a.revision-1
+                  AND b.session_id=a.session_id
+                JOIN sessions t ON t.id=a.session_id
+                WHERE t.owner_token_hash=? AND t.state IN ('completed','ended_early')
+                ORDER BY stamp DESC,sid,aid,rev DESC LIMIT ? OFFSET ?
+            """,(owner,owner,owner,limit,offset)).fetchall()
+        return [dict(r) for r in rows]

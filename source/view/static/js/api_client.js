@@ -452,6 +452,9 @@
         body,
       });
     },
+    comparison(session) {
+      return request("/sessions/" + encode(session) + "/comparison");
+    },
     retryOptions(session, answer, params) {
       return request(`/sessions/${encode(session)}/answers/${encode(answer.id)}/revisions/${answer.revision}/repractice-options?${params}`);
     },

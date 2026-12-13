@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% set nav_active = "profile" %}
+{% block title %}{{ t('compare.title') }} — interviewUS{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/repractice.css?v={{ asset_v }}">{% endblock %}
+{% block content %}
+<section class="practice-page" data-locale-reload>
+  <a href="/profile?tab=progress">← {{ t('compare.progress') }}</a>
+  <h1>{{ t('compare.title') }}</h1>
+  <p>{{ t('compare.' ~ pair.kind) }}</p>
+  {% if pair.state != 'ready' %}
+    <p role="status">{{ t('compare.' ~ pair.state) }}</p>
+    <a class="btn btn--primary" href="/sessions/{{ sid }}{{ '/summary' if pair.state != 'awaiting_submission' else '' }}">{{ t('compare.summary') if pair.state != 'awaiting_submission' else t('retry.open') }}</a>
+  {% else %}
+  <div class="practice-stack">
+  {% for row in pair.criteria %}
+    <details class="comparison-row"{% if loop.first %} open{% endif %}>
+      <summary><strong>{{ row.label }}</strong> · {{ t('compare.' ~ row.result) }}
+        {% if row.delta %}({{ '%+d' | format(row.delta) }}){% endif %}
+      </summary>
+      <div class="comparison-columns">
+      {% for key in ['before','after'] %}
+        {% set data = pair[key] %}{% set side = row[key] %}
+        <section aria-label="{{ t('compare.' ~ key) }}">
+          <h2>{{ t('compare.' ~ key) }} · {{ t('compare.' ~ side.status) }}{% if side.score is not none %} · {{ side.score }}/{{ row.maximum_score }}{% endif %}</h2>
+          <small>{{ data.submitted_at[:16] | replace('T',' ') }}{% if pair.kind == "revision" %} · {{ t('compare.version') }} {{ data.answer_ref.revision }}{% endif %}</small>
+          {% for ev in side.evidence %}
+            {% if ev.observation %}<p><b>{{ t("compare.note") }}</b> · {{ ev.observation }}</p>{% else %}<blockquote aria-label="{{ t('compare.' ~ key) }}">{{ ev.quote }}</blockquote>{% endif %}
+          {% else %}<p>{{ t('compare.missing') }}</p>{% endfor %}
+          <p>{{ side.explanation }}</p>
+          <a href="{{ data.url }}" aria-label="{{ t('compare.full') }} · {{ t('compare.' ~ key) }}">{{ t('compare.full') }} →</a>
+        </section>
+      {% endfor %}
+      </div>
+      <div class="retry-actions">
+        {% if pair.kind == 'repractice' and row.next_action.kind == 'review' %}
+        <div data-repeat="{{ sid }}" data-answer="{{ pair.after.answer_ref.id }}" data-revision="{{ pair.after.answer_ref.revision }}" data-evaluation="{{ pair.after.evaluation_ref.id }}" data-criterion="{{ row.criterion_id }}"></div>
+        {% endif %}
+        <a class="btn btn--secondary" href="{{ row.next_action.url }}">{{ t('compare.' ~ row.next_action.kind) }}</a>
+      </div>
+    </details>
+  {% endfor %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
+{% block extra_scripts %}<script src="/static/js/repractice.js?v={{ asset_v }}" defer></script>{% endblock %}

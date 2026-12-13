@@ -1,0 +1,12 @@
+<div class="practice-stack">
+  {% for item in timeline['items'] %}
+  <a class="practice-entry" href="{{ item.url }}">
+    <span><small>{{ item.after_date[:10] }} · {{ t('compare.' ~ item.kind) }}</small>
+      <strong>{{ item.label or t('compare.title') }}</strong></span>
+    <span>{{ t('compare.' ~ (item.result or item.state)) }} →</span>
+  </a>
+  {% else %}
+  <p>{{ t('compare.empty') }}</p>
+  <a href="/history">{{ t('compare.history') }}</a>
+  {% endfor %}
+</div>

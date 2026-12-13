@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% set nav_active = "profile" %}
+{% block title %}{{ t('compare.progress') }} — interviewUS{% endblock %}
+{% block content %}
+<section class="practice-page" data-locale-reload>
+  <h1>{{ t('compare.profile') }}</h1>
+  {% set section = 'progress' %}{% include "partials/profile_nav.html" %}
+  {% include "partials/progress_list.html" %}
+  <div class="action-row">
+    {% if timeline.page > 1 %}<a class="btn btn--secondary" href="/profile?tab=progress&page={{ timeline.page-1 }}">{{ t('compare.prev') }}</a>{% endif %}
+    {% if timeline.has_more %}<a class="btn btn--secondary" href="/profile?tab=progress&page={{ timeline.page+1 }}">{{ t('compare.next') }}</a>{% endif %}
+  </div>
+</section>
+{% endblock %}

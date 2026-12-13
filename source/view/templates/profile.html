@@ -24,6 +24,7 @@
       <a class="btn btn--secondary" href="/jd" data-i18n-phrase="{{ 'Đối chiếu với JD' }}">{{ 'Đối chiếu với JD' | tr }}</a>
     </div>
   </header>
+  {% set section = "overview" %}{% include "partials/profile_nav.html" %}
 
   {% if profile.entries %}
     <div class="sr-only">
