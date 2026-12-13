@@ -33,9 +33,13 @@ events in the dashboard history.
 
 The badge thresholds are fixed regardless of the learner's weekly goal.
 Previously earned badges keep their original award dates and notifications.
-The skill badge uses the existing competency
-profile statuses (`unmet`, `partial`, `met`) and requires an upward step between
-observations; insufficient evidence is excluded. Learning-stage progress remains
+The skill badge uses the existing competency profile statuses (`unmet`, `partial`,
+`met`) and requires an upward step between observations. Insufficient evidence
+is excluded. Each badge read passes its owner-scoped activity and completed
+evaluations to `CompetencyProfileService.build_progression_from_activity`.
+Only the latest revision per question in a completed or early-ended session
+contributes to skill history. The profile page still loads its own report via
+`build_progression(owner_token_hash)`. Learning-stage progress remains
 self-reported through the existing learning-path progress controls.
 
 ## Refresh points and presentation

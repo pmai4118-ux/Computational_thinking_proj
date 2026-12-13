@@ -244,7 +244,7 @@ class BadgeService:
             if isinstance(stage, dict) and stage.get("status") == "completed"
         )
 
-        skill_progress = self._skill_progress(owner_token_hash)
+        skill_progress = self._skill_progress(activity, evaluations)
         return {
             "first-answer": int(bool(active_dates)),
             "first-evaluation": int(bool(evaluations)),
@@ -313,8 +313,10 @@ class BadgeService:
                     return True
         return False
 
-    def _skill_progress(self, owner_token_hash: str) -> int:
-        report = self._competency_profile_service.build_progression(owner_token_hash)
+    def _skill_progress(
+        self, activity: PracticeActivity, evaluations: dict[AnswerRevisionRef, EvaluationResult],
+    ) -> int:
+        report = self._competency_profile_service.build_progression_from_activity(activity, evaluations)
         best_progress = 0
         for skill in report.skills:
             observations = [

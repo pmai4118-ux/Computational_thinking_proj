@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from unittest.mock import Mock
 
 from fastapi.testclient import TestClient
 import pytest
@@ -557,6 +558,13 @@ def test_legacy_revisions_share_practice_days_across_views(
     assert summary.progress.active_days == summary.heatmap.total_active_days_52w == expected
     assert study["progress"]["active_days"] == expected
     assert _habit_progress(container, owner) == {"weekly-rhythm": expected, "persistent-practice": expected}
+
+    # Once results unlock, earlier revisions count for dates only.
+    repo.update_session(replace(repo.get_session(session.id), state=SessionState.ENDED_EARLY))
+    lookup = Mock(wraps=repo.get_latest_evaluation_for_answer)
+    monkeypatch.setattr(repo, "get_latest_evaluation_for_answer", lookup)
+    container.dashboard_service.build(owner_token_hash=owner, now=now)
+    assert [args[0] for args, _ in lookup.call_args_list if args[0].id == first.id] == [revised.ref]
 
 
 def test_sunday_after_weekly_target_keeps_record_without_restart_prompt(goal_app, monkeypatch) -> None:
