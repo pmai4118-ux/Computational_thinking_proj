@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime
 import logging
 from threading import Lock
 
@@ -27,15 +27,11 @@ from source.Model.repositories.interfaces import (
 from source.Model.repositories.learning_path_repository import LearningPathRepository
 from source.service.competency_profile_service import CompetencyProfileService
 from source.service.notification_service import NotificationService
+from source.service.practice_activity import PracticeActivity
+from source.service.practice_goal_service import VIETNAM_TZ
 
 logger = logging.getLogger(__name__)
-VIETNAM_TZ = timezone(timedelta(hours=7))
 _SKILL_STATUS_RANK = {"unmet": 1, "partial": 2, "met": 3}
-
-
-def _vietnam_date(value: datetime) -> date:
-    aware = value.replace(tzinfo=UTC) if value.tzinfo is None else value
-    return aware.astimezone(VIETNAM_TZ).date()
 
 
 class BadgeService:
@@ -184,20 +180,16 @@ class BadgeService:
             logger.exception("Could not record notification for badge %s", definition.id)
 
     def _collect_progress(self, owner_token_hash: str) -> dict[str, int]:
-        sessions = self._session_repository.list_sessions_by_owner(owner_token_hash)
-        has_submitted_answer = False
+        activity = PracticeActivity.read(self._session_repository, owner_token_hash)
+        active_dates = activity.days
         finished_answers: list[Answer] = []
         latest_answer_rows: list[Answer] = []
-        active_dates: set[date] = set()
         completed_session = False
 
-        for session in sessions:
-            if session.created_at is not None:
-                active_dates.add(_vietnam_date(session.created_at))
+        for session in activity.sessions:
             completed_session = completed_session or session.state is SessionState.COMPLETED
 
-            answers = self._session_repository.list_answers_for_session(session.id)
-            has_submitted_answer = has_submitted_answer or bool(answers)
+            answers = activity.answers[session.id]
             # Per-question grading can finish before the learner can see results.
             if session.state in {SessionState.COMPLETED, SessionState.ENDED_EARLY}:
                 finished_answers.extend(answers)
@@ -206,9 +198,7 @@ class BadgeService:
                 current = latest_by_question.get(answer.question_ref)
                 if current is None or answer.revision > current.revision:
                     latest_by_question[answer.question_ref] = answer
-            for answer in latest_by_question.values():
-                active_dates.add(_vietnam_date(answer.submitted_at))
-                latest_answer_rows.append(answer)
+            latest_answer_rows.extend(latest_by_question.values())
 
         evaluations = {
             answer.ref: evaluation
@@ -256,7 +246,7 @@ class BadgeService:
 
         skill_progress = self._skill_progress(owner_token_hash)
         return {
-            "first-answer": int(has_submitted_answer),
+            "first-answer": int(bool(active_dates)),
             "first-evaluation": int(bool(evaluations)),
             "first-session": int(completed_session),
             "weekly-rhythm": best_week_days,

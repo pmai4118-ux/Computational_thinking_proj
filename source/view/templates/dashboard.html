@@ -314,10 +314,11 @@
           </div>
         {% endif %}
         <div class="dash-week-streak">
-          <span>{{ icon('flame', 20) }}
-            {% if k.current_streak_days %}{{ t('goal.streak', n=k.current_streak_days) }}
-            {% else %}{{ t('goal.restart' if k.longest_streak_days else 'goal.new_streak') }}{% endif %}
-          </span>
+          {% if k.current_streak_days %}
+            <span>{{ icon('flame', 20) }} {{ t('goal.streak', n=k.current_streak_days) }}</span>
+          {% elif not achieved %}
+            <span>{{ icon('flame', 20) }} {{ t('goal.restart' if k.longest_streak_days else 'goal.new_streak') }}</span>
+          {% endif %}
           {% if k.longest_streak_days %}
             <span>{{ icon('award', 18) }} {{ t('goal.record_one' if k.longest_streak_days == 1 else 'goal.record_days', n=k.longest_streak_days) }}</span>
           {% endif %}

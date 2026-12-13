@@ -58,6 +58,9 @@ class _StubSessionRepo:
     def list_sessions_by_owner(self, owner_token_hash: str) -> list[Session]:
         return [s for s in self._sessions if s.owner_token_hash == owner_token_hash]
 
+    def list_history_sessions_by_owner(self, owner_token_hash: str) -> tuple[Session, ...]:
+        return tuple(self.list_sessions_by_owner(owner_token_hash))
+
     def list_answers_for_session(self, session_id: SessionId) -> tuple[Answer, ...]:
         return tuple(answer for answer in self._answers if answer.session_id == session_id)
 

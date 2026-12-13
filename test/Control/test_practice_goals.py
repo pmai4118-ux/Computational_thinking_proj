@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
@@ -11,6 +13,7 @@ import pytest
 from source.config import ProviderMode, Settings
 from source.main import create_app
 from source.Model.account import Account
+from source.Model.badge import BadgeAward
 from source.Model.evaluation import (
     CriterionCheck,
     CriterionStatus,
@@ -24,6 +27,8 @@ from source.Model.practice_goal import PracticeGoal
 from source.Model.repositories.account_repository import MemoryAccountRepository, SQLiteAccountRepository
 from source.Model.repositories.interfaces import RepositoryError
 from source.service.dashboard_service import DashboardService
+from source.service.learning_journey import LearningJourney
+from source.service.practice_activity import PracticeActivity
 from source.service.practice_goal_service import PracticeGoalService, practice_progress
 from test.fixtures.repositories import InMemoryRepositoryStore
 
@@ -450,6 +455,150 @@ def test_progress_streak_week_boundary_and_saturation() -> None:
     assert thursday.percent is None and thursday.remaining_days is None
 
 
+def _habit_progress(container, owner: str) -> dict[str, int]:
+    return {
+        badge.definition.id: badge.progress
+        for badge in container.badge_service.read(owner).badges
+        if badge.definition.id in {"weekly-rhythm", "persistent-practice"}
+    }
+
+
+def _set_practice_clock(monkeypatch: pytest.MonkeyPatch, instant: datetime) -> None:
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None) -> datetime:
+            return instant.astimezone(tz) if tz else instant.replace(tzinfo=None)
+
+    monkeypatch.setattr("source.service.dashboard_service.datetime", Clock)
+    monkeypatch.setattr("source.service.learning_journey.datetime", Clock)
+
+
+def test_empty_sessions_do_not_earn_days_or_revoke_legacy_awards(goal_app) -> None:
+    container = goal_app.state.container
+    repo = container.session_repo
+    question = repo.list_approved_questions(
+        role="backend_developer", level="intern_fresher", language="vi",
+    )[0]
+    monday = datetime(2026, 12, 7, 2, tzinfo=UTC)
+    for owner in ("empty", "legacy"):
+        for day in (0, 2, 4):
+            session = Session(
+                id=SessionId(f"session.{owner}.{day}"), owner_token_hash=owner,
+                role=question.role, level=question.level, language="vi",
+                state=SessionState.ENDED_EARLY, question_refs=(question.ref,),
+                created_at=monday + timedelta(days=day),
+            )
+            repo.create_session(session)
+    old_award = BadgeAward("weekly-rhythm", monday + timedelta(days=4))
+    container.badge_repo.award_once("legacy", old_award)
+    for owner in ("empty", "legacy"):
+        summary = container.dashboard_service.build(owner_token_hash=owner, now=monday + timedelta(days=6))
+        assert summary.progress.active_days == summary.heatmap.total_active_days_52w == 0
+        assert summary.heatmap.total_activities_52w == 3  # Session starts are still events.
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(lambda key: _habit_progress(container, key), [owner] * 3))
+        expected = 3 if owner == "legacy" else 0
+        assert results == [{"weekly-rhythm": expected, "persistent-practice": 0}] * 3
+        assert container.notification_service.counts_for_owner(owner)["badge"] == 0
+    assert container.badge_repo.list_awards("legacy") == (old_award,)
+    assert not container.badge_repo.list_awards("empty")
+
+
+@pytest.mark.parametrize("minutes, question_count, expected", [(1, 2, 1), (3, 2, 2), (3, 1, 2)])
+def test_legacy_revisions_share_practice_days_across_views(
+    goal_app, monkeypatch, minutes: int, question_count: int, expected: int,
+) -> None:
+    container = goal_app.state.container
+    repo = container.session_repo
+    owner = f"revision-{minutes}"
+    start = datetime(2026, 12, 7, 16, 58, tzinfo=UTC)
+    now = datetime(2026, 12, 8, 3, tzinfo=UTC)
+    _set_practice_clock(monkeypatch, now)
+    questions = repo.list_approved_questions(
+        role="backend_developer", level="intern_fresher", language="vi",
+    )[:3]
+    session = Session(
+        id=SessionId("session.revisions"), owner_token_hash=owner, role=questions[0].role,
+        level=questions[0].level, language="vi", state=SessionState.IN_PROGRESS,
+        question_refs=tuple(q.ref for q in questions), created_at=start - timedelta(days=1),
+    )
+    repo.create_session(session)
+    for index, question in enumerate(questions[:question_count]):
+        repo.save_answer(Answer(
+            id=AnswerId(f"answer.day.{index}"), revision=1, session_id=session.id,
+            question_ref=question.ref, rubric_ref=question.rubric_ref, text="Synthetic answer",
+            submitted_at=start,
+        ))
+        repo.advance_session(session.id, index)
+    repo.save_draft(session.id, questions[question_count].ref, "Unsubmitted draft", keep_in_history=True)
+    # The current write path locks submitted answers. Reproduce a legacy read only.
+    original_rows = repo.list_answers_for_session
+    first = original_rows(session.id)[0]
+    revised = replace(first, revision=2, text="Revised", submitted_at=start + timedelta(minutes=minutes))
+
+    def legacy_rows(sid: SessionId) -> tuple[Answer, ...]:
+        return original_rows(sid) + ((revised,) if sid == session.id else ())
+
+    monkeypatch.setattr(repo, "list_answers_for_session", legacy_rows)
+    # A grading retry on Tuesday must not add a day to Monday's submissions.
+    for version, evaluated_at in enumerate((revised.submitted_at, now), start=1):
+        repo.save_evaluation(EvaluationResult(
+            id=EvaluationId("eval.retry-day"), version=version, status=EvaluationStatus.FAILED,
+            answer_ref=revised.ref, question_ref=revised.question_ref, rubric_ref=revised.rubric_ref,
+            failure_code="PROVIDER_TIMEOUT", failure_message="Timeout", evaluated_at=evaluated_at,
+        ))
+    activity = PracticeActivity.read(repo, owner)
+    journey = LearningJourney(
+        container.learning_path_service, PracticeGoalService(MemoryAccountRepository(), repo), repo,
+    )
+    study = journey.context(owner, PracticeGoal("python_backend", "intern", 3), activity, None, None)
+    summary = container.dashboard_service.build(owner_token_hash=owner, now=now)
+    assert summary.kpis.answered_questions_total == question_count
+    assert summary.progress.active_days == summary.heatmap.total_active_days_52w == expected
+    assert study["progress"]["active_days"] == expected
+    assert _habit_progress(container, owner) == {"weekly-rhythm": expected, "persistent-practice": expected}
+
+
+def test_sunday_after_weekly_target_keeps_record_without_restart_prompt(goal_app, monkeypatch) -> None:
+    sunday = datetime(2026, 12, 13, 3, tzinfo=UTC)
+    _set_practice_clock(monkeypatch, sunday)
+    container = goal_app.state.container
+    repo = container.session_repo
+    with TestClient(goal_app) as client:
+        _register(client)
+        client.post("/goals", headers=ORIGIN, data=CHOICES)
+        qid = client.get("/api/dashboard").json()["suggestion"]["question_id"]
+        opened = client.post("/goals/practice", headers=ORIGIN, data={"question_id": qid})
+        original = repo.get_session(SessionId(opened.url.path.split("/")[-1]))
+        original = repo.update_session(replace(original, created_at=sunday - timedelta(days=6)))
+        question = repo.get_question(original.current_question_ref)
+        for day in (6, 4, 2, 0):
+            submitted = sunday - timedelta(days=day)
+            session = original if day == 6 else repo.create_session(replace(
+                original, id=SessionId(f"session.week.{day}"), created_at=submitted,
+            ))
+            repo.save_answer(Answer(
+                id=AnswerId(f"answer.week.{day}"), revision=1, session_id=session.id,
+                question_ref=question.ref, rubric_ref=question.rubric_ref,
+                text="Synthetic answer", submitted_at=submitted,
+            ))
+            repo.advance_session(session.id, 0)
+            if day == 4:
+                assert "Nộp 1 câu để bắt đầu chuỗi mới" in client.get("/dashboard").text
+            if day == 2:
+                home = client.get("/dashboard").text
+                assert "Bạn đã đạt mục tiêu tuần này" in home
+                assert "Nộp 1 câu để bắt đầu chuỗi mới" not in home
+                assert "3/3 ngày" in home
+                progress = client.get("/api/learning-paths/active").json()["progress"]
+                assert progress["remaining_days"] == 0 and not progress["practiced_today"]
+        assert "Đã luyện 4 ngày" in client.get("/dashboard").text
+        assert client.get("/api/dashboard").json()["progress"]["percent"] == 100
+        assert _habit_progress(container, original.owner_token_hash) == {
+            "weekly-rhythm": 3, "persistent-practice": 4,
+        }
+
+
 def test_multiple_answers_across_vietnam_midnight_keep_both_days(goal_app) -> None:
     repo = goal_app.state.container.session_repo
     questions = repo.list_approved_questions(
@@ -479,3 +628,6 @@ def test_multiple_answers_across_vietnam_midnight_keep_both_days(goal_app) -> No
     assert summary.progress.active_days == 1
     assert summary.kpis.answered_questions_total == 3
     assert [d.answers_count for d in summary.heatmap.days if d.answers_count] == [1, 2]
+    assert _habit_progress(goal_app.state.container, "local-owner") == {
+        "weekly-rhythm": 1, "persistent-practice": 2,
+    }

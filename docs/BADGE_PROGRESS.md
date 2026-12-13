@@ -16,16 +16,24 @@ are never blocked).
 | Start the journey | Saved answer revisions | At least one answer is submitted |
 | First evaluation | Completed evaluation results for saved answers in finished sessions | At least one result is completed |
 | First session complete | Saved interview session state | At least one session is `completed` |
-| Keep a steady rhythm | Saved session start dates and latest answer dates, converted to Vietnam time (UTC+7) | Three distinct activity days fall in the same ISO week |
-| Practice consistently | Same activity dates as the dashboard heatmap | Seven distinct activity days are recorded |
+| Keep a steady rhythm | Submission dates from `PracticeActivity.days` in Vietnam time (UTC+7) | Three distinct practice days in the same ISO week, Monday through Sunday |
+| Practice consistently | Same submission dates | Seven distinct practice days across all weeks, consecutive or otherwise |
 | Answer with evidence | Completed evaluation evidence and the immutable answer in a finished session | A cited quote exactly matches its saved answer offsets |
 | Improve your answer | Completed evaluations for adjacent revisions using the same rubric in a finished session | At least one shared rubric criterion has a higher score in the later revision |
 | Explore different topics | Categories of questions with saved answers | At least three distinct categories are represented |
 | Growing capability | Per-skill status history from completed evaluations | One skill has at least two observations and later status improves |
 | Complete a learning stage | Stage status in the active saved learning plan | At least one stage is marked `completed` |
 
-The rhythm rules count a saved session start or a submitted answer as activity,
-matching the dashboard's heatmap. The skill badge uses the existing competency
+The dashboard, learning path and rhythm badges count each Vietnam calendar day
+with at least one saved answer once. Earlier revisions keep their submission
+dates even when a later revision replaces them in the results. A pending or
+failed evaluation still counts. Opening a session, saving a draft or requesting
+a new evaluation does not add a practice day. Session starts remain separate
+events in the dashboard history.
+
+The badge thresholds are fixed regardless of the learner's weekly goal.
+Previously earned badges keep their original award dates and notifications.
+The skill badge uses the existing competency
 profile statuses (`unmet`, `partial`, `met`) and requires an upward step between
 observations; insufficient evidence is excluded. Learning-stage progress remains
 self-reported through the existing learning-path progress controls.
