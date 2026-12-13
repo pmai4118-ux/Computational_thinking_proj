@@ -2172,21 +2172,26 @@
     const planned = Boolean(lastPlan);
 
     if (stageKicker) {
-      stageKicker.hidden = !planned || !hasNext;
+      stageKicker.hidden = !planned || !hasNext || Boolean(lastPlan?.plan_completed);
       stageKicker.textContent = isEn ? "Next task" : "Việc tiếp theo";
     }
     if (headingEl) {
       headingEl.textContent = !planned
         ? (isEn ? "Your study plan" : "Kế hoạch học của bạn")
+        : lastPlan?.plan_completed
+          ? (isEn ? "Study plan completed" : "Đã hoàn thành kế hoạch học")
         : hasNext
           ? nextTitle
           : deferred ? (isEn ? "Review your time budget" : "Điều chỉnh quỹ giờ cho phần còn lại")
           : (isEn ? "Study plan completed" : "Đã hoàn thành kế hoạch học");
     }
     if (doneCounter) {
-      doneCounter.hidden = planned && (!hasNext || !checklistRows.length);
+      doneCounter.hidden = planned && !lastPlan?.plan_completed && (!hasNext || !checklistRows.length);
       doneCounter.textContent = !planned
         ? (isEn ? "Choose your weekly hours and duration." : "Chọn quỹ giờ mỗi tuần và thời gian học.")
+        : lastPlan?.plan_completed
+          ? (isEn ? `${lastPlan.completion_summary.completed_count}/${lastPlan.completion_summary.total_count} tasks completed · Available for review`
+                  : `${lastPlan.completion_summary.completed_count}/${lastPlan.completion_summary.total_count} nhiệm vụ đã hoàn thành · Có thể xem lại`)
         : isEn
           ? `${doneCount}/${checklistRows.length} tasks done`
           : `${doneCount}/${checklistRows.length} việc đã xong`;
@@ -2207,7 +2212,9 @@
       };
     }
 
-    summaryEl.textContent = planned && hasNext
+    summaryEl.textContent = lastPlan?.plan_completed
+      ? (isEn ? "Completed lessons remain available for review." : "Các bài đã hoàn thành vẫn được giữ để xem lại.")
+      : planned && hasNext
       ? (isEn ? `Next task: ${nextTitle}` : `Việc tiếp theo: ${nextTitle}`)
       : "";
 
@@ -2277,7 +2284,10 @@
     const workSummary = $("calendar-work-summary");
     if (workSummary) {
       workSummary.hidden = !lastPlan;
-      workSummary.textContent = isEn ? `${count}-week study plan` : `Kế hoạch ${count} tuần`;
+      workSummary.textContent = lastPlan?.plan_completed
+        ? (isEn ? "Study plan completed · Lessons remain available" : "Đã hoàn thành kế hoạch · Các bài vẫn được giữ để xem lại")
+        : (isEn ? `${count}-week study plan` : `Kế hoạch ${count} tuần`);
+      workSummary.classList.toggle("is-complete", Boolean(lastPlan?.plan_completed));
 
     }
     document.querySelector(".week-calendar-card")?.classList.toggle("has-calendar", weeks.length > 0);
@@ -2297,6 +2307,11 @@
       button.setAttribute("aria-controls", "today-schedule-dialog");
       button.append(node("strong", isEn ? `Week ${week}` : `Tuần ${week}`),
         node("span", weekDateRange(week)));
+      const work = rows.filter(row => Number(row.week) === week);
+      const status = !work.length ? "unassigned" : work.every(row => row.completed) ? "completed" : work.some(row => row.completed) ? "in_progress" : "not_started";
+      button.dataset.studyStatus = status;
+      if (status === "completed") button.append(node("span", isEn ? "Completed" : "Đã hoàn thành", "study-week-status"));
+      button.setAttribute("aria-label", `${isEn ? "Week" : "Tuần"} ${week}, ${weekDateRange(week)}${status === "completed" ? (isEn ? ", completed" : ", đã hoàn thành") : ""}`);
 
       button.addEventListener("click", () => {
         selectedCalendarWeek = week;
@@ -2365,9 +2380,12 @@
       summary.replaceChildren();
       for (const label of [isEn ? `${new Set(rows.map(row => row.day)).size} sessions` : `${new Set(rows.map(row => row.day)).size} buổi`,
         isEn ? `${rows.length} tasks` : `${rows.length} việc`]) summary.append(node("span", label));
+      if (rows.length && rows.every(row => row.completed)) summary.append(node("span", isEn ? "Completed" : "Đã hoàn thành", "is-complete"));
     }
     if (!rows.length) {
-      weekPanel.append(node("p", isEn ? "No tasks scheduled for this week." : "Tuần này chưa có nhiệm vụ.", "v2-today-empty"));
+      weekPanel.append(node("p", lastPlan?.plan_completed
+        ? (isEn ? "The assigned study plan is completed. This week has no assigned tasks; completed lessons remain available in earlier weeks." : "Đã hoàn thành các nhiệm vụ của kế hoạch. Tuần này không được giao nhiệm vụ; các bài đã học vẫn có thể xem lại ở những tuần trước.")
+        : (isEn ? "No tasks assigned to this week." : "Tuần này không được xếp nhiệm vụ."), "v2-today-empty"));
       return;
     }
     const days = [...new Set(rows.map(row => Number(row.day || 1)))].sort((a,b) => a-b);
@@ -2381,10 +2399,11 @@
       const button = node("button", null, "study-session-select");
       button.type = "button";
       button.dataset.sessionDay = day;
+      button.classList.toggle("is-done", tasks.every(task => task.completed));
       button.setAttribute("aria-pressed", String(day === activeDay));
       button.setAttribute("aria-controls", "study-session-detail");
       button.append(node("strong", isEn ? `Session ${day}` : `Buổi ${day}`),
-        node("span", isEn ? `${tasks.length} tasks` : `${tasks.length} việc`));
+        node("span", tasks.every(task => task.completed) ? (isEn ? "Completed" : "Đã hoàn thành") : (isEn ? `${tasks.length} tasks` : `${tasks.length} việc`)));
       button.addEventListener("click", () => {
         renderWeeklySchedule(weekPanel, day);
         weekPanel.querySelector(`[data-session-day="${day}"]`)?.focus({preventScroll: true});
@@ -2402,7 +2421,7 @@
       const header = node("header", null, "study-session-heading");
       const minutes = tasks.reduce((sum,task) => sum + Number(task.estimated_minutes ?? task.minutes ?? 0), 0);
       header.append(node("h3", isEn ? `Session ${day}` : `Buổi ${day}`),
-        node("span", isEn ? `${tasks.length} tasks` : `${tasks.length} việc`));
+        node("span", tasks.every(task => task.completed) ? (isEn ? "Completed" : "Đã hoàn thành") : (isEn ? `${tasks.length} tasks` : `${tasks.length} việc`)));
       header.querySelector("h3").id = "study-session-detail-title";
       column.append(header);
       const list = node("ul", null, "study-session-tasks");

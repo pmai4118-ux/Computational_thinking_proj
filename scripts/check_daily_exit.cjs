@@ -49,6 +49,10 @@ async function open(track='python',locale='vi',hash=''){
     assert.deepEqual(small.weekly_tasks.map(t=>t.item_key),wide.weekly_tasks.map(t=>t.item_key));
     assert.equal(new Set(small.weekly_tasks.map(t=>t.item_key)).size,small.weekly_tasks.length);
     assert.ok(small.weekly_tasks.length>small.daily_tasks.length);
+    for(const built of [wide,small]){
+      const occupied=[...new Set(built.weekly_tasks.map(t=>t.week))].sort((a,b)=>a-b);
+      assert.deepEqual(occupied,Array.from({length:occupied.length},(_,i)=>i+1));
+    }
     const four=await plan(8,3,4);
     assert.equal(four.configured_weeks,4);
     assert.deepEqual([...new Set(four.weekly_tasks.map(t=>t.week))].filter(w=>w<=4).sort((a,b)=>a-b),[1,2,3,4]);
@@ -182,6 +186,34 @@ async function open(track='python',locale='vi',hash=''){
     assert.equal(await page.locator('#study-celebration:popover-open').count(),0);
     await page.emulateMedia({reducedMotion:'no-preference'});
     checks.push('Future completion stays in its assigned slot; saved celebrations and explicit next-day advance persist');
+    const beforeFinish=(await json(await context.request.get(base+'/api/learning-paths/active?language=python'))).active_plan;
+    for(const id of new Set(beforeFinish.weekly_tasks.map(t=>t.lesson_id))){
+      await json(await context.request.put(base+'/api/learning-paths/progress',{data:{language:'python',item_key:'lesson:'+id,completed:true}}));
+    }
+    const finished=(await json(await context.request.get(base+'/api/learning-paths/active?language=python'))).active_plan;
+    assert.equal(finished.plan_completed,true);
+    assert.equal(finished.weekly_tasks.length,beforeFinish.weekly_tasks.length);
+    assert.equal(finished.next_study_day,null);
+    await open();
+    if(await page.locator('#study-celebration:popover-open').count()) await page.locator('#study-celebration-close').click();
+    assert.match(await page.locator('#today-checklist-heading').innerText(),/Đã hoàn thành/);
+    assert.equal(await page.locator('#today-done-counter').isVisible(),true);
+    assert.equal(await page.locator('[data-calendar-week="1"]').getAttribute('data-study-status'),'completed');
+    await page.screenshot({path:path.join(out,'completed-plan-visible.png')});
+    await page.locator('[data-calendar-week="1"]').click();
+    assert.ok(await page.locator('.study-session-task.is-done').count()>0);
+    assert.match(await page.locator('#week-view-summary').innerText(),/Đã hoàn thành/);
+    await page.locator('#today-schedule-dialog').evaluate(el=>Promise.all(el.getAnimations().map(animation=>animation.finished)));
+    await page.screenshot({path:path.join(out,'completed-week-visible.png')});
+    await page.setViewportSize({width:390,height:844});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    await page.screenshot({path:path.join(out,'completed-week-mobile.png')});
+    await page.setViewportSize({width:1440,height:1000});
+    await page.keyboard.press('Escape');
+    await page.reload();
+    await page.locator('[data-calendar-week="1"][data-study-status="completed"]').waitFor();
+    checks.push('Completed plans, weeks, sessions and tasks remain visible after reload; occupied weeks are consecutive');
+
     const session=await json(await context.request.post(base+'/api/sessions',{data:{language:'en'}}));
     const url=base+'/api/sessions/'+session.session_id;
     const payload={question_id:session.current_question.id,question_version:session.current_question.version,text:'Temporary **draft**'};
