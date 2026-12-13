@@ -30,3 +30,16 @@ Kiểm tra phân bổ không vượt quỹ mỗi buổi, tổng thời lượng 
 Kiểm tra: 59 test Python đạt; bộ JavaScript 91 test đạt; 5 luồng trình duyệt fixture đạt, gồm phân bổ ít giờ, danh sách tuần, cập nhật mục tiêu và hai kiểu thoát. Có thêm kiểm tra lại tập mục tiêu/phân bổ sau khi hoàn thiện giữ tiến độ hôm nay.
 
 Bằng chứng: [kết quả trình duyệt](../../outputs/daily-exit-2026-12-13/results.json). Script tái chạy: scripts/check_daily_exit.cjs (cần PLAYWRIGHT_MODULE_PATH).
+
+## Cập nhật lịch tuần và nội dung Markdown
+
+- Khung Kế hoạch học đổi thành lịch chọn tuần, phân trang 12 tuần để giữ giao diện gọn.
+- Bấm tuần mở riêng nhiệm vụ tuần đó; mỗi buổi là một cột có tổng thời lượng và nút Mở trên từng việc. Mobile xếp một cột.
+- Tuần này X/Y ngày là tag văn bản; gỡ nút và tab Phân bổ theo tuần. Lộ trình hôm nay vẫn mở danh sách hôm nay.
+- Tên nhiệm vụ, tiêu đề lesson, tài liệu và xem trước được render inline Markdown nhất quán. Các special method Python như __enter__, __exit__, __repr__ được hiển thị bằng inline code và giữ nguyên định danh.
+- Bộ renderer hỗ trợ thêm chữ đậm dùng hai dấu gạch dưới và định dạng lồng nhau. Bài nộp và offset bằng chứng vẫn dùng renderer riêng.
+- Skill ui-ux-pro-max được áp dụng qua hướng dẫn Active State: tuần đã chọn có trạng thái aria-pressed và viền/nền rõ; điều khiển dùng button thật, có focus và hỗ trợ bàn phím.
+
+Kiểm tra cập nhật: 39 test Python và 92 test JavaScript đạt. Script trình duyệt có kiểm tra số cột theo buổi, mở lesson, tên __enter__ trong dữ liệu thực, bố cục mobile và các luồng lưu/thoát đã có. Kết quả 5 luồng đạt, không có JavaScript error.
+
+Ảnh: [cột theo buổi trên desktop](../../outputs/daily-exit-2026-12-13/weekly-tasks.png), [mobile](../../outputs/daily-exit-2026-12-13/weekly-columns-mobile.png).

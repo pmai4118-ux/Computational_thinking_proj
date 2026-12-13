@@ -198,7 +198,8 @@ def test_learning_settings_modal_sliders_and_checklist_contracts() -> None:
         assert selector in lp_css
 
     assert "v2-today-modal" in lp_template
-    assert "v2-today-tabs" in lp_template
+    assert 'id="study-week-calendar"' in lp_template
+    assert 'id="open-today-schedule"' not in lp_template
 
     # Active buttons across pages use the cobalt primary-solid token instead of light fills
     qb_lang_css = (STATIC_CSS_DIR / "language_system" / "question_bank.css").read_text(encoding="utf-8")

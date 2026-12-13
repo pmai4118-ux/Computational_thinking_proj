@@ -4,7 +4,7 @@
 ((globalScope) => {
   "use strict";
 
-  const INLINE_TOKEN_RE = /(`[^`\n]+`|(?<!!)\[[^\]\n]+\]\((?:[^\s()]|\([^\s()]*\))*\)|\*\*[^*\n]+?\*\*|(?<![\w*])\*[^\s*](?:[^*\n]*?[^\s*])?\*(?![\w*]))/g;
+  const INLINE_TOKEN_RE = /(`[^`\n]+`|(?<!!)\[[^\]\n]+\]\((?:[^\s()]|\([^\s()]*\))*\)|(?<![\w_])__[^\n]+?__(?![\w_])|\*\*[^*\n]+?\*\*|(?<![\w*])\*[^\s*](?:[^*\n]*?[^\s*])?\*(?![\w*]))/g;
   const BULLET_LINE_RE = /^\s*[-*]\s+(.*)$/;
   const ORDERED_LINE_RE = /^\s*\d+\.\s+(.*)$/;
   const HEADING_LINE_RE = /^(#{1,6})\s+(.+?)(?:\s+#+)?$/;
@@ -47,6 +47,14 @@
       const token = match[0];
       if (token.startsWith("`") && token.endsWith("`")) {
         frag.append(createEl("code", "md-inline-code", token.slice(1, -1)));
+      } else if (token.startsWith("__")) {
+        if (/^__(?:enter|exit|aenter|aexit|repr|str|eq|ne|hash|init|new|del|iter|next|len|getitem|setitem|call|getattr|getattribute|setattr|slots|dict|name|main|all|class|mro|await|aiter|anext|post_init|init_subclass|class_getitem|reduce_ex|getstate|setstate)__$/u.test(token)) {
+          frag.append(createEl("code", "md-inline-code", token));
+        } else {
+          const strong = createEl("strong");
+          formatInlinePlain(strong, token.slice(2, -2));
+          frag.append(strong);
+        }
       } else if (token.startsWith("[")) {
         const parts = /^\[([^\]]+)\]\((.*)\)$/.exec(token);
         const href = parts && safeLink(parts[2]);
@@ -83,16 +91,8 @@
   }
 
   function formatInlinePlain(node, text) {
-    const str = String(text ?? "");
-    const codeRe = /(`[^`\n]+`)/g;
-    let cursor = 0;
-    for (const m of str.matchAll(codeRe)) {
-      const idx = m.index ?? 0;
-      if (idx > cursor) node.append(document.createTextNode(str.slice(cursor, idx)));
-      node.append(createEl("code", "md-inline-code", m[0].slice(1, -1)));
-      cursor = idx + m[0].length;
-    }
-    if (cursor < str.length) node.append(document.createTextNode(str.slice(cursor)));
+    // Delimiters have already been removed, so nested formatting always shrinks.
+    return formatInline(node, text);
   }
 
   function splitFences(rawText) {

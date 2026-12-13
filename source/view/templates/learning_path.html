@@ -65,7 +65,7 @@
             <p class="v2-today-card__meta" id="today-done-counter">
               {{ 'Set a goal and choose your weekly study hours.' if is_en else 'Chọn mục tiêu và quỹ giờ mỗi tuần.' }}
             </p>
-            <button class="v2-today-card__schedule-btn" id="open-today-schedule" type="button" data-i18n-phrase="{{ 'Phân bổ theo tuần' }}" hidden>{{ 'Phân bổ theo tuần' | tr }}</button>
+
           </div>
           <p id="today-schedule-summary" class="sr-only"></p>
           <div class="study-context" id="study-context" aria-live="polite"></div>
@@ -203,11 +203,11 @@
         </section>
 
         <!-- Plan Setup Card ("Kế hoạch học" / "Thiết lập lộ trình") -->
-        <section class="v2-rail-card v2-plan-card" aria-labelledby="plan-result-heading">
+        <section class="v2-rail-card v2-plan-card week-calendar-card" aria-labelledby="plan-result-heading">
           <div class="v2-rail-card__head">
             <h2 class="v2-rail-card__eyebrow" id="plan-result-heading"
-                data-bilingual-vi="Kế hoạch học"
-                data-bilingual-en="Study plan">{{ 'Study plan' if is_en else 'Kế hoạch học' }}</h2>
+                data-bilingual-vi="Lịch học theo tuần"
+                data-bilingual-en="Weekly calendar">{{ 'Weekly calendar' if is_en else 'Lịch học theo tuần' }}</h2>
             <span id="plan-config-tag" class="v2-plan-status-chip">
               <span class="v2-plan-status-chip__icon" id="plan-config-icon" aria-hidden="true">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 3" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle></svg>
@@ -222,7 +222,13 @@
             {{ 'Set your target and weekly hours to schedule 12 lessons by week.' if is_en else 'Đặt mục tiêu và quỹ giờ để chia 12 bài theo tuần.' }}
           </p>
 
-          <div class="v2-plan-card__chips">
+          <div id="study-week-calendar" class="study-week-calendar" role="group" aria-labelledby="plan-result-heading"></div>
+          <div class="week-calendar-pager" id="week-calendar-pager" hidden>
+            <button type="button" class="btn btn--ghost btn--sm" id="calendar-prev" aria-label="{{ 'Previous weeks' if is_en else 'Các tuần trước' }}">‹</button>
+            <span id="calendar-range"></span>
+            <button type="button" class="btn btn--ghost btn--sm" id="calendar-next" aria-label="{{ 'Next weeks' if is_en else 'Các tuần tiếp theo' }}">›</button>
+          </div>
+          <div class="v2-plan-card__chips" hidden>
             <span class="v2-plan-meta-chip">
               {{ icon('book-closed', 13) }}
               <span id="roadmap-card-role">Python Backend Developer</span>
@@ -485,12 +491,8 @@
     <button class="icon-button btn btn--ghost btn--sm" id="close-today-dialog" type="button" aria-label="{{ 'Đóng' | tr }}" data-i18n-aria-label-phrase="{{ 'Đóng' }}">{{ icon('close', 18) }}</button>
   </header>
   <div class="app-dialog__body v2-today-modal__body">
-    <div class="v2-tabs v2-today-tabs" role="tablist" aria-label="{{ 'Chế độ xem lịch trình hôm nay' | tr }}">
-      <button type="button" class="v2-tab v2-today-tab is-active" role="tab" aria-selected="true" data-today-tab="tasks" data-i18n-phrase="{{ 'Việc làm hôm nay' }}">{{ 'Việc làm hôm nay' | tr }}</button>
-      <button type="button" class="v2-tab v2-today-tab" role="tab" aria-selected="false" data-today-tab="week" data-i18n-phrase="{{ 'Phân bổ theo tuần' }}">{{ 'Phân bổ theo tuần' | tr }}</button>
-    </div>
-    <section id="today-panel-tasks" role="tabpanel" class="v2-today-list"></section>
-    <section id="today-panel-week" role="tabpanel" class="v2-today-list" hidden></section>
+    <section id="today-panel-tasks" role="region" aria-labelledby="today-dialog-title" class="v2-today-list"></section>
+    <section id="today-panel-week" role="region" aria-labelledby="today-dialog-title" class="v2-today-list" hidden></section>
   </div>
   <footer class="app-dialog__footer">
     <button type="button" class="btn btn--secondary" id="today-close-btn" data-i18n-phrase="{{ 'Đóng' }}">{{ 'Đóng' | tr }}</button>

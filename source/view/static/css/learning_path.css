@@ -2584,3 +2584,30 @@
 
 #today-schedule-dialog { background: var(--bg-surface); color: var(--text-primary); }
 @media (prefers-reduced-motion: reduce) { #today-schedule-dialog { transition: none; } }
+
+/* Weekly calendar: one compact choice per week, with explicit selection. */
+.study-week-calendar { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin: 12px 0; }
+.study-week-button { display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 62px; padding: 10px 6px; border: 1px solid var(--border-default); border-radius: 9px; background: var(--bg-surface); color: var(--text-primary); font: inherit; cursor: pointer; }
+.study-week-button strong { font-size: .8125rem; }
+.study-week-button span { font-size: .75rem; line-height: 1.4; color: var(--text-secondary); overflow-wrap: anywhere; }
+.study-week-button:hover { border-color: var(--primary-default); background: var(--primary-soft); }
+.study-week-button[aria-pressed="true"] { border-color: var(--primary-default); background: var(--primary-soft); box-shadow: inset 0 0 0 1px var(--primary-default); }
+.study-week-button:focus-visible { outline: 2px solid var(--primary-default); outline-offset: 3px; }
+.week-calendar-pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .75rem; }
+.week-calendar-pager[hidden] { display: none; }
+.week-calendar-card #plan-result, .week-calendar-card #download-plan, .week-calendar-card.has-calendar #plan-status { display: none; }
+.study-week-tag { display: inline-flex; align-items: center; border: 1px solid var(--border-default); border-radius: 6px; padding: 3px 8px; color: var(--text-secondary); background: var(--bg-sunken); font-size: .75rem; text-decoration: none; }
+@media (pointer: coarse) { .study-week-button, .week-calendar-pager button { min-height: 44px; } }
+
+#today-schedule-dialog.is-week-view { width: min(1120px, calc(100vw - 24px)); max-width: min(1120px, calc(100vw - 24px)); }
+#today-panel-week { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(240px,100%),1fr)); gap: 16px; align-items: start; }
+#today-panel-week[hidden] { display: none; }
+.study-session-column { min-width: 0; border: 1px solid var(--border-default); border-radius: 10px; background: var(--bg-sunken); padding: 12px; }
+.study-session-heading { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.study-session-heading h3 { margin: 0; font: 600 .9375rem/1.5 var(--font-sans); color: var(--primary-default); }
+.study-session-heading span { font-size: .75rem; color: var(--text-secondary); }
+.study-session-tasks { display: grid; gap: 10px; list-style: none; padding: 0; margin: 0; }
+.v2-today-modal .study-session-task { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 12px; background: var(--bg-surface); }
+.study-session-task > .text-secondary { font-size: .75rem; }
+.study-session-open { align-self: flex-start; min-height: 36px; }
+@media (max-width: 600px) { #today-panel-week { grid-template-columns: 1fr; } .study-session-open { min-height: 44px; } }

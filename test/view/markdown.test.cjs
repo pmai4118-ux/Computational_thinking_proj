@@ -183,3 +183,12 @@ test('fenced technical content remains literal and repeated rendering is stable'
   assert.equal(div.textContent, first);
   assert.equal(div.children.length, 2);
 });
+
+test('Python special methods remain complete code identifiers beside underscore bold', () => {
+  const { api, doc } = makeDom();
+  const div = doc.createElement('div');
+  api.formatInline(div, 'Context manager (__enter__, __exit__) · __Important__ · snake_case · `__repr__`');
+  assert.deepEqual(div.children.filter(n => n.tagName === 'CODE').map(n => n.textContent), ['__enter__', '__exit__', '__repr__']);
+  assert.equal(div.children.find(n => n.tagName === 'STRONG').textContent, 'Important');
+  assert.ok(div.textContent.includes('snake_case'));
+});
