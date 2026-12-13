@@ -27,11 +27,15 @@
     context.scale(ratio, ratio);
     const box = anchor?.getBoundingClientRect();
     const x = whole ? width * 0.5 : Math.max(55, Math.min(width - 55, box ? box.x + box.width / 2 : width / 2));
-    const y = whole ? height * 0.38 : Math.max(70, Math.min(height - 100, box ? box.y : height * 0.4));
+    const y = whole ? height * 0.45 : Math.max(70, Math.min(height - 100, box ? box.y : height * 0.4));
     const tokens = getComputedStyle(document.documentElement);
     const colors = [tokens.getPropertyValue('--primary-default').trim() || '#233C96', '#86CDA5', '#F5CA7A', '#FFF4D7', '#99B4F0'];
     const bursts = whole
-      ? [{ x: x - Math.min(145, width * .23), y: y + 24, delay: 0 }, { x: x + Math.min(145, width * .23), y: y - 35, delay: 140 }, { x, y: y - 70, delay: 280 }]
+      ? [
+          { x: x - Math.min(185, width * 0.28), y: y - 40, delay: 0 },
+          { x: x + Math.min(185, width * 0.28), y: y - 40, delay: 140 },
+          { x, y: Math.max(85, y - 140), delay: 260 },
+        ]
       : [{ x, y: y - 20, delay: 0 }];
     const particles = bursts.flatMap((burst, index) => Array.from({ length: whole ? 44 : 30 }, (_, i) => {
       const angle = Math.PI * 2 * i / (whole ? 44 : 30);

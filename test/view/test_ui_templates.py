@@ -212,3 +212,35 @@ def test_learning_settings_modal_sliders_and_checklist_contracts() -> None:
     assert "background: var(--color-primary-solid);" in theme_css
     for legacy_css in (lp_css, qb_lang_css, history_css, features_css):
         assert "#0b4e4a" not in legacy_css.lower()
+
+
+def test_learning_path_weekly_column_interview_label_and_centered_celebration() -> None:
+    lp_template = (TEMPLATES_DIR / "learning_path.html").read_text(encoding="utf-8")
+    dash_template = (TEMPLATES_DIR / "dashboard.html").read_text(encoding="utf-8")
+    lp_css = (STATIC_CSS_DIR / "learning_path.css").read_text(encoding="utf-8")
+    lp_js = (STATIC_CSS_DIR.parent / "js" / "learning_path.js").read_text(encoding="utf-8")
+
+    # 1. Weekly calendar uses single-column underlined rows matching progress rows
+    assert ".study-week-calendar { display: flex; flex-direction: column;" in lp_css
+    assert ".study-week-row__name" in lp_css
+    assert "text-decoration: underline;" in lp_css
+    assert '"study-week-row__name"' in lp_js
+    assert '"study-week-row__range"' in lp_js
+
+    # 2. Learning path UI excludes interview practice_question suggestions from today/weekly schedule
+    assert 'filter((t) => t.kind !== "practice_question")' in lp_js
+    assert "if (quick) quick.hidden = true;" in lp_js
+    assert "Phiên phỏng vấn" in dash_template
+
+    # 3. Lesson completion celebration is centered and animated
+    assert "study-celebration-cup" in lp_template
+    assert "inset: 0;\n  margin: auto;" in lp_css
+    assert "@keyframes study-celebration-pop" in lp_css
+    assert "@keyframes study-celebration-trophy" in lp_css
+
+    # 4. Week pager displays total from actual scheduled weeks (e.g. 7 / 7 instead of 7 / 12)
+    assert "const totalWeeks = weeks.length ? weeks.at(-1) : configuredWeekCount();" in lp_js
+
+    # 5. Completed study tasks & sessions keep green status styling
+    assert ".v2-today-modal .study-session-task.is-done" in lp_css
+    assert ".is-done .study-task-state" in lp_css

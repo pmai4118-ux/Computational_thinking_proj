@@ -49,6 +49,13 @@
     }
   }
 
+  function studyTaskDisplayTitle(task) {
+    if (task?.kind === "practice_question") {
+      return isEn ? "Interview session" : "Phiên phỏng vấn";
+    }
+    return task?.title || task?.label || (isEn ? "Study task" : "Nhiệm vụ học tập");
+  }
+
   function openStudyTask(task) {
     if (task.kind === "practice_question") return startPractice(task);
     openLesson(task.lesson_id);
@@ -118,11 +125,8 @@
     };
     if (study?.state === "outdated") host.append(node("span", isEn
       ? "New catalog available. Review your plan." : "Danh mục đã thay đổi. Hãy xem lại kế hoạch."));
-    const question = lastPlan?.daily_tasks?.find(t => t.kind === "practice_question" && !t.completed);
     const quick = $("study-quick");
-    quick.hidden = !question || !!progress?.practiced_today || !!journey.resume_session_id ||
-      lastPlan?.daily_tasks?.find(t=>!t.completed) === question;
-    quick.onclick = () => startPractice(question);
+    if (quick) quick.hidden = true;
     const browse = document.querySelector(".v2-today-browse-link");
     if (browse) {
       browse.hidden = false;
@@ -146,7 +150,7 @@
   function showPreview(data) {
     const box = $("study-preview");
     const first = data.ordered_lessons?.[0];
-    const firstTask = data.daily_tasks?.[0];
+    const firstTask = data.daily_tasks?.find((t) => t.kind !== "practice_question");
     const pace = data.pace;
     box.replaceChildren(node("strong", isEn ? "Plan preview" : "Kế hoạch dự kiến"));
     const add = line => box.append(inlineNode("p", line));
@@ -156,7 +160,7 @@
       : "Riêng phần luyện câu hỏi đã vượt quỹ tuần khoảng " + pace.short_minutes + " phút.");
     if (first) {
       add((isEn ? "First lesson · " : "Bài đầu · ") + (lessons.get(first.lesson_id)?.title || first.title));
-      if (firstTask) add((isEn ? "Start with " : "Bắt đầu với ") + localeText(firstTask.title));
+      if (firstTask) add((isEn ? "Start with " : "Bắt đầu với ") + localeText(studyTaskDisplayTitle(firstTask)));
       const reason = node("details");
       reason.append(node("summary", isEn ? "Why this lesson?" : "Vì sao học bài này?"),
         richNode(localizePlanReason(first.why_this_lesson)));
@@ -1321,14 +1325,18 @@
   });
   function showStudyCelebration(title, copy) {
     const panel = $("study-celebration");
+    if (!panel) return;
     const parent = document.querySelector("dialog[open]") || document.body;
     if (panel.matches(":popover-open")) panel.hidePopover();
     parent.append(panel);
     $("study-celebration-title").textContent = title;
     $("study-celebration-copy").textContent = copy;
+    void panel.offsetWidth;
     panel.showPopover();
     clearTimeout(celebrationTimer);
-    celebrationTimer = setTimeout(() => panel.hidePopover(), 8000);
+    celebrationTimer = setTimeout(() => {
+      if (panel.matches(":popover-open")) panel.hidePopover();
+    }, 8000);
     window.LearningCelebration?.show({whole: true});
   }
   $("study-celebration-close")?.addEventListener("click", () => {
@@ -1337,14 +1345,15 @@
   });
   function celebrateStudyDay() {
     const milestone = `${lastPlan?.plan_id}:${lastPlan?.study_day_index}`;
-    if (celebratedDays.has(milestone)) return;
-    try { if (sessionStorage.getItem(`study-celebrated:${milestone}`)) return; } catch (_) {}
+    if (celebratedDays.has(milestone)) return false;
+    try { if (sessionStorage.getItem(`study-celebrated:${milestone}`)) return false; } catch (_) {}
     celebratedDays.add(milestone);
     try { sessionStorage.setItem(`study-celebrated:${milestone}`, "1"); } catch (_) {}
     showStudyCelebration(isEn ? "Today's learning tasks completed!" : "Chúc mừng hoàn thành nhiệm vụ học tập hôm nay!",
       lastPlan?.next_study_day
         ? (isEn ? "Progress saved. Ready for the next session!" : "Tiến độ đã lưu. Sẵn sàng cho buổi tiếp theo!")
         : (isEn ? "All tasks in your study plan are complete." : "Bạn đã hoàn thành các nhiệm vụ trong lộ trình."));
+    return true;
   }
   function updateNextDayControls() {
     const next = $("study-next-day");
@@ -1393,7 +1402,6 @@
   function saveChecks(changes) {
     if (!api?.updateLearningProgress || !changes.length) return;
     const scope = {language: roadmapLanguage, catalog_version: catalog.version, plan_id: lastPlan?.plan_id};
-    const dayWasDone = Boolean(lastPlan?.daily_completed);
     saving = saving.then(async () => {
       let response;
       for (const [item_key, completed] of changes) {
@@ -1401,8 +1409,13 @@
       }
       if (!response?.persisted) throw new Error(message("error"));
       $("reader-save-error").hidden = true;
-      if (response.active_plan) renderPlan(response.active_plan);
-      if (!response.active_plan?.daily_completed || dayWasDone) {
+      let dayCelebrated = false;
+      if (response.active_plan) {
+        const prevCount = celebratedDays.size;
+        renderPlan(response.active_plan);
+        dayCelebrated = celebratedDays.size > prevCount;
+      }
+      if (!dayCelebrated) {
         const lessonId = changes.find(([key, done]) => done && key.startsWith("lesson:"))?.[0].slice(7);
         if (lessonId && response.completed_item_keys?.includes(`lesson:${lessonId}`)) {
           showStudyCelebration(isEn ? "Lesson completed!" : "Chúc mừng hoàn thành bài học!", lessons.get(lessonId)?.title || lessonId);
@@ -2092,9 +2105,21 @@
     if (!catalog || !lessons || !summaryEl) return;
     renderContext();
 
-    const explicitTasks =
-      Array.isArray(lastPlan?.daily_tasks) && lastPlan.daily_tasks.length
-        ? lastPlan.daily_tasks.slice()
+    const studySchedule = calendarSchedule();
+    const dailyNonInterview = Array.isArray(lastPlan?.daily_tasks)
+      ? lastPlan.daily_tasks.filter((t) => t.kind !== "practice_question")
+      : [];
+    const fallbackSlot = !dailyNonInterview.length && studySchedule.length
+      ? studySchedule.find((t) => !t.completed) || studySchedule[0]
+      : null;
+    const explicitTasks = dailyNonInterview.length
+      ? dailyNonInterview
+      : fallbackSlot
+        ? studySchedule.filter(
+            (t) =>
+              Number(t.week) === Number(fallbackSlot.week) &&
+              Number(t.day || 1) === Number(fallbackSlot.day || 1)
+          )
         : null;
 
     const phases = [...new Set(catalog.lessons.map((x) => x.phase))];
@@ -2134,7 +2159,7 @@
                 ? "Priority task"
                 : "Nhiệm vụ ưu tiên";
         return {
-          title: (t.title || t.label || (isEn ? "Study task" : "Nhiệm vụ học tập")) + (t.total_minutes > t.estimated_minutes ? (isEn ? " · part " : " · phần ") + t.segment : ""),
+          title: studyTaskDisplayTitle(t) + (t.total_minutes > t.estimated_minutes ? (isEn ? " · part " : " · phần ") + t.segment : ""),
           context: contextLabel,
           minutes: mins,
           duration: isEn ? `~${mins} min (estimated)` : `~${mins} phút (ước tính)`,
@@ -2273,7 +2298,9 @@
   let selectedCalendarWeek = 1;
   let calendarPage = 0;
   let calendarOpener = null;
-  function calendarSchedule() { return lastPlan?.weekly_tasks || lastPlan?.schedule || []; }
+  function calendarSchedule() {
+    return (lastPlan?.weekly_tasks || lastPlan?.schedule || []).filter((t) => t.kind !== "practice_question");
+  }
   function renderWeekCalendar() {
     const host = $("study-week-calendar");
     if (!host) return;
@@ -2310,16 +2337,19 @@
       button.setAttribute("aria-pressed", String(week === selectedCalendarWeek));
       button.setAttribute("aria-haspopup", "dialog");
       button.setAttribute("aria-controls", "today-schedule-dialog");
-      button.append(node("strong", isEn ? `Week ${week}` : `Tuần ${week}`),
-        node("span", weekDateRange(week)));
       const work = rows.filter(row => Number(row.week) === week);
       const status = !work.length ? "unassigned" : work.every(row => row.completed) ? "completed" : work.some(row => row.completed) ? "in_progress" : "not_started";
       button.dataset.studyStatus = status;
-      if (status === "unassigned") {
-        button.disabled = true;
-        button.append(node("span", isEn ? "No further lessons planned" : "Không có buổi học được xếp", "study-week-status"));
-      }
-      if (status === "completed") button.append(node("span", isEn ? "Completed" : "Đã hoàn thành", "study-week-status"));
+      const rangeText = status === "unassigned"
+        ? (isEn ? "Unassigned" : "Chưa xếp")
+        : status === "completed"
+          ? `${weekDateRange(week)} ✓`
+          : weekDateRange(week);
+      button.append(
+        node("span", isEn ? `Week ${week}` : `Tuần ${week}`, "study-week-row__name"),
+        node("span", rangeText, "study-week-row__range")
+      );
+      if (status === "unassigned") button.disabled = true;
       button.setAttribute("aria-label", `${isEn ? "Week" : "Tuần"} ${week}, ${weekDateRange(week)}${status === "completed" ? (isEn ? ", completed" : ", đã hoàn thành") : ""}`);
 
       button.addEventListener("click", () => {
@@ -2377,14 +2407,15 @@
     weekPanel.replaceChildren();
     const rows = calendarSchedule().filter(row => Number(row.week) === selectedCalendarWeek);
     if (!weekPanel.hidden || !todayDialog.open) {
-      const totalWeeks = Math.max(configuredWeekCount(), ...calendarSchedule().map(r=>Number(r.week)));
+      const weeks = scheduledWeeks();
+      const totalWeeks = weeks.length ? weeks.at(-1) : configuredWeekCount();
       $("today-dialog-title").removeAttribute("data-i18n-phrase");
       $("today-dialog-title").textContent = isEn ? `Week ${selectedCalendarWeek}` : `Tuần ${selectedCalendarWeek}`;
       $("today-dialog-subtitle").removeAttribute("data-i18n-phrase");
       $("today-dialog-subtitle").textContent = isEn ? `${languageName} Backend · ${weekDateRange(selectedCalendarWeek)}` : `${languageName} Backend · ${weekDateRange(selectedCalendarWeek)}`;
       $("week-view-position").textContent = `${selectedCalendarWeek} / ${totalWeeks}`;
-      $("week-view-prev").disabled = selectedCalendarWeek === scheduledWeeks()[0];
-      $("week-view-next").disabled = selectedCalendarWeek === scheduledWeeks().at(-1);
+      $("week-view-prev").disabled = selectedCalendarWeek === weeks[0];
+      $("week-view-next").disabled = selectedCalendarWeek === weeks.at(-1);
       const summary = $("week-view-summary");
       summary.replaceChildren();
       for (const label of [isEn ? `${new Set(rows.map(row => row.day)).size} sessions` : `${new Set(rows.map(row => row.day)).size} buổi`,
@@ -2399,26 +2430,27 @@
     }
     const days = [...new Set(rows.map(row => Number(row.day || 1)))].sort((a,b) => a-b);
     const activeDay = days.includes(selectedDay) ? selectedDay : days[0];
+    const activeSessionNum = Math.max(1, days.indexOf(activeDay) + 1);
     const navigation = node("nav", null, "study-session-nav");
     navigation.setAttribute("aria-label", isEn ? "Study sessions" : "Các buổi học");
     navigation.append(node("h3", isEn ? `${days.length} study sessions` : `${days.length} buổi học`));
-    for (const day of days) {
+    days.forEach((day, idx) => {
+      const sessionNum = idx + 1;
       const tasks = rows.filter(row => Number(row.day || 1) === day);
-      const minutes = tasks.reduce((sum, task) => sum + Number(task.estimated_minutes ?? task.minutes ?? 0), 0);
       const button = node("button", null, "study-session-select");
       button.type = "button";
       button.dataset.sessionDay = day;
       button.classList.toggle("is-done", tasks.every(task => task.completed));
       button.setAttribute("aria-pressed", String(day === activeDay));
       button.setAttribute("aria-controls", "study-session-detail");
-      button.append(node("strong", `${String(day).padStart(2,"0")} ${isEn ? "Session" : "Buổi học"} ${day}`),
+      button.append(node("strong", `${String(sessionNum).padStart(2,"0")} ${isEn ? "Session" : "Buổi học"} ${sessionNum}`),
         node("span", `${tasks.filter(task=>task.completed).length}/${tasks.length}`));
       button.addEventListener("click", () => {
         renderWeeklySchedule(weekPanel, day);
         weekPanel.querySelector(`[data-session-day="${day}"]`)?.focus({preventScroll: true});
       });
       navigation.append(button);
-    }
+    });
     weekPanel.append(navigation);
     {
       const day = activeDay;
@@ -2428,16 +2460,24 @@
       column.setAttribute("role", "region");
       column.setAttribute("aria-labelledby", "study-session-detail-title");
       const header = node("header", null, "study-session-heading");
-      const minutes = tasks.reduce((sum,task) => sum + Number(task.estimated_minutes ?? task.minutes ?? 0), 0);
-      header.append(node("h3", isEn ? `Session ${day}` : `Buổi ${day}`),
-        node("span", tasks.every(task => task.completed) ? (isEn ? "Completed" : "Đã hoàn thành") : (isEn ? `${tasks.length} tasks` : `${tasks.length} việc`)));
+      const allSessionDone = tasks.every(task => task.completed);
+      header.append(
+        node("h3", isEn ? `Session ${activeSessionNum}` : `Buổi ${activeSessionNum}`),
+        node(
+          "span",
+          allSessionDone ? (isEn ? "Completed" : "Đã hoàn thành") : (isEn ? `${tasks.length} tasks` : `${tasks.length} việc`),
+          allSessionDone ? "is-complete" : ""
+        )
+      );
       header.querySelector("h3").id = "study-session-detail-title";
       column.append(header);
       const list = node("ul", null, "study-session-tasks");
       for (const task of tasks) {
         const lesson = lessons.get(task.lesson_id);
         const box = node("li", null, `v2-today-week-card study-session-task${task.completed ? " is-done" : ""}`);
-        const title = task.title || lesson?.title || task.lesson_id;
+        const title = task.kind === "practice_question"
+          ? studyTaskDisplayTitle(task)
+          : (task.title || lesson?.title || task.lesson_id);
         const label = inlineNode("strong", title, "v2-today-week-card__title");
         const meta = node("span", task.completed ? (isEn ? "Completed" : "Đã hoàn thành") : (isEn ? "Not completed" : "Chưa hoàn thành"), "study-task-state");
         const action = node(task.kind === "practice_question" ? "button" : "a", task.completed ? (isEn ? "Review" : "Xem lại") : (isEn ? "Open" : "Mở"), "btn btn--secondary btn--sm study-session-open");

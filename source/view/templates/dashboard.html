@@ -94,7 +94,7 @@
           {% if ns.resume_item and ns.resume_item.session_kind == 'diagnostic' %}{{ t('goal.diagnostic') }}
           {% elif ns.resume_item and ns.resume_item.total_questions == 1 %}{{ t('dash.kind_practice') }}
           {% else %}{{ t('goal.interview') }}{% endif %}
-        {% elif studying %}{{ (study.task.title if study.task else study.title) | tr }}
+        {% elif studying %}{{ ('Interview session' if active_lang == 'en' else 'Phiên phỏng vấn') if (study.task and study.task.kind == 'practice_question') else ((study.task.title if study.task else study.title) | tr) }}
         {% elif achieved %}{{ t('goal.complete_one' if progress.active_days == 1 else 'goal.complete_days', n=progress.active_days) }}
         {% elif suggestion %}{{ goal_ui.question_title(suggestion) }}
         {% else %}{{ t('goal.ready') }}{% endif %}
