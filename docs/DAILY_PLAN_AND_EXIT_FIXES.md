@@ -43,3 +43,23 @@ Bằng chứng: [kết quả trình duyệt](../../outputs/daily-exit-2026-12-13
 Kiểm tra cập nhật: 39 test Python và 92 test JavaScript đạt. Script trình duyệt có kiểm tra số cột theo buổi, mở lesson, tên __enter__ trong dữ liệu thực, bố cục mobile và các luồng lưu/thoát đã có. Kết quả 5 luồng đạt, không có JavaScript error.
 
 Ảnh: [cột theo buổi trên desktop](../../outputs/daily-exit-2026-12-13/weekly-tasks.png), [mobile](../../outputs/daily-exit-2026-12-13/weekly-columns-mobile.png).
+
+## Lịch đủ số tuần cấu hình và thiết kế lại cửa sổ tuần
+
+- Bổ sung configured_weeks từ request và kế hoạch đã lưu. Lịch chọn tuần lấy đúng số này, không lấy study_weeks_needed (số tuần ước tính để hoàn thành việc còn lại).
+- Chọn 8 tuần luôn có đủ 8 ô. Tuần chưa có nhiệm vụ vẫn mở được và có trạng thái trống rõ ràng. Lịch dài phân trang 12 tuần, không bỏ các tuần còn lại.
+- Cửa sổ tuần rộng tối đa 1360px, ba cột buổi trên desktop, hai cột tablet và một cột mobile. Có nút chuyển tuần và giới hạn ở đầu/cuối khoảng cấu hình.
+- Tóm tắt ngắn số buổi, việc và phút. Thẻ việc giữ loại bài, tên (tối đa ba dòng), thời lượng và nút Mở; tên đầy đủ được giữ trong DOM/title và trong lesson.
+- Phần giải thích thuật toán thu gọn bằng details. Theme/font và logic chấm bài giữ hiện trạng.
+
+### Thuật toán hiện tại
+
+1. LearningPathService sắp lesson theo tiên quyết và ưu tiên học từ hồ sơ.
+2. Quỹ phút mỗi buổi bằng phần nguyên của (giờ mỗi tuần × 60 / số ngày học mỗi tuần), tối thiểu một phút.
+3. LearningJourney xen kẽ bài đọc và bài luyện, bỏ mục đã hoàn thành. Việc dài được chia thành các phần vừa quỹ buổi; có chỗ thì dành 15 phút cho câu phỏng vấn đã được gán.
+4. Buổi được xếp lần lượt vào tuần theo số ngày học đã chọn. Hoàn thành dựa vào tự đánh dấu hoặc bài phỏng vấn đã nộp; thời lượng chỉ là ước tính.
+5. Số tuần người dùng chọn quyết định số ô lịch. Số tuần ước tính cần thiết được giữ riêng để cảnh báo khi quỹ thời gian thiếu. Tuần chưa xếp việc không được tạo nhiệm vụ giả.
+
+Kiểm tra trình duyệt có trường hợp cấu hình 8 tuần, mở tuần trống thứ 8, chuyển 8 → 7 → 8 và kiểm tra giới hạn nút chuyển tuần, mở đúng lesson, layout mobile. Bằng chứng vẫn ở thư mục outputs/daily-exit-2026-12-13, có thêm configured-eight-weeks.png.
+
+Xác nhận sau thiết kế lại: 43 test Python, 92 test JavaScript và 5 nhóm kiểm tra trình duyệt đạt; không có lỗi JavaScript.

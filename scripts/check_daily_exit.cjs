@@ -38,9 +38,9 @@ async function open(track='python',locale='vi',hash=''){
     assert.ok(registered.ok());
     const goal = {headers:{Origin:base},form:{track:'python_backend',level:'intern',days:'3'}};
     await context.request.post(base+'/goals',goal);
-    async function plan(hours,days){
+    async function plan(hours,days,weeks=12){
       await context.request.post(base+'/goals',{headers:{Origin:base},form:{...goal.form,days:String(days)}});
-      const made=await json(await context.request.post(base+'/api/learning-paths/plan?language=python',{data:{confirm_goal:true,hours_per_week:hours,weeks:12,use_profile:false}}));
+      const made=await json(await context.request.post(base+'/api/learning-paths/plan?language=python',{data:{confirm_goal:true,hours_per_week:hours,weeks,use_profile:false}}));
       await json(await context.request.post(base+'/api/learning-paths/link?language=python&plan_id='+made.plan_id));
       return (await json(await context.request.get(base+'/api/learning-paths/active?language=python'))).active_plan;
     }
@@ -51,6 +51,21 @@ async function open(track='python',locale='vi',hash=''){
     for(const t of small.weekly_tasks){const k=t.week+':'+t.day;totals[k]=(totals[k]||0)+t.estimated_minutes;}
     assert.ok(Object.values(totals).every(n=>n<=small.daily_budget_minutes));
     assert.ok(small.weekly_tasks.length>small.daily_tasks.length);
+    const shortened=await plan(8,3,8);
+    assert.equal(shortened.configured_weeks,8);
+    await open();
+    assert.equal(await page.locator('[data-calendar-week]').count(),8);
+    await page.locator('[data-calendar-week="8"]').click();
+    assert.match(await page.locator('#today-dialog-title').innerText(),/8/);
+    assert.equal(await page.locator('.study-session-task').count(),0);
+    assert.equal(await page.locator('#week-view-next').isDisabled(),true);
+    await page.locator('#week-view-prev').click();
+    assert.equal(await page.locator('#week-view-position').innerText(),'7 / 8');
+    await page.locator('#week-view-next').click();
+    assert.equal(await page.locator('#week-view-position').innerText(),'8 / 8');
+    await page.screenshot({path:path.join(out,'configured-eight-weeks.png')});
+    await page.keyboard.press('Escape');
+    await plan(1,7);
     checks.push('Small study budget splits work and extends the estimated timeline');
     await open();
     await page.locator('.v2-today-browse-link').click();
@@ -65,12 +80,15 @@ async function open(track='python',locale='vi',hash=''){
     assert.match(await page.locator('#today-dialog-title').innerText(),/2/);
     assert.equal(await page.locator('.study-session-column').count(),new Set(small.weekly_tasks.filter(t=>t.week===2).map(t=>t.day)).size);
     assert.equal(await page.locator('.study-session-open').count(),small.weekly_tasks.filter(t=>t.week===2).length);
+    const desktopDialog=await page.locator('#today-schedule-dialog').boundingBox();
+    assert.ok(desktopDialog.width>1000);
     await page.screenshot({path:path.join(out,'weekly-tasks.png')});
     await page.locator('.study-session-open').first().click();
     await page.locator('#lesson-dialog[open]').waitFor();
     await page.keyboard.press('Escape');
     const magic=small.weekly_tasks.find(t=>t.title.includes('__enter__'));
     assert.ok(magic);
+    while(!(await page.locator('[data-calendar-week="'+magic.week+'"]').count())) await page.locator('#calendar-next').click();
     await page.locator('[data-calendar-week="'+magic.week+'"]').click();
     assert.ok((await page.locator('.study-session-task code').allTextContents()).includes('__enter__'));
     await page.setViewportSize({width:390,height:844});

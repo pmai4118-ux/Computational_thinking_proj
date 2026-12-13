@@ -224,6 +224,7 @@ class LearningJourney:
         plan = self.plans.refresh_saved_plan_progress(
             plan_payload=base, completed_item_keys=keys, language=saved.language)
         plan["plan_id"] = saved.id
+        plan["configured_weeks"] = saved.request_payload["weeks"]
         plan["question_locale"] = base.get("question_locale", "vi")
         today = datetime.now(VIETNAM_TZ).date().isoformat()
         completed_today = {}

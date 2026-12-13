@@ -2599,15 +2599,38 @@
 .study-week-tag { display: inline-flex; align-items: center; border: 1px solid var(--border-default); border-radius: 6px; padding: 3px 8px; color: var(--text-secondary); background: var(--bg-sunken); font-size: .75rem; text-decoration: none; }
 @media (pointer: coarse) { .study-week-button, .week-calendar-pager button { min-height: 44px; } }
 
-#today-schedule-dialog.is-week-view { width: min(1120px, calc(100vw - 24px)); max-width: min(1120px, calc(100vw - 24px)); }
-#today-panel-week { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(240px,100%),1fr)); gap: 16px; align-items: start; }
+
+/* Weekly workbench: spacious sessions with one primary action per task. */
+#today-schedule-dialog.is-week-view { width: min(1360px,calc(100vw - 48px)); max-width: min(1360px,calc(100vw - 48px)); max-height: 92dvh; border-radius: 18px; }
+.is-week-view #today-dialog-title { font: 600 1.5rem/1.3 var(--font-sans); letter-spacing: -.02em; }
+.is-week-view #today-dialog-subtitle { margin-top: 6px; font-size: .8125rem; color: var(--text-secondary); }
+.week-view-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 16px 24px; border-bottom: 1px solid var(--border-default); }
+.week-view-toolbar[hidden], .week-view-method[hidden] { display: none; }
+.week-view-navigation { display: flex; align-items: center; gap: 12px; font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.week-view-navigation button { min-width: 40px; min-height: 40px; font-size: 1.125rem; }
+.week-view-summary { display: flex; gap: 8px; flex-wrap: wrap; }
+.week-view-summary span { padding: 5px 10px; border-radius: 6px; background: var(--bg-sunken); color: var(--text-secondary); font-size: .75rem; }
+#today-panel-week { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 20px; align-items: start; }
 #today-panel-week[hidden] { display: none; }
-.study-session-column { min-width: 0; border: 1px solid var(--border-default); border-radius: 10px; background: var(--bg-sunken); padding: 12px; }
-.study-session-heading { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
-.study-session-heading h3 { margin: 0; font: 600 .9375rem/1.5 var(--font-sans); color: var(--primary-default); }
+.study-session-column { min-width: 0; border: 1px solid var(--border-default); border-radius: 12px; background: var(--bg-canvas); padding: 16px; }
+.study-session-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--border-default); }
+.study-session-heading h3 { margin: 0; font: 600 1rem/1.5 var(--font-sans); color: var(--text-primary); }
 .study-session-heading span { font-size: .75rem; color: var(--text-secondary); }
-.study-session-tasks { display: grid; gap: 10px; list-style: none; padding: 0; margin: 0; }
-.v2-today-modal .study-session-task { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 12px; background: var(--bg-surface); }
-.study-session-task > .text-secondary { font-size: .75rem; }
-.study-session-open { align-self: flex-start; min-height: 36px; }
-@media (max-width: 600px) { #today-panel-week { grid-template-columns: 1fr; } .study-session-open { min-height: 44px; } }
+.study-session-tasks { display: grid; gap: 12px; list-style: none; padding: 0; margin: 0; }
+.v2-today-modal .study-session-task { display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 16px; background: var(--bg-surface); border-radius: 10px; }
+.study-task-kind { font-size: .75rem; font-weight: 500; color: var(--primary-default); }
+.study-session-task .v2-today-week-card__title { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font: 600 .875rem/1.6 var(--font-sans); }
+.study-task-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; }
+.study-task-footer > span { font-size: .75rem; }
+.study-session-open { min-height: 38px; padding-inline: 16px; }
+.week-view-method { font-size: .8125rem; line-height: 1.6; color: var(--text-secondary); border-top: 1px solid var(--border-default); padding-top: 12px; }
+.week-view-method summary { cursor: pointer; padding-block: 6px; color: var(--primary-default); }
+#today-panel-week > .v2-today-empty { grid-column: 1 / -1; padding: 48px 24px; }
+@media (max-width: 1000px) { #today-panel-week { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 600px) {
+  #today-schedule-dialog.is-week-view { width: calc(100vw - 16px); max-width: calc(100vw - 16px); border-radius: 12px; }
+  #today-panel-week { grid-template-columns: 1fr; gap: 12px; }
+  .week-view-toolbar { padding: 12px 16px; }
+  .study-session-column { padding: 12px; }
+  .study-session-open, .week-view-navigation button { min-height: 44px; }
+}

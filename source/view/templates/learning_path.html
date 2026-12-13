@@ -490,9 +490,21 @@
     </div>
     <button class="icon-button btn btn--ghost btn--sm" id="close-today-dialog" type="button" aria-label="{{ 'Đóng' | tr }}" data-i18n-aria-label-phrase="{{ 'Đóng' }}">{{ icon('close', 18) }}</button>
   </header>
+  <div id="week-view-toolbar" class="week-view-toolbar" hidden>
+    <div class="week-view-navigation">
+      <button type="button" id="week-view-prev" class="btn btn--secondary btn--sm" aria-label="{{ 'Previous week' if is_en else 'Tuần trước' }}">‹</button>
+      <span id="week-view-position"></span>
+      <button type="button" id="week-view-next" class="btn btn--secondary btn--sm" aria-label="{{ 'Next week' if is_en else 'Tuần sau' }}">›</button>
+    </div>
+    <div id="week-view-summary" class="week-view-summary"></div>
+  </div>
   <div class="app-dialog__body v2-today-modal__body">
     <section id="today-panel-tasks" role="region" aria-labelledby="today-dialog-title" class="v2-today-list"></section>
     <section id="today-panel-week" role="region" aria-labelledby="today-dialog-title" class="v2-today-list" hidden></section>
+    <details id="week-view-method" class="week-view-method" hidden>
+      <summary>{{ 'How is this planned?' if is_en else 'Lịch được chia như thế nào?' }}</summary>
+      <p>{{ 'Remaining lessons follow prerequisites. Long tasks are split to fit each study session. Estimates guide your pace; completion stays self-reported.' if is_en else 'Bài chưa học được xếp theo thứ tự tiên quyết. Việc dài được chia nhỏ theo quỹ thời gian mỗi buổi. Thời lượng là ước tính; tiến độ do bạn tự đánh dấu.' }}</p>
+    </details>
   </div>
   <footer class="app-dialog__footer">
     <button type="button" class="btn btn--secondary" id="today-close-btn" data-i18n-phrase="{{ 'Đóng' }}">{{ 'Đóng' | tr }}</button>

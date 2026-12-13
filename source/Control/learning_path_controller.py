@@ -221,6 +221,7 @@ class LearningPathController:
                         if preview or preview_key:
                             result.update(linked_track=goal.track, linked_level=goal.level)
                     activity = PracticeActivity.read(self.journey.sessions, owner_hash)
+                    result["configured_weeks"] = payload.weeks
                     self.journey.prepare(result, activity, locale, now)
                     if goal and self.journey.matches(goal, resolved_lang):
                         self.journey.schedule_work(result, goal.weekly_days)
