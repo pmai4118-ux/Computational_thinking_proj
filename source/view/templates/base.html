@@ -330,6 +330,19 @@
             <span class="v2-switch__thumb" aria-hidden="true"></span>
           </button>
         </div>
+
+        {% if show_auth_controls %}
+          <div class="v2-quick-settings__divider" aria-hidden="true"></div>
+          <form class="v2-quick-settings__logout-form" method="post" action="/auth/logout">
+            <button type="submit"
+                    class="v2-quick-settings__logout"
+                    aria-label="{{ t('header.logout') }}"
+                    data-i18n-aria-label="header.logout">
+              {{ icon('logout', 16, 'v2-quick-settings__logout-icon') }}
+              <span data-i18n="header.logout">{{ t('header.logout') }}</span>
+            </button>
+          </form>
+        {% endif %}
       </div>
 
       <!-- Main Workspace Column -->

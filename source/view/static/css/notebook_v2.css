@@ -3024,13 +3024,16 @@ html[data-sidebar-collapsed="true"] .v2-sidebar-collapse-icon--collapse {
 
 .v2-quick-settings__trigger {
   width: 100%;
-  min-height: 44px;
-  border: 0;
+  padding: 8px 12px;
+  justify-content: flex-start;
   background: transparent;
   cursor: pointer;
   text-align: left;
-  color: var(--text-primary, #17181F);
-  font-size: 0.875rem;
+}
+
+.v2-quick-settings__trigger:focus-visible {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 2px;
 }
 
 .v2-quick-settings__trigger[aria-expanded="true"] {
@@ -3175,6 +3178,65 @@ html[data-sidebar-collapsed="true"] .v2-quick-settings__popover {
   align-items: center;
   gap: 5px;
   padding: 6px 8px;
+}
+
+.v2-quick-settings__logout-form {
+  width: 100%;
+  margin: 0;
+}
+
+.v2-quick-settings__logout {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--status-unmet-text, #B4321F);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.538;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+.v2-quick-settings__logout-icon {
+  flex-shrink: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .v2-quick-settings__logout:hover:not(:disabled) {
+    background: var(--status-unmet-bg, #FBEAE6);
+    border-color: var(--status-unmet-border, #E9B9AF);
+  }
+}
+
+.v2-quick-settings__logout:focus-visible {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+
+:root[data-theme="dark"] .v2-quick-settings__logout {
+  color: var(--color-status-unmet-text, #FCA5A5);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root[data-theme="dark"] .v2-quick-settings__logout:hover:not(:disabled) {
+    background: var(--color-status-unmet-bg, #2E1517);
+    border-color: var(--color-status-unmet-border, #702B31);
+  }
+}
+
+@media (max-width: 899.98px), (pointer: coarse) {
+  .v2-quick-settings__logout {
+    min-height: 44px;
+  }
 }
 
 /* Sound Toggle Switch (Figma V3: 38px x 22px pill, cobalt active) */

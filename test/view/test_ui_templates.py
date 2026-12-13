@@ -63,6 +63,51 @@ def test_sidebar_footer_exposes_notifications_language_theme_toggle_and_account_
     assert 'href="/auth/account"' in rendered
 
 
+def test_sidebar_footer_renders_logout_form_only_when_authenticated() -> None:
+    env = create_template_environment()
+    authed = env.get_template("base.html").render(account_authenticated=True, nav_active="dashboard", display_name="Demo Learner")
+    sidebar = authed.split('id="app-sidebar"', 1)[1].split("</aside>", 1)[0]
+    popover = authed.split('id="quick-settings-popover"', 1)[1].split("<!-- Main Workspace Column -->", 1)[0]
+    assert 'action="/auth/logout"' not in sidebar
+    assert 'action="/auth/logout"' in popover
+    assert 'class="v2-quick-settings__logout"' in popover
+    assert 'data-i18n="header.logout"' in popover
+    assert "Đăng xuất" in popover
+    assert sidebar.index('id="app-navigation"') < sidebar.index('v2-sidebar__notif') < sidebar.index("v2-account-chip")
+
+    guest = env.get_template("base.html").render(account_authenticated=False, nav_active="question_bank")
+    guest_sidebar = guest.split('id="app-sidebar"', 1)[1].split("</aside>", 1)[0]
+    guest_popover = guest.split('id="quick-settings-popover"', 1)[1].split("<!-- Main Workspace Column -->", 1)[0]
+    assert 'action="/auth/logout"' not in guest_sidebar
+    assert 'action="/auth/logout"' not in guest_popover
+    assert 'v2-quick-settings__logout' not in guest_popover
+    assert 'v2-account-chip' not in guest_sidebar
+
+
+def test_weekly_days_selector_moved_from_goal_editor_to_learning_settings() -> None:
+    from types import SimpleNamespace
+
+    env = create_template_environment()
+    goal_macro = env.get_template("partials/practice_goal.html").module
+    fake_dashboard = SimpleNamespace(
+        goal=SimpleNamespace(track="python_backend", level="intern", weekly_days=4, pending_days=None),
+    )
+    editor_html = goal_macro.editor(fake_dashboard, "account")
+    assert 'id="goal-editor"' in editor_html
+    assert 'name="days" value="4"' in editor_html
+    assert "goal-days" not in editor_html
+    assert "goal-note--blue" not in editor_html
+    assert "Số ngày luyện mỗi tuần" not in editor_html
+
+    lp_html = env.get_template("learning_path.html").render(account_authenticated=True, nav_active="learning_path")
+    assert 'id="settings-sec-4"' in lp_html
+    assert 'data-i18n="goal.days"' in lp_html
+    assert 'id="settings-days-pill"' in lp_html
+    assert 'id="learning-days"' in lp_html
+    for n in range(1, 8):
+        assert f'data-days="{n}"' in lp_html
+
+
 def test_badge_navigation_is_included_in_in_place_language_switching() -> None:
     env = create_template_environment()
     rendered = env.get_template("base.html").render(account_authenticated=True, nav_active="profile")

@@ -196,10 +196,23 @@ test("confirmed leave waits for the latest draft and keeps the session in histor
   assert.equal(page.navigation, null);
   finish();
   await pending;
-  assert.equal(page.navigation, "/");
+  assert.equal(page.navigation, "/question-bank");
   let prevented = false;
   page.handlers.get("window:beforeunload")({ preventDefault() { prevented = true; } });
   assert.equal(prevented, false);
+});
+
+test("discard leave clears draft and redirects to /question-bank", async () => {
+  const saves = [];
+  const page = browser({
+    leaveControls: true,
+    api: { saveDraft: async (_id, draft) => saves.push(draft) },
+  });
+  input(page, "Nháp sẽ bỏ");
+  openLeave(page);
+  await page.handlers.get("#workspace-leave-discard:click")();
+  assert.equal(saves.at(-1).text, "");
+  assert.equal(page.navigation, "/question-bank");
 });
 
 test("blank answer is rejected without submitting", async () => {

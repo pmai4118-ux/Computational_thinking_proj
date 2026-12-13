@@ -883,7 +883,7 @@
       }
       for (const name of [draftKey, structuredDraftKey, authRecoveryKey]) storage.remove(name);
       leaving = true;
-      window.location.assign("/");
+      window.location.assign("/question-bank");
     } catch (err) {
       if (leaveDialog?.open) leaveDialog.close("save-failed");
       showError(err.message || localeText("Chưa thể thoát. Nội dung vẫn được giữ; hãy thử lại."));
@@ -907,7 +907,7 @@
       if (leaving) return;
       window.InterviewWorkspaceTimer?.stop?.();
       leaving = true;
-      window.location.assign("/");
+      window.location.assign("/question-bank");
     } catch (err) {
       if (err?.status === 401) {
         if (leaveDialog?.open) leaveDialog.close();

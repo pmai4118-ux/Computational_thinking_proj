@@ -65,7 +65,7 @@ def test_q05_workspace_guards_unsaved_navigation_and_uses_a_single_save_toast() 
     assert 'id="server-save-toast"' in workspace_template
     assert 'id="draft-label"' not in workspace_template
     assert 'id="save-exit"' not in workspace_template
-    assert 'window.location.assign("/")' in workspace_js
+    assert 'window.location.assign("/question-bank")' in workspace_js
 
 
 def test_q05_review_page_has_single_primary_cta_summary_link_and_vietnamese_wording(

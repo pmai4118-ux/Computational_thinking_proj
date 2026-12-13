@@ -134,3 +134,23 @@ def test_u03_workspace_renders_coding_box_for_coding_questions_and_merges_form_c
     assert len(stored_answers) == 1
     assert "Giai thich ngan gon." in stored_answers[0].text
     assert "```python\ndef fixed():\n    return 1\n```" in stored_answers[0].text
+
+
+def test_u03_workspace_save_exit_redirects_to_question_bank(
+    ui_client: TestClient,
+    ui_session: dict[str, object],
+) -> None:
+    session_id = ui_session["session_id"]
+    question = ui_session["current_question"]
+    exited = ui_client.post(
+        f"/sessions/{session_id}/answers",
+        data={
+            "action": "save_exit",
+            "question_id": question["id"],
+            "question_version": str(question["version"]),
+            "text": "Draft before exit",
+        },
+        follow_redirects=False,
+    )
+    assert exited.status_code == 303
+    assert exited.headers["location"] == "/question-bank"

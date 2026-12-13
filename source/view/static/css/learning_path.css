@@ -1932,6 +1932,16 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
+.v2-settings-preset-grid--7 {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.v2-settings-day-btn {
+  min-height: 44px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
 .v2-settings-preset {
   display: inline-flex;
   align-items: center;
@@ -2340,6 +2350,14 @@
 
   .v2-settings-preset-grid--5 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .v2-settings-preset-grid--7 {
+    gap: 6px;
+  }
+
+  .v2-settings-day-btn {
+    padding: 6px 4px;
   }
 }
 

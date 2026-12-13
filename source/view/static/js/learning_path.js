@@ -524,9 +524,20 @@
       btn.classList.toggle("is-active", selected);
       btn.setAttribute("aria-pressed", String(selected));
     });
+    document.querySelectorAll("[data-days]").forEach((btn) => {
+      const selected = Number(btn.dataset.days) === days;
+      btn.classList.toggle("is-selected", selected);
+      btn.classList.toggle("is-active", selected);
+      btn.setAttribute("aria-pressed", String(selected));
+    });
 
     if ($("settings-weeks-summary")) $("settings-weeks-summary").textContent = isEn ? `${weeks} weeks` : `${weeks} tuần`;
     if ($("settings-hours-pill")) $("settings-hours-pill").textContent = isEn ? `${hours} hrs / day` : `${hours} giờ / ngày`;
+    if ($("settings-days-pill")) {
+      $("settings-days-pill").textContent = isEn
+        ? `${days} ${days === 1 ? "day" : "days"} / week`
+        : `${days} ngày / tuần`;
+    }
     if ($("settings-total-hours")) $("settings-total-hours").textContent = isEn
       ? `${hours * days * weeks} ${hours * days * weeks === 1 ? "hr" : "hrs"}` : `${hours * days * weeks} giờ`;
     if ($("learning-weeks-range")) $("learning-weeks-range").value = String(weeks);
@@ -2660,12 +2671,19 @@
       syncSettingsUI();
     })
   );
+  document.querySelectorAll("[data-days]").forEach((button) =>
+    button.addEventListener("click", () => {
+      $("learning-days").value = button.dataset.days;
+      $("learning-confirm").checked = false;
+      syncSettingsUI();
+    })
+  );
 
   $("learning-form").addEventListener("input", event => {
     if (event.target.id !== "learning-confirm") resetPreview();
   });
   $("learning-form").addEventListener("click", event => {
-    if (event.target.closest("[data-track-chip],[data-mode-tab],[data-weeks],[data-hours]")) resetPreview();
+    if (event.target.closest("[data-track-chip],[data-mode-tab],[data-weeks],[data-hours],[data-days]")) resetPreview();
   });
   $("learning-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -2906,6 +2924,7 @@
         renderPlan(candidatePlan);
       } else {
         if (journey.goal) $("learning-mode").value = "confirmed_gaps";
+        if (journey.goal?.weekly_days && $("learning-days")) $("learning-days").value = String(journey.goal.weekly_days);
         updatePlanCardState(false);
         renderPhases();
         renderNodes();

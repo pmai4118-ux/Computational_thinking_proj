@@ -92,10 +92,10 @@
 {% macro editor(dashboard, origin) %}
   {% if dashboard and dashboard.goal %}
     {% set goal = dashboard.goal %}
-    {% set date = dashboard.progress.next_monday.strftime('%d/%m') %}
     <dialog class="goal-editor" id="goal-editor" aria-labelledby="goal-editor-title">
       <form method="post" action="/goals" class="goal-edit-form" data-goal-form>
         <input type="hidden" name="origin" value="{{ origin }}">
+        <input type="hidden" name="days" value="{{ goal.pending_days or goal.weekly_days }}">
         <header>
           <div>
             <h2 id="goal-editor-title">{{ label('edit_title') }}</h2>
@@ -105,15 +105,6 @@
         </header>
         <div class="goal-editor-body">
           {{ role_fields(goal) }}
-          {{ day_fields(goal) }}
-          <aside class="goal-note goal-note--blue">
-            {{ icon('calendar', 20) }}
-            <div>
-              <strong data-i18n="goal.next_week" data-i18n-params='{"date":"{{ date }}"}'>{{ t('goal.next_week', date=date) }}</strong>
-              {% set key = 'goal.unchanged_one' if goal.weekly_days == 1 else 'goal.unchanged' %}
-              <p data-i18n="{{ key }}" data-i18n-params='{"n":{{ goal.weekly_days }}}'>{{ t(key, n=goal.weekly_days) }}</p>
-            </div>
-          </aside>
         </div>
         <footer class="goal-actions">
           <button class="btn btn--secondary" type="button" data-goal-close>{{ label('cancel') }}</button>
