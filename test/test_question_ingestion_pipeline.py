@@ -388,6 +388,7 @@ def test_github_workflows_configured_for_weekly_three_pair_updates(tmp_path: Pat
     )
     assert "WEEKLY_CRON_TOKEN" in deploy_dev
     assert "WEEKLY_CRON_UTC" in deploy_dev
+    assert "55 4 * * 1" in deploy_dev
     assert "sync_weekly_cron.py" in deploy_dev
 
     trigger_sh = (REPO_ROOT / "deploy" / "gcp" / "trigger_weekly_questions.sh").read_text(
