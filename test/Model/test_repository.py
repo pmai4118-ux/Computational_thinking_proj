@@ -158,6 +158,8 @@ def test_f04_session_verbatim_answer_and_versioned_evaluation_survive_reopen(
     saved_ans, replayed = store1.save_answer(answer)
     assert saved_ans == answer
     assert replayed is False
+    assert store1.list_submission_times_by_owner(session.owner_token_hash) == ((session.id, now),)
+    assert store1.list_submission_times_by_owner("other-owner") == ()
 
     evaluation = EvaluationResult(
         id=EvaluationId("eval.sqlite.01"),

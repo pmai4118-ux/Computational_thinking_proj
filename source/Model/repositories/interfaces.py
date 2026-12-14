@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Protocol, runtime_checkable
 
 from source.Model.adaptive_probe import FollowUpProbe
@@ -111,6 +112,12 @@ class SessionRepository(Protocol):
     def list_sessions_by_owner(self, owner_token_hash: str) -> tuple[Session, ...]: ...
 
     def list_history_sessions_by_owner(self, owner_token_hash: str) -> tuple[Session, ...]: ...
+
+    def list_submission_times_by_owner(
+        self, owner_token_hash: str
+    ) -> tuple[tuple[SessionId, datetime], ...]:
+        """Return submission timestamps for all revisions without loading answer text."""
+        ...
 
     def update_session(self, session: Session) -> Session: ...
 

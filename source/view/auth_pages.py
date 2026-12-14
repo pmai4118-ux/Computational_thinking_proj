@@ -19,6 +19,7 @@ from source.Control.auth_controller import (
     EmailSuggestionError,
     LoginRateLimited,
 )
+from source.Control.badge_controller import BadgeController
 from source.Control.dashboard_controller import DashboardController
 from source.Control.interview_controller import (
     OWNER_COOKIE_MAX_AGE,
@@ -28,7 +29,9 @@ from source.Control.interview_controller import (
 from source.Model.account import Account
 from source.Model.candidate_profile import CandidateProfile
 from source.view.i18n import get_current_lang
+from source.view.badge_pages import pinned_badge_payload
 from source.view.pages import create_template_environment
+from source.view.request_checks import same_origin as _same_origin
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 MAX_AUTH_BODY = 32 * 1024
@@ -172,21 +175,6 @@ async def _form(request: Request) -> dict[str, str]:
     return {key: values[0] for key, values in parsed.items() if values}
 
 
-def _same_origin(request: Request) -> bool:
-    origin = request.headers.get("origin")
-    referer = request.headers.get("referer")
-    source = origin or referer
-    if not source:
-        return False
-    parsed = urlsplit(source)
-    base = urlsplit(str(request.base_url))
-    if (parsed.scheme, parsed.netloc) == (base.scheme, base.netloc):
-        return True
-    fwd_proto = (request.headers.get("x-forwarded-proto") or "").split(",", 1)[0].strip().casefold()
-    fwd_host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",", 1)[0].strip().casefold()
-    return bool(fwd_proto and fwd_host and (parsed.scheme.casefold(), parsed.netloc.casefold()) == (fwd_proto, fwd_host))
-
-
 def _set_owner_cookie(response: Response, request: Request, token: str) -> None:
     response.headers["Cache-Control"] = "private, no-store"
     response.set_cookie(
@@ -231,6 +219,7 @@ def _account_response(
     account: Account,
     *,
     dashboard_controller: DashboardController | None = None,
+    badge_controller: BadgeController | None = None,
     profile: CandidateProfile | None = None,
     profile_values: dict[str, str] | None = None,
     profile_error: str | None = None,
@@ -240,6 +229,8 @@ def _account_response(
     code: int = 200,
 ) -> HTMLResponse:
     current_profile = profile or controller.candidate_profile(account.account_id)
+    token = request.cookies.get(OWNER_COOKIE_NAME)
+    pinned = badge_controller.get_pinned_badge(token) if badge_controller else None
     dashboard = dashboard_controller.read(
         request.cookies.get(OWNER_COOKIE_NAME), account_id=account.account_id, locale=get_current_lang(),
         include_study=False,
@@ -260,6 +251,8 @@ def _account_response(
         create_template_environment().get_template("account.html").render(
             nav_active="auth",
             dashboard=dashboard,
+            pinned_badge=pinned,
+            earned_badges_count=badge_controller.earned_count(token) if badge_controller and not pinned else 0,
             goal_saved=request.query_params.get("goal_saved") == "1",
             email=account.email,
             display_name=account.display_name or account.email.split("@", 1)[0],
@@ -319,10 +312,13 @@ def _render_auth(
 
 
 def build_auth_pages_router(
-    controller: AuthController, dashboard_controller: DashboardController | None = None
+    controller: AuthController, dashboard_controller: DashboardController | None = None,
+    badge_controller: BadgeController | None = None,
 ) -> APIRouter:
     router = APIRouter(tags=["account"])
-    render_account = partial(_account_response, dashboard_controller=dashboard_controller)
+    render_account = partial(
+        _account_response, dashboard_controller=dashboard_controller, badge_controller=badge_controller
+    )
 
     @router.get("/auth/me")
     def auth_me(request: Request) -> JSONResponse:
@@ -332,9 +328,11 @@ def build_auth_pages_router(
                 {"authenticated": False}, headers={"Cache-Control": "no-store"}
             )
         name = (account.display_name or account.email.split("@", 1)[0]).strip() or "Người dùng"
+        token = request.cookies.get(OWNER_COOKIE_NAME)
         return JSONResponse(
             {
                 "authenticated": True,
+                "pinned_badge": pinned_badge_payload(badge_controller.get_pinned_badge(token)) if badge_controller else None,
                 "display_name": name,
                 "initial": name[:1].upper(),
                 "email": account.email,

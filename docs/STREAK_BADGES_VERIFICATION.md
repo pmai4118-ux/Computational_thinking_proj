@@ -3,6 +3,10 @@
 Ngày 14/12/2026 · `codex/practice-streaks-v4` · nền `origin/dev` tại `9581259`.
 Ảnh lấy từ ứng dụng đang chạy với dữ liệu tổng hợp trong SQLite riêng.
 
+Các ảnh và kết quả dưới đây ghi lại bản v4. Bản cập nhật giao diện sau đó
+giữ nguyên các ngưỡng, thay thanh phần trăm khi chưa có mục tiêu bằng số ngày
+đã luyện và thêm [danh hiệu ghim cùng lời chúc lên cấp](BADGE_PROGRESS.md).
+
 ## Quy tắc và tiêu chí nghiệm thu
 
 - Dùng ngày nộp bài theo giờ Việt Nam. Nộp nhiều câu trong ngày tính một ngày. Lưu nháp, mở phiên và xem kết quả không cộng ngày.

@@ -1,0 +1,13 @@
+{% from "partials/badge_v4.html" import medal %}
+{% if pinned_badge %}
+  <a class="featured-badge" href="/badges#badge-title-{{ pinned_badge.badge_id }}">
+    {{ medal(pinned_badge.badge_id, pinned_badge.level) }}
+    <span>
+      <strong data-i18n="{{ pinned_badge.name_key }}">{{ t(pinned_badge.name_key) }}</strong>
+      <span data-i18n="{{ pinned_badge.tier_key }}">{{ t(pinned_badge.tier_key) }}</span> ·
+      <span class="featured-badge-action" data-i18n="badges.change">{{ t('badges.change') }}</span>
+    </span>
+  </a>
+{% elif earned_badges_count %}
+  <a class="featured-badge featured-badge-action" href="/badges" data-i18n="badges.choose">{{ t('badges.choose') }}</a>
+{% endif %}

@@ -918,6 +918,17 @@ class SQLiteRepositoryStore:
             ).fetchall()
         return tuple(self._row_to_session(row) for row in rows)
 
+    def list_submission_times_by_owner(
+        self, owner_token_hash: str
+    ) -> tuple[tuple[SessionId, datetime], ...]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT a.session_id, a.submitted_at FROM sessions s "
+                "JOIN answers a ON a.session_id = s.id WHERE s.owner_token_hash = ?",
+                (owner_token_hash,),
+            )
+            return tuple((SessionId(sid), datetime.fromisoformat(stamp)) for sid, stamp in rows)
+
     def update_session(self, session: Session) -> Session:
         q_json = json.dumps(
             [{"id": r.id, "version": r.version} for r in session.question_refs],

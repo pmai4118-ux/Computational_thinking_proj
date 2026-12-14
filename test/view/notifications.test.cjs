@@ -42,6 +42,51 @@ test("signed-in users get profile navigation and a logout action", async () => {
   assert.equal(nodes["data-session-owner-title"].textContent, "Demo Learner");
 });
 
+test("the sidebar displays the saved medal and updates it on pin and unpin", async () => {
+  const events = {};
+  const sub = {};
+  const medal = {
+    hidden: true,
+    getAttribute(key) { return this[key]; },
+    removeAttribute(key) { delete this[key]; },
+  };
+  const pill = {
+    dataset: {},
+    querySelector(selector) {
+      if (selector === ".v2-account-chip__sub") return sub;
+      if (selector === "[data-pinned-medal]") return medal;
+      return null;
+    },
+    setAttribute(key, value) { this[key] = value; },
+  };
+  const first = { level: 2, name_vi: "Ngọn lửa bền bỉ", tier_vi: "Bạc", image_url: "silver.svg" };
+  vm.runInNewContext(script, {
+    document: {
+      querySelector: selector => selector === "[data-session-owner-pill]" ? pill : null,
+      addEventListener(name, callback) { events[name] = callback; },
+    },
+    window: { __I18N__: { t: () => "Cài đặt & mục tiêu" } },
+    fetch: async () => ({
+      ok: true,
+      json: async () => ({ authenticated: true, display_name: "Minh Anh", pinned_badge: first }),
+    }),
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(medal.hidden, false);
+  assert.equal(medal.src, "silver.svg");
+  assert.match(pill["aria-label"], /Minh Anh.*Ngọn lửa bền bỉ.*Bạc/);
+  const change = events["ui:pinned-badge-changed"];
+  change({ detail: { level: 3, name_vi: "Giữ nhịp học", tier_vi: "Vàng", image_url: "gold.svg" } });
+  assert.equal(medal.src, "gold.svg");
+  assert.equal(pill.dataset.tier, 3);
+  assert.equal(sub.textContent, "Giữ nhịp học");
+  change({ detail: null });
+  assert.equal(medal.hidden, true);
+  assert.equal(medal.src, undefined);
+  assert.equal(pill.dataset.tier, undefined);
+  assert.equal(sub.textContent, "Cài đặt & mục tiêu");
+});
+
 test("anonymous users get sign-in navigation without logout", async () => {
   const nodes = await renderAccountState({authenticated: false});
   assert.equal(nodes["data-sidebar-logout"].hidden, true);
@@ -150,4 +195,81 @@ test("public pages and active unsaved editors do not force-redirect on passive 4
   const idleRes = await runPassiveChecks({ pathname: "/dashboard" });
   assert.ok(idleRes.navigations.length >= 1);
   assert.ok(idleRes.navigations.every((u) => u === "/auth/login?next=%2Fdashboard"));
+});
+
+test("celebrations wait for a closed dialog, group tiers and ack only displayed keys", async () => {
+  const events = {};
+  const acknowledgements = [];
+  const nodes = {};
+  let dialogOpen = true;
+  let sounds = 0;
+  let requests = 0;
+  const element = () => ({
+    textContent: "", setAttribute() {}, addEventListener() {}, append() {},
+  });
+  const host = {
+    children: [],
+    replaceChildren(...items) { this.children = items; },
+    querySelector(tag) { return nodes[tag]; },
+  };
+  const status = element();
+  const award = (id, key, name) => ({
+    id, award_key: key, name_vi: name, tier_vi: "Bạc", name_en: id, tier_en: "Silver",
+  });
+  let pending = [
+    award("daily-streak", "daily-streak.tier-2", "Ngọn lửa bền bỉ"),
+    award("first-answer", "first-answer", "Bắt đầu hành trình"),
+  ];
+  vm.runInNewContext(script, {
+    window: {
+      __I18N__: { t: (key, params) => [key, params?.n, params?.name].join(" ") },
+      InterviewSoundFX: { playCelebrate() { sounds++; } },
+      setTimeout() {}, clearTimeout() {},
+    },
+    document: {
+      documentElement: { lang: "vi" },
+      addEventListener(name, callback) { events[name] = callback; },
+      createElement(tag) { return nodes[tag] = element(); },
+      querySelectorAll(selector) {
+        return ["[data-notification-link]", "[data-notification-count]"].includes(selector) ? [element()] : [];
+      },
+      querySelector(selector) {
+        if (selector === "[data-notification-sr-status]") return status;
+        if (selector === "[data-badge-toast-host]") return host;
+        if (selector === "dialog[open]") return dialogOpen;
+        return null;
+      },
+    },
+    fetch: async (url, options) => {
+      if (url === "/notifications/unread-count") {
+        requests++;
+        return { ok: true, json: async () => ({ count: 3, celebrations: pending }) };
+      }
+      assert.equal(url, "/badges/celebrations/ack");
+      acknowledgements.push(JSON.parse(options.body).award_keys);
+      return { ok: true };
+    },
+  });
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  await flush();
+  assert.equal(requests, 1);
+  assert.match(status.textContent, /unread_status 3/);
+  assert.equal(host.children.length, 0);
+  assert.deepEqual(acknowledgements, []);
+  dialogOpen = false;
+  events.close();
+  assert.equal(host.children.length, 1);
+  assert.match(nodes.strong.textContent, /celebrate_many 2 Ngọn lửa bền bỉ, Bắt đầu hành trình/);
+  assert.equal(sounds, 1);
+  assert.deepEqual(acknowledgements, [["daily-streak.tier-2", "first-answer"]]);
+
+  events["ui:check-celebrations"]();
+  await flush();
+  assert.equal(acknowledgements.length, 1);
+  pending = [award("daily-streak", "daily-streak.tier-3", "Ngọn lửa bền bỉ")];
+  events["ui:check-celebrations"]();
+  await flush();
+  assert.deepEqual(acknowledgements[1], ["daily-streak.tier-3"]);
+  assert.equal(sounds, 1);
+  assert.equal(host.children.length, 1);
 });

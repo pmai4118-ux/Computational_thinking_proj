@@ -28,6 +28,11 @@
           {% if session_display.duration_label %}<span>{{ session_display.duration_label }}</span>{% endif %}
         </div>
       {% endif %}
+      {% if today_streak_days %}
+        <p class="summary-streak">{{ icon('flame', 18) }}
+          <span data-i18n="streak.logged" data-i18n-params='{{ {"n": today_streak_days} | tojson }}'>{{ t('streak.logged', n=today_streak_days) }}</span>
+        </p>
+      {% endif %}
       <p class="v2-summary-disclaimer" data-i18n-phrase="{{ 'Kết quả phản ánh riêng các câu trong phiên này — không phải điểm đánh giá năng lực tổng thể.' }}">
         {{ 'Kết quả phản ánh riêng các câu trong phiên này — không phải điểm đánh giá năng lực tổng thể.' | tr }}
       </p>
