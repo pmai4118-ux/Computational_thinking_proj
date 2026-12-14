@@ -167,10 +167,21 @@ class Session:
         return self.question_refs[self.current_index]
 
 
+def session_can_open_results(
+    state: SessionState | str, answered_count: int, total_questions: int
+) -> bool:
+    """Return True when results can be opened (finished or all session slots answered)."""
+    state_value = str(getattr(state, "value", state) or "").lower()
+    if state_value in (SessionState.COMPLETED.value, SessionState.ENDED_EARLY.value):
+        return True
+    return answered_count >= total_questions
+
+
 __all__ = [
     "Answer",
     "Session",
     "SessionKind",
     "SessionState",
     "EvaluationTiming",
+    "session_can_open_results",
 ]

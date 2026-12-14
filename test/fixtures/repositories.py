@@ -38,6 +38,7 @@ from source.Model.repositories.interfaces import (
     EvaluationRetryNotAllowedError,
     RecordNotFoundError,
     RETRYABLE_EVALUATION_FAILURES,
+    SessionExpiredRepositoryError,
 )
 
 
@@ -307,6 +308,38 @@ class InMemoryRepositoryStore:
         self._drafts[(session_id, question_ref.id, question_ref.version)] = text
         if keep_in_history:
             self._history_saved.add(session_id)
+
+    def discard_draft(self, session_id: SessionId, question_ref: VersionedRef[QuestionId]) -> None:
+        session = self._sessions[session_id]
+        if session.state is not SessionState.IN_PROGRESS or session.current_question_ref != question_ref:
+            raise AnswerLockedError("This question is no longer active.")
+        if any(a.question_ref == question_ref for a in self.list_answers_for_session(session_id)):
+            raise AnswerLockedError("The submitted answer is locked.")
+        self._drafts.pop((session_id, question_ref.id, question_ref.version), None)
+        self._history_saved.discard(session_id)
+
+    def discard_session(self, session_id: SessionId, question_ref: VersionedRef[QuestionId]) -> Session | None:
+        session = self._sessions.get(session_id)
+        if session is None:
+            return None
+        if session.state is SessionState.EXPIRED:
+            raise SessionExpiredRepositoryError("The practice session has expired.")
+        if session.state is not SessionState.IN_PROGRESS:
+            return None
+        if session.current_question_ref != question_ref:
+            raise AnswerLockedError("The current question has changed.")
+        answered = {a.question_ref for a in self.list_answers_for_session(session_id)}
+        self._drafts = {key: text for key, text in self._drafts.items() if key[0] != session_id}
+        self._history_saved.discard(session_id)
+        if not answered:
+            self._sessions.pop(session_id)
+            return None
+        all_answered = set(session.question_refs) <= answered
+        updated = replace(session, state=SessionState.COMPLETED if all_answered else SessionState.ENDED_EARLY,
+                          current_index=len(session.question_refs) if all_answered else session.current_index,
+                          updated_at=datetime.now(UTC))
+        self._sessions[session_id] = updated
+        return updated
 
     # EvaluationRepository
     def claim_evaluation(

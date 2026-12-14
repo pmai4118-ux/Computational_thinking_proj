@@ -298,6 +298,13 @@ class SessionViewDTO(BaseModel):
     latest_evaluation_id: EvaluationId | None = None
 
 
+class DiscardDraftRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    question_id: QuestionId = Field(min_length=1)
+    question_version: int = Field(ge=1)
+
+
 class SaveDraftRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -845,6 +852,7 @@ __all__ = [
     "ReportFindingDTO",
     "ReportQuestionDetailDTO",
     "SaveDraftRequest",
+    "DiscardDraftRequest",
     "SaveDraftResponse",
     "SavedAnswerDTO",
     "SessionOverviewDTO",

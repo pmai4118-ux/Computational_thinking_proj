@@ -19,11 +19,10 @@
   padding: 0;
   border-bottom: 0;
   margin: 0;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: flex-start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 20px;
+  gap: 12px 20px;
 }
 
 .v2-evidence-header .app-page-header__copy {
@@ -69,6 +68,8 @@
 
 /* Inline Prompt Disclosure Trigger under H1 (Figma D05 52:36) */
 .v2-prompt-inline-disclosure {
+  grid-column: 1 / -1;
+  min-width: 0;
   width: 100%;
   margin-top: 2px;
 }
@@ -96,6 +97,9 @@
 }
 
 .v2-prompt-inline-disclosure__body {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   margin-top: 10px;
   padding: 16px 18px;
   border-radius: 12px;
@@ -103,8 +107,49 @@
   background: var(--bg-surface);
 }
 
+.v2-prompt-inline-disclosure__body .review-question-prompt {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.v2-prompt-inline-disclosure__body .code-block {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.v2-review-reference-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.v2-review-reference-grid > * { min-width: 0; }
+.v2-review-reference-grid > [data-review-constraints] {
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  background: var(--bg-sunken);
+}
+.v2-review-reference-grid > [data-review-constraints] h3 { margin: 0 0 10px; }
+.v2-review-reference-grid > [data-review-constraints] .constraint-list { margin-bottom: 0; }
+.v2-review-reference-grid:not(:has(> [data-review-code-frame]:not([hidden]))),
+.v2-review-reference-grid:not(:has(> [data-review-constraints]:not([hidden]))) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.v2-review-reference-grid:not(:has(> :not([hidden]))) { display: none; }
+
 /* Top-Right Score Summary Card (D05 & D05b) */
 .v2-evidence-score-box {
+  grid-column: 2;
+  grid-row: 1;
   padding: 12px 18px;
   border-radius: 12px;
   border: 1px solid var(--border-default);
@@ -668,6 +713,10 @@
 }
 
 @media (max-width: 899.98px) {
+  .v2-review-reference-grid { grid-template-columns: minmax(0, 1fr); }
+  .page-shell .v2-evidence-header.app-page-header {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .v2-evidence-page {
     padding-bottom: 24px;
   }
@@ -683,6 +732,8 @@
   }
 
   .v2-evidence-score-box {
+    grid-column: 1;
+    grid-row: auto;
     align-items: flex-start;
     width: 100%;
     min-width: 0;

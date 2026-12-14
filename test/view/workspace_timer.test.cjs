@@ -102,4 +102,12 @@ test("interview timer starts from saved cumulative seconds, pauses while away, a
 
   winCallbacks.get("pageshow")();
   assert.equal(intervals.size, 1);
+
+  // Explicit discard/save-and-exit already handled persistence. Do not send a
+  // late beacon for a closed (or deleted empty) session on navigation.
+  win.InterviewWorkspaceTimer.stop();
+  now += 5000;
+  winCallbacks.get("pagehide")();
+  assert.equal(beacons.length, 1);
+  assert.equal(intervals.size, 0);
 });

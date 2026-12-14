@@ -66,7 +66,7 @@ def test_q05_workspace_guards_unsaved_navigation_and_uses_a_single_save_toast() 
     assert 'id="draft-label" data-draft-label role="status"' in workspace_template
     assert 'id="server-save-notice"' not in workspace_template
     assert 'id="save-exit"' not in workspace_template
-    assert 'window.location.assign("/")' in workspace_js
+    assert 'window.location.assign("/interview")' in workspace_js
 
 
 def test_workspace_renders_draft_and_submission_states_in_both_languages(
@@ -212,7 +212,7 @@ def test_q05_workspace_clarifies_saved_exit_and_scripts_remove_api_jargon(
     assert workspace.status_code == 200
     assert 'name="action" value="save_exit"' in workspace.text
     assert 'id="workspace-leave-dialog"' in workspace.text
-    assert "Bản nháp sẽ được lưu để bạn làm tiếp sau." in workspace.text
+    assert "Lưu để tiếp tục phiên sau, hoặc thoát không lưu để bắt đầu phiên mới. Những câu đã nộp vẫn được giữ." in workspace.text
 
     exercise_js = (STATIC_JS_DIR / "exercise.js").read_text(encoding="utf-8")
     summary_js = (STATIC_JS_DIR / "summary.js").read_text(encoding="utf-8")

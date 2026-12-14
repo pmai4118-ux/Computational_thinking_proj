@@ -115,6 +115,50 @@ const tick = () => new Promise(setImmediate);
 const draftKey = "draft:session-1:question-1";
 const submissionKey = "submission:session-1:question-1";
 
+test("discard waits for an in-flight autosave, deletes the draft and clears local recovery", async () => {
+  const events = [];
+  let finish;
+  const storage = new Map();
+  const page = browser({ storage, api: {
+    saveDraft: async () => { events.push('saving'); await new Promise(resolve => { finish = resolve; }); events.push('saved'); },
+    discardSession: async () => { events.push('discarded'); },
+  } });
+  input(page, 'Draft to discard');
+  const autosave = page.fireTimer(600);
+  await tick();
+  openLeave(page);
+  const discard = page.handlers.get('#workspace-leave-discard:click')();
+  await tick();
+  assert.deepEqual(events, ['saving']);
+  finish();
+  await autosave; await discard;
+  assert.deepEqual(events, ['saving', 'saved', 'discarded']);
+  assert.equal(page.navigation, '/interview');
+  assert.equal(storage.has(draftKey), false);
+  assert.equal(storage.has('draft:base:session-1:question-1:v1'), false);
+});
+
+test("a failed discard stays on the interview and keeps the answer copyable", async () => {
+  const page = browser({ api: { discardSession: async () => { throw new Error('Network unavailable'); } } });
+  input(page, 'Keep this answer');
+  openLeave(page);
+  await page.handlers.get('#workspace-leave-discard:click')();
+  assert.equal(page.navigation, null);
+  assert.equal(page.element('#answer-text').value, 'Keep this answer');
+  assert.equal(page.element('#workspace-error').textContent, 'Network unavailable');
+  assert.equal(page.element('#workspace-leave-discard').disabled, false);
+});
+
+test("exit without saving closes the session even when its current answer was already submitted", async () => {
+  let closes = 0;
+  const page = browser({ api: { discardSession: async () => { closes++; } } });
+  page.element('[data-workspace]').dataset.answerId = 'submitted-1';
+  openLeave(page);
+  await page.handlers.get('#workspace-leave-discard:click')();
+  assert.equal(closes, 1);
+  assert.equal(page.navigation, '/interview');
+});
+
 test("draft autosaves to the session API after typing", async () => {
   const saves = [];
   const page = browser({ api: { saveDraft: async (...args) => saves.push(args) } });
@@ -317,7 +361,7 @@ test("confirmed leave waits for the latest draft and keeps the session in histor
   assert.equal(page.navigation, null);
   finish();
   await pending;
-  assert.equal(page.navigation, "/");
+  assert.equal(page.navigation, "/interview");
   let prevented = false;
   page.handlers.get("window:beforeunload")({ preventDefault() { prevented = true; } });
   assert.equal(prevented, false);
@@ -1213,6 +1257,189 @@ test("question_bank.js filters by multiple difficulties, handles '/' and restore
   assert.equal(activeElement, openerBtn);
 });
 
+test("question_bank.js answer history renders expired, in-progress, and result links accurately", async () => {
+  const qbScript = fs.readFileSync(
+    path.join(__dirname, "../../source/view/static/js/question_bank.js"), "utf8"
+  );
+  const makeNode = (tagName = "DIV", id = "") => {
+    const listeners = new Map();
+    const attrs = new Map();
+    const node = {
+      id,
+      tagName,
+      hidden: false,
+      disabled: false,
+      value: "",
+      textContent: "",
+      isConnected: true,
+      dataset: {},
+      style: {},
+      options: [],
+      children: [],
+      classList: { add() {}, remove() {}, toggle() {} },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      getAttribute(k) { return attrs.get(k) ?? null; },
+      removeAttribute(k) { attrs.delete(k); },
+      addEventListener(name, cb) { listeners.set(name, cb); },
+      emit(name, ev = {}) { listeners.get(name)?.(ev); },
+      focus() {},
+      append(...items) { this.children.push(...items); },
+      replaceChildren(...items) { this.children = [...items]; },
+      remove() {},
+      querySelector(sel) {
+        if (sel === ".js-qb-detail") return openerBtn;
+        return null;
+      },
+      querySelectorAll(sel) {
+        if (sel === "a") {
+          const found = [];
+          const walk = (n) => {
+            if (!n || typeof n !== "object") return;
+            if (n.tagName === "A") found.push(n);
+            (n.children || []).forEach(walk);
+          };
+          walk(this);
+          return found;
+        }
+        return [];
+      },
+    };
+    return node;
+  };
+
+  const openerBtn = makeNode("BUTTON", "opener-1");
+  openerBtn.dataset = { questionId: "prog.c02.mutable_default_arg.v1" };
+  const card = makeNode("ARTICLE", "");
+  card.dataset = {
+    id: "prog.c02.mutable_default_arg.v1",
+    category: "programming_knowledge",
+    difficulty: "foundational",
+    language: "vi",
+  };
+  const drawer = makeNode("ASIDE", "qb-modal");
+  drawer.hidden = true;
+  drawer.showModal = () => { drawer.open = true; };
+  drawer.close = () => { drawer.open = false; };
+  const drawerTabsSlot = makeNode("DIV", "qb-drawer-tabs-slot");
+  const modalDetails = makeNode("DIV", "qb-modal-details");
+  const grid = makeNode("DIV", "qb-grid");
+  grid.dataset = { accountAuthenticated: "true" };
+  grid.querySelectorAll = (sel) => (sel === ".qb-card" ? [card] : []);
+
+  const byId = {
+    "qb-grid": grid,
+    "qb-page": makeNode("SECTION", "qb-page"),
+    "qb-workspace": makeNode("DIV", "qb-workspace"),
+    "qb-filter-scroll": makeNode("DIV", "qb-filter-scroll"),
+    "qb-search-input": makeNode("INPUT", "qb-search-input"),
+    "qb-search-clear": makeNode("BUTTON", "qb-search-clear"),
+    "qb-difficulty": makeNode("DETAILS", "qb-difficulty"),
+    "qb-difficulty-trigger": makeNode("SUMMARY", "qb-difficulty-trigger"),
+    "qb-difficulty-value": makeNode("SPAN", "qb-difficulty-value"),
+    "qb-modal": drawer,
+    "qb-drawer-meta": makeNode("DIV", "qb-drawer-meta"),
+    "qb-drawer-tabs-slot": drawerTabsSlot,
+    "qb-drawer-backdrop": makeNode("DIV", "qb-drawer-backdrop"),
+    "qb-modal-details": modalDetails,
+    "qb-modal-practice-btn": makeNode("BUTTON", "qb-modal-practice-btn"),
+    "qb-modal-close": makeNode("BUTTON", "qb-modal-close"),
+    "qb-count-display": makeNode("P", "qb-count-display"),
+    "qb-results-heading": makeNode("H2", "qb-results-heading"),
+    "qb-empty": makeNode("DIV", "qb-empty"),
+    "qb-empty-level": makeNode("DIV", "qb-empty-level"),
+    "qb-reset-level": makeNode("BUTTON", "qb-reset-level"),
+    "qb-reset-filters": makeNode("BUTTON", "qb-reset-filters"),
+    "qb-page-error": makeNode("P", "qb-page-error"),
+  };
+
+  const sandbox = {
+    window: {
+      matchMedia: () => ({ matches: false, addEventListener() {} }),
+      InterviewApi: {
+        getQuestion: async () => ({
+          id: "prog.c02.mutable_default_arg.v1",
+          category: "programming_knowledge",
+          difficulty: "foundational",
+          prompt: "Demo prompt",
+        }),
+        getQuestionAttempts: async () => ({
+          total: 3,
+          offset: 0,
+          attempts: [
+            {
+              session_id: "s-done",
+              answer_id: "a-1",
+              answer_revision: 1,
+              text: "Completed answer",
+              submitted_at: "2026-12-14T10:00:00Z",
+              session_state: "completed",
+              can_open_results: true,
+            },
+            {
+              session_id: "s-exp",
+              answer_id: "a-2",
+              answer_revision: 1,
+              text: "Expired answer",
+              submitted_at: "2026-12-14T09:00:00Z",
+              session_state: "expired",
+              can_open_results: false,
+            },
+            {
+              session_id: "s-prog",
+              answer_id: "a-3",
+              answer_revision: 1,
+              text: "In-progress answer",
+              submitted_at: "2026-12-14T08:00:00Z",
+              session_state: "in_progress",
+              can_open_results: false,
+            },
+          ],
+        }),
+      },
+      addEventListener() {},
+    },
+    document: {
+      documentElement: { lang: "vi" },
+      activeElement: null,
+      getElementById: (id) => byId[id] || null,
+      querySelectorAll: (sel) => (sel === ".js-qb-detail" ? [openerBtn] : []),
+      addEventListener() {},
+      createElement: (tag) => makeNode(tag.toUpperCase()),
+      createElementNS: (_ns, tag) => makeNode(tag.toUpperCase()),
+      createTextNode: (t) => ({ textContent: t }),
+      createDocumentFragment: () => ({ append() {} }),
+    },
+    location: { href: "http://localhost/question-bank", search: "", pathname: "/question-bank", hash: "" },
+    history: { replaceState() {} },
+    URL,
+    URLSearchParams,
+    AbortController,
+    Intl,
+    Date,
+    String,
+    Number,
+    Map,
+  };
+
+  vm.runInNewContext(qbScript, sandbox);
+  openerBtn.emit("click", { stopPropagation() {} });
+  await new Promise((resolve) => setImmediate(resolve));
+
+  const tab2 = drawerTabsSlot.children[0].children[2];
+  tab2.emit("click");
+  await new Promise((resolve) => setImmediate(resolve));
+
+  const historyPanel = modalDetails.children[2];
+  const links = historyPanel.querySelectorAll("a");
+  assert.equal(links.length, 3);
+  assert.equal(links[0].textContent, "Xem bài và kết quả →");
+  assert.equal(links[0].href, "/sessions/s-done/answers/a-1/result?revision=1");
+  assert.equal(links[1].textContent, "Xem phiên đã hết hạn →");
+  assert.equal(links[1].href, "/sessions/s-exp");
+  assert.equal(links[2].textContent, "Tiếp tục phiên →");
+  assert.equal(links[2].href, "/sessions/s-prog");
+});
+
 function dashboardBrowser() {
   const dashScript = fs.readFileSync(
     path.join(__dirname, "../../source/view/static/js/dashboard.js"), "utf8"
@@ -1442,7 +1669,7 @@ test("dashboard renders progress accessibly and Escape dismisses heatmap overlay
 
   assert.equal(qSolved.textContent, "1");
   assert.equal(qTotal.textContent, "48");
-  assert.match(ring.getAttribute("aria-label"), /2 đang làm/);
+  assert.equal(ring.getAttribute("aria-label"), "1 / 48 Đã giải");
   assert.equal(diffList.children.length, 4);
   assert.equal(diffList.children[2].children[1].textContent, "Chưa mở");
   assert.equal(diffList.children[3].children[1].textContent, "Chưa mở");

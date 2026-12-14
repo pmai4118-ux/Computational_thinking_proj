@@ -28,6 +28,7 @@ from source.Model.repositories.interfaces import (
     ContentRepository,
     EvaluationRepository,
     JobPostingRepository,
+    SessionExpiredRepositoryError,
     SessionRepository,
 )
 from source.service.badge_service import BadgeService
@@ -887,6 +888,43 @@ class InterviewService:
             self._session_repo.save_draft(session_id, question_ref, text, keep_in_history=keep_in_history)
         except AnswerLockedError as error:
             raise InvalidSessionStateError(str(error)) from error
+
+    def discard_draft(
+        self, *, session_id: SessionId, owner_token_hash: str,
+        question_ref: VersionedRef[QuestionId],
+    ) -> None:
+        session = self._require_owned_session(session_id=session_id, owner_token_hash=owner_token_hash)
+        if session.state is not SessionState.IN_PROGRESS or session.current_question_ref != question_ref:
+            raise InvalidSessionStateError("Chỉ có thể bỏ bản nháp của câu hỏi hiện tại.")
+        try:
+            self._session_repo.discard_draft(session_id, question_ref)
+        except AnswerLockedError as error:
+            raise InvalidSessionStateError(str(error)) from error
+
+    def discard_session(
+        self, *, session_id: SessionId, owner_token_hash: str,
+        question_ref: VersionedRef[QuestionId],
+    ) -> Session | None:
+        try:
+            session = self._require_owned_session(session_id=session_id, owner_token_hash=owner_token_hash)
+        except SessionNotFoundError:
+            # A successful discard may have removed an empty session before a retry.
+            return None
+        if session.state is SessionState.EXPIRED:
+            raise SessionExpiredError("Phiên luyện tập đã hết hạn.")
+        if session.state is not SessionState.IN_PROGRESS:
+            return None
+        if session.current_question_ref != question_ref:
+            raise InvalidSessionStateError("Câu hỏi hiện tại đã thay đổi; hãy tải lại trước khi thoát.")
+        try:
+            stored = self._session_repo.discard_session(session_id, question_ref)
+        except SessionExpiredRepositoryError as error:
+            raise SessionExpiredError("Phiên luyện tập đã hết hạn.") from error
+        except AnswerLockedError as error:
+            raise InvalidSessionStateError(str(error)) from error
+        if stored is not None:
+            self._after_session_finished(stored)
+        return stored
 
     def submit_answer(
         self,

@@ -432,7 +432,7 @@
     "schema_version": "question-record/0.1-proposal",
     "example_only": false,
     "id": "prog.c02.closure_late_binding.en.v1",
-    "version": 1,
+    "version": 2,
     "category": "programming_knowledge",
     "language": "en",
     "role": "backend_developer",
@@ -462,7 +462,7 @@
     },
     "rubric": {
       "id": "rubric.c02.closure_late_binding.en.v1",
-      "version": 1,
+      "version": 2,
       "criteria": [
         {
           "id": "c02.q2.late_binding.en",

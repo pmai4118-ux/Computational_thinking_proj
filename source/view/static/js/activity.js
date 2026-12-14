@@ -21,7 +21,16 @@
     const art = element("div", "activity-art");
     art.setAttribute("aria-hidden", "true");
     const core = element("span", "activity-core");
-    core.append(element("span", "activity-core__pulse"));
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    for (const [name, value] of Object.entries({
+      class: "activity-core__icon", viewBox: "0 0 24 24", width: "24", height: "24",
+      fill: "none", stroke: "currentColor", "stroke-width": "1.75", "stroke-linecap": "round", "stroke-linejoin": "round",
+      "aria-hidden": "true", focusable: "false",
+    })) icon.setAttribute(name, value);
+    const sparkles = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    sparkles.setAttribute("d", "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3zM20 2v4m-2-2h4M4 17v4m-2-2h4");
+    icon.append(sparkles);
+    core.append(icon);
     art.append(
       element("span", "activity-orbit activity-orbit--outer"),
       element("span", "activity-orbit activity-orbit--inner"),
@@ -42,20 +51,26 @@
     const footer = element("div", "activity-footer");
     const count = element("span", "activity-count");
     const elapsed = element("span", "activity-elapsed");
+    const longWait = element("p", "activity-description activity-long-wait");
+    longWait.hidden = true;
     elapsed.setAttribute("aria-hidden", "true");
     footer.append(count, elapsed);
     const skeleton = element("div", "activity-skeleton");
     skeleton.setAttribute("aria-hidden", "true");
     for (let index = 0; index < 3; index++) skeleton.append(element("span", "skeleton-line"));
-    copy.append(eyebrow, title, description, steps, meter, footer, skeleton);
+    copy.append(eyebrow, title, description, steps, meter, footer, longWait, skeleton);
     host.replaceChildren(art, copy);
     host.classList.add("activity-card");
+    host.setAttribute("role", "status");
+    host.setAttribute("aria-live", "polite");
     host.hidden = true;
 
     function tick() {
       const seconds = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
       elapsed.textContent = seconds > 0 ? fmt('activity.waited', {seconds}, `Đã chờ ${seconds}s`) : "";
       host.classList.toggle("is-long-wait", seconds >= 20);
+      longWait.hidden = seconds < 20 || currentKind !== "assessment";
+      longWait.textContent = fmt('activity.long_wait', {}, 'Hệ thống vẫn đang xử lý. Bài đã lưu; bạn có thể quay lại trang này sau.');
     }
 
     function update(options = {}) {
@@ -107,6 +122,8 @@
       revealTimer = null;
       host.hidden = true;
       host.classList.remove("is-long-wait");
+      longWait.hidden = true;
+      host.setAttribute("aria-busy", "false");
       if (statusElement) statusElement.classList.remove("activity-status-sr");
     }
 

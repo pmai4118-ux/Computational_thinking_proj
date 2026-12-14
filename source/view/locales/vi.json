@@ -2187,7 +2187,6 @@
   "workspace.answer_guidance_vi": "Trả lời bằng tiếng Việt. Bạn có thể dùng thuật ngữ tiếng Anh và gạch đầu dòng.",
   "workspace.answer_guidance_en": "Trả lời bằng tiếng Anh. Bạn có thể dùng gạch đầu dòng.",
   "workspace.leave_title": "Thoát phiên?",
-  "workspace.leave_saved": "Bạn có thể mở lại phiên từ lịch sử.",
   "workspace.leave_draft": "Bản nháp sẽ được lưu để bạn làm tiếp sau.",
   "workspace.reference_code": "Mã tham chiếu",
   "workspace.code_editor": "Khung viết mã",
@@ -2292,5 +2291,16 @@
   "auth.otp_typo_apply": "Dùng địa chỉ này",
   "auth.otp_bounced_alert": "Email này không tồn tại hoặc không thể nhận thư (máy chủ thư đã trả lại). Hãy bấm Sửa địa chỉ email để đăng ký lại.",
   "auth.otp_edit_email": "Sửa địa chỉ email",
-  "auth.otp_delivery_note": "Nếu sau 1–2 phút chưa thấy thư (kể cả mục Thư rác), có thể địa chỉ email chưa chính xác hoặc không tồn tại."
+  "auth.otp_delivery_note": "Nếu sau 1–2 phút chưa thấy thư (kể cả mục Thư rác), có thể địa chỉ email chưa chính xác hoặc không tồn tại.",
+  "workspace.leave_choice": "Lưu để tiếp tục phiên sau, hoặc thoát không lưu để bắt đầu phiên mới. Những câu đã nộp vẫn được giữ.",
+  "workspace.save_exit": "Lưu và thoát",
+  "workspace.discard_exit": "Thoát không lưu",
+  "workspace.discard_failed": "Chưa thể bỏ bản nháp. Hãy thử lại.",
+  "qb.completion_label": "Trạng thái bài làm",
+  "qb.completion_all": "Tất cả",
+  "qb.completion_done": "Đã làm",
+  "qb.completion_not_done": "Chưa làm",
+  "activity.grading_title": "Đang hoàn thiện kết quả của bạn",
+  "activity.grading_description": "Bài làm đã được lưu. Bạn có thể đọc các câu đã chấm bên dưới; kết quả mới sẽ tự cập nhật.",
+  "activity.long_wait": "Hệ thống vẫn đang xử lý. Bài đã lưu; bạn có thể quay lại trang này sau."
 }

@@ -30,6 +30,7 @@
   const back = document.querySelector("#workspace-back");
   const leaveDialog = document.querySelector("#workspace-leave-dialog");
   const leaveConfirm = document.querySelector("#workspace-leave-confirm");
+  const leaveDiscard = document.querySelector("#workspace-leave-discard");
   const leaveStay = document.querySelector("#workspace-leave-stay");
   const leaveClose = document.querySelector("#workspace-leave-close");
   const endDialog = document.querySelector("#workspace-end-dialog");
@@ -341,13 +342,14 @@
     busy = value;
     if (!value) {
       activity?.stop();
-      for (const btn of [submit, leaveConfirm, next]) {
+      for (const btn of [submit, leaveConfirm, leaveDiscard, next]) {
         window.InterviewActivity?.buttonBusy(btn, false);
       }
     }
     if (submit) submit.disabled = value || submissionUncertain || Boolean(page.dataset.answerId);
     if (back) back.disabled = value || submissionUncertain;
     if (leaveConfirm) leaveConfirm.disabled = value || submissionUncertain;
+    if (leaveDiscard) leaveDiscard.disabled = value || submissionUncertain;
     if (leaveStay) leaveStay.disabled = value;
     if (leaveClose) leaveClose.disabled = value;
     if (next) next.disabled = value;
@@ -877,6 +879,7 @@
       back?.focus({ preventScroll: true });
     });
     leaveConfirm?.addEventListener("click", saveAndLeave);
+    leaveDiscard?.addEventListener("click", discardAndLeave);
   }
 
   // S6: Early End Session Dialog
@@ -933,7 +936,7 @@
       if (leaving) return;
       window.InterviewWorkspaceTimer?.stop?.();
       leaving = true;
-      window.location.assign("/");
+      window.location.assign("/interview");
     } catch (err) {
       if (err?.status === 401) {
         if (leaveDialog?.open) leaveDialog.close();
@@ -942,6 +945,31 @@
       }
       if (leaveDialog?.open) leaveDialog.close("save-failed");
       showDraftFailure(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function discardAndLeave() {
+    if (busy || leaving || submissionUncertain) return;
+    setBusy(true);
+    clearFeedback();
+    window.clearTimeout(timer);
+    draftRevision++;
+    window.InterviewActivity?.buttonBusy(leaveDiscard, true);
+    try {
+      // An in-flight autosave must finish before deletion; queued older saves
+      // become stale through draftRevision and cannot recreate the draft.
+      await saveChain.catch(() => {});
+      await api.discardSession(sessionId, { question_id: questionId, question_version: questionVersion });
+      window.InterviewWorkspaceTimer?.stop?.();
+      leaving = true;
+      for (const cacheKey of [draftKey, structuredDraftKey, draftBaseKey, authRecoveryKey, key]) storage.remove(cacheKey);
+      window.location.assign("/interview");
+    } catch (err) {
+      if (leaveDialog?.open) leaveDialog.close("save-failed");
+      // Keep the editor intact and do not silently turn a failed discard into a save.
+      showError(err.message || ui("workspace.discard_failed", "Chưa thể bỏ bản nháp. Hãy thử lại."));
     } finally {
       setBusy(false);
     }

@@ -31,6 +31,7 @@ from source.service.java_track_adapter import (
     adapt_rubric_for_track,
 )
 from source.service.question_metadata_service import get_card_copy
+from source.service.practice_activity import PracticeActivity
 
 
 class QuestionFilterDTO(BaseModel):
@@ -59,12 +60,30 @@ class QuestionController:
         interview_service: InterviewService | None = None,
     ) -> None:
         self._content_repo = content_repo
+        self._session_repo = session_repo
         self._hint_service = hint_service or HintService()
         self._interview_service = interview_service or (
             InterviewService(content_repo=content_repo, session_repo=session_repo)
             if session_repo is not None
             else None
         )
+
+    def question_attempts(self, question_id: str, *, owner_token: str | None, offset: int = 0, limit: int = 20) -> dict[str, Any]:
+        if not owner_token:
+            raise HTTPException(status_code=401, detail="Sign in to view your answers.")
+        if self._session_repo is None:
+            raise HTTPException(status_code=503, detail="Answer history is not available.")
+        activity = PracticeActivity.read(self._session_repo, hash_owner_token(owner_token))
+        rows = activity.question_answers(question_id)
+        return {"total": len(rows), "offset": offset, "attempts": [
+            {"session_id": str(session.id), "session_title": session.custom_title,
+             "answer_id": str(answer.id), "answer_revision": answer.revision,
+             "question_id": str(answer.question_ref.id), "text": answer.text,
+             "submitted_at": answer.submitted_at.isoformat(),
+             "session_state": session.state.value,
+             "can_open_results": activity.can_open_results(session)}
+            for session, answer in rows[offset:offset + limit]
+        ]}
 
     def _source_metadata(self, source_id: SourceId) -> dict[str, Any] | None:
         source = self._content_repo.get_source(source_id)
@@ -117,6 +136,7 @@ class QuestionController:
     def list_questions(
         self,
         *,
+        owner_token: str | None = None,
         role: str = "backend_developer",
         level: str = "intern_fresher",
         language: str = "all",
@@ -129,6 +149,11 @@ class QuestionController:
             role=role, level=level, language=language
         )
         skills_map = {s.id: s.label for s in self._content_repo.list_skills()}
+        activity = (
+            PracticeActivity.read(self._session_repo, hash_owner_token(owner_token))
+            if self._session_repo is not None and owner_token else None
+        )
+        practiced = activity.practiced_question_ids if activity else set()
         source_cache: dict[SourceId, dict[str, Any] | None] = {}
 
         filtered = []
@@ -163,6 +188,7 @@ class QuestionController:
             filtered.append(
                 {
                     "id": str(q.id),
+                    "practiced": str(q.id) in practiced,
                     "version": q.version,
                     "category": q.category,
                     "role": q.role,
@@ -394,6 +420,7 @@ def build_question_router(controller: QuestionController) -> APIRouter:
 
     @router.get("")
     def list_questions(
+        request: Request,
         category: str | None = Query(None),
         skill_id: str | None = Query(None),
         difficulty: str | None = Query(None),
@@ -401,12 +428,19 @@ def build_question_router(controller: QuestionController) -> APIRouter:
         search: str | None = Query(None),
     ) -> dict[str, Any]:
         return controller.list_questions(
+            owner_token=request.cookies.get(OWNER_COOKIE_NAME) if getattr(request.state, "account_id", None) else None,
             category=category,
             skill_id=skill_id,
             difficulty=difficulty,
             language=language,
             search=search,
         )
+
+    @router.get("/{question_id}/attempts")
+    def question_attempts(
+        question_id: str, request: Request, offset: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=50),
+    ) -> dict[str, Any]:
+        return controller.question_attempts(question_id, owner_token=request.cookies.get(OWNER_COOKIE_NAME), offset=offset, limit=limit)
 
     @router.get("/{question_id}")
     def get_question(question_id: str) -> dict[str, Any]:

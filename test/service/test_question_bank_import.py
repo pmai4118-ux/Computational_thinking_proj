@@ -469,6 +469,62 @@ def test_seed_upgrade_bumps_version_retires_removed_ids_and_preserves_history(
     assert len(store.list_answers_for_session(session.id)) == 2
 
 
+@pytest.mark.parametrize("already_upgraded", [False, True])
+def test_closure_english_seed_v2_preserves_legacy_rubric_and_answer(
+    tmp_path: Path, already_upgraded: bool,
+) -> None:
+    """Reopening dev must never write the revised EN rubric over the old v1."""
+    from datetime import UTC, datetime
+    from source.Model.ids import AnswerId, QuestionId, RubricId, SessionId, VersionedRef
+    from source.Model.interview import Answer, Session, SessionState
+    from source.service.seed_loader import sync_seed_catalog_if_needed
+
+    question_id = "prog.c02.closure_late_binding.en.v1"
+    rubric_id = "rubric.c02.closure_late_binding.en.v1"
+    legacy_seed = _seed_copy(tmp_path / "legacy")
+    source = legacy_seed / "questions" / "programming.json"
+    records = json.loads(source.read_text(encoding="utf-8"))
+    target = next(q for q in records if q["id"] == question_id)
+    assert target["version"] == target["rubric"]["version"] == 2
+    target["version"] = target["rubric"]["version"] = 1
+    target["rubric"]["criteria"][-1]["label"] = "Test the full function list and independence from outer variables"
+    source.write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    db = tmp_path / "legacy-closure.sqlite3"
+    store = SQLiteRepositoryStore(db)
+    QuestionBankService().import_seed(store, legacy_seed)
+    old_question_ref = VersionedRef(QuestionId(question_id), 1)
+    old_rubric_ref = VersionedRef(RubricId(rubric_id), 1)
+    original_question = store.get_question(old_question_ref)
+    original_rubric = store.get_rubric(old_rubric_ref)
+    now = datetime.now(UTC)
+    session = store.create_session(Session(
+        id=SessionId("session.legacy.closure"), owner_token_hash="closure-test-owner",
+        role="backend_developer", level="intern_fresher", language="en",
+        state=SessionState.IN_PROGRESS, question_refs=(old_question_ref,),
+        current_index=0, created_at=now, updated_at=now,
+    ))
+    answer, _ = store.save_answer(Answer(
+        id=AnswerId("answer.legacy.closure"), revision=1, session_id=session.id,
+        question_ref=old_question_ref, rubric_ref=old_rubric_ref,
+        text="**Late binding** keeps a reference to the outer variable.",
+        submitted_at=now, client_submission_id="closure-legacy-submission",
+    ))
+    if already_upgraded:
+        QuestionBankService().import_seed(store)
+
+    for _ in range(2):
+        with TestClient(create_app(settings=Settings(ProviderMode.FIXTURE, db, 30.0))) as client:
+            assert client.get("/health").status_code == 200
+    assert sync_seed_catalog_if_needed(store) is None
+    assert store.get_question(old_question_ref) == original_question
+    assert store.get_rubric(old_rubric_ref) == original_rubric
+    assert store.list_answers_for_session(session.id) == (answer,)
+    active = store.list_approved_questions(role="backend_developer", level="intern_fresher", language="en")
+    upgraded = next(q for q in active if q.id == question_id)
+    assert upgraded.version == upgraded.rubric_ref.version == 2
+
+
 def test_sqlite_migration_adds_is_active_column_to_legacy_questions_table(tmp_path: Path) -> None:
     import sqlite3
 

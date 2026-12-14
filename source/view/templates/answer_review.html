@@ -3,6 +3,7 @@
 
 {% block title %}{{ 'Kết quả câu trả lời — interviewUS' | tr }}{% endblock %}
 {% block extra_head %}
+<link rel="stylesheet" href="/static/css/reference_code.css?v={{ asset_v }}">
 <link rel="stylesheet" href="/static/css/results.css?v={{ asset_v | default('20261212-v3') }}&amp;ui=20261209-probe">
 {% endblock %}
 
@@ -30,21 +31,6 @@
           <span data-i18n-phrase="{{ 'Đối chiếu căn cứ' }}">{{ 'Đối chiếu căn cứ' | tr }}</span>
         </nav>
         <h1 id="review-heading" data-i18n-phrase="{{ 'Đối chiếu câu trả lời theo tiêu chí' }}">{{ 'Đối chiếu câu trả lời theo tiêu chí' | tr }}</h1>
-
-        <details class="v2-prompt-inline-disclosure" id="review-question-disclosure">
-          <summary>
-            <span data-i18n-phrase="{{ 'Xem đề bài, ràng buộc & mã nguồn gốc' }}">{{ 'Xem đề bài, ràng buộc & mã nguồn gốc' | tr }}</span>
-            {{ icon('chevron-down', 15) }}
-          </summary>
-          <div class="v2-prompt-inline-disclosure__body stack">
-            <p id="review-question-prompt" class="review-question-prompt reading-measure" style="margin: 0;"></p>
-            <pre id="review-question-code" class="code-block" tabindex="0" hidden></pre>
-            <div id="review-question-constraints-wrap" class="workspace-constraints-box v2-constraints-callout" hidden>
-              <h3 data-i18n-phrase="{{ 'Ràng buộc cần lưu ý' }}">{{ 'Ràng buộc cần lưu ý' | tr }}</h3>
-              <ul id="review-question-constraints" class="constraint-list"></ul>
-            </div>
-          </div>
-        </details>
       </div>
 
       <div class="v2-evidence-score-box" aria-live="polite">
@@ -54,6 +40,28 @@
         </div>
         <span id="evaluation-decidable-meta" class="v2-evidence-score-sub text-muted" data-i18n-phrase="{{ 'Điểm và đánh giá chung' }}">{{ 'Điểm và đánh giá chung' | tr }}</span>
       </div>
+      <details class="v2-prompt-inline-disclosure" id="review-question-disclosure">
+        <summary>
+          <span data-i18n-phrase="{{ 'Xem đề bài, ràng buộc & mã nguồn gốc' }}">{{ 'Xem đề bài, ràng buộc & mã nguồn gốc' | tr }}</span>
+          {{ icon('chevron-down', 15) }}
+        </summary>
+        <div class="v2-prompt-inline-disclosure__body stack">
+          <p id="review-question-prompt" class="review-question-prompt" style="margin: 0;"></p>
+          <div class="v2-review-reference-grid">
+            <div id="review-question-code-frame" class="workspace-code-frame" data-review-code-frame hidden>
+              <div class="workspace-code-frame__bar">
+                <span id="review-reference-code-label" data-i18n-phrase="Mã tham chiếu">{{ 'Mã tham chiếu' | tr }}</span>
+                <span id="review-question-code-language" class="workspace-code-lang"></span>
+              </div>
+              <pre id="review-question-code" class="code-block" tabindex="0" role="region" aria-labelledby="review-reference-code-label" hidden></pre>
+            </div>
+            <div id="review-question-constraints-wrap" class="workspace-constraints-box v2-constraints-callout" data-review-constraints hidden>
+              <h3 data-i18n-phrase="{{ 'Ràng buộc cần lưu ý' }}">{{ 'Ràng buộc cần lưu ý' | tr }}</h3>
+              <ul id="review-question-constraints" class="constraint-list"></ul>
+            </div>
+          </div>
+        </div>
+      </details>
     </header>
 
     <div id="review-error" class="alert alert--error" role="alert" tabindex="-1" hidden></div>
@@ -230,4 +238,4 @@
 </div>
 {% endblock %}
 
-{% block extra_scripts %}<script src="/static/js/repractice.js?v={{ asset_v }}" defer></script><script src="/static/js/evidence.js?v={{ asset_v | default('20261212-v3') }}" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="/static/js/workspace_code.js?v={{ asset_v }}" defer></script><script src="/static/js/repractice.js?v={{ asset_v }}" defer></script><script src="/static/js/evidence.js?v={{ asset_v | default('20261212-v3') }}" defer></script>{% endblock %}

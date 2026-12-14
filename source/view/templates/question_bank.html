@@ -71,6 +71,7 @@
         </div>
       </section>
 
+      <div class="qb-filter-row">
       <details class="qb-difficulty-filter" id="qb-difficulty">
         <summary class="qb-difficulty-trigger" id="qb-difficulty-trigger">
           {{ icon('settings', 16) }}
@@ -92,6 +93,12 @@
           {% endfor %}
         </div>
       </details>
+      <div class="qb-completion-filter" role="group" aria-label="{{ 'Trạng thái bài làm' | tr }}" data-i18n-aria-label-phrase="Trạng thái bài làm">
+        {% for value, label in [('all', 'Tất cả'), ('done', 'Đã làm'), ('not_done', 'Chưa làm')] %}
+        <button type="button" data-completion="{{ value }}" aria-pressed="{{ 'true' if value == 'all' else 'false' }}" data-i18n-phrase="{{ label }}">{{ label | tr }}</button>
+        {% endfor %}
+      </div>
+      </div>
     </div>
 
     <section class="qb-library" aria-labelledby="qb-results-heading">
@@ -112,13 +119,14 @@
         {% set card_copy = question_card_copy.by_id.get(copy_id, {}).get(current_lang()) %}
         {% set source = q.source or {} %}
         <article class="qb-card" data-category="{{ q.category }}" data-id="{{ q.id }}"
+          data-practiced="{{ 'true' if q.practiced else 'false' }}"
           data-difficulty="{{ q.difficulty }}" data-language="{{ q.display_language or q.language }}"
           data-criteria-count="{{ q.criteria_count | default(0) }}"
           data-search-text="{{ [q.prompt, q.skill_labels | join(' '), q.company or '', source.get('author') or '', source.get('id') or ''] | join(' ') }}">
           <div class="qb-card__head">
             <span class="qb-tag" data-category="{{ q.category }}">{{ category_labels.get(q.category, q.category) }}</span>
             <div class="qb-card__badges">
-              {% if q.practiced is defined and q.practiced %}<span class="v2-qb-practiced-chip">{{ icon('check', 12) }}<span data-i18n="qb.practiced_badge">{{ t('qb.practiced_badge') }}</span></span>{% endif %}
+              <span class="qb-completion-tag {{ 'is-done' if q.practiced else '' }}">{% if q.practiced %}{{ icon('check', 12) }}{% endif %}<span data-i18n-phrase="{{ 'Đã làm' if q.practiced else 'Chưa làm' }}">{{ ('Đã làm' if q.practiced else 'Chưa làm') | tr }}</span></span>
             </div>
           </div>
           <div class="qb-card__question">

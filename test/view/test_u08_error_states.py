@@ -50,7 +50,7 @@ def test_u08_workspace_persists_drafts_and_summary_refreshes_pending_evaluations
 
     assert "api.saveDraft(sessionId" in workspace_js
     assert "window.addEventListener(\"beforeunload\"" in workspace_js
-    assert 'window.location.assign("/")' in workspace_js
+    assert 'window.location.assign("/interview")' in workspace_js
     assert 'evaluation_status === "pending"' in summary_js
     assert 'evaluation_status === "processing"' in summary_js
     assert "loadSummary(true), 5000" in summary_js

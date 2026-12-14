@@ -26,6 +26,7 @@ from source.Control.schemas import (
     RenameSessionResponse,
     SavedAnswerDTO,
     SaveDraftRequest,
+    DiscardDraftRequest,
     SaveDraftResponse,
     SessionProgressDTO,
     SessionState as SchemaSessionState,
@@ -392,6 +393,34 @@ class InterviewController:
         ) as error:
             raise self._session_action_error(error, session_id) from error
         return SaveDraftResponse(text=payload.text)
+
+    def discard_draft(
+        self, session_id: SessionId, payload: DiscardDraftRequest, *, owner_token: str | None
+    ) -> None:
+        try:
+            self._service.discard_draft(
+                session_id=session_id,
+                owner_token_hash=hash_owner_token(owner_token) if owner_token else "",
+                question_ref=VersionedRef(QuestionId(payload.question_id), payload.question_version),
+            )
+        except (SessionNotFoundError, SessionForbiddenError, SessionExpiredError, InvalidSessionStateError) as error:
+            raise self._session_action_error(error, session_id) from error
+
+    def discard_session(
+        self, session_id: SessionId, payload: DiscardDraftRequest, *, owner_token: str | None,
+    ) -> None:
+        try:
+            stored = self._service.discard_session(
+                session_id=session_id, owner_token_hash=hash_owner_token(owner_token) if owner_token else "",
+                question_ref=VersionedRef(QuestionId(payload.question_id), payload.question_version),
+            )
+        except (SessionNotFoundError, SessionForbiddenError, SessionExpiredError, InvalidSessionStateError) as error:
+            raise self._session_action_error(error, session_id) from error
+        if stored is not None and self._evaluation_queue is not None:
+            try:
+                self._evaluation_queue.resume_session(session_id)
+            except Exception:
+                logger.exception("Could not resume evaluation of previously submitted answers.")
 
     def record_elapsed(
         self,
@@ -860,6 +889,18 @@ def build_interview_router(controller: InterviewController) -> APIRouter:
         return controller.save_draft(
             SessionId(session_id), payload, owner_token=request.cookies.get(OWNER_COOKIE_NAME)
         )
+
+    @router.post("/{session_id}/draft/discard", status_code=204)
+    def discard_draft_endpoint(session_id: str, payload: DiscardDraftRequest, request: Request) -> Response:
+        controller.discard_draft(
+            SessionId(session_id), payload, owner_token=request.cookies.get(OWNER_COOKIE_NAME)
+        )
+        return Response(status_code=204)
+
+    @router.post("/{session_id}/discard", status_code=204)
+    def discard_session_endpoint(session_id: str, payload: DiscardDraftRequest, request: Request) -> Response:
+        controller.discard_session(SessionId(session_id), payload, owner_token=request.cookies.get(OWNER_COOKIE_NAME))
+        return Response(status_code=204)
 
     @router.post("/{session_id}/elapsed", response_model=RecordSessionElapsedResponse)
     def record_elapsed_endpoint(

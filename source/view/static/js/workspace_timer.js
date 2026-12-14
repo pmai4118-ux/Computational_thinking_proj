@@ -128,6 +128,7 @@
   });
 
   window.addEventListener("pagehide", () => {
+    if (stopped) return;
     foldSegment();
     window.clearInterval(interval);
     interval = null;

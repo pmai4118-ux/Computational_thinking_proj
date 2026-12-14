@@ -4,7 +4,10 @@
 {% set active_lang = lang | default(current_lang()) %}
 
 {% block title %}{{ 'Không gian trả lời — interviewUS' | tr }}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/workspace.css?v={{ asset_v | default('20261212-v3') }}&amp;ui=workspace-feedback">{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="/static/css/reference_code.css?v={{ asset_v }}">
+<link rel="stylesheet" href="/static/css/workspace.css?v={{ asset_v | default('20261212-v3') }}&amp;ui=workspace-feedback">
+{% endblock %}
 
 {% block global_alerts %}{% endblock %}
 {% block content %}
@@ -539,14 +542,15 @@
       <button type="button" class="icon-button btn btn--ghost btn--sm" id="workspace-leave-close" aria-label="{{ 'Đóng' | tr }}" data-i18n-aria-label-phrase="{{ 'Đóng' }}">{{ icon('close', 18) }}</button>
     </div>
     <div class="app-dialog__body stack">
-      {% set leave_description = 'workspace.leave_saved' if session.current_answer else 'workspace.leave_draft' %}
+      {% set leave_description = 'workspace.leave_choice' %}
       <p id="workspace-leave-description" data-i18n="{{ leave_description }}">
         {{ t(leave_description) }}
       </p>
     </div>
     <div class="app-dialog__footer">
       <button type="button" class="btn btn--primary" id="workspace-leave-stay" autofocus data-i18n-phrase="{{ 'Tiếp tục làm bài' }}">{{ 'Tiếp tục làm bài' | tr }}</button>
-      <button type="button" class="btn btn--secondary workspace-leave-dialog__confirm" id="workspace-leave-confirm" data-i18n="workspace.leave">{{ t('workspace.leave') }}</button>
+      <button type="button" class="btn btn--secondary" id="workspace-leave-discard" data-i18n="workspace.discard_exit">{{ t('workspace.discard_exit') }}</button>
+      <button type="button" class="btn btn--secondary workspace-leave-dialog__confirm" id="workspace-leave-confirm" data-i18n="workspace.save_exit">{{ t('workspace.save_exit') }}</button>
     </div>
   </dialog>
 
