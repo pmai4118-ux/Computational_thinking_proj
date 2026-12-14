@@ -82,7 +82,8 @@
         addLink(host, (isEn ? "Return to " : "Về mục tiêu ") + label, "/learning-path");
       } else if (progress) {
         const week = isEn ? "This week" : "Tuần này";
-        const status = progress.practiced_today ? window.__I18N__.t("goal.progress_today")
+        const status = progress.remaining_days === 0 ? window.__I18N__.t("goal.week_complete")
+          : progress.practiced_today ? window.__I18N__.t("goal.progress_today")
           : progress.current_streak ? (isEn ? "Submit one answer to keep your streak" : "Nộp 1 câu để nối chuỗi")
           : (isEn ? "Submit one answer to count today" : "Nộp 1 câu để tính ngày luyện");
         const daysDone = progress.active_days > goal.weekly_days

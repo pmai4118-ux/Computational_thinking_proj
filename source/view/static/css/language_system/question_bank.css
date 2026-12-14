@@ -1,6 +1,6 @@
 /* Question Bank — Figma Redesign V3 (F11 · D08v3)
  * Warm Paper + Editorial Cobalt surfaces, canonical 4 question type chips,
- * 4 difficulty tiers, 2-column card list, and 560px right-docked detail drawer
+ * difficulty dropdown, 2-column card list, and 560px right-docked detail drawer
  * (full-screen mobile sheet on <= 767px). Zero gradients, zero legacy teal.
  */
 
@@ -258,30 +258,15 @@
   display: none;
 }
 
-/* Difficulty Filter Row (Checkboxes: Foundational & Applied) */
+/* Difficulty dropdown */
 .qb-difficulty-filter {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
+  position: relative;
   min-width: 0;
-  font-size: var(--text-body-sm, 0.875rem);
 }
 
-.qb-difficulty-label {
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-
-.qb-difficulty-checks {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
-}
-
+.qb-difficulty-trigger,
 .qb-difficulty-option {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 8px;
   min-height: 36px;
@@ -294,25 +279,125 @@
   cursor: pointer;
   user-select: none;
   touch-action: manipulation;
-  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out);
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 140ms var(--ease-out);
 }
 
-.qb-difficulty-option:has(.qb-difficulty-checkbox:checked) {
+.qb-difficulty-trigger {
+  width: fit-content;
+  max-width: 100%;
+  list-style: none;
+  box-shadow: var(--shadow-e1);
+}
+
+.qb-difficulty-trigger::-webkit-details-marker {
+  display: none;
+}
+
+.qb-difficulty-value:empty {
+  display: none;
+}
+
+#qb-difficulty-label,
+.qb-difficulty-trigger .ui-icon {
+  flex-shrink: 0;
+}
+
+.qb-difficulty-value {
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid var(--border-default);
+  color: var(--primary-default);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.qb-difficulty-filter[open] .qb-difficulty-trigger {
+  border-color: color-mix(in srgb, var(--primary-default) 35%, var(--border-default));
+  color: var(--primary-default);
+}
+
+.qb-difficulty-chevron {
+  transition: transform 160ms var(--ease-out);
+}
+
+.qb-difficulty-filter[open] .qb-difficulty-chevron {
+  transform: rotate(180deg);
+}
+
+.qb-difficulty-checks {
+  position: absolute;
+  z-index: 2;
+  inset: calc(100% + 8px) auto auto 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: min(16.5rem, 100%);
+  padding: 7px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: 14px;
+  box-shadow: var(--shadow-e1), 0 8px 20px rgb(23 24 31 / 9%);
+}
+
+.qb-difficulty-option {
+  position: relative;
+  flex: 1 1 7rem;
+  justify-content: center;
+  gap: 7px;
+  padding-inline: 6px;
+  font-size: 0.8125rem;
+  border-radius: 8px;
+  border-color: var(--border-hairline);
+  background: transparent;
+}
+
+.qb-difficulty-meter {
+  flex: none;
+}
+
+[value="foundational"] + .qb-difficulty-meter rect:not(:first-child) {
+  opacity: 0.23;
+}
+
+.qb-difficulty-option:has(:checked) {
   background: var(--primary-soft);
-  border-color: var(--primary-default);
+  border-color: var(--color-border-accent);
   color: var(--primary-default);
   font-weight: 600;
 }
 
-.qb-difficulty-checkbox {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: var(--primary-default);
-  cursor: pointer;
-  flex-shrink: 0;
+@media (prefers-reduced-motion: no-preference) {
+  .qb-difficulty-filter[open] .qb-difficulty-checks {
+    animation: qb-difficulty-open 150ms var(--ease-out);
+  }
+
+  .qb-difficulty-option:active {
+    transform: scale(0.97);
+  }
 }
 
+@keyframes qb-difficulty-open {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (forced-colors: active) {
+  .qb-difficulty-option:has(:checked) {
+    text-decoration: underline;
+    border-color: Highlight;
+  }
+}
+
+.qb-difficulty-checkbox {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.qb-difficulty-trigger:focus-visible,
 .qb-difficulty-option:has(:focus-visible),
 .qb-card:has(:focus-visible),
 .qb-chip:focus-visible {
@@ -908,8 +993,14 @@
     color: var(--text-primary);
   }
 
-  .qb-difficulty-option:hover {
+  .qb-difficulty-trigger:hover {
     border-color: var(--border-strong);
+    color: var(--text-primary);
+  }
+
+  .qb-difficulty-option:not(:has(:checked)):hover {
+    background: var(--bg-canvas);
+    border-color: var(--border-default);
     color: var(--text-primary);
   }
 
@@ -976,6 +1067,7 @@ html[data-theme="dark"] .qb-card.is-selected {
 
 @media (max-width: 899px), (pointer: coarse) {
   .qb-chip,
+  .qb-difficulty-trigger,
   .qb-difficulty-option,
   .qb-modal__nav-btn,
   .qb-modal__close-btn {
@@ -1086,6 +1178,8 @@ html[data-theme="dark"] .qb-card.is-selected {
 
 @media (prefers-reduced-motion: reduce) {
   .qb-chip,
+  .qb-difficulty-chevron,
+  .qb-difficulty-trigger,
   .qb-difficulty-option,
   .qb-card,
   .qb-search__field,

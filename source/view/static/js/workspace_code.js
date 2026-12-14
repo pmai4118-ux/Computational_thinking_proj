@@ -21,9 +21,7 @@
   const number = /\b(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\d[\d_]*(?:\.[\d_]+)?(?:[eE][+-]?[\d_]+)?)\b/;
   const word = /[$\p{ID_Start}][$\p{ID_Continue}]*/u;
 
-  for (const code of document.querySelectorAll("[data-reference-code]")) {
-    const source = code.textContent;
-    const language = languages.get(code.dataset.language.trim().toLowerCase());
+  function renderCode(code, source, language, numbered) {
     const fragment = document.createDocumentFragment();
     let line;
 
@@ -39,7 +37,7 @@
     }
 
     function append(text, kind) {
-      const parts = text.split("\n");
+      const parts = numbered ? text.split("\n") : [text];
       parts.forEach((part, index) => {
         if (index > 0) startLine();
         if (!part) return;
@@ -54,7 +52,8 @@
       });
     }
 
-    startLine();
+    if (numbered) startLine();
+    else line = fragment;
     if (language) {
       const pattern = new RegExp([
         "(?<comment>" + language.comment.source + ")",
@@ -64,12 +63,13 @@
       ].join("|"), "gu");
       let offset = 0;
       for (const token of source.matchAll(pattern)) {
-        append(source.slice(offset, token.index));
         const foundWord = token.groups.word;
         const lookup = language.caseInsensitive ? foundWord?.toUpperCase() : foundWord;
         const kind = foundWord
           ? (language.keywords.has(lookup) ? "keyword" : "")
           : Object.keys(token.groups).find(name => token.groups[name] !== undefined);
+        if (!kind) continue;
+        append(source.slice(offset, token.index));
         append(token[0], kind);
         offset = token.index + token[0].length;
       }
@@ -79,4 +79,55 @@
     }
     code.replaceChildren(fragment);
   }
+
+  for (const code of document.querySelectorAll("[data-reference-code]")) {
+    renderCode(code, code.textContent, languages.get(code.dataset.language.trim().toLowerCase()), true);
+  }
+
+  // Only paint the non-interactive copy. Selection, undo and submission stay native.
+  const layer = document.querySelector("#answer-code-highlight");
+  const field = document.querySelector("#answer-code");
+  if (!layer || !field) return;
+  const panel = document.querySelector("[data-coding-panel]");
+  const language = languages.get(panel?.dataset.codingLang?.trim().toLowerCase());
+  let painted;
+  window.WorkspaceCode = {
+    refresh() {
+      const source = field.value;
+      if (!language || painted === source) return;
+      painted = source;
+      if (!source || source.length > 20000) {
+        layer.hidden = true;
+        layer.replaceChildren();
+        return;
+      }
+      renderCode(layer, source, language, false);
+      layer.hidden = false;
+      this.syncScroll();
+    },
+    syncScroll() {
+      layer.scrollTop = field.scrollTop;
+      layer.scrollLeft = field.scrollLeft;
+    },
+  };
+
+  const size = document.querySelector(".coding-box__size");
+  if (!size) return;
+  const shorter = document.querySelector("#code-shorter");
+  const taller = document.querySelector("#code-taller");
+  function updateLimits() {
+    if (!field.offsetHeight) return;
+    const style = getComputedStyle(field);
+    shorter.disabled = field.offsetHeight <= Math.round(parseFloat(style.minHeight));
+    taller.disabled = field.offsetHeight >= Math.round(parseFloat(style.maxHeight));
+  }
+  function resize(lines) {
+    const lineHeight = parseFloat(getComputedStyle(field).lineHeight);
+    field.style.height = (field.offsetHeight + lines * lineHeight) + "px";
+    updateLimits();
+  }
+  shorter.addEventListener("click", () => resize(-4));
+  taller.addEventListener("click", () => resize(4));
+  size.hidden = false;
+  if (window.ResizeObserver) new ResizeObserver(updateLimits).observe(field);
 })();

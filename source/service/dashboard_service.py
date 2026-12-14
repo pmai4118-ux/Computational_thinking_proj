@@ -557,7 +557,8 @@ class DashboardService:
         )
 
         # Collect prior calendar years that actually contain activity data.
-        all_activity_dates = set(answers_by_day.keys()) | set(sessions_by_day.keys())
+        practice_days = activity.days
+        all_activity_dates = practice_days | sessions_by_day.keys()
         available_years = tuple(
             sorted(
                 {d.year for d in all_activity_dates if d.year < today_vn.year},
@@ -681,7 +682,7 @@ class DashboardService:
             for tier in DIFFICULTY_ORDER
         )
 
-        progress = practice_progress(set(answers_by_day), today_vn, goal)
+        progress = practice_progress(practice_days, today_vn, goal)
         suggestion = None
         if goal and self._goals and not resume_session_id:
             suggestion = self._goals.suggest(
@@ -723,10 +724,10 @@ class DashboardService:
             total_activities_52w=total_window,
             total_activities_90d=total_90d,
             days=tuple(heatmap_days),
-            total_active_days_52w=sum(window_start <= day <= window_end for day in answers_by_day),
+            total_active_days_52w=sum(window_start <= day <= window_end for day in practice_days),
             total_active_days_90d=sum(
                 window_end - timedelta(days=HEATMAP_RECENT_DAYS - 1) <= day <= window_end
-                for day in answers_by_day
+                for day in practice_days
             ),
             selected_year=selected_year,
             available_years=available_years,

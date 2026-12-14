@@ -10,12 +10,12 @@ const script = fs.readFileSync(
   path.join(__dirname, "../../source/view/static/js/workspace.js"), "utf8"
 );
 
-function browser({ api, index = 0, leaveControls = true, i18n, initialText = "" }) {
+function browser({ api, index = 0, leaveControls = true, i18n, initialText = "", storage = new Map(), clipboard }) {
   const handlers = new Map();
   const timers = new Map();
   const elements = new Map();
-  const storage = new Map();
   let nextTimer = 1;
+  let submissionCounter = 0;
   let navigation = null;
   let activeElement = null;
 
@@ -38,6 +38,9 @@ function browser({ api, index = 0, leaveControls = true, i18n, initialText = "" 
     currentIndex: String(index), answerId: "",
   };
   element("#workspace-error").hidden = true;
+  element("#workspace-error-actions").hidden = true;
+  element("#continue-saved").hidden = true;
+  element("#reload-session").hidden = true;
   element("#workspace-status").hidden = true;
   element("#answer-text").value = initialText;
   element("#server-save-toast").hidden = true;
@@ -60,7 +63,7 @@ function browser({ api, index = 0, leaveControls = true, i18n, initialText = "" 
   const window = {
     __I18N__: i18n,
     InterviewApi: api,
-    crypto: { randomUUID: () => "submission-1" },
+    crypto: { randomUUID: () => `submission-${++submissionCounter}` },
     sessionStorage,
     addEventListener(name, callback) { handlers.set(`window:${name}`, callback); },
     setTimeout(callback, delay) {
@@ -69,7 +72,7 @@ function browser({ api, index = 0, leaveControls = true, i18n, initialText = "" 
       return id;
     },
     clearTimeout: (id) => timers.delete(id),
-    location: { origin: "http://localhost", assign(url) { navigation = url; } },
+    location: { origin: "http://localhost", assign(url) { navigation = url; }, reload() { navigation = "reload"; } },
   };
 
   vm.runInNewContext(script, {
@@ -82,13 +85,13 @@ function browser({ api, index = 0, leaveControls = true, i18n, initialText = "" 
         addEventListener(name, callback) { this[`on${name}`] = callback; },
       }),
     },
-    sessionStorage, URL, TextDecoder,
+    sessionStorage, URL, TextDecoder, navigator: { clipboard },
     Date: { now: () => 1000 }, Math, JSON, Number, String, Boolean, Error,
     encodeURIComponent,
   });
 
   return {
-    element, handlers, timers, sessionStorage,
+    element, handlers, timers, sessionStorage, api,
     get activeElement() { return activeElement; },
     async fireTimer(delay) {
       const match = [...timers.entries()].find(([, timer]) => timer.delay === delay);
@@ -106,6 +109,11 @@ const input = (page, text) => {
 };
 
 const openLeave = (page) => page.handlers.get("#workspace-back:click")({ preventDefault() {} });
+const submitAnswer = page => page.handlers.get("#answer-form:submit")({ preventDefault() {} });
+const draftLabel = page => page.element("#draft-label").textContent;
+const tick = () => new Promise(setImmediate);
+const draftKey = "draft:session-1:question-1";
+const submissionKey = "submission:session-1:question-1";
 
 test("draft autosaves to the session API after typing", async () => {
   const saves = [];
@@ -117,10 +125,123 @@ test("draft autosaves to the session API after typing", async () => {
   assert.equal(saves[0][1].question_id, "question-1");
   assert.equal(saves[0][1].text, "Bản nháp đã nhập");
   assert.equal(page.element("#server-save-toast-text").textContent, "Đã lưu bản nháp");
-  assert.equal(page.element("#server-save-notice").textContent, "Đã lưu bản nháp");
+  assert.equal(draftLabel(page), "Đã lưu bản nháp");
   assert.equal(page.element("#server-save-toast").hidden, false);
   await page.fireTimer(4000);
   assert.equal(page.element("#server-save-toast").hidden, true);
+  assert.equal(draftLabel(page), "Đã lưu bản nháp");
+  input(page, "");
+  await page.fireTimer(600);
+  assert.equal(saves[1][1].text, "");
+  assert.equal(draftLabel(page), "Tự lưu khi nhập");
+  assert.equal(page.element("#server-save-toast").hidden, true);
+});
+
+for (const fails of [false, true]) {
+  test(`late autosave ${fails ? "failure" : "success"} cannot settle a newer edit even with identical text`, async () => {
+    let finish;
+    const page = browser({ api: { saveDraft: () => new Promise((resolve, reject) => {
+      finish = fails ? () => reject(new Error("offline")) : resolve;
+    }) } });
+    input(page, "First");
+    const pending = page.fireTimer(600);
+    await tick();
+    assert.equal(draftLabel(page), "Đang lưu bản nháp…");
+    input(page, "Second");
+    input(page, "First");
+    finish();
+    await pending;
+    assert.equal(draftLabel(page), "Bản nháp chưa lưu xong");
+    assert.equal(page.element("#server-save-toast").hidden, true);
+    assert.equal(page.element("#workspace-error").hidden, true);
+    let warned = false;
+    page.handlers.get("window:beforeunload")({ preventDefault() { warned = true; } });
+    assert.ok(warned);
+  });
+}
+
+test("draft failure before submission preserves prose and code through reload and manual retry", async () => {
+  const storage = new Map();
+  const api = { saveDraft: async () => { throw new Error("offline"); } };
+  let submissions = 0;
+  api.submitAnswer = async () => { submissions++; };
+  const page = browser({ api, storage, initialText: "Older server draft" });
+  page.element("#answer-code").value = "return 1";
+  input(page, "Newer");
+  const combined = "Newer\n\n```python\nreturn 1\n```";
+  await submitAnswer(page);
+  assert.equal(submissions, 0);
+  assert.equal(storage.get(draftKey), combined);
+  assert.equal(page.element("#answer-code").readOnly, false);
+  assert.equal(page.element("#submit-answer").disabled, false);
+  assert.equal(page.element("#workspace-error-actions").hidden, false);
+  assert.equal(page.element("#retry-save-draft-btn").hidden, false);
+  assert.equal(draftLabel(page), "Chưa lưu được bản nháp");
+  const other = browser({ api, storage: new Map(storage), initialText: "Different server draft" });
+  assert.equal(other.element("#answer-text").value, "Different server draft");
+  assert.equal(other.timers.size, 0);
+  const restored = browser({ api, storage, initialText: "Older server draft" });
+  assert.equal(draftLabel(restored), "Nháp trên trình duyệt");
+  assert.equal(restored.element("#answer-code").value, "return 1");
+  assert.equal(restored.element("#answer-text").value, "Newer");
+  await restored.fireTimer(600);
+  assert.equal(restored.element("#workspace-error").hidden, false);
+  const saves = [];
+  api.saveDraft = async (_, draft) => saves.push(draft.text);
+  await restored.handlers.get("#retry-save-draft-btn:click")();
+  assert.deepEqual(saves, [combined]);
+  assert.equal(draftLabel(restored), "Đã lưu bản nháp");
+  assert.equal(restored.element("#workspace-error").hidden, true);
+  assert.equal(restored.element("#workspace-error-actions").hidden, true);
+  assert.equal(restored.element("#workspace-status").hidden, true);
+  assert.equal(submissions, 0);
+});
+
+test("an expired login during an in-flight save cancels the queued submission and preserves the latest edit", async () => {
+  let fail, submissions = 0;
+  const page = browser({ api: {
+    saveDraft: () => new Promise((_, reject) => { fail = reject; }),
+    submitAnswer: async () => { submissions++; },
+  } });
+  input(page, "Older");
+  const saving = page.fireTimer(600);
+  await tick();
+  input(page, "Keep the latest");
+  const submitting = submitAnswer(page);
+  fail(Object.assign(new Error("expired"), { status: 401 }));
+  await Promise.all([saving, submitting]);
+  assert.equal(submissions, 0);
+  assert.equal(page.sessionStorage.getItem(draftKey), "Keep the latest");
+  assert.equal(draftLabel(page), "Đang chuyển tới trang đăng nhập…");
+  assert.equal(page.element("#workspace-error").hidden, true);
+});
+
+test("a late manual retry failure cannot replace a newer save or submission state", async () => {
+  let failRetry, finishSubmit;
+  const page = browser({ api: {
+    saveDraft: async () => { throw new Error("offline"); },
+    submitAnswer: () => new Promise(resolve => { finishSubmit = resolve; }),
+    nextQuestion: async () => ({ progress: { answered_count: 1, total_questions: 4 } }),
+  } });
+  input(page, "First");
+  await page.fireTimer(600);
+  assert.equal(page.element("#workspace-error").hidden, false);
+  page.api.saveDraft = () => new Promise((_, reject) => { failRetry = reject; });
+  const pending = page.handlers.get("#retry-save-draft-btn:click")();
+  await tick();
+  assert.equal(draftLabel(page), "Đang lưu bản nháp…");
+  input(page, "Second");
+  page.api.saveDraft = async () => {};
+  const submitting = submitAnswer(page);
+  failRetry(new Error("offline"));
+  await pending;
+  await tick();
+  assert.equal(page.element("#workspace-error").hidden, true);
+  assert.equal(page.element("#server-save-toast").hidden, true);
+  assert.equal(draftLabel(page), "Đang gửi câu trả lời…");
+  finishSubmit();
+  await submitting;
+  assert.equal(draftLabel(page), "Đã nộp bài");
 });
 
 test('locale guard waits for the latest draft, then permits exactly the approved navigation', async () => {
@@ -240,20 +361,113 @@ test("final answer opens the summary only after the session count is complete", 
   assert.equal(page.navigation, "/sessions/session-1/summary");
 });
 
-test("a failed advance after saving prevents a duplicate submission", async () => {
+test("a rejected submission is editable and retrying the same text reuses the submission ID", async () => {
+  const attempts = [];
+  const en = require("../../source/view/locales/en.json");
+  const page = browser({
+    i18n: { t: key => en[key], registerGuard() {}, getLocale: () => "en" },
+    api: {
+      saveDraft: async () => {},
+      submitAnswer: async (_, payload) => {
+        attempts.push(payload);
+        if (attempts.length === 1) throw Object.assign(new Error("Rejected"), { status: 422 });
+      },
+      nextQuestion: async () => ({ progress: { answered_count: 1, total_questions: 4 } }),
+    },
+  });
+  input(page, "My answer");
+  await page.fireTimer(600);
+  assert.equal(draftLabel(page), "Draft saved");
+  await submitAnswer(page);
+  assert.equal(draftLabel(page), "Answer not submitted");
+  assert.equal(page.element("#workspace-status").hidden, true);
+  assert.equal(page.element("#server-save-toast").hidden, true);
+  assert.equal(page.element("#answer-text").readOnly, false);
+  assert.equal(page.element("#submit-answer").hidden, false);
+  assert.equal(page.element("#retry-save-draft-btn").hidden, true);
+  assert.equal(page.sessionStorage.getItem(draftKey), "My answer");
+  const pending = JSON.parse(page.sessionStorage.getItem(submissionKey));
+  await submitAnswer(page);
+  assert.equal(attempts.length, 2);
+  assert.equal(attempts[1].client_submission_id, pending.id);
+  assert.equal(attempts[1].text, pending.text);
+  assert.equal(draftLabel(page), "Answer submitted");
+  assert.equal(page.sessionStorage.getItem(submissionKey), null);
+  assert.equal(page.sessionStorage.getItem(draftKey), null);
+  assert.equal(page.element("#workspace-error").hidden, true);
+});
+
+test("an unconfirmed submission keeps a copyable draft, blocks duplicate actions and offers reload", async () => {
+  const calls = [];
+  const copied = [];
+  const page = browser({ clipboard: { writeText: async text => copied.push(text) }, api: {
+    saveDraft: async () => calls.push("draft"),
+    submitAnswer: async () => { calls.push("submit"); throw new Error("offline"); },
+  } });
+  input(page, "Uncertain");
+  await submitAnswer(page);
+  assert.equal(draftLabel(page), "Chưa xác nhận đã nộp");
+  assert.equal(page.element("#answer-text").readOnly, true);
+  assert.equal(page.element("#submit-answer").hidden, true);
+  assert.equal(page.element("#retry-save-draft-btn").hidden, true);
+  assert.equal(page.element("#workspace-error-actions").hidden, false);
+  assert.equal(page.element("#reload-session").hidden, false);
+  assert.match(page.element("#workspace-error").textContent, /Tải lại trang/);
+  assert.equal(page.sessionStorage.getItem(draftKey), "Uncertain");
+  assert.ok(page.sessionStorage.getItem(submissionKey));
+  await page.handlers.get("#copy-draft-btn:click")();
+  assert.deepEqual(copied, ["Uncertain"]);
+  assert.equal(page.element("#copy-draft-label").textContent, "Đã sao chép bản nháp");
+  await submitAnswer(page);
+  await page.handlers.get("#retry-save-draft-btn:click")();
+  assert.deepEqual(calls, ["draft", "submit"]);
+  page.handlers.get("#reload-session:click")();
+  assert.equal(page.navigation, "reload");
+});
+
+test("a failed retry keeps English recovery controls and reports unavailable clipboard access", async () => {
+  const en = require("../../source/view/locales/en.json");
+  const page = browser({
+    i18n: { t: key => en[key], registerGuard() {}, getLocale: () => "en" },
+    api: { saveDraft: async () => { throw new Error("Offline"); } },
+  });
+  input(page, "Keep this draft");
+  await page.fireTimer(600);
+  await page.handlers.get("#retry-save-draft-btn:click")();
+  assert.equal(draftLabel(page), "Draft not saved");
+  assert.equal(page.element("#retry-save-draft-btn").disabled, false);
+  assert.equal(page.element("#workspace-error-actions").hidden, false);
+  assert.match(page.element("#workspace-error").textContent, /Retry saving the draft/);
+  await page.handlers.get("#copy-draft-btn:click")();
+  assert.equal(page.element("#copy-draft-label").textContent, "Select and copy your answer manually");
+  assert.equal(page.element("#answer-text").value, "Keep this draft");
+});
+
+test("a failed advance after saving retries only the advance", async () => {
   let submits = 0;
+  let advances = 0;
   const page = browser({ api: {
     saveDraft: async () => {},
     submitAnswer: async () => { submits += 1; },
-    nextQuestion: async () => { throw new Error("Kết nối bị ngắt"); },
+    nextQuestion: async () => {
+      if (++advances === 1) throw new Error("Kết nối bị ngắt");
+      return { progress: { answered_count: 1, total_questions: 4 } };
+    },
   } });
   input(page, "Câu đã lưu ở máy chủ");
   await page.handlers.get("#answer-form:submit")({ preventDefault() {} });
   assert.equal(submits, 1);
   assert.equal(page.element("#submit-answer").hidden, true);
   assert.equal(page.element("#answer-text").readOnly, true);
-  assert.match(page.element("#workspace-status").textContent, /Tải lại trang/);
-  assert.ok(page.element("#workspace-status").inserted);
+  assert.equal(draftLabel(page), "Đã nộp bài");
+  assert.equal(page.element("#workspace-status").hidden, true);
+  assert.equal(page.element("#workspace-error-actions").hidden, true);
+  assert.equal(page.element("#continue-saved").hidden, false);
+  await submitAnswer(page);
+  await page.handlers.get("#continue-saved:click")({ preventDefault() {} });
+  assert.equal(submits, 1);
+  assert.equal(advances, 2);
+  assert.equal(page.navigation, "/sessions/session-1");
 });
 
 test("beforeunload warns while an unsaved draft is dirty", () => {
@@ -806,7 +1020,7 @@ test("2-step Ctrl+Enter from #answer-code does not insert newline, restores focu
   assert.equal(page.navigation, "/sessions/session-1");
 });
 
-test("question_bank.js blocks stray '/' input within 60ms of '/' shortcut and Escape closes drawer restoring opener focus", () => {
+test("question_bank.js filters by multiple difficulties, handles '/' and restores focus on Escape", () => {
   const qbScript = fs.readFileSync(
     path.join(__dirname, "../../source/view/static/js/question_bank.js"), "utf8"
   );
@@ -859,13 +1073,13 @@ test("question_bank.js blocks stray '/' input within 60ms of '/' shortcut and Es
 
   drawer.showModal = () => { drawer.open = true; };
   drawer.close = () => { drawer.open = false; };
-  const slider = makeNode("INPUT", "qb-difficulty");
-  slider.getClientRects = () => [{}];
-  const difficultyValue = makeNode("OUTPUT", "qb-difficulty-value");
-  const levels = ["all", "foundational", "applied", "intermediate", "advanced"].map((level, i) => {
-    const node = makeNode("SPAN");
-    node.dataset.level = level;
-    node.dataset.label = ["Mọi độ khó", "Nền tảng", "Vận dụng", "Trung bình", "Nâng cao"][i];
+  const difficulty = makeNode("DETAILS", "qb-difficulty");
+  const trigger = makeNode("SUMMARY", "qb-difficulty-trigger");
+  trigger.getClientRects = () => [{}];
+  const difficultyValue = makeNode("SPAN", "qb-difficulty-value");
+  const levels = ["foundational", "applied"].map(level => {
+    const node = makeNode("INPUT");
+    node.value = level;
     return node;
   });
 
@@ -880,7 +1094,8 @@ test("question_bank.js blocks stray '/' input within 60ms of '/' shortcut and Es
     "qb-filter-scroll": makeNode("DIV", "qb-filter-scroll"),
     "qb-search-input": searchInput,
     "qb-search-clear": makeNode("BUTTON", "qb-search-clear"),
-    "qb-difficulty": slider,
+    "qb-difficulty": difficulty,
+    "qb-difficulty-trigger": trigger,
     "qb-difficulty-value": difficultyValue,
     "qb-modal": drawer,
     "qb-drawer-meta": makeNode("DIV", "qb-drawer-meta"),
@@ -910,7 +1125,7 @@ test("question_bank.js blocks stray '/' input within 60ms of '/' shortcut and Es
       getElementById: (id) => byId[id] || null,
       querySelectorAll: (sel) => {
         if (sel === ".qb-chip") return [];
-        if (sel === ".qb-scale [data-level]") return levels;
+        if (sel === ".qb-difficulty-checkbox") return levels;
         if (sel === ".js-qb-detail") return [openerBtn];
         return [];
       },
@@ -932,30 +1147,35 @@ test("question_bank.js blocks stray '/' input within 60ms of '/' shortcut and Es
 
   vm.runInNewContext(qbScript, sandbox);
 
-  assert.equal(difficultyValue.value, "Mọi độ khó");
+  assert.equal(difficultyValue.textContent, "");
+  difficulty.open = true;
   searchInput.value = "mutable";
-  for (const [index, label] of [["3", "Trung bình"], ["4", "Nâng cao"]]) {
-    slider.value = index;
-    slider.emit("input");
-    assert.equal(difficultyValue.value, label);
-    assert.equal(byId["qb-empty-level"].hidden, false);
-    assert.equal(byId["qb-empty"].hidden, true);
-  }
+  levels[1].checked = true;
+  levels[1].emit("change");
+  assert.equal(difficultyValue.textContent, "Vận dụng");
+  assert.equal(card.hidden, true);
+  assert.equal(byId["qb-empty-level"].hidden, false);
+  assert.equal(byId["qb-empty"].hidden, true);
+  assert.equal(difficulty.open, true);
+  docHandlers.get("keydown")({ key: "Escape", preventDefault() {}, stopPropagation() {} });
+  assert.equal(difficulty.open, false);
+  assert.equal(activeElement, trigger);
+  assert.equal(levels[1].checked, true);
   byId["qb-reset-level"].emit("click");
   assert.equal(searchInput.value, "mutable");
-  assert.equal(difficultyValue.value, "Mọi độ khó");
+  assert.equal(difficultyValue.textContent, "");
   assert.equal(byId["qb-empty-level"].hidden, true);
-  assert.equal(activeElement, slider);
-  slider.value = "2";
-  slider.emit("input");
-  assert.equal(difficultyValue.value, "Vận dụng");
-  assert.equal(card.hidden, true);
-  slider.value = "1";
-  slider.emit("input");
-  assert.equal(difficultyValue.value, "Nền tảng");
+  assert.equal(activeElement, trigger);
+  levels[0].checked = true;
+  levels[0].emit("change");
+  assert.equal(difficultyValue.textContent, "Nền tảng");
+  assert.equal(card.hidden, false);
+  levels[1].checked = true;
+  levels[1].emit("change");
+  assert.equal(difficultyValue.textContent, "Nền tảng, Vận dụng");
   assert.equal(card.hidden, false);
   byId["qb-reset-filters"].emit("click");
-  assert.equal(difficultyValue.value, "Mọi độ khó");
+  assert.equal(difficultyValue.textContent, "");
 
   // Press '/' outside editable -> focuses #qb-search-input and strips stray '/' within 60ms.
   activeElement = openerBtn;

@@ -66,7 +66,7 @@
       ['✓ Bài đã lưu', 'Đối chiếu rubric', 'Kết quả'].forEach((label, index) => {
         steps.children[index].textContent = localeText(label);
       });
-      eyebrow.textContent = assessment ? localeText("Đang xử lý bài làm") : kind === "saving" ? localeText("Lưu câu trả lời") : localeText("Chuẩn bị nội dung");
+      eyebrow.textContent = assessment ? localeText("Đang xử lý bài làm") : kind === "saving" ? localeText("Gửi câu trả lời") : localeText("Chuẩn bị nội dung");
       title.textContent = options.title || (assessment ? localeText("AI đang đối chiếu bài làm") : localeText("Đang tải nội dung"));
       description.textContent = options.description || (assessment ? localeText("Bài đã lưu. Bạn có thể quay lại trang này để xem kết quả.") : localeText("Chỉ một chút nữa, nội dung của bạn đang được chuẩn bị."));
       steps.hidden = !assessment;

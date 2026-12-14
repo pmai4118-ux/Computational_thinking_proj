@@ -1,4 +1,4 @@
-"""One owner-scoped view of submitted answers, shared by study and dashboard."""
+"""One owner's submitted answers for the dashboard, learning path and badges."""
 
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -31,6 +31,7 @@ class PracticeActivity:
 
     @property
     def days(self) -> set[date]:
+        """Count every submission date in Vietnam, including older revisions."""
         return {utc(a.submitted_at).astimezone(VIETNAM_TZ).date()
                 for answers in self.answers.values() for a in answers}
 

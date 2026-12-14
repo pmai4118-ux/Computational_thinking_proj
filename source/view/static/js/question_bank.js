@@ -18,6 +18,8 @@
   const languageSelect = $('qb-language');
   const clearSearchBtn = $('qb-search-clear');
   const difficulty = $('qb-difficulty');
+  const difficultyTrigger = $('qb-difficulty-trigger');
+  const difficultyValue = $('qb-difficulty-value');
   const filterToggle = $('qb-filter-toggle');
   const filterPanel = $('qb-filter-panel');
   const filterCount = $('qb-filter-count');
@@ -229,8 +231,8 @@
     filterToggle.setAttribute('aria-expanded', String(open));
   }
 
-  function updateActiveFilters() {
-    const chosenLevels = selectedDifficulties();
+  function updateActiveFilters(chosenLevels) {
+    difficultyValue.textContent = chosenLevels.map(level => MSG.difficultyLabels[level]).join(', ');
     const count = Number(category !== 'all') + Number(chosenLevels.length > 0);
     if (filterCount) {
       filterCount.textContent = count ? `(${count})` : '';
@@ -244,7 +246,7 @@
     const langVal = document.documentElement.lang;
     const chosenLevels = selectedDifficulties();
     updateClearSearch();
-    updateActiveFilters();
+    updateActiveFilters(chosenLevels);
     let count = 0;
     cards.forEach(card => {
       const matchesDifficulty = chosenLevels.length === 0 || chosenLevels.includes(card.dataset.difficulty);
@@ -342,11 +344,18 @@
   }
   if (languageSelect) languageSelect.addEventListener('change', () => filter());
   difficultyCheckboxes.forEach(cb => cb.addEventListener('change', () => filter()));
+  function dismissDifficulty(event) {
+    if (difficulty.open && (event.target === difficulty || !difficulty.contains(event.target))) {
+      difficulty.open = false;
+    }
+  }
+  document.addEventListener('click', dismissDifficulty);
+  document.addEventListener('focusin', dismissDifficulty);
+
   $('qb-reset-level').addEventListener('click', () => {
     difficultyCheckboxes.forEach(cb => { cb.checked = false; });
     filter();
-    const firstBox = difficultyCheckboxes[0];
-    if (firstBox && firstBox.getClientRects().length) firstBox.focus();
+    if (difficultyTrigger.getClientRects().length) difficultyTrigger.focus();
     else filterToggle.focus();
   });
   function clearFilters({ clearSearch = false } = {}) {
@@ -378,6 +387,13 @@
   );
 
   document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && difficulty.open) {
+      event.preventDefault();
+      event.stopPropagation();
+      difficulty.open = false;
+      difficultyTrigger.focus();
+      return;
+    }
     if (event.key === 'Escape' && isDrawerShown()) {
       event.preventDefault();
       event.stopPropagation();
