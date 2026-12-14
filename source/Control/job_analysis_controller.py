@@ -262,8 +262,8 @@ class JDLearningSeedDTO(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     analysis_id: str
-    recommended_language: Literal["python", "java"]
-    recommended_track: Literal["python_backend", "java_backend"]
+    recommended_language: Literal["python", "java"] | None
+    recommended_track: Literal["python_backend", "java_backend"] | None
     target_lesson_ids: tuple[str, ...] = ()
     lesson_priorities: dict[str, float] = Field(default_factory=dict)
     lesson_reasons: dict[str, tuple[str, ...]] = Field(default_factory=dict)
@@ -595,11 +595,6 @@ class JobAnalysisController:
         rec = report.record
         posting = rec.posting
         ai_enrichment = rec.ai_enrichment
-        rec_lang = (
-            report.preparation_pack.recommended_language
-            if report.preparation_pack is not None
-            else "python"
-        )
         return JobAnalysisDetailDTO(
             analysis_id=posting.id,
             title=posting.title,
@@ -660,7 +655,6 @@ class JobAnalysisController:
             ),
             preparation_pack=cls._prep_pack_to_dto(report.preparation_pack),
             primary_cta_url=f"/setup?jd_analysis_id={posting.id}",
-            learning_path_cta_url=f"/learning-path?jd_analysis_id={posting.id}&language={rec_lang}",
         )
 
     def _resolve_display_title_for_owner(

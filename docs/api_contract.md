@@ -166,7 +166,7 @@ uv run --locked python -m pytest test/test_api_contract.py
 
 The existing interview DTOs remain unchanged. New endpoints:
 `GET /api/learning-paths/catalog`, `GET /api/learning-paths/markdown`, and
-`POST /api/learning-paths/plan`. The page is `/learning-path`.
+`POST /api/learning-paths/plan`. The former page now redirects to the dashboard.
 
 Plan input is `LearningPlanRequest` in `source/Model/learning_path.py`:
 confirmed goal, track/mode, integer hours/week and weeks, optional target and
@@ -193,6 +193,22 @@ evaluate. Summary giữ tối đa hai lượt đánh giá đồng thời, gộp 
 thái chồng nhau và giữ nguyên bài gốc khi provider lỗi.
 
 
+## Luyện lại từ một bản nộp · 14/12/2026
+
+`POST /api/questions/{question_id}/repractice` nhận JSON gồm `session_id`,
+`answer_id`, `revision`, `evaluation_id`, `evaluation_version` và `criterion_id`.
+Hai số phiên bản là số nguyên dương. `session_id` là phiên gốc.
+Tổng kết cung cấp thêm `evaluation_version` trong từng nhận xét.
+Trang xem căn cứ dùng `version` của kết quả đã lưu.
+
+- Trả 200 với `session_id` và `redirect_url` của phiên đơn. Gửi lại cùng nguồn, tiêu chí và phiên bản câu hỏi khi lượt trước đang mở sẽ trả về lượt đang mở.
+- Trả 403 nếu khác chủ, 404 nếu phiên hoặc câu hỏi không khả dụng, 409 khi bản nộp, kết quả hay tiêu chí không còn hợp lệ, 422 nếu sai cấu trúc.
+- Service kiểm tra phiên gốc đã hoàn tất hoặc kết thúc sớm và đối chiếu đúng bản nộp cùng kết quả đã chấm. Câu mới dùng cùng hướng, ngôn ngữ và ưu tiên phiên bản gốc còn được phép sử dụng. Chỉ mở câu đã duyệt có nguồn xác minh và rubric đã duyệt.
+- `GET /api/dashboard` thêm `suggestion.repractice` khi đề xuất gắn được với đúng câu đã chấm. Form `POST /goals/practice` gửi `source_answer`, `source_revision` và `source_criterion` để phát hiện đề xuất đã đổi. Server đọc lại nguồn trước khi mở.
+- `GET /api/sessions/{session_id}/summary` thêm `repractice`. Khi có đối chiếu, trường này gồm `source`, `label`, `before`, `after`, `maximum`, `improved` và `status`. Trạng thái gồm `pending`, `failed`, `changed`, `missing` và `ready`. Điểm chưa đủ căn cứ giữ `null`. Phiên luyện độc lập có `repractice=null`.
+- `Session.repractice` lưu liên kết nguồn bất biến trong cột SQLite `sessions.repractice_json` cùng giao dịch tạo phiên. Phiên cũ nhận `NULL`. `ContentRepository.get_question(..., active_only=True)` dùng khi cần chọn lại phiên bản nguồn có quyền mở. Giá trị mặc định tiếp tục cho phép đọc nội dung lịch sử.
+- Huy hiệu `improved-revision` và tổng kết dùng chung [phép đối chiếu](../source/service/repractice.py). Mỗi cặp mã bài gốc và revision chỉ đóng góp một lần dù luyện nhiều lần hoặc tăng ở nhiều tiêu chí. Xem [nghiệm thu](REPRACTICE_VERIFICATION.md).
+
 <a id="practice-goals"></a>
 ## Mục tiêu và tiến độ luyện tập — 12/12/2026
 
@@ -215,12 +231,36 @@ có hiệu lực từ thứ Hai tiếp theo và giữ nguyên số giờ học.
 
 | Yêu cầu | Kết quả |
 | --- | --- |
+| `GET /api/learning-paths/basis` | Nhận tùy chọn `language`, `jd_analysis_id`. Trả `criteria`, `requirements` kèm trích dẫn, offset và `lesson_ids`, `focus_lesson_ids`, `language`, `required_technology`, `jd_analysis_id`. JD ngoài quyền truy cập trả 404. |
 | `GET /api/learning-paths/active?language=java` | Giữ các trường cũ, thêm `settings`, `goal`, `progress`, `resume_session_id`, `scope` cho bản nháp và `study`. Có thể bỏ `language`. |
 | `POST /api/learning-paths/plan?language=java&preview=true` | Tính dự kiến, không ghi kế hoạch hoặc tiến độ. Trả `preview_key`, `replaces_plan` và `pace` khi khớp hướng. Cho phép thiếu xác nhận. |
-| `POST /api/learning-paths/plan?language=java&preview_key=…` | Gửi lại lựa chọn với `confirm_goal=true`. Tính lại và trả 409 nếu dữ liệu đã đổi. Áp dụng kế hoạch cùng tiến độ trong một giao dịch. Client cũ gửi xác nhận trực tiếp vẫn tạo được kế hoạch độc lập. |
+| `POST /api/learning-paths/plan?language=java&preview_key=…` | Gửi lại lựa chọn với `confirm_goal=true`. Tính lại và trả 409 nếu dữ liệu đã đổi. Áp dụng kế hoạch cùng tiến độ trong một giao dịch. Client cũ chỉ có thể xác nhận trực tiếp lần đầu. Thay kế hoạch đã lưu mà thiếu `preview_key` trả 409. |
 | `POST /api/learning-paths/link` | Tham số `language`, `plan_id` chọn bản độc lập cùng hướng và phiên bản danh mục để gắn với mục tiêu. |
-| `POST /api/learning-paths/practice` | Tham số `language`, `plan_id`, `lesson_id`, `question_id`, `version`. Ưu tiên phiên dở đã lưu. Kiểm tra lại nhiệm vụ, trả `redirect_url` hoặc 409 khi đã đổi. Biểu mẫu `/goals/practice` nhận cùng thông tin, suy ra công nghệ từ kế hoạch trên Hôm nay. |
-| `PUT /api/learning-paths/progress` | Hỗ trợ `plan_id`, `catalog_version` để từ chối bản cũ. Chỉ cập nhật tự học. Khóa `question:` do client gửi trả 422. |
+| `POST /api/learning-paths/practice` | Tham số `language`, `plan_id`, `lesson_id`, `question_id`, `version`. Ưu tiên phiên dở đã lưu. Kiểm tra lại nhiệm vụ, trả `redirect_url` hoặc 409 khi đã đổi. Chỉ dùng qua API. Biểu mẫu luyện tập ở Dashboard dùng câu gợi ý của mục tiêu tuần. |
+| `PUT /api/learning-paths/progress` | Bắt buộc gửi `language` của học liệu đã chọn. Kiểm tra `plan_id`, `catalog_version` để từ chối bản cũ. Chỉ cập nhật tự học. Khóa `question:` do client gửi trả 422. |
+
+Cập nhật 14/12/2026 sau khi gỡ Lộ trình khỏi giao diện
+
+- Giữ API lập kế hoạch, danh mục, tiến độ và dữ liệu đã lưu. Đường dẫn cũ `GET /learning-path` trả 303 đến `/dashboard` khi đã đăng nhập. Liên kết quay về từ đăng nhập cũng trỏ đến Dashboard. Không ghi khi truy cập.
+- Trang JD giữ nút mở phiên luyện. Trường `learning_path_cta_url` của kết quả JD giữ kiểu chuỗi và trả chuỗi rỗng. Dữ liệu ánh xạ JD vẫn dùng được qua API.
+- Dashboard HTML, cập nhật nền, cài đặt tài khoản và biểu mẫu luyện tập dùng `include_study=false`. Với `GET /api/dashboard`, mặc định vẫn là `true` cho client cũ. Khi tắt, Service bỏ qua việc đọc kế hoạch. `study` chỉ có thể là `null` hoặc trạng thái `empty` kèm `review` để mở lại bài làm. Phiên đã lưu dở vẫn được ưu tiên.
+- `POST /goals/practice` không tạo phiên từ `plan_id`. Liên kết cũ từ mục tiêu không dẫn về trang lập kế hoạch. Trang kết quả phiên không gọi chức năng đối chiếu kế hoạch.
+
+Quy tắc lập kế hoạch còn được hỗ trợ qua API
+
+Khi chưa có lựa chọn hay kế hoạch, `active.language` có thể là null.
+Chế độ mặc định là `personalized`. Khi tạo kế hoạch, cần công nghệ được chọn,
+ID bài xác định được công nghệ hoặc một công nghệ bắt buộc duy nhất từ JD.
+Nếu thiếu, trả 422. Mặc định của API đọc danh mục cũ không áp dụng cho lập lịch.
+Trong luồng lập lịch, ánh xạ AI chỉ nhận mã chủ đề thuộc danh sách cho phép
+và trích dẫn. Service lấy các mã kỹ năng từ bảng đối chiếu của chủ đề, kiểm tra
+vị trí trích dẫn, đọc mục và mệnh đề trong JD gốc, phân loại `must_have`, `nice_to_have`,
+`unknown`. AI không gửi mức yêu cầu cho ánh xạ. Yêu cầu chưa rõ và tiêu chí
+`insufficient_evidence` không tự tạo điểm yếu. `basis` thuộc dữ liệu kiểm tra
+khi áp dụng preview. `outside_selection` liệt kê các bài nằm ngoài mục tiêu đã chọn.
+Khi danh mục đổi phiên bản, chỉ giữ dấu hoàn thành bài có ID tương thích.
+`study.lesson_count` và `study.finished_count` tính trên các bài của kế hoạch.
+Dashboard có thể trả `study.review` gồm `session_id`, `title` để xem lại bài làm.
 
 `study` trên dashboard và kế hoạch có các trạng thái `empty`, `independent`,
 `active`, `deferred`, `complete`, `outdated`. Dashboard trả `unavailable` nếu
@@ -242,6 +282,12 @@ kể cả ở lần đầu. Client cũ bỏ qua trường này vẫn dùng quy t
 - `progress` gồm `active_days`, `available_days` (còn có thể luyện, kể cả hôm nay
   nếu chưa nộp), `practiced_today`, `next_monday`, `remaining_days` và `percent`.
   Hai trường cuối bằng `null` khi chưa đặt mục tiêu. Phần trăm làm tròn và tối đa 100.
+  Trường bổ sung `progress.week_share_percent` luôn bằng `round(100 * active_days / 7)`.
+  Thanh Nhịp luyện tập dùng tỷ lệ này khi chưa có mục tiêu. Khi đã có mục tiêu,
+  Dashboard dùng `percent` theo số ngày người học chọn.
+- `progress.current_week_streak` và `progress.longest_week_streak` là số tuần liên tiếp hiện tại và kỷ lục. Một ngày nộp bài trong tuần là đủ, độc lập với `goal`. Tuần trước vẫn nối được tới hết Chủ nhật tuần này.
+- `progress.daily_level` từ 0 đến 4 theo kỷ lục chuỗi ngày. `progress.days_to_next_level` là số ngày luyện liên tiếp còn thiếu từ chuỗi hiện tại tới cấp tiếp theo, bằng `null` khi đã đạt Kim cương.
+- `heatmap.days[].in_current_streak` đánh dấu các ngày thực sự có bài nộp thuộc chuỗi ngày đang duy trì. Cả lịch bốn tuần và lịch năm dùng cùng cờ này.
 - `suggestion` bằng `null` nếu chưa có mục tiêu, đang làm dở hoặc hết câu phù hợp.
   Nếu có, trả `question_id`, `title` và `reason` thuộc `first`, `retry`, `practice`.
   Chỉ gợi ý luyện lại khi kết quả đã mở của cùng hướng có tiêu chí chưa đạt kèm
@@ -261,6 +307,26 @@ kể cả ở lần đầu. Client cũ bỏ qua trường này vẫn dùng quy t
   `answers_count` là 0, 1, 2–3, 4–5, 6 trở lên. Một câu sửa nhiều lần trong cùng
   phiên và cùng ngày tính một lần. Các trường tổng số hoạt động cũ vẫn bao gồm
   cả lượt mở phiên.
+
+## Bộ sưu tập huy hiệu · 14/12/2026
+
+`GET /badges` trả HTML theo người đang đăng nhập. `BadgeService.read` cung cấp
+`level`, `level_dates`, `level_progress`, `level_target` và `active_run` cho View.
+`level` bằng 0 khi chưa đạt. `active_run` chỉ có giá trị cho chuỗi ngày và tuần.
+`progress`, `target` và `earned_at` cũ vẫn mô tả mốc đầu tiên.
+Mỗi huy hiệu chỉ tính một lần trong tổng đã nhận. Cấp Đồng giữ ID cũ,
+cấp 2–4 dùng hậu tố `.tier-2`, `.tier-3`, `.tier-4` trong kho và khóa sự kiện.
+Thông báo trỏ về `/badges#badge-title-<id>` dùng ID gốc.
+Khi vượt nhiều mốc cùng lúc, chỉ cấp cao nhất mới đạt có cờ `notification_pending`
+được lưu cùng bản ghi trao cấp. BadgeService thử lại khi đọc nếu ghi thông báo lỗi.
+Khóa sự kiện theo tài khoản và cấp ngăn phát trùng khi xác nhận bị gián đoạn.
+Các bản ghi có trước khi nâng cấp mặc định không chờ gửi.
+
+`practice_goal_history` lưu số ngày mục tiêu theo tài khoản và thứ Hai có hiệu lực.
+`save_practice_goal` nhận thêm mã băm chủ sở hữu và ngày đầu tuần để lưu lịch trong
+cùng giao dịch. `goal_history` cung cấp các mốc theo mã băm cho Service. Khi nâng cấp,
+mục tiêu chưa có lịch sử bắt đầu ở tuần hiện tại và giữ thay đổi đang chờ.
+Xem [bảng quy tắc và kiểm tra](STREAK_BADGES_VERIFICATION.md).
 
 ## Trang lịch sử phiên — cập nhật 09/12/2026
 

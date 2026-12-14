@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 import sqlite3
@@ -18,6 +19,8 @@ class BadgeStore(Protocol):
     def award_once(self, owner_token_hash: str, award: BadgeAward) -> bool: ...
 
     def list_awards(self, owner_token_hash: str) -> tuple[BadgeAward, ...]: ...
+
+    def mark_notified(self, owner_token_hash: str, badge_id: str) -> None: ...
 
 
 class SQLiteBadgeRepository:
@@ -61,6 +64,12 @@ class SQLiteBadgeRepository:
                 connection.execute("DROP TABLE badge_awards")
                 connection.execute("ALTER TABLE badge_awards__migrated RENAME TO badge_awards")
 
+            # Historical awards must not generate fresh notifications.
+            if "notification_pending" not in columns or "xp_reward" in columns:
+                connection.execute(
+                    "ALTER TABLE badge_awards ADD COLUMN notification_pending INTEGER NOT NULL DEFAULT 0"
+                )
+
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
         if self._shared_connection is not None:
@@ -85,6 +94,7 @@ class SQLiteBadgeRepository:
         return BadgeAward(
             badge_id=str(row["badge_id"]),
             earned_at=datetime.fromisoformat(str(row["earned_at"])),
+            notification_pending=bool(row["notification_pending"]),
         )
 
     def award_once(self, owner_token_hash: str, award: BadgeAward) -> bool:
@@ -93,12 +103,13 @@ class SQLiteBadgeRepository:
             with self._connect() as connection, connection:
                 cursor = connection.execute(
                     """INSERT OR IGNORE INTO badge_awards (
-                        owner_token_hash, badge_id, earned_at
-                    ) VALUES (?, ?, ?)""",
+                        owner_token_hash, badge_id, earned_at, notification_pending
+                    ) VALUES (?, ?, ?, ?)""",
                     (
                         owner_token_hash,
                         award.badge_id,
                         award.earned_at.astimezone(UTC).isoformat(),
+                        award.notification_pending,
                     ),
                 )
                 return cursor.rowcount == 1
@@ -110,13 +121,24 @@ class SQLiteBadgeRepository:
         try:
             with self._connect() as connection:
                 rows = connection.execute(
-                    "SELECT badge_id, earned_at FROM badge_awards "
+                    "SELECT badge_id, earned_at, notification_pending FROM badge_awards "
                     "WHERE owner_token_hash = ? ORDER BY earned_at, badge_id",
                     (owner_token_hash,),
                 ).fetchall()
         except sqlite3.Error as error:
             raise RepositoryError(f"Cannot list badge awards: {error}") from error
         return tuple(self._record(row) for row in rows)
+
+    def mark_notified(self, owner_token_hash: str, badge_id: str) -> None:
+        self._validate_owner(owner_token_hash)
+        try:
+            with self._connect() as connection, connection:
+                connection.execute(
+                    "UPDATE badge_awards SET notification_pending = 0 WHERE owner_token_hash = ? AND badge_id = ?",
+                    (owner_token_hash, badge_id),
+                )
+        except sqlite3.Error as error:
+            raise RepositoryError(f"Cannot acknowledge badge notification {badge_id}: {error}") from error
 
 
 class InMemoryBadgeRepository:
@@ -143,6 +165,12 @@ class InMemoryBadgeRepository:
                 for (owner, _), award in sorted(self._awards.items())
                 if owner == owner_token_hash
             )
+
+    def mark_notified(self, owner_token_hash: str, badge_id: str) -> None:
+        SQLiteBadgeRepository._validate_owner(owner_token_hash)
+        key = (owner_token_hash, badge_id)
+        with self._lock:
+            self._awards[key] = replace(self._awards[key], notification_pending=False)
 
 
 __all__ = ["BadgeStore", "InMemoryBadgeRepository", "SQLiteBadgeRepository"]

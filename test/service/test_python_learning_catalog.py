@@ -71,7 +71,7 @@ def test_python_catalog_five_prerequisite_stages_and_bridges(service):
 
 
 def test_python_plan_foundation_track(service):
-    req = LearningPlanRequest(track="foundation", confirm_goal=True, hours_per_week=20, weeks=10)
+    req = LearningPlanRequest(mode="full_track", track="foundation", confirm_goal=True, hours_per_week=20, weeks=10)
     plan = service.plan(req, technology="python")
     assert plan["feasible"]
     assert plan["total_estimated_minutes"] == 180 + 240 + 240
@@ -81,7 +81,7 @@ def test_python_plan_foundation_track(service):
 
 
 def test_python_plan_advanced_track_prerequisites(service):
-    req = LearningPlanRequest(track="advanced", confirm_goal=True, hours_per_week=40, weeks=20)
+    req = LearningPlanRequest(mode="full_track", track="advanced", confirm_goal=True, hours_per_week=40, weeks=20)
     plan = service.plan(req, technology="python")
     assert plan["feasible"]
     ids = [item["lesson_id"] for item in plan["ordered_lessons"]]

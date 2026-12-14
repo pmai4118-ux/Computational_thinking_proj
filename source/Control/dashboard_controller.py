@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from source.Control.interview_controller import OWNER_COOKIE_NAME, hash_owner_token
 from source.Control.localization_controller import present, translate
-from source.Control.schemas import SessionState as SchemaSessionState
+from source.Control.schemas import RepracticeSourceDTO, SessionState as SchemaSessionState
 from source.service.dashboard_service import DashboardService, DashboardSummary
 
 
@@ -63,6 +63,7 @@ class HeatmapDayDTO(BaseModel):
     level: int = Field(ge=0, le=4)
     is_today: bool
     is_future: bool
+    in_current_streak: bool
 
 
 class DashboardHeatmapDTO(BaseModel):
@@ -132,6 +133,11 @@ class PracticeProgressDTO(BaseModel):
     available_days: int = Field(ge=0, le=7)
     remaining_days: int | None = Field(ge=0, le=7)
     percent: int | None = Field(ge=0, le=100)
+    week_share_percent: int = Field(ge=0, le=100)
+    daily_level: int = Field(ge=0, le=4)
+    days_to_next_level: int | None = Field(ge=1)
+    current_week_streak: int = Field(ge=0)
+    longest_week_streak: int = Field(ge=0)
     practiced_today: bool
     next_monday: date
 
@@ -143,6 +149,7 @@ class PracticeSuggestionDTO(BaseModel):
     title: str | None
     reason: str
     retry_criterion: str | None
+    repractice: RepracticeSourceDTO | None = None
 
 
 class DashboardResponseDTO(BaseModel):
@@ -230,6 +237,7 @@ def _to_dto(summary: DashboardSummary) -> DashboardResponseDTO:
                     level=day.level,
                     is_today=day.is_today,
                     is_future=day.is_future,
+                    in_current_streak=day.in_current_streak,
                 )
                 for day in summary.heatmap.days
             ),
@@ -288,6 +296,7 @@ class DashboardController:
         account_id: str | None = None,
         locale: str | None = None,
         year: int | None = None,
+        include_study: bool = True,
     ) -> DashboardResponseDTO:
         owner_hash = (
             hash_owner_token(owner_token.strip())
@@ -295,7 +304,7 @@ class DashboardController:
             else None
         )
         summary = self._service.build(
-            owner_token_hash=owner_hash, year=year, account_id=account_id,
+            owner_token_hash=owner_hash, year=year, account_id=account_id, include_study=include_study,
             language="en" if (locale or "").casefold() == "en" else "vi",
         )
         dto = _to_dto(summary)
@@ -320,6 +329,7 @@ def build_dashboard_router(controller: DashboardController) -> APIRouter:
         request: Request,
         response: Response,
         year: int | None = Query(default=None, ge=2000, le=2100),
+        include_study: bool = True,
     ) -> DashboardResponseDTO:
         response.headers["Cache-Control"] = "no-store"
         locale = (request.headers.get("x-display-locale") or "").strip().casefold() or None
@@ -327,7 +337,7 @@ def build_dashboard_router(controller: DashboardController) -> APIRouter:
             request.cookies.get(OWNER_COOKIE_NAME),
             account_id=getattr(request.state, "account_id", None),
             locale=locale,
-            year=year,
+            year=year, include_study=include_study,
         )
 
     return router

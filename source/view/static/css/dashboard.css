@@ -121,7 +121,6 @@ body.dashboard-body .dash-focus-info {
   overflow-wrap: anywhere;
 }
 body.dashboard-body .dash-focus form { margin: 0; }
-.dash-study-actions { display: grid; gap: 8px; justify-items: center; flex: none; }
 .dash-focus-info .goal-link { vertical-align: baseline; }
 body.dashboard-body .dash-focus .btn { flex: none; min-width: 184px; min-height: 48px; padding-inline: 24px; }
 body.dashboard-body .dash-foot { flex-wrap: wrap; justify-content: flex-start; }
@@ -583,7 +582,7 @@ body.dashboard-body .dash-week-streak, body.dashboard-body .dash-unique-note {
 }
 body.dashboard-body .dash-week-streak { margin-top: 12px; font-size: .9rem; }
 .dash-week-streak span:first-child { font-weight: 500; }
-.dash-week-streak span:first-child svg { color: var(--color-accent-warm); }
+.dash-week-streak span:first-child { color: var(--primary-default); font-size: 1.06rem; }
 .dash-week-streak span:last-child:not(:first-child) { color: var(--text-secondary); }
 .dash-unique-note svg, .dash-week-streak svg { flex: none; }
 body.dashboard-body .dash-diff-tile__label { display: inline-flex; gap: 9px; align-items: center; }
@@ -1431,3 +1430,28 @@ body.dashboard-body [data-dash-personal="assessment"] { display: none; }
 
 /* Neutral tracks separate the available questions from completed progress. */
 body.dashboard-body .dash-ring-arc-track { stroke: var(--border-default); }
+
+/* Streaks use a separate mark so answer counts keep their original scale. */
+.dash-day-streak { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; justify-content:space-between; margin:10px 0; }
+.dash-day-streak strong { color:#ac410c; display:flex; align-items:center; gap:6px; font-size:1.06rem; }
+[data-theme="dark"] .dash-day-streak strong { color:#ffad71; }
+.dash-day-streak span, .dash-day-streak small, .dash-streak-key { font-size:.84rem; color:var(--text-secondary); }
+.dash-day-streak small { flex-basis:100%; }
+.dash-streak-key { display:flex; align-items:center; gap:6px; margin-top:6px; }
+body.dashboard-body .is-streak:is(.dash-hm4w__cell,.dash-cell) { position:relative; text-decoration:none; }
+.dash-streak-key::before, .dash-hm4w__cell.is-streak::after, .dash-cell.is-streak::after {
+  content:""; display:block; height:3px; border-radius:6px;
+  background:#ff9b46; box-shadow:0 0 0 1px #ab4406;
+}
+.dash-streak-key::before { width:20px; }
+.dash-hm4w__cell.is-streak::after, .dash-cell.is-streak::after { position:absolute; bottom:2px; left:24%; width:52%; }
+.dash-cell.is-streak::after { height:2px; bottom:1px; }
+.dash-award { display:flex; align-items:center; gap:14px; padding:12px 16px; background:var(--primary-soft, var(--color-surface-low)); border-radius:12px; margin-top:14px; }
+.dash-award .badge-v4 { width:62px; flex:none; }
+.dash-award p { margin:3px 0; color:var(--text-secondary); font-size:.875rem; }
+.dash-award a { min-height:32px; }
+@media(max-width:480px) {
+  .dash-award { gap:10px; padding:10px; }
+  .dash-award .badge-v4 { width:52px; }
+  .dash-day-streak strong, .dash-week-streak span:first-child { font-size:.96rem; }
+}

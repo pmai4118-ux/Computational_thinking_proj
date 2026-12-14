@@ -59,8 +59,8 @@
 {% set demo_tooltip = demo_tooltip_en if active_lang == 'en' else demo_tooltip_vi %}
 {% if current_nav in ('setup', 'interview', 'question_bank', 'replays') %}
   {% set mobile_group = 'practice' %}
-{% elif current_nav in ('learning_path', 'jd') %}
-  {% set mobile_group = 'study' %}
+{% elif current_nav == 'jd' %}
+  {% set mobile_group = 'jd' %}
 {% elif current_nav in ('profile', 'history', 'account', 'notifications', 'badges') %}
   {% set mobile_group = 'profile' %}
 {% else %}
@@ -144,19 +144,6 @@
                        href="/replays"{% if current_nav == 'replays' %} aria-current="page"{% endif %}>
                       {{ icon('replays', 18, 'v2-nav-icon') }}
                       <span data-i18n="sidebar.nav_replays">{{ t('sidebar.nav_replays') }}</span>
-                    </a>
-                  </li>
-                </ul>
-              </div>
-
-              <div class="v2-nav-group">
-                <p class="v2-nav-heading" id="nav-group-study" data-i18n-phrase="{{ 'HỌC TẬP' }}">{{ 'HỌC TẬP' | tr }}</p>
-                <ul class="v2-nav-list" aria-labelledby="nav-group-study">
-                  <li>
-                    <a class="v2-nav-link{% if current_nav == 'learning_path' %} is-active{% endif %}"
-                       href="/learning-path"{% if current_nav == 'learning_path' %} aria-current="page"{% endif %}>
-                      {{ icon('map', 18, 'v2-nav-icon') }}
-                      <span data-i18n="nav.learning_path">{{ t('nav.learning_path') }}</span>
                     </a>
                   </li>
                   <li>
@@ -387,11 +374,6 @@
               <a href="/question-bank" class="v2-subnav-pill{% if current_nav == 'question_bank' %} is-active{% endif %}"{% if current_nav == 'question_bank' %} aria-current="page"{% endif %} data-i18n="nav.question_bank">{{ t('nav.question_bank') }}</a>
               <a href="/replays" class="v2-subnav-pill{% if current_nav == 'replays' %} is-active{% endif %}"{% if current_nav == 'replays' %} aria-current="page"{% endif %} data-i18n="sidebar.nav_replays">{{ t('sidebar.nav_replays') }}</a>
             </nav>
-          {% elif mobile_group == 'study' %}
-            <nav class="v2-mobile-subnav" aria-label="{{ 'Học tập' | tr }}" data-i18n-aria-label-phrase="{{ 'Học tập' }}">
-              <a href="/learning-path" class="v2-subnav-pill{% if current_nav == 'learning_path' %} is-active{% endif %}"{% if current_nav == 'learning_path' %} aria-current="page"{% endif %} data-i18n="nav.learning_path">{{ t('nav.learning_path') }}</a>
-              <a href="/jd" class="v2-subnav-pill{% if current_nav == 'jd' %} is-active{% endif %}"{% if current_nav == 'jd' %} aria-current="page"{% endif %} data-i18n="nav.jd">{{ t('nav.jd') }}</a>
-            </nav>
           {% elif mobile_group == 'profile' %}
             <nav class="v2-mobile-subnav" aria-label="{{ 'Hồ sơ' | tr }}" data-i18n-aria-label-phrase="{{ 'Hồ sơ' }}">
               <a href="/profile" class="v2-subnav-pill{% if current_nav == 'profile' %} is-active{% endif %}"{% if current_nav == 'profile' %} aria-current="page"{% endif %} data-i18n-phrase="{{ 'Năng lực' }}">{{ 'Năng lực' | tr }}</a>
@@ -439,11 +421,11 @@
             {{ icon('mic', 20) }}
             <span data-i18n-phrase="{{ 'Luyện tập' }}">{{ 'Luyện tập' | tr }}</span>
           </a>
-          <a href="/learning-path"
-             class="v2-tabbar-item{% if mobile_group == 'study' %} is-active{% endif %}"
-             {% if current_nav == 'learning_path' %}aria-current="page"{% endif %}>
-            {{ icon('map', 20) }}
-            <span data-i18n-phrase="{{ 'Học tập' }}">{{ 'Học tập' | tr }}</span>
+          <a href="/jd"
+             class="v2-tabbar-item{% if mobile_group == 'jd' %} is-active{% endif %}"
+             {% if current_nav == 'jd' %}aria-current="page"{% endif %}>
+            {{ icon('jd', 20) }}
+            <span data-i18n="nav.jd_short">{{ t('nav.jd_short') }}</span>
           </a>
           <a href="/profile"
              class="v2-tabbar-item{% if mobile_group == 'profile' %} is-active{% endif %}"

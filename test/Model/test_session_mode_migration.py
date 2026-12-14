@@ -31,6 +31,7 @@ def test_old_session_table_adds_evaluation_timing_without_losing_rows(tmp_path: 
     store = SQLiteRepositoryStore(database)
     saved = store.get_session(SessionId("session.before-upgrade"))
     assert saved is not None
+    assert saved.repractice is None
     assert saved.evaluation_timing is EvaluationTiming.PER_QUESTION
     assert saved.question_refs[0].id == "question.old"
     assert store.list_competency_profile("owner") == ()

@@ -28,7 +28,10 @@ class AccountRepository(Protocol):
     def create(self, account: Account) -> Account: ...
     def get_candidate_profile(self, account_id: str) -> CandidateProfile: ...
     def get_practice_goal(self, account_id: str) -> PracticeGoal | None: ...
-    def save_practice_goal(self, account_id: str, goal: PracticeGoal) -> None: ...
+    def untracked_goals(self) -> tuple[str, ...]: ...
+    def initialize_goal_history(self, account_id: str, owner: str, week: date) -> None: ...
+    def goal_history(self, owner: str) -> dict[date, int]: ...
+    def save_practice_goal(self, account_id: str, goal: PracticeGoal, owner: str, week: date) -> None: ...
     def save_candidate_profile(self, profile: CandidateProfile, *, display_name: str) -> None: ...
     def update_password_hash(self, account_id: str, password_hash: str) -> bool: ...
     def claim_anonymous_history(self, old_owner_hash: str, account_owner_hash: str) -> None: ...
@@ -73,6 +76,15 @@ class SQLiteAccountRepository:
                         pending_from TEXT,
                         CHECK((pending_days IS NULL) = (pending_from IS NULL))
                     );
+                    CREATE TABLE IF NOT EXISTS practice_goal_history (
+                        account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+                        owner_token_hash TEXT NOT NULL,
+                        effective_week TEXT NOT NULL,
+                        weekly_days INTEGER NOT NULL CHECK(weekly_days BETWEEN 1 AND 7),
+                        PRIMARY KEY (account_id, effective_week)
+                    );
+                    CREATE INDEX IF NOT EXISTS goal_history_owner
+                        ON practice_goal_history(owner_token_hash);
                     CREATE TABLE IF NOT EXISTS candidate_profiles (
                         account_id TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
                         phone TEXT NOT NULL DEFAULT '',
@@ -167,6 +179,45 @@ class SQLiteAccountRepository:
             raise AccountExistsError("That email is already registered.") from error
         return account
 
+    @staticmethod
+    def _record_schedule(
+        connection: sqlite3.Connection, account_id: str, owner: str, week: date, goal: PracticeGoal,
+    ) -> None:
+        schedule = {week: goal.weekly_days}
+        if goal.pending_from and goal.pending_days:
+            schedule[max(week, goal.pending_from)] = goal.pending_days
+        connection.executemany(
+            "INSERT INTO practice_goal_history VALUES (?, ?, ?, ?)",
+            [(account_id, owner, d.isoformat(), days) for d, days in schedule.items()],
+        )
+
+    def untracked_goals(self) -> tuple[str, ...]:
+        with self._connect() as connection:
+            return tuple(row[0] for row in connection.execute(
+                "SELECT account_id FROM practice_goals EXCEPT SELECT account_id FROM practice_goal_history"
+            ))
+
+    def initialize_goal_history(self, account_id: str, owner: str, week: date) -> None:
+        with self._connect() as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                """SELECT * FROM practice_goals WHERE account_id=? AND NOT EXISTS
+                   (SELECT 1 FROM practice_goal_history WHERE account_id=?)""", (account_id, account_id),
+            ).fetchone()
+            if row:
+                goal = PracticeGoal(
+                    row["track"], row["level"], row["weekly_days"], row["pending_days"],
+                    date.fromisoformat(row["pending_from"]) if row["pending_from"] else None,
+                )
+                self._record_schedule(connection, account_id, owner, week, goal)
+
+    def goal_history(self, owner: str) -> dict[date, int]:
+        with self._connect() as connection:
+            return {date.fromisoformat(row[0]): row[1] for row in connection.execute(
+                "SELECT effective_week, weekly_days FROM practice_goal_history WHERE owner_token_hash=?",
+                (owner,),
+            )}
+
     def get_practice_goal(self, account_id: str) -> PracticeGoal | None:
         with self._connect() as connection:
             row = connection.execute(
@@ -180,7 +231,7 @@ class SQLiteAccountRepository:
             pending_from=date.fromisoformat(row["pending_from"]) if row["pending_from"] else None,
         )
 
-    def save_practice_goal(self, account_id: str, goal: PracticeGoal) -> None:
+    def save_practice_goal(self, account_id: str, goal: PracticeGoal, owner: str, week: date) -> None:
         try:
             with self._connect() as connection, connection:
                 connection.execute(
@@ -193,6 +244,11 @@ class SQLiteAccountRepository:
                     (account_id, goal.track, goal.level, goal.weekly_days, goal.pending_days,
                      goal.pending_from.isoformat() if goal.pending_from else None),
                 )
+                connection.execute(
+                    "DELETE FROM practice_goal_history WHERE account_id=? AND effective_week>=?",
+                    (account_id, week.isoformat()),
+                )
+                self._record_schedule(connection, account_id, owner, week, goal)
         except sqlite3.Error as error:
             raise RepositoryError("Cannot save the practice goal.") from error
 
@@ -449,6 +505,7 @@ class MemoryAccountRepository:
         self._id_by_email: dict[str, str] = {}
         self._profiles: dict[str, CandidateProfile] = {}
         self._goals: dict[str, PracticeGoal] = {}
+        self._schedules: dict[str, dict[date, int]] = {}
         self._attempts: list[tuple[str, datetime]] = []
         self._pending_registrations: dict[str, PendingRegistration] = {}
 
@@ -474,11 +531,27 @@ class MemoryAccountRepository:
         with self._lock:
             return self._goals.get(account_id)
 
-    def save_practice_goal(self, account_id: str, goal: PracticeGoal) -> None:
+    def save_practice_goal(self, account_id: str, goal: PracticeGoal, owner: str, week: date) -> None:
         with self._lock:
             if account_id not in self._accounts_by_id:
                 raise ValueError("Unknown account")
             self._goals[account_id] = goal
+            schedule = {d: n for d, n in self._schedules.get(owner, {}).items() if d < week}
+            schedule[week] = goal.weekly_days
+            if goal.pending_from and goal.pending_days:
+                schedule[max(week, goal.pending_from)] = goal.pending_days
+            self._schedules[owner] = schedule
+
+    def goal_history(self, owner: str) -> dict[date, int]:
+        with self._lock:
+            return self._schedules.get(owner, {}).copy()
+
+    def untracked_goals(self) -> tuple[str, ...]:
+        return ()
+
+    def initialize_goal_history(self, account_id: str, owner: str, week: date) -> None:
+        # In-memory goals are always created alongside their history.
+        return None
 
     def get_candidate_profile(self, account_id: str) -> CandidateProfile:
         with self._lock:

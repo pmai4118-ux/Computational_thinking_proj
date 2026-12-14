@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from contextlib import contextmanager
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Iterator
@@ -50,7 +50,7 @@ from source.Model.ids import (
     SourceId,
     VersionedRef,
 )
-from source.Model.interview import Answer, EvaluationTiming, Session, SessionKind, SessionState
+from source.Model.interview import Answer, EvaluationTiming, RepracticeSource, Session, SessionKind, SessionState
 from source.Model.question import (
     CodingConfig,
     Criterion,
@@ -235,6 +235,8 @@ class SQLiteRepositoryStore:
                     conn.execute("ALTER TABLE sessions ADD COLUMN jd_analysis_id TEXT;")
                 if "selection_notice" not in columns:
                     conn.execute("ALTER TABLE sessions ADD COLUMN selection_notice TEXT;")
+                if "repractice_json" not in columns:
+                    conn.execute("ALTER TABLE sessions ADD COLUMN repractice_json TEXT;")
                 if "elapsed_seconds" not in columns:
                     conn.execute(
                         "ALTER TABLE sessions ADD COLUMN elapsed_seconds INTEGER NOT NULL DEFAULT 0;"
@@ -648,11 +650,13 @@ class SQLiteRepositoryStore:
             ),
         )
 
-    def get_question(self, ref: VersionedRef[QuestionId]) -> Question | None:
+    def get_question(
+        self, ref: VersionedRef[QuestionId], *, active_only: bool = False,
+    ) -> Question | None:
         with self._connect() as conn:
             row = conn.execute(
-                "SELECT * FROM questions WHERE id = ? AND version = ?;",
-                (ref.id, ref.version),
+                "SELECT * FROM questions WHERE id = ? AND version = ? AND (? = 0 OR is_active = 1);",
+                (ref.id, ref.version, active_only),
             ).fetchone()
         return None if row is None else self._row_to_question(row)
 
@@ -810,6 +814,10 @@ class SQLiteRepositoryStore:
             track=str(raw_track),
             blueprint_id=row["blueprint_id"] if "blueprint_id" in keys else None,
             jd_analysis_id=row["jd_analysis_id"] if "jd_analysis_id" in keys else None,
+            repractice=(
+                RepracticeSource(**json.loads(row["repractice_json"]))
+                if "repractice_json" in keys and row["repractice_json"] else None
+            ),
             selection_notice=row["selection_notice"] if "selection_notice" in keys else None,
             elapsed_seconds=(
                 max(0, int(row["elapsed_seconds"]))
@@ -827,8 +835,19 @@ class SQLiteRepositoryStore:
             [{"id": r.id, "revision": r.revision} for r in session.answer_refs],
             ensure_ascii=False,
         )
+        link = json.dumps(asdict(session.repractice), sort_keys=True) if session.repractice else None
         try:
             with self._connect() as conn, conn:
+                if link:
+                    # Concurrent clicks on the same criterion resume the same open attempt.
+                    conn.execute("BEGIN IMMEDIATE")
+                    existing = conn.execute(
+                        """SELECT * FROM sessions WHERE owner_token_hash=? AND state='in_progress'
+                           AND repractice_json=? AND question_refs_json=? LIMIT 1""",
+                        (session.owner_token_hash, link, q_json),
+                    ).fetchone()
+                    if existing:
+                        return self._row_to_session(existing)
                 conn.execute(
                     """
                     INSERT INTO sessions (
@@ -836,8 +855,8 @@ class SQLiteRepositoryStore:
                         question_refs_json, current_index, answer_refs_json,
                         created_at, updated_at, evaluation_timing,
                         session_kind, track, blueprint_id, jd_analysis_id, selection_notice,
-                        elapsed_seconds
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                        elapsed_seconds, repractice_json
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
                     """,
                     (
                         session.id,
@@ -858,6 +877,7 @@ class SQLiteRepositoryStore:
                         session.jd_analysis_id,
                         session.selection_notice,
                         session.elapsed_seconds,
+                        link,
                     ),
                 )
         except sqlite3.IntegrityError as error:

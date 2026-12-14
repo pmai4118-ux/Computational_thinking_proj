@@ -558,6 +558,7 @@ class ReportFindingDTO(BaseModel):
     question_ref: VersionedRefDTO
     answer_ref: AnswerRevisionRefDTO
     evaluation_id: EvaluationId
+    evaluation_version: int = Field(default=1, ge=1)
     criterion_id: CriterionId
     criterion_label: str
     criterion_type: str | None
@@ -664,6 +665,29 @@ class SessionReportDTO(BaseModel):
     message: str | None = None
 
 
+class RepracticeSourceDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, from_attributes=True, str_strip_whitespace=True)
+
+    session_id: SessionId = Field(min_length=1)
+    answer_id: AnswerId = Field(min_length=1)
+    revision: int = Field(strict=True, ge=1)
+    evaluation_id: EvaluationId = Field(min_length=1)
+    evaluation_version: int = Field(strict=True, ge=1)
+    criterion_id: CriterionId = Field(min_length=1)
+
+
+class RepracticeComparisonDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, from_attributes=True)
+
+    source: RepracticeSourceDTO
+    label: str
+    before: int | None
+    after: int | None
+    maximum: int
+    improved: bool
+    status: Literal["ready", "pending", "changed", "failed", "missing"]
+
+
 class SessionSummaryDTO(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -679,6 +703,7 @@ class SessionSummaryDTO(BaseModel):
     scored_points_total: int | None = Field(default=None, ge=0)
     scored_points_maximum: int | None = Field(default=None, ge=1)
     report: SessionReportDTO | None = None
+    repractice: RepracticeComparisonDTO | None = None
 
 
 class ExerciseRecommendationDTO(BaseModel):

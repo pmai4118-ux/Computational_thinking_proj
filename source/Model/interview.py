@@ -9,6 +9,8 @@ from enum import StrEnum
 from source.Model.evaluation import AnswerRevisionRef
 from source.Model.ids import (
     AnswerId,
+    CriterionId,
+    EvaluationId,
     QuestionId,
     RubricId,
     SessionId,
@@ -77,6 +79,22 @@ class Answer:
 
 
 @dataclass(frozen=True, slots=True)
+class RepracticeSource:
+    """The saved answer and assessed criterion selected by the learner."""
+
+    session_id: SessionId
+    answer_id: AnswerId
+    revision: int
+    evaluation_id: EvaluationId
+    evaluation_version: int
+    criterion_id: CriterionId
+
+    @property
+    def answer_ref(self) -> AnswerRevisionRef:
+        return AnswerRevisionRef(self.answer_id, self.revision)
+
+
+@dataclass(frozen=True, slots=True)
 class Session:
     """Interview session aggregate bound to an anonymous server-side owner hash."""
 
@@ -98,6 +116,7 @@ class Session:
     jd_analysis_id: str | None = None
     selection_notice: str | None = None
     elapsed_seconds: int = 0
+    repractice: RepracticeSource | None = None
 
     def __post_init__(self) -> None:
         require_non_empty_id(self.id, "Session.id")
@@ -112,6 +131,11 @@ class Session:
             raise ValueError("Session.evaluation_timing must be an EvaluationTiming member.")
         if not isinstance(self.session_kind, SessionKind):
             raise ValueError("Session.session_kind must be a SessionKind member.")
+        if self.repractice is not None and (
+            self.session_kind is not SessionKind.PRACTICE_SINGLE
+            or len(self.question_refs) != 1 or self.repractice.session_id == self.id
+        ):
+            raise ValueError("Repractice must link one question to a separate source session.")
         if self.blueprint_id is not None:
             require_non_empty_id(self.blueprint_id, "Session.blueprint_id")
         if self.jd_analysis_id is not None:

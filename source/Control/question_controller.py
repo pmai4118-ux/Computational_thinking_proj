@@ -16,11 +16,15 @@ from source.Control.interview_controller import (
     ensure_owner_cookie_token,
     hash_owner_token,
 )
+from source.Control.schemas import RepracticeSourceDTO
 from source.Model.ids import QuestionId, SourceId, VersionedRef
-from source.Model.interview import EvaluationTiming, Session
+from source.Model.interview import EvaluationTiming, RepracticeSource, Session
 from source.Model.repositories.interfaces import ContentRepository, SessionRepository
 from source.service.hint_service import HintService
-from source.service.interview_service import InterviewService, QuestionNotFoundError
+from source.service.interview_service import (
+    InterviewService, InvalidSessionStateError, QuestionNotFoundError,
+    SessionForbiddenError, SessionNotFoundError,
+)
 from source.service.java_track_adapter import (
     adapt_hint_item_for_track,
     adapt_question_for_track,
@@ -337,6 +341,25 @@ class QuestionController:
             language=target.language if target is not None else None,
         )
 
+    def repractice(
+        self, question_id: str, source: RepracticeSourceDTO, *, owner_token: str | None,
+    ) -> Session:
+        if not owner_token:
+            raise HTTPException(403, "Missing session owner.")
+        if self._interview_service is None:
+            raise HTTPException(503, "Practice session service is not configured.")
+        try:
+            return self._interview_service.open_repractice(
+                question_id=question_id, owner_token_hash=hash_owner_token(owner_token),
+                source=RepracticeSource(**source.model_dump()),
+            )
+        except SessionForbiddenError as error:
+            raise HTTPException(403, "Cannot access this session.") from error
+        except (SessionNotFoundError, QuestionNotFoundError) as error:
+            raise HTTPException(404, "Practice question unavailable.") from error
+        except InvalidSessionStateError as error:
+            raise HTTPException(409, str(error)) from error
+
     def create_practice_session(
         self,
         question_id: str,
@@ -410,6 +433,15 @@ def build_question_router(controller: QuestionController) -> APIRouter:
         payload: HintRequestDTO,
     ) -> dict[str, Any]:
         return controller.generate_hint(question_id, payload)
+
+    @router.post("/{question_id}/repractice")
+    def repractice(
+        question_id: str, payload: RepracticeSourceDTO, request: Request,
+    ) -> dict[str, str]:
+        session = controller.repractice(
+            question_id, payload, owner_token=request.cookies.get(OWNER_COOKIE_NAME),
+        )
+        return {"session_id": str(session.id), "redirect_url": f"/sessions/{session.id}"}
 
     @router.post("/{question_id}/practice")
     def start_practice(

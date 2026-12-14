@@ -31,7 +31,9 @@ def app(tmp_path):
 def test_catalog_page_markdown_and_confirmed_plan(app):
     with TestClient(app) as client:
         ensure_authenticated_client(client)
-        assert client.get("/learning-path").status_code == 200
+        old_page = client.get("/learning-path?language=java&configure=1", follow_redirects=False)
+        assert old_page.status_code == 303
+        assert old_page.headers["location"] == "/dashboard"
         data = client.get("/api/learning-paths/catalog").json()
         assert len(data["lessons"]) == 24
         md = client.get("/api/learning-paths/markdown")
@@ -40,7 +42,7 @@ def test_catalog_page_markdown_and_confirmed_plan(app):
         assert client.post("/api/learning-paths/plan", json={}).status_code == 422
         good = client.post(
             "/api/learning-paths/plan",
-            json={"confirm_goal": True, "hours_per_week": 1, "weeks": 1},
+            json={"confirm_goal": True, "technology": "java", "hours_per_week": 1, "weeks": 1},
         )
         assert good.status_code == 200 and not good.json()["feasible"]
         assert good.json()["available_minutes"] == 60
@@ -70,7 +72,7 @@ def test_profile_is_read_only_for_cookie_owner_and_cannot_be_spoofed_in_payload(
         app.state.container.profile_service.refresh = Mock(
             side_effect=lambda owner: (entry,) if owner == hash_owner_token(token_a) else ()
         )
-        payload = {"confirm_goal": True, "mode": "confirmed_gaps"}
+        payload = {"confirm_goal": True, "mode": "confirmed_gaps", "technology": "java"}
         assert a.post("/api/learning-paths/plan", json=payload).json()["target_lesson_ids"] == [
             "JB15"
         ]
@@ -86,7 +88,7 @@ def test_profile_is_read_only_for_cookie_owner_and_cannot_be_spoofed_in_payload(
         )
         assert (
             a.post(
-                "/api/learning-paths/plan", json={**payload, "use_profile": False}
+                "/api/learning-paths/plan?preview=true", json={**payload, "use_profile": False}
             ).json()["confirmed_gap_lesson_ids"]
             == []
         )
@@ -259,3 +261,158 @@ def test_active_plan_and_progress_endpoints_backward_compatible_without_repo_and
             json={"language": "python", "item_key": "lesson:JB99", "completed": True},
         )
         assert bad_key.status_code == 422
+
+
+def test_neutral_basis_owner_scoped_jd_and_deterministic_preview(app):
+    base = "/api/learning-paths"
+    with TestClient(app) as client, TestClient(app) as other:
+        ensure_authenticated_client(client)
+        ensure_authenticated_client(other)
+        assert client.get(base + "/active").json()["language"] is None
+        assert client.get(base + "/basis").json()["criteria"] == []
+        assert client.put(base + "/progress", json={"item_key": "unit:PY01-u1"}).status_code == 422
+        assert client.post(base + "/plan?preview=true", json={}).status_code == 422
+        raw = (
+            "Backend Engineer\nResponsibilities:\n- Use Redis for caching.\n"
+            "Requirements:\n- SQL transactions and Kubernetes\nNice to have:\n- Docker and Java"
+        )
+        response = client.post("/api/jd-analyses", json={"raw_text": raw, "ai_mode": "deterministic_only"})
+        assert response.status_code == 201
+        job = response.json()
+        assert job["learning_path_cta_url"] == ""
+        query = {"jd_analysis_id": job["analysis_id"]}
+        assert other.get(base + "/basis", params=query).status_code == 404
+        assert other.post(base + "/plan?preview=true&language=java", json=query).status_code == 404
+        basis = client.get(base + "/basis", params=query).json()
+        assert basis["language"] is None
+        assert client.post(base + "/plan?preview=true", json=query).status_code == 422
+        rows = {r["evidence_quote"]: r for r in basis["requirements"]}
+        assert rows["Redis"]["requirement_tier"] == "unknown"
+        assert rows["Docker"]["requirement_tier"] == "nice_to_have"
+        assert rows["Kubernetes"]["requirement_tier"] == "must_have"
+        assert rows["Kubernetes"]["lesson_ids"] == []
+        assert rows["SQL"]["lesson_ids"]
+        for row in rows.values():
+            assert raw[row["start_offset"]:row["end_offset"]] == row["evidence_quote"]
+        url = base + "/plan?preview=true&language=python"
+        req = {**query, "weeks": 1, "hours_per_week": 1}
+        first = client.post(url, json=req).json()
+        second = client.post(url, json=req).json()
+        assert first["mode"] == "personalized"
+        assert first["schedule"] == second["schedule"]
+        assert first["preview_key"] == second["preview_key"]
+        assert first["shortfall_minutes"] == sum(i["remaining_minutes"] for i in first["ordered_lessons"]) > 0
+        assert "PY09" not in first["target_lesson_ids"]
+        assert {"PY06", "PY11"} <= set(first["target_lesson_ids"])
+        assert not client.get(base + "/active").json()["has_active_plan"]
+
+
+def test_plan_retains_progress_and_rejects_stale_or_unreviewed_replacement(app):
+    url = "/api/learning-paths/plan?language=python"
+    active_url = "/api/learning-paths/active"
+    with TestClient(app) as client:
+        ensure_authenticated_client(client)
+        original = client.post(url, json={"confirm_goal": True, "target_lesson_ids": ["PY03"]}).json()
+        for lid in ["PY01", "PY11"]:
+            progress = {"language": "python", "plan_id": original["plan_id"],
+                        "item_key": "lesson:" + lid, "completed": True}
+            assert client.put("/api/learning-paths/progress", json=progress).status_code == 200
+        before = client.get(active_url).json()
+        assert before["study"]["finished_count"] == 1 and before["study"]["lesson_count"] == 3
+        req = {"target_lesson_ids": ["PY04"], "confirm_goal": True}
+        preview = client.post(url + "&preview=true", json=req).json()
+        assert client.get(active_url).json() == before
+        assert client.post(url, json=req).status_code == 409
+        entry = SimpleNamespace(skill_id="skill.backend.data_consistency", criterion_type="failure_analysis",
+                                state=CompetencyState.INSUFFICIENT_EVIDENCE, selection_priority=0.0)
+        app.state.container.profile_service.refresh = Mock(return_value=(entry,))
+        apply = url + "&preview_key="
+        assert client.post(apply + preview["preview_key"], json=req).status_code == 409
+        assert client.get(active_url).json() == before
+        fresh = client.post(url + "&preview=true", json=req).json()
+        saved = client.post(apply + fresh["preview_key"], json=req).json()
+        assert saved["plan_id"] != before["plan_id"]
+        assert saved["completed_lesson_ids"] == ["PY01", "PY11"]
+        assert "PY01" not in {item["lesson_id"] for item in saved["ordered_lessons"]}
+        assert client.get(active_url).json()["study"] == client.get("/api/dashboard").json()["study"]
+
+
+@pytest.mark.parametrize("negation", ["not required", "is not necessary"])
+def test_mixed_jd_tiers_are_local_to_the_quoted_clause(app, negation):
+    raw = (
+        "Backend developer\nRequirements:\n"
+        "- Python required, Java optional, SQL mandatory; Redis is a plus.\n"
+        f"- Docker {negation}; Kubernetes is required."
+    )
+    with TestClient(app) as client:
+        ensure_authenticated_client(client)
+        job = client.post("/api/jd-analyses", json={"raw_text": raw, "ai_mode": "deterministic_only"}).json()
+        query = {"jd_analysis_id": job["analysis_id"]}
+        basis = client.get("/api/learning-paths/basis", params=query).json()
+        assert basis["language"] == basis["required_technology"] == "python"
+        rows = {r["evidence_quote"]: r for r in basis["requirements"]}
+        for quote, tier in (("SQL", "must_have"), ("Redis", "nice_to_have"),
+                            ("Docker", "unknown"), ("Kubernetes", "must_have")):
+            row = rows[quote]
+            assert row["requirement_tier"] == tier
+            assert raw[row["start_offset"]:row["end_offset"]] == quote
+        plan = client.post("/api/learning-paths/plan?preview=true", json=query).json()
+        assert plan["basis"] == basis
+        assert plan["language"] == "python"
+        assert not any("Docker”" in reason for item in plan["ordered_lessons"] for reason in item["reasons"])
+
+
+def test_new_catalog_requires_new_preview_and_migrates_only_compatible_lessons(app, monkeypatch):
+    service = app.state.container.learning_path_service
+    base = "/api/learning-paths"
+    url = base + "/plan?language=python"
+    req = {"target_lesson_ids": ["PY03"], "confirm_goal": True}
+    with TestClient(app) as client:
+        ensure_authenticated_client(client)
+        old = client.post(url, json=req).json()
+        progress = {"language": "python", "plan_id": old["plan_id"], "catalog_version": old["catalog_version"],
+                    "completed_item_keys": ["lesson:PY01", "unit:PY02-u1", "practice:PY02-p1", "PY11"]}
+        assert client.put(base + "/progress", json=progress).status_code == 200
+        stale = client.post(url + "&preview=true", json=req).json()
+        cat = service.python_catalog
+        new_version = cat.model_copy(update={
+            "version": "vNext", "lessons": tuple(item for item in cat.lessons if item.id != "PY11"),
+        })
+        monkeypatch.setattr(service, "python_catalog", new_version)
+        before = client.get(base + "/active").json()
+        assert before["study"]["state"] == "outdated"
+        assert before["settings"]["target_lesson_ids"] == ["PY03"]
+        assert before["completed_item_keys"] == ["lesson:PY01"]
+        assert client.get("/api/dashboard").json()["study"] == before["study"]
+        apply = url + "&preview_key="
+        assert client.post(apply + stale["preview_key"], json=req).status_code == 409
+        assert client.put(base + "/progress", json=progress).status_code == 409
+        # With a valid key and no version, the old plan ID alone must still block the write.
+        without_version = {"language": "python", "plan_id": old["plan_id"], "item_key": "lesson:PY02"}
+        assert client.put(base + "/progress", json=without_version).status_code == 409
+        fresh = client.post(url + "&preview=true", json=req).json()
+        assert fresh["replaces_plan"] and fresh["completed_lesson_ids"] == ["PY01"]
+        assert client.get(base + "/active").json() == before
+        saved = client.post(apply + fresh["preview_key"], json=req).json()
+        assert saved["plan_id"] != old["plan_id"]
+        assert saved["catalog_version"] == "vNext"
+        active = client.get(base + "/active").json()
+        assert active["completed_item_keys"] == ["lesson:PY01"]
+        assert active["study"]["lesson_id"] == "PY02"
+        assert client.get("/api/dashboard").json()["study"] == active["study"]
+
+
+def test_resume_without_a_plan_keeps_the_language_unset(app):
+    with TestClient(app) as client:
+        ensure_authenticated_client(client)
+        session = client.post("/api/sessions", json={}).json()
+        question = session["current_question"]
+        session_id = session["session_id"]
+        assert client.put(f"/api/sessions/{session_id}/draft", json={
+            "question_id": question["id"], "question_version": question["version"],
+            "text": "Synthetic work in progress.", "keep_in_history": True,
+        }).status_code == 200
+        active = client.get("/api/learning-paths/active").json()
+        assert active["resume_session_id"] == session_id
+        assert active["language"] is None and active["study"]["state"] == "empty"
+        assert client.get("/api/dashboard").json()["resume_session_id"] == session_id

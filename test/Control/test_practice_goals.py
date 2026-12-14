@@ -80,7 +80,11 @@ def test_goal_wizard_saves_only_on_confirmation_and_keeps_account_scope(goal_app
         assert "Tìm vị trí chèn bằng tìm kiếm nhị phân" in response.text
         assert client.get("/api/dashboard").json()["goal"] is None
         assert client.get("/goals/saved", follow_redirects=False).headers["location"] == "/goals"
-        assert 'href="/goals"' in client.get("/dashboard").text
+        home = client.get("/dashboard").text
+        assert 'href="/goals"' in home
+        assert 'class="dash-week-bar" value="0" max="100"' in home
+        assert "0/7 ngày tuần này" in home
+        assert "dash-days" not in home
 
         assert client.post("/goals", data=CHOICES, headers={"Origin": "https://other.test"}).status_code == 403
         for key, value in [("track", "unknown"), ("level", "junior"), ("days", "0"),
@@ -184,6 +188,12 @@ def test_diagnostic_is_opt_in_and_six_submissions_give_one_day(goal_app, track, 
         assert state["has_diagnostic"]
         assert state["progress"]["active_days"] == 1
         assert state["progress"]["percent"] == 33
+        assert state["progress"]["week_share_percent"] == 14
+        assert state["progress"]["current_week_streak"] == 1
+        assert state["progress"]["longest_week_streak"] == 1
+        marked = [d for d in state["heatmap"]["days"] if d["in_current_streak"]]
+        assert len(marked) == 1 and marked[0]["is_today"]
+        assert 'class="dash-week-bar" value="33" max="100"' in client.get("/dashboard").text
         assert state["kpis"]["current_streak_days"] == 1
         assert state["kpis"]["answered_questions_total"] == 6
         assert next(day for day in state["heatmap"]["days"] if day["is_today"])["level"] == 4
@@ -330,11 +340,18 @@ def test_reaching_weekly_target_links_to_the_submission_that_counted(goal_app) -
         assert f'href="{opened.url.path}/summary">Xem lại bài làm' in home
         state = client.get("/api/dashboard").json()
         assert state["progress"]["percent"] == 100
+        assert 'class="dash-week-bar" value="100" max="100"' in home
         assert state["progress"]["remaining_days"] == 0
         historic = client.get("/api/dashboard?year=2022").json()
         assert historic["progress"] == state["progress"]
         assert historic["kpis"]["current_streak_days"] == 1
         assert historic["heatmap"]["total_active_days_52w"] == 0
+        assert not any(d["in_current_streak"] for d in historic["heatmap"]["days"])
+        badges = client.get("/badges").text
+        assert 'id="tiers-daily-streak"' in badges
+        assert 'id="tiers-weekly-streak"' in badges
+        assert 'id="tiers-goal-weeks"' in badges
+        assert badges.count("data-show-tiers") == 14
 
 
 @pytest.mark.parametrize("language,first", [("python", "PY01"), ("java", "JB01")])
@@ -344,8 +361,8 @@ def test_plan_preview_and_assignment_follow_the_goal(goal_app, language, first) 
         track = language + "_backend"
         saved = client.post("/goals", headers=ORIGIN, data={**CHOICES, "track": track, "origin": "learning"})
         assert saved.url.path == "/goals/saved"
-        assert "/learning-path?configure=1" in saved.text
-        assert f'data-preferred="{language}"' in client.get("/learning-path").text
+        assert "/learning-path" not in saved.text
+        assert 'href="/dashboard"' in saved.text
         base = "/api/learning-paths/"
         url = base + "plan?language=" + language
         payload = {"hours_per_week": 3, "completed_lesson_ids": [first]}
@@ -363,7 +380,14 @@ def test_plan_preview_and_assignment_follow_the_goal(goal_app, language, first) 
         assert active["study"] == study and study["state"] == "active"
         assert study["task"]["item_key"].startswith("unit:")
         task = study["question"]
-        assert task["question_id"] in client.get("/dashboard").text
+        home = client.get("/learning-path?focus=next")
+        assert home.url.path == "/dashboard"
+        assert "/learning-path" not in home.text
+        assert 'name="plan_id"' not in home.text and active["plan_id"] not in home.text
+        assert 'class="dash-week-bar"' in home.text
+        ui = client.get("/api/dashboard?include_study=false").json()
+        assert ui["study"] is None and ui["suggestion"]
+        assert client.get(base + "active").json() == active
         progress = {"language": language, "plan_id": active["plan_id"]}
         assert client.put(base + "progress", json={**progress, "item_key": task["item_key"]}).status_code == 422
         assert client.put(base + "progress", json={**progress, "item_key": study["task"]["item_key"]}).status_code == 200
@@ -373,10 +397,9 @@ def test_plan_preview_and_assignment_follow_the_goal(goal_app, language, first) 
         params = {**progress, "lesson_id": study["lesson_id"], "question_id": task["question_id"],
                   "version": task["question_version"]}
         assert client.post(base + "practice", params={**params, "version": 99}).status_code == 409
-        if language == "java":
-            path = client.post("/goals/practice", headers=ORIGIN, data=params, follow_redirects=False).headers["location"]
-        else:
-            path = client.post(base + "practice", params=params).json()["redirect_url"]
+        legacy = client.post("/goals/practice", headers=ORIGIN, data=params, follow_redirects=False)
+        assert legacy.headers["location"] == "/dashboard?practice_error=1"
+        path = client.post(base + "practice", params=params).json()["redirect_url"]
         session = client.get("/api" + path).json()
         _save_and_exit(client, session)
         assert client.post(base + "practice", params=params).json()["redirect_url"] == path
@@ -390,7 +413,9 @@ def test_plan_preview_and_assignment_follow_the_goal(goal_app, language, first) 
         assert result["study"]["question"] is None
         assert result["study"]["matched_sessions"] == [session["session_id"]]
         assert result["study"]["task"] == after["study"]["task"]
-        assert "Quay lại bài học" in client.get(path + "/summary").text
+        summary = client.get(path + "/summary").text
+        assert "Quay lại bài học" not in summary and "/learning-path" not in summary
+        assert 'href="/dashboard"' in summary and 'href="/profile"' in summary
         assert client.get("/api/dashboard").json()["progress"]["active_days"] == 1
 
 
@@ -454,6 +479,9 @@ def test_progress_streak_week_boundary_and_saturation() -> None:
     thursday = practice_progress(days, monday + timedelta(days=3), None)
     assert thursday.current_streak == 0 and thursday.longest_streak == 4
     assert thursday.percent is None and thursday.remaining_days is None
+    assert thursday.week_share_percent == 29
+    full_week = {monday + timedelta(days=d) for d in range(7)}
+    assert practice_progress(full_week, max(full_week), None).week_share_percent == 100
 
 
 def _habit_progress(container, owner: str) -> dict[str, int]:

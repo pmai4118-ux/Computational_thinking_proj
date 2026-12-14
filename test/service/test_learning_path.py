@@ -71,7 +71,7 @@ def test_target_expands_prerequisites_and_orders_before_dependents(service):
 
 
 def test_insufficient_budget_keeps_deferred_work_and_never_exceeds_week(service):
-    plan = service.plan(request(hours_per_week=1, weeks=2))
+    plan = service.plan(request(technology="java", hours_per_week=1, weeks=2))
     assert not plan["feasible"] and plan["shortfall_minutes"] > 0
     assert sum(slot["minutes"] for slot in plan["schedule"]) == 120
     assert {slot["week"] for slot in plan["schedule"]} <= {1, 2}
@@ -126,15 +126,15 @@ def test_profile_only_bridges_confirmed_transferable_gaps_and_never_dumps_full_t
         )
 
     plan = service.plan(
-        request(mode="confirmed_gaps"),
+        request(technology="java", mode="confirmed_gaps"),
         [observation("skill.backend.data_consistency", CompetencyState.NEEDS_PRACTICE)],
     )
     assert plan["target_lesson_ids"] == ["JB15"]
     assert "chuyển giao" in " ".join(plan["ordered_lessons"][-1]["reasons"])
 
-    # Strong student across skills -> concise Fast-Track review plan, NEVER full 23-lesson track!
+    # Strength alone does not assign another lesson.
     strong_plan = service.plan(
-        request(mode="confirmed_gaps"),
+        request(technology="java", mode="confirmed_gaps"),
         [
             observation("skill.backend.data_consistency", CompetencyState.OBSERVED_STRENGTH),
             observation(
@@ -145,28 +145,26 @@ def test_profile_only_bridges_confirmed_transferable_gaps_and_never_dumps_full_t
         ],
     )
     assert strong_plan["confirmed_gap_lesson_ids"] == []
-    assert strong_plan["plan_variant"] == "fast_track_review"
-    assert len(strong_plan["ordered_lessons"]) <= 2
-    assert strong_plan["total_estimated_minutes"] <= 120
+    assert strong_plan["ordered_lessons"] == []
+    assert all(row["state"] == "observed_strength" for row in strong_plan["basis"]["criteria"])
 
     # Insufficient evidence (score=None) -> unresolved != 0, NEVER dumps 23-lesson full track!
     unresolved_plan = service.plan(
-        request(mode="confirmed_gaps"),
+        request(technology="java", mode="confirmed_gaps"),
         [observation("skill.backend.data_consistency", CompetencyState.INSUFFICIENT_EVIDENCE)],
     )
     assert unresolved_plan["confirmed_gap_lesson_ids"] == []
-    assert unresolved_plan["plan_variant"] == "clarify_insufficient_evidence"
-    assert len(unresolved_plan["ordered_lessons"]) <= 2
-    assert unresolved_plan["total_estimated_minutes"] <= 120
+    assert unresolved_plan["ordered_lessons"] == []
+    assert unresolved_plan["basis"]["criteria"][0]["state"] == "insufficient_evidence"
 
     result = service.plan(
-        request(mode="confirmed_gaps"),
+        request(technology="java", mode="confirmed_gaps"),
         [observation("skill.programming.code_semantics", CompetencyState.NEEDS_PRACTICE)],
     )
     assert result["confirmed_gap_lesson_ids"] == []
 
     result = service.plan(
-        request(mode="confirmed_gaps", track="foundation"),
+        request(technology="java", mode="confirmed_gaps", track="foundation"),
         [observation("skill.backend.data_consistency", CompetencyState.NEEDS_PRACTICE)],
     )
     assert "JB15" not in result["target_lesson_ids"]
@@ -366,7 +364,9 @@ def test_clarification_validation_and_determinism(service):
     ):
         with pytest.raises(ValidationError):
             request(**kwargs)
-    assert service.plan(request()) == service.plan(request())
+    with pytest.raises(ValueError, match="chọn công nghệ"):
+        service.plan(request())
+    assert service.plan(request(technology="java")) == service.plan(request(technology="java"))
 
 
 def test_refresh_saved_progress_removes_unchecked_completed_lesson(service):
@@ -410,7 +410,7 @@ def test_refresh_saved_progress_removes_unchecked_completed_lesson(service):
 
 def test_refresh_saved_progress_recomputes_allocation_feasibility_and_warnings(service):
     initial = service.plan(
-        request(technology="python", track="backend", hours_per_week=6, weeks=4)
+        request(technology="python", mode="full_track", track="backend", hours_per_week=6, weeks=4)
     )
     assert initial["feasible"] is False
     py01_before = next(it for it in initial["ordered_lessons"] if it["lesson_id"] == "PY01")
@@ -458,3 +458,68 @@ def test_markdown_and_machine_catalog_stay_aligned(service):
         assert resource.url in md
     assert "TypeScript" in md and "Trả phí / preview" in md
     assert "\u2192" not in md
+
+
+def test_only_verified_criteria_can_select_lessons(service):
+    entries = [
+        SimpleNamespace(skill_id=skill, criterion_type=criterion, state=state, selection_priority=0.8)
+        for skill, criterion, state in (
+            ("skill.backend.data_consistency", "failure_analysis", CompetencyState.NEEDS_PRACTICE),
+            ("skill.backend.data_consistency", "test_design", CompetencyState.OBSERVED_STRENGTH),
+            ("skill.backend.data_consistency", "unmapped", CompetencyState.NEEDS_PRACTICE),
+            ("skill.engineering.code_review_and_verification", "test_design", CompetencyState.INSUFFICIENT_EVIDENCE),
+        )
+    ]
+    plan = service.plan(request(technology="python"), entries)
+    assert plan["target_lesson_ids"] == ["PY05"]
+    assert plan["basis"]["focus_lesson_ids"] == ["PY05"]
+    assert plan["basis"]["criteria"][2]["lesson_ids"] == []
+    assert all(i["duration_breakdown"]["calibration_mode"] != "strength_refresher"
+               for i in plan["ordered_lessons"])
+    assert all(i["reasons"] for i in plan["ordered_lessons"])
+
+
+def test_jd_technology_requires_explicit_unambiguous_requirement():
+    from source.service.jd_preprocessor import preprocess_linkedin_jd
+    from source.service.learning_requirements import required_technology
+    for text, expected in (
+        ("We work with Python.", None), ("Requirements:\n- Python or Java", None),
+        ("Nice to have:\n- Java", None), ("Requirements:\n- JavaScript", None),
+        ("Yêu cầu:\n- Java, SQL", "java"), ("Python is not required", None),
+        ("Requirements:\n- Python\nNice to have:\n- Java", "python"),
+        ("Yêu cầu:\n- Python bắt buộc, Java là điểm cộng", "python"),
+        ("Yêu cầu:\n- Ưu tiên Python; bắt buộc Java", "java"),
+        ("Yêu cầu:\n- Java hoặc Go", None),
+        ("Yêu cầu:\n- Java bắt buộc và Python là lợi thế", "java"),
+        ("Requirements:\n- Java optional and Python required", "python"),
+        ("Requirements:\n- Java and Python preferred", None),
+        ("Requirements:\n- Python and CI/CD", "python"),
+        ("Requirements:\n- Python is not mandatory, Java required", "java"),
+        ("Requirements:\n- Python is not necessary.", None),
+        ("Requirements:\n- No prior Python experience required, Java is necessary.", "java"),
+        ("Requirements:\n- No prior Python experience required; Java required.", "java"),
+        ("Requirements:\n- Java is not a requirement and Python is necessary.", "python"),
+        ("Requirements:\n- Python is not necessary and Java is needed.", "java"),
+        ("Requirements:\n- Python is necessary.", "python"),
+        ("Requirements:\n- Python not needed, Java necessary.", "java"),
+        ("Requirements:\n- Python not necessary, Java needed.", "java"),
+        ("Requirements:\n- Java is not needed.", None),
+        ("Requirements:\n- No prior Python experience required.", None),
+        ("Requirements:\n- Java is not a requirement.", None),
+        ("Requirements:\n- Python is required.", "python"),
+        ("Requirements:\n- Java required and Python optional.", "java"),
+        ("Requirements:\n- Java or Python required.", None),
+        ("Yêu cầu:\n- Python không cần thiết, Java bắt buộc.", "java"),
+        ("Responsibilities:\n- Maintain Java services, SQL preferred", None),
+    ):
+        assert required_technology(preprocess_linkedin_jd(text)) == expected
+
+
+def test_provider_cannot_choose_a_requirement_level_or_lesson():
+    from source.service.providers.jd_provider import JDSemanticTopicMatchDTO
+
+    for key, value in (("requirement_tier", "must_have"), ("lesson_id", "PY02")):
+        with pytest.raises(ValidationError, match="extra_forbidden"):
+            JDSemanticTopicMatchDTO.model_validate({
+                "topic_id": "topic.caching.redis_rate_limiting", "evidence_quote": "Redis", key: value,
+            })

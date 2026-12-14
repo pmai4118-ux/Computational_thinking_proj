@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -140,10 +141,11 @@ def test_notifications_page_renders_in_vi_and_en_with_search_clear(tmp_path: Pat
         assert "Practice Overview" in en_dash.text
         assert "Practice activity heatmap" in en_dash.text
 
-        en_lp = client.get("/learning-path")
-        assert en_lp.status_code == 200
-        assert "Personalized Roadmap" in en_lp.text
-        assert "Today&#39;s tasks" in en_lp.text or "Today's tasks" in en_lp.text
+        # The inline i18n catalog still contains strings for the dormant page.
+        markup = re.sub(r"<script\b[^>]*>[\s\S]*?</script>", "", en_dash.text, flags=re.I)
+        assert 'href="/learning-path' not in markup
+        assert "Personalized Roadmap" not in markup
+        assert "0/7 days this week" in markup
 
         en_replays = client.get("/replays")
         assert en_replays.status_code == 200

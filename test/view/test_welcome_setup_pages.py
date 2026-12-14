@@ -40,7 +40,8 @@ def test_u02_welcome_and_setup_flow_creates_session_lists_history_and_collects_n
         home = client.get("/")
         assert home.status_code == 200
         assert 'href="/interview"' in home.text
-        assert 'href="/learning-path"' in home.text
+        assert 'href="/learning-path' not in home.text
+        assert 'href="/jd"' in home.text
         assert '<details id="how-it-works"' in home.text
         assert 'href="/question-bank" class="practice-guide__link"' in home.text
         assert '<details id="how-it-works"' in client.get("/dashboard").text

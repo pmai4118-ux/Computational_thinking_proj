@@ -81,7 +81,9 @@ class ContentRepository(Protocol):
 
     def save_question(self, question: Question) -> None: ...
 
-    def get_question(self, ref: VersionedRef[QuestionId]) -> Question | None: ...
+    def get_question(
+        self, ref: VersionedRef[QuestionId], *, active_only: bool = False,
+    ) -> Question | None: ...
 
     def list_approved_questions(
         self,

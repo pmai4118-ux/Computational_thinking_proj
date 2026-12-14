@@ -27,6 +27,7 @@ from source.Model.repositories.interfaces import (
 )
 from source.Model.repositories.learning_path_repository import LearningPathRepository
 from source.service.decision_replay_service import derive_replay_blind_spots
+from source.service.jd_taxonomy import TOPIC_SPECS_BY_ID
 
 ROOT_DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 CATALOG_PATH = ROOT_DATA_DIR / "learning/java_backend_v1.json"
@@ -801,6 +802,100 @@ class LearningPathService:
             rights = "Tài liệu đọc miễn phí"
         return _sanitize_vi(f"Nguồn: {res.provider} · {rights}")
 
+    def compatible_progress(self, owner: str, language: str, repo: LearningPathRepository) -> tuple[str, ...]:
+        """Carry only stable lesson IDs across versions. Never migrate questions or unit marks."""
+        catalog = self.get_catalog(language)
+        current = repo.list_completed_items(owner, language=language, catalog_version=catalog.version)
+        keys = {i.item_key for i in current if not i.item_key.startswith("question:")}
+        previous = repo.get_active_plan(owner, language=language)
+        if previous and previous.catalog_version != catalog.version:
+            old = repo.list_completed_items(owner, language=language, catalog_version=previous.catalog_version)
+            compatible = {lesson.id for lesson in catalog.lessons}
+            for item in old:
+                # Older clients persisted bare lesson IDs as well as lesson:<id>.
+                lesson_id = item.item_key.removeprefix("lesson:")
+                if lesson_id in compatible:
+                    keys.add(f"lesson:{lesson_id}")
+        return tuple(sorted(keys))
+
+    @staticmethod
+    def plan_language(request: LearningPlanRequest, language: str | None,
+                      seed: Mapping[str, Any] | None) -> Literal["python", "java"]:
+        if language and request.technology and request.technology != language:
+            raise ValueError("Công nghệ đã chọn không khớp.")
+        selected = language or request.technology
+        if not selected:
+            ids = (*request.target_lesson_ids, *request.completed_lesson_ids)
+            if ids:
+                if not ids[0].startswith(("PY", "JB")):
+                    raise ValueError("Lesson ID không tồn tại.")
+                selected = "python" if ids[0].startswith("PY") else "java"
+        selected = selected or (seed or {}).get("recommended_language")
+        if selected not in ("python", "java"):
+            raise ValueError("Hãy chọn công nghệ có học liệu phù hợp với mục tiêu của bạn.")
+        return selected
+
+    def basis(self, entries: Iterable[CompetencyProfileEntry], seed: Mapping[str, Any] | None,
+              language: str | None, track: str | None = None) -> dict[str, Any]:
+        """Use the same evidence and reviewed mappings before and during planning."""
+        language = language or (seed or {}).get("recommended_language")
+        catalogs = [self.get_catalog(language)] if language else [self.catalog, self.python_catalog]
+        criteria = []
+        focus_scores: dict[str, float] = defaultdict(float)
+        for entry in entries:
+            skill, criterion = str(entry.skill_id), entry.criterion_type
+            matches = []
+            for cat in catalogs:
+                bridge = next((b for b in cat.profile_bridges if b.source_skill_id == skill), None)
+                if not bridge:
+                    continue
+                ids = (bridge.criterion_type_map.get(criterion, ()) if bridge.criterion_type_map
+                       else bridge.target_lesson_ids)
+                matches.extend(lid for lid in ids if not track or lid in cat.tracks[track])
+            if matches and entry.state is CompetencyState.NEEDS_PRACTICE:
+                focus_scores[matches[0]] = max(focus_scores[matches[0]], 45 * entry.selection_priority)
+            criteria.append({
+                "skill_id": skill, "label": _SKILL_LABELS_VI.get(skill, skill),
+                "criterion_type": criterion, "criterion": _CRITERION_TYPE_LABELS_VI.get(criterion, criterion),
+                "state": entry.state.value, "lesson_ids": matches,
+                "session_id": getattr(entry, "latest_session_id", None),
+                "evaluation_id": getattr(entry, "latest_evaluation_id", None),
+                "evaluation_version": getattr(entry, "latest_evaluation_version", None),
+            })
+        requirements = []
+        for topic in (seed or {}).get("topics", ()):
+            tid = topic["topic_id"]
+            # Re-map only through reviewed catalog bridges, never provider-supplied lesson IDs.
+            spec = TOPIC_SPECS_BY_ID.get(tid)
+            if not spec or not topic.get("evidence_quote"):
+                continue
+            matches = []
+            for cat in catalogs:
+                curated = spec.python_lesson_ids if cat is self.python_catalog else spec.java_lesson_ids
+                # A Java concurrency lesson is not coverage for a requirement about the Python runtime.
+                if tid.startswith(("topic.java.", "topic.python.")):
+                    curated = ()
+                valid = {lesson.id for lesson in cat.lessons}
+                matches.extend(lid for lid in cat.topic_bridges.get(tid, curated) if lid in valid)
+            requirements.append({**topic, "lesson_ids": matches})
+        jd_weights: dict[str, int] = defaultdict(int)
+        for row in requirements:
+            if row.get("profile_state") == "observed_strength":
+                continue
+            weight = {"must_have": 30, "nice_to_have": 15}.get(row.get("requirement_tier"))
+            if weight:
+                for lid in row["lesson_ids"]:
+                    jd_weights[lid] = max(jd_weights[lid], weight)
+        for lid, weight in jd_weights.items():
+            focus_scores[lid] += weight
+        focus_ids = sorted(focus_scores, key=lambda lid: (-focus_scores[lid], lid)) if language else []
+        return {
+            "language": language, "criteria": criteria, "requirements": requirements,
+            "focus_lesson_ids": focus_ids,
+            "jd_analysis_id": (seed or {}).get("analysis_id"),
+            "required_technology": (seed or {}).get("recommended_language"),
+        }
+
     def plan(
         self,
         request: LearningPlanRequest,
@@ -812,48 +907,13 @@ class LearningPathService:
         replay_blind_spots: Iterable[ReplayBlindSpotTag] | None = None,
         completed_item_keys: Iterable[str] = (),
     ) -> dict[str, Any]:
-        raw_seed: Any = jd_seed
-        if (
-            raw_seed is None
-            and request.jd_analysis_id
-            and self.jd_seed_resolver is not None
-        ):
-            try:
-                raw_seed = self.jd_seed_resolver(
-                    request.jd_analysis_id, owner_token_hash
-                )
-            except Exception:
-                raw_seed = None
-        if raw_seed is not None and not isinstance(raw_seed, Mapping) and hasattr(raw_seed, "to_dict"):
-            resolved_jd_seed: Mapping[str, Any] | None = raw_seed.to_dict()
-        else:
-            resolved_jd_seed = raw_seed
-
-        explicit_lang = technology or request.technology
-        jd_lang = (
-            str(resolved_jd_seed.get("recommended_language", "")).lower()
-            if resolved_jd_seed
-            else ""
-        )
-        if explicit_lang:
-            is_python = explicit_lang.lower() in ("python", "python_backend", "py")
-        elif any(
-            lid.startswith("PY")
-            for lid in (*request.target_lesson_ids, *request.completed_lesson_ids)
-        ):
-            is_python = True
-        elif any(
-            lid.startswith("JB")
-            for lid in (*request.target_lesson_ids, *request.completed_lesson_ids)
-        ):
-            is_python = False
-        elif jd_lang in ("python", "python_backend", "py"):
-            is_python = True
-        else:
-            is_python = False
-
-        lang_code: Literal["python", "java"] = "python" if is_python else "java"
-        catalog = self.python_catalog if is_python else self.catalog
+        if request.jd_analysis_id and jd_seed is None and self.jd_seed_resolver:
+            jd_seed = self.jd_seed_resolver(request.jd_analysis_id, owner_token_hash)
+        if request.jd_analysis_id and jd_seed is None:
+            raise ValueError("Chưa đọc được JD đã chọn. Hãy mở lại bản phân tích.")
+        lang_code = self.plan_language(request, technology, jd_seed)
+        is_python = lang_code == "python"
+        catalog = self.get_catalog(lang_code)
         lessons = self.python_lessons if is_python else self.lessons
 
         completed_keys_set = {k.strip() for k in completed_item_keys if k and k.strip()}
@@ -877,144 +937,52 @@ class LearningPathService:
                 "Ngân hàng phỏng vấn ưu tiên câu hỏi kiến trúc, SQL, thuật toán và bảo mật dùng chung cho Java; không suy diễn điểm cú pháp Python thành năng lực Java."
             )
 
-        entries_list = list(entries)
+        entries_list = list(entries) if request.use_profile else []
+        basis = self.basis(entries_list, jd_seed, lang_code,
+                           None if request.mode in ("personalized", "jd_targeted") else request.track)
         reasons: dict[str, list[str]] = defaultdict(list)
         g_rubric: dict[str, float] = defaultdict(float)
         j_jd: dict[str, float] = defaultdict(float)
         r_replay: dict[str, float] = defaultdict(float)
         u_uncertainty: dict[str, float] = defaultdict(float)
 
-        bridge_map = {b.source_skill_id: b for b in catalog.profile_bridges}
-        allowed_track = set(catalog.tracks[request.track])
         profile_targets: set[str] = set()
         review_criteria: dict[str, set[str]] = defaultdict(set)
-        insufficient_targets: set[str] = set()
-        observed_strength_skills: set[str] = set()
-        has_observed_strength = False
-        has_insufficient_evidence = False
+        observed_strength_skills = {
+            str(e.skill_id) for e in entries_list if e.state is CompetencyState.OBSERVED_STRENGTH
+        } - {str(e.skill_id) for e in entries_list if e.state is not CompetencyState.OBSERVED_STRENGTH}
 
-        # (1) CompetencyProfileEntry gaps via criterion_type_map
-        if request.use_profile:
-            for entry in entries_list:
-                state_val = getattr(entry, "state", None)
-                skill_key = str(getattr(entry, "skill_id", ""))
-                ctype = str(getattr(entry, "criterion_type", "") or "")
-                skill_vi = _SKILL_LABELS_VI.get(skill_key, skill_key)
-                ctype_vi = _CRITERION_TYPE_LABELS_VI.get(ctype, ctype or "tiêu chí đánh giá")
+        for entry, row in zip(entries_list, basis["criteria"], strict=True):
+            if entry.state is not CompetencyState.NEEDS_PRACTICE:
+                continue
+            candidates = row["lesson_ids"]
+            # A bridge can contain alternatives for the same criterion. Start with
+            # the first reviewed match, and expose every alternative in the basis.
+            if request.mode == "personalized":
+                candidates = candidates[:1]
+            for lid in candidates:
+                profile_targets.add(lid)
+                review_criteria[lid].add(entry.criterion_type)
+                priority = min(1.0, max(0.0, float(entry.selection_priority)))
+                g_rubric[lid] = max(g_rubric[lid], priority)
+                prefix = "Cần luyện" if is_python else "Kiến thức chuyển giao"
+                reasons[lid].append(f"{prefix} · {row['label']} · {row['criterion']}.")
 
-                if state_val is CompetencyState.OBSERVED_STRENGTH:
-                    has_observed_strength = True
-                    observed_strength_skills.add(skill_key)
-                    continue
-
-                bridge = bridge_map.get(skill_key)
-                if bridge is None:
-                    if state_val is CompetencyState.INSUFFICIENT_EVIDENCE:
-                        has_insufficient_evidence = True
-                    continue
-
-                mapped_lids = (
-                    bridge.criterion_type_map.get(ctype)
-                    if (ctype and bridge.criterion_type_map)
-                    else None
-                )
-                candidate_lids = mapped_lids if mapped_lids else bridge.target_lesson_ids
-
-                if state_val is CompetencyState.INSUFFICIENT_EVIDENCE:
-                    has_insufficient_evidence = True
-                    for lid in candidate_lids:
-                        if lid in allowed_track:
-                            insufficient_targets.add(lid)
-                            u_uncertainty[lid] = max(u_uncertainty[lid], 0.6)
-                            msg = (
-                                f"Làm rõ thêm căn cứ thực hành cho {skill_vi} ({ctype_vi}, chưa đủ bằng chứng, không tính 0 điểm)."
-                            )
-                            if msg not in reasons[lid]:
-                                reasons[lid].append(msg)
-                    continue
-
-                if state_val is not CompetencyState.NEEDS_PRACTICE:
-                    continue
-
-                prio_val = max(
-                    0.0,
-                    min(1.0, float(getattr(entry, "selection_priority", 0.5) or 0.5)),
-                )
-                for lid in candidate_lids:
-                    if lid not in allowed_track:
-                        continue
-                    profile_targets.add(lid)
-                    if ctype:
-                        review_criteria[lid].add(ctype)
-                    g_rubric[lid] = max(g_rubric[lid], prio_val)
-                    if is_python:
-                        reason = f"Khớp trực tiếp điểm thiếu ở {skill_vi} ({ctype_vi})."
-                    else:
-                        reason = f"Ôn kiến thức chuyển giao từ điểm thiếu ở {skill_vi} ({ctype_vi})."
-                    if reason not in reasons[lid]:
-                        reasons[lid].append(reason)
-
-        # (2) Optional JD seed via jd_seed_resolver / jd_seed
         jd_targets: set[str] = set()
-        if resolved_jd_seed:
-            raw_must = set(resolved_jd_seed.get("must_have_lesson_ids", ()) or ())
-            raw_nice = set(resolved_jd_seed.get("nice_to_have_lesson_ids", ()) or ())
-            raw_direct = set(resolved_jd_seed.get("target_lesson_ids", ()) or ())
-            lesson_reasons_map = resolved_jd_seed.get("lesson_reasons") or {}
-
-            # Map canonical TopicIds through catalog.topic_bridges
-            raw_topics = resolved_jd_seed.get("topics") or resolved_jd_seed.get("topic_ids") or ()
-            for t_item in raw_topics:
-                if isinstance(t_item, Mapping):
-                    tid = str(t_item.get("topic_id", ""))
-                    tier = str(t_item.get("requirement_tier", "must_have"))
-                    quote = _sanitize_vi(str(t_item.get("evidence_quote") or t_item.get("quote") or ""))
-                else:
-                    tid = str(t_item)
-                    tier = "must_have"
-                    quote = ""
-                for lid in catalog.topic_bridges.get(tid, ()):
-                    if tier == "nice_to_have":
-                        raw_nice.add(lid)
-                    else:
-                        raw_must.add(lid)
-                    if quote:
-                        q_msg = f"Bám sát yêu cầu trong JD: \"{quote[:80]}\"."
-                        if q_msg not in reasons[lid]:
-                            reasons[lid].append(q_msg)
-
-            for lid in raw_direct:
-                if lid not in raw_nice:
-                    raw_must.add(lid)
-
-            for lid in sorted(raw_must | raw_nice):
-                if lid not in lessons:
-                    continue
-                # Respect explicit foundation track unless mode is jd_targeted/personalized or backend/advanced
-                if request.track == "foundation" and request.mode not in ("jd_targeted", "personalized") and lid not in allowed_track:
-                    continue
+        for row in basis["requirements"]:
+            if row.get("profile_state") == "observed_strength" and request.use_profile:
+                continue
+            tier = row.get("requirement_tier", "unknown")
+            if tier == "unknown":
+                continue
+            label = "Bắt buộc" if tier == "must_have" else "Ưu tiên"
+            for lid in row["lesson_ids"]:
                 jd_targets.add(lid)
-                is_must = lid in raw_must
-                already_strong = set(lessons[lid].skill_ids) <= observed_strength_skills and bool(observed_strength_skills)
-                j_jd[lid] = max(j_jd[lid], 1.0 if (is_must and not already_strong) else 0.5)
-                if not g_rubric.get(lid) and is_must and not already_strong:
-                    u_uncertainty[lid] = max(u_uncertainty[lid], 1.0)
-                custom_r = lesson_reasons_map.get(lid)
-                if isinstance(custom_r, str) and custom_r.strip():
-                    clean_r = _sanitize_vi(custom_r)
-                    if clean_r not in reasons[lid]:
-                        reasons[lid].append(clean_r)
-                elif isinstance(custom_r, Iterable):
-                    for cr in custom_r:
-                        clean_r = _sanitize_vi(str(cr))
-                        if clean_r and clean_r not in reasons[lid]:
-                            reasons[lid].append(clean_r)
-                else:
-                    tier_label = "yêu cầu bắt buộc" if is_must else "điểm cộng ưu tiên"
-                    fallback_jd_msg = f"Chuẩn bị cho {tier_label} trích từ tin tuyển dụng mục tiêu."
-                    if fallback_jd_msg not in reasons[lid]:
-                        reasons[lid].append(fallback_jd_msg)
+                j_jd[lid] = max(j_jd[lid], 1.0 if tier == "must_have" else 0.5)
+                reasons[lid].append(f"JD · {label} · “{row['evidence_quote']}”.")
 
+        bridge_map = {b.source_skill_id: b for b in catalog.profile_bridges}
+        allowed_track = set(catalog.tracks[request.track])
         # (3) DecisionReplay blind_spots
         resolved_blind_spots = (
             tuple(replay_blind_spots)
@@ -1041,7 +1009,6 @@ class LearningPathService:
                 if request.track == "foundation" and lid not in allowed_track:
                     continue
                 if tag.code is BlindSpotKind.INSUFFICIENT_DECISION_EVIDENCE:
-                    insufficient_targets.add(lid)
                     u_uncertainty[lid] = max(u_uncertainty[lid], 0.6)
                     msg = "Bổ sung căn cứ còn bỏ ngỏ trong lượt Mô phỏng tình huống."
                     if msg not in reasons[lid]:
@@ -1067,56 +1034,27 @@ class LearningPathService:
                 priorities[lid] = score
 
         signal_targets = profile_targets | jd_targets | replay_targets
-        expand_prereqs = True
-        fast_track_cap_minutes: int | None = None
-
         if explicit:
             targets = explicit
             plan_variant = "explicit_targets"
+            for lid in explicit:
+                reasons[lid].append("Bài bạn đã chọn.")
         elif request.mode == "full_track":
             targets = set(catalog.tracks[request.track]) | jd_targets
             plan_variant = "full_track"
+        elif signal_targets:
+            targets = signal_targets
+            plan_variant = "targeted_gaps"
+        elif not entries_list and not jd_seed and not resolved_blind_spots:
+            # Only after a technology has been explicitly chosen.
+            targets = set(catalog.tracks["foundation"][:3])
+            plan_variant = "starter_foundation"
+            for lid in targets:
+                reasons[lid].append("Bài nền tảng của công nghệ bạn chọn. Chưa có kết quả đánh giá.")
         else:
-            if signal_targets:
-                targets = signal_targets
-                plan_variant = "targeted_gaps"
-            elif has_insufficient_evidence:
-                # Unresolved != 0 score and NEVER dumps the 100-hour full track!
-                plan_variant = "clarify_insufficient_evidence"
-                expand_prereqs = False
-                fast_track_cap_minutes = 60
-                targets = set(sorted(insufficient_targets)[:2])
-                warnings.append(
-                    "Một số tiêu chí đang ở trạng thái chưa đủ bằng chứng (không tính điểm 0); chỉ gợi ý bước ôn kiểm chứng ngắn gọn thay vì xếp toàn bộ lộ trình dài."
-                )
-            elif has_observed_strength:
-                # Strong student across observed skills -> concise Fast-Track review plan!
-                plan_variant = "fast_track_review"
-                expand_prereqs = False
-                fast_track_cap_minutes = 60
-                track_non_opt = [
-                    lid
-                    for lid in catalog.tracks[request.track]
-                    if not lessons[lid].optional and lid not in completed
-                ]
-                targets = set(track_non_opt[-2:]) if track_non_opt else set()
-                for lid in targets:
-                    msg = "Ôn tập rút gọn (Fast-Track) để giữ nhịp trước buổi phỏng vấn; hồ sơ hiện tại đã đạt căn cứ tốt."
-                    if msg not in reasons[lid]:
-                        reasons[lid].append(msg)
-                warnings.append(
-                    "Hồ sơ hiện tại ghi nhận điểm mạnh ổn định; lộ trình chuyển sang chế độ ôn tập rút gọn (Fast-Track) thay vì học lại toàn bộ từ đầu."
-                )
-            else:
-                # Brand-new learner (0 observations) or non-transferable skill on Java -> concise starter slice!
-                plan_variant = "starter_foundation"
-                starter_pool = [
-                    lid for lid in catalog.tracks["foundation"] if lid in allowed_track
-                ] or list(catalog.tracks[request.track])
-                targets = set(starter_pool[:3])
-                warnings.append(
-                    "Chưa có điểm thiếu phù hợp có căn cứ; khởi tạo chặng nền tảng ngắn gọn, không tự gán kỹ năng yếu."
-                )
+            targets = set()
+            plan_variant = "no_matched_targets"
+            warnings.append("Chưa có bài phù hợp. Hãy luyện thêm để có căn cứ hoặc tự chọn bài.")
 
         wanted: set[str] = set()
 
@@ -1131,9 +1069,8 @@ class LearningPathService:
             if lid in wanted:
                 return
             wanted.add(lid)
-            if expand_prereqs:
-                for dependency in lessons[lid].prerequisite_ids:
-                    include(dependency, lid)
+            for dependency in lessons[lid].prerequisite_ids:
+                include(dependency, lid)
 
         for lid in sorted(targets, key=lambda value: (-priorities.get(value, 0.0), value)):
             include(lid)
@@ -1211,24 +1148,6 @@ class LearningPathService:
                     "unit_minutes": unit_mins,
                     "practice_item_minutes": prac_mins,
                     "formula_note_vi": "Đã hoàn thành toàn bộ học phần thành phần của bài học (0 phút còn lại).",
-                }
-
-            if fast_track_cap_minutes is not None:
-                eff = min(fast_track_cap_minutes, raw_remaining)
-                return eff, {
-                    "catalog_base_minutes": base_total,
-                    "reading_minutes": min(15, rem_reading),
-                    "practice_minutes": max(0, eff - min(15, rem_reading) - min(15, rem_verify)),
-                    "verification_minutes": min(15, rem_verify),
-                    "completed_deduction_minutes": deducted,
-                    "competency_multiplier": round(eff / max(1, raw_remaining), 2),
-                    "calibration_mode": "fast_track_cap",
-                    "unit_minutes": unit_mins,
-                    "practice_item_minutes": prac_mins,
-                    "formula_note_vi": (
-                        f"Chế độ ôn tập/kiểm chứng rút gọn: giới hạn tối đa {fast_track_cap_minutes} phút "
-                        f"(từ gốc {base_total} phút)."
-                    ),
                 }
 
             is_already_strong = (
@@ -1386,17 +1305,7 @@ class LearningPathService:
             stage_no = idx + 1
             cat_stage_ids = [l.id for l in catalog.lessons if l.phase == phase_name]
             stage_planned = [planned_by_id[lid] for lid in ordered if lessons[lid].phase == phase_name]
-            relevant_ids = [item["lesson_id"] for item in stage_planned] + [
-                lid for lid in cat_stage_ids if lid in completed
-            ]
-            # Deduplicate preserving order
-            seen_rel: set[str] = set()
-            dedup_rel: list[str] = []
-            for lid in relevant_ids:
-                if lid not in seen_rel:
-                    seen_rel.add(lid)
-                    dedup_rel.append(lid)
-
+            dedup_rel = [item["lesson_id"] for item in stage_planned]
             done_in_stage = sum(1 for lid in dedup_rel if lid in completed)
             total_in_stage = len(dedup_rel)
             if total_in_stage > 0 and done_in_stage >= total_in_stage:
@@ -1440,6 +1349,7 @@ class LearningPathService:
             "track": request.track,
             "mode": request.mode,
             "plan_variant": plan_variant,
+            "basis": basis,
             "jd_analysis_id": request.jd_analysis_id,
             "target_deadline_date": (
                 request.target_deadline_date.isoformat()
@@ -1453,6 +1363,7 @@ class LearningPathService:
             "review_criteria": {lid: sorted(types) for lid, types in review_criteria.items()},
             "weekly_minutes": weekly,
             "target_lesson_ids": sorted(targets),
+            "outside_selection": sorted(signal_targets - wanted - completed),
             "total_estimated_minutes": total,
             "duration_calculation_model": "component_decomposition_and_competency_calibration/v1",
             "available_minutes": budget,
@@ -1777,16 +1688,7 @@ class LearningPathService:
                 if st_lid in recomputed_by_lid:
                     st_item["estimated_minutes"] = recomputed_by_lid[st_lid]
             st["estimated_minutes"] = sum(int(item.get("estimated_minutes") or 0) for item in st_lessons)
-            rel_ids = list(
-                dict.fromkeys(
-                    [str(item.get("lesson_id")) for item in raw_st.get("lessons", ())]
-                    + [
-                        lid
-                        for lid in raw_st.get("catalog_lesson_ids", ())
-                        if lid in completed_lessons
-                    ]
-                )
-            )
+            rel_ids = [str(item["lesson_id"]) for item in raw_st.get("lessons", ())]
             done_c = sum(1 for lid in rel_ids if lid in completed_lessons)
             tot_c = len(rel_ids)
             if tot_c > 0 and done_c >= tot_c:

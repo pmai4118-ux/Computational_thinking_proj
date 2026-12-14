@@ -108,6 +108,7 @@ from source.service.session_report_service import SessionReportService
 from source.service.learning_path_service import LearningPathService
 from source.service.learning_journey import LearningJourney
 from source.service.hint_service import HintService
+from source.Model.identity import hash_owner_token
 from source.service.auth_service import AuthService
 from source.service.email_sender import EmailSender, SmtpEmailSender
 from source.service.badge_service import BadgeService
@@ -311,7 +312,14 @@ def create_app(
     )
     notification_service = NotificationService(notification_repo)
     notification_controller = NotificationController(notification_service)
+    account_repository: AccountRepository = (
+        SQLiteAccountRepository(resolved_settings.database_path)
+        if default_store is not None
+        else MemoryAccountRepository()
+    )
     badge_service = BadgeService(
+        account_repository=account_repository,
+        replay_repository=resolved_replay_repo,
         badge_repository=badge_repo,
         content_repository=resolved_content_repo,
         session_repository=resolved_session_repo,
@@ -397,11 +405,6 @@ def create_app(
         hint_service=hint_service,
         interview_service=interview_service,
     )
-    account_repository: AccountRepository = (
-        SQLiteAccountRepository(resolved_settings.database_path)
-        if default_store is not None
-        else MemoryAccountRepository()
-    )
     email_cfg = resolved_settings.email_verification
     resolved_email_sender: EmailSender | None = email_sender
     if (
@@ -468,6 +471,7 @@ def create_app(
         session_repo=resolved_session_repo,
         evaluation_repo=resolved_eval_repo,
         simulator=resolved_replay_simulator,
+        badge_refresh=badge_service.refresh_after_activity,
     )
     decision_replay_controller = DecisionReplayController(
         decision_replay_service,
@@ -484,7 +488,17 @@ def create_app(
         learning_path_repo=resolved_learning_path_repo,
         jd_seed_resolver=_resolve_learning_seed,
     )
-    goal_service = PracticeGoalService(account_repository, resolved_content_repo)
+    def goal_owner_hash(account_id: str) -> str:
+        account = account_repository.find_by_id(account_id)
+        if account is None:
+            raise ValueError("Unknown practice goal owner")
+        return hash_owner_token(auth_service.owner_token(account))
+
+    goal_service = PracticeGoalService(
+        account_repository, resolved_content_repo, goal_owner_hash,
+        badge_refresh=badge_service.refresh_after_activity,
+    )
+    goal_service.start_tracking_existing_goals()
     goal_controller = PracticeGoalController(goal_service)
     journey = LearningJourney(learning_path_service, goal_service, resolved_session_repo)
     learning_controller = LearningPathController(learning_path_service, profile_service, journey=journey)
@@ -916,7 +930,7 @@ def create_app(
             badge_refresh=badge_controller.refresh_after_activity,
         )
     )
-    app.include_router(build_learning_pages_router(learning_controller, demo_mode_label=resolved_settings.demo_label))
+    app.include_router(build_learning_pages_router())
     app.include_router(build_question_router(question_controller))
     app.include_router(build_auth_pages_router(auth_controller, dashboard_controller))
     app.include_router(build_goal_pages_router(goal_controller, dashboard_controller, question_controller))
@@ -932,7 +946,6 @@ def create_app(
             dashboard_controller=dashboard_controller,
             auth_controller=auth_controller,
             goal_controller=goal_controller,
-            learning_controller=learning_controller,
             badge_controller=badge_controller,
         )
     )

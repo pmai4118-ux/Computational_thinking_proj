@@ -159,6 +159,9 @@
               <div class="evidence-explanation-card v2-explanation-box">
                 <p id="selected-criterion-explanation" style="margin: 0;"></p>
               </div>
+              {% if session.state.value in ('completed', 'ended_early') %}
+                <div id="review-repractice"></div>
+              {% endif %}
             </section>
           </div>
 
@@ -257,4 +260,4 @@
 </div>
 {% endblock %}
 
-{% block extra_scripts %}<script src="/static/js/evidence.js?v={{ asset_v | default('20261212-v3') }}" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="/static/js/repractice.js?v={{ asset_v }}" defer></script><script src="/static/js/evidence.js?v={{ asset_v | default('20261212-v3') }}" defer></script>{% endblock %}

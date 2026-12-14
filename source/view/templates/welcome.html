@@ -26,7 +26,7 @@
         <a href="/dashboard" data-i18n-phrase="Hôm nay">{{ 'Hôm nay' | tr }}</a>
         <a href="/interview" data-i18n-phrase="Phỏng vấn thử">{{ 'Phỏng vấn thử' | tr }}</a>
         <a class="v2-public-nav__primary-link" href="/question-bank" data-i18n="nav.question_bank">{{ t('nav.question_bank') }}</a>
-        <a href="/learning-path" data-i18n="nav.learning_path">{{ t('nav.learning_path') }}</a>
+        <a href="/jd" data-i18n="nav.jd">{{ t('nav.jd') }}</a>
       </nav>
     {% endif %}
 
@@ -161,9 +161,9 @@
         <h3 data-i18n-phrase="Ôn đúng điểm thiếu & rẽ nhánh Replay">{{ 'Ôn đúng điểm thiếu & rẽ nhánh Replay' | tr }}</h3>
         <p>
           {% if active_lang == 'en' %}
-            Open open-source practice exercises, explore alternative trade-offs in Decision Replay, or add them to your weekly roadmap.
+            Practice with open-source exercises or explore other trade-offs in Decision Replay.
           {% else %}
-            Mở bài ôn tập có nguồn mở, thử rẽ nhánh quyết định ở câu Tình huống hoặc thêm vào lộ trình tuần.
+            Làm bài ôn tập có nguồn mở hoặc thử hướng giải quyết khác cho câu hỏi tình huống trong Mô phỏng.
           {% endif %}
         </p>
       </article>
@@ -203,13 +203,13 @@
       </article>
 
       <article class="v2-home-tool-card">
-        <span class="v2-home-tool-card__icon">{{ icon('map', 22) }}</span>
-        <h3><a class="v2-home-tool-card__link" href="/learning-path" data-i18n-phrase="Lộ trình & Phân tích JD">{{ 'Lộ trình & Phân tích JD' | tr }}</a></h3>
+        <span class="v2-home-tool-card__icon">{{ icon('jd', 22) }}</span>
+        <h3><a class="v2-home-tool-card__link" href="/jd" data-i18n="nav.jd">{{ t('nav.jd') }}</a></h3>
         <p>
           {% if active_lang == 'en' %}
-            Match JD requirements against your competency profile and build a weekly study plan.
+            Compare job requirements with your skills and practice relevant interview questions.
           {% else %}
-            Đối chiếu kỹ năng JD với hồ sơ và lập kế hoạch ôn tập theo tuần.
+            Đối chiếu yêu cầu công việc với hồ sơ năng lực và luyện câu hỏi phỏng vấn phù hợp.
           {% endif %}
         </p>
       </article>

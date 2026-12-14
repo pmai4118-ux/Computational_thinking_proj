@@ -1493,7 +1493,7 @@ def extract_jd_taxonomy(
             if spec.out_of_scope_note
             else (
                 "Chủ đề này chưa có câu hỏi chấm điểm trực tiếp trong bộ 4 kỹ năng cốt lõi hiện tại; "
-                "đã được ánh xạ sang bài học lộ trình và danh sách khái niệm cần chuẩn bị."
+                "có danh sách khái niệm cần chuẩn bị bên dưới."
             )
         )
         unmatched_terms.append(

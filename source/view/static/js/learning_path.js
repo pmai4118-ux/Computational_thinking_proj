@@ -1,4 +1,4 @@
-/* Notebook V2 Learning Path — D10b Zigzag Path, Horizontal Stage Bar & S9 Time-Budget Rail (12/2026) */
+/* Learning path · evidence, preview, applied lessons and optional catalog */
 (() => {
   "use strict";
   const localeText = (text) => window.__I18N__?.tr?.(text) ?? text;
@@ -9,32 +9,30 @@
   const reader = $("lesson-dialog");
   const todayDialog = $("today-schedule-dialog");
 
-  const roadmapLanguage = (() => {
-    const requested = new URLSearchParams(location.search).get("language");
-    if (requested === "python" || requested === "java") return requested;
-    if (/^#lesson-JB\d\d$/.test(location.hash)) return "java";
-    if (/^#lesson-PY\d\d$/.test(location.hash)) return "python";
-    const preferred = $("roadmap")?.dataset.preferred;
-    if (preferred === "java" || preferred === "python") return preferred;
-    try {
-      const saved = localStorage.getItem("interviewus.learning-tech");
-      if (saved === "java" || saved === "python") return saved;
-    } catch (_) {}
-    return "python";
-  })();
-  let jdAnalysisId = (new URLSearchParams(location.search).get("jd_analysis_id") || "").trim();
-  const languageName = roadmapLanguage === "python" ? "Python" : "Java";
+  const params = new URLSearchParams(location.search);
+  const requested = params.get("language");
+  const explicit = ["java", "python"].includes(requested) ? requested
+    : /^#lesson-JB\d\d$/.test(location.hash) ? "java"
+    : /^#lesson-PY\d\d$/.test(location.hash) ? "python" : null;
+  let roadmapLanguage, languageName, basis;
+  let jdAnalysisId = "";
+  let editing = false;
+  let dirty = false;
   const draftKey = () => ["studyDraft", journey.scope, roadmapLanguage, catalog.version].join(".");
   let journey = {};
   let preview = null;
+  let applying = false;
   let starting = false;
-  const params = new URLSearchParams(location.search);
   const message = (key) => window.__I18N__.t("study." + key);
 
   function showStudyError(error) {
-    $("learning-error").textContent = error?.message || message("error");
+    $("learning-error").textContent = error?.status === 404 && params.has("jd_analysis_id")
+      ? (isEn ? "This job description is unavailable. Choose another analysis."
+        : "Không mở được JD này. Hãy chọn bản phân tích khác.")
+      : error?.message || message("error");
     $("learning-error").hidden = false;
     $("learning-reload").hidden = false;
+    $("learning-recovery").hidden = false;
   }
 
   async function startPractice(task) {
@@ -128,13 +126,16 @@
     if (browse) {
       const general = lastPlan && !question && !progress?.practiced_today && !journey.resume_session_id;
       browse.hidden = !quick.hidden;
-      browse.href = general ? "/question-bank" : "#path-canvas-section";
+      browse.href = general ? "/question-bank" : "#study-directory";
+      browse.onclick = general ? null : () => { $("study-directory").open = true; };
       browse.textContent = general ? message("general") : isEn ? browse.dataset.bilingualEn : browse.dataset.bilingualVi;
     }
   }
 
   function resetPreview() {
     preview = null;
+    $("cancel-learning-settings").hidden = !lastPlan;
+    $("create-plan").hidden = false;
     $("study-preview").hidden = true;
     $("study-consent").hidden = true;
     $("learning-confirm").checked = false;
@@ -146,7 +147,6 @@
 
   function showPreview(data) {
     const box = $("study-preview");
-    const first = data.ordered_lessons?.[0];
     const firstTask = data.daily_tasks?.[0];
     const pace = data.pace;
     box.replaceChildren(node("strong", isEn ? "Plan preview" : "Kế hoạch dự kiến"));
@@ -155,40 +155,25 @@
       "Khoảng " + pace.minutes_per_day + " phút/buổi nếu chia đều theo ngày luyện.");
     if (pace?.short_minutes) add(isEn ? "Practice alone exceeds your weekly budget by about " + pace.short_minutes + " min."
       : "Riêng phần luyện câu hỏi đã vượt quỹ tuần khoảng " + pace.short_minutes + " phút.");
-    if (first) {
-      add((isEn ? "First lesson · " : "Bài đầu · ") + (lessons.get(first.lesson_id)?.title || first.title));
-      if (firstTask) add((isEn ? "Start with " : "Bắt đầu với ") + localeText(firstTask.title));
-      const reason = node("details");
-      reason.append(node("summary", isEn ? "Why this lesson?" : "Vì sao học bài này?"),
-        node("p", localizePlanReason(first.why_this_lesson)));
-      box.append(reason);
-    } else add(isEn ? "No lessons left in this selection." : "Không còn bài cần học trong phạm vi này.");
-    const short = data.shortfall_minutes;
-    const deferred = data.ordered_lessons?.filter(item => item.remaining_minutes > 0) || [];
-    if (deferred.length) {
-      const list = node("details");
-      list.append(node("summary", isEn
-        ? deferred.length + (deferred.length === 1 ? " lesson needs more time" : " lessons need more time")
-        : deferred.length + " bài chưa xếp đủ thời gian"));
-      for (const item of deferred) {
-        list.append(node("p", (lessons.get(item.lesson_id)?.title || item.title) + " · " +
-          item.remaining_minutes + (isEn ? " min left" : " phút còn lại")));
-      }
-      box.append(list);
+    if (!data.ordered_lessons.length) {
+      add(isEn ? "No matching lessons left. Choose specific lessons or practice to gather evidence."
+        : "Chưa có bài phù hợp còn lại. Bạn có thể tự chọn bài hoặc luyện thêm để có căn cứ.");
+      $("create-plan").hidden = true;
+    } else {
+      if (firstTask) add((isEn ? "First task · " : "Việc đầu tiên · ") + localeText(firstTask.title));
+      renderItinerary(box, data, false);
     }
-    if (short) add(isEn ? "Short by about " + short + " min. Increase weekly hours, extend to " + data.estimated_weeks + " weeks or reduce the scope."
-      : "Thiếu khoảng " + short + " phút. Tăng quỹ giờ, kéo dài lên " + data.estimated_weeks + " tuần hoặc thu hẹp phạm vi.");
-    else add(isEn ? "Fits your estimated time budget." : "Đủ thời gian theo ước tính.");
     if (data.replaces_plan) add(isEn ? "Applying replaces your current " + languageName + " plan."
       : "Khi áp dụng, lịch này sẽ thay kế hoạch " + languageName + " hiện tại.");
     $("settings-preview").hidden = true;
-    $("study-consent").hidden = false;
-    $("learning-confirm").required = true;
+    $("cancel-learning-settings").hidden = false;
+    $("study-consent").hidden = !data.ordered_lessons.length;
+    $("learning-confirm").required = !!data.ordered_lessons.length;
     $("create-plan").dataset.i18n = "study.apply";
     $("create-plan").textContent = message("apply");
     box.hidden = false;
     box.focus({preventScroll:true});
-    box.parentElement.scrollIntoView({block:"nearest"});
+    box.scrollIntoView({block:"start"});
   }
 
   const catalogActivity = window.InterviewActivity?.mount("learning-activity", $("learning-loading"));
@@ -197,7 +182,6 @@
   let planGeneration = 0;
   let rawCatalog, catalog, lessons, resources, courses;
   let lessonOrdinalById = new Map();
-  let lastProfile = null;
   let completed = new Set();
   let itemChecks = new Set();
   let activePhase = null;
@@ -318,29 +302,6 @@
       svg.append(child);
     }
     return svg;
-  }
-
-  const key = () => `interviewus.${roadmapLanguage}-lessons.${catalog.version}`;
-  const itemChecksKey = () => `interviewus.${roadmapLanguage}-item-checks.${catalog.version}`;
-  const planKey = () => `interviewus.${roadmapLanguage}-plan.${catalog.version}`;
-
-  function readStorage(name, fallback) {
-    try {
-      return JSON.parse(localStorage.getItem(name)) ?? fallback;
-    } catch (_) {
-      return fallback;
-    }
-  }
-  function writeStorage(name, value) {
-    try {
-      localStorage.setItem(name, JSON.stringify(value));
-    } catch (_) {
-      if ($("plan-status")) {
-        $("plan-status").textContent = localeText(
-          "Trình duyệt chưa lưu được tiến độ; lựa chọn vẫn được giữ trong trang này."
-        );
-      }
-    }
   }
 
   function sourceLink(resource) {
@@ -481,7 +442,7 @@
 
   function syncSettingsUI() {
     const track = $("learning-track")?.value || "backend";
-    const mode = $("learning-mode")?.value || "full_track";
+    const mode = $("learning-mode").value;
     const hours = Math.max(1, Math.min(40, Number($("learning-hours")?.value || 8)));
     const weeks = Math.max(1, Math.min(52, Number($("learning-weeks")?.value || 12)));
 
@@ -539,226 +500,260 @@
         : `${hours} giờ/tuần · ${weeks} tuần (ước tính)`;
     }
     if ($("milestone-practice-link")) $("milestone-practice-link").href = setupPracticeHref();
-    const hasProfileEntries = Boolean(lastProfile && Array.isArray(lastProfile.entries) && lastProfile.entries.length);
-    if ($("baseline-start-btn")) {
-      $("baseline-start-btn").href = hasProfileEntries ? setupPracticeHref() : setupPracticeHref({ mode: "diagnostic" });
-    }
-    if ($("dialog-baseline-start-btn")) {
-      $("dialog-baseline-start-btn").href = setupPracticeHref({ mode: "diagnostic" });
-    }
-
-    if (catalog && lessons && $("settings-preview")) {
-      const selectedTargets = [...($("target-lessons")?.querySelectorAll("input:checked") || [])].map((x) => x.value);
-      if (!selectedTargets.length && mode === "confirmed_gaps") {
-        $("settings-preview").textContent = $("learning-profile")?.checked
-          ? (isEn
-              ? "Lesson count is calculated from your Competency Profile and prerequisites."
-              : "Số bài sẽ được tính sau khi đối chiếu Hồ sơ năng lực và bài tiên quyết.")
-          : (isEn
-              ? "Enable Competency Profile matching to filter by observed skill gaps."
-              : "Bật dùng Hồ sơ năng lực để lọc theo điểm cần củng cố.");
-        return;
-      }
-      const ids = new Set();
-      const collect = (id) => {
-        if (ids.has(id) || !lessons.has(id)) return;
-        ids.add(id);
-        for (const dep of lessons.get(id).prerequisite_ids) collect(dep);
-      };
-      const roots = selectedTargets.length ? selectedTargets : catalog.tracks[track] || [];
-      for (const id of roots) collect(id);
-      let unitCount = 0;
-      let practiceCount = 0;
-      let estMinutes = 0;
-      for (const id of ids) {
-        const l = lessons.get(id);
-        unitCount += l.units.length;
-        practiceCount += l.practices.length;
-        estMinutes += computeEffectiveLessonDuration(l).minutes;
-      }
-      const availMinutes = hours * weeks * 60;
-      const baseSummary = isEn
-        ? `${ids.size} lessons · ${unitCount} readings · ${practiceCount} practices (~${Math.round(estMinutes / 6) / 10} hrs est.)`
-        : `${ids.size} bài học · ${unitCount} bài đọc · ${practiceCount} thực hành (khoảng ${Math.round(estMinutes / 6) / 10} giờ ước tính)`;
-      if (estMinutes > availMinutes) {
-        const needH = Math.round(estMinutes / 6) / 10;
-        const availH = hours * weeks;
-        $("settings-preview").textContent = isEn
-          ? `${baseSummary} — Exceeds ${availH} hrs budget; excess lessons will be deferred with an S9 warning.`
-          : `${baseSummary} — Vượt quỹ ${availH} giờ (cần khoảng ${needH} giờ ước tính); bài vượt quỹ giờ sẽ được cảnh báo để điều chỉnh.`;
-      } else {
-        $("settings-preview").textContent = baseSummary;
-      }
-    }
-  }
-
-  const PRACTICE_KIND_WEIGHTS = {
-    official_assignment: 1.3,
-    guided_source: 1.2,
-    project_original: 1.0,
-    public_reading_exercises: 0.85,
-  };
-
-  function apportionMinutesJs(totalMinutes, weights) {
-    if (!weights.length || totalMinutes <= 0) return weights.map(() => 0);
-    const safe = weights.map((w) => Math.max(0.01, Number(w) || 1));
-    const sum = safe.reduce((a, b) => a + b, 0);
-    const exact = safe.map((w) => (totalMinutes * w) / sum);
-    const floors = exact.map((v) => Math.floor(v));
-    let rem = totalMinutes - floors.reduce((a, b) => a + b, 0);
-    const order = weights.map((_, i) => i).sort((a, b) => (exact[b] - floors[b]) - (exact[a] - floors[a]) || a - b);
-    for (let k = 0; k < rem; k += 1) floors[order[k]] += 1;
-    return floors;
+    $("full-track-options").hidden = mode !== "full_track";
+    $("study-focus").hidden = $("focus-lesson").options.length < 2 || targetCount > 0 ||
+      mode !== "personalized" || !$("learning-profile").checked;
+    updateFocusNote();
+    $("settings-preview").textContent = targetCount
+      ? (isEn ? "Only selected lessons and prerequisites will be included." : "Chỉ xếp các bài bạn chọn và bài tiên quyết.")
+      : mode === "full_track"
+        ? (isEn ? "Includes the entire selected track." : "Bạn đã chọn toàn bộ phạm vi học.")
+        : (isEn ? "Previewing keeps your current plan and progress." : "Xem trước sẽ giữ nguyên kế hoạch và tiến độ hiện tại.");
   }
 
   function computeEffectiveLessonDuration(lesson, planItem = null) {
-    if (!lesson) return { minutes: 0, note: "" };
-    if (completed.has(lesson.id)) {
-      return {
-        minutes: 0,
-        note: isEn
-          ? `Completed (base ~${lesson.estimated_minutes} min)`
-          : `Đã hoàn thành (gốc ~${lesson.estimated_minutes} phút)`,
+    const minutes = planItem?.estimated_minutes ?? lesson.estimated_minutes;
+    return {
+      minutes,
+      note: isEn ? "Estimated duration · " + minutes + " min" : "Thời lượng ước tính · " + minutes + " phút",
+    };
+  }
+
+  function requestedGap() {
+    return basis?.criteria.find(row => row.state === "needs_practice" &&
+      row.skill_id === params.get("skill_id") && row.criterion_type === params.get("criterion"));
+  }
+
+  function renderFocus() {
+    if (!basis) return;
+    const menu = $("focus-lesson");
+    const choices = basis.focus_lesson_ids.filter(id => !completed.has(id) && lessons.has(id));
+    menu.replaceChildren();
+    for (const id of choices) menu.add(new Option(id + " · " + lessons.get(id).title, id));
+    menu.add(new Option(isEn ? "All matched goals" : "Tất cả mục tiêu phù hợp", ""));
+    const preferred = requestedGap()?.lesson_ids[0];
+    menu.value = choices.includes(preferred) ? preferred : choices[0] || "";
+    updateFocusNote();
+  }
+
+  function updateFocusNote() {
+    if (!basis) return;
+    const id = $("focus-lesson").value;
+    const requirement = basis?.requirements.find(r => r.lesson_ids.includes(id) &&
+      r.requirement_tier !== "unknown" && r.profile_state !== "observed_strength");
+    const gap = [requestedGap(), ...basis.criteria].find(r => r?.state === "needs_practice" && r.lesson_ids[0] === id);
+    const why = [];
+    if (gap) why.push(isEn ? gap.criterion_type.replaceAll("_", " ") : gap.criterion);
+    if (requirement) why.push("JD · “" + requirement.evidence_quote + "”");
+    $("focus-note").textContent = id
+      ? (isEn ? "Focus on this goal and its prerequisites · " : "Học mục tiêu này và các bài tiên quyết · ") + why.join(" · ")
+      : (isEn ? "Includes all matched goals and prerequisites." : "Xếp các mục tiêu phù hợp cùng bài tiên quyết.");
+    if (id && lessons?.has(id)) {
+      // A native select truncates long Vietnamese titles on narrow screens.
+      const fullTitle = node("strong", lessons.get(id).title, "study-focus-title");
+      fullTitle.setAttribute("aria-hidden", "true");
+      $("focus-note").prepend(fullTitle);
+    }
+  }
+
+  function renderBasis() {
+    if (!basis) return;
+    const profile = $("basis-profile");
+    const job = $("basis-jd");
+    profile.replaceChildren();
+    job.replaceChildren();
+    const states = isEn
+      ? {needs_practice:"Needs practice", insufficient_evidence:"Insufficient evidence", observed_strength:"Observed strength"}
+      : {needs_practice:"Cần luyện thêm", insufficient_evidence:"Chưa đủ bằng chứng", observed_strength:"Điểm mạnh đã ghi nhận"};
+    const tiers = isEn ? {must_have:"Required", nice_to_have:"Preferred", unknown:"Unclear"}
+      : {must_have:"Bắt buộc", nice_to_have:"Ưu tiên", unknown:"Chưa rõ"};
+    const missing = isEn ? "No matching lesson" : "Chưa có bài phù hợp";
+    for (const [key, label] of Object.entries(states)) {
+      const rows = basis.criteria.filter(row => row.state === key);
+      if (!rows.length) continue;
+      const group = node("details", null, "study-group");
+      group.append(node("summary", label + " (" + rows.length + ")"));
+      group.open = !profile.childElementCount && rows.length <= 3;
+      if (key === "needs_practice" && !group.open) {
+        const recent = requestedGap() || rows.find(r => r.lesson_ids[0] === basis.focus_lesson_ids[0]) || rows[0];
+        profile.append(node("p", isEn ? recent.criterion_type.replaceAll("_", " ") : recent.criterion, "study-highlight"));
+      }
+      for (const row of rows) {
+        const line = node("div", null, "study-row");
+        const name = isEn ? row.criterion_type.replaceAll("_"," ") : row.criterion;
+        const text = node(row.session_id ? "a" : "strong", name);
+        if (row.session_id) text.href = "/sessions/" + encodeURIComponent(row.session_id) + "/summary";
+        line.append(text, node("small", isEn ? row.skill_id.split(".").pop().replaceAll("_"," ") : row.label));
+        if (!row.lesson_ids.length) line.append(node("small", missing, "study-warning"));
+        else if (roadmapLanguage && key === "needs_practice") {
+          line.append(node("small", (isEn ? "Matching lessons · " : "Bài liên quan · ") + row.lesson_ids.join(", ")));
+        }
+        group.append(line);
+      }
+      profile.append(group);
+    }
+    if (!basis.criteria.length) profile.append(node("p", isEn
+      ? "No assessments yet. Practice a question or use a job description to choose what to study."
+      : "Chưa có kết quả đánh giá. Bạn có thể luyện một câu hoặc dùng JD để chọn nội dung học."));
+    if (basis.criteria.some(r => r.state === "insufficient_evidence")) {
+      profile.append(node("p", isEn ? "Unresolved criteria need another example. They have no score."
+        : "Tiêu chí chưa đủ bằng chứng cần thêm bài làm để đánh giá. Các tiêu chí này chưa có điểm."));
+    }
+    const focus = requestedGap();
+    if (focus && !focus.lesson_ids.length) profile.append(node("p", isEn
+      ? "No matching material for the selected criterion. Other goals are listed below."
+      : "Tiêu chí bạn chọn chưa có học liệu phù hợp. Các mục tiêu khác được liệt kê bên dưới.", "study-warning"));
+    const missingCount = basis.criteria.filter(r => !r.lesson_ids.length).length;
+    if (missingCount) profile.append(node("p", missingCount + (isEn ? " criteria have no matching lesson." : " tiêu chí chưa có bài phù hợp."), "study-warning"));
+    if (!jdAnalysisId) job.append(node("p", isEn
+      ? "Add a job description to match your skills with the role and see which requirements have learning materials."
+      : "Thêm JD để đối chiếu năng lực với vị trí ứng tuyển và xem yêu cầu nào đã có học liệu."));
+    else {
+      const source = node("a", isEn ? "View original job description" : "Xem JD gốc", "v2-inline-link");
+      source.href = "/jd/" + encodeURIComponent(jdAnalysisId);
+      job.append(source);
+      if (!basis.requirements.length) job.append(node("p", missing, "study-warning"));
+      const other = node("details", null, "study-group");
+      const hiddenRows = basis.requirements.slice(2);
+      const missingJobs = basis.requirements.filter(r => !r.lesson_ids.length);
+      if (missingJobs.length) job.append(node("p", (isEn ? "No matching lesson for " : "Chưa có bài cho ") +
+        missingJobs.map(r => "“" + r.evidence_quote + "”").join(", "), "study-warning"));
+      other.append(node("summary", (isEn ? "More requirements" : "Các yêu cầu khác") + " (" + hiddenRows.length + ")"));
+      for (const row of basis.requirements) {
+        const line = node("div", null, "study-row");
+        line.append(node("strong", (isEn ? row.label_en : row.label)),
+          node("small", tiers[row.requirement_tier] + " · “" + row.evidence_quote + "”"));
+        const note = !row.lesson_ids.length ? missing
+          : row.requirement_tier === "unknown" ? (isEn ? "Not scheduled automatically" : "Chưa rõ mức yêu cầu, chưa tự xếp lịch")
+          : row.profile_state === "observed_strength" ? states.observed_strength
+          : [states[row.profile_state], ...row.lesson_ids].join(" · ");
+        line.append(node("small", note, row.lesson_ids.length ? "" : "study-warning"));
+        (hiddenRows.includes(row) ? other : job).append(line);
+      }
+      if (hiddenRows.length) job.append(other);
+    }
+    $("basis-language").textContent = !roadmapLanguage
+      ? (isEn ? "Materials are available for two technologies. Choose one to preview a schedule."
+        : "Hiện có học liệu cho hai công nghệ. Chọn một để xem trước lịch học.")
+      : basis.required_technology === roadmapLanguage
+        ? (isEn ? "Required by the selected job description." : "Công nghệ được yêu cầu trong JD đã chọn.")
+        : (isEn ? "Switching materials keeps your saved plan." : "Đổi học liệu vẫn giữ kế hoạch đã lưu.");
+    const notice = $("basis-update");
+    const savedBasis = rawLastPlan?.basis;
+    const changed = lastPlan && (jdAnalysisId !== (lastPlan.jd_analysis_id || "") ||
+      (savedBasis && JSON.stringify(savedBasis.requirements) !== JSON.stringify(basis.requirements)) ||
+      (journey.settings?.use_profile && JSON.stringify(savedBasis?.criteria) !== JSON.stringify(basis.criteria)));
+    notice.hidden = !changed && journey.study?.state !== "outdated";
+    notice.textContent = journey.study?.state === "outdated"
+      ? (isEn ? "Catalog updated. Preview a new version to keep compatible lessons." : "Danh mục đã đổi. Xem trước phiên bản mới để giữ các bài tương thích.")
+      : (isEn ? "New evidence is available. Your current plan is unchanged." : "Căn cứ đã thay đổi. Kế hoạch đang học vẫn được giữ nguyên. Bạn có thể xem trước bản mới.");
+    $("study-directory").hidden = !roadmapLanguage;
+    document.querySelectorAll("[data-roadmap-language]").forEach(button => {
+      const active = button.dataset.roadmapLanguage === roadmapLanguage;
+      button.setAttribute("aria-pressed", String(active));
+      button.classList.toggle("is-active", active);
+    });
+  }
+
+  function renderItinerary(host, plan, active) {
+    const unit = isEn ? " min" : " phút";
+    const summary = plan.ordered_lessons.length + (isEn ? " lessons · Estimated " : " bài · Ước tính ") +
+      plan.total_estimated_minutes + unit + (isEn ? " of " : " trên ") + plan.available_minutes + unit;
+    host.append(node("p", summary));
+    if (plan.shortfall_minutes) host.append(node("p", isEn
+      ? "Short by " + plan.shortfall_minutes + " min. Increase weekly hours or allow " + plan.estimated_weeks + " weeks."
+      : "Thiếu " + plan.shortfall_minutes + " phút. Tăng số giờ mỗi tuần hoặc kéo dài lên " + plan.estimated_weeks + " tuần.", "study-warning"));
+    const unscheduled = plan.ordered_lessons.filter(item => item.remaining_minutes > 0);
+    if (unscheduled.length) {
+      const deferred = node("details", null, "study-group");
+      deferred.append(node("summary", (isEn ? "Not fully scheduled" : "Chưa xếp đủ thời gian") +
+        " (" + unscheduled.length + ")"));
+      deferred.open = unscheduled.length <= 2;
+      for (const item of unscheduled) deferred.append(node("p", item.lesson_id + " · " +
+        (lessons.get(item.lesson_id)?.title || item.title) + " (" + item.remaining_minutes + unit + ")"));
+      host.append(deferred);
+    }
+    const planned = new Set(plan.ordered_lessons.map(item => item.lesson_id));
+    const retained = (plan.completed_lesson_ids || []).filter(id => !planned.has(id) && lessons.has(id));
+    if (retained.length) {
+      const kept = node("details", null, "study-group");
+      kept.append(node("summary", (isEn ? "Completed outside this plan" : "Bài đã học ngoài kế hoạch này") +
+        " (" + retained.length + ")"));
+      for (const id of retained) kept.append(node("p", id + " · " + lessons.get(id).title));
+      host.append(kept);
+    }
+    const rest = plan.outside_selection || [];
+    if (rest.length) {
+      const others = node("details", null, "study-group");
+      others.append(node("summary", (isEn ? "Outside the selected goal" : "Ngoài mục tiêu đã chọn") + " (" + rest.length + ")"));
+      for (const id of rest) others.append(node("p", id + " · " + (lessons.get(id)?.title || "")));
+      host.append(others);
+    }
+    const more = node("details", null, "study-group");
+    const extra = plan.ordered_lessons.slice(2);
+    more.append(node("summary", (isEn ? "Remaining lessons" : "Các bài còn lại") + " (" + extra.length + ")"));
+    const list = node("ol", null, "study-list");
+    const overflow = node("ol", null, "study-list");
+    for (const item of plan.ordered_lessons) {
+      const li = node("li");
+      const title = lessons.get(item.lesson_id)?.title || item.title;
+      const label = node(active ? "button" : "strong", item.lesson_id + " · " + title, "study-lesson");
+      if (active) {
+        label.type = "button";
+        label.onclick = () => openLesson(item.lesson_id);
+      }
+      const slots = plan.schedule.filter(s => s.lesson_id === item.lesson_id);
+      const weeks = slots.length ? (isEn ? "Week " : "Tuần ") + slots[0].week +
+        (slots.length > 1 ? "–" + slots.at(-1).week : "") + " · " : "";
+      li.append(label, node("small", active && completed.has(item.lesson_id)
+        ? (isEn ? "Completed" : "Đã hoàn thành") : weeks + item.estimated_minutes + unit));
+      if (item.remaining_minutes) li.append(node("small", (isEn ? "Unscheduled · " : "Chưa xếp · ") + item.remaining_minutes + unit, "study-warning"));
+      const reasons = node("details");
+      reasons.append(node("summary", isEn ? "Why this lesson?" : "Vì sao học bài này?"));
+      for (const reason of item.reasons || [item.why_this_lesson]) reasons.append(node("p", localizePlanReason(reason)));
+      const calibration = item.duration_breakdown?.calibration_mode;
+      const durationNotes = isEn ? {
+        prerequisite_focus: "Estimate covers the core prerequisite material.",
+        deep_remediation: "Extra practice time is included for the assessed gap.",
+        strength_refresher: "Review time reflects demonstrated strengths.",
+      } : {
+        prerequisite_focus: "Thời lượng ước tính tập trung vào phần tiên quyết cần cho bài sau.",
+        deep_remediation: "Thời lượng gồm thêm phần luyện cho tiêu chí cần cải thiện.",
+        strength_refresher: "Thời lượng ôn tập đã giảm theo điểm mạnh có bằng chứng.",
       };
+      if (durationNotes[calibration]) reasons.append(node("p", durationNotes[calibration]));
+      reasons.open = !list.childElementCount;
+      li.append(reasons);
+      (extra.includes(item) ? overflow : list).append(li);
     }
-    const baseTotal = Number(lesson.estimated_minutes) || 60;
-    const verifyBase = baseTotal >= 60 ? 15 : Math.max(5, Math.floor(baseTotal / 6));
-    const contentPool = Math.max(0, baseTotal - verifyBase);
-    const readingPool = Math.round(contentPool * 0.35);
-    const practicePool = contentPool - readingPool;
-
-    const unitAlloc = apportionMinutesJs(
-      readingPool,
-      (lesson.units || []).map((u) => Math.max(1, (u.reading_ids || []).length))
-    );
-    const practiceAlloc = apportionMinutesJs(
-      practicePool,
-      (lesson.practices || []).map((p) => PRACTICE_KIND_WEIGHTS[p.kind] || 1.0)
-    );
-
-    let remReading = 0;
-    (lesson.units || []).forEach((u, idx) => {
-      const uDone =
-        (resources && unitIsChecked(lesson, u, idx)) ||
-        itemChecks.has(`unit:${u.id}`) ||
-        itemChecks.has(u.id);
-      if (!uDone) remReading += unitAlloc[idx] || 0;
-    });
-    let remPractice = 0;
-    (lesson.practices || []).forEach((p, idx) => {
-      const pDone =
-        itemChecks.has(`${lesson.id}:p:${idx}`) ||
-        itemChecks.has(`practice:${p.id}`) ||
-        itemChecks.has(p.id);
-      if (!pDone) remPractice += practiceAlloc[idx] || 0;
-    });
-    const remVerify = remReading > 0 || remPractice > 0 ? verifyBase : 0;
-    const localRemaining = remReading + remPractice + remVerify;
-
-    if (planItem && typeof planItem.estimated_minutes === "number") {
-      const bd = planItem.duration_breakdown || {};
-      const mult = Number(bd.competency_multiplier) || 1.0;
-      const serverDeduct = Number(bd.completed_deduction_minutes) || 0;
-      const localDeduct = Math.max(0, baseTotal - localRemaining);
-      let mins = Number(planItem.estimated_minutes);
-      if (localDeduct !== serverDeduct) {
-        if (localRemaining === 0) mins = 0;
-        else if (bd.calibration_mode === "fast_track_cap") mins = Math.min(60, localRemaining);
-        else if (mult !== 1.0) mins = Math.max(15, 5 * Math.round((localRemaining * mult) / 5));
-        else mins = localRemaining;
-      }
-      const note = (!isEn && bd.formula_note_vi)
-        ? bd.formula_note_vi
-        : isEn
-          ? `Reading ${remReading}m + Practice ${remPractice}m + Verification ${remVerify}m${mult !== 1 ? ` × ${mult}x` : ""} = ~${mins} min`
-          : `Đọc ${remReading}p + Thực hành ${remPractice}p + Kiểm chứng ${remVerify}p${mult !== 1 ? ` × ${mult}x` : ""} = ~${mins} phút`;
-      return { minutes: mins, note };
+    host.append(list);
+    if (extra.length) {
+      more.append(overflow);
+      host.append(more);
     }
-
-    const note = isEn
-      ? `Reading ${remReading}m + Practice ${remPractice}m + Verification ${remVerify}m = ~${localRemaining} min`
-      : `Đọc ${remReading}p + Thực hành ${remPractice}p + Kiểm chứng ${remVerify}p = ~${localRemaining} phút`;
-    return { minutes: localRemaining, note };
+    host.append(node("p", isEn ? "Self-reported completion does not certify a skill." : "Tự đánh dấu hoàn thành bài không xác nhận năng lực."));
   }
 
-  function renderProfileBanner(profile) {
-    lastProfile = profile;
-    const pill = $("baseline-status-pill");
-    const dialogPill = $("dialog-baseline-status-pill");
-    const copy = $("baseline-summary-copy");
-    const ctaLink = $("baseline-start-btn");
-    const dialogCtaLink = $("dialog-baseline-start-btn");
-    const ctaLabel = $("baseline-start-label");
-    const profileHint = $("settings-profile-hint");
-    const planLabel = $("baseline-plan-label");
-    const card = $("baseline-diagnostic-card");
-
-    const diagHref = setupPracticeHref({ mode: "diagnostic" });
-    if (ctaLink) ctaLink.href = diagHref;
-    if (dialogCtaLink) dialogCtaLink.href = diagHref;
-
-    if (!pill || !copy || !ctaLabel) return;
-
-    const entries = profile && Array.isArray(profile.entries) ? profile.entries : [];
-    if (!entries.length) {
-      const noDataText = isEn ? "No diagnostic check yet" : "Chưa làm kiểm tra đầu vào";
-      pill.textContent = noDataText;
-      if (dialogPill) dialogPill.textContent = isEn ? "No session data yet" : "Chưa có dữ liệu phiên";
-      copy.textContent = isEn
-        ? "Six questions to help choose what to study first."
-        : "Làm 6 câu để biết nên ưu tiên học phần nào.";
-      ctaLabel.textContent = isEn ? "Take diagnostic check" : "Làm kiểm tra đầu vào";
-      card?.classList.remove("has-profile-data");
-      if (profileHint) {
-        profileHint.textContent = isEn
-          ? "No completed evaluations on this account yet."
-          : "Chưa có kết quả đánh giá trong tài khoản này.";
-      }
-      return;
-    }
-
-    const met = entries.filter((e) => e.state === "observed_strength").length;
-    const needs = entries.filter((e) => e.state === "needs_practice").length;
-    const unresolved = entries.filter((e) => e.state === "insufficient_evidence").length;
-    const obsText = isEn ? `Observed ${entries.length} criteria` : `Đã quan sát ${entries.length} tiêu chí`;
-    pill.textContent = obsText;
-    if (dialogPill) dialogPill.textContent = obsText;
-    card?.classList.add("has-profile-data");
-    copy.textContent =
-      needs > 0
-        ? isEn
-          ? `Found ${needs} priority skill gap(s) from recent sessions — configure roadmap to prioritize them.`
-          : `Phát hiện ${needs} điểm cần củng cố từ các phiên gần đây — bấm Thiết lập lộ trình để ưu tiên.`
-        : isEn
-          ? `Observed ${met} strong criteria and ${unresolved} needing more evidence across sessions.`
-          : `Hồ sơ hiện có ${met} tiêu chí vững, ${unresolved} chưa đủ bằng chứng (không tính 0 điểm).`;
-    ctaLabel.textContent = isEn ? "Practice another session" : "Luyện phiên mới";
-    if (ctaLink) ctaLink.href = setupPracticeHref();
-    if (planLabel) planLabel.textContent = isEn ? "Schedule from profile" : "Xếp lịch theo hồ sơ";
-    if (profileHint) {
-      profileHint.textContent =
-        needs > 0
-          ? isEn
-            ? `Your profile has ${needs} criteria to strengthen. Apply the plan to see which lessons match.`
-            : `Hồ sơ có ${needs} tiêu chí cần củng cố. Áp dụng để xem bài nào phù hợp.`
-          : isEn
-            ? "No priority skill gaps detected in your current profile."
-            : "Chưa phát hiện lỗ hổng ưu tiên trong hồ sơ hiện tại.";
-    }
+  function renderResume() {
+    $("today-stage-kicker").hidden = true;
+    $("today-checklist-heading").textContent = isEn ? "Your session is still open" : "Bạn có phiên đang làm dở";
+    $("today-done-counter").hidden = true;
+    $("today-schedule-summary").textContent = "";
+    $("start-next-daily-label").textContent = isEn ? "Resume session" : "Tiếp tục phiên";
+    $("start-next-daily-btn").onclick = () => location.assign("/sessions/" + encodeURIComponent(journey.resume_session_id));
+    document.querySelector(".v2-today-browse-link").hidden = !roadmapLanguage;
   }
 
-  function updatePlanCardState(isConfigured) {
-    const tagChip = $("plan-config-tag");
-    const tagText = $("plan-config-tag-text");
-    const tagIcon = $("plan-config-icon");
-    if (!tagChip || !tagText || !tagIcon) return;
-    tagChip.classList.toggle("is-configured", Boolean(isConfigured));
-    tagText.textContent = isConfigured
-      ? (isEn ? "Personalized" : "Đã thiết lập")
-      : (isEn ? "Not configured" : "Chưa thiết lập");
-    tagIcon.replaceChildren(svgIcon(isConfigured ? "check-circle" : "dashed-circle", 12));
+  function showPlanState() {
+    document.querySelector(".v2-today-strip").hidden = !lastPlan && !journey.resume_session_id;
+    document.querySelector(".v2-progress-card").hidden = !lastPlan;
+    $("study-active").hidden = !lastPlan;
+    settings.hidden = !basis || !roadmapLanguage || (!!lastPlan && !editing);
+    $("cancel-learning-settings").hidden = !lastPlan && !preview;
+    $("start-next-daily-btn").classList.toggle("btn--primary", !editing);
+    $("start-next-daily-btn").classList.toggle("btn--secondary", editing);
+    $("open-learning-settings").hidden = editing || !basis;
   }
-
 
   function canonicalUrlKey(rawUrl) {
     try {
@@ -814,9 +809,10 @@
         input.type = "checkbox";
         input.value = lesson.id;
         input.checked = host === "completed-lessons" && completed.has(lesson.id);
+        input.disabled = completed.has(lesson.id);
         const codeBadge = node("span", lesson.id, "v2-checklist-item__id");
         const titleSpan = node("span", lesson.title, "v2-checklist-item__title");
-        const metaText = `${lesson.duration_minutes || 0} ${isEn ? "min" : "phút"}`;
+        const metaText = `${lesson.estimated_minutes} ${isEn ? "min" : "phút"}`;
         const metaSpan = node("span", metaText, "v2-checklist-item__meta");
         label.append(input, codeBadge, titleSpan, metaSpan);
         $(host).append(label);
@@ -1221,8 +1217,9 @@
 
   function renderProgressCard() {
     if (!catalog) return;
-    const total = catalog.lessons.length;
-    const doneTotal = catalog.lessons.filter((l) => completed.has(l.id)).length;
+    const selected = new Set(lastPlan?.ordered_lessons.map(item => item.lesson_id) || []);
+    const total = selected.size;
+    const doneTotal = [...selected].filter(id => completed.has(id)).length;
     const pct = total > 0 ? Math.round((doneTotal / total) * 100) : 0;
 
     if ($("self-progress-total")) {
@@ -1234,30 +1231,6 @@
       $("self-progress-fill").style.width = `${pct}%`;
     }
 
-    const phasesHost = $("self-progress-phases");
-    if (!phasesHost) return;
-    phasesHost.replaceChildren();
-    const phases = [...new Set(catalog.lessons.map((x) => x.phase))];
-    phases.forEach((phase, idx) => {
-      const group = catalog.lessons.filter((x) => x.phase === phase);
-      const done = group.filter((x) => completed.has(x.id)).length;
-      const row = node(
-        "button",
-        null,
-        `v2-progress-phase-row${activePhase === phase ? " is-active" : ""}${done === group.length && group.length > 0 ? " is-complete" : ""}`
-      );
-      row.type = "button";
-      const left = node("span", `${pad2(idx + 1)}  ${phaseLabel(phase)}`, "v2-progress-phase-row__name");
-      const right = node("span", `${done}/${group.length}`, "v2-progress-phase-row__count");
-      row.append(left, right);
-      row.addEventListener("click", () => {
-        activePhase = phase;
-        renderPhases();
-        filterLessons();
-        renderProgressCard();
-      });
-      phasesHost.append(row);
-    });
   }
 
   function renderSourcesCard() {
@@ -1351,8 +1324,6 @@
         else itemChecks.delete(checkId);
       }
     }
-    writeStorage(key(), [...completed]);
-    writeStorage(itemChecksKey(), [...itemChecks]);
     saveChecks([[`lesson:${id}`, done]]);
   }
 
@@ -1436,8 +1407,6 @@
         else itemChecks.delete(syncItemKey);
       }
 
-      writeStorage(key(), [...completed]);
-      writeStorage(itemChecksKey(), [...itemChecks]);
       refreshCompletion();
       if (next) celebrateCompletion(lesson.id, btn);
 
@@ -1725,58 +1694,28 @@
     }
 
     $('lesson-complete').checked = completed.has(id);
-    const index = catalog.lessons.findIndex((x) => x.id === id);
-    $('next-lesson').hidden = index === catalog.lessons.length - 1;
+    const inPlan = lastPlan?.ordered_lessons.some(item => item.lesson_id === id);
+    const ids = inPlan ? lastPlan.ordered_lessons.filter(item => item.status !== "deferred").map(item => item.lesson_id)
+      : catalog.lessons.map(item => item.id);
+    const index = ids.indexOf(id);
+    const nextId = index < 0 ? null : ids.slice(index + 1).find(lid => !inPlan || !completed.has(lid));
+    $("next-lesson").hidden = !nextId;
+    $("next-lesson").onclick = nextId ? () => openLesson(nextId) : null;
     if (!reader.open) reader.showModal();
     else reader.scrollTop = 0;
     history.replaceState(null, '', `#lesson-${id}`);
   }
-  function renderFeasibilityBanner(plan) {
-    const banner = $("s9-feasibility-banner");
-    const titleEl = $("s9-feasibility-title");
-    const msgEl = $("s9-feasibility-message");
-    if (!banner || !msgEl) return;
-    if (!plan) {
-      banner.hidden = true;
-      return;
-    }
-    const feas = plan.feasibility || null;
-    const isShort =
-      plan.feasible === false ||
-      (feas && (feas.status === "infeasible" || feas.status === "tight_defer_optional"));
-    if (!isShort) {
-      banner.hidden = true;
-      return;
-    }
-
-    const remMins = feas?.remaining_estimated_minutes ?? plan.total_estimated_minutes ?? 0;
-    const availMins = feas?.available_minutes ?? plan.available_minutes ?? 0;
-    const needHrs = Math.round((remMins / 60) * 10) / 10;
-    const availHrs = Math.round((availMins / 60) * 10) / 10;
-    const deferredStages = Array.isArray(feas?.deferred_stage_numbers) ? feas.deferred_stage_numbers : [];
-
-    if (titleEl) {
-      titleEl.textContent = isEn
-        ? "Schedule cannot fit the entire roadmap"
-        : localeText("Lịch hiện tại chưa đủ cho toàn bộ lộ trình");
-    }
-
-    if (isEn) {
-      const deferNote = deferredStages.length
-        ? ` Suggested: defer Stage ${deferredStages.join(", ")} until after your interview, or adjust your weekly hours.`
-        : " Adjust weeks, hours/week, or filter by priority skill gaps.";
-      msgEl.textContent = `Needs ~${needHrs} hrs (estimated), while you have ~${availHrs} hrs available.${deferNote}`;
-    } else {
-      msgEl.textContent =
-        feas?.s9_message ||
-        `Cần khoảng ${needHrs} giờ (ước tính), bạn có khoảng ${availHrs} giờ khả dụng. Gợi ý điều chỉnh quỹ giờ mỗi tuần hoặc để chặng cuối sau buổi phỏng vấn.`;
-    }
-    banner.hidden = false;
-  }
-
   function localizePlanReason(reasonText) {
     const raw = String(reasonText || "").trim();
     if (!raw || !isEn) return raw;
+    if (raw === "Bài bạn đã chọn.") return "Selected learning goal.";
+    if (raw.startsWith("Bài nền tảng của công nghệ")) return "Foundation for your chosen technology. No assessment yet.";
+    if (raw.startsWith("JD · ")) return raw.replace("Bắt buộc", "Required").replace("Ưu tiên", "Preferred");
+    if (raw.startsWith("Cần luyện ·") || raw.startsWith("Kiến thức chuyển giao ·")) {
+      const row = basis?.criteria.find(r => raw.includes(r.label) && raw.includes(r.criterion));
+      return row ? "Practice " + row.criterion_type.replaceAll("_", " ") + " · " +
+        row.skill_id.split(".").pop().replaceAll("_", " ") : "Practice an assessed criterion.";
+    }
     const fromCat = window.__I18N__?.content?.(raw, "en");
     if (fromCat && fromCat !== raw) return fromCat;
     const stageMatch = /^Thuộc chặng (.+) trong mục tiêu học bạn đã xác nhận\.$/i.exec(raw);
@@ -1891,109 +1830,10 @@
         : [],
     };
     lastPlan = plan;
-    renderFeasibilityBanner(plan);
-    updatePlanCardState(true);
-
-    const host = $("plan-result");
-    if (host) {
-      host.replaceChildren();
-      host.hidden = false;
-
-      const facts = node("div", null, "v2-plan-metrics");
-      for (const [value, label] of [
-        [String(plan.ordered_lessons.length), isEn ? "lessons" : "bài học"],
-        [
-          isEn
-            ? `~${Math.round(plan.total_estimated_minutes / 6) / 10}h`
-            : `~${Math.round(plan.total_estimated_minutes / 6) / 10}g`,
-          isEn ? "est. total" : "ước tính",
-        ],
-        [
-          isEn ? `${plan.estimated_weeks}w` : `${plan.estimated_weeks} tuần`,
-          isEn ? "pace" : "theo nhịp",
-        ],
-      ]) {
-        const box = node("div", null, "v2-plan-metric");
-        box.append(node("strong", value), node("span", label, "text-muted"));
-        facts.append(box);
-      }
-      host.append(facts);
-      for (const warning of plan.warnings || []) {
-        host.append(node("p", warning, "form-hint"));
-      }
-
-      const detail = node("details", null, "ui-disclosure v2-plan-order-disclosure");
-      const summary = node("summary");
-      summary.append(
-        node("span", isEn ? "View lesson order & weekly allocation" : "Xem thứ tự bài & phân bổ tuần")
-      );
-      const body = node("div", null, "ui-disclosure__body stack");
-      const ordered = node("ol", null, "v2-plan-ordered-list");
-      for (const item of plan.ordered_lessons) {
-        const li = node("li");
-        const btn = node("button", `${item.lesson_id} — ${item.title}`, "evidence-text-action");
-        btn.type = "button";
-        btn.addEventListener("click", () => openLesson(item.lesson_id));
-        const stateLabel =
-          item.status === "scheduled"
-            ? isEn
-              ? "Scheduled"
-              : "Đã xếp đủ"
-            : item.status === "deferred"
-              ? isEn
-                ? "Deferred (over budget)"
-                : "Tạm hoãn (vượt quỹ giờ)"
-              : isEn
-                ? "Partial"
-                : "Xếp một phần";
-        li.append(
-          btn,
-          node(
-            "span",
-            isEn
-              ? ` · ${item.allocated_minutes}/${item.estimated_minutes} min est. (${stateLabel})`
-              : ` · ${item.allocated_minutes}/${item.estimated_minutes} phút ước tính (${stateLabel})`,
-            "text-muted"
-          )
-        );
-        if (item.why_this_lesson) {
-          li.append(node("p", item.why_this_lesson, "form-hint"));
-        }
-        ordered.append(li);
-      }
-      body.append(ordered);
-      detail.append(summary, body);
-      host.append(detail);
-    }
-
-    if ($("plan-status")) {
-      $("plan-status").textContent = plan.feasible
-        ? isEn
-          ? "Personalized weekly schedule fits within your confirmed estimated budget."
-          : "Kế hoạch khớp quỹ thời gian ước tính bạn đã xác nhận."
-        : isEn
-          ? "Partial schedule created — current budget is below total estimated hours."
-          : "Đã tạo kế hoạch một phần do quỹ giờ hiện tại nhỏ hơn tổng thời lượng ước tính.";
-    }
-    if ($("download-plan")) $("download-plan").hidden = false;
-
-    if ($("budget-chip")) {
-      if (!isEn && plan.feasibility?.goal_chip_label) {
-        $("budget-chip").textContent = plan.feasibility.goal_chip_label;
-      } else {
-        const weeksNum = Math.max(1, Number(plan.estimated_weeks || $("learning-weeks")?.value || 12));
-        const availHrs = plan.available_minutes ? Math.round((plan.available_minutes / 60) * 10) / 10 : null;
-        if (availHrs != null && isEn) {
-          $("budget-chip").textContent = `~${availHrs} hrs available (estimated)`;
-        } else {
-          const hoursNum = Math.max(1, Number($("learning-hours")?.value || 8));
-          $("budget-chip").textContent = isEn
-            ? `${hoursNum} hrs/wk · ${weeksNum} weeks (estimated)`
-            : `${hoursNum} giờ/tuần · ${weeksNum} tuần (ước tính)`;
-        }
-      }
-    }
-
+    const host = $("active-lessons");
+    host.replaceChildren();
+    renderItinerary(host, sourcePlan, true);
+    showPlanState();
     renderNodes();
     renderPhases();
     renderTodaySchedule();
@@ -2010,6 +1850,10 @@
     const weeklyScheduleBtn = $("open-today-schedule");
     const tasksPanel = $("today-panel-tasks");
     const weekPanel = $("today-panel-week");
+    if (!roadmapLanguage) {
+      if (journey.resume_session_id) renderResume();
+      return;
+    }
     if (!catalog || !lessons || !summaryEl) return;
     renderContext();
 
@@ -2134,11 +1978,7 @@
       : "";
 
     if (journey.resume_session_id) {
-      stageKicker.hidden = true;
-      headingEl.textContent = isEn ? "Your session is still open" : "Bạn có phiên đang làm dở";
-      doneCounter.hidden = true;
-      startNextLabel.textContent = isEn ? "Resume session" : "Tiếp tục phiên";
-      startNextBtn.onclick = () => location.assign("/sessions/" + encodeURIComponent(journey.resume_session_id));
+      renderResume();
     } else if (nextTask && lastPlan.daily_tasks.find(t => !t.completed)?.kind === "practice_question") {
       startNextLabel.textContent = window.__I18N__.t("goal.practice_one");
     }
@@ -2231,6 +2071,7 @@
       hours: $("learning-hours").value,
       weeks: $("learning-weeks").value,
       profile: $("learning-profile").checked,
+      focus: $("focus-lesson").value,
       targets: [...($("target-lessons")?.querySelectorAll("input:checked") || [])].map((x) => x.value),
     };
   }
@@ -2240,21 +2081,28 @@
     for (const field of ["track", "mode", "hours", "weeks"]) {
       if ($("learning-" + field) && state[field] !== undefined) $("learning-" + field).value = state[field];
     }
+    if ([...$("focus-lesson").options].some(option => option.value === state.focus)) {
+      $("focus-lesson").value = state.focus;
+    }
     if ($("learning-profile") && state.profile !== undefined) $("learning-profile").checked = state.profile;
     for (const input of $("target-lessons")?.querySelectorAll("input") || []) {
-      input.checked = state.targets?.includes(input.value) || false;
+      input.checked = !completed.has(input.value) && !!state.targets?.includes(input.value);
     }
     syncSettingsUI();
   }
 
   function openSettings() {
+    if (!basis) return $("learning-reload").focus();
     resetPreview();
     snapshot = formState();
+    renderFocus();
     renderChecks();
     restoreForm(snapshot);
     syncSettingsUI();
-    settings?.showModal();
-    if ($("settings-error")) $("settings-error").hidden = true;
+    editing = true;
+    showPlanState();
+    $("settings-error").hidden = true;
+    $("plan-heading").focus();
   }
 
   function cancelPlan() {
@@ -2265,19 +2113,32 @@
     window.InterviewActivity?.buttonBusy($("create-plan"), false);
   }
   function cancelSettings() {
+    if (applying) return;
     cancelPlan();
+    $("settings-error").hidden = true;
+    editing = dirty = false;
+    resetPreview();
+    renderChecks();
     restoreForm(snapshot);
-    settings?.close();
+    showPlanState();
+    if (lastPlan) {
+      $("active-heading").focus();
+      if (jdAnalysisId !== (lastPlan.jd_analysis_id || "") || requestedGap()) {
+        const current = new URL(location.href);
+        for (const key of ["jd_analysis_id", "skill_id", "criterion", "configure", "results"]) {
+          current.searchParams.delete(key);
+        }
+        location.replace(current.href);
+        return;
+      }
+    } else $("plan-heading").focus();
+    if (refreshPending) refreshStudy();
   }
 
-  $("open-learning-settings")?.addEventListener("click", openSettings);
-  $("s9-adjust-schedule-btn")?.addEventListener("click", openSettings);
-  $("baseline-plan-btn")?.addEventListener("click", openSettings);
-  $("close-learning-settings")?.addEventListener("click", cancelSettings);
-  $("cancel-learning-settings")?.addEventListener("click", cancelSettings);
-  settings?.addEventListener("cancel", () => {
-    cancelPlan();
-    restoreForm(snapshot);
+  $("open-learning-settings").addEventListener("click", openSettings);
+  $("cancel-learning-settings").addEventListener("click", cancelSettings);
+  settings.addEventListener("keydown", e => {
+    if (e.key === "Escape" && (editing || preview)) cancelSettings();
   });
 
   function closeReader() {
@@ -2292,13 +2153,10 @@
   reader?.addEventListener("close", () => {
     history.replaceState(null, "", location.pathname + location.search);
     const trigger = $(`lesson-${selectedLesson}`)?.querySelector(".lesson-trigger");
-    if (trigger && !trigger.closest("[hidden]")) trigger.focus();
+    if (trigger && $("study-directory").open && !trigger.closest("[hidden]")) trigger.focus();
+    else if (document.activeElement === document.body) $("start-next-daily-btn").focus();
   });
 
-  $("next-lesson")?.addEventListener("click", () => {
-    const index = catalog.lessons.findIndex((x) => x.id === selectedLesson);
-    if (index >= 0 && index < catalog.lessons.length - 1) openLesson(catalog.lessons[index + 1].id);
-  });
   $("lesson-complete")?.addEventListener("change", () => {
     const next = $("lesson-complete").checked;
     setLessonCompleted(selectedLesson, next);
@@ -2316,6 +2174,7 @@
     syncSettingsUI();
   });
   $("learning-form")?.addEventListener("change", (event) => {
+    dirty = true;
     if (event.target.id !== "learning-confirm") resetPreview();
     syncSettingsUI();
   });
@@ -2351,10 +2210,17 @@
   );
 
   $("learning-form").addEventListener("input", event => {
-    if (event.target.id !== "learning-confirm") resetPreview();
+    if (event.target.id !== "learning-confirm") {
+      if (!applying && $("create-plan").disabled) cancelPlan();
+      resetPreview();
+    }
   });
   $("learning-form").addEventListener("click", event => {
-    if (event.target.closest("[data-track-chip],[data-mode-tab],[data-weeks],[data-hours]")) resetPreview();
+    if (event.target.closest("[data-track-chip],[data-mode-tab],[data-weeks],[data-hours]")) {
+      dirty = true;
+      if (!applying && $("create-plan").disabled) cancelPlan();
+      resetPreview();
+    }
   });
   $("learning-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -2373,7 +2239,8 @@
       hours_per_week: Number($("learning-hours").value),
       weeks: Number($("learning-weeks").value),
       completed_lesson_ids: [...($("completed-lessons")?.querySelectorAll("input:checked") || [])].map((x) => x.value),
-      target_lesson_ids: [...($("target-lessons")?.querySelectorAll("input:checked") || [])].map((x) => x.value),
+      target_lesson_ids: !$("study-focus").hidden && $("focus-lesson").value
+        ? [$("focus-lesson").value] : formState().targets,
       use_profile: $("learning-profile").checked,
       ...(jdAnalysisId ? { jd_analysis_id: jdAnalysisId } : {}),
     };
@@ -2383,6 +2250,9 @@
     try {
       const signature = JSON.stringify(request);
       const apply = preview?.signature === signature && $("learning-confirm").checked;
+      // Once Apply has been submitted, Cancel cannot undo the transaction.
+      applying = !!apply;
+      if (applying) settings.inert = true;
       const plan = await api.createLearningPlan({...request, confirm_goal: apply}, roadmapLanguage,
         apply ? {preview_key: preview.key} : {preview: true});
       if (generation !== planGeneration) return;
@@ -2392,19 +2262,40 @@
         showPreview(plan);
         return;
       }
-      settings.close();
+      editing = dirty = false;
+      resetPreview();
+      params.delete("configure");
+      params.delete("results");
+      params.delete("skill_id");
+      params.delete("criterion");
+      const appliedUrl = new URL(location.href);
+      appliedUrl.searchParams.delete("skill_id");
+      appliedUrl.searchParams.delete("criterion");
+      history.replaceState(null, "", appliedUrl);
       await load(false);
+      $("active-heading").focus();
     } catch (error) {
       if (generation !== planGeneration) return;
       resetPreview();
-      $("settings-error").textContent =
-        error.message ||
-        (isEn
-          ? "Could not create plan. Your selections are preserved — please try again."
-          : "Chưa tạo được kế hoạch. Hãy kiểm tra lại lựa chọn và thử lại.");
-      $("settings-error").hidden = false;
+      const notice = $("settings-error");
+      notice.textContent = error.message || (isEn
+        ? "Could not create plan. Your selections are preserved. Please try again."
+        : "Chưa tạo được kế hoạch. Hãy kiểm tra lại lựa chọn và thử lại.");
+      if (error.status === 409) {
+        notice.textContent = isEn
+          ? "Your study data changed. This preview was not applied. Review the latest plan before previewing again. "
+          : "Dữ liệu học đã thay đổi. Bản xem trước này chưa được áp dụng. Hãy kiểm tra kế hoạch mới nhất rồi xem trước lại. ";
+        const reload = node("a", isEn ? "View latest plan" : "Xem kế hoạch mới nhất", "v2-inline-link");
+        reload.href = "/learning-path?language=" + roadmapLanguage;
+        notice.append(reload);
+      }
+      notice.hidden = false;
+      notice.scrollIntoView({block:"center"});
     } finally {
       if (generation === planGeneration) {
+        applying = false;
+        settings.inert = false;
+        if (!$("settings-error").hidden) $("settings-error").focus({preventScroll:true});
         planActivity?.stop();
         $("create-plan").disabled = false;
         $("create-plan").removeAttribute("aria-busy");
@@ -2477,19 +2368,46 @@
         : "Chuẩn bị các chặng học, bài đọc chính thức và bài thực hành có nguồn.",
     });
     $("learning-loading").hidden = false;
+    $("learning-recovery").hidden = true;
     $("learning-reload").hidden = true;
     $("learning-error").hidden = true;
     try {
-      const [loadedCatalog, profile, activeServerPlan] = await Promise.all([
-        api.getLearningCatalog(roadmapLanguage),
-        typeof api.getProfile === "function" ? api.getProfile().catch(() => null) : Promise.resolve(null),
-        typeof api.getActiveLearningPath === "function"
-          ? api.getActiveLearningPath(roadmapLanguage)
-          : Promise.resolve(null),
-      ]);
-      journey = activeServerPlan || {};
-      jdAnalysisId = params.get("jd_analysis_id")?.trim() || journey.jd_analysis_id || "";
+      const fromJob = params.get("jd_analysis_id")?.trim();
+      let jobBasis;
+      try {
+        jobBasis = fromJob ? await api.getLearningBasis(explicit, fromJob) : null;
+      } catch (error) {
+        showStudyError(error);
+      }
+      journey = await api.getActiveLearningPath(explicit || jobBasis?.language);
+      roadmapLanguage = explicit || jobBasis?.language || journey.language;
+      jdAnalysisId = fromJob || journey.jd_analysis_id || "";
+      try {
+        if (fromJob && !jobBasis) {
+          if (!journey.active_plan) return;
+          basis = null;
+        } else basis = jobBasis && jobBasis.language === roadmapLanguage ? jobBasis
+          : await api.getLearningBasis(roadmapLanguage, jdAnalysisId);
+      } catch (error) {
+        if (!journey.active_plan) throw error;
+        // A missing source must not hide a previously applied plan or silently re-plan.
+        basis = null;
+        showStudyError(error);
+      }
+      $("study-basis").hidden = !basis;
       rawLastPlan = lastPlan = null;
+      if (!roadmapLanguage) {
+        renderTodaySchedule();
+        renderBasis();
+        showPlanState();
+        $("learning-content").hidden = false;
+        return;
+      }
+      languageName = roadmapLanguage === "java" ? "Java" : "Python";
+      document.documentElement.dataset.learningLanguage = roadmapLanguage;
+      renderLanguageLabels();
+      const loadedCatalog = await api.getLearningCatalog(roadmapLanguage);
+      const activeServerPlan = journey;
       rawCatalog = loadedCatalog;
       catalog = window.__I18N__?.localizeContent(loadedCatalog) || loadedCatalog;
       lessons = new Map(catalog.lessons.map((x) => [x.id, x]));
@@ -2498,30 +2416,11 @@
       courses = new Map(catalog.courses.map((x) => [x.id, x]));
 
       updateCatalogSummaryLabels();
-      renderProfileBanner(profile);
 
-      const hasAuthoritativeServerState = Boolean(
-        activeServerPlan &&
-        typeof activeServerPlan.catalog_version === "string" &&
-        activeServerPlan.catalog_version === catalog.version
-      );
-      const unwrappedServerPlan =
-        activeServerPlan?.active_plan || (Array.isArray(activeServerPlan?.ordered_lessons) ? activeServerPlan : null);
 
-      if (hasAuthoritativeServerState) {
-        completed = new Set();
-        itemChecks = new Set();
-      } else {
-        const legacyLessons =
-          roadmapLanguage === "java" ? readStorage(`interviewus.java-lessons.${catalog.version}`, []) : [];
-        const saved = readStorage(key(), legacyLessons);
-        completed = new Set(Array.isArray(saved) ? saved.filter((id) => lessons.has(id)) : []);
-        const legacyChecks =
-          roadmapLanguage === "java" ? readStorage(`interviewus.java-item-checks.${catalog.version}`, []) : [];
-        const savedChecks = readStorage(itemChecksKey(), legacyChecks);
-        itemChecks = new Set(Array.isArray(savedChecks) ? savedChecks.filter((x) => typeof x === "string") : []);
-      }
-
+      const unwrappedServerPlan = activeServerPlan.active_plan;
+      completed = new Set();
+      itemChecks = new Set();
       if (Array.isArray(activeServerPlan?.completed_lesson_ids)) {
         for (const cid of activeServerPlan.completed_lesson_ids) {
           if (lessons.has(cid)) completed.add(cid);
@@ -2563,38 +2462,29 @@
           }
         });
       }
-      if (hasAuthoritativeServerState) {
-        writeStorage(key(), [...completed]);
-        writeStorage(itemChecksKey(), [...itemChecks]);
-      }
-
       const firstPendingLesson = catalog.lessons.find((l) => !completed.has(l.id));
       if (initialVisit || !activePhase) activePhase = firstPendingLesson ? firstPendingLesson.phase : catalog.lessons[0].phase;
       renderChecks();
+      renderFocus();
 
-      const legacyPlan =
-        roadmapLanguage === "java" ? readStorage(`interviewus.java-plan.${catalog.version}`, null) : null;
-      const stored = readStorage(planKey(), legacyPlan);
-      const candidatePlan =
-        unwrappedServerPlan && Array.isArray(unwrappedServerPlan.ordered_lessons)
-          ? unwrappedServerPlan
-          : hasAuthoritativeServerState
-            ? null
-            : stored?.plan;
-
-      if (
-        candidatePlan &&
-        Array.isArray(candidatePlan.ordered_lessons) &&
-        candidatePlan.ordered_lessons.every((x) => lessons.has(x.lesson_id))
-      ) {
-        const req = journey.settings;
-        if (req) restoreForm({track:req.track, mode:req.mode, hours:req.hours_per_week,
-          weeks:req.weeks, profile:req.use_profile, targets:req.target_lesson_ids});
-        else if (!hasAuthoritativeServerState && stored?.form) restoreForm(stored.form);
-        renderPlan(candidatePlan);
+      const req = journey.settings;
+      if (req) {
+        // Restore compatible choices even when catalog changes invalidate the saved schedule.
+        const newGoal = params.has("results") || !!requestedGap() || jdAnalysisId !== (req.jd_analysis_id || "");
+        const targets = (req.target_lesson_ids || []).filter(id => lessons.has(id) && !completed.has(id));
+        const match = targets.length === 1 && [...$("focus-lesson").options].some(o => o.value === targets[0]);
+        const useSuggestion = newGoal || (req.target_lesson_ids?.length && !targets.length);
+        restoreForm({
+          track:req.track, mode:!newGoal && req.mode === "full_track" ? "full_track" : "personalized",
+          hours:req.hours_per_week, weeks:req.weeks, profile:newGoal || req.use_profile,
+          targets:newGoal || match ? [] : targets,
+          focus:useSuggestion ? undefined : match ? targets[0] : "",
+        });
+      } else $("learning-mode").value = "personalized";
+      if (Array.isArray(unwrappedServerPlan?.ordered_lessons) &&
+          unwrappedServerPlan.ordered_lessons.every(item => lessons.has(item.lesson_id))) {
+        renderPlan(unwrappedServerPlan);
       } else {
-        if (journey.goal) $("learning-mode").value = "confirmed_gaps";
-        updatePlanCardState(false);
         renderPhases();
         renderNodes();
         renderTodaySchedule();
@@ -2603,6 +2493,9 @@
       }
 
       renderSourcesCard();
+      renderBasis();
+      snapshot = formState();
+      showPlanState();
       if ($("lesson-search")) $("lesson-search").setAttribute("aria-label", $("lesson-search").placeholder);
       $("learning-content").hidden = false;
 
@@ -2614,9 +2507,9 @@
         nextUrl.searchParams.delete("results");
         history.replaceState(null, "", nextUrl);
       }
-      if (params.get("configure") === "1") {
-        if (params.has("results")) $("learning-mode").value = "confirmed_gaps";
-        openSettings();
+      if (basis && (params.get("configure") === "1" || (fromJob && fromJob !== journey.jd_analysis_id))) {
+        if (lastPlan) openSettings();
+        if (lastPlan) $("basis-title").focus();
         try {
           const draft = JSON.parse(sessionStorage.getItem(draftKey()));
           sessionStorage.removeItem(draftKey());
@@ -2644,13 +2537,13 @@
         (isEn ? "Could not load learning materials. Please try again." : "Chưa tải được học liệu. Hãy thử lại.");
       $("learning-error").hidden = false;
       $("learning-reload").hidden = false;
+      $("learning-recovery").hidden = false;
     } finally {
       catalogActivity?.stop();
       $("learning-loading").hidden = true;
     }
   }
 
-  document.documentElement.dataset.learningLanguage = roadmapLanguage;
   function renderLanguageLabels() {
     syncBilingualNodes();
     if ($("roadmap-language-caption")) {
@@ -2701,18 +2594,15 @@
       $("lesson-search").setAttribute("aria-label", ph);
     }
   }
-  renderLanguageLabels();
-  try {
-    localStorage.setItem("interviewus.learning-tech", roadmapLanguage);
-  } catch (_) {}
-
   document.querySelectorAll("button[data-roadmap-language]").forEach((button) => {
-    const active = button.dataset.roadmapLanguage === roadmapLanguage;
-    button.setAttribute("aria-pressed", String(active));
-    button.classList.toggle("is-active", active);
     button.addEventListener("click", () => {
       if (button.dataset.roadmapLanguage === roadmapLanguage) return;
       const target = new URL(location.href);
+      if (jdAnalysisId) target.searchParams.set("jd_analysis_id", jdAnalysisId);
+      if (editing || requestedGap()) {
+        target.searchParams.set("configure", "1");
+        target.searchParams.set("results", "1");
+      }
       target.searchParams.set("language", button.dataset.roadmapLanguage);
       target.hash = "";
       location.assign(target.href);
@@ -2722,11 +2612,13 @@
   document.addEventListener("ui:locale-changed", () => {
     isEn = document.documentElement.lang === "en";
     refreshAccess();
-    renderLanguageLabels();
+    if (basis) renderBasis();
+    if (roadmapLanguage) renderLanguageLabels();
+    else renderTodaySchedule();
     if (catalog) {
       const previousPhases = [...new Set(catalog.lessons.map((lesson) => lesson.phase))];
       const phaseIndex = previousPhases.indexOf(activePhase);
-      if (settings.open) resetPreview();
+      if (!settings.hidden) resetPreview();
       const savedForm = formState();
       const checkedCompleted = new Set(
         [...($("completed-lessons")?.querySelectorAll("input:checked") || [])].map((input) => input.value)
@@ -2739,8 +2631,9 @@
       activePhase = [...new Set(catalog.lessons.map((lesson) => lesson.phase))][Math.max(0, phaseIndex)];
 
       updateCatalogSummaryLabels();
-      renderProfileBanner(lastProfile);
+
       renderChecks();
+      renderFocus();
       restoreForm(savedForm);
       for (const input of $("completed-lessons")?.querySelectorAll("input") || []) {
         input.checked = checkedCompleted.has(input.value);
@@ -2757,7 +2650,7 @@
         reader.scrollTop = scroll;
       }
       if (rawLastPlan || lastPlan) renderPlan(rawLastPlan || lastPlan, { preserveRaw: true });
-      else updatePlanCardState(false);
+
     }
   });
 
@@ -2765,14 +2658,14 @@
   enhanceSettingsSelects();
   let refreshing = false;
   let refreshPending = false;
-  for (const dialog of [reader, settings, todayDialog]) {
+  for (const dialog of [reader, todayDialog]) {
     dialog?.addEventListener("close", () => {
       if (refreshPending) refreshStudy();
     });
   }
   async function refreshStudy() {
-    if (!catalog || refreshing || document.hidden) return;
-    if (settings.open || reader.open || todayDialog?.open) {
+    if ((!basis && !journey.active_plan) || refreshing || document.hidden) return;
+    if (dirty || preview || editing || reader.open || todayDialog?.open) {
       refreshPending = true;
       return;
     }
@@ -2781,7 +2674,7 @@
     try {
       await saving;
       await load(false);
-      filterLessons();
+      if (catalog) filterLessons();
     } finally { refreshing = false; }
   }
   function scheduleDayChange() {

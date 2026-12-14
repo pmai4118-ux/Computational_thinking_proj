@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -461,7 +462,9 @@ class DecisionReplayService:
         evaluation_repo: EvaluationRepository | None = None,
         simulator: ReplaySimulator | None = None,
         custom_branch_limit: int = MAX_CUSTOM_BRANCHES_PER_RUN,
+        badge_refresh: Callable[[str], None] | None = None,
     ) -> None:
+        self._badge_refresh = badge_refresh
         self._replay_repo = replay_repo
         self._content_repo = content_repo
         self._interview_service = interview_service
@@ -1304,6 +1307,16 @@ class DecisionReplayService:
                 )
         return ctx
 
+    def _save_exploration(self, previous: ReplayRun, updated: ReplayRun) -> ReplayRun:
+        saved = self._replay_repo.save_replay_run(updated)
+        if (
+            self._badge_refresh
+            and not set(previous.visited_node_ids) - {previous.root_node_id}
+            and set(saved.visited_node_ids) - {saved.root_node_id}
+        ):
+            self._badge_refresh(saved.owner_token_hash)
+        return saved
+
     def select_node(
         self,
         *,
@@ -1332,7 +1345,7 @@ class DecisionReplayService:
             visited_node_ids=tuple(visited),
             updated_at=datetime.now(UTC),
         )
-        saved = self._replay_repo.save_replay_run(updated)
+        saved = self._save_exploration(run, updated)
         return self.build_run_context(saved, question=ctx.question)
 
     def choose_option(
@@ -1466,7 +1479,7 @@ class DecisionReplayService:
             custom_branches_used=run.custom_branches_used + 1,
             updated_at=datetime.now(UTC),
         )
-        saved = self._replay_repo.save_replay_run(updated)
+        saved = self._save_exploration(run, updated)
         return self.build_run_context(saved, question=question)
 
     def list_owner_runs(self, *, owner_token_hash: str) -> tuple[ReplayRunContext, ...]:

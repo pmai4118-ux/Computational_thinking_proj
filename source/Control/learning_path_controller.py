@@ -30,7 +30,7 @@ from source.service.learning_path_service import LearningPathService
 class LearningProgressUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    language: Literal["java", "python"] = "python"
+    language: Literal["java", "python"]
     catalog_version: str | None = Field(default=None, max_length=64)
     plan_id: str | None = Field(default=None, max_length=64)
     item_key: str | None = Field(default=None, min_length=1, max_length=160)
@@ -128,6 +128,28 @@ class LearningPathController:
             },
         )
 
+    def _read_seed(self, analysis_id: str | None, owner: str) -> dict[str, Any] | None:
+        if not analysis_id:
+            return None
+        try:
+            resolver = self._seed_resolver
+            seed = resolver(analysis_id, owner) if resolver else None
+        except ValueError as exc:
+            raise HTTPException(404, "Không thể mở JD này. Hãy chọn lại bản phân tích.") from exc
+        except RepositoryError as exc:
+            raise HTTPException(503, "Chưa đọc được JD. Hãy thử lại.") from exc
+        if seed is None:
+            raise HTTPException(503, "Chưa đọc được JD. Hãy thử lại.")
+        return seed.to_dict() if hasattr(seed, "to_dict") else seed
+
+    def get_basis(self, token: str | None, language: str | None, analysis_id: str | None) -> dict:
+        owner = hash_owner_token(token) if token else ""
+        try:
+            entries = self._profile_service.refresh(owner) if owner else ()
+        except RepositoryError as exc:
+            raise HTTPException(503, "Chưa đọc được hồ sơ. Hãy thử lại.") from exc
+        return self._service.basis(entries, self._read_seed(analysis_id, owner), language)
+
     def create_plan(
         self,
         payload: LearningPlanRequest,
@@ -145,60 +167,30 @@ class LearningPathController:
         if payload.use_profile and owner_hash:
             try:
                 entries = self._profile_service.refresh(owner_hash)
-            except RepositoryError:
+            except RepositoryError as exc:
+                if preview or preview_key is not None:
+                    raise HTTPException(503, "Chưa đọc được hồ sơ. Hãy thử lại.") from exc
                 profile_warning = (
                     "Chưa đọc được hồ sơ; đã giữ lựa chọn và tạo kế hoạch theo mục tiêu bạn xác nhận."
                 )
 
-        jd_seed = None
-        resolver = self._seed_resolver
-        if payload.jd_analysis_id and resolver is not None:
-            try:
-                raw_seed = resolver(payload.jd_analysis_id, owner_hash)
-                jd_seed = raw_seed.to_dict() if hasattr(raw_seed, "to_dict") else raw_seed
-            except Exception:
-                jd_seed = None
-
+        jd_seed = self._read_seed(payload.jd_analysis_id, owner_hash)
         repo = self._repo
         stored_keys: tuple[str, ...] = ()
-        prelim_lang = language or payload.technology
-        if prelim_lang is None and jd_seed and jd_seed.get("recommended_language"):
-            prelim_lang = str(jd_seed["recommended_language"])
-        if repo is not None and owner_hash:
-            probe_lang = (
-                "python"
-                if (prelim_lang and prelim_lang.lower() in ("python", "python_backend", "py"))
-                or any(
-                    lid.startswith("PY")
-                    for lid in (*payload.target_lesson_ids, *payload.completed_lesson_ids)
-                )
-                else "java"
-            )
-            probe_cat = self._service.get_catalog(probe_lang)
-            try:
-                stored_keys = tuple(
-                    item.item_key
-                    for item in repo.list_completed_items(
-                        owner_hash,
-                        language=probe_lang,
-                        catalog_version=probe_cat.version,
-                    )
-                )
-            except RepositoryError as exc:
-                raise HTTPException(503, "Chưa đọc được tiến độ học. Hãy thử lại.") from exc
-            if preview or preview_key:
-                stored_keys = tuple(k for k in stored_keys if not k.startswith("lesson:"))
-            stored_keys = tuple(k for k in stored_keys if not k.startswith("question:"))
-
         try:
+            selected = self._service.plan_language(payload, language, jd_seed)
+            if repo is not None and owner_hash:
+                stored_keys = self._service.compatible_progress(owner_hash, selected, repo)
             result = self._service.plan(
                 payload,
                 entries,
-                technology=language or payload.technology,
+                technology=selected,
                 owner_token_hash=owner_hash,
                 jd_seed=jd_seed,
                 completed_item_keys=stored_keys,
             )
+        except RepositoryError as exc:
+            raise HTTPException(503, "Chưa đọc được tiến độ học. Hãy thử lại.") from exc
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
 
@@ -213,6 +205,8 @@ class LearningPathController:
             now = datetime.now(UTC)
             try:
                 previous = repo.get_active_plan(owner_hash, language=resolved_lang)
+                if previous and not preview and preview_key is None:
+                    raise HTTPException(409, "Hãy xem trước khi thay kế hoạch đang học.")
                 if self.journey:
                     goal = self.journey.goal(account_id)
                     result["question_locale"] = locale
@@ -229,6 +223,8 @@ class LearningPathController:
                         raise HTTPException(409, "Lựa chọn hoặc tiến độ đã thay đổi. Hãy xem trước lại.")
                 elif preview:
                     return result
+                if preview_key is not None and not result["ordered_lessons"]:
+                    raise HTTPException(422, "Kế hoạch chưa có bài. Hãy chọn lại mục tiêu.")
                 saved = repo.save_active_plan(
                     SavedLearningPlanRecord(
                         id=f"lplan.{uuid4().hex[:12]}",
@@ -249,7 +245,7 @@ class LearningPathController:
             except PlanChanged as exc:
                 raise HTTPException(409, "Kế hoạch đã thay đổi. Hãy xem trước lại.") from exc
             except RepositoryError:
-                if preview or preview_key:
+                if preview or preview_key is not None:
                     raise HTTPException(503, "Chưa lưu được kế hoạch. Hãy thử lại.")
                 result["warnings"].append(
                     "Chưa lưu được bản kế hoạch lên máy chủ; kết quả tính toán hiện tại vẫn giữ nguyên."
@@ -269,18 +265,24 @@ class LearningPathController:
         journey = self.journey
         if journey and repo and owner_hash:
             goal = journey.goal(account_id)
-            lang = language or journey.preferred(owner_hash, goal) or "python"
+            lang = language or journey.preferred(owner_hash, goal)
+            activity = PracticeActivity.read(journey.sessions, owner_hash)
+            if not lang:
+                return {
+                    "language": None, "catalog_version": None, "has_active_plan": False,
+                    "active_plan": None, "plan_id": None, "completed_item_keys": [],
+                    "jd_analysis_id": None, "settings": None, "updated_at": None,
+                    **journey.context(owner_hash, goal, activity, None, None),
+                }
             saved = repo.get_active_plan(owner_hash, language=lang)
             version = self._service.get_catalog(lang).version
-            keys = [i.item_key for i in repo.list_completed_items(
-                owner_hash, language=lang, catalog_version=version)]
-            activity = PracticeActivity.read(journey.sessions, owner_hash)
+            keys = list(self._service.compatible_progress(owner_hash, lang, repo))
             plan = journey.project(saved, keys, activity, goal) if saved and saved.catalog_version == version else None
             return {
                 "language": lang, "catalog_version": version, "has_active_plan": bool(plan),
                 "active_plan": plan, "plan_id": saved.id if plan else None,
-                "completed_item_keys": keys, "jd_analysis_id": saved.jd_analysis_id if plan else None,
-                "settings": saved.request_payload if plan else None,
+                "completed_item_keys": keys, "jd_analysis_id": saved.jd_analysis_id if saved else None,
+                "settings": saved.request_payload if saved else None,
                 "updated_at": saved.updated_at.isoformat() if plan else None,
                 **journey.context(owner_hash, goal, activity, saved, plan),
             }
@@ -416,7 +418,7 @@ class LearningPathController:
         now = datetime.now(UTC)
         try:
             saved = repo.get_active_plan(owner_hash, language=payload.language)
-            if payload.plan_id and (not saved or saved.id != payload.plan_id):
+            if payload.plan_id and (not saved or saved.id != payload.plan_id or saved.catalog_version != cat_version):
                 raise HTTPException(409, "Kế hoạch đã thay đổi. Hãy tải lại.")
             scope = dict(owner_token_hash=owner_hash, language=payload.language, catalog_version=cat_version)
             refreshed_plan: dict[str, Any] | None = None
@@ -498,6 +500,11 @@ def build_learning_path_router(
         language: Literal["java", "python"] | None = None,
     ) -> Response:
         return controller.get_markdown(track=track, language=language)
+
+    @router.get("/basis")
+    def basis(request: Request, language: Literal["java", "python"] | None = None,
+              jd_analysis_id: str | None = None) -> dict:
+        return controller.get_basis(request.cookies.get(OWNER_COOKIE_NAME), language, jd_analysis_id)
 
     @router.get("/active")
     def active_plan(

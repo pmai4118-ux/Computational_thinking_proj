@@ -18,9 +18,11 @@ from source.Model.badge import (
 )
 from source.Model.evaluation import AnswerRevisionRef, CriterionStatus, EvaluationResult, EvaluationStatus
 from source.Model.interview import Answer, SessionState
+from source.Model.repositories.account_repository import AccountRepository
 from source.Model.repositories.badge_repository import BadgeStore
 from source.Model.repositories.interfaces import (
     ContentRepository,
+    DecisionReplayRepository,
     EvaluationRepository,
     SessionRepository,
 )
@@ -28,10 +30,27 @@ from source.Model.repositories.learning_path_repository import LearningPathRepos
 from source.service.competency_profile_service import CompetencyProfileService
 from source.service.notification_service import NotificationService
 from source.service.practice_activity import PracticeActivity
-from source.service.practice_goal_service import VIETNAM_TZ
+from source.service.repractice import compare_repractice
+from source.service.practice_goal_service import VIETNAM_TZ, practice_progress, week_start
+from source.service.question_metadata_service import canonical_catalog_slug
 
 logger = logging.getLogger(__name__)
 _SKILL_STATUS_RANK = {"unmet": 1, "partial": 2, "met": 3}
+
+
+def count_goal_weeks(week_counts: dict[date, int], history: dict[date, int]) -> int:
+    """Compare each active Monday with the target effective in that week."""
+    changes = iter(sorted(history.items()))
+    change = next(changes, None)
+    target = None
+    result = 0
+    for monday, count in sorted(week_counts.items()):
+        while change and change[0] <= monday:
+            target = change[1]
+            change = next(changes, None)
+        if target is not None and count >= target:
+            result += 1
+    return result
 
 
 class BadgeService:
@@ -47,7 +66,11 @@ class BadgeService:
         learning_path_repository: LearningPathRepository,
         competency_profile_service: CompetencyProfileService,
         notification_service: NotificationService | None = None,
+        account_repository: AccountRepository | None = None,
+        replay_repository: DecisionReplayRepository | None = None,
     ) -> None:
+        self._account_repository = account_repository
+        self._replay_repository = replay_repository
         self._badge_repository = badge_repository
         self._content_repository = content_repository
         self._session_repository = session_repository
@@ -57,6 +80,7 @@ class BadgeService:
         self._notification_service = notification_service
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="badge-progress")
         self._refresh_lock = Lock()
+        self._notification_lock = Lock()
         self._pending_refreshes: set[str] = set()
         self._dirty_refreshes: set[str] = set()
 
@@ -106,25 +130,28 @@ class BadgeService:
         }
 
         for definition in BADGE_CATALOG:
-            if definition.id in stored_awards:
-                continue
-            progress_value = signals[definition.id]
-            if progress_value < definition.progress_target:
-                continue
-            award = BadgeAward(
-                badge_id=definition.id,
-                earned_at=datetime.now(UTC),
-            )
-            if self._badge_repository.award_once(owner_token_hash, award):
-                self._notify_badge_earned(owner_token_hash, definition)
+            # Reconcile every crossed threshold, notifying only the highest new tier.
+            for level, threshold in enumerate(definition.targets, 1):
+                key = definition.award_key(level)
+                if key in stored_awards or signals[definition.id] < threshold:
+                    continue
+                highest = level == len(definition.targets) or signals[definition.id] < definition.targets[level]
+                self._badge_repository.award_once(owner_token_hash, BadgeAward(
+                    badge_id=key, earned_at=datetime.now(UTC),
+                    notification_pending=highest and self._notification_service is not None,
+                ))
 
-        stored_awards = {
-            award.badge_id: award
-            for award in self._badge_repository.list_awards(owner_token_hash)
-        }
+        stored_awards = self._awards_with_notifications(owner_token_hash)
         progress_items: list[BadgeProgress] = []
         for definition in BADGE_CATALOG:
             award = stored_awards.get(definition.id)
+            dates = tuple(
+                item.earned_at if (item := stored_awards.get(definition.award_key(index))) else None
+                for index in range(1, len(definition.targets) + 1)
+            )
+            level = sum(value is not None for value in dates)
+            floor = definition.targets[level - 1] if level else 0
+            target = definition.targets[min(level, len(dates) - 1)]
             current = (
                 definition.progress_target
                 if award is not None
@@ -145,12 +172,17 @@ class BadgeService:
                     progress_unit_key=definition.progress_unit_key,
                     earned_at=award.earned_at if award else None,
                     milestones=milestones,
+                    level=level,
+                    level_dates=dates,
+                    level_progress=max(floor, signals[definition.id]),
+                    level_target=target,
+                    active_run=signals.get(definition.id + "-current"),
                 )
             )
 
         return BadgeCollection(
             badges=tuple(progress_items),
-            earned_count=len(stored_awards),
+            earned_count=sum(item.is_earned for item in progress_items),
         )
 
     def award_completed_session(self, owner_token_hash: str) -> None:
@@ -165,29 +197,50 @@ class BadgeService:
         award = BadgeAward(
             badge_id=definition.id,
             earned_at=datetime.now(UTC),
+            notification_pending=self._notification_service is not None,
         )
-        if self._badge_repository.award_once(owner_token_hash, award):
-            self._notify_badge_earned(owner_token_hash, definition)
+        self._badge_repository.award_once(owner_token_hash, award)
+        self._awards_with_notifications(owner_token_hash)
+
+    def _awards_with_notifications(self, owner_token_hash: str) -> dict[str, BadgeAward]:
+        # Serialize competing refreshes here. The event key also deduplicates
+        # across processes and after a crash between recording and acknowledging.
+        with self._notification_lock:
+            awards = {a.badge_id: a for a in self._badge_repository.list_awards(owner_token_hash)}
+            if any(a.notification_pending for a in awards.values()):
+                for definition in BADGE_CATALOG:
+                    for level in range(1, len(definition.targets) + 1):
+                        award = awards.get(definition.award_key(level))
+                        if award and award.notification_pending:
+                            self._notify_badge_earned(owner_token_hash, definition, level)
+            return awards
 
     def _notify_badge_earned(
-        self, owner_token_hash: str, definition: BadgeDefinition
+        self, owner_token_hash: str, definition: BadgeDefinition, level: int = 1
     ) -> None:
         if self._notification_service is None:
             return
         try:
-            self._notification_service.record_badge_earned(owner_token_hash, definition)
+            if level == 1:
+                self._notification_service.record_badge_earned(owner_token_hash, definition)
+            else:
+                self._notification_service.record_badge_earned(owner_token_hash, definition, level=level)
+            # A duplicate event also means the notification was already stored.
+            self._badge_repository.mark_notified(owner_token_hash, definition.award_key(level))
         except Exception:
             logger.exception("Could not record notification for badge %s", definition.id)
 
     def _collect_progress(self, owner_token_hash: str) -> dict[str, int]:
         activity = PracticeActivity.read(self._session_repository, owner_token_hash)
-        active_dates = activity.days
+        today = datetime.now(VIETNAM_TZ).date()
+        active_dates = {d for d in activity.days if d <= today}
+        progress = practice_progress(active_dates, today, None)
         finished_answers: list[Answer] = []
         latest_answer_rows: list[Answer] = []
-        completed_session = False
+        completed_sessions = 0
 
         for session in activity.sessions:
-            completed_session = completed_session or session.state is SessionState.COMPLETED
+            completed_sessions += int(session.state is SessionState.COMPLETED)
 
             answers = activity.answers[session.id]
             # Per-question grading can finish before the learner can see results.
@@ -211,12 +264,25 @@ class BadgeService:
             and evaluation.status is EvaluationStatus.COMPLETED
         }
 
-        valid_citation = any(
+        valid_citation = sum(
             self._has_valid_citation(answer, evaluation)
             for answer in finished_answers
             if (evaluation := evaluations.get(answer.ref)) is not None
         )
-        improved_revision = self._has_improved_revision(finished_answers, evaluations)
+        # Legacy edits and explicit retries can refer to the very same source.
+        improved_sources = self._improved_revision_sources(finished_answers, evaluations)
+        for session in activity.sessions:
+            if not session.repractice or session.state is not SessionState.COMPLETED:
+                continue
+            target = max(activity.answers[session.id], key=lambda a: a.revision, default=None)
+            if target is None or session.repractice.answer_ref in improved_sources:
+                continue
+            comparison = compare_repractice(
+                session, target, evaluations.get(target.ref), self._session_repository,
+                self._evaluation_repository, self._content_repository,
+            )
+            if comparison and comparison.improved:
+                improved_sources.add(comparison.source.answer_ref)
 
         categories: set[str] = set()
         question_cache = {}
@@ -230,11 +296,11 @@ class BadgeService:
                 if category:
                     categories.add(category)
 
-        days_by_week: dict[tuple[int, int], set[date]] = defaultdict(set)
-        for active_day in active_dates:
-            iso_week = active_day.isocalendar()
-            days_by_week[(iso_week.year, iso_week.week)].add(active_day)
-        best_week_days = max((len(days) for days in days_by_week.values()), default=0)
+        counts: dict[date, int] = defaultdict(int)
+        for day in active_dates:
+            counts[week_start(day)] += 1
+        targets = self._account_repository.goal_history(owner_token_hash) if self._account_repository else {}
+        runs = self._replay_repository.list_replay_runs_by_owner(owner_token_hash) if self._replay_repository else ()
 
         active_plan = self._learning_path_repository.get_active_plan(owner_token_hash)
         stages = active_plan.plan_payload.get("stages", ()) if active_plan else ()
@@ -246,14 +312,21 @@ class BadgeService:
 
         skill_progress = self._skill_progress(activity, evaluations)
         return {
-            "first-answer": int(bool(active_dates)),
-            "first-evaluation": int(bool(evaluations)),
-            "first-session": int(completed_session),
-            "weekly-rhythm": best_week_days,
+            "daily-streak": progress.longest_streak,
+            "daily-streak-current": progress.current_streak,
+            "weekly-streak": progress.longest_week_streak,
+            "weekly-streak-current": progress.current_week_streak,
+            "goal-weeks": count_goal_weeks(counts, targets),
+            "question-explorer": len({canonical_catalog_slug(a.question_ref.id) for a in latest_answer_rows}),
+            "replay-explorer": sum(bool(set(run.visited_node_ids) - {run.root_node_id}) for run in runs),
+            "first-answer": len(latest_answer_rows),
+            "first-evaluation": len(evaluations),
+            "first-session": completed_sessions,
+            "weekly-rhythm": max(counts.values(), default=0),
             "persistent-practice": len(active_dates),
-            "evidence-answer": int(valid_citation),
-            "improved-revision": int(improved_revision),
-            "topic-explorer": min(len(categories), 3),
+            "evidence-answer": valid_citation,
+            "improved-revision": len(improved_sources),
+            "topic-explorer": len(categories),
             "rising-skill": skill_progress,
             "learning-milestone": min(completed_stages, 1),
         }
@@ -274,18 +347,23 @@ class BadgeService:
         return False
 
     @staticmethod
-    def _has_improved_revision(
+    def _improved_revision_sources(
         answers: list[Answer],
         evaluations: dict[AnswerRevisionRef, EvaluationResult],
-    ) -> bool:
-        revisions_by_answer_id: dict[str, list] = defaultdict(list)
+    ) -> set[AnswerRevisionRef]:
+        improved: set[AnswerRevisionRef] = set()
+        revisions_by_answer_id: dict[str, list[Answer]] = defaultdict(list)
         for answer in answers:
             revisions_by_answer_id[str(answer.id)].append(answer)
 
         for revisions in revisions_by_answer_id.values():
             revisions.sort(key=lambda answer: answer.revision)
             for previous, current in zip(revisions, revisions[1:]):
-                if previous.rubric_ref != current.rubric_ref:
+                if (
+                    previous.session_id != current.session_id
+                    or previous.question_ref != current.question_ref
+                    or previous.rubric_ref != current.rubric_ref
+                ):
                     continue
                 previous_result = evaluations.get(previous.ref)
                 current_result = evaluations.get(current.ref)
@@ -310,8 +388,9 @@ class BadgeService:
                     and check.score > previous_scores[check.criterion_id]
                     for check in current_result.criterion_checks
                 ):
-                    return True
-        return False
+                    improved.add(previous.ref)
+                    break  # Legacy edits count once per answer ID.
+        return improved
 
     def _skill_progress(
         self, activity: PracticeActivity, evaluations: dict[AnswerRevisionRef, EvaluationResult],
@@ -326,14 +405,12 @@ class BadgeService:
             ]
             if len(observations) < 2:
                 continue
-            progress = 1
             if any(
                 _SKILL_STATUS_RANK[current.display_status]
                 > _SKILL_STATUS_RANK[previous.display_status]
                 for previous, current in zip(observations, observations[1:])
             ):
-                progress = 2
-            best_progress = max(best_progress, progress)
+                best_progress += 1
         return best_progress
 
 
