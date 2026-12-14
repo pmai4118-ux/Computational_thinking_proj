@@ -125,7 +125,8 @@ jobs:
           git config user.name "interviewUS Question Bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git checkout -b "${BRANCH}"
+          git fetch origin dev
+          git checkout -b "${BRANCH}" origin/dev
           git add data/staging/*.json
           git commit -m "[AUTO] Stage weekly bilingual Question Packs (${DATE_TAG})"
           git push -u origin "${BRANCH}"

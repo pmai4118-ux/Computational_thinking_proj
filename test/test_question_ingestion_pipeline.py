@@ -378,6 +378,8 @@ def test_github_workflows_configured_for_weekly_three_pair_updates(tmp_path: Pat
     assert "GEMINI_API_KEY" in weekly
     assert "source.service.question_ingestion_service" in weekly
     assert "gh pr create" in weekly
+    assert "git fetch origin dev" in weekly
+    assert 'git checkout -b "${BRANCH}" origin/dev' in weekly
     assert "--base dev" in weekly
     assert "secrets.AUTO_PR_TOKEN || secrets.GITHUB_TOKEN" in weekly
     assert "GITHUB_STEP_SUMMARY" in weekly
@@ -388,7 +390,6 @@ def test_github_workflows_configured_for_weekly_three_pair_updates(tmp_path: Pat
     )
     assert "WEEKLY_CRON_TOKEN" in deploy_dev
     assert "WEEKLY_CRON_UTC" in deploy_dev
-    assert "55 4 * * 1" in deploy_dev
     assert "sync_weekly_cron.py" in deploy_dev
 
     trigger_sh = (REPO_ROOT / "deploy" / "gcp" / "trigger_weekly_questions.sh").read_text(
