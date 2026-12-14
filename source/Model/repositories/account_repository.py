@@ -38,6 +38,7 @@ class AccountRepository(Protocol):
     def save_pending_registration(self, pending: PendingRegistration) -> None: ...
     def get_pending_registration(self, email: str) -> PendingRegistration | None: ...
     def increment_pending_registration_attempts(self, email: str) -> int: ...
+    def mark_pending_registration_bounced(self, email: str) -> None: ...
     def delete_pending_registration(self, email: str) -> None: ...
     def purge_expired_pending_registrations(self, now: datetime) -> None: ...
 
@@ -95,7 +96,9 @@ class SQLiteAccountRepository:
                         expires_at TEXT NOT NULL,
                         last_sent_at TEXT NOT NULL,
                         attempts INTEGER NOT NULL DEFAULT 0,
-                        anonymous_owner_token_hash TEXT
+                        anonymous_owner_token_hash TEXT,
+                        last_message_id TEXT,
+                        delivery_bounced INTEGER NOT NULL DEFAULT 0
                     );
                     """
                 )
@@ -103,6 +106,17 @@ class SQLiteAccountRepository:
                 if "display_name" not in columns:
                     connection.execute(
                         "ALTER TABLE accounts ADD COLUMN display_name TEXT NOT NULL DEFAULT ''"
+                    )
+                pending_columns = {
+                    row[1] for row in connection.execute("PRAGMA table_info(pending_registrations)")
+                }
+                if "last_message_id" not in pending_columns:
+                    connection.execute(
+                        "ALTER TABLE pending_registrations ADD COLUMN last_message_id TEXT"
+                    )
+                if "delivery_bounced" not in pending_columns:
+                    connection.execute(
+                        "ALTER TABLE pending_registrations ADD COLUMN delivery_bounced INTEGER NOT NULL DEFAULT 0"
                     )
 
     @contextmanager
@@ -340,6 +354,7 @@ class SQLiteAccountRepository:
     def _pending_registration(row: sqlite3.Row | None) -> PendingRegistration | None:
         if row is None:
             return None
+        keys = set(row.keys())
         return PendingRegistration(
             email=row["email"],
             display_name=row["display_name"],
@@ -350,6 +365,8 @@ class SQLiteAccountRepository:
             last_sent_at=datetime.fromisoformat(row["last_sent_at"]),
             attempts=int(row["attempts"] or 0),
             anonymous_owner_token_hash=row["anonymous_owner_token_hash"],
+            last_message_id=row["last_message_id"] if "last_message_id" in keys else None,
+            delivery_bounced=bool(row["delivery_bounced"]) if "delivery_bounced" in keys else False,
         )
 
     def save_pending_registration(self, pending: PendingRegistration) -> None:
@@ -358,8 +375,8 @@ class SQLiteAccountRepository:
                 """INSERT INTO pending_registrations (
                        email, display_name, password_hash, code_hash,
                        created_at, expires_at, last_sent_at, attempts,
-                       anonymous_owner_token_hash
-                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                       anonymous_owner_token_hash, last_message_id, delivery_bounced
+                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT(email) DO UPDATE SET
                        display_name = excluded.display_name,
                        password_hash = excluded.password_hash,
@@ -368,7 +385,9 @@ class SQLiteAccountRepository:
                        expires_at = excluded.expires_at,
                        last_sent_at = excluded.last_sent_at,
                        attempts = excluded.attempts,
-                       anonymous_owner_token_hash = excluded.anonymous_owner_token_hash""",
+                       anonymous_owner_token_hash = excluded.anonymous_owner_token_hash,
+                       last_message_id = excluded.last_message_id,
+                       delivery_bounced = excluded.delivery_bounced""",
                 (
                     pending.email,
                     pending.display_name,
@@ -379,6 +398,8 @@ class SQLiteAccountRepository:
                     pending.last_sent_at.astimezone(UTC).isoformat(),
                     pending.attempts,
                     pending.anonymous_owner_token_hash,
+                    pending.last_message_id,
+                    1 if pending.delivery_bounced else 0,
                 ),
             )
 
@@ -399,6 +420,13 @@ class SQLiteAccountRepository:
                 "SELECT attempts FROM pending_registrations WHERE email = ?", (email,)
             ).fetchone()
             return int(row["attempts"]) if row is not None else 0
+
+    def mark_pending_registration_bounced(self, email: str) -> None:
+        with self._connect() as connection, connection:
+            connection.execute(
+                "UPDATE pending_registrations SET delivery_bounced = 1 WHERE email = ?",
+                (email,),
+            )
 
     def delete_pending_registration(self, email: str) -> None:
         with self._connect() as connection, connection:
@@ -528,6 +556,14 @@ class MemoryAccountRepository:
             updated = replace(existing, attempts=existing.attempts + 1)
             self._pending_registrations[key] = updated
             return updated.attempts
+
+    def mark_pending_registration_bounced(self, email: str) -> None:
+        key = email.casefold()
+        with self._lock:
+            existing = self._pending_registrations.get(key)
+            if existing is None:
+                return
+            self._pending_registrations[key] = replace(existing, delivery_bounced=True)
 
     def delete_pending_registration(self, email: str) -> None:
         with self._lock:

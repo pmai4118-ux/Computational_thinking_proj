@@ -7,8 +7,10 @@ from source.service.auth_service import (
     AuthError,
     AuthService,
     AuthenticationFailed,
+    EmailSuggestionError,
     InvalidPassword,
     LoginRateLimited,
+    PendingRegistrationStatus,
 )
 
 
@@ -52,8 +54,18 @@ class AuthController:
 
     def get_pending_registration_status(
         self, pending_token: str | None
-    ) -> tuple[str, int] | None:
+    ) -> PendingRegistrationStatus | None:
         return self._service.get_pending_registration_status(pending_token)
+
+    def check_registration_delivery_status(
+        self, pending_token: str | None
+    ) -> dict[str, object]:
+        return self._service.check_registration_delivery_status(pending_token)
+
+    def cancel_pending_registration(
+        self, pending_token: str | None
+    ) -> tuple[str, str] | None:
+        return self._service.cancel_pending_registration(pending_token)
 
     def verify_registration_otp(
         self, pending_token: str | None, code: str
@@ -87,5 +99,6 @@ class AuthController:
 
 __all__ = [
     "AccountExistsError", "AuthController", "AuthError", "AuthenticationFailed",
-    "InvalidPassword", "LoginRateLimited",
+    "EmailSuggestionError", "InvalidPassword", "LoginRateLimited",
+    "PendingRegistrationStatus",
 ]

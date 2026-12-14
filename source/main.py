@@ -519,6 +519,8 @@ def create_app(
         "/auth/register",
         "/auth/verify-email",
         "/auth/verify-email/resend",
+        "/auth/verify-email/status",
+        "/auth/verify-email/cancel",
         "/auth/me",
         "/favicon.ico",
     }
@@ -655,6 +657,8 @@ def create_app(
             "/auth/register",
             "/auth/verify-email",
             "/auth/verify-email/resend",
+            "/auth/verify-email/status",
+            "/auth/verify-email/cancel",
             "/auth/logout",
             "/auth/me",
         ):

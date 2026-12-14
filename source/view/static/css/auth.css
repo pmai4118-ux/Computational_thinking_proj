@@ -574,6 +574,62 @@ body.auth-page .v2-auth-verify-email {
   word-break: break-word;
 }
 
+body.auth-page .v2-auth-verify-note {
+  margin-top: 4px;
+  font-size: var(--text-caption, 12.5px);
+  line-height: var(--leading-caption, 18px);
+  color: var(--text-muted);
+}
+
+body.auth-page .v2-auth-suggestion-row {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-body-sm, 14px);
+}
+
+body.auth-page .v2-auth-suggestion-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid currentColor;
+  background: var(--bg-surface);
+  color: var(--primary-default);
+  font-family: var(--font-sans);
+  font-size: var(--text-caption, 12.5px);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+body.auth-page .v2-auth-suggestion-btn:hover {
+  background: var(--primary-soft);
+}
+
+body.auth-page .v2-auth-bounce-alert {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+body.auth-page .v2-auth-bounce-alert[hidden] {
+  display: none !important;
+}
+
+body.auth-page .v2-auth-bounce-alert__text {
+  margin: 0;
+}
+
+body.auth-page .v2-auth-bounce-alert__cta {
+  min-height: 38px;
+  padding: 6px 14px;
+  font-size: var(--text-label, 13px);
+}
+
 body.auth-page .v2-otp-input {
   height: 56px;
   text-align: center;

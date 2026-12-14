@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 import base64
 from collections.abc import Callable
@@ -12,6 +13,8 @@ import os
 from pathlib import Path
 import re
 import secrets
+from threading import Lock
+import time
 import unicodedata
 from urllib.parse import urlsplit, urlunsplit
 from uuid import uuid4
@@ -28,7 +31,12 @@ from source.Model.repositories.account_repository import (
     AccountRepository,
     SQLiteAccountRepository,
 )
-from source.service.email_sender import EmailDeliveryError, EmailSender
+from source.service.email_sender import (
+    EmailDeliveryError,
+    EmailDomainTypoError,
+    EmailSender,
+    UndeliverableEmailError,
+)
 from source.service.notification_service import NotificationService
 
 EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
@@ -55,6 +63,22 @@ class LoginRateLimited(AuthError):
 
 class InvalidPassword(AuthError):
     """The password does not satisfy the documented minimum rules."""
+
+
+class EmailSuggestionError(AuthError):
+    """The email domain looks mistyped and has a likely intended correction."""
+
+    def __init__(self, message: str, *, suggested_email: str) -> None:
+        super().__init__(message)
+        self.suggested_email = suggested_email
+
+
+@dataclass(frozen=True, slots=True)
+class PendingRegistrationStatus:
+    email: str
+    display_name: str
+    cooldown_seconds: int
+    delivery_bounced: bool = False
 
 
 def normalize_email(value: str) -> str:
@@ -109,6 +133,8 @@ class AuthService:
         self._otp_ttl_minutes = max(1, int(otp_ttl_minutes))
         self._otp_resend_cooldown_seconds = max(5, int(otp_resend_cooldown_seconds))
         self._signing_key = self._load_signing_key(signing_key, key_file)
+        self._bounce_check_lock = Lock()
+        self._last_bounce_check: dict[str, float] = {}
         self._hasher = PasswordHasher(
             time_cost=2,
             memory_cost=19_456,
@@ -487,13 +513,22 @@ class AuthService:
         code_hash = self._hash_otp_code(email, code)
 
         try:
-            self._email_sender.send_registration_otp(
+            message_id = self._email_sender.send_registration_otp(
                 to_email=email,
                 display_name=display_name,
                 code=code,
                 ttl_minutes=self._otp_ttl_minutes,
                 language=language,
             )
+        except EmailDomainTypoError as error:
+            raise EmailSuggestionError(
+                "Tên miền email có vẻ bị gõ nhầm. Hãy kiểm tra và sửa lại địa chỉ email.",
+                suggested_email=error.suggested_email,
+            ) from error
+        except UndeliverableEmailError as error:
+            raise AuthError(
+                "Địa chỉ email hoặc tên miền không tồn tại nên không thể nhận thư. Vui lòng kiểm tra và sửa lại email."
+            ) from error
         except EmailDeliveryError as error:
             raise AuthError(
                 "Không thể gửi email xác nhận lúc này. Vui lòng kiểm tra lại cấu hình SMTP hoặc thử lại sau."
@@ -509,13 +544,17 @@ class AuthService:
             last_sent_at=now,
             attempts=0,
             anonymous_owner_token_hash=anon_hash,
+            last_message_id=message_id if isinstance(message_id, str) else None,
+            delivery_bounced=False,
         )
         self._repository.save_pending_registration(pending)
+        with self._bounce_check_lock:
+            self._last_bounce_check.pop(email, None)
         return self._pending_token(email), email, self._otp_resend_cooldown_seconds
 
     def get_pending_registration_status(
         self, pending_token: str | None
-    ) -> tuple[str, int] | None:
+    ) -> PendingRegistrationStatus | None:
         email = self.pending_email_from_token(pending_token)
         if email is None:
             return None
@@ -526,7 +565,63 @@ class AuthService:
         if pending is None:
             return None
         now = datetime.now(UTC)
-        return pending.email, self._remaining_cooldown(pending.last_sent_at, now)
+        return PendingRegistrationStatus(
+            email=pending.email,
+            display_name=pending.display_name,
+            cooldown_seconds=self._remaining_cooldown(pending.last_sent_at, now),
+            delivery_bounced=pending.delivery_bounced,
+        )
+
+    def check_registration_delivery_status(
+        self, pending_token: str | None
+    ) -> dict[str, object]:
+        email = self.pending_email_from_token(pending_token)
+        if email is None:
+            return {"state": "none"}
+        if self._repository.find_by_email(email) is not None:
+            self._repository.delete_pending_registration(email)
+            return {"state": "none"}
+        pending = self._repository.get_pending_registration(email)
+        if pending is None:
+            return {"state": "none"}
+        if pending.delivery_bounced:
+            return {"state": "bounced", "email": pending.email}
+
+        checker = getattr(self._email_sender, "check_registration_bounce", None)
+        if not callable(checker):
+            return {"state": "sent", "email": pending.email}
+
+        now_mono = time.monotonic()
+        with self._bounce_check_lock:
+            last_checked = self._last_bounce_check.get(email, 0.0)
+            if now_mono - last_checked < 4.0:
+                return {"state": "sent", "email": pending.email}
+            if len(self._last_bounce_check) > 512:
+                self._last_bounce_check.clear()
+            self._last_bounce_check[email] = now_mono
+
+        if checker(
+            to_email=pending.email,
+            message_id=pending.last_message_id,
+            sent_at=pending.last_sent_at,
+        ):
+            self._repository.mark_pending_registration_bounced(pending.email)
+            return {"state": "bounced", "email": pending.email}
+        return {"state": "sent", "email": pending.email}
+
+    def cancel_pending_registration(
+        self, pending_token: str | None
+    ) -> tuple[str, str] | None:
+        email = self.pending_email_from_token(pending_token)
+        if email is None:
+            return None
+        pending = self._repository.get_pending_registration(email)
+        self._repository.delete_pending_registration(email)
+        with self._bounce_check_lock:
+            self._last_bounce_check.pop(email, None)
+        if pending is None:
+            return None
+        return pending.display_name, pending.email
 
     def verify_registration_otp(
         self, pending_token: str | None, code_input: str
@@ -615,13 +710,22 @@ class AuthService:
         code = self._generate_otp_code()
         code_hash = self._hash_otp_code(email, code)
         try:
-            self._email_sender.send_registration_otp(
+            message_id = self._email_sender.send_registration_otp(
                 to_email=pending.email,
                 display_name=pending.display_name,
                 code=code,
                 ttl_minutes=self._otp_ttl_minutes,
                 language=language,
             )
+        except EmailDomainTypoError as error:
+            raise EmailSuggestionError(
+                "Tên miền email có vẻ bị gõ nhầm. Hãy kiểm tra và sửa lại địa chỉ email.",
+                suggested_email=error.suggested_email,
+            ) from error
+        except UndeliverableEmailError as error:
+            raise AuthError(
+                "Địa chỉ email hoặc tên miền không tồn tại nên không thể nhận thư. Vui lòng kiểm tra và sửa lại email."
+            ) from error
         except EmailDeliveryError as error:
             raise AuthError(
                 "Không thể gửi email xác nhận lúc này. Vui lòng kiểm tra lại cấu hình SMTP hoặc thử lại sau."
@@ -637,8 +741,12 @@ class AuthService:
             last_sent_at=now,
             attempts=0,
             anonymous_owner_token_hash=pending.anonymous_owner_token_hash,
+            last_message_id=message_id if isinstance(message_id, str) else None,
+            delivery_bounced=False,
         )
         self._repository.save_pending_registration(updated)
+        with self._bounce_check_lock:
+            self._last_bounce_check.pop(email, None)
         return pending.email, self._otp_resend_cooldown_seconds
 
     def ensure_demo_account(
@@ -707,5 +815,6 @@ class AuthService:
 
 __all__ = [
     "AccountExistsError", "AuthError", "AuthService", "AuthenticationFailed",
-    "InvalidPassword", "LoginRateLimited", "normalize_display_name", "normalize_email",
+    "EmailSuggestionError", "InvalidPassword", "LoginRateLimited",
+    "PendingRegistrationStatus", "normalize_display_name", "normalize_email",
 ]

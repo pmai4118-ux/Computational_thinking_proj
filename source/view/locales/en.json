@@ -2090,5 +2090,12 @@
   "auth.otp_err_too_many_attempts": "You entered the wrong code more than 5 times. Click Resend code to receive a new one.",
   "auth.otp_err_format": "Enter the 6-digit verification code from your email.",
   "auth.otp_err_mismatch": "Incorrect verification code. Check your inbox and try again.",
-  "auth.otp_err_resend_wait": "Please wait until the cooldown ends before requesting a new code."
+  "auth.otp_err_resend_wait": "Please wait until the cooldown ends before requesting a new code.",
+  "auth.otp_err_undeliverable": "This email address or domain does not exist and cannot receive mail. Please check and correct your email.",
+  "auth.otp_err_typo": "The email domain looks mistyped. Please check and correct your email address.",
+  "auth.otp_typo_suggestion": "Did you mean",
+  "auth.otp_typo_apply": "Use this email",
+  "auth.otp_bounced_alert": "This email address does not exist or cannot receive mail (delivery bounced). Click Edit email address to register again.",
+  "auth.otp_edit_email": "Edit email address",
+  "auth.otp_delivery_note": "If no email arrives within 1–2 minutes (including Spam), the address may be incorrect or does not exist."
 }

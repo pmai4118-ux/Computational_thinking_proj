@@ -2090,5 +2090,12 @@
   "auth.otp_err_too_many_attempts": "Bạn đã nhập sai mã quá 5 lần. Hãy bấm Gửi lại mã để nhận mã mới.",
   "auth.otp_err_format": "Nhập đúng mã xác nhận gồm 6 chữ số từ email.",
   "auth.otp_err_mismatch": "Mã xác nhận chưa đúng. Vui lòng kiểm tra lại hộp thư và thử lại.",
-  "auth.otp_err_resend_wait": "Vui lòng đợi hết thời gian chờ trước khi gửi lại mã xác nhận."
+  "auth.otp_err_resend_wait": "Vui lòng đợi hết thời gian chờ trước khi gửi lại mã xác nhận.",
+  "auth.otp_err_undeliverable": "Địa chỉ email hoặc tên miền không tồn tại nên không thể nhận thư. Vui lòng kiểm tra và sửa lại email.",
+  "auth.otp_err_typo": "Tên miền email có vẻ bị gõ nhầm. Hãy kiểm tra và sửa lại địa chỉ email.",
+  "auth.otp_typo_suggestion": "Ý bạn là",
+  "auth.otp_typo_apply": "Dùng địa chỉ này",
+  "auth.otp_bounced_alert": "Email này không tồn tại hoặc không thể nhận thư (máy chủ thư đã trả lại). Hãy bấm Sửa địa chỉ email để đăng ký lại.",
+  "auth.otp_edit_email": "Sửa địa chỉ email",
+  "auth.otp_delivery_note": "Nếu sau 1–2 phút chưa thấy thư (kể cả mục Thư rác), có thể địa chỉ email chưa chính xác hoặc không tồn tại."
 }

@@ -221,7 +221,7 @@ def _load_email_verification_settings(env: Mapping[str, str]) -> EmailVerificati
     smtp_use_tls = True if use_tls_flag is None else use_tls_flag
     smtp_timeout = _parse_timeout(
         env.get("SMTP_TIMEOUT_SECONDS"),
-        default="15",
+        default="10",
         variable_name="SMTP_TIMEOUT_SECONDS",
         max_seconds=60.0,
         allow_blank_default=True,

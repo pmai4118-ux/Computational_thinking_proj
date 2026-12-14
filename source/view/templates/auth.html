@@ -50,16 +50,31 @@
       {% endif %}
 
       {% if error_message %}
-        <div class="alert alert--error v2-auth-alert" id="auth-error" role="alert" aria-live="assertive" tabindex="-1"><span data-i18n-error-phrase="{{ error_message }}">{{ ui_error(error_message) }}</span></div>
+        <div class="alert alert--error v2-auth-alert" id="auth-error" role="alert" aria-live="assertive" tabindex="-1">
+          <span data-i18n-error-phrase="{{ error_message }}">{{ ui_error(error_message) }}</span>
+          {% if email_suggestion | default('') %}
+            <div class="v2-auth-suggestion-row">
+              <span data-i18n="auth.otp_typo_suggestion">{{ t('auth.otp_typo_suggestion') }}</span>
+              <strong>{{ email_suggestion }}</strong>?
+              <button type="button" class="v2-auth-suggestion-btn" data-email-suggestion-btn data-suggested-email="{{ email_suggestion }}" data-i18n="auth.otp_typo_apply">{{ t('auth.otp_typo_apply') }}</button>
+            </div>
+          {% endif %}
+        </div>
       {% endif %}
 
       {% if mode == 'verify' %}
+        <div class="alert alert--error v2-auth-alert v2-auth-bounce-alert" id="auth-bounce-alert" role="alert" aria-live="assertive" tabindex="-1"{% if not (delivery_bounced | default(false)) %} hidden{% endif %}>
+          <p class="v2-auth-bounce-alert__text" data-i18n="auth.otp_bounced_alert">{{ t('auth.otp_bounced_alert') }}</p>
+          <button type="submit" form="auth-cancel-verify-form" class="btn btn--secondary v2-auth-bounce-alert__cta" data-i18n="auth.otp_edit_email">{{ t('auth.otp_edit_email') }}</button>
+        </div>
+
         <div class="v2-auth-verify-meta">
           <span data-i18n="auth.otp_sent_to">{{ t('auth.otp_sent_to') }}</span>
           <strong class="v2-auth-verify-email">{{ email }}</strong>
+          <span class="v2-auth-verify-note" data-i18n="auth.otp_delivery_note">{{ t('auth.otp_delivery_note') }}</span>
         </div>
 
-        <form class="auth-form v2-auth-form" method="post" action="/auth/verify-email" data-auth-mode="verify" novalidate{% if error_message %} aria-describedby="auth-error"{% endif %}>
+        <form class="auth-form v2-auth-form" method="post" action="/auth/verify-email" data-auth-mode="verify" data-delivery-bounced="{{ 'true' if (delivery_bounced | default(false)) else 'false' }}" novalidate{% if error_message %} aria-describedby="auth-error"{% endif %}>
           <input type="hidden" name="next" value="{{ next_url }}">
 
           <div class="v2-auth-field">
@@ -81,7 +96,10 @@
               <span data-otp-resend-label data-i18n="auth.otp_resend">{{ t('auth.otp_resend') }}</span>
             </button>
           </form>
-          <a class="v2-auth-back-link" href="/auth/register?next={{ next_url | urlencode }}" data-i18n="auth.otp_change_email">{{ t('auth.otp_change_email') }}</a>
+          <form id="auth-cancel-verify-form" class="v2-auth-resend-form" method="post" action="/auth/verify-email/cancel">
+            <input type="hidden" name="next" value="{{ next_url }}">
+            <button type="submit" class="v2-auth-back-link" data-i18n="auth.otp_edit_email">{{ t('auth.otp_edit_email') }}</button>
+          </form>
         </div>
       {% else %}
       <form class="auth-form v2-auth-form" method="post" action="{% if mode == 'register' %}/auth/register{% else %}/auth/login{% endif %}" data-auth-mode="{{ mode }}"{% if email_verification_required | default(false) %} data-email-otp="true"{% endif %} novalidate{% if error_message %} aria-describedby="auth-error"{% endif %}>

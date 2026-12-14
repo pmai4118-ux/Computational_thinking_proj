@@ -246,7 +246,74 @@
     );
   };
   let submitting = false;
+  let submitSafetyTimer = null;
   window.__I18N__?.registerGuard(() => !submitting);
+
+  const suggestionBtn = document.querySelector('[data-email-suggestion-btn]');
+  if (suggestionBtn && emailInput) {
+    suggestionBtn.addEventListener('click', () => {
+      const suggested = suggestionBtn.dataset.suggestedEmail || '';
+      if (!suggested) return;
+      emailInput.value = suggested;
+      clearServerAlert();
+      clearFieldError(emailInput, emailError);
+      (password || emailInput).focus();
+    });
+  }
+
+  /* Gentle background bounce detection on /auth/verify-email (5s, 12s, 22s) */
+  const bounceAlert = document.getElementById('auth-bounce-alert');
+  if (form.dataset.authMode === 'verify' && bounceAlert && form.dataset.deliveryBounced !== 'true') {
+    const pollDelaysMs = [5000, 12000, 22000];
+    let bounceDetected = false;
+    const pollTimers = [];
+
+    const stopBouncePolls = () => {
+      while (pollTimers.length) {
+        window.clearTimeout(pollTimers.pop());
+      }
+    };
+
+    const pollBounceStatus = async () => {
+      if (bounceDetected || submitting || document.hidden) return;
+      try {
+        const resp = await fetch('/auth/verify-email/status', {
+          method: 'GET',
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json' },
+          cache: 'no-store',
+        });
+        if (!resp.ok) return;
+        const payload = await resp.json();
+        if (payload && payload.state === 'bounced') {
+          bounceDetected = true;
+          stopBouncePolls();
+          form.dataset.deliveryBounced = 'true';
+          bounceAlert.hidden = false;
+          bounceAlert.focus();
+        } else if (payload && payload.state === 'none') {
+          stopBouncePolls();
+        }
+      } catch (_err) {
+        /* Network blip during optional poll — stay non-blocking. */
+      }
+    };
+
+    const startedAt = Date.now();
+    for (const delayMs of pollDelaysMs) {
+      pollTimers.push(window.setTimeout(pollBounceStatus, delayMs));
+    }
+    const onVisibilityReturn = () => {
+      if (!document.hidden && !bounceDetected && Date.now() - startedAt >= 4000) {
+        pollBounceStatus();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityReturn);
+    window.addEventListener('pagehide', () => {
+      stopBouncePolls();
+      document.removeEventListener('visibilitychange', onVisibilityReturn);
+    });
+  }
 
   function clearServerAlert() {
     if (!serverAlert || serverAlert.hidden) return;
@@ -441,6 +508,15 @@
     submitting = true;
     form.setAttribute('aria-busy', 'true');
     if (submit) submit.disabled = true;
+    if (submitSafetyTimer !== null) {
+      window.clearTimeout(submitSafetyTimer);
+    }
+    submitSafetyTimer = window.setTimeout(() => {
+      submitting = false;
+      if (submit) submit.disabled = false;
+      form.removeAttribute('aria-busy');
+      if (label) label.textContent = defaultLabel();
+    }, 20000);
     if (label) {
       if (isVerify) {
         label.textContent = ui('auth.otp_submitting', isEnLocale() ? 'Verifying…' : 'Đang xác nhận…');
@@ -457,10 +533,18 @@
 
   window.addEventListener('pageshow', () => {
     submitting = false;
+    if (submitSafetyTimer !== null) {
+      window.clearTimeout(submitSafetyTimer);
+      submitSafetyTimer = null;
+    }
     if (submit) submit.disabled = false;
     form.removeAttribute('aria-busy');
     if (label) label.textContent = defaultLabel();
   });
 
-  serverAlert?.focus();
+  if (bounceAlert && !bounceAlert.hidden) {
+    bounceAlert.focus();
+  } else {
+    serverAlert?.focus();
+  }
 })();

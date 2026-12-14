@@ -26,6 +26,8 @@ class PendingRegistration:
     last_sent_at: datetime
     attempts: int = 0
     anonymous_owner_token_hash: str | None = None
+    last_message_id: str | None = None
+    delivery_bounced: bool = False
 
 
 __all__ = ["Account", "PendingRegistration"]
