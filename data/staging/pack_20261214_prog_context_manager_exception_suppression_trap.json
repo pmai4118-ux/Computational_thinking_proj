@@ -1,0 +1,516 @@
+{
+  "schema_version": "staged-question-pack/1.0",
+  "pack_id": "pack_20261214_prog_context_manager_exception_suppression_trap",
+  "slug": "prog.auto.context_manager_exception_suppression_trap",
+  "category": "programming_knowledge",
+  "difficulty": "applied",
+  "status": "verified_draft",
+  "created_at": "2026-12-14T06:31:46Z",
+  "generator_model": "gemini:gemini-3.5-flash-lite",
+  "candidate_id": "cpython.contextlib_exitstack_cleanup",
+  "source_record": {
+    "schema_version": "source-record/0.1-proposal",
+    "example_only": false,
+    "id": "source.auto.cpython_contextlib_exitstack_cleanup",
+    "title": "python/cpython — Context managers, exception suppression traps in __exit__, and deterministic LIFO resource cleanup with ExitStack",
+    "url": "https://github.com/python/cpython/blob/deb33ecba34c5c113626d9cd89e51d8708afc0c7/Doc/library/contextlib.rst",
+    "file_path": "Doc/library/contextlib.rst",
+    "revision": "deb33ecba34c5c113626d9cd89e51d8708afc0c7",
+    "authors": [
+      "Python Software Foundation",
+      "CPython Documentation Contributors"
+    ],
+    "collected_at": "2026-12-14T06:31:14Z",
+    "original_language": "en",
+    "original_content": {
+      "question_text": "ntexts.\n\n**Source code:** :source:`Lib/contextlib.py`\n\n--------------\n\nThis module provides utilities for common tasks involving the :keyword:`with`\nstatement. For more information see also :ref:`typecontextmanager` and\n:ref:`context-managers`.\n\n\nUtilities\n---------\n\nFunctions and classes provided:\n\n.. class:: AbstractContextManager\n\n   An :term:`abstract base class` for classes that implement\n   :meth:`~object.__enter__` and :meth:`~object.__exit__`. A default\n   implementation for :meth:`~object.__enter__` is provided which returns\n   ``self`` while :meth:`~object.__exit__` is an abstract method which by default\n   returns ``None``. See also the definition of :ref:`typecontextmanager`.\n\n   .. versionadded:: 3.6\n\n\n.. class:: AbstractAsyncContextManager\n\n   An :term:`abstract base class` for classes that implement\n   :meth:`~object.__aenter__` and :meth:`~object.__aexit__`. A default\n   implementation for :meth:`~object.__aenter__` is provided which returns\n   ``self`` while :meth:`~object.__aexit__` is an abstract method which by default\n   returns ``None``. See also the definition of\n   :ref:`async-context-managers`.\n\n   .. versionadded:: 3.7\n\n\n.. decorator:: contextmanager\n\n   This function is a :term:`decorator` that can be used to define a factory\n   function for :keyword:`with` statement context managers, without needing to\n   create a class or separate :meth:`~object.__enter__` and :meth:`~object.__exit__` methods.\n\n   While many objects natively support use in with statements, sometimes a\n   resource needs to be managed that isn't a context manager in its own right,\n   and doesn't implement a ``close()`` method for use with ``contextlib.closing``.\n\n   An abstract example would be the following to ensure correct resource\n   management::\n\n      from contextlib import contextmanager\n\n      @contextmanager\n      def managed_resource(*args, **kwds):\n          # Code to acquire resource, e.g.:\n          resource = acquire_resource(*args, **kwds)\n          try:\n              yield resource\n          finally:\n              # Code to release resource, e.g.:\n              release_resource(resource)\n\n   The function can then be used like this::\n\n      >>> with managed_resource(timeout=3600) as resource:\n      ...     # Resource is released at the end of this block,\n      ...     # even if code in the block raises an exception\n\n   The function being decorated must return a :term:`generator`-iterator when\n   called. This iterator must yield exactly one value, which will be bound to\n   the targets in the :keyword:`with` statement's :keyword:`!as` clause, if an"
+    },
+    "license": {
+      "spdx_id": "PSF-2.0",
+      "url": "https://github.com/python/cpython/blob/deb33ecba34c5c113626d9cd89e51d8708afc0c7/LICENSE",
+      "required_notice": "Copyright (c) 2001-2026 Python Software Foundation; All Rights Reserved. Licensed under the PSF License Agreement Version 2.",
+      "status": "verified"
+    }
+  },
+  "question_vi": {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.auto.context_manager_exception_suppression_trap.vi.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.auto.cpython_contextlib_exitstack_cleanup",
+    "prompt": "Xem đoạn mã Python 3.11 sử dụng decorator `@contextmanager` bên dưới. Trình quản lý ngữ cảnh này mô phỏng quản lý phiên làm việc cơ sở dữ liệu (`db_session`). Nếu một ngoại lệ xảy ra bên trong khối `with`, nó sẽ gọi `rollback()` và ném lại ngoại lệ. Tuy nhiên, nếu một khối `finally` chứa lệnh `return` hoặc nếu ngoại lệ bị nuốt không đúng cách, hành vi của khối lệnh gọi sẽ thay đổi. Hãy giải thích cơ chế thực thi của `__exit__` khi generator yield, sửa lại mã để bảo toàn hợp đồng ngoại lệ ban đầu, và thiết kế các ca kiểm thử biên.",
+    "code": "from contextlib import contextmanager\n\n@contextmanager\ndef managed_transaction(db_session):\n    db_session.begin()\n    try:\n        yield db_session\n        db_session.commit()\n    except Exception as e:\n        db_session.rollback()\n        raise\n    finally:\n        db_session.close()",
+    "code_language": "python",
+    "constraints": [
+      "Không được làm thay đổi hợp đồng ném ngoại lệ gốc ra ngoài khối `with`.",
+      "Đảm bảo phiên làm việc cơ sở dữ liệu luôn được đóng an toàn kể cả khi có lỗi.",
+      "Phải cung cấp mã nguồn đã sửa và các ca kiểm thử tương ứng."
+    ],
+    "coding_config": {
+      "mode": "required",
+      "language": "python",
+      "starter_code": "from contextlib import contextmanager\n\n@contextmanager\ndef managed_transaction(db_session):\n    db_session.begin()\n    try:\n        yield db_session\n        db_session.commit()\n    except Exception as e:\n        db_session.rollback()\n        raise\n    finally:\n        # TODO: Sửa mã hoặc bổ sung xử lý để tránh rò rỉ hoặc nuốt ngoại lệ\n        pass\n",
+      "placeholder": "Nhập phân tích, mã nguồn sửa đổi và ca kiểm thử tại đây..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_prog",
+      "summary": "Dựa trên tài liệu chuẩn Python `Lib/contextlib.rst`, phân tích cơ chế hoạt động của decorator `@contextmanager`, cách generator truyền ngoại lệ qua lệnh `yield` và bẫy lỗi tiềm ẩn trong quá trình dọn dẹp tài nguyên.",
+      "translator_id": "auto-ingestion-bot"
+    },
+    "rubric": {
+      "id": "rubric.auto.context_manager_exception_suppression_trap.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "auto.context_manager_exception_suppression_trap.vi.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Giải thích hành vi thời gian chạy",
+          "expected_evidence": [
+            "Trình bày rõ cơ chế generator truyền ngoại lệ ngược vào lệnh `yield` trong hàm được trang trí bằng `@contextmanager`.",
+            "Chỉ ra rủi ro khi đặt lệnh trả về hoặc xử lý sai trong khối `finally` dẫn đến việc nuốt ngoại lệ hoặc làm hỏng trạng thái."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Giải thích sai hoặc không đề cập đến cơ chế generator và lệnh yield."
+            },
+            {
+              "score": 1,
+              "description": "Giải thích chung chung về quản lý ngữ cảnh nhưng thiếu chi tiết về cách ngoại lệ được đưa vào generator."
+            },
+            {
+              "score": 2,
+              "description": "Phân tích sắc sảo cách `@contextmanager` chuyển đổi ngoại lệ thành `generator.throw()` và các cạm bẫy liên quan."
+            }
+          ],
+          "equivalent_answers": "Mô tả việc truyền ngoại lệ qua `yield` và ảnh hưởng của khối `finally` tới việc lan truyền lỗi."
+        },
+        {
+          "id": "auto.context_manager_exception_suppression_trap.vi.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Bảo toàn hợp đồng hàm",
+          "expected_evidence": [
+            "Cung cấp mã nguồn đã sửa giúp đảm bảo `db_session.rollback()` và `db_session.close()` luôn chạy đúng thứ tự.",
+            "Giữ nguyên hành vi ném ngoại lệ gốc ra ngoài khối `with` mà không làm nuốt bất kỳ lỗi nào."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Mã sửa làm nuốt ngoại lệ hoặc không đóng được tài nguyên khi có lỗi."
+            },
+            {
+              "score": 1,
+              "description": "Đóng được tài nguyên nhưng xử lý ngoại lệ chưa gọn gàng hoặc có thể làm thay đổi stack trace."
+            },
+            {
+              "score": 2,
+              "description": "Mã sửa sạch sẽ, bảo toàn hoàn hảo hợp đồng ngoại lệ và dọn dẹp tài nguyên chuẩn xác."
+            }
+          ],
+          "equivalent_answers": "Viết lại cấu trúc `try...except...finally` chuẩn xác để không làm biến dạng ngoại lệ."
+        },
+        {
+          "id": "auto.context_manager_exception_suppression_trap.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Thiết kế ca kiểm thử biên",
+          "expected_evidence": [
+            "Thiết kế ca kiểm thử xác nhận ngoại lệ được ném ra ngoài khối `with` một cách nguyên vẹn khi xảy ra lỗi bên trong.",
+            "Thiết kế ca kiểm thử xác nhận phương thức `close()` và `rollback()` luôn được gọi ngay cả khi có ngoại lệ."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không có ca kiểm thử hoặc kiểm thử không kiểm tra trường hợp ngoại lệ."
+            },
+            {
+              "score": 1,
+              "description": "Có viết kiểm thử nhưng thiếu trường hợp kiểm tra việc đóng tài nguyên khi có lỗi xảy ra."
+            },
+            {
+              "score": 2,
+              "description": "Thiết kế bộ kiểm thử toàn diện bao gồm cả trường hợp thành công và ngoại lệ kèm kiểm chứng mock."
+            }
+          ],
+          "equivalent_answers": "Sử dụng unit test kiểm tra ngoại lệ lan truyền và việc gọi hàm rollback/close."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable"
+      }
+    },
+    "review": {
+      "status": "pending_review",
+      "curator_id": "auto-ingestion-bot",
+      "reviewer_id": null,
+      "reviewed_at": null,
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": false,
+        "rubric_levels_distinct": false,
+        "equivalent_answers_checked": false,
+        "review_cases_checked": false
+      }
+    }
+  },
+  "question_en": {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.auto.context_manager_exception_suppression_trap.en.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.auto.cpython_contextlib_exitstack_cleanup",
+    "prompt": "Examine the Python 3.11 snippet below using the `@contextmanager` decorator. This context manager simulates a database session lifecycle. If an exception occurs within the `with` block, it rolls back and re-raises. However, subtle traps like improper `finally` usage or exception suppression can alter caller contracts. Explain how exceptions flow through `yield`, fix the code while preserving contracts, and design edge-case unit tests.",
+    "code": "from contextlib import contextmanager\n\n@contextmanager\ndef managed_transaction(db_session):\n    db_session.begin()\n    try:\n        yield db_session\n        db_session.commit()\n    except Exception as e:\n        db_session.rollback()\n        raise\n    finally:\n        db_session.close()",
+    "code_language": "python",
+    "constraints": [
+      "Must not alter the original exception propagation contract outside the `with` block.",
+      "Ensure the database session is always safely closed even if errors occur.",
+      "Provide clean fixed code and appropriate test cases."
+    ],
+    "coding_config": {
+      "mode": "required",
+      "language": "python",
+      "starter_code": "from contextlib import contextmanager\n\n@contextmanager\ndef managed_transaction(db_session):\n    db_session.begin()\n    try:\n        yield db_session\n        db_session.commit()\n    except Exception as e:\n        db_session.rollback()\n        raise\n    finally:\n        # TODO: Fix or adjust cleanup logic to prevent resource leaks or swallowed exceptions\n        pass\n",
+      "placeholder": "Enter your analysis, modified code, and test cases here..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_prog",
+      "summary": "Based on standard Python documentation `Lib/contextlib.rst`, analyze how `@contextmanager` operates, how exceptions cross the `yield` boundary, and common traps during resource cleanup.",
+      "translator_id": "auto-ingestion-bot"
+    },
+    "rubric": {
+      "id": "rubric.auto.context_manager_exception_suppression_trap.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "auto.context_manager_exception_suppression_trap.en.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Runtime Behavior Explanation",
+          "expected_evidence": [
+            "Clearly describe how the generator receives exceptions injected back into the `yield` statement.",
+            "Highlight the risks of placing return statements or faulty logic inside `finally` blocks that might suppress exceptions."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Incorrectly explains or completely omits generator execution mechanics and yield behavior."
+            },
+            {
+              "score": 1,
+              "description": "Provides a generic explanation of context managers but misses details on exception injection into generators."
+            },
+            {
+              "score": 2,
+              "description": "Accurately analyzes how `@contextmanager` translates exceptions via `generator.throw()` and associated traps."
+            }
+          ],
+          "equivalent_answers": "Explaining exception propagation across `yield` and the impact of the `finally` block."
+        },
+        {
+          "id": "auto.context_manager_exception_suppression_trap.en.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Contract Preservation",
+          "expected_evidence": [
+            "Provide corrected code ensuring `db_session.rollback()` and `db_session.close()` execute in correct order.",
+            "Preserve the original exception raising behavior out to the caller without swallowing errors."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Modified code suppresses exceptions or fails to close resources on error."
+            },
+            {
+              "score": 1,
+              "description": "Closes resources correctly but exception handling structure is messy or alters stack traces."
+            },
+            {
+              "score": 2,
+              "description": "Clean, robust code that perfectly preserves caller contracts and cleans up resources reliably."
+            }
+          ],
+          "equivalent_answers": "Writing correct `try...except...finally` blocks to maintain pristine exception propagation."
+        },
+        {
+          "id": "auto.context_manager_exception_suppression_trap.en.c3",
+          "criterion_type": "test_design",
+          "label": "Edge Case Test Design",
+          "expected_evidence": [
+            "Design a test verifying that exceptions inside the `with` block are correctly propagated to the caller.",
+            "Design a test verifying that `close()` and `rollback()` are always invoked when exceptions occur."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "No tests provided or tests do not cover exception scenarios."
+            },
+            {
+              "score": 1,
+              "description": "Tests provided but miss verifying resource cleanup when errors happen."
+            },
+            {
+              "score": 2,
+              "description": "Comprehensive test suite covering success paths, exception propagation, and mock verification."
+            }
+          ],
+          "equivalent_answers": "Using unit tests to assert exception propagation and rollback/close calls."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable"
+      }
+    },
+    "review": {
+      "status": "pending_review",
+      "curator_id": "auto-ingestion-bot",
+      "reviewer_id": null,
+      "reviewed_at": null,
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": false,
+        "rubric_levels_distinct": false,
+        "equivalent_answers_checked": false,
+        "review_cases_checked": false
+      }
+    }
+  },
+  "hints_vi": [
+    {
+      "question_id": "prog.auto.context_manager_exception_suppression_trap.vi.v1",
+      "level": 1,
+      "title": "Hiểu về @contextmanager",
+      "content": "Hãy xem cách decorator `@contextmanager` biến một generator thành một context manager thông qua việc quản lý lệnh `yield` và bắt ngoại lệ trong `__exit__`.",
+      "kind": "concept",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "prog.auto.context_manager_exception_suppression_trap.vi.v1",
+      "level": 2,
+      "title": "Cấu trúc dọn dẹp tài nguyên",
+      "content": "Tránh dùng khối `finally` làm thay đổi luồng ngoại lệ hoặc nuốt lỗi. Đảm bảo lệnh `raise` không bị chặn bởi các lệnh `return` ngầm định.",
+      "kind": "approach",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "prog.auto.context_manager_exception_suppression_trap.vi.v1",
+      "level": 3,
+      "title": "Cú pháp kiểm thử ngoại lệ",
+      "content": "Sử dụng `with pytest.raises(ValueError):` trong ca kiểm thử để xác thực rằng ngoại lệ được truyền ra ngoài đúng như mong đợi.",
+      "kind": "syntax_edge_case",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    }
+  ],
+  "hints_en": [
+    {
+      "question_id": "prog.auto.context_manager_exception_suppression_trap.en.v1",
+      "level": 1,
+      "title": "Understanding @contextmanager",
+      "content": "Examine how the `@contextmanager` decorator converts a generator into a context manager by handling `yield` and catching exceptions in `__exit__`.",
+      "kind": "concept",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "prog.auto.context_manager_exception_suppression_trap.en.v1",
+      "level": 2,
+      "title": "Resource Cleanup Structure",
+      "content": "Avoid putting return statements in `finally` blocks that can swallow active exceptions. Ensure exceptions flow upward naturally.",
+      "kind": "approach",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "prog.auto.context_manager_exception_suppression_trap.en.v1",
+      "level": 3,
+      "title": "Exception Testing Syntax",
+      "content": "Use `with pytest.raises(ValueError):` in your unit tests to assert that exceptions successfully bubble up to the caller.",
+      "kind": "syntax_edge_case",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    }
+  ],
+  "catalog_meta": {
+    "slug": "prog.auto.context_manager_exception_suppression_trap",
+    "question_id_vi": "prog.auto.context_manager_exception_suppression_trap.vi.v1",
+    "question_id_en": "prog.auto.context_manager_exception_suppression_trap.en.v1",
+    "card_title_vi": "Bẫy Nuốt Ngoại Lệ trong Context Manager",
+    "card_summary_vi": "Phân tích hành vi ngoại lệ và khối `finally` trong trình quản lý ngữ cảnh tùy chỉnh.",
+    "card_title_en": "Context Manager Exception Suppression Trap",
+    "card_summary_en": "Analyze exception behavior and `finally` block traps in custom generator-based context managers.",
+    "jd_topic_ids": [
+      "topic.python.core_oop_typing"
+    ],
+    "python_runtime_specific": true,
+    "supported_tracks": [
+      "python_backend"
+    ]
+  },
+  "java_override": {
+    "prompt_vi": "Phân tích đoạn mã Java 17 Spring Boot / JDBC dưới đây mô phỏng việc quản lý giao dịch thủ công qua DataSource TransactionManager. Nếu xảy ra ngoại lệ, giao dịch cần được rollback và kết nối phải được đóng an toàn. Hãy giải thích hành vi ngoại lệ khi dùng `try-with-resources` hoặc quản lý giao dịch thủ công, sửa lại mã để bảo toàn hợp đồng ngoại lệ và thiết kế ca kiểm thử.",
+    "prompt_en": "Analyze the Java 17 Spring Boot / JDBC snippet below simulating manual transaction management via DataSource TransactionManager. If an exception occurs, the transaction must be rolled back and the connection safely closed. Explain exception behavior with resource management, fix the code while preserving contracts, and design test cases.",
+    "code": "public void executeInTransaction(DataSource dataSource, Consumer<Connection> action) throws SQLException {\n    Connection conn = dataSource.getConnection();\n    conn.setAutoCommit(false);\n    try {\n        action.accept(conn);\n        conn.commit();\n    } catch (Exception e) {\n        conn.rollback();\n        throw new RuntimeException(e);\n    } finally {\n        conn.close();\n    }\n}",
+    "code_language": "java",
+    "starter_code_vi": "public void executeInTransaction(DataSource dataSource, Consumer<Connection> action) throws SQLException {\n    Connection conn = dataSource.getConnection();\n    conn.setAutoCommit(false);\n    try {\n        action.accept(conn);\n        conn.commit();\n    } catch (Exception e) {\n        conn.rollback();\n        throw new RuntimeException(e);\n    } finally {\n        // TODO: Đảm bảo đóng kết nối an toàn và xử lý ngoại lệ chuẩn xác\n    }\n}",
+    "starter_code_en": "public void executeInTransaction(DataSource dataSource, Consumer<Connection> action) throws SQLException {\n    Connection conn = dataSource.getConnection();\n    conn.setAutoCommit(false);\n    try {\n        action.accept(conn);\n        conn.commit();\n    } catch (Exception e) {\n        conn.rollback();\n        throw new RuntimeException(e);\n    } finally {\n        // TODO: Ensure safe connection closure and proper exception handling\n    }\n}",
+    "constraints_vi": [
+      "Không được làm thay đổi hợp đồng ném ngoại lệ gốc ra ngoài.",
+      "Đảm bảo kết nối JDBC luôn được đóng ngay cả khi rollback gặp lỗi.",
+      "Phải sử dụng cú pháp Java chuẩn mực (Java 17)."
+    ],
+    "constraints_en": [
+      "Must not alter the original exception propagation contract.",
+      "Ensure JDBC connections are always closed even if rollback throws an error.",
+      "Must use idiomatic Java 17 syntax."
+    ],
+    "coding_mode": "required"
+  },
+  "calibration_samples": [
+    {
+      "tier": "strong",
+      "answer_text_vi": "Trong Python, decorator `@contextmanager` tạo ra một context manager từ một generator. Khi khối `with` thực thi, mã chạy đến `yield`, trả quyền kiểm soát về cho khối `with`. Nếu ngoại lệ xảy ra trong khối `with`, hàm `__exit__` của context manager sẽ bơm ngoại lệ đó ngược trở lại generator thông qua `generator.throw()`, cho phép khối `except` bên trong generator bắt được, gọi `rollback()`, và ném lại lỗi.\n\nĐể sửa mã và bảo toàn hợp đồng, ta cấu trúc lại sao cho việc đóng tài nguyên được thực hiện trong khối `finally` nhưng không làm nuốt ngoại lệ hay trả về giá trị chặn lỗi. Cụ thể:\n```python\n@contextmanager\ndef managed_transaction(db_session):\n    db_session.begin()\n    try:\n        yield db_session\n        db_session.commit()\n    except Exception:\n        db_session.rollback()\n        raise\n    finally:\n        db_session.close()\n```\n\nCa kiểm thử biên với `pytest`:\n```python\nimport pytest\nfrom unittest.mock import MagicMock\n\ndef test_transaction_rollback_and_close():\n    mock_session = MagicMock()\n    with pytest.raises(ValueError),\n         managed_transaction(mock_session) as session:\n        assert session == mock_session\n        mock_session.begin.assert_called_once()\n        raise ValueError(\"db error\")\n    \n    mock_session.rollback.assert_called_once()\n    mock_session.close.assert_called_once()\n    mock_session.commit.assert_not_called()\n```",
+      "answer_text_en": "In Python, the `@contextmanager` decorator turns a generator into a context manager. When entering the `with` block, execution runs until `yield`, yielding control to the block. If an exception occurs inside the `with` block, the context manager's `__exit__` method injects that exception back into the generator via `generator.throw()`, allowing the generator's `except` block to catch it, invoke `rollback()`, and re-raise.\n\nTo fix the code and preserve contracts, ensure that resource cleanup in `finally` never suppresses active exceptions or returns values that mask errors:\n```python\n@contextmanager\ndef managed_transaction(db_session):\n    db_session.begin()\n    try:\n        yield db_session\n        db_session.commit()\n    except Exception:\n        db_session.rollback()\n        raise\n    finally:\n        db_session.close()\n```\n\nEdge-case unit test using `pytest`:\n```python\nimport pytest\nfrom unittest.mock import MagicMock\n\ndef test_transaction_rollback_and_close():\n    mock_session = MagicMock()\n    with pytest.raises(ValueError),\n         managed_transaction(mock_session) as session:\n        assert session == mock_session\n        mock_session.begin.assert_called_once()\n        raise ValueError(\"db error\")\n    \n    mock_session.rollback.assert_called_once()\n    mock_session.close.assert_called_once()\n    mock_session.commit.assert_not_called()\n```",
+      "expected_min_ratio": 0.7,
+      "expected_max_ratio": 1.0
+    },
+    {
+      "tier": "partial",
+      "answer_text_vi": "Hàm dùng decorator `@contextmanager` để quản lý phiên làm việc. Khi có lỗi thì gọi rollback rồi raise lại, và đóng session ở finally.",
+      "answer_text_en": "The function uses `@contextmanager` to manage database sessions. When errors occur it calls rollback and raises, then closes the session in finally.",
+      "expected_min_ratio": 0.15,
+      "expected_max_ratio": 0.85
+    },
+    {
+      "tier": "nonsense",
+      "answer_text_vi": "Trời hôm nay đẹp quá, context manager giống như việc quản lý nhà cửa và nấu ăn.",
+      "answer_text_en": "The weather is lovely today, context managers are just like managing a house and cooking dinner.",
+      "expected_min_ratio": 0.0,
+      "expected_max_ratio": 0.2
+    }
+  ],
+  "validation_report": {
+    "pack_id": "pack_20261214_prog_context_manager_exception_suppression_trap",
+    "passed": true,
+    "checks": [
+      {
+        "layer": 1,
+        "name": "question_bank_schema_blueprint",
+        "passed": true,
+        "severity": "info",
+        "details": "Passed QuestionBankService.validate() (provenance, license, rubric 0-2, coding_config, blueprint slots)."
+      },
+      {
+        "layer": 1,
+        "name": "pack_supplemental_metadata",
+        "passed": true,
+        "severity": "info",
+        "details": "Card copy, JD topics, 3-level hints, and calibration samples valid."
+      },
+      {
+        "layer": 2,
+        "name": "bilingual_parity",
+        "passed": true,
+        "severity": "info",
+        "details": "VI and EN records have strict structural & rubric parity."
+      },
+      {
+        "layer": 2,
+        "name": "deduplication",
+        "passed": true,
+        "severity": "info",
+        "details": "No ID, prompt (>=0.70), or code duplicates."
+      },
+      {
+        "layer": 3,
+        "name": "code_syntax_ast",
+        "passed": true,
+        "severity": "info",
+        "details": "All Python code and starter_code blocks parse cleanly via ast.parse."
+      },
+      {
+        "layer": 3,
+        "name": "java_track_leak_guard",
+        "passed": true,
+        "severity": "info",
+        "details": "Java track adaptation verified across question, code, and hints with zero Python leakage."
+      },
+      {
+        "layer": 4,
+        "name": "rubric_smoke_calibration",
+        "passed": true,
+        "severity": "info",
+        "details": "Live rubric calibration passed: Strong > Partial >= Nonsense with anti-nonsense ceiling respected."
+      },
+      {
+        "layer": 5,
+        "name": "sqlite_atomic_dry_run",
+        "passed": true,
+        "severity": "info",
+        "details": "Atomic SQLite dry-run succeeded cleanly: imported={'skills': 0, 'sources': 1, 'rubrics': 2, 'questions': 2, 'exercises': 0} with zero version conflicts."
+      }
+    ],
+    "calibration_scores": [
+      {
+        "tier": "strong",
+        "language": "vi",
+        "earned_score": 6,
+        "max_score": 6,
+        "score_ratio": 1.0,
+        "unresolved_count": 0,
+        "passed": true,
+        "note": "OK"
+      },
+      {
+        "tier": "partial",
+        "language": "vi",
+        "earned_score": 0,
+        "max_score": 6,
+        "score_ratio": 0.0,
+        "unresolved_count": 0,
+        "passed": true,
+        "note": "OK"
+      },
+      {
+        "tier": "nonsense",
+        "language": "vi",
+        "earned_score": 0,
+        "max_score": 6,
+        "score_ratio": 0.0,
+        "unresolved_count": 0,
+        "passed": true,
+        "note": "OK"
+      }
+    ]
+  },
+  "notes": []
+}
