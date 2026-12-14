@@ -190,36 +190,6 @@
         </div>
       </div>
 
-      <!-- Adaptive Follow-up Probe -->
-      <section id="adaptive-probe-section" class="card v2-probe-card" aria-labelledby="probe-heading" hidden>
-        <div class="v2-section-head">
-          <div>
-            <h2 id="probe-heading" data-i18n-phrase="{{ 'Hỏi đào sâu có giới hạn' }}">{{ 'Hỏi đào sâu có giới hạn' | tr }}</h2>
-            <p id="probe-policy" class="form-hint"></p>
-          </div>
-        </div>
-        <div class="v2-probe-content">
-          <div class="v2-probe-context">
-            <p id="probe-reason" class="text-secondary"></p>
-            <p id="probe-prompt" class="v2-probe-prompt"></p>
-          </div>
-          <form id="probe-form" class="stack" hidden>
-            <div class="form-field">
-              <label class="form-label" for="probe-response" data-i18n-phrase="{{ 'Câu trả lời làm rõ (bài gốc vẫn giữ nguyên)' }}">{{ 'Câu trả lời làm rõ (bài gốc vẫn giữ nguyên)' | tr }}</label>
-              <textarea id="probe-response" class="form-textarea" rows="5" maxlength="5000"
-                        aria-describedby="probe-prompt"
-                        placeholder="{{ 'Bổ sung giải thích trực tiếp bằng văn bản cho tiêu chí đang hỏi đào sâu...' | tr }}" data-i18n-placeholder-phrase="{{ 'Bổ sung giải thích trực tiếp bằng văn bản cho tiêu chí đang hỏi đào sâu...' }}"></textarea>
-            </div>
-            <div class="action-row">
-              <button id="probe-submit" class="btn btn--primary" type="submit" data-i18n-phrase="{{ 'Gửi câu trả lời làm rõ' }}">{{ 'Gửi câu trả lời làm rõ' | tr }}</button>
-            </div>
-          </form>
-        </div>
-        <div id="probe-error" class="alert alert--error" role="alert" hidden></div>
-        <div id="probe-results" class="stack"></div>
-        <p id="probe-variant-note" class="form-hint"></p>
-      </section>
-
       <!-- Hidden Replay Metadata Carrier (synced to Footer Replay Button) -->
       <section id="answer-replay-section" class="v2-priority-card v2-replay-banner" aria-labelledby="answer-replay-heading" hidden>
         <div class="v2-replay-banner__body">

@@ -1028,7 +1028,6 @@
       selectCriterionById(firstSelection.criterion_id, { scrollToHighlight: false });
     }
     if (data.status === "completed") {
-      loadAdaptiveProbePlan();
       loadAnswerReplayAction();
     }
   }
@@ -1068,126 +1067,6 @@
     } catch (_error) {
       replaySection.hidden = true;
       if (replayForm) replayForm.hidden = true;
-    }
-  }
-
-  async function loadAdaptiveProbePlan() {
-    const probeSection = document.querySelector("#adaptive-probe-section");
-    if (!probeSection || typeof api.getFollowUpPlan !== "function") return;
-    const probePolicy = document.querySelector("#probe-policy");
-    const probeReason = document.querySelector("#probe-reason");
-    const probePrompt = document.querySelector("#probe-prompt");
-    const probeForm = document.querySelector("#probe-form");
-    const probeResponse = document.querySelector("#probe-response");
-    const probeSubmit = document.querySelector("#probe-submit");
-    const probeError = document.querySelector("#probe-error");
-    const probeResults = document.querySelector("#probe-results");
-    const probeVariantNote = document.querySelector("#probe-variant-note");
-
-    const renderPlan = (plan) => {
-      probeSection.hidden = false;
-      if (probePolicy) {
-        probePolicy.textContent = fmt("display.probe_policy", {policy:plan.policy_summary, used:plan.answer_probes_used,limit:plan.answer_probe_limit,sessionUsed:plan.session_probes_used,sessionLimit:plan.session_probe_limit}, plan.policy_summary);
-      }
-      if (probeVariantNote) probeVariantNote.textContent = plan.alternate_variant_note || "";
-      if (probeError) probeError.hidden = true;
-      if (probeResults) {
-        probeResults.replaceChildren();
-        const probeStatusLabels = {
-          met: localeText("Đạt"),
-          partial: localeText("Cần bổ sung"),
-          unmet: localeText("Chưa đạt"),
-          insufficient_evidence: localeText("Chưa đủ bằng chứng"),
-          evaluated: localeText("Đã đánh giá"),
-          pending: localeText("Đang chờ"),
-          processing: localeText("Đang đánh giá"),
-          failed: localeText("Chưa hoàn tất"),
-        };
-        for (const item of plan.existing_probes || []) {
-          const box = element("article", "probe-result-card");
-          const head = element("div", "probe-result-card__head");
-          const titleSpan = element("span", "probe-result-card__title");
-          setInlineMd(titleSpan, fmt("display.probe_criterion", {text:item.criterion_label}, `Tiêu chí đào sâu: ${item.criterion_label}`));
-          head.append(titleSpan);
-          const rawStatus = item.outcome_status || item.status || "";
-          const localizedStatus = probeStatusLabels[rawStatus] || statusLabel(rawStatus) || localeText("Đã ghi nhận");
-          const statusTone = rawStatus === "met" || rawStatus === "evaluated"
-            ? "badge--met"
-            : rawStatus === "unmet" || rawStatus === "failed"
-              ? "badge--unmet"
-              : "badge--unresolved";
-          head.append(element("span", `badge ${statusTone}`, localizedStatus));
-          box.append(head);
-          if (item.response_text) box.append(element("p", "text-secondary", fmt("display.clarification", {text:item.response_text}, `Phần làm rõ đã gửi: ${item.response_text}`)));
-          if (item.outcome_score !== null && item.outcome_score !== undefined) {
-            box.append(element("p", "probe-result-card__score", fmt("display.clarification_score", {score:item.outcome_score,max:item.outcome_max_score}, `Điểm sau làm rõ: ${item.outcome_score} / ${item.outcome_max_score}`)));
-          }
-          if (item.outcome_explanation) {
-            const outP = element("p", "");
-            setInlineMd(outP, item.outcome_explanation);
-            box.append(outP);
-          }
-          probeResults.append(box);
-        }
-      }
-      if (plan.can_probe && plan.probe_prompt) {
-        if (probeReason) probeReason.textContent = plan.choice_reason || "";
-        if (probePrompt) probePrompt.textContent = plan.probe_prompt;
-        if (probeForm) {
-          probeForm.hidden = false;
-          probeForm.dataset.criterionId = plan.recommended_criterion_id || "";
-        }
-      } else {
-        const stopLabels = {
-          all_criteria_met: localeText("Tất cả tiêu chí của câu trả lời này đã đạt — dừng hỏi đào sâu."),
-          answer_probe_limit_reached: localeText("Đã hoàn tất 1/1 lượt hỏi đào sâu cho câu trả lời này."),
-          session_probe_limit_reached: localeText("Đã đạt giới hạn 2/2 lượt hỏi đào sâu trong phiên này."),
-          session_expired: localeText("Phiên đã hết hạn nên không mở thêm lượt hỏi đào sâu."),
-        };
-        if (probeReason) probeReason.textContent = stopLabels[plan.stop_reason] || "";
-        if (probePrompt) probePrompt.textContent = "";
-        if (probeForm) probeForm.hidden = true;
-      }
-    };
-
-    try {
-      const plan = await api.getFollowUpPlan(sessionId, answerId, answerRevision);
-      renderPlan(plan);
-      if (probeForm && !probeForm.dataset.bound) {
-        probeForm.dataset.bound = "1";
-        probeForm.addEventListener("submit", async (event) => {
-          event.preventDefault();
-          const text = probeResponse ? probeResponse.value.trim() : "";
-          if (!text) {
-            if (probeError) {
-              probeError.textContent = localeText("Vui lòng nhập nội dung làm rõ trước khi gửi.");
-              probeError.hidden = false;
-            }
-            return;
-          }
-          if (probeSubmit) probeSubmit.disabled = true;
-          if (probeError) probeError.hidden = true;
-          try {
-            await api.submitFollowUp(sessionId, answerId, {
-              answer_revision: answerRevision,
-              criterion_id: probeForm.dataset.criterionId || null,
-              response_text: text,
-            });
-            if (probeResponse) probeResponse.value = "";
-            const updatedPlan = await api.getFollowUpPlan(sessionId, answerId, answerRevision);
-            renderPlan(updatedPlan);
-          } catch (err) {
-            if (probeError) {
-              probeError.textContent = err.message || localeText("Chưa gửi được câu trả lời đào sâu.");
-              probeError.hidden = false;
-            }
-          } finally {
-            if (probeSubmit) probeSubmit.disabled = false;
-          }
-        });
-      }
-    } catch (_error) {
-      probeSection.hidden = true;
     }
   }
 
