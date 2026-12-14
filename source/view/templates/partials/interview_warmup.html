@@ -1,0 +1,39 @@
+<div id="warmup-panel" hidden>
+  <div class="warmup-tabs" role="group" aria-label="{{ t('language_screen.interview_structure') }}">
+    {% for category, symbol, question_id in examples %}
+      <button type="button" class="hub-type-{{ loop.index }}" aria-pressed="false" data-topic>
+        {{ icon(symbol) }} {{ t('qb.cat.' ~ category) }}<span data-marker hidden>{{ icon('edit', 14) }}</span>
+      </button>
+    {% endfor %}
+  </div>
+  <div class="warmup-grid">
+    <div class="warmup-question">
+      <h3 tabindex="-1" id="warmup-heading"></h3>
+      <p data-load-status role="status"></p>
+      <button class="hub-link" type="button" data-retry hidden>{{ t('hub.retry') }}</button>
+      <div data-body hidden>
+        <div data-prompt></div>
+        <div class="warmup-code" hidden>
+          <div><span data-file></span><button type="button" data-copy>{{ icon('copy', 16) }} <span>{{ t('hub.copy') }}</span></button></div>
+          <pre tabindex="0"><code></code></pre>
+        </div>
+        <ul data-constraints></ul>
+        <small data-credit></small>
+      </div>
+      <a class="hub-link" data-bank href="/question-bank">{{ t('hub.in_bank') }} {{ icon('arrow-right', 15) }}</a>
+    </div>
+    <div class="warmup-answer">
+      <div>
+        <label for="warmup-draft">{{ t('hub.draft') }}</label>
+        <button type="button" class="hub-link" data-toggle-hint aria-expanded="false" aria-controls="warmup-hint">{{ icon('bulb', 16) }} <span>{{ t('hub.hint') }}</span></button>
+      </div>
+      <p id="warmup-hint" role="status" hidden></p>
+      <textarea id="warmup-draft" rows="6" aria-describedby="draft-note" maxlength="20000" autocomplete="off"></textarea>
+      <small id="draft-note">{{ icon('info', 16) }} {{ t('hub.draft_note') }}</small>
+      <div>
+        <small data-step></small>
+        <button type="button" class="btn btn--primary" data-next><span>{{ t('hub.next') }}</span>{{ icon('arrow-right', 16) }}</button>
+      </div>
+    </div>
+  </div>
+</div>

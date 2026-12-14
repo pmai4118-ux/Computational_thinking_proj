@@ -2,6 +2,13 @@
 {% import "partials/question_card_copy.html" as question_copy %}
 {% set language_system_ui = true %}
 {% set nav_active = "interview" %}
+{% set counts = adaptive_counts | default({'strength': 0, 'practice': 0}) %}
+{% set examples = [
+  ('programming_knowledge', 'code', 'prog.c02.mutable_default_arg.v1'),
+  ('technical_case', 'layers', 'case.c03.inventory_race.v1'),
+  ('algorithm_explanation', 'terminal', 'algo.c04.bisect_left_bounds.v1'),
+  ('ai_code_review', 'check-square', 'review.c05.binary_search_precheck.v1'),
+] %}
 
 {% block title %}{{ t('interview.hero_title') }} — interviewUS{% endblock %}
 {% block extra_head %}
@@ -9,81 +16,132 @@
 {% endblock %}
 
 {% block content %}
-<div class="v3-intro-stack" data-locale-reload>
-  <header class="intro-hero app-page-header" aria-labelledby="welcome-heading">
-    <div class="intro-hero__copy">
-      <h1 id="welcome-heading" data-i18n="interview.hero_title">{{ t('interview.hero_title') }}</h1>
-    </div>
-    <div class="intro-hero__actions">
-      <a class="btn btn--primary" href="/setup" id="open-interview-setup">
-        {{ icon('play', 17) }}
-        <span data-i18n="interview.cta_adaptive">{{ t('interview.cta_adaptive') }}</span>
-      </a>
-      <a class="btn btn--secondary" href="/setup?mode=diagnostic">
-        <span data-i18n-phrase="Kiểm tra năng lực đầu vào (6 câu)">{{ 'Kiểm tra năng lực đầu vào (6 câu)' | tr }}</span>
-      </a>
-    </div>
-
-    {% set counts = adaptive_counts | default({'strength': 0, 'practice': 0}) %}
-    <ul class="intro-specs" role="list" aria-label="{{ t('language_screen.interview_structure') }}">
-      <li>
-        {{ icon('clock', 16) }}
-        <span><span data-i18n="interview.spec_duration_label">{{ t('interview.spec_duration_label') }}</span> <span data-i18n="interview.spec_duration_value">{{ t('interview.spec_duration_value') }}</span></span>
-      </li>
-      {% if counts.practice > 0 %}
-        <li>
-          {{ icon('target', 16) }}
-          <span data-i18n="interview.signal_gap" data-i18n-params='{{ {'count': counts.practice} | tojson }}'>{{ t('interview.signal_gap', count=counts.practice) }}</span>
-        </li>
-      {% endif %}
-      {% if counts.strength > 0 %}
-        <li>
-          {{ icon('award', 16) }}
-          <span data-i18n="interview.signal_strength" data-i18n-params='{{ {'count': counts.strength} | tojson }}'>{{ t('interview.signal_strength', count=counts.strength) }}</span>
-        </li>
-      {% endif %}
-    </ul>
+<div class="practice-hub" data-locale-reload>
+  <header class="hub-heading">
+    <h1 id="welcome-heading" data-i18n="interview.hero_title">{{ t('interview.hero_title') }}</h1>
+    <button type="button" class="hub-link" data-hub-help aria-haspopup="dialog" hidden>{{ icon('help-circle', 16) }} {{ t('hub.help') }}</button>
   </header>
+  <dialog id="practice-help" class="hub-help" aria-labelledby="help-heading">
+    <h2 id="help-heading">{{ t('hub.help') }}</h2>
+    <p>{{ t('hub.help_text') }}</p>
+    <p>{{ t('hub.draft_note') }}</p>
+    <form method="dialog"><button class="btn btn--primary">{{ t('hub.dismiss') }}</button></form>
+  </dialog>
 
-  {# Keep a saved session within easy reach on phones and in keyboard order. #}
-  {% if sessions %}
-    {% include "partials/session_history.html" %}
-  {% endif %}
-
-  <section class="card interview-examples" aria-labelledby="interview-examples-heading">
-    {% set examples = [
-      ('programming_knowledge', 'code', 'prog.c02.mutable_default_arg.v1'),
-      ('technical_case', 'layers', 'case.c03.inventory_race.v1'),
-      ('algorithm_explanation', 'terminal', 'algo.c04.bisect_left_bounds.v1'),
-      ('ai_code_review', 'check-square', 'review.c05.binary_search_precheck.v1'),
-    ] %}
-    <div class="interview-examples__header">
-      <h2 id="interview-examples-heading" data-i18n="interview.slides_heading">{{ t('interview.slides_heading') }}</h2>
-      <a class="v2-inline-link" href="/question-bank">
-        <span data-i18n="interview.slides_more">{{ t('interview.slides_more') }}</span>
-        {{ icon('arrow-right', 15) }}
+  <div class="intro-hero">
+    <section class="hub-banner" aria-labelledby="featured-title"{% if resume_session %} data-resume-session="{{ resume_session.session_id }}"{% endif %}>
+      <div>
+        {% if resume_session %}
+          {% set item = resume_session %}
+          {% set display = session_labels[item.session_id] %}
+          <span class="hub-kicker">{{ t('hub.active', number=display.ordinal) }}</span>
+          <h2 id="featured-title">{{ display.track_label if display.subtitle else display.short_title }}</h2>
+          <p>{% if item.session_kind.value == 'diagnostic' %}{{ t('goal.diagnostic') }} · {% endif %}{{ display.level_label }} · {{ t('setup.guided' if item.evaluation_timing.value == 'per_question' else 'setup.real') }}</p>
+          <p>{{ t('hub.answered', done=item.progress.answered_count, total=item.progress.total_questions) }}</p>
+          <a href="/sessions/{{ item.session_id }}">{{ icon('play') }}
+            {{ t('hub.first') if not item.progress.answered_count and not item.current_draft else ('Tiếp tục phiên' | tr) }}
+          </a>
+        {% else %}
+          <span class="hub-kicker">{{ t('interview.slides_count') }}</span>
+          <h2 id="featured-title">{{ t('hub.start') }}</h2>
+          <p><span data-i18n="interview.spec_duration_label">{{ t('interview.spec_duration_label') }}</span> <span data-i18n="interview.spec_duration_value">{{ t('interview.spec_duration_value') }}</span></p>
+          {% if counts.strength %}<p>{{ t('interview.signal_strength', count=counts.strength) }}</p>{% endif %}
+          <a href="/setup">{{ icon('play') }} <span data-i18n="interview.cta_adaptive">{{ t('interview.cta_adaptive') }}</span></a>
+        {% endif %}
+      </div>
+      <img src="/static/img/interview-desk.svg?v={{ asset_v }}" alt="" width="420" height="296">
+    </section>
+    <section class="hub-launch" aria-labelledby="launch-title">
+      <h2 id="launch-title">{{ t('hub.new') }}</h2>
+      <a href="/setup" id="open-interview-setup">
+        {{ icon('target', 22) }}
+        <span><strong>{{ t('hub.adaptive') }}</strong><small>{{ t('interview.signal_gap', count=counts.practice) if counts.practice else t('hub.pick') }}</small></span>
+        {{ icon('chevron-right', 17) }}
       </a>
+      <a href="/setup?mode=diagnostic">
+        {{ icon('check-square', 22) }}
+        <span><strong>{{ t('hub.reassess' if history_total else 'hub.assess') }}</strong><small>{{ t('hub.six') }}</small></span>
+        {{ icon('chevron-right', 17) }}
+      </a>
+    </section>
+  </div>
+
+  <section class="card interview-examples" aria-labelledby="interview-examples-heading" data-warmup>
+    <div class="hub-heading">
+      <div>
+        <h2 id="interview-examples-heading">{{ t('hub.warmup') }}</h2>
+        <small>{{ t('hub.ungraded') }}</small>
+      </div>
+      <a class="hub-link" href="/question-bank">{{ t('interview.slides_more') }} {{ icon('arrow-right', 16) }}</a>
+      <button class="hub-link" type="button" data-collapse hidden>{{ icon('chevron-up', 16) }} {{ t('hub.collapse') }}</button>
     </div>
-    <ul class="interview-examples__list" role="list" aria-label="{{ 'Bốn nhóm câu hỏi trong phiên' | tr }}">
+    <ul class="hub-samples" aria-label="{{ t('interview.slides_heading') }}">
       {% for category, symbol, question_id in examples %}
         {% set title, summary = question_copy.by_id[question_id][current_lang()] %}
-        <li>
-          <a class="interview-examples__link" href="/question-bank?category={{ category }}&amp;q={{ title | urlencode }}">
-            <span class="v2-type-chip" data-category="{{ category }}">
-              {{ icon(symbol, 16) }}
-              <span data-i18n="qb.cat.{{ category }}">{{ t('qb.cat.' ~ category) }}</span>
+        {% set localized_id = question_id.replace('.v1', '.en.v1') if current_lang() == 'en' else question_id %}
+        <li class="hub-type-{{ loop.index }}">
+          <a class="interview-examples__link" href="/question-bank?category={{ category }}&amp;q={{ title | urlencode }}"
+             data-question="{{ localized_id }}" aria-controls="warmup-panel" aria-expanded="false">
+            <span class="hub-art" aria-hidden="true">
+              {% if loop.index == 1 %}{{ icon('code', 24) }}<b>events = []</b>
+              {% elif loop.index == 2 %}{{ icon('user', 20) }}<i></i><b>{{ icon('layers', 24) }}</b><i></i>{{ icon('user', 20) }}
+              {% elif loop.index == 3 %}{% for num in [2, 4, 4, 7, 9] %}<b>{{ num }}</b>{% endfor %}
+              {% else %}<b>O(log n)</b>{{ icon('search', 22) }}{% endif %}
             </span>
-            <strong class="interview-examples__title">{{ title }}</strong>
-            <span class="interview-examples__summary">{{ summary }}</span>
-            {{ icon('arrow-right', 18, 'interview-examples__arrow') }}
+            <span class="hub-copy">
+              <small>{{ t('qb.cat.' ~ category) }}</small>
+              <strong>{{ t('hub.title_' ~ loop.index) }}</strong>
+              <span><span data-try>{{ t('hub.try') }}</span> {{ icon('arrow-right', 15) }}</span>
+            </span>
           </a>
         </li>
       {% endfor %}
     </ul>
+    {% include "partials/interview_warmup.html" %}
   </section>
 
-  {% if not sessions %}
-    {% include "partials/session_history.html" %}
+  {% if resume_session and not sessions %}
+    <a class="hub-link" href="/history" data-history-all>{{ 'Lịch sử phiên' | tr }} {{ icon('arrow-right', 16) }}</a>
+  {% else %}
+  <section class="hub-history" data-session-history aria-labelledby="history-heading">
+    <div class="hub-heading">
+      <h2 id="history-heading">{{ t('hub.finished' if sessions and sessions|rejectattr('state.value', 'equalto', 'completed')|list|length == 0 else 'hub.other') }}</h2>
+      {% if history_total %}
+        <a class="hub-link" href="/history" data-history-all>{{ 'Xem tất cả' | tr }} {{ icon('arrow-right', 16) }}</a>
+      {% endif %}
+    </div>
+    {% if sessions %}
+      <ul>
+        {% for row in sessions %}
+          {% set info = session_labels[row.session_id] %}
+          {% set done = row.state.value in ('completed', 'ended_early') %}
+          <li data-session-id="{{ row.session_id }}"{% if row.state.value == 'completed' %} data-complete{% endif %}>
+            {{ icon('check-circle' if row.state.value == 'completed' else 'clock', 18) }}
+            <strong>{{ info.short_title }}
+              <small{% if row.state.value == 'completed' %} class="sr-only"{% endif %}>
+                {% if row.state.value == 'completed' %}{{ 'Đã hoàn thành' | tr }}
+                {% elif row.state.value == 'ended_early' %}{{ 'Kết thúc sớm' | tr }}
+                {% elif row.state.value == 'expired' %}{{ 'Đã hết hạn' | tr }}
+                {% else %}{{ 'Đang thực hiện' | tr }}{% endif %}
+              </small>
+            </strong>
+            <span>{{ info.subtitle }}</span>
+            <span>{{ row.progress.answered_count }}/{{ row.progress.total_questions }} {{ 'questions' if current_lang() == 'en' else 'câu' }}</span>
+            <time datetime="{{ info.started_iso }}">{{ info.started_label[:10] }}</time>
+            <a class="hub-link" href="/sessions/{{ row.session_id }}{{ '/summary' if done else '' }}">
+              {% if done %}{{ 'Xem tổng kết' | tr }}{% elif row.state.value == 'in_progress' %}{{ 'Tiếp tục phiên' | tr }}{% else %}{{ 'Xem trạng thái' | tr }}{% endif %}
+              {{ icon('chevron-right', 16) }}
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    {% elif not history_total %}
+      <p data-empty-history>{{ t('history.empty') }}</p>
+    {% endif %}
+  </section>
   {% endif %}
 </div>
+{% endblock %}
+{% block extra_scripts %}
+  <script defer src="/static/js/interview_warmup.js?v={{ asset_v }}"></script>
 {% endblock %}

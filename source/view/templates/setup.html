@@ -7,6 +7,8 @@
 {% set jd_analysis_id = jd_analysis_id | default("") %}
 {% set ui_is_intern = (selected_level == "intern") %}
 {% set initial_q_count = 7 if not is_diagnostic and (jd_analysis_id or not ui_is_intern) else 6 %}
+{% set gaps = practice_gaps | default([]) %}
+{% set action_key = 'setup.check' if is_diagnostic else 'setup.go' %}
 {% set active_lang = current_lang() %}
 
 {% block title %}{{ 'Phòng phỏng vấn ảo — Thiết lập phiên — interviewUS' | tr }}{% endblock %}
@@ -19,7 +21,7 @@
 <div class="hub-stage v2-setup-page" data-interview-hub data-has-jd="{{ 'true' if jd_analysis_id else 'false' }}">
   <header class="app-page-header v2-setup-header" aria-labelledby="setup-heading">
     <div class="app-page-header__copy">
-      <span class="v2-eyebrow-chip" data-i18n="interview.hero_title">{{ t('interview.hero_title') }}</span>
+      <a href="/interview" class="setup-link">{{ icon('arrow-left', 16) }} <span data-i18n="setup.back">{{ t('setup.back') }}</span></a>
       {% if is_diagnostic %}
         <h1 id="setup-heading" data-i18n-phrase="{{ 'Kiểm tra năng lực đầu vào' }}">{{ 'Kiểm tra năng lực đầu vào' | tr }}</h1>
       {% else %}
@@ -38,7 +40,7 @@
 
   <section id="setup-activity" aria-label="{{ 'Trạng thái chuẩn bị phiên' | tr }}" data-i18n-aria-label-phrase="{{ 'Trạng thái chuẩn bị phiên' }}" hidden></section>
 
-  {% if jd_analysis_id %}
+  {% if jd_analysis_id and not is_diagnostic %}
     <section class="v2-setup-jd-strip" role="region" aria-label="{{ 'Ngữ cảnh JD đang áp dụng' | tr }}" data-jd-setup-card>
       <div class="v2-setup-jd-strip__main">
         <div class="v2-setup-jd-strip__title-row">
@@ -66,255 +68,154 @@
         <a class="btn btn--ghost btn--sm" href="/setup" data-setup-bi-vi="Gỡ JD" data-setup-bi-en="Detach JD">{{ 'Detach JD' if active_lang == 'en' else 'Gỡ JD' }}</a>
       </div>
     </section>
-  {% endif %}
 
-  <form method="post" action="/setup" class="v2-setup-grid" novalidate id="setup-form">
-    <input type="hidden" name="session_kind" id="session-kind-input" value="{{ 'diagnostic' if is_diagnostic else 'standard' }}">
-    {% if jd_analysis_id %}
-      <input type="hidden" name="jd_analysis_id" id="jd-analysis-id-input" value="{{ jd_analysis_id }}">
-    {% endif %}
-
-    <!-- Practice choices and optional question preview -->
-    <div class="v2-setup-config">
-      <!-- 1. Chọn lộ trình Backend -->
-      <section class="v2-setup-group" aria-labelledby="step-track-heading">
-        <div class="v2-setup-group__head">
-          <h2 id="step-track-heading" data-i18n-phrase="{{ '1. Chọn lộ trình Backend' }}">{{ '1. Chọn lộ trình Backend' | tr }}</h2>
-        </div>
-
-        <div class="v2-radio-grid" role="radiogroup" aria-labelledby="step-track-heading">
-          <button type="button"
-                  class="v2-radio-card{% if selected_track == 'java_backend' %} is-selected{% endif %}"
-                  data-track-card="java_backend"
-                  role="radio"
-                  aria-checked="{{ 'true' if selected_track == 'java_backend' else 'false' }}">
-            <span class="v2-radio-card__top">
-              <strong>Java Backend</strong>
-              <span class="v2-radio-dot" aria-hidden="true"></span>
-            </span>
-            <span class="v2-radio-card__desc" data-i18n-phrase="{{ 'JVM, Spring Boot, JDBC/JPA, giao dịch SQL & concurrency.' }}">{{ 'JVM, Spring Boot, JDBC/JPA, giao dịch SQL & concurrency.' | tr }}</span>
-          </button>
-
-          <button type="button"
-                  class="v2-radio-card{% if selected_track != 'java_backend' %} is-selected{% endif %}"
-                  data-track-card="python_backend"
-                  role="radio"
-                  aria-checked="{{ 'true' if selected_track != 'java_backend' else 'false' }}">
-            <span class="v2-radio-card__top">
-              <strong>Python Backend</strong>
-              <span class="v2-radio-dot" aria-hidden="true"></span>
-            </span>
-            <span class="v2-radio-card__desc" data-i18n-phrase="{{ 'Python internals, FastAPI/Django, async I/O & xử lý đồng thời.' }}">{{ 'Python internals, FastAPI/Django, async I/O & xử lý đồng thời.' | tr }}</span>
-          </button>
-        </div>
-
-        <div class="v2-native-fallback">
-          <label for="role-select" data-i18n-phrase="{{ 'Vị trí phỏng vấn' }}">{{ 'Vị trí phỏng vấn' | tr }}</label>
-          <select id="role-select" name="role" class="hub-select" {% if field_errors and field_errors.get("role") %}aria-invalid="true" aria-describedby="role-error"{% endif %}>
-            <option value="backend_developer" {% if selected_role == "backend_developer" %}selected{% endif %}>Backend Developer</option>
-          </select>
-          {% if field_errors and field_errors.get("role") %}
-            <p id="role-error" class="form-error"><span data-i18n-error-phrase="{{ field_errors.get('role') }}">{{ ui_error(field_errors.get("role")) }}</span></p>
+  {% else %}
+    <section class="setup-focus">
+      {{ icon('check-square' if is_diagnostic else 'target', 24) }}
+      <div>
+        {% if is_diagnostic %}
+          <h2 data-i18n="hub.assess">{{ t('hub.assess') }}</h2>
+          <p data-i18n="setup.diagnostic_tip">{{ t('setup.diagnostic_tip') }}</p>
+        {% else %}
+          <h2 data-i18n="hub.adaptive">{{ t('hub.adaptive') }}</h2>
+          {% if gaps %}
+            <p data-i18n="interview.signal_gap" data-i18n-params='{{ {"count": gaps|length} | tojson }}'>{{ t('interview.signal_gap', count=gaps|length) }}</p>
+          {% else %}
+            <p data-i18n="setup.profile_tip">{{ t('setup.profile_tip') }}</p>
           {% endif %}
-
-          <label for="track-select" data-i18n-phrase="{{ 'Hướng ngôn ngữ Backend' }}">{{ 'Hướng ngôn ngữ Backend' | tr }}</label>
-          <select id="track-select" name="track" class="hub-select">
-            <option value="java_backend" {% if selected_track == "java_backend" %}selected{% endif %}>Java Backend</option>
-            <option value="python_backend" {% if selected_track != "java_backend" %}selected{% endif %}>Python Backend</option>
-          </select>
-        </div>
-      </section>
-
-      <!-- 2. Chọn cấp độ mục tiêu & độ dài phiên (6–7 câu) -->
-      <section class="v2-setup-group" aria-labelledby="step-level-heading">
-        <div class="v2-setup-group__head">
-          <h2 id="step-level-heading" data-i18n="setup.step2">{{ t('setup.step2') }}</h2>
-        </div>
-
-        <div class="v2-radio-grid" role="radiogroup" aria-labelledby="step-level-heading">
-          <button type="button"
-                  class="v2-radio-card{% if ui_is_intern %} is-selected{% endif %}"
-                  data-level-card="intern"
-                  role="radio"
-                  aria-checked="{{ 'true' if ui_is_intern else 'false' }}">
-            <span class="v2-radio-card__top">
-              <strong>Intern</strong>
-              <span class="v2-radio-dot" aria-hidden="true"></span>
-            </span>
-            <span class="v2-radio-card__desc" data-i18n-phrase="{{ 'Tập trung nền tảng ngôn ngữ, tư duy thuật toán cơ bản và đọc mã.' }}">{{ 'Tập trung nền tảng ngôn ngữ, tư duy thuật toán cơ bản và đọc mã.' | tr }}</span>
-            <span class="v2-radio-card__meta" data-setup-bi-vi="{{ '7 câu (theo JD) · 30–35 phút (ước tính)' if jd_analysis_id else 'Tiêu chuẩn · 6 câu · 25–35 phút (ước tính)' }}" data-setup-bi-en="{{ '7 questions (JD) · 30–35 min (estimated)' if jd_analysis_id else 'Standard · 6 questions · 25–35 min (estimated)' }}">
-              {% if jd_analysis_id %}
-                {{ '7 questions (JD) · 30–35 min (estimated)' if active_lang == 'en' else '7 câu (theo JD) · 30–35 phút (ước tính)' }}
-              {% else %}
-                {{ 'Standard · 6 questions · 25–35 min (estimated)' if active_lang == 'en' else 'Tiêu chuẩn · 6 câu · 25–35 phút (ước tính)' }}
-              {% endif %}
-            </span>
-          </button>
-
-          <button type="button"
-                  class="v2-radio-card{% if not ui_is_intern %} is-selected{% endif %}"
-                  data-level-card="fresher"
-                  role="radio"
-                  aria-checked="{{ 'true' if not ui_is_intern else 'false' }}">
-            <span class="v2-radio-card__top">
-              <strong>Fresher</strong>
-              <span class="v2-radio-dot" aria-hidden="true"></span>
-            </span>
-            <span class="v2-radio-card__desc" data-i18n-phrase="{{ 'Thêm ràng buộc thực tế sản phẩm, giao dịch CSDL và kiểm thử lỗi.' }}">{{ 'Thêm ràng buộc thực tế sản phẩm, giao dịch CSDL và kiểm thử lỗi.' | tr }}</span>
-            <span class="v2-radio-card__meta" data-setup-bi-vi="Chuyên sâu · 7 câu · 30–35 phút (ước tính)" data-setup-bi-en="In-depth · 7 questions · 30–35 min (estimated)">
-              {{ 'In-depth · 7 questions · 30–35 min (estimated)' if active_lang == 'en' else 'Chuyên sâu · 7 câu · 30–35 phút (ước tính)' }}
-            </span>
-          </button>
-        </div>
-
-        <div class="v2-native-fallback">
-          <label for="level-select" data-i18n-phrase="{{ 'Cấp độ ứng tuyển' }}">{{ 'Cấp độ ứng tuyển' | tr }}</label>
-          <select id="level-select" name="level" class="hub-select" {% if field_errors and field_errors.get("level") %}aria-invalid="true" aria-describedby="level-error"{% endif %}>
-            <option value="intern_fresher" {% if selected_level == "intern_fresher" %}selected{% endif %}>Intern / Fresher</option>
-            <option value="intern" {% if selected_level == "intern" %}selected{% endif %}>Intern</option>
-            <option value="fresher" {% if selected_level == "fresher" %}selected{% endif %}>Fresher</option>
-          </select>
-          {% if field_errors and field_errors.get("level") %}
-            <p id="level-error" class="form-error"><span data-i18n-error-phrase="{{ field_errors.get('level') }}">{{ ui_error(field_errors.get("level")) }}</span></p>
-          {% endif %}
-        </div>
-      </section>
-
-      <!-- 3. Chọn chế độ phỏng vấn -->
-      <section class="v2-setup-group" aria-labelledby="step-mode-heading">
-        <div class="v2-setup-group__head">
-          <h2 id="step-mode-heading" data-i18n="setup.step3">{{ t('setup.step3') }}</h2>
-        </div>
-
-        <div class="v2-radio-grid" id="mode-selector-group" role="group" aria-labelledby="step-mode-heading">
-          <button type="button"
-                  class="v2-radio-card hub-mode-card{% if selected_timing != 'per_question' %} is-selected hub-mode-card--active{% endif %}"
-                  id="mode-card-realistic"
-                  data-mode-card="after_session"
-                  aria-pressed="{{ 'true' if selected_timing != 'per_question' else 'false' }}">
-            <span class="v2-radio-card__top">
-              <strong data-i18n-phrase="{{ 'Mô phỏng thực tế' }}">{{ 'Mô phỏng thực tế' | tr }}</strong>
-              <span class="v2-radio-dot" aria-hidden="true"></span>
-            </span>
-            <span class="v2-radio-card__desc" data-i18n="setup.mode_realistic_desc">{{ t('setup.mode_realistic_desc') }}</span>
-          </button>
-
-          <button type="button"
-                  class="v2-radio-card hub-mode-card{% if selected_timing == 'per_question' %} is-selected hub-mode-card--active{% endif %}"
-                  id="mode-card-guided"
-                  data-mode-card="per_question"
-                  aria-pressed="{{ 'true' if selected_timing == 'per_question' else 'false' }}">
-            <span class="v2-radio-card__top">
-              <strong data-i18n-phrase="{{ 'Luyện có hướng dẫn' }}">{{ 'Luyện có hướng dẫn' | tr }}</strong>
-              <span class="v2-radio-dot" aria-hidden="true"></span>
-            </span>
-            <span class="v2-radio-card__desc" data-i18n="setup.mode_guided_desc">{{ t('setup.mode_guided_desc') }}</span>
-          </button>
-        </div>
-
-        <label id="native-timing-label" class="form-label" for="evaluation-timing-input" data-i18n-phrase="{{ 'Thời điểm nhận phản hồi' }}">{{ 'Thời điểm nhận phản hồi' | tr }}</label>
-        <select id="evaluation-timing-input" name="evaluation_timing" class="form-select">
-          <option value="after_session" {% if selected_timing != "per_question" %}selected{% endif %} data-i18n-phrase="{{ 'Mô phỏng thực tế — chấm cuối phiên' }}">{{ 'Mô phỏng thực tế — chấm cuối phiên' | tr }}</option>
-          <option value="per_question" {% if selected_timing == "per_question" %}selected{% endif %} data-i18n-phrase="{{ 'Luyện có hướng dẫn — có gợi ý' }}">{{ 'Luyện có hướng dẫn — có gợi ý' | tr }}</option>
-        </select>
-        <p class="v2-setup-mode-note" id="setup-mode-note">{{ t('setup.mode_note_guided' if selected_timing == 'per_question' else 'setup.mode_note_realistic') }}</p>
-      </section>
-
-      <details class="card v2-setup-structure-card" open>
-        <summary>
-          <span data-i18n="setup.structure_title">{{ t('setup.structure_title') }}</span>
-          {{ icon('chevron-down', 16) }}
-        </summary>
-        <ul class="v2-structure-slots" role="list">
-          {% for kind in ['knowledge', 'case', 'algorithm', 'critique', 'case', 'critique', 'case'] %}
-          {% set key = 'setup.cat' ~ loop.index %}
-          <li id="slot-preview-{{ loop.index }}"{% if loop.index > initial_q_count %} hidden{% endif %}>
-            <button type="button" class="v2-type-chip v2-type-chip--{{ kind }}"
-                    aria-describedby="slot-help-{{ loop.index }}" data-i18n="{{ key }}">{{ t(key) }}</button>
-            <span id="slot-help-{{ loop.index }}" role="tooltip" hidden
-                  data-i18n="{{ key }}_help">{{ t(key ~ '_help') }}</span>
-          </li>
-          {% endfor %}
-        </ul>
-      </details>
-    </div>
-
-    <!-- Right Column: Sticky Session Summary Card (F3 StickySessionSummary) -->
-    <aside class="card v2-setup-summary" aria-labelledby="setup-summary-heading">
-      <h2 id="setup-summary-heading" data-i18n="setup.summary_title">{{ t('setup.summary_title') }}</h2>
-
-      <p class="sr-only" id="setup-selection-summary" aria-live="polite">{{ "Java Backend" if selected_track == "java_backend" else "Python Backend" }} · {{ "Intern" if ui_is_intern else "Fresher" }}</p>
-      <dl class="v2-summary-dl">
-        <div>
-          <dt data-setup-bi-vi="Lộ trình" data-setup-bi-en="Track">{{ 'Track' if active_lang == 'en' else 'Lộ trình' }}</dt>
-          <dd id="summary-track-text">{{ 'Java Backend' if selected_track == 'java_backend' else 'Python Backend' }}</dd>
-        </div>
-        <div>
-          <dt data-setup-bi-vi="Cấp độ" data-setup-bi-en="Level">{{ 'Level' if active_lang == 'en' else 'Cấp độ' }}</dt>
-          <dd id="summary-level-text">{{ 'Intern' if ui_is_intern else 'Fresher' }}</dd>
-        </div>
-        <div>
-          <dt data-setup-bi-vi="Chế độ" data-setup-bi-en="Mode">{{ 'Mode' if active_lang == 'en' else 'Chế độ' }}</dt>
-          <dd id="summary-mode-text">{{ ('Luyện có hướng dẫn' if selected_timing == 'per_question' else 'Mô phỏng thực tế') | tr }}</dd>
-        </div>
-        <div>
-          <dt data-i18n="setup.summary_count">{{ t('setup.summary_count') }}</dt>
-          <dd id="summary-count-text">{{ initial_q_count }}</dd>
-        </div>
-        <div>
-          <dt data-i18n="setup.summary_duration">{{ t('setup.summary_duration') }}</dt>
-          <dd id="summary-duration-text">
-            {% if initial_q_count == 7 %}
-              <span data-setup-bi-vi="30–35 phút (ước tính)" data-setup-bi-en="30–35 min (estimated)">{{ '30–35 min (estimated)' if active_lang == 'en' else '30–35 phút (ước tính)' }}</span>
-            {% else %}
-              <span data-i18n="setup.summary_duration_val">{{ t('setup.summary_duration_val') }}</span>
-            {% endif %}
-          </dd>
-        </div>
-        <div class="v2-summary-dl__lang-row">
-          <dt><label for="language-select" data-i18n="setup.summary_lang">{{ t('setup.summary_lang') }}</label></dt>
-          <dd class="v2-summary-lang-cell">
-            <select id="language-select" name="language" class="form-select" aria-describedby="session-language-help">
-              <option value="vi" {% if selected_language == "vi" %}selected{% endif %} data-i18n="setup.summary_lang_vi">{{ t('setup.summary_lang_vi') }}</option>
-              <option value="en" {% if selected_language == "en" %}selected{% endif %} data-i18n="setup.summary_lang_en">{{ t('setup.summary_lang_en') }}</option>
-            </select>
-          </dd>
-        </div>
-      </dl>
-
-      <p class="form-hint v2-summary-lang-help" id="session-language-help" data-i18n="setup.session_language_help">{{ t('setup.session_language_help') }}</p>
-      <p class="v2-summary-privacy" data-i18n="setup.summary_privacy">{{ t('setup.summary_privacy') }}</p>
-
-      <div id="setup-api-error" class="alert alert--error" role="alert" tabindex="-1" hidden></div>
-
-      <div class="v2-setup-sticky-bar">
-        <span class="v2-setup-sticky-bar__meta" id="setup-mobile-summary-meta">
-          {{ 'Java Backend' if selected_track == 'java_backend' else 'Python Backend' }} · {{ 'Intern' if ui_is_intern else 'Fresher' }} · {{ initial_q_count }} {{ 'questions' if active_lang == 'en' else 'câu' }}
-        </span>
-        <button type="submit" id="start-session-btn" class="btn btn--primary v2-setup-submit">
-          {{ icon('arrow-right', 16) }}
-          <span data-cta-label data-i18n="setup.cta_start">{{ t('setup.cta_start') }}</span>
-        </button>
-      </div>
-
-      <div class="v2-setup-quick-links">
-        <span class="v2-setup-quick-links__lead" data-setup-bi-vi="Chỉ có 10 phút?" data-setup-bi-en="Only have 10 minutes?">{{ 'Only have 10 minutes?' if active_lang == 'en' else 'Chỉ có 10 phút?' }}</span>
-        <a href="/question-bank" class="v2-setup-quick-note__link">
-          <span data-i18n="setup.quick_link">{{ t('setup.quick_link') }}</span>
-          {{ icon('arrow-right', 15) }}
-        </a>
-        {% if not is_diagnostic %}
-          <a href="/setup?mode=diagnostic" class="v2-setup-quick-note__link">
-            <span data-setup-bi-vi="Làm Kiểm tra năng lực đầu vào (6 câu)" data-setup-bi-en="Take baseline diagnostic (6 questions)">{{ 'Take baseline diagnostic (6 questions)' if active_lang == 'en' else 'Làm Kiểm tra năng lực đầu vào (6 câu)' }}</span>
-            {{ icon('arrow-right', 15) }}
-          </a>
         {% endif %}
       </div>
-    </aside>
+      {% if gaps and not is_diagnostic %}
+        <button type="button" class="setup-link" id="show-reasons" aria-haspopup="dialog" hidden>
+          <span data-i18n="setup.why">{{ t('setup.why') }}</span> {{ icon('arrow-right', 16) }}
+        </button>
+        <dialog id="setup-reasons" aria-labelledby="reasons-heading">
+          <h2 id="reasons-heading" data-i18n="setup.why_title">{{ t('setup.why_title') }}</h2>
+          <ul>
+            {% for gap in gaps %}
+              {% set label = criterion_type_labels.get(gap.criterion_type, gap.criterion_type) %}
+              {% set observations = {'unmet': gap.unmet_count, 'total': gap.observed_count} %}
+              <li>
+                <strong>{{ skill_labels.get(gap.skill_id, gap.skill_id) }} · <span data-i18n-phrase="{{ label }}">{{ label | tr }}</span></strong>
+                <small data-i18n="setup.gap_counts" data-i18n-params='{{ observations | tojson }}'>{{ t('setup.gap_counts', **observations) }}</small>
+                <a href="/sessions/{{ gap.latest_session_id }}/review?answer_id={{ gap.latest_answer_ref.id }}&amp;revision={{ gap.latest_answer_ref.revision }}" data-i18n="setup.evidence">{{ t('setup.evidence') }}</a>
+              </li>
+            {% endfor %}
+          </ul>
+          <form method="dialog"><button class="btn btn--primary" data-i18n="hub.dismiss">{{ t('hub.dismiss') }}</button></form>
+        </dialog>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  <form method="post" action="/setup" id="setup-form">
+    <input type="hidden" name="session_kind" id="session-kind-input" value="{{ 'diagnostic' if is_diagnostic else 'standard' }}">
+    <input type="hidden" name="role" id="role-select" value="backend_developer">
+    {% if jd_analysis_id and not is_diagnostic %}
+      <input type="hidden" name="jd_analysis_id" id="jd-analysis-id-input" value="{{ jd_analysis_id }}">
+    {% endif %}
+    <section class="setup-config" aria-labelledby="configuration-heading">
+      <h2 id="configuration-heading" data-i18n="setup.details">{{ t('setup.details') }}</h2>
+      <div class="setup-fields">
+        <label for="track-select">Backend
+          <select id="track-select" name="track">
+            <option value="python_backend"{% if selected_track != 'java_backend' %} selected{% endif %}>Python</option>
+            <option value="java_backend"{% if selected_track == 'java_backend' %} selected{% endif %}>Java</option>
+          </select>
+        </label>
+        <label for="level-select"><span data-i18n="setup.level">{{ t('setup.level') }}</span>
+          <select id="level-select" name="level">
+            <option value="intern"{% if ui_is_intern %} selected{% endif %}>Intern</option>
+            <option value="fresher"{% if not ui_is_intern %} selected{% endif %}>Fresher</option>
+          </select>
+        </label>
+        <label for="language-select"><span data-i18n="setup.summary_lang">{{ t('setup.summary_lang') }}</span>
+          <select id="language-select" name="language" aria-describedby="session-language-help">
+            <option value="vi"{% if selected_language != 'en' %} selected{% endif %} data-i18n="setup.summary_lang_vi">{{ t('setup.summary_lang_vi') }}</option>
+            <option value="en"{% if selected_language == 'en' %} selected{% endif %} data-i18n="setup.summary_lang_en">{{ t('setup.summary_lang_en') }}</option>
+          </select>
+        </label>
+      </div>
+      {% for key, message in field_errors.items() %}
+        <p class="form-error" data-error-for="{{ key }}">{{ ui_error(message) }}</p>
+      {% endfor %}
+      <p class="setup-note" id="session-language-help">{{ icon('globe', 16) }} <span data-i18n="setup.session_language_help">{{ t('setup.session_language_help') }}</span></p>
+      <fieldset id="mode-selector-group">
+        <legend data-i18n="setup.choose_mode">{{ t('setup.choose_mode') }}</legend>
+        <div class="setup-modes">
+          {% for timing, id, key, symbol in [('after_session', 'realistic', 'real', 'mic'), ('per_question', 'guided', 'guided', 'bulb')] %}
+            <label class="setup-choice" for="mode-card-{{ id }}">
+              {{ icon(symbol, 23) }}
+              <input type="radio" name="evaluation_timing" id="mode-card-{{ id }}" value="{{ timing }}"
+                     {% if selected_timing == timing or (loop.first and selected_timing != 'per_question') %}checked{% endif %}>
+              <strong data-i18n="setup.{{ key }}">{{ t('setup.' ~ key) }}</strong>
+              <span data-i18n="setup.{{ key }}_help">{{ t('setup.' ~ key ~ '_help') }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <div class="setup-alternatives">
+        {% if is_diagnostic %}
+          <a class="setup-link" href="/setup">{{ icon('target') }} <span data-i18n="hub.adaptive">{{ t('hub.adaptive') }}</span> {{ icon('arrow-right', 15) }}</a>
+        {% else %}
+          <a class="setup-link" href="/setup?mode=diagnostic">{{ icon('check-square') }} <span data-i18n="setup.switch">{{ t('setup.switch') }}</span> {{ icon('arrow-right', 15) }}</a>
+        {% endif %}
+        <a class="setup-link" href="/question-bank"><span data-i18n="setup.quick_link">{{ t('setup.quick_link') }}</span> {{ icon('arrow-right', 15) }}</a>
+      </div>
+    </section>
+
+    <section class="setup-ticket" aria-labelledby="ticket-heading" id="ticket">
+      <h2 id="ticket-heading">{{ icon('jd', 23) }} <span data-i18n="setup.ticket">{{ t('setup.ticket') }}</span></h2>
+      <div class="ticket-data" aria-live="polite" aria-atomic="true">
+        <h3 id="summary-track-text">{{ 'Java' if selected_track == 'java_backend' else 'Python' }} Backend</h3>
+        <p><span id="summary-level-text">{{ 'Intern' if ui_is_intern else 'Fresher' }}</span> · <span id="summary-language">{{ t('setup.summary_lang_' ~ ('en' if selected_language == 'en' else 'vi')) }}</span></p>
+        <p>{{ icon('chat') }} <span id="summary-mode-text">{{ t('setup.guided' if selected_timing == 'per_question' else 'setup.real') }}</span></p>
+        <p>{{ icon('clock') }} <small data-i18n="setup.summary_duration">{{ t('setup.summary_duration') }}</small>
+           <span id="summary-duration-text">{{ t('setup.seven_duration' if initial_q_count == 7 else 'setup.summary_duration_val') }}</span></p>
+      </div>
+      <div class="ticket-preview">
+        <dl><dt class="sr-only" data-i18n="setup.summary_count">{{ t('setup.summary_count') }}</dt><dd id="summary-count-text">{{ initial_q_count }}</dd></dl>
+        <span data-i18n="setup.questions">{{ t('setup.questions') }}</span>
+        <ol aria-label="{{ t('setup.structure_title') }}" data-i18n-aria-label="setup.structure_title">
+          {% set types = {1: ('knowledge','code'), 2: ('case','layers'), 3: ('algorithm','terminal'), 4: ('critique','check-square'), 5: ('algorithm','terminal'), 6: ('critique','check-square'), 7: ('case','layers')} %}
+          {% set core = [1, 3, 4, 2] if is_diagnostic or jd_analysis_id else [1, 2, 3, 4] %}
+          {% for category in core + [5, 6, 7] %}
+            {% set kind, symbol = types[category] %}
+            <li id="slot-preview-{{ loop.index }}" class="ticket-{{ kind }}"{% if loop.index > initial_q_count %} hidden{% endif %}>
+              <button type="button" aria-pressed="{{ 'true' if loop.first else 'false' }}" aria-controls="preview-caption"
+                      data-preview-key="setup.cat{{ category }}" aria-label="{{ loop.index }}. {{ t('setup.cat' ~ category) }}">
+                {{ icon(symbol) }} {{ loop.index }}
+              </button>
+            </li>
+          {% endfor %}
+        </ol>
+        <div id="preview-caption" aria-live="polite" aria-atomic="true">
+          <strong>1. {{ t('setup.cat1') }}</strong>
+          <p>{{ t('setup.cat1_help') }}</p>
+        </div>
+      </div>
+      <div id="setup-api-error" class="alert alert--error" role="alert" tabindex="-1" hidden></div>
+      <div class="ticket-bottom">
+        <a class="setup-link" href="#ticket" id="view-ticket">
+          <span id="setup-mobile-summary-meta"></span>
+          <span data-i18n="setup.view">{{ t('setup.view') }}</span>
+        </a>
+        <button type="submit" id="start-session-btn" class="btn btn--primary">
+          {{ icon('play', 17) }} <span data-cta-label data-i18n="{{ action_key }}">{{ t(action_key) }}</span>
+        </button>
+      </div>
+      {% if demo_mode_label %}
+        <div class="v2-top-demo-row">
+          <small class="ticket-privacy" title="{{ demo_tooltip }}" data-demo-tooltip-vi="{{ demo_tooltip_vi }}" data-demo-tooltip-en="{{ demo_tooltip_en }}"
+                 data-i18n="setup.fixture_note">{{ t('setup.fixture_note') }}</small>
+        </div>
+      {% else %}
+        <small class="ticket-privacy" data-i18n="setup.summary_privacy">{{ t('setup.summary_privacy') }}</small>
+      {% endif %}
+    </section>
   </form>
 </div>
 {% endblock %}
-
 {% block extra_scripts %}
-  <script src="/static/js/interview_hub.js?v={{ asset_v | default('20261212-v3') }}" defer></script>
+  <script defer src="/static/js/interview_hub.js?v={{ asset_v }}"></script>
 {% endblock %}

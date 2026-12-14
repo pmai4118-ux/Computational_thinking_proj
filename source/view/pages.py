@@ -174,6 +174,9 @@ def _format_session_display(
         duration_label = _format_duration_label(int(session_dto.elapsed_seconds or 0), is_en=is_en)
     return {
         "short_title": short_title,
+        "track_label": track_label,
+        "level_label": level_label,
+        "ordinal": str(index) if index is not None else "",
         "subtitle": subtitle,
         "started_label": started.strftime("%d/%m/%Y %H:%M") if started else "",
         "started_iso": started.isoformat() if started else "",
@@ -586,8 +589,15 @@ def build_pages_router(
         owner_token = request.cookies.get(OWNER_COOKIE_NAME)
         sessions = controller.list_sessions_for_owner(owner_token=owner_token)
         labels = _build_session_labels(controller, sessions, owner_token=owner_token)
+        resume = None
+        visible = sessions
+        if recent_only:
+            # The active session has its own action, even if newer sessions have closed.
+            resume = next((s for s in sessions if s.state.value == "in_progress"), None)
+            visible = tuple(s for s in sessions[:3] if s is not resume)
         return {
-            "sessions": sessions[:3] if recent_only else sessions,
+            "sessions": visible,
+            "resume_session": resume,
             "session_labels": labels,
             "history_total": len(sessions),
             "history_is_full": not recent_only,
@@ -640,19 +650,24 @@ def build_pages_router(
         response.headers["Cache-Control"] = "no-store"
         return response
 
+    def practice_context(owner_token: str | None) -> dict[str, object]:
+        entries = profile_controller.read(owner_token).entries if profile_controller else ()
+        gaps = [entry for entry in entries if entry.state.value == "needs_practice"]
+        return {
+            "adaptive_counts": {
+                "strength": sum(1 for e in entries if e.state.value == "observed_strength"),
+                "practice": len(gaps),
+            },
+            "practice_gaps": gaps,
+            "criterion_type_labels": criterion_type_labels,
+            "skill_labels": profile_controller.skill_labels() if gaps and profile_controller else {},
+        }
+
     @router.get("/interview", response_class=HTMLResponse)
     def interview_intro_page(request: Request) -> HTMLResponse:
-        owner_token = request.cookies.get(OWNER_COOKIE_NAME)
-        adaptive_counts = {"strength": 0, "practice": 0}
-        if profile_controller is not None:
-            profile_dto = profile_controller.read(owner_token)
-            adaptive_counts = {
-                "strength": sum(1 for e in profile_dto.entries if e.state.value == "observed_strength"),
-                "practice": sum(1 for e in profile_dto.entries if e.state.value == "needs_practice"),
-            }
         return HTMLResponse(interview_intro_template.render(
             demo_mode_label=controller.demo_mode_label,
-            adaptive_counts=adaptive_counts,
+            **practice_context(request.cookies.get(OWNER_COOKIE_NAME)),
             **history_context(request, recent_only=True),
         ))
 
@@ -798,6 +813,7 @@ def build_pages_router(
             jd_context=jd_context,
             field_errors={},
             is_diagnostic=(mode == "diagnostic"),
+            **practice_context(owner_token),
         )
         return HTMLResponse(content=html)
 
@@ -873,6 +889,7 @@ def build_pages_router(
                 field_errors=error.payload.field_errors,
                 error_message=error.payload.message,
                 recovery_action=error.payload.recovery_action,
+                **practice_context(token),
             )
             return HTMLResponse(content=html, status_code=error.status_code)
 

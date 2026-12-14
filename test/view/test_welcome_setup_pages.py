@@ -55,7 +55,7 @@ def test_u02_welcome_and_setup_flow_creates_session_lists_history_and_collects_n
         # 2. Setup page asks only role/level/language, no CV, PII, or session history
         setup_resp = client.get("/setup")
         assert setup_resp.status_code == 200
-        assert "Xác nhận bắt đầu" in setup_resp.text
+        assert "Bắt đầu phỏng vấn" in setup_resp.text
         assert "session-history" not in setup_resp.text
         for forbidden_input in ('type="file"', 'name="email"', 'name="full_name"', 'name="cv"'):
             assert forbidden_input not in setup_resp.text
@@ -125,7 +125,7 @@ def test_u02_handles_empty_question_bank_invalid_setup_and_foreign_session_with_
         )
         assert invalid_resp.status_code == 422
         assert 'role="alert"' in invalid_resp.text
-        assert "Xác nhận bắt đầu" in invalid_resp.text
+        assert "Bắt đầu phỏng vấn" in invalid_resp.text
 
         created = owner_client.post("/api/sessions", json={}).json()
         forbid_page = stranger_client.get(f"/sessions/{created['session_id']}")
