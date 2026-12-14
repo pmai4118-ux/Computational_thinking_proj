@@ -228,6 +228,7 @@ def test_jd_setup_interactive_skill_chips_and_strict_topic_exclusion_inclusion(t
                     "- Bảo mật API, JWT, OAuth2, OWASP SQL injection\n"
                     "- Cơ sở dữ liệu PostgreSQL, Schema & Indexing\n"
                     "- Kiểm thử tự động Pytest & Code Review\n"
+                    "- Điểm cộng: C#, Golang, Node.js, Java Core, Spring Boot, Logging & Monitoring (Prometheus/Grafana), Docker, Kubernetes\n"
                 ),
                 "title": "Python Developer Fresher",
                 "ai_mode": "deterministic_only",
@@ -248,6 +249,16 @@ def test_jd_setup_interactive_skill_chips_and_strict_topic_exclusion_inclusion(t
         assert 'data-jd-topic-id="topic.security.auth_jwt_owasp"' in visible
         assert 'data-jd-topic-id="topic.db.sql_schema_indexing"' in visible
         assert 'data-jd-topic-id="topic.testing.pytest_verification"' in visible
+        # Topics without direct bank questions (C#/Go/Node, Java/JVM, Spring, Logging/Monitoring, Docker, K8s)
+        # MUST NOT appear as interview priority skill chips.
+        assert 'data-jd-topic-id="topic.backend.polyglot_runtime"' not in visible
+        assert 'data-jd-topic-id="topic.java.jvm_oop_collections"' not in visible
+        assert 'data-jd-topic-id="topic.java.spring_boot_jpa"' not in visible
+        assert 'data-jd-topic-id="topic.observability.logging_monitoring"' not in visible
+        assert "C#, Golang, Node.js" not in visible
+        assert "Logging tập trung" not in visible
+        assert "Java Core" not in visible
+        assert "Spring Boot" not in visible
         assert '<span class="v2-setup-jd-strip__chip-icon" aria-hidden="true">×</span>' in visible
         assert "Kỹ năng đã bỏ:" in visible
 

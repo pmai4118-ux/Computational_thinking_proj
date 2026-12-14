@@ -41,6 +41,7 @@ from source.Control.job_analysis_controller import (
     CreateJobAnalysisRequest,
     JobAnalysisController,
     JobAnalysisDetailDTO,
+    filter_jd_setup_priority_skills,
 )
 from source.Control.schemas import (
     CreateSessionRequest,
@@ -528,37 +529,12 @@ def _extract_jd_setup_context(detail: JobAnalysisDetailDTO) -> dict[str, object]
         else (meta.detected_seniority if meta is not None else "unspecified")
     ) or "unspecified"
 
-    priority_skill_items: list[dict[str, str]] = []
-    seen_topic_ids: set[str] = set()
-    if pack is not None:
-        for item in pack.needs_training_items:
-            tid = str(getattr(item, "topic_id", "") or "").strip()
-            label = str(getattr(item, "topic_label", "") or "").strip()
-            cov = str(getattr(item, "coverage_kind", "") or "")
-            if tid and label and cov == "assessed_in_bank" and tid not in seen_topic_ids:
-                seen_topic_ids.add(tid)
-                priority_skill_items.append({"topic_id": tid, "label": label})
-        for s_item in pack.grounded_strengths:
-            tid = str(getattr(s_item, "topic_id", "") or "").strip()
-            label = str(getattr(s_item, "topic_label", "") or "").strip()
-            if tid and label and tid not in seen_topic_ids:
-                seen_topic_ids.add(tid)
-                priority_skill_items.append({"topic_id": tid, "label": label})
-
-    priority_skills: list[str] = [item["label"] for item in priority_skill_items]
-    if not priority_skills and pack is not None and pack.needs_training_items:
-        priority_skills = [
-            str(item.topic_label)
-            for item in pack.needs_training_items
-            if getattr(item, "topic_label", "")
-        ]
-    if not priority_skills and detail.skill_gaps:
-        non_strength = [
-            str(gap.skill_label)
-            for gap in detail.skill_gaps
-            if gap.profile_state != "observed_strength" and gap.skill_label
-        ]
-        priority_skills = (non_strength or [str(gap.skill_label) for gap in detail.skill_gaps if gap.skill_label])[:5]
+    priority_skill_items = filter_jd_setup_priority_skills(
+        detail,
+        track=rec_track,
+        language="en" if is_en else "vi",
+    )
+    priority_skills: tuple[str, ...] = tuple(item["label"] for item in priority_skill_items)
 
     return {
         "analysis_id": detail.analysis_id,
@@ -566,8 +542,8 @@ def _extract_jd_setup_context(detail: JobAnalysisDetailDTO) -> dict[str, object]
         "display_company": display_company,
         "recommended_track": rec_track,
         "detected_seniority": raw_seniority,
-        "priority_skills": tuple(priority_skills),
-        "priority_skill_items": tuple(priority_skill_items),
+        "priority_skills": priority_skills,
+        "priority_skill_items": priority_skill_items,
     }
 
 

@@ -33,6 +33,7 @@ from source.service.job_analysis_service import (
     derive_default_jd_title,
     resolve_unique_jd_titles,
 )
+from source.service.diagnostic_selection_service import topic_has_direct_interview_questions
 from source.service.jd_preprocessor import has_explicit_requirement_tiers
 from source.service.jd_taxonomy import JD_TOPIC_SPECS, TOPIC_SPECS_BY_ID
 from source.service.providers.interfaces import ProviderErrorKind, ProviderFailureError
@@ -916,6 +917,48 @@ def build_job_analysis_router(controller: JobAnalysisController) -> APIRouter:
     return router
 
 
+def filter_jd_setup_priority_skills(
+    detail: JobAnalysisDetailDTO,
+    *,
+    track: str,
+    language: str,
+) -> tuple[dict[str, str], ...]:
+    """Return only JD-extracted topics that have direct, track-compatible questions in the bank."""
+    pack = detail.preparation_pack
+    if pack is None:
+        return ()
+    lang_key = "en" if language == "en" else "vi"
+    items: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for item in pack.needs_training_items:
+        tid = str(getattr(item, "topic_id", "") or "").strip()
+        label = str(getattr(item, "topic_label", "") or "").strip()
+        cov = str(getattr(item, "coverage_kind", "") or "")
+        rec_qs = getattr(item, "recommended_questions", ()) or ()
+        if (
+            tid
+            and label
+            and cov == "assessed_in_bank"
+            and bool(rec_qs)
+            and topic_has_direct_interview_questions(tid, track=track, language=lang_key)
+            and tid not in seen
+        ):
+            seen.add(tid)
+            items.append({"topic_id": tid, "label": label})
+    for s_item in pack.grounded_strengths:
+        tid = str(getattr(s_item, "topic_id", "") or "").strip()
+        label = str(getattr(s_item, "topic_label", "") or "").strip()
+        if (
+            tid
+            and label
+            and topic_has_direct_interview_questions(tid, track=track, language=lang_key)
+            and tid not in seen
+        ):
+            seen.add(tid)
+            items.append({"topic_id": tid, "label": label})
+    return tuple(items)
+
+
 __all__ = [
     "CreateJobAnalysisRequest",
     "JDDetectedMetadataDTO",
@@ -939,4 +982,5 @@ __all__ = [
     "JobSkillGapDTO",
     "UnmatchedJobTermDTO",
     "build_job_analysis_router",
+    "filter_jd_setup_priority_skills",
 ]

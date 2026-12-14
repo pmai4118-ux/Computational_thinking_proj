@@ -14,7 +14,12 @@ from source.Model.job_posting import JobAnalysisRecord
 from source.Model.question import Question
 from source.Model.repositories.interfaces import ContentRepository, JobPostingRepository
 from source.service.coverage import missing_slot_coverage, slot_accepts_question
-from source.service.jd_taxonomy import TOPIC_SPECS_BY_ID, get_topic_question_ids
+from source.service.jd_taxonomy import (
+    TOPIC_SPECS_BY_ID,
+    get_dynamic_topic_question_ids,
+    get_topic_question_ids,
+    is_python_runtime_specific_question,
+)
 
 SKILL_PROGRAMMING = SkillId("skill.programming.code_semantics")
 SKILL_DATA_CONSISTENCY = SkillId("skill.backend.data_consistency")
@@ -121,6 +126,51 @@ _EXTRA_TOPIC_EXCLUSION_STEMS: Mapping[str, frozenset[str]] = {
 }
 
 
+# Topics whose legacy static question lists only borrow generic transferable questions
+# rather than directly testing that technology/domain (e.g., C#/Go/Node, Java/JVM/Spring,
+# Logging/Monitoring). They stay excluded from interview-setup priority chips unless
+# genuine dynamic questions for that topic are later ingested into the bank.
+_PROXY_ONLY_JD_TOPIC_IDS: frozenset[str] = frozenset(
+    {
+        "topic.backend.polyglot_runtime",
+        "topic.java.jvm_oop_collections",
+        "topic.java.spring_boot_jpa",
+        "topic.observability.logging_monitoring",
+    }
+)
+
+
+def topic_has_direct_interview_questions(
+    topic_id: str,
+    *,
+    track: str = "python_backend",
+    language: str = "vi",
+    approved_question_ids: frozenset[QuestionId] | None = None,
+) -> bool:
+    """Return True only if `topic_id` has real, directly-relevant questions in the bank for `track`."""
+    spec = TOPIC_SPECS_BY_ID.get(topic_id)
+    if spec is None or spec.coverage_kind != "assessed_in_bank":
+        return False
+    if track == "python_backend" and topic_id.startswith("topic.java."):
+        return False
+    if track == "java_backend" and topic_id.startswith("topic.python."):
+        return False
+
+    lang_key = "en" if language == "en" else "vi"
+    if topic_id in _PROXY_ONLY_JD_TOPIC_IDS:
+        candidate_ids = get_dynamic_topic_question_ids(topic_id, lang_key)
+    else:
+        candidate_ids = get_topic_question_ids(spec, lang_key)
+
+    eligible_ids = [
+        qid
+        for qid in candidate_ids
+        if not (track == "java_backend" and is_python_runtime_specific_question(qid))
+        and (approved_question_ids is None or qid in approved_question_ids)
+    ]
+    return bool(eligible_ids)
+
+
 def _question_stem_key(question_id: str) -> str:
     return _STEM_SUFFIX_RE.sub("", str(question_id).strip().lower())
 
@@ -168,10 +218,13 @@ def apply_jd_topic_exclusions(
             excluded_qids.add(QuestionId(f"{extra_stem}.en.v1"))
             excluded_qids.add(QuestionId(f"{extra_stem}.v1"))
 
+    effective_track = seed.recommended_track or "python_backend"
     base_included = tuple(
         tid
         for tid in seed.included_topic_ids
-        if tid in TOPIC_SPECS_BY_ID and tid not in excluded_set
+        if tid in TOPIC_SPECS_BY_ID
+        and tid not in excluded_set
+        and topic_has_direct_interview_questions(tid, track=effective_track, language=language)
     )
 
     lang_key = "en" if language == "en" else "vi"
@@ -1132,4 +1185,5 @@ __all__ = [
     "question_concept_tokens",
     "question_lesson_stages",
     "resolve_target_question_count",
+    "topic_has_direct_interview_questions",
 ]
