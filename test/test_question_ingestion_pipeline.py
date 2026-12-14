@@ -367,11 +367,12 @@ def test_end_to_end_weekly_batch_generate_approve_and_sqlite_sync(tmp_path: Path
         assert sid in notices_after
 
 
-def test_github_workflows_configured_for_weekly_three_pair_updates() -> None:
+def test_github_workflows_configured_for_weekly_three_pair_updates(tmp_path: Path) -> None:
+    import importlib.util
+
     weekly = (REPO_ROOT / ".github" / "workflows" / "weekly-question-bank-update.yml").read_text(
         encoding="utf-8"
     )
-    assert 'cron: "37 5 * * 1"' in weekly
     assert 'default: "3"' in weekly
     assert "workflow_dispatch:" in weekly
     assert "GEMINI_API_KEY" in weekly
@@ -381,6 +382,55 @@ def test_github_workflows_configured_for_weekly_three_pair_updates() -> None:
     assert "secrets.AUTO_PR_TOKEN || secrets.GITHUB_TOKEN" in weekly
     assert "GITHUB_STEP_SUMMARY" in weekly
     assert "compare/dev..." in weekly
+
+    deploy_dev = (REPO_ROOT / ".github" / "workflows" / "deploy-dev.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "WEEKLY_CRON_TOKEN" in deploy_dev
+    assert "55 4 * * 1" in deploy_dev
+    assert "sync_weekly_cron.py" in deploy_dev
+    assert "trigger_weekly_questions.sh" in deploy_dev
+
+    trigger_sh = (REPO_ROOT / "deploy" / "gcp" / "trigger_weekly_questions.sh").read_text(
+        encoding="utf-8"
+    )
+    assert "/dispatches" in trigger_sh
+    assert "WEEKLY_CRON_TOKEN" in trigger_sh
+
+    sync_path = REPO_ROOT / "deploy" / "gcp" / "sync_weekly_cron.py"
+    spec = importlib.util.spec_from_file_location("sync_weekly_cron", sync_path)
+    assert spec is not None and spec.loader is not None
+    sync_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sync_mod)
+
+    env_file = tmp_path / "interviewus-cron.env"
+    cron_file = tmp_path / "interviewus-weekly-questions"
+    summary = sync_mod.sync_weekly_cron_files(
+        token="ghp_synthetic_test_token_12345",
+        repo="pmai4118-ux/Computational_thinking_proj",
+        workflow="weekly-question-bank-update.yml",
+        ref="dev",
+        cron_schedule="55 4 * * 1",
+        app_user="interviewus",
+        env_file=env_file,
+        cron_file=cron_file,
+    )
+    assert summary["cron_schedule"] == "55 4 * * 1"
+    env_text = env_file.read_text(encoding="utf-8")
+    assert "WEEKLY_CRON_TOKEN='ghp_synthetic_test_token_12345'" in env_text
+    assert "\r\n" not in env_text
+    cron_text = cron_file.read_text(encoding="utf-8")
+    assert "55 4 * * 1 interviewus /bin/bash /opt/interviewus/deploy/gcp/trigger_weekly_questions.sh\n" in cron_text
+    assert "ghp_synthetic_test_token_12345" not in cron_text
+
+    with pytest.raises(ValueError, match="Invalid 5-field POSIX cron"):
+        sync_mod.sync_weekly_cron_files(
+            token="ghp_test",
+            repo="pmai4118-ux/Computational_thinking_proj",
+            cron_schedule="55 4 * * 1; rm -rf /",
+            env_file=env_file,
+            cron_file=cron_file,
+        )
 
     pr_gate = (REPO_ROOT / ".github" / "workflows" / "validate-question-bank.yml").read_text(
         encoding="utf-8"

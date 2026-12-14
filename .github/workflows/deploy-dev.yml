@@ -83,6 +83,36 @@ jobs:
             echo "SMTP secrets not set; skipping SMTP env sync."
           fi
 
+      - name: Sync weekly question-bank cron on GCP VM when WEEKLY_CRON_TOKEN is configured
+        env:
+          GCP_VM_USER: ${{ secrets.GCP_VM_USER }}
+          GCP_VM_HOST: ${{ secrets.GCP_VM_HOST }}
+          WEEKLY_CRON_TOKEN: ${{ secrets.WEEKLY_CRON_TOKEN }}
+          WEEKLY_CRON_UTC: ${{ vars.WEEKLY_CRON_UTC || '55 4 * * 1' }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          if [[ -n "$WEEKLY_CRON_TOKEN" ]]; then
+            python3 - <<'PY' | ssh -i ~/.ssh/deploy_key \
+              -o BatchMode=yes \
+              -o ConnectTimeout=15 \
+              -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile=~/.ssh/known_hosts \
+              "${GCP_VM_USER}@${GCP_VM_HOST}" \
+              'sudo /opt/interviewus/.venv/bin/python /opt/interviewus/deploy/gcp/sync_weekly_cron.py && sudo chmod 755 /opt/interviewus/deploy/gcp/trigger_weekly_questions.sh && sudo systemctl enable --now cron'
+          import json, os
+          payload = {
+              "token": os.environ["WEEKLY_CRON_TOKEN"].strip(),
+              "repo": os.environ["GITHUB_REPOSITORY"].strip(),
+              "workflow": "weekly-question-bank-update.yml",
+              "ref": "dev",
+              "cron_schedule": os.environ.get("WEEKLY_CRON_UTC", "").strip() or "55 4 * * 1",
+          }
+          print(json.dumps(payload))
+          PY
+          else
+            echo "WEEKLY_CRON_TOKEN secret not set; skipping GCP VM weekly cron sync."
+          fi
+
       - name: Verify live HTTPS health endpoint
         run: |
           curl -fsS --retry 3 --retry-delay 2 https://interviewus.duckdns.org/health
