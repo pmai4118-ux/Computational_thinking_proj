@@ -30,7 +30,10 @@
     const guided = fields.evaluation_timing.value === "per_question";
     document.querySelector("#summary-track-text").textContent =
       fields.track.value === "java_backend" ? "Java Backend" : "Python Backend";
-    document.querySelector("#summary-level-text").textContent = isIntern ? "Intern" : "Fresher";
+    const summaryLevel = document.querySelector("#summary-level-text");
+    if (summaryLevel && !Object.hasOwn(summaryLevel.dataset, "jdLevelLabel")) {
+      summaryLevel.textContent = isIntern ? "Intern" : "Fresher";
+    }
     document.querySelector("#summary-language").textContent = ui("setup.summary_lang_" + fields.language.value);
     document.querySelector("#summary-mode-text").textContent = ui(guided ? "setup.guided" : "setup.real");
     document.querySelector("#summary-duration-text").textContent = duration;

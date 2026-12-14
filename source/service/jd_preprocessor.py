@@ -635,31 +635,51 @@ def preprocess_linkedin_jd(raw_text: str) -> PreprocessedJD:
         )
 
     # Detect seniority on non-boilerplate spans while preserving exact raw_text quote & offsets.
+    # Prefer an explicit seniority keyword in the JD title/heading before scanning body text
+    # (so e.g. "Python Developer Fresher" mentioning "intern" in body still resolves to "fresher").
     detected_seniority = "unspecified"
     seniority_quote: str | None = None
     seniority_start: int | None = None
     seniority_end: int | None = None
 
-    for seniority_label, sen_pattern in _SENIORITY_RULES:
-        found_match: tuple[int, int] | None = None
-        for m in sen_pattern.finditer(text_index.clean_text):
-            r_start, r_end = text_index.resolve_raw_span(m.start(), m.end())
-            if r_start >= r_end:
-                continue
-            sec_kind = JDSectionKind.MUST_HAVE
-            for sp in line_spans:
-                if sp.start_offset <= r_start < sp.end_offset:
-                    sec_kind = sp.kind
-                    break
-            if sec_kind is JDSectionKind.BOILERPLATE_OR_BENEFITS:
-                continue
-            found_match = (r_start, r_end)
-            break
-        if found_match is not None:
-            detected_seniority = seniority_label
-            seniority_start, seniority_end = found_match
-            seniority_quote = raw_text[seniority_start:seniority_end]
-            break
+    title_raw_span: tuple[int, int] | None = None
+    if inferred_title:
+        t_pos = raw_text.find(inferred_title)
+        if t_pos >= 0:
+            title_raw_span = (t_pos, t_pos + len(inferred_title))
+
+    if title_raw_span is not None:
+        title_slice = raw_text[title_raw_span[0] : title_raw_span[1]]
+        for seniority_label, sen_pattern in _SENIORITY_RULES:
+            m = sen_pattern.search(title_slice)
+            if m is not None:
+                detected_seniority = seniority_label
+                seniority_start = title_raw_span[0] + m.start()
+                seniority_end = title_raw_span[0] + m.end()
+                seniority_quote = raw_text[seniority_start:seniority_end]
+                break
+
+    if detected_seniority == "unspecified":
+        for seniority_label, sen_pattern in _SENIORITY_RULES:
+            found_match: tuple[int, int] | None = None
+            for m in sen_pattern.finditer(text_index.clean_text):
+                r_start, r_end = text_index.resolve_raw_span(m.start(), m.end())
+                if r_start >= r_end:
+                    continue
+                sec_kind = JDSectionKind.MUST_HAVE
+                for sp in line_spans:
+                    if sp.start_offset <= r_start < sp.end_offset:
+                        sec_kind = sp.kind
+                        break
+                if sec_kind is JDSectionKind.BOILERPLATE_OR_BENEFITS:
+                    continue
+                found_match = (r_start, r_end)
+                break
+            if found_match is not None:
+                detected_seniority = seniority_label
+                seniority_start, seniority_end = found_match
+                seniority_quote = raw_text[seniority_start:seniority_end]
+                break
 
     # Detect language ("vi" | "en" | "mixed") and primary backend stack ("python" | "java" | "polyglot_backend" | "other").
     relevant_chunks = [

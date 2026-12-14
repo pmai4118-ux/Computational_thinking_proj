@@ -463,6 +463,43 @@ def _list_jd_history_localized(
     return ja_controller.list_for_owner(**kwargs).analyses
 
 
+_JD_TITLE_INTERN_RE = re.compile(r"\b(?:internship|intern|thực\s+tập\s+sinh|thực\s+tập)\b", re.I)
+_JD_TITLE_FRESHER_RE = re.compile(r"\b(?:fresher|entry[- ]level|new\s+grad(?:uate)?)\b", re.I)
+_JD_TITLE_JUNIOR_RE = re.compile(r"\bjunior\b", re.I)
+_JD_TITLE_SENIOR_RE = re.compile(r"\b(?:senior|mid[- ]senior|tech\s+lead)\b", re.I)
+
+
+def _resolve_jd_level(display_title: str, detected_seniority: str) -> tuple[str, str | None]:
+    """Derive `(session_level, ticket_level_label)` strictly from JD title and detected seniority."""
+    title = (display_title or "").strip()
+    has_intern = bool(_JD_TITLE_INTERN_RE.search(title))
+    has_fresher = bool(_JD_TITLE_FRESHER_RE.search(title))
+    if has_intern and has_fresher:
+        return ("fresher", "Intern / Fresher")
+    if has_fresher:
+        return ("fresher", "Fresher")
+    if has_intern:
+        return ("intern", "Intern")
+    if _JD_TITLE_JUNIOR_RE.search(title):
+        return ("fresher", "Junior")
+    if _JD_TITLE_SENIOR_RE.search(title):
+        low = title.casefold()
+        return ("fresher", "Senior" if ("senior" in low and "mid" not in low) else "Mid / Senior")
+
+    sen = (detected_seniority or "").strip().casefold()
+    if sen == "intern_fresher" or ("intern" in sen and "fresher" in sen):
+        return ("fresher", "Intern / Fresher")
+    if "intern" in sen:
+        return ("intern", "Intern")
+    if "fresher" in sen or "entry" in sen:
+        return ("fresher", "Fresher")
+    if "junior" in sen:
+        return ("fresher", "Junior")
+    if "senior" in sen or "mid" in sen:
+        return ("fresher", "Mid / Senior")
+    return ("fresher", None)
+
+
 def _extract_jd_setup_context(detail: JobAnalysisDetailDTO) -> dict[str, object]:
     is_en = get_current_lang() == "en"
     meta = detail.detected_metadata
@@ -782,27 +819,34 @@ def build_pages_router(
         defaults = goal or PracticeGoalController.profile_defaults(cand_profile)
         resolved_jd_id, jd_context = _load_owned_jd_setup_context(jd_analysis_id, owner_token)
 
-        if track in ("java_backend", "python_backend"):
-            chosen_track = track
-        elif jd_context is not None:
-            chosen_track = str(jd_context["recommended_track"])
-        else:
-            chosen_track = defaults.track
+        is_diagnostic = mode == "diagnostic"
+        jd_level_label: str | None = None
 
-        if level in ("intern", "fresher", "intern_fresher"):
-            chosen_level = level
-        elif jd_context is not None:
-            sen = str(jd_context["detected_seniority"]).casefold()
-            if "intern" in sen and "fresher" not in sen and "junior" not in sen:
-                chosen_level = "intern"
-            elif any(tok in sen for tok in ("fresher", "junior", "entry")):
-                chosen_level = "fresher"
-            else:
-                chosen_level = defaults.level
-        elif goal or (cand_profile and cand_profile.career_stage):
-            chosen_level = defaults.level
+        if jd_context is not None and not is_diagnostic:
+            chosen_track = str(jd_context["recommended_track"])
+            chosen_level, jd_level_label = _resolve_jd_level(
+                str(jd_context["display_title"]),
+                str(jd_context["detected_seniority"]),
+            )
         else:
-            chosen_level = "intern_fresher"
+            if track in ("java_backend", "python_backend"):
+                chosen_track = track
+            elif jd_context is not None:
+                chosen_track = str(jd_context["recommended_track"])
+            else:
+                chosen_track = defaults.track
+
+            if level in ("intern", "fresher", "intern_fresher"):
+                chosen_level = level
+            elif jd_context is not None:
+                chosen_level, jd_level_label = _resolve_jd_level(
+                    str(jd_context["display_title"]),
+                    str(jd_context["detected_seniority"]),
+                )
+            elif goal or (cand_profile and cand_profile.career_stage):
+                chosen_level = defaults.level
+            else:
+                chosen_level = "intern_fresher"
 
         html = setup_template.render(
             demo_mode_label=controller.demo_mode_label,
@@ -813,8 +857,9 @@ def build_pages_router(
             selected_timing="after_session",
             jd_analysis_id=resolved_jd_id,
             jd_context=jd_context,
+            jd_level_label=jd_level_label,
             field_errors={},
-            is_diagnostic=(mode == "diagnostic"),
+            is_diagnostic=is_diagnostic,
             **practice_context(owner_token),
         )
         return HTMLResponse(content=html)
@@ -878,6 +923,14 @@ def build_pages_router(
             )
         except ApiControllerError as error:
             _, err_jd_context = _load_owned_jd_setup_context(jd_analysis_id, token)
+            err_jd_level_label = (
+                _resolve_jd_level(
+                    str(err_jd_context["display_title"]),
+                    str(err_jd_context["detected_seniority"]),
+                )[1]
+                if err_jd_context is not None
+                else None
+            )
             html = setup_template.render(
                 demo_mode_label=controller.demo_mode_label,
                 selected_role=role,
@@ -887,6 +940,7 @@ def build_pages_router(
                 selected_timing=evaluation_timing,
                 jd_analysis_id=jd_analysis_id,
                 jd_context=err_jd_context,
+                jd_level_label=err_jd_level_label,
                 is_diagnostic=(session_kind == "diagnostic"),
                 field_errors=error.payload.field_errors,
                 error_message=error.payload.message,

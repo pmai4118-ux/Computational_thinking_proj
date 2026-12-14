@@ -150,13 +150,14 @@ def test_jd_setup_hides_track_level_and_note_showing_only_language_selector(tmp_
         assert '<select id="level-select" name="level">' in normal.text
         assert 'id="session-language-help"' in normal.text
 
-        # Create a JD analysis so /setup?jd_analysis_id=... loads JD setup mode.
+        # Create a JD analysis whose title says Fresher even when body mentions intern.
         created = client.post(
             "/api/jd-analyses",
             json={
                 "raw_text": (
-                    "Python Backend Developer Fresher. Yêu cầu: Python, FastAPI, PostgreSQL, "
-                    "REST API, JWT authentication, pytest, Git."
+                    "Python Developer Fresher\n"
+                    "Yêu cầu: Python, FastAPI, PostgreSQL, REST API, JWT authentication, pytest, Git.\n"
+                    "Ưu tiên ứng viên đã từng thực tập sinh (intern) tại công ty phần mềm."
                 ),
                 "title": "Python Developer Fresher",
                 "ai_mode": "deterministic_only",
@@ -165,17 +166,21 @@ def test_jd_setup_hides_track_level_and_note_showing_only_language_selector(tmp_
         assert created.status_code == 201, created.text
         analysis_id = created.json()["analysis_id"]
 
-        jd_vi = client.get(f"/setup?jd_analysis_id={analysis_id}&lang=vi")
+        # Even if ?level=intern is passed in query string, JD-extracted Fresher level wins in Phiên của bạn.
+        jd_vi = client.get(f"/setup?jd_analysis_id={analysis_id}&level=intern&lang=vi")
         assert jd_vi.status_code == 200
         visible_vi = re.sub(r"<script\b[^>]*>.*?</script>", "", jd_vi.text, flags=re.S)
         assert '<h2 id="configuration-heading" data-i18n="setup.language_heading">Ngôn ngữ</h2>' in visible_vi
         assert "Thông tin phỏng vấn" not in visible_vi
         assert "Dùng cho đề bài và câu trả lời" not in visible_vi
+        assert "Phiên 7 câu ưu tiên theo JD" not in visible_vi
+        assert "Bộ câu hỏi sẽ ưu tiên các kỹ năng cần luyện thêm được trích xuất từ JD của bạn." not in visible_vi
         assert 'id="session-language-help"' not in visible_vi
         assert '<select id="track-select"' not in visible_vi
         assert '<select id="level-select"' not in visible_vi
         assert '<input type="hidden" id="track-select" name="track" value="python_backend">' in visible_vi
         assert '<input type="hidden" id="level-select" name="level" value="fresher">' in visible_vi
+        assert '<span id="summary-level-text" data-jd-level-label="Fresher">Fresher</span>' in visible_vi
         assert '<select id="language-select" name="language">' in visible_vi
         assert "Tiếng Việt" in visible_vi
         assert "Tiếng Anh" in visible_vi
@@ -185,9 +190,27 @@ def test_jd_setup_hides_track_level_and_note_showing_only_language_selector(tmp_
         visible_en = re.sub(r"<script\b[^>]*>.*?</script>", "", jd_en.text, flags=re.S)
         assert '<h2 id="configuration-heading" data-i18n="setup.language_heading">Language</h2>' in visible_en
         assert "Interview details" not in visible_en
+        assert "7-question JD-focused session" not in visible_en
         assert 'id="session-language-help"' not in visible_en
         assert '<select id="track-select"' not in visible_en
         assert '<select id="level-select"' not in visible_en
+        assert '<span id="summary-level-text" data-jd-level-label="Fresher">Fresher</span>' in visible_en
+
+        # A JD explicitly for Intern shows Intern in Phiên của bạn.
+        created_intern = client.post(
+            "/api/jd-analyses",
+            json={
+                "raw_text": "Backend Intern (Java Spring Boot, PostgreSQL, REST API, JUnit).",
+                "title": "Java Backend Intern",
+                "ai_mode": "deterministic_only",
+            },
+        )
+        assert created_intern.status_code == 201, created_intern.text
+        intern_page = client.get(f"/setup?jd_analysis_id={created_intern.json()['analysis_id']}&lang=vi")
+        assert intern_page.status_code == 200
+        visible_intern = re.sub(r"<script\b[^>]*>.*?</script>", "", intern_page.text, flags=re.S)
+        assert '<h3 id="summary-track-text">Java Backend</h3>' in visible_intern
+        assert '<span id="summary-level-text" data-jd-level-label="Intern">Intern</span>' in visible_intern
 
         # Submitting JD setup form with English selected creates a 7-question English JD session.
         started = client.post(

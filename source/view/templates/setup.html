@@ -44,7 +44,6 @@
     <section class="v2-setup-jd-strip" role="region" aria-label="{{ 'Ngữ cảnh JD đang áp dụng' | tr }}" data-jd-setup-card>
       <div class="v2-setup-jd-strip__main">
         <div class="v2-setup-jd-strip__title-row">
-          <span class="v2-eyebrow-chip v2-setup-jd-strip__badge" data-setup-bi-vi="Phiên 7 câu ưu tiên theo JD" data-setup-bi-en="7-question JD-focused session">{{ '7-question JD-focused session' if active_lang == 'en' else 'Phiên 7 câu ưu tiên theo JD' }}</span>
           {% if jd_context %}
             <strong class="v2-setup-jd-strip__title">
               {{ 'Following JD:' if active_lang == 'en' else 'Theo JD:' }} {{ jd_context.display_title }}{% if jd_context.display_company %} · {{ jd_context.display_company }}{% endif %}
@@ -53,7 +52,6 @@
             <strong class="v2-setup-jd-strip__title" data-i18n-phrase="{{ 'Đang gắn trọng tâm từ bản phân tích JD' }}">{{ 'Đang gắn trọng tâm từ bản phân tích JD' | tr }}</strong>
           {% endif %}
         </div>
-        <p class="v2-setup-jd-strip__desc" data-i18n-phrase="{{ 'Bộ câu hỏi sẽ ưu tiên các kỹ năng cần luyện thêm được trích xuất từ JD của bạn.' }}">{{ 'Bộ câu hỏi sẽ ưu tiên các kỹ năng cần luyện thêm được trích xuất từ JD của bạn.' | tr }}</p>
         {% if jd_context and jd_context.priority_skills %}
           <div class="v2-setup-jd-strip__skills">
             <span class="v2-setup-jd-strip__skills-label" data-setup-bi-vi="Kỹ năng ưu tiên:" data-setup-bi-en="Priority skills:">{{ 'Priority skills:' if active_lang == 'en' else 'Kỹ năng ưu tiên:' }}</span>
@@ -186,7 +184,15 @@
       <h2 id="ticket-heading">{{ icon('jd', 23) }} <span data-i18n="setup.ticket">{{ t('setup.ticket') }}</span></h2>
       <div class="ticket-data" aria-live="polite" aria-atomic="true">
         <h3 id="summary-track-text">{{ 'Java' if selected_track == 'java_backend' else 'Python' }} Backend</h3>
-        <p><span id="summary-level-text">{{ 'Intern' if ui_is_intern else 'Fresher' }}</span> · <span id="summary-language">{{ t('setup.summary_lang_' ~ ('en' if selected_language == 'en' else 'vi')) }}</span></p>
+        {% if jd_analysis_id and not is_diagnostic %}
+          {% if jd_level_label %}
+            <p><span id="summary-level-text" data-jd-level-label="{{ jd_level_label }}">{{ jd_level_label }}</span> · <span id="summary-language">{{ t('setup.summary_lang_' ~ ('en' if selected_language == 'en' else 'vi')) }}</span></p>
+          {% else %}
+            <p><span id="summary-level-text" data-jd-level-label="" hidden></span><span id="summary-language">{{ t('setup.summary_lang_' ~ ('en' if selected_language == 'en' else 'vi')) }}</span></p>
+          {% endif %}
+        {% else %}
+          <p><span id="summary-level-text">{{ 'Intern' if ui_is_intern else 'Fresher' }}</span> · <span id="summary-language">{{ t('setup.summary_lang_' ~ ('en' if selected_language == 'en' else 'vi')) }}</span></p>
+        {% endif %}
         <p>{{ icon('chat') }} <span id="summary-mode-text">{{ t('setup.guided' if selected_timing == 'per_question' else 'setup.real') }}</span></p>
         <p>{{ icon('clock') }} <small data-i18n="setup.summary_duration">{{ t('setup.summary_duration') }}</small>
            <span id="summary-duration-text">{{ t('setup.seven_duration' if initial_q_count == 7 else 'setup.summary_duration_val') }}</span></p>
