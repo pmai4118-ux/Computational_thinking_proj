@@ -52,6 +52,42 @@
         "python_backend",
         "java_backend"
       ]
+    },
+    "algo.auto.priority_queue_heap_tiebreaker": {
+      "slug": "algo.auto.priority_queue_heap_tiebreaker",
+      "question_id_vi": "algo.auto.priority_queue_heap_tiebreaker.vi.v1",
+      "question_id_en": "algo.auto.priority_queue_heap_tiebreaker.en.v1",
+      "card_title_vi": "Hàng đợi ưu tiên với Heap và Tie-Breaker",
+      "card_summary_vi": "Phân tích cách triển khai hàng đợi ưu tiên, xử lý tie-breaker bằng bộ đếm và giải quyết bài toán xóa hoặc cập nhật phần tử trong heap.",
+      "card_title_en": "Priority Queue with Heap and Tie-Breaker",
+      "card_summary_en": "Analyze priority queue implementation details, handling tie-breakers with a sequence counter, and managing item removal/updates in heaps.",
+      "jd_topic_ids": [
+        "topic.algorithms.graphs_trees_heaps",
+        "topic.algorithms.ds_complexity"
+      ],
+      "python_runtime_specific": false,
+      "supported_tracks": [
+        "python_backend",
+        "java_backend"
+      ]
+    },
+    "case.auto.asyncio_queue_backpressure_deadlock": {
+      "slug": "case.auto.asyncio_queue_backpressure_deadlock",
+      "question_id_vi": "case.auto.asyncio_queue_backpressure_deadlock.vi.v1",
+      "question_id_en": "case.auto.asyncio_queue_backpressure_deadlock.en.v1",
+      "card_title_vi": "Backpressure và Deadlock trong Queue",
+      "card_summary_vi": "Phân tích tình trạng rò rỉ task_done() và bế tắc khi xử lý backpressure bất đồng bộ.",
+      "card_title_en": "Queue Backpressure and Deadlock",
+      "card_summary_en": "Analyze task_done() leaks and deadlocks during asynchronous backpressure handling.",
+      "jd_topic_ids": [
+        "topic.messaging.queues_webhooks_outbox",
+        "topic.db.transactions_concurrency_locks",
+        "topic.python.async_concurrency_gil"
+      ],
+      "python_runtime_specific": true,
+      "supported_tracks": [
+        "python_backend"
+      ]
     }
   }
 }

@@ -201,3 +201,17 @@ Registered Question IDs:
 - `review.c05.sql_query_parameterization.en.v1`
 - `review.auto.sql_identifier_interpolation_review.vi.v1`
 - `review.auto.sql_identifier_interpolation_review.en.v1`
+
+### Auto-Ingested Bilingual Pack (`pack_20261214_algo_priority_queue_heap_tiebreaker`)
+- Source: `source.auto.cpython_heapq_top_k_priority` (`Doc/library/heapq.rst` @ `852ec189784d6f11e6c2e29961d21b2ba4b59c68`, `PSF-2.0`)
+- Reviewer: `hoangtin3006` (`2026-12-14T05:15:44Z`)
+- Registered Question IDs:
+  - `algo.auto.priority_queue_heap_tiebreaker.vi.v1`
+  - `algo.auto.priority_queue_heap_tiebreaker.en.v1`
+
+### Auto-Ingested Bilingual Pack (`pack_20261214_case_asyncio_queue_backpressure_deadlock`)
+- Source: `source.auto.cpython_asyncio_queue_backpressure` (`Doc/library/asyncio-queue.rst` @ `d1a5b54abaca2b443c7642ef3a7be8e1cd077ae3`, `PSF-2.0`)
+- Reviewer: `hoangtin3006` (`2026-12-14T05:15:44Z`)
+- Registered Question IDs:
+  - `case.auto.asyncio_queue_backpressure_deadlock.vi.v1`
+  - `case.auto.asyncio_queue_backpressure_deadlock.en.v1`

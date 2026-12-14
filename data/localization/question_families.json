@@ -1020,6 +1020,46 @@
       "presentation_translation_version": "2026-12-11.1",
       "seed_equivalence_review": "existing_seed_metadata_only",
       "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "algo.auto.priority_queue_heap_tiebreaker.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "algo.auto.priority_queue_heap_tiebreaker.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.auto.priority_queue_heap_tiebreaker.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "algo.auto.priority_queue_heap_tiebreaker.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.auto.priority_queue_heap_tiebreaker.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-14",
+      "seed_equivalence_review": "auto_ingestion_bilingual_pair",
+      "english_display_adaptation_only": false
+    },
+    {
+      "family_id": "case.auto.asyncio_queue_backpressure_deadlock.vi.v1",
+      "variants": {
+        "vi": {
+          "id": "case.auto.asyncio_queue_backpressure_deadlock.vi.v1",
+          "version": 1,
+          "rubric_id": "rubric.auto.asyncio_queue_backpressure_deadlock.vi.v1",
+          "rubric_version": 1
+        },
+        "en": {
+          "id": "case.auto.asyncio_queue_backpressure_deadlock.en.v1",
+          "version": 1,
+          "rubric_id": "rubric.auto.asyncio_queue_backpressure_deadlock.en.v1",
+          "rubric_version": 1
+        }
+      },
+      "presentation_translation_version": "2026-12-14",
+      "seed_equivalence_review": "auto_ingestion_bilingual_pair",
+      "english_display_adaptation_only": false
     }
   ]
 }

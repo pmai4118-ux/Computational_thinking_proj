@@ -53,6 +53,40 @@
         "Preserve the method signature."
       ],
       "coding_mode": "required"
+    },
+    "algo.auto.priority_queue_heap_tiebreaker": {
+      "prompt_vi": "Thiết kế một lớp quản lý hàng đợi ưu tiên (PriorityQueueManager) bằng Java 17 sử dụng `PriorityQueue` kết hợp bộ đếm tuần tự để xử lý các tác vụ trùng độ ưu tiên (tie-breaker) và hỗ trợ cập nhật hoặc xóa tác vụ.",
+      "prompt_en": "Design a priority queue manager in Java 17 using `PriorityQueue` combined with a sequence counter for tie-breaking equal priorities, supporting task updates and safe removal.",
+      "code": "import java.util.*;\nimport java.util.concurrent.atomic.AtomicLong;\n\npublic class PriorityQueueManager<T> {\n    private static class Entry<T> implements Comparable<Entry<T>> {\n        int priority;\n        long sequence;\n        T task;\n        boolean removed;\n\n        Entry(int priority, long sequence, T task) {\n            this.priority = priority;\n            this.sequence = sequence;\n            this.task = task;\n            this.removed = false;\n        }\n\n        @Override\n        public int compareTo(Entry<T> other) {\n            int cmp = Integer.compare(this.priority, other.priority);\n            if (cmp != 0) return cmp;\n            return Long.compare(this.sequence, other.sequence);\n        }\n    }\n\n    private final PriorityQueue<Entry<T>> pq = new PriorityQueue<>();\n    private final Map<T, Entry<T>> finder = new HashMap<>();\n    private final AtomicLong counter = new AtomicLong(0);\n\n    public synchronized void addTask(T task, int priority) {\n        if (finder.containsKey(task)) {\n            removeTask(task);\n        }\n        Entry<T> entry = new Entry<>(priority, counter.incrementAndGet(), task);\n        finder.put(task, entry);\n        pq.add(entry);\n    }\n\n    public synchronized void removeTask(T task) {\n        Entry<T> entry = finder.remove(task);\n        if (entry != null) {\n            entry.removed = true;\n        }\n    }\n\n    public synchronized T popTask() {\n        while (!pq.isEmpty()) {\n            Entry<T> entry = pq.poll();\n            if (!entry.removed) {\n                finder.remove(entry.task);\n                return entry.task;\n            }\n        }\n        throw new NoSuchElementException(\"Priority queue is empty\");\n    }\n}",
+      "code_language": "java",
+      "starter_code_vi": "import java.util.*;\n\npublic class PriorityQueueManager<T> {\n    // Khai báo các thuộc tính và cấu trúc dữ liệu\n    public void addTask(T task, int priority) {\n        // Viết mã nguồn tại đây\n    }\n    public void removeTask(T task) {\n        // Viết mã nguồn tại đây\n    }\n}",
+      "starter_code_en": "import java.util.*;\n\npublic class PriorityQueueManager<T> {\n    // Declare fields and data structures\n    public void addTask(T task, int priority) {\n        // Implement here\n    }\n    public void removeTask(T task) {\n        // Implement here\n    }\n}",
+      "constraints_vi": [
+        "Sử dụng các cấu trúc dữ liệu chuẩn trong gói java.util như PriorityQueue và ConcurrentHashMap hoặc HashMap.",
+        "Xử lý ngoại lệ khi hàng đợi rỗng và đảm bảo tính đóng gói của đối tượng tác vụ."
+      ],
+      "constraints_en": [
+        "Use standard java.util collections such as PriorityQueue and HashMap.",
+        "Handle exceptions properly on empty queue operations and encapsulate task states."
+      ],
+      "coding_mode": "optional"
+    },
+    "case.auto.asyncio_queue_backpressure_deadlock": {
+      "prompt_vi": "Trong ứng dụng Java Spring Boot sử dụng ExecutorService và BlockingQueue có giới hạn, khi một worker gặp ngoại lệ RuntimeException trước khi gọi đếm lùi trạng thái hoàn thành (ví dụ: latch.countDown()), luồng chờ chính (await) sẽ bị treo vĩnh viễn. Hãy phân tích nguyên nhân, thiết kế cơ chế bảo toàn bất biến bằng khối try-finally, và viết unit test kiểm thử.",
+      "prompt_en": "In a Java Spring Boot application using ExecutorService and a bounded BlockingQueue, if a worker encounters a RuntimeException before decrementing completion state (e.g., latch.countDown()), the main waiting thread hangs indefinitely. Analyze the root cause, design invariant preservation via try-finally blocks, and write a unit test.",
+      "code": null,
+      "code_language": null,
+      "starter_code_vi": "public class QueueWorkerTask implements Runnable {\n    // TODO: Triển khai worker với try-finally đảm bảo countDown()\n}",
+      "starter_code_en": "public class QueueWorkerTask implements Runnable {\n    // TODO: Implement worker with try-finally ensuring countDown()\n}",
+      "constraints_vi": [
+        "Phải sử dụng khối try-finally cho mỗi tác vụ xử lý.",
+        "Không được để ngoại lệ làm rò rỉ trạng thái chờ."
+      ],
+      "constraints_en": [
+        "Must use try-finally blocks for every processing task.",
+        "Do not let exceptions leak waiting states."
+      ],
+      "coding_mode": "optional"
     }
   },
   "criterion_label_overrides": {},

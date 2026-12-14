@@ -3350,5 +3350,273 @@
       },
       "notes": "Bilingual (EN) Big Tech interview normalization for DSA / Array; provenance source.tech_interview_handbook.array_stack."
     }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.auto.priority_queue_heap_tiebreaker.vi.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.auto.cpython_heapq_top_k_priority",
+    "prompt": "Xét bài toán thiết kế một bộ quản lý hàng đợi ưu tiên (Priority Queue) dùng cấu trúc dữ liệu heap. Khi hai tác vụ có cùng mức ưu tiên (priority), tuple comparison có thể gây lỗi nếu tác vụ không hỗ trợ so sánh trực tiếp hoặc không đảm bảo tính ổn định (sort stability). Hãy giải thích cách dùng bộ đếm (counter) làm tie-breaker, phân tích độ phức tạp thời gian/không gian của thao tác thêm/xóa tác vụ, và đưa ra các test case biên cần thiết.",
+    "code": "from typing import Any, List, Tuple\nimport itertools\n\nclass PriorityQueueManager:\n    def __init__(self) -> None:\n        self.pq: List[List[Any]] = []\n        self.entry_finder: dict[Any, List[Any]] = {}\n        self.counter = itertools.count()\n        self.REMOVED = '<removed-task>'\n\n    def add_task(self, task: Any, priority: int = 0) -> None:\n        if task in self.entry_finder:\n            self.remove_task(task)\n        count = next(self.counter)\n        entry = [priority, count, task]\n        self.entry_finder[task] = entry\n        import heapq\n        heapq.heappush(self.pq, entry)\n\n    def remove_task(self, task: Any) -> None:\n        entry = self.entry_finder.pop(task, None)\n        if entry:\n            entry[2] = self.REMOVED\n\n    def pop_task(self) -> Any:\n        import heapq\n        while self.pq:\n            priority, count, task = heapq.heappop(self.pq)\n            if task is not self.REMOVED:\n                del self.entry_finder[task]\n                return task\n        raise KeyError('pop from an empty priority queue')",
+    "code_language": "python",
+    "constraints": [
+      "Độ phức tạp của thao tác thêm hoặc xóa tác vụ phải hiệu quả.",
+      "Cần xử lý được trường hợp cập nhật độ ưu tiên của một tác vụ đang chờ xử lý."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "class PriorityQueueManager:\n    def __init__(self):\n        pass\n    def add_task(self, task, priority=0):\n        pass\n    def remove_task(self, task):\n        pass",
+      "placeholder": "Viết câu trả lời của bạn ở đây..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_algo",
+      "summary": "Chuyển thể nội dung từ tài liệu heapq Python về việc giải quyết bài toán tie-breaker, wrapper class và lazy deletion trong hàng đợi ưu tiên cho nền tảng phỏng vấn thuật toán.",
+      "translator_id": "auto-ingestion-bot"
+    },
+    "rubric": {
+      "id": "rubric.auto.priority_queue_heap_tiebreaker.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "auto.priority_queue_heap_tiebreaker.vi.c1",
+          "criterion_type": "correctness_argument",
+          "label": "Lập luận tính đúng đắn và xử lý Tie-Breaker",
+          "expected_evidence": [
+            "Giải thích cách bộ đếm (counter) kết hợp với độ ưu tiên thành tuple 3 phần tử [priority, count, task] để đảm bảo so sánh luôn hợp lệ.",
+            "Mô tả cơ chế lazy deletion khi đánh dấu tác vụ là đã xóa ('<removed-task>') thay vì phá vỡ cấu trúc heap."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không giải thích được tie-breaker hoặc cơ chế đánh dấu xóa."
+            },
+            {
+              "score": 1,
+              "description": "Nói sơ qua về tuple nhưng chưa rõ cách duy trì tính ổn định hoặc xử lý lazy deletion."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích sắc sảo việc dùng counter làm tie-breaker để tránh lỗi so sánh tuple và cơ chế lazy deletion an toàn."
+            }
+          ],
+          "equivalent_answers": "Sử dụng entry count giúp phân biệt các phần tử trùng priority, tránh lỗi so sánh trực tiếp trên task."
+        },
+        {
+          "id": "auto.priority_queue_heap_tiebreaker.vi.c2",
+          "criterion_type": "complexity_analysis",
+          "label": "Phân tích độ phức tạp thời gian và không gian",
+          "expected_evidence": [
+            "Phân tích độ phức tạp thời gian của hàm add_task và pop_task là O(log n).",
+            "Phân tích độ phức tạp bộ nhớ phụ thuộc vào số lượng tác vụ trong heap và dictionary tra cứu O(n)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không đưa ra phân tích độ phức tạp hoặc phân tích sai hoàn toàn."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được O(log n) cho heap nhưng thiếu phân tích bộ nhớ cho dictionary hoặc ngược lại."
+            },
+            {
+              "score": 2,
+              "description": "Phân tích chính xác thời gian O(log n) cho heap push/pop và không gian O(n) cho entry_finder."
+            }
+          ],
+          "equivalent_answers": "Thời gian O(log n) do cấu trúc cây nhị phân heap, không gian lưu trữ dictionary và heap là O(n)."
+        },
+        {
+          "id": "auto.priority_queue_heap_tiebreaker.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Thiết kế Test Case biên",
+          "expected_evidence": [
+            "Đưa ra test case các tác vụ có cùng mức ưu tiên để kiểm tra tính ổn định (FIFO theo thứ tự thêm vào).",
+            "Đưa ra test case cập nhật độ ưu tiên của một tác vụ đang tồn tại và lấy ra khi heap chứa phần tử đã bị đánh dấu xóa."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không đưa ra test case hoặc test case không liên quan đến biên."
+            },
+            {
+              "score": 1,
+              "description": "Đưa ra test case cơ bản nhưng thiếu trường hợp trùng priority hoặc cập nhật giá trị."
+            },
+            {
+              "score": 2,
+              "description": "Đưa ra test case rõ ràng gồm: trùng priority test thứ tự FIFO, cập nhật priority task cũ, và xử lý lazy removal."
+            }
+          ],
+          "equivalent_answers": "Kiểm tra với các tác vụ trùng priority và kịch bản cập nhật task đang chờ."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable"
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "auto-ingestion-bot",
+      "reviewer_id": "hoangtin3006",
+      "reviewed_at": "2026-12-14T05:15:44Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      }
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.auto.priority_queue_heap_tiebreaker.en.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.auto.cpython_heapq_top_k_priority",
+    "prompt": "Consider designing a priority queue manager utilizing a heap data structure. When two tasks share equal priorities, tuple comparisons can fail if tasks lack a direct comparison order or sort stability. Explain how a sequence counter acts as a tie-breaker, analyze the time and auxiliary space complexity of queue operations, and specify essential boundary test cases.",
+    "code": "from typing import Any, List, Tuple\nimport itertools\n\nclass PriorityQueueManager:\n    def __init__(self) -> None:\n        self.pq: List[List[Any]] = []\n        self.entry_finder: dict[Any, List[Any]] = {}\n        self.counter = itertools.count()\n        self.REMOVED = '<removed-task>'\n\n    def add_task(self, task: Any, priority: int = 0) -> None:\n        if task in self.entry_finder:\n            self.remove_task(task)\n        count = next(self.counter)\n        entry = [priority, count, task]\n        self.entry_finder[task] = entry\n        import heapq\n        heapq.heappush(self.pq, entry)\n\n    def remove_task(self, task: Any) -> None:\n        entry = self.entry_finder.pop(task, None)\n        if entry:\n            entry[2] = self.REMOVED\n\n    def pop_task(self) -> Any:\n        import heapq\n        while self.pq:\n            priority, count, task = heapq.heappop(self.pq)\n            if task is not self.REMOVED:\n                del self.entry_finder[task]\n                return task\n        raise KeyError('pop from an empty priority queue')",
+    "code_language": "python",
+    "constraints": [
+      "Task insertion, removal, and retrieval operations must be efficient.",
+      "The implementation must safely handle priority updates for pending tasks."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "class PriorityQueueManager:\n    def __init__(self):\n        pass\n    def add_task(self, task, priority=0):\n        pass\n    def remove_task(self, task):\n        pass",
+      "placeholder": "Write your explanation here..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_algo",
+      "summary": "Adapted Python heapq documentation regarding tie-breakers, wrapper classes, and lazy deletion in priority queues for an algorithmic interview platform.",
+      "translator_id": "auto-ingestion-bot"
+    },
+    "rubric": {
+      "id": "rubric.auto.priority_queue_heap_tiebreaker.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "auto.priority_queue_heap_tiebreaker.en.c1",
+          "criterion_type": "correctness_argument",
+          "label": "Correctness Argument & Tie-Breaker Mechanism",
+          "expected_evidence": [
+            "Explain how combining priority and a sequence counter into a 3-element tuple [priority, count, task] ensures safe and deterministic comparisons.",
+            "Describe the lazy deletion mechanism marking tasks as removed ('<removed-task>') to preserve heap invariants."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Fails to explain tie-breakers or lazy deletion."
+            },
+            {
+              "score": 1,
+              "description": "Mentions tuples or removal briefly without detailing stability or invariant preservation."
+            },
+            {
+              "score": 2,
+              "description": "Cleary explains the sequence counter tie-breaker preventing comparison errors and safe lazy removal."
+            }
+          ],
+          "equivalent_answers": "Using entry counts prevents direct task comparisons when priorities tie, and marking entries lazily avoids breaking heap structure."
+        },
+        {
+          "id": "auto.priority_queue_heap_tiebreaker.en.c2",
+          "criterion_type": "complexity_analysis",
+          "label": "Time & Auxiliary Space Complexity Analysis",
+          "expected_evidence": [
+            "Analyze that adding and popping tasks operate in O(log n) time due to heap adjustments.",
+            "Analyze that auxiliary space complexity is O(n) to store entries in both the heap list and dictionary."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Omits complexity analysis or provides incorrect bounds."
+            },
+            {
+              "score": 1,
+              "description": "States O(log n) for heap operations but omits memory analysis."
+            },
+            {
+              "score": 2,
+              "description": "Accurately derives O(log n) time for push/pop and O(n) auxiliary space for the dictionary and heap."
+            }
+          ],
+          "equivalent_answers": "Time complexity is logarithmic O(log n) per operation, space complexity is linear O(n)."
+        },
+        {
+          "id": "auto.priority_queue_heap_tiebreaker.en.c3",
+          "criterion_type": "test_design",
+          "label": "Boundary Test Case Design",
+          "expected_evidence": [
+            "Provide test cases with tasks having identical priorities to verify FIFO sort stability.",
+            "Provide test cases for updating existing task priorities and popping when stale removed elements populate the heap."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Provides no test cases or irrelevant examples."
+            },
+            {
+              "score": 1,
+              "description": "Provides basic insertion tests but misses priority ties or update scenarios."
+            },
+            {
+              "score": 2,
+              "description": "Provides comprehensive test cases covering equal priority FIFO ordering, priority updates, and lazy removal."
+            }
+          ],
+          "equivalent_answers": "Test with duplicate priority items and pending task priority modifications."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable"
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "auto-ingestion-bot",
+      "reviewer_id": "hoangtin3006",
+      "reviewed_at": "2026-12-14T05:15:44Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      }
+    }
   }
 ]

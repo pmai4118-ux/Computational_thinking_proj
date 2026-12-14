@@ -19,24 +19,32 @@ def test_bilingual_question_bank_api_and_page(tmp_path) -> None:
             "DATABASE_PATH": str(tmp_path / "bilingual_qb.sqlite3"),
         }
     )
+    catalog, issues = QuestionBankService().validate()
+    assert not issues
+    expected_total = len(catalog.questions)
+    expected_vi = sum(1 for q in catalog.questions if q.language == "vi")
+    expected_en = sum(1 for q in catalog.questions if q.language == "en")
+    assert expected_total >= 106
+    assert expected_vi == expected_en
+
     app = create_app(settings=settings)
     with TestClient(app) as client:
         res_all = client.get("/api/questions")
         assert res_all.status_code == 200
         data_all = res_all.json()
-        assert data_all["total"] == 102
-        assert len(data_all["questions"]) == 102
+        assert data_all["total"] == expected_total
+        assert len(data_all["questions"]) == expected_total
 
         res_vi = client.get("/api/questions?language=vi")
         assert res_vi.status_code == 200
         data_vi = res_vi.json()
-        assert data_vi["total"] == 51
+        assert data_vi["total"] == expected_vi
         assert all(q["language"] == "vi" for q in data_vi["questions"])
 
         res_en = client.get("/api/questions?language=en")
         assert res_en.status_code == 200
         data_en = res_en.json()
-        assert data_en["total"] == 51
+        assert data_en["total"] == expected_en
         assert all(q["language"] == "en" for q in data_en["questions"])
 
         res_oop = client.get("/api/questions?search=Python%20Core")

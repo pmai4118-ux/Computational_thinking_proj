@@ -81,3 +81,17 @@ copyright notices are preserved below.
 - License: `CC-BY-SA-4.0` — `https://github.com/OWASP/CheatSheetSeries/blob/9a91ba5afc717829ef2dbc1b97feeaad65cc7510/LICENSE`
 - Copyright Notice: Copyright (c) OWASP Foundation. Adapted material is shared under Creative Commons Attribution-ShareAlike 4.0 International (CC-BY-SA-4.0).
 - Approved Questions: `review.auto.sql_identifier_interpolation_review.vi.v1`, `review.auto.sql_identifier_interpolation_review.en.v1`
+
+### Auto-ingested Source (`source.auto.cpython_heapq_top_k_priority`)
+- URL: `https://github.com/python/cpython/blob/852ec189784d6f11e6c2e29961d21b2ba4b59c68/Doc/library/heapq.rst`
+- File: `Doc/library/heapq.rst` @ commit `852ec189784d6f11e6c2e29961d21b2ba4b59c68`
+- License: `PSF-2.0` — `https://github.com/python/cpython/blob/852ec189784d6f11e6c2e29961d21b2ba4b59c68/LICENSE`
+- Copyright Notice: Copyright (c) 2001-2026 Python Software Foundation; All Rights Reserved. Licensed under the PSF License Agreement Version 2.
+- Approved Questions: `algo.auto.priority_queue_heap_tiebreaker.vi.v1`, `algo.auto.priority_queue_heap_tiebreaker.en.v1`
+
+### Auto-ingested Source (`source.auto.cpython_asyncio_queue_backpressure`)
+- URL: `https://github.com/python/cpython/blob/d1a5b54abaca2b443c7642ef3a7be8e1cd077ae3/Doc/library/asyncio-queue.rst`
+- File: `Doc/library/asyncio-queue.rst` @ commit `d1a5b54abaca2b443c7642ef3a7be8e1cd077ae3`
+- License: `PSF-2.0` — `https://github.com/python/cpython/blob/d1a5b54abaca2b443c7642ef3a7be8e1cd077ae3/LICENSE`
+- Copyright Notice: Copyright (c) 2001-2026 Python Software Foundation; All Rights Reserved. Licensed under the PSF License Agreement Version 2.
+- Approved Questions: `case.auto.asyncio_queue_backpressure_deadlock.vi.v1`, `case.auto.asyncio_queue_backpressure_deadlock.en.v1`

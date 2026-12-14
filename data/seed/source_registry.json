@@ -340,5 +340,53 @@
       "required_notice": "Copyright (c) OWASP Foundation. Adapted material is shared under Creative Commons Attribution-ShareAlike 4.0 International (CC-BY-SA-4.0).",
       "status": "verified"
     }
+  },
+  {
+    "schema_version": "source-record/0.1-proposal",
+    "example_only": false,
+    "id": "source.auto.cpython_heapq_top_k_priority",
+    "title": "python/cpython — Min-heap invariant, selecting top-k highest-priority backend tasks from a stream, tie-breaking, and O(n log k) vs O(n log n) complexity",
+    "url": "https://github.com/python/cpython/blob/852ec189784d6f11e6c2e29961d21b2ba4b59c68/Doc/library/heapq.rst",
+    "file_path": "Doc/library/heapq.rst",
+    "revision": "852ec189784d6f11e6c2e29961d21b2ba4b59c68",
+    "authors": [
+      "Python Software Foundation",
+      "CPython Documentation Contributors"
+    ],
+    "collected_at": "2026-12-14T05:07:34Z",
+    "original_language": "en",
+    "original_content": {
+      "question_text": "heappush(hi, heappushpop_max(lo, x))\n                yield (lo[0] + hi[0]) / 2\n\nFor example::\n\n    >>> list(running_median([5.0, 9.0, 4.0, 12.0, 8.0, 9.0]))\n    [5.0, 7.0, 5.0, 7.0, 8.0, 8.5]\n\n\nPriority Queue Implementation Notes\n-----------------------------------\n\nA `priority queue <https://en.wikipedia.org/wiki/Priority_queue>`_ is common use\nfor a heap, and it presents several implementation challenges:\n\n* Sort stability:  how do you get two tasks with equal priorities to be returned\n  in the order they were originally added?\n\n* Tuple comparison breaks for (priority, task) pairs if the priorities are equal\n  and the tasks do not have a default comparison order.\n\n* If the priority of a task changes, how do you move it to a new position in\n  the heap?\n\n* Or if a pending task needs to be deleted, how do you find it and remove it\n  from the queue?\n\nA solution to the first two challenges is to store entries as 3-element list\nincluding the priority, an entry count, and the task.  The entry count serves as\na tie-breaker so that two tasks with the same priority are returned in the order\nthey were added. And since no two entry counts are the same, the tuple\ncomparison will never attempt to directly compare two tasks.\n\nAnother solution to the problem of non-comparable tasks is to create a wrapper\nclass that ignores the task item and only compares the priority field::\n\n    from dataclasses import dataclass, field\n    from typing import Any\n\n    @dataclass(order=True)\n    class PrioritizedItem:\n        priority: int\n        item: Any=field(compare=False)\n\nThe remaining challenges revolve around finding a pending task and making\nchanges to its priority or removing it entirely.  Finding a task can be done\nwith a dictionary pointing to an entry in the queue.\n\nRemoving the entry or changing its priority is more difficult because it would\nbreak the heap structure invariants.  So, a possible solution is to mark the\nentry as removed and add a new entry with the revised priority::\n\n    pq = []                         # list of entries arranged in a heap\n    entry_finder = {}               # mapping of tasks to entries\n    REMOVED = '<removed-task>'      # placeholder for a removed task\n    counter = itertools.count()     # unique sequence count\n\n    def add_task(task, priority=0):\n        'Add a new task or update the priority of an existing task'\n        if task in entry_finder:\n            remove_task(task)\n        count = next(counter)\n        entry = [priority, count, task]\n        entry_finder[task] = entry\n        heappush(pq, entry)\n\n    def remove_task(tas"
+    },
+    "license": {
+      "spdx_id": "PSF-2.0",
+      "url": "https://github.com/python/cpython/blob/852ec189784d6f11e6c2e29961d21b2ba4b59c68/LICENSE",
+      "required_notice": "Copyright (c) 2001-2026 Python Software Foundation; All Rights Reserved. Licensed under the PSF License Agreement Version 2.",
+      "status": "verified"
+    }
+  },
+  {
+    "schema_version": "source-record/0.1-proposal",
+    "example_only": false,
+    "id": "source.auto.cpython_asyncio_queue_backpressure",
+    "title": "python/cpython — Bounded asyncio.Queue backpressure, worker failure before task_done(), preventing join() deadlock, and graceful shutdown",
+    "url": "https://github.com/python/cpython/blob/d1a5b54abaca2b443c7642ef3a7be8e1cd077ae3/Doc/library/asyncio-queue.rst",
+    "file_path": "Doc/library/asyncio-queue.rst",
+    "revision": "d1a5b54abaca2b443c7642ef3a7be8e1cd077ae3",
+    "authors": [
+      "Python Software Foundation",
+      "CPython Documentation Contributors"
+    ],
+    "collected_at": "2026-12-14T05:07:33Z",
+    "original_language": "en",
+    "original_content": {
+      "question_text": ".. currentmodule:: asyncio\n\n.. _asyncio-queues:\n\n======\nQueues\n======\n\n**Source code:** :source:`Lib/asyncio/queues.py`\n\n------------------------------------------------\n\nasyncio queues are designed to be similar to classes of the\n:mod:`queue` module.  Although asyncio queues are not thread-safe,\nthey are designed to be used specifically in async/await code.\n\nNote that methods of asyncio queues don't have a *timeout* parameter;\nuse :func:`asyncio.wait_for` function to do queue operations with a\ntimeout.\n\nSee also the `Examples`_ section below.\n\nQueue\n=====\n\n.. class:: Queue(maxsize=0)\n\n   A first in, first out (FIFO) queue.\n\n   If *maxsize* is less than or equal to zero, the queue size is\n   infinite.  If it is an integer greater than ``0``, then\n   ``await put()`` blocks when the queue reaches *maxsize*\n   until an item is removed by :meth:`get`.\n\n   Unlike the standard library threading :mod:`queue`, the size of\n   the queue is always known and can be returned by calling the\n   :meth:`qsize` method.\n\n   .. versionchanged:: 3.10\n      Removed the *loop* parameter.\n\n\n   This class is :ref:`not thread safe <asyncio-multithreading>`.\n\n   .. attribute:: maxsize\n\n      Number of items allowed in the queue.\n\n   .. method:: empty()\n\n      Return ``True`` if the queue is empty, ``False`` otherwise.\n\n   .. method:: full()\n\n      Return ``True`` if there are :attr:`maxsize` items in the queue.\n\n      If the queue was initialized with ``maxsize=0`` (the default),\n      then :meth:`full` never returns ``True``.\n\n   .. method:: get()\n      :async:\n\n      Remove and return an item from the queue. If queue is empty,\n      wait until an item is available.\n\n      Raises :exc:`QueueShutDown` if the queue has been shut down and\n      is empty, or if the queue has been shut down immediately.\n\n   .. method:: get_nowait()\n\n      Return an item if one is immediately available, else raise\n      :exc:`QueueEmpty`.\n\n      Raises :exc:`QueueShutDown` if the queue has been shut down and is empty.\n\n   .. method:: join()\n      :async:\n\n      Block until all items in the queue have been received and processed.\n\n      The count of unfinished tasks goes up whenever an item is added\n      to the queue. The count goes down whenever a consumer coroutine calls\n      :meth:`task_done` to indicate that the item was retrieved and all\n      work on it is complete.  When the count of unfinished tasks drops\n      to zero, :meth:`join` unblocks.\n\n   .. method:: put(item)\n      :async:\n\n      Put an item into the queue. If the queue is full, wait until a\n      free slot is available before adding"
+    },
+    "license": {
+      "spdx_id": "PSF-2.0",
+      "url": "https://github.com/python/cpython/blob/d1a5b54abaca2b443c7642ef3a7be8e1cd077ae3/LICENSE",
+      "required_notice": "Copyright (c) 2001-2026 Python Software Foundation; All Rights Reserved. Licensed under the PSF License Agreement Version 2.",
+      "status": "verified"
+    }
   }
 ]

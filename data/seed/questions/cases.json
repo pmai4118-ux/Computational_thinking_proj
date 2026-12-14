@@ -4030,5 +4030,309 @@
       },
       "notes": "Bilingual (EN) Big Tech interview normalization for DSA / Backend; provenance source.system_design_primer."
     }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.auto.asyncio_queue_backpressure_deadlock.vi.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.auto.cpython_asyncio_queue_backpressure",
+    "prompt": "Xét một hệ thống xử lý bất đồng bộ sử dụng hàng đợi có giới hạn (`Queue(maxsize=N)`). Khi các worker tiêu thụ dữ liệu từ hàng đợi gặp ngoại lệ đột ngột và kết thúc trước khi gọi `task_done()`, tiến trình gọi `await queue.join()` sẽ bị bế tắc vĩnh viễn (hang) vì bộ đếm `unfinished_tasks` không bao giờ giảm về 0. Hãy phân tích nguyên nhân gốc rễ, đề xuất cơ chế an toàn để đảm bảo `task_done()` luôn được gọi kể cả khi xảy ra lỗi worker, và thiết kế kịch bản kiểm thử mô phỏng hiện tượng này.",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "Không được bỏ sót việc gọi task_done() trong các khối try-finally.",
+      "Phải xử lý đúng hiện tượng tràn hàng đợi (backpressure) khi queue đầy."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": null,
+      "placeholder": "Viết phân tích chi tiết, giải pháp invariant và mã kiểm thử tại đây..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "Chuyển thể từ tài liệu asyncio-queue của CPython về quản lý backpressure, xử lý lỗi worker trước task_done() và ngăn chặn treo join().",
+      "translator_id": "auto-ingestion-bot"
+    },
+    "rubric": {
+      "id": "rubric.auto.asyncio_queue_backpressure_deadlock.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "auto.asyncio_queue_backpressure_deadlock.vi.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Phân tích nguyên nhân gốc rễ lỗi treo join()",
+          "expected_evidence": [
+            "Giải thích cách bộ đếm unfinished_tasks tăng khi put() và giảm khi task_done().",
+            "Chỉ ra hậu quả khi worker gặp ngoại lệ chưa bắt khiến task_done() bị bỏ qua."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không giải thích được cơ chế hoạt động của unfinished_tasks hay nguyên nhân gây bế tắc."
+            },
+            {
+              "score": 1,
+              "description": "Nói chung chung về lỗi worker nhưng không gắn liền với bộ đếm task_done() và join()."
+            },
+            {
+              "score": 2,
+              "description": "Phân tích chính xác cơ chế tăng giảm unfinished_tasks và hiện tượng treo khi ngoại lệ làm đứt quãng luồng gọi task_done()."
+            }
+          ],
+          "equivalent_answers": "Mô tả việc bộ đếm unfinished_tasks không về 0 do thiếu task_done khi exception xảy ra."
+        },
+        {
+          "id": "auto.asyncio_queue_backpressure_deadlock.vi.c2",
+          "criterion_type": "invariant_preservation",
+          "label": "Bảo toàn bất biến qua cấu trúc try-finally",
+          "expected_evidence": [
+            "Áp dụng cấu trúc try...finally để đảm bảo task_done() luôn thực thi.",
+            "Xử lý ngoại lệ an toàn bên trong worker mà không làm sập vòng lặp tiêu thụ."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Đặt task_done() ở cuối hàm mà không có cơ chế bảo vệ bằng try-finally."
+            },
+            {
+              "score": 1,
+              "description": "Có dùng try-finally nhưng quên bắt ngoại lệ bên trong khiến worker bị hủy."
+            },
+            {
+              "score": 2,
+              "description": "Thiết kế chuẩn mực với try-finally bọc quanh logic xử lý item và gọi task_done() chắc chắn."
+            }
+          ],
+          "equivalent_answers": "Sử dụng khối try...finally cho mỗi item lấy từ queue để chắc chắn gọi task_done."
+        },
+        {
+          "id": "auto.asyncio_queue_backpressure_deadlock.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Thiết kế kiểm thử xác thực deadlock và backpressure",
+          "expected_evidence": [
+            "Viết kịch bản test giả lập worker văng lỗi và kiểm tra queue.join() có kết thúc hoặc timeout không.",
+            "Kiểm chứng hành vi chặn put() khi queue đạt maxsize (backpressure)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không có kịch bản kiểm thử hoặc chỉ viết test chay không kiểm tra timeout."
+            },
+            {
+              "score": 1,
+              "description": "Viết test cơ bản nhưng bỏ qua kiểm tra backpressure khi queue đầy."
+            },
+            {
+              "score": 2,
+              "description": "Thiết kế test đầy đủ, kiểm tra cả ngoại lệ worker và hành vi chặn put() khi đầy queue."
+            }
+          ],
+          "equivalent_answers": "Xây dựng test case bất đồng bộ mô phỏng lỗi worker kèm cơ chế asyncio.wait_for kiểm tra join."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable"
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "auto-ingestion-bot",
+      "reviewer_id": "hoangtin3006",
+      "reviewed_at": "2026-12-14T05:15:44Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      }
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "Hệ thống chạy các worker bất đồng bộ xử lý message từ Queue có maxsize cố định.",
+        "Các worker có thể gặp lỗi ngoại lệ do dữ liệu đầu vào không hợp lệ."
+      ],
+      "core_invariants": [
+        "Mỗi item được lấy ra bằng get() phải được phản hồi bằng task_done() đúng một lần.",
+        "Bộ đếm unfinished_tasks phải phản ánh chính xác số lượng item chưa hoàn thành."
+      ],
+      "decision_focus": [
+        "Sử dụng khối try-finally để bảo vệ lệnh task_done() trước mọi ngoại lệ.",
+        "Kiểm tra timeout khi join() để tránh treo toàn bộ tiến trình ứng dụng."
+      ],
+      "reference_notes": [
+        "Dựa trên tài liệu asyncio-queue về quản lý task_done và join.",
+        "Tránh việc worker crash làm hỏng toàn bộ cơ chế đồng bộ hóa."
+      ]
+    }
+  },
+  {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.auto.asyncio_queue_backpressure_deadlock.en.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.auto.cpython_asyncio_queue_backpressure",
+    "prompt": "Consider an asynchronous processing system utilizing a bounded queue (`Queue(maxsize=N)`). If consumer workers encounter sudden exceptions and terminate before invoking `task_done()`, calls to `await queue.join()` will hang indefinitely because the `unfinished_tasks` counter never drops to zero. Analyze the root cause, propose an invariant-preserving architecture ensuring `task_done()` is always invoked despite worker errors, and design a reproducible verification test.",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "Never omit calling task_done() within try-finally constructs.",
+      "Properly handle queue backpressure when the queue reaches maxsize."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": null,
+      "placeholder": "Write detailed analysis, invariant solution, and verification tests here..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "Adapted from CPython's asyncio-queue documentation regarding backpressure, worker failure before task_done(), and preventing join() deadlock.",
+      "translator_id": "auto-ingestion-bot"
+    },
+    "rubric": {
+      "id": "rubric.auto.asyncio_queue_backpressure_deadlock.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "auto.asyncio_queue_backpressure_deadlock.en.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Root Cause Analysis of join() Deadlock",
+          "expected_evidence": [
+            "Explain how unfinished_tasks increments on put() and decrements on task_done().",
+            "Identify the consequence when an unhandled worker exception bypasses task_done()."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Fails to explain unfinished_tasks mechanics or the cause of the deadlock."
+            },
+            {
+              "score": 1,
+              "description": "Mentions worker failures generally but fails to connect them to task_done and join."
+            },
+            {
+              "score": 2,
+              "description": "Accurately analyzes unfinished_tasks counter behavior and deadlock when exceptions skip task_done."
+            }
+          ],
+          "equivalent_answers": "Explaining that unfinished_tasks does not reach zero due to missing task_done calls on error."
+        },
+        {
+          "id": "auto.asyncio_queue_backpressure_deadlock.en.c2",
+          "criterion_type": "invariant_preservation",
+          "label": "Invariant Preservation via try-finally",
+          "expected_evidence": [
+            "Apply try...finally structures to guarantee task_done() execution.",
+            "Handle internal worker exceptions safely without crashing the consumer loop."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Places task_done() at the end without try-finally protection."
+            },
+            {
+              "score": 1,
+              "description": "Uses try-finally but misses catching exceptions inside, crashing the worker."
+            },
+            {
+              "score": 2,
+              "description": "Designs robust try-finally blocks around item processing ensuring task_done is always called."
+            }
+          ],
+          "equivalent_answers": "Using try...finally blocks for every item fetched from the queue to ensure task_done is invoked."
+        },
+        {
+          "id": "auto.asyncio_queue_backpressure_deadlock.en.c3",
+          "criterion_type": "test_design",
+          "label": "Deadlock and Backpressure Verification Test Design",
+          "expected_evidence": [
+            "Write test scripts simulating failing workers and verifying if queue.join() deadlocks or times out.",
+            "Verify put() blocking behavior when queue reaches maxsize (backpressure)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "No test script provided or missing timeout checks."
+            },
+            {
+              "score": 1,
+              "description": "Basic test provided but ignores backpressure validation when full."
+            },
+            {
+              "score": 2,
+              "description": "Comprehensive test design covering worker exceptions and full-queue backpressure blocking."
+            }
+          ],
+          "equivalent_answers": "Constructing async test cases simulating worker errors combined with asyncio.wait_for for join."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable"
+      }
+    },
+    "review": {
+      "status": "approved",
+      "curator_id": "auto-ingestion-bot",
+      "reviewer_id": "hoangtin3006",
+      "reviewed_at": "2026-12-14T05:15:44Z",
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": true,
+        "rubric_levels_distinct": true,
+        "equivalent_answers_checked": true,
+        "review_cases_checked": true
+      }
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "System runs asynchronous workers consuming messages from a bounded Queue.",
+        "Workers may encounter exceptions caused by invalid payload data."
+      ],
+      "core_invariants": [
+        "Every item retrieved via get() must be acknowledged via task_done() exactly once.",
+        "The unfinished_tasks counter must accurately reflect pending workloads."
+      ],
+      "decision_focus": [
+        "Use try-finally blocks to protect task_done() against all exceptions.",
+        "Incorporate timeout checks on join() to prevent application-wide hangs."
+      ],
+      "reference_notes": [
+        "Grounded in asyncio-queue documentation on task_done and join coordination.",
+        "Prevents worker crashes from corrupting synchronization primitives."
+      ]
+    }
   }
 ]

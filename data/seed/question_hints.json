@@ -6502,6 +6502,142 @@
           "model_id": "gemini-3.8-flash-medium"
         }
       ]
+    },
+    "algo.auto.priority_queue_heap_tiebreaker.vi.v1": {
+      "question_id": "algo.auto.priority_queue_heap_tiebreaker.vi.v1",
+      "model_id": "gemini:gemini-3.5-flash-lite",
+      "prompt_version": "auto-ingestion/1",
+      "hints": [
+        {
+          "question_id": "algo.auto.priority_queue_heap_tiebreaker.vi.v1",
+          "level": 1,
+          "title": "Bản chất của Tie-Breaker",
+          "content": "Khi hai phần tử có cùng priority, Python sẽ cố gắng so sánh phần tử thứ hai trong tuple. Nếu task không so sánh được, ta cần một bộ đếm tăng dần.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "algo.auto.priority_queue_heap_tiebreaker.vi.v1",
+          "level": 2,
+          "title": "Cơ chế Xóa Phần tử trong Heap",
+          "content": "Thay vì tìm và khôi phục lại vị trí cấu trúc heap khi xóa giữa chừng (rất tốn kém), hãy dùng dictionary để ánh xạ và đánh dấu placeholder.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "algo.auto.priority_queue_heap_tiebreaker.vi.v1",
+          "level": 3,
+          "title": "Xử lý Lazy Deletion trong vòng lặp Pop",
+          "content": "Trong hàm lấy phần tử ra, nếu gặp task bị đánh dấu là đã xóa, hãy tiếp tục gọi heappop cho đến khi tìm thấy task hợp lệ.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        }
+      ]
+    },
+    "algo.auto.priority_queue_heap_tiebreaker.en.v1": {
+      "question_id": "algo.auto.priority_queue_heap_tiebreaker.en.v1",
+      "model_id": "gemini:gemini-3.5-flash-lite",
+      "prompt_version": "auto-ingestion/1",
+      "hints": [
+        {
+          "question_id": "algo.auto.priority_queue_heap_tiebreaker.en.v1",
+          "level": 1,
+          "title": "Nature of Tie-Breakers",
+          "content": "When priorities match, Python compares the next tuple element. A monotonically increasing counter guarantees unique comparisons.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "algo.auto.priority_queue_heap_tiebreaker.en.v1",
+          "level": 2,
+          "title": "Handling Heap Deletions",
+          "content": "Splicing arbitrary elements out of a heap breaks invariants. Instead, map tasks via a dictionary and use placeholder markers.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "algo.auto.priority_queue_heap_tiebreaker.en.v1",
+          "level": 3,
+          "title": "Processing Lazy Deletion during Pop",
+          "content": "During pop operations, loop until you encounter a valid, non-removed task while discarding stale entries.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        }
+      ]
+    },
+    "case.auto.asyncio_queue_backpressure_deadlock.vi.v1": {
+      "question_id": "case.auto.asyncio_queue_backpressure_deadlock.vi.v1",
+      "model_id": "gemini:gemini-3.5-flash-lite",
+      "prompt_version": "auto-ingestion/1",
+      "hints": [
+        {
+          "question_id": "case.auto.asyncio_queue_backpressure_deadlock.vi.v1",
+          "level": 1,
+          "title": "Hiểu về unfinished_tasks",
+          "content": "Hãy xem lại cách phương thức put() làm tăng bộ đếm và task_done() làm giảm bộ đếm này.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "case.auto.asyncio_queue_backpressure_deadlock.vi.v1",
+          "level": 2,
+          "title": "Sử dụng try-finally",
+          "content": "Đặt logic xử lý item bên trong khối try và gọi queue.task_done() trong khối finally để không bị bỏ sót khi có lỗi.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "case.auto.asyncio_queue_backpressure_deadlock.vi.v1",
+          "level": 3,
+          "title": "Kiểm soát Timeout",
+          "content": "Khi kiểm thử hàm join(), hãy kết hợp asyncio.wait_for() để phát hiện ngay lập tức hiện tượng treo bế tắc.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        }
+      ]
+    },
+    "case.auto.asyncio_queue_backpressure_deadlock.en.v1": {
+      "question_id": "case.auto.asyncio_queue_backpressure_deadlock.en.v1",
+      "model_id": "gemini:gemini-3.5-flash-lite",
+      "prompt_version": "auto-ingestion/1",
+      "hints": [
+        {
+          "question_id": "case.auto.asyncio_queue_backpressure_deadlock.en.v1",
+          "level": 1,
+          "title": "Understand unfinished_tasks",
+          "content": "Review how put() increments the internal counter and task_done() decrements it.",
+          "kind": "concept",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "case.auto.asyncio_queue_backpressure_deadlock.en.v1",
+          "level": 2,
+          "title": "Utilize try-finally",
+          "content": "Wrap your item processing logic in a try block and put queue.task_done() inside the finally block.",
+          "kind": "approach",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        },
+        {
+          "question_id": "case.auto.asyncio_queue_backpressure_deadlock.en.v1",
+          "level": 3,
+          "title": "Control Timeouts",
+          "content": "When testing join(), combine it with asyncio.wait_for() to immediately detect hanging deadlocks.",
+          "kind": "syntax_edge_case",
+          "source": "ai_generated",
+          "model_id": "gemini:gemini-3.5-flash-lite"
+        }
+      ]
     }
   }
 }
