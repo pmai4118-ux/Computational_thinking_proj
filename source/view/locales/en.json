@@ -2262,7 +2262,7 @@
   "auth.otp_bounced_alert": "This email address does not exist or cannot receive mail (delivery bounced). Click Edit email address to register again.",
   "auth.otp_edit_email": "Edit email address",
   "auth.otp_delivery_note": "If no email arrives within 1–2 minutes (including Spam), the address may be incorrect or does not exist.",
-  "workspace.leave_choice": "Save your draft to continue later, or discard the unsubmitted draft. Submitted answers are kept.",
+  "workspace.leave_choice": "Save to continue this session later, or exit without saving to start a new session. Previously submitted answers are kept.",
   "workspace.save_exit": "Save and exit",
   "workspace.discard_exit": "Exit without saving",
   "workspace.discard_failed": "Could not discard the draft. Please retry.",

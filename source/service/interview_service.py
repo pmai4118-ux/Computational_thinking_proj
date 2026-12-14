@@ -900,6 +900,27 @@ class InterviewService:
         except AnswerLockedError as error:
             raise InvalidSessionStateError(str(error)) from error
 
+    def discard_session(
+        self, *, session_id: SessionId, owner_token_hash: str,
+        question_ref: VersionedRef[QuestionId],
+    ) -> Session | None:
+        try:
+            session = self._require_owned_session(session_id=session_id, owner_token_hash=owner_token_hash)
+        except SessionNotFoundError:
+            # A successful discard may have removed an empty session before a retry.
+            return None
+        if session.state is not SessionState.IN_PROGRESS:
+            return session
+        if session.current_question_ref != question_ref:
+            raise InvalidSessionStateError("Câu hỏi hiện tại đã thay đổi; hãy tải lại trước khi thoát.")
+        try:
+            stored = self._session_repo.discard_session(session_id, question_ref)
+        except AnswerLockedError as error:
+            raise InvalidSessionStateError(str(error)) from error
+        if stored is not None:
+            self._after_session_finished(stored)
+        return stored
+
     def submit_answer(
         self,
         *,

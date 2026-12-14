@@ -80,8 +80,13 @@
     code.replaceChildren(fragment);
   }
 
+  window.InterviewReferenceCode = Object.freeze({
+    render(code, source, language) {
+      renderCode(code, source, languages.get(String(language || '').trim().toLowerCase()), true);
+    },
+  });
   for (const code of document.querySelectorAll("[data-reference-code]")) {
-    renderCode(code, code.textContent, languages.get(code.dataset.language.trim().toLowerCase()), true);
+    window.InterviewReferenceCode.render(code, code.textContent, code.dataset.language);
   }
 
   // Only paint the non-interactive copy. Selection, undo and submission stay native.

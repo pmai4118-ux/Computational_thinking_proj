@@ -70,17 +70,25 @@ async function port() {
   assert.match(await page.locator('#answer-text').inputValue(), /Saved answer draft/);
   await page.locator('#workspace-back').click();
   await Promise.all([page.waitForURL('**/interview'), page.locator('#workspace-leave-discard').click()]);
-  assert.equal((await (await context.request.get(`${base}/api/sessions/${savedId}`)).json()).current_draft, null);
-  await page.goto(`${base}/sessions/${savedId}`);
+  assert.equal((await context.request.get(`${base}/api/sessions/${savedId}`)).status(), 404);
+  assert.equal(await page.locator(`[data-resume-session="${savedId}"]`).count(), 0);
+  await page.locator('#open-interview-setup').click();
+  await page.locator('#start-session-btn').click();
+  await page.waitForURL(/\/sessions\/[^/]+$/);
+  const restartedId = page.url().split('/').at(-1);
+  assert.notEqual(restartedId, savedId);
+  const fresh = await (await context.request.get(`${base}/api/sessions/${restartedId}`)).json();
+  assert.equal(fresh.progress.current_index, 0);
+  assert.equal(fresh.progress.answered_count, 0);
   assert.equal(await page.locator('#answer-text').inputValue(), '');
-  checks.push('Save exit persists; discard deletes server/local draft; both return to interview intro');
+  checks.push('Save exit resumes; discard abandons the old session; starting again creates a different ID at question one');
 
   await page.locator('#answer-prose').fill('Retain my answer on failure');
   await page.route('**/api/sessions/*/draft', route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ detail: 'Synthetic save failure' }) }));
   await page.locator('#workspace-back').click();
   await page.locator('#workspace-leave-confirm').click();
   await page.locator('#workspace-error').waitFor();
-  assert(page.url().endsWith(`/sessions/${savedId}`));
+  assert(page.url().endsWith(`/sessions/${restartedId}`));
   assert.equal(await page.locator('#answer-text').inputValue(), 'Retain my answer on failure');
   await page.unroute('**/api/sessions/*/draft');
   checks.push('Save failure keeps editor and answer');
@@ -143,19 +151,31 @@ async function port() {
         const details = document.querySelector('.v2-prompt-inline-disclosure').getBoundingClientRect();
         const body = document.querySelector('.v2-prompt-inline-disclosure__body');
         const prose = body.querySelector('.review-question-prompt').getBoundingClientRect();
-        const code = body.querySelector('.code-block').getBoundingClientRect();
+        const code = body.querySelector('[data-review-code-frame]').getBoundingClientRect();
+        const constraints = body.querySelector('[data-review-constraints]').getBoundingClientRect();
+        const grid = body.querySelector('.v2-review-reference-grid');
+        const gap = parseFloat(getComputedStyle(grid).columnGap);
         const style = getComputedStyle(body);
         const inner = body.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-        return { header: header.width, details: details.width, inner, prose: prose.width, code: code.width, overflow: document.documentElement.scrollWidth > innerWidth + 1 };
+        return { header: header.width, details: details.width, inner, prose: prose.width, code: code.width, constraints: constraints.width, gap, codeBottom: code.bottom, constraintsTop: constraints.top, overflow: document.documentElement.scrollWidth > innerWidth + 1 };
       });
       assert(Math.abs(layout.header - layout.details) <= 1, JSON.stringify({ kind, width, layout }));
       assert(Math.abs(layout.inner - layout.prose) <= 1, JSON.stringify({ kind, width, layout }));
-      assert(Math.abs(layout.inner - layout.code) <= 1, JSON.stringify({ kind, width, layout }));
+      if (width >= 900) {
+        assert(Math.abs((layout.inner - layout.gap) * .6 - layout.code) <= 1, JSON.stringify({ kind, width, layout }));
+        assert(Math.abs((layout.inner - layout.gap) * .4 - layout.constraints) <= 1, JSON.stringify({ kind, width, layout }));
+      } else {
+        assert(Math.abs(layout.inner - layout.code) <= 1 && Math.abs(layout.inner - layout.constraints) <= 1, JSON.stringify({ kind, width, layout }));
+        assert(layout.constraintsTop >= layout.codeBottom, JSON.stringify({ kind, width, layout }));
+      }
+      assert.equal(await disclosure.locator('.code-block code').textContent(), q.code || (await (await context.request.get(`${base}/api/questions/${encodeURIComponent(q.id)}`)).json()).code);
+      assert(await disclosure.locator('.workspace-code-line__number').count() > 0);
+      assert(await disclosure.locator('.workspace-code-token--keyword').count() > 0);
       assert.equal(layout.overflow, false, JSON.stringify({ kind, width, layout }));
       await page.screenshot({ path: path.join(out, `prompt-full-width-${kind}-${width}.png`), animations: 'disabled' });
     }
   }
-  checks.push('Result and evidence review prompts, prose and code span the full content width at 320/390/1440px without page overflow');
+  checks.push('Result/review use syntax colours and line numbers matching the original; 60/40 code/constraints on desktop and stacked on mobile');
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(base + '/question-bank?completion=done');
   await page.route('**/api/questions/*/attempts*', route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ detail: 'Synthetic history failure' }) }));
@@ -236,6 +256,8 @@ async function port() {
   await page.route('**/api/sessions/*/summary*', route => route.fulfill({ status: phase === 'error' ? 503 : 200, contentType: 'application/json', body: JSON.stringify(phase === 'error' ? { detail: 'Synthetic summary failure' } : phase === 'waiting' ? waiting : completed) }));
   await page.goto(`${base}/sessions/${practiceId}/summary`);
   await page.locator('#summary-activity').waitFor();
+  assert.equal(await page.locator('#summary-activity .activity-core svg path').count(), 1);
+  assert(await page.locator('#summary-activity .activity-core svg').isVisible());
   assert.match(await page.locator('#summary-activity .activity-count').innerText(), /0\/1/);
   assert.equal(await page.locator('#summary-activity progress').evaluate(el => el.value), 0);
   await page.locator('#summary-activity').screenshot({ path: path.join(out, 'grading-wait.png'), animations: 'disabled' });

@@ -4,7 +4,10 @@
 {% set active_lang = current_lang() %}
 
 {% block title %}{{ t('page.result_title') }}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/results.css?v={{ asset_v | default('20261212-v3') }}">{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="/static/css/reference_code.css?v={{ asset_v }}">
+<link rel="stylesheet" href="/static/css/results.css?v={{ asset_v | default('20261212-v3') }}">
+{% endblock %}
 
 {% block global_alerts %}{% endblock %}
 {% block content %}
@@ -50,17 +53,25 @@
         </summary>
         <div class="v2-prompt-inline-disclosure__body stack">
           <p class="review-question-prompt" style="margin: 0;" data-markdown>{{ report.result.question_prompt }}</p>
-          {% if report.result.question_code %}
-            <pre class="code-block" tabindex="0"><code>{{ report.result.question_code }}</code></pre>
-          {% endif %}
-          {% if report.result.question_constraints %}
-            <div class="workspace-constraints-box v2-constraints-callout">
-              <h3>{{ 'Ràng buộc cần lưu ý' | tr }}</h3>
-              <ul class="constraint-list">
-                {% for item in report.result.question_constraints %}<li data-md-inline>{{ item }}</li>{% endfor %}
-              </ul>
-            </div>
-          {% endif %}
+          <div class="v2-review-reference-grid">
+            {% if report.result.question_code %}
+              <div class="workspace-code-frame" data-review-code-frame>
+                <div class="workspace-code-frame__bar">
+                  <span id="result-reference-code-label">{{ 'Mã tham chiếu' | tr }}</span>
+                  <span class="workspace-code-lang">{{ report.result.question_code_language or '' }}</span>
+                </div>
+                <pre class="code-block" tabindex="0" role="region" aria-labelledby="result-reference-code-label"><code data-reference-code data-language="{{ report.result.question_code_language or '' }}">{{ report.result.question_code }}</code></pre>
+              </div>
+            {% endif %}
+            {% if report.result.question_constraints %}
+              <div class="workspace-constraints-box v2-constraints-callout" data-review-constraints>
+                <h3>{{ 'Ràng buộc cần lưu ý' | tr }}</h3>
+                <ul class="constraint-list">
+                  {% for item in report.result.question_constraints %}<li data-md-inline>{{ item }}</li>{% endfor %}
+                </ul>
+              </div>
+            {% endif %}
+          </div>
         </div>
       </details>
     {% endif %}
@@ -197,3 +208,4 @@
   </footer>
 </section>
 {% endblock %}
+{% block extra_scripts %}<script src="/static/js/workspace_code.js?v={{ asset_v }}" defer></script>{% endblock %}

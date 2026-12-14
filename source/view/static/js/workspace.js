@@ -961,9 +961,7 @@
       // An in-flight autosave must finish before deletion; queued older saves
       // become stale through draftRevision and cannot recreate the draft.
       await saveChain.catch(() => {});
-      if (!page.dataset.answerId) {
-        await api.discardDraft(sessionId, { question_id: questionId, question_version: questionVersion });
-      }
+      await api.discardSession(sessionId, { question_id: questionId, question_version: questionVersion });
       window.InterviewWorkspaceTimer?.stop?.();
       leaving = true;
       for (const cacheKey of [draftKey, structuredDraftKey, draftBaseKey, authRecoveryKey, key]) storage.remove(cacheKey);

@@ -432,6 +432,9 @@
     discardDraft(sessionId, payload) {
       return request(`/sessions/${encode(sessionId)}/draft/discard`, { method: "POST", body: payload });
     },
+    discardSession(sessionId, payload) {
+      return request(`/sessions/${encode(sessionId)}/discard`, { method: "POST", body: payload });
+    },
     recordSessionElapsed(sessionId, elapsedSeconds) {
       return request(`/sessions/${encode(sessionId)}/elapsed`, {
         method: "POST",

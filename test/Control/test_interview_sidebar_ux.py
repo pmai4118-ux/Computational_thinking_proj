@@ -52,6 +52,48 @@ def test_discard_rejects_other_owner_stale_question_and_submitted_answer(client)
     assert client.get(f"/api/sessions/{sid}").json()["current_answer"]["text"] == "**Submitted evidence**"
 
 
+def test_exit_without_saving_removes_empty_session_and_next_interview_is_fresh(client):
+    sid, ref = start(client)
+    client.put(f"/api/sessions/{sid}/draft", json={**ref, "text": "Do not resume me", "keep_in_history": True})
+    with TestClient(client.app) as other:
+        ensure_authenticated_client(other)
+        assert other.post(f"/api/sessions/{sid}/discard", json=ref).status_code == 403
+    assert client.post(f"/api/sessions/{sid}/discard", json=ref).status_code == 204
+    assert client.post(f"/api/sessions/{sid}/discard", json=ref).status_code == 204
+    assert client.get(f"/api/sessions/{sid}").status_code == 404
+    assert client.put(f"/api/sessions/{sid}/draft", json={**ref, "text": "Late autosave"}).status_code == 404
+    assert f'data-resume-session="{sid}"' not in client.get("/interview").text
+    next_id, _ = start(client)
+    fresh = client.get(f"/api/sessions/{next_id}").json()
+    assert next_id != sid
+    assert fresh["progress"]["answered_count"] == fresh["progress"]["current_index"] == 0
+    assert fresh["current_draft"] is None
+
+
+def test_exit_without_saving_closes_partial_session_but_preserves_submissions(client):
+    from source.Model.ids import SessionId
+    sid, first_ref = start(client)
+    response = client.post(f"/api/sessions/{sid}/answers", json={**first_ref, "text": "**Already submitted**", "client_submission_id": "saved-before-exit"})
+    assert response.status_code == 201
+    advanced = client.post(f"/api/sessions/{sid}/next", json={"from_question_index": 0}).json()
+    question = advanced["current_question"]
+    current_ref = {"question_id": question["id"], "question_version": question["version"]}
+    client.put(f"/api/sessions/{sid}/draft", json={**current_ref, "text": "Discard this unfinished answer"})
+    assert client.post(f"/api/sessions/{sid}/discard", json=first_ref).status_code == 409
+    assert client.post(f"/api/sessions/{sid}/discard", json=current_ref).status_code == 204
+    assert client.post(f"/api/sessions/{sid}/discard", json=current_ref).status_code == 204
+    ended = client.get(f"/api/sessions/{sid}").json()
+    assert ended["state"] == "ended_early"
+    assert ended["current_draft"] is None
+    answers = client.app.state.container.session_repo.list_answers_for_session(SessionId(sid))
+    assert len(answers) == 1 and answers[0].text == "**Already submitted**"
+    assert client.put(f"/api/sessions/{sid}/draft", json={**current_ref, "text": "Late autosave"}).status_code == 409
+    assert f'data-resume-session="{sid}"' not in client.get("/interview").text
+    next_id, _ = start(client)
+    assert next_id != sid
+    assert client.get(f"/api/sessions/{next_id}").json()["progress"]["answered_count"] == 0
+
+
 def test_question_completion_is_submission_based_owner_scoped_and_bilingual(client):
     from source.service.content_localization_service import families
     family = next(f for f in families() if "vi" in f["variants"] and "en" in f["variants"])

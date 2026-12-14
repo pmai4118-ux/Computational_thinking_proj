@@ -34,12 +34,11 @@
   box-shadow: none;
 }
 
-.activity-core__pulse {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 2.5px solid currentColor;
-  opacity: 0.92;
+.activity-core__icon {
+  display: block;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
 }
 
 .activity-orbit {

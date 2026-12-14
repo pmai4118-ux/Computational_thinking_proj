@@ -1256,6 +1256,33 @@ class SQLiteRepositoryStore:
                 (session_id, question_ref.id, question_ref.version),
             )
 
+    def discard_session(self, session_id: SessionId, question_ref: VersionedRef[QuestionId]) -> Session | None:
+        """Atomically abandon unsent work; submitted answers stay immutable."""
+        with self._connect() as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT * FROM sessions WHERE id=?", (session_id,)).fetchone()
+            if row is None:
+                return None
+            session = self._row_to_session(row)
+            if session.state is not SessionState.IN_PROGRESS:
+                return session
+            if session.current_question_ref != question_ref:
+                raise AnswerLockedError("The current question has changed.")
+            answered = {(r["question_id"], int(r["question_version"])) for r in conn.execute(
+                "SELECT question_id, question_version FROM answers WHERE session_id=?", (session_id,)
+            )}
+            conn.execute("DELETE FROM answer_drafts WHERE session_id=?", (session_id,))
+            if not answered:
+                conn.execute("DELETE FROM sessions WHERE id=?", (session_id,))
+                return None
+            all_answered = all((q.id, q.version) in answered for q in session.question_refs)
+            state = SessionState.COMPLETED if all_answered else SessionState.ENDED_EARLY
+            index = len(session.question_refs) if all_answered else session.current_index
+            now = datetime.now(UTC)
+            conn.execute("UPDATE sessions SET state=?, current_index=?, updated_at=? WHERE id=?",
+                         (state.value, index, _dt_to_iso(now), session_id))
+            return replace(session, state=state, current_index=index, updated_at=now)
+
     # EvaluationRepository
     def claim_evaluation(
         self, answer_ref: AnswerRevisionRef,

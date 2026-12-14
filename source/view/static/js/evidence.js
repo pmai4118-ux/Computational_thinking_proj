@@ -42,6 +42,8 @@
   const questionDisclosure = document.querySelector("#review-question-disclosure");
   const questionPrompt = document.querySelector("#review-question-prompt");
   const questionCode = document.querySelector("#review-question-code");
+  const questionCodeFrame = document.querySelector("#review-question-code-frame");
+  const questionCodeLanguage = document.querySelector("#review-question-code-language");
   const questionConstraintsWrap = document.querySelector("#review-question-constraints-wrap");
   const questionConstraintsList = document.querySelector("#review-question-constraints");
   const criteriaColumn = document.querySelector(".v2-lens-criteria-col");
@@ -817,9 +819,16 @@
       }
     }
     if (questionCode) {
-      questionCode.textContent = data.question_code || "";
+      const source = data.question_code || "";
+      if (source && window.InterviewReferenceCode?.render) {
+        const code = element("code", "");
+        window.InterviewReferenceCode.render(code, source, data.question_code_language);
+        questionCode.replaceChildren(code);
+      } else questionCode.textContent = source;
       questionCode.hidden = !data.question_code;
     }
+    if (questionCodeFrame) questionCodeFrame.hidden = !data.question_code;
+    if (questionCodeLanguage) questionCodeLanguage.textContent = data.question_code_language || "";
     if (questionConstraintsWrap && questionConstraintsList) {
       questionConstraintsList.replaceChildren();
       const constraints = Array.isArray(data.question_constraints) ? data.question_constraints.filter(Boolean) : [];

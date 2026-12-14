@@ -2262,7 +2262,7 @@
   "auth.otp_bounced_alert": "Email này không tồn tại hoặc không thể nhận thư (máy chủ thư đã trả lại). Hãy bấm Sửa địa chỉ email để đăng ký lại.",
   "auth.otp_edit_email": "Sửa địa chỉ email",
   "auth.otp_delivery_note": "Nếu sau 1–2 phút chưa thấy thư (kể cả mục Thư rác), có thể địa chỉ email chưa chính xác hoặc không tồn tại.",
-  "workspace.leave_choice": "Lưu bản nháp để làm tiếp, hoặc bỏ bản nháp chưa nộp. Bài đã nộp vẫn được giữ.",
+  "workspace.leave_choice": "Lưu để tiếp tục phiên sau, hoặc thoát không lưu để bắt đầu phiên mới. Những câu đã nộp vẫn được giữ.",
   "workspace.save_exit": "Lưu và thoát",
   "workspace.discard_exit": "Thoát không lưu",
   "workspace.discard_failed": "Chưa thể bỏ bản nháp. Hãy thử lại.",

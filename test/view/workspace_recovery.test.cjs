@@ -121,7 +121,7 @@ test("discard waits for an in-flight autosave, deletes the draft and clears loca
   const storage = new Map();
   const page = browser({ storage, api: {
     saveDraft: async () => { events.push('saving'); await new Promise(resolve => { finish = resolve; }); events.push('saved'); },
-    discardDraft: async () => { events.push('discarded'); },
+    discardSession: async () => { events.push('discarded'); },
   } });
   input(page, 'Draft to discard');
   const autosave = page.fireTimer(600);
@@ -139,7 +139,7 @@ test("discard waits for an in-flight autosave, deletes the draft and clears loca
 });
 
 test("a failed discard stays on the interview and keeps the answer copyable", async () => {
-  const page = browser({ api: { discardDraft: async () => { throw new Error('Network unavailable'); } } });
+  const page = browser({ api: { discardSession: async () => { throw new Error('Network unavailable'); } } });
   input(page, 'Keep this answer');
   openLeave(page);
   await page.handlers.get('#workspace-leave-discard:click')();
@@ -149,13 +149,13 @@ test("a failed discard stays on the interview and keeps the answer copyable", as
   assert.equal(page.element('#workspace-leave-discard').disabled, false);
 });
 
-test("discarding the editor after submission never deletes the submitted answer", async () => {
-  let deletions = 0;
-  const page = browser({ api: { discardDraft: async () => { deletions++; } } });
+test("exit without saving closes the session even when its current answer was already submitted", async () => {
+  let closes = 0;
+  const page = browser({ api: { discardSession: async () => { closes++; } } });
   page.element('[data-workspace]').dataset.answerId = 'submitted-1';
   openLeave(page);
   await page.handlers.get('#workspace-leave-discard:click')();
-  assert.equal(deletions, 0);
+  assert.equal(closes, 1);
   assert.equal(page.navigation, '/interview');
 });
 

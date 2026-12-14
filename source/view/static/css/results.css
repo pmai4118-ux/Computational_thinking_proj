@@ -122,6 +122,30 @@
   overflow-x: auto;
 }
 
+.v2-review-reference-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.v2-review-reference-grid > * { min-width: 0; }
+.v2-review-reference-grid > [data-review-constraints] {
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  background: var(--bg-sunken);
+}
+.v2-review-reference-grid > [data-review-constraints] h3 { margin: 0 0 10px; }
+.v2-review-reference-grid > [data-review-constraints] .constraint-list { margin-bottom: 0; }
+.v2-review-reference-grid:not(:has(> [data-review-code-frame]:not([hidden]))),
+.v2-review-reference-grid:not(:has(> [data-review-constraints]:not([hidden]))) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.v2-review-reference-grid:not(:has(> :not([hidden]))) { display: none; }
+
 /* Top-Right Score Summary Card (D05 & D05b) */
 .v2-evidence-score-box {
   grid-column: 2;
@@ -795,6 +819,7 @@
 }
 
 @media (max-width: 899.98px) {
+  .v2-review-reference-grid { grid-template-columns: minmax(0, 1fr); }
   .page-shell .v2-evidence-header.app-page-header {
     grid-template-columns: minmax(0, 1fr);
   }

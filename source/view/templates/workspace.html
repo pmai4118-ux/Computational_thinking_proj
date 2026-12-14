@@ -4,7 +4,10 @@
 {% set active_lang = lang | default(current_lang()) %}
 
 {% block title %}{{ 'Không gian trả lời — interviewUS' | tr }}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="/static/css/workspace.css?v={{ asset_v | default('20261212-v3') }}&amp;ui=workspace-feedback">{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="/static/css/reference_code.css?v={{ asset_v }}">
+<link rel="stylesheet" href="/static/css/workspace.css?v={{ asset_v | default('20261212-v3') }}&amp;ui=workspace-feedback">
+{% endblock %}
 
 {% block global_alerts %}{% endblock %}
 {% block content %}

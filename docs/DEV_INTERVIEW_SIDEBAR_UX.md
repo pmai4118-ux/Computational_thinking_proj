@@ -4,7 +4,7 @@ Nhánh: `codex/dev-interview-sidebar-ux`, nền `origin/dev` (`d15351f`).
 
 ## Phạm vi
 
-1. Thoát phỏng vấn: tiếp tục, lưu và thoát, thoát không lưu; trở về `/interview`. Chỉ bỏ bản nháp chưa nộp, bảo toàn bài đã nộp và xử lý lỗi lưu trước khi rời trang.
+1. Thoát phỏng vấn: tiếp tục, lưu và thoát, thoát không lưu; trở về `/interview`. Lưu để tiếp tục phiên sau. Không lưu phải bỏ phiên dở: xóa phiên chưa có bài nộp; đóng phiên có bài nộp và bảo toàn các bài đã nộp. Lần bắt đầu sau tạo session ID mới từ câu đầu. Xử lý lỗi trước khi rời trang.
 2. Kho câu hỏi: trạng thái đã làm/chưa làm dựa trên bài đã nộp của đúng người dùng, kể cả biến thể VI/EN cùng câu; bộ lọc ở bên phải hàng độ khó, kết hợp các bộ lọc hiện có.
    Bổ sung: tab Lịch sử trả lời trong chi tiết câu hỏi, bài mới nhất trước, nội dung giữ in đậm và link mở bài/kết quả; tải khi chọn tab, có phân trang và thử lại.
 3. Chấm bài: dùng tiến độ thực (số câu có kết quả); trạng thái chờ rõ ràng, giữ bài khi lỗi, hỗ trợ thử lại và giảm chuyển động.
@@ -28,8 +28,9 @@ Nhánh: `codex/dev-interview-sidebar-ux`, nền `origin/dev` (`d15351f`).
 ## Kết quả
 
 - Đã triển khai các mục trên, bổ sung lịch sử trả lời theo yêu cầu tiếp theo.
+- Bổ sung: đề bài rộng toàn hàng; code/ràng buộc chia 60/40 trên desktop, xếp dọc trên mobile. Dùng chung bộ tô màu cú pháp và số dòng với đề gốc, không đổi văn bản mã.
 - Skills đã áp dụng: `technical-interview-assistant`, `ui-ux-pro-max` (feedback/progress), `python-testing-patterns`, `playwright-cli`/Playwright.
-- 33 kiểm thử Python/view đạt; bộ JavaScript 108/108 đạt. Đã sửa fixture Hub thiếu `documentElement`/`FormData.getAll` và kỳ vọng aria-label dashboard cũ (đã tái hiện lỗi trên dev gốc).
-- Browser fixture đạt 6 nhóm luồng: lưu/bỏ nháp và lỗi lưu; tag/lọc kết hợp; lịch sử trả lời VI/EN, định dạng in đậm, thứ tự, link kết quả và thử lại; sidebar/menu/đăng xuất; tiến độ chấm; cách ly tài khoản. Kiểm tra 320/390/1440 px, sáng/tối, Escape và trả focus; không có lỗi JavaScript ở các luồng chạy.
-- Chạy lại: `uv run --locked python -m pytest -q test/Control/test_interview_sidebar_ux.py test/Control/test_question_controller.py test/view/test_u03_workspace.py test/view/test_question_bank_page.py test/view/test_session_history.py test/view/test_js_contracts.py`; browser: `node scripts/check_interview_sidebar_ux.cjs` với `PYTHON_PATH`, `PLAYWRIGHT_MODULE_PATH`, `CHROME_PATH` trỏ tới bộ công cụ cài sẵn.
+- Lượt mới nhất: 25 kiểm thử Python/view đạt; bộ JavaScript 108/108 đạt. Đã sửa fixture Hub thiếu `documentElement`/`FormData.getAll` và kỳ vọng aria-label dashboard cũ (đã tái hiện lỗi trên dev gốc).
+- Browser fixture đạt 7 nhóm luồng: lưu/thoát và tạo ID phiên mới sau khi không lưu; lỗi lưu; code 60/40; tag/lọc và lịch sử trả lời; sidebar/menu/đăng xuất; tiến độ chấm; cách ly tài khoản. Kiểm tra 320/390/1440 px, sáng/tối, Escape và trả focus; không có lỗi JavaScript ở các luồng chạy.
+- Chạy lại: `uv run --locked python -m pytest -q test/Control/test_interview_sidebar_ux.py test/view/test_u03_workspace.py test/view/test_u04_evidence.py test/view/test_session_history.py test/view/test_js_contracts.py`; browser: `node scripts/check_interview_sidebar_ux.cjs` với `PYTHON_PATH`, `PLAYWRIGHT_MODULE_PATH`, `CHROME_PATH` trỏ tới bộ công cụ cài sẵn.
 - Ảnh và báo cáo browser lưu ở `.local/interview-sidebar-ux/`. Kiểm thử dùng SQLite/tài khoản tổng hợp riêng; trạng thái chờ/lỗi được điều khiển để kiểm tra UI. Chưa gọi AI thật, chưa merge/deploy lên dev. Không phát hiện lỗi còn mở trong phạm vi các luồng đã kiểm thử.

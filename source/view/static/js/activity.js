@@ -21,7 +21,16 @@
     const art = element("div", "activity-art");
     art.setAttribute("aria-hidden", "true");
     const core = element("span", "activity-core");
-    core.append(element("span", "activity-core__pulse"));
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    for (const [name, value] of Object.entries({
+      class: "activity-core__icon", viewBox: "0 0 24 24", width: "24", height: "24",
+      fill: "none", stroke: "currentColor", "stroke-width": "1.75", "stroke-linecap": "round", "stroke-linejoin": "round",
+      "aria-hidden": "true", focusable: "false",
+    })) icon.setAttribute(name, value);
+    const sparkles = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    sparkles.setAttribute("d", "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3zM20 2v4m-2-2h4M4 17v4m-2-2h4");
+    icon.append(sparkles);
+    core.append(icon);
     art.append(
       element("span", "activity-orbit activity-orbit--outer"),
       element("span", "activity-orbit activity-orbit--inner"),
