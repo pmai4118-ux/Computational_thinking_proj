@@ -1,14 +1,26 @@
 #!/usr/bin/env bash
 # Trigger the GitHub Actions Weekly Question Bank Auto-Update workflow via
-# workflow_dispatch using the token stored in /etc/interviewus-cron.env (chmod 600).
+# workflow_dispatch using the token stored in ~/.config/interviewus/weekly-cron.env (chmod 600).
 # Never logs the token value.
 
 set -euo pipefail
 
-ENV_FILE="${CRON_ENV_FILE:-/etc/interviewus-cron.env}"
+ENV_FILE="${CRON_ENV_FILE:-${HOME}/.config/interviewus/weekly-cron.env}"
+if [[ ! -r "${ENV_FILE}" && -r "/etc/interviewus-cron.env" ]]; then
+    ENV_FILE="/etc/interviewus-cron.env"
+fi
+
+LOG_FILE="${HOME}/.config/interviewus/weekly-cron.log"
+log_msg() {
+    local ts
+    ts="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    mkdir -p "$(dirname "${LOG_FILE}")" 2>/dev/null || true
+    printf '%s %s\n' "${ts}" "$1" >> "${LOG_FILE}" 2>/dev/null || true
+    logger -t interviewus-weekly-cron "$1" 2>/dev/null || true
+}
 
 if [[ ! -r "${ENV_FILE}" ]]; then
-    logger -t interviewus-weekly-cron "Missing or unreadable ${ENV_FILE}; skipping trigger."
+    log_msg "Missing or unreadable ${ENV_FILE}; skipping trigger."
     exit 1
 fi
 
@@ -16,7 +28,7 @@ fi
 source "${ENV_FILE}"
 
 if [[ -z "${WEEKLY_CRON_TOKEN:-}" || -z "${GITHUB_REPO:-}" || -z "${WORKFLOW_FILE:-}" || -z "${WORKFLOW_REF:-}" ]]; then
-    logger -t interviewus-weekly-cron "Incomplete configuration in ${ENV_FILE}; skipping trigger."
+    log_msg "Incomplete configuration in ${ENV_FILE}; skipping trigger."
     exit 1
 fi
 
@@ -37,10 +49,10 @@ HTTP_CODE="$(
 )"
 
 if [[ "${HTTP_CODE}" == "204" ]]; then
-    logger -t interviewus-weekly-cron "Triggered ${WORKFLOW_FILE} on ${GITHUB_REPO}@${WORKFLOW_REF} (HTTP 204)."
+    log_msg "Triggered ${WORKFLOW_FILE} on ${GITHUB_REPO}@${WORKFLOW_REF} (HTTP 204)."
     exit 0
 fi
 
 ERR_SNIPPET="$(head -c 240 "${BODY_FILE}" | tr '\r\n' ' ')"
-logger -t interviewus-weekly-cron "Failed to trigger ${WORKFLOW_FILE} on ${GITHUB_REPO}@${WORKFLOW_REF} (HTTP ${HTTP_CODE}): ${ERR_SNIPPET}"
+log_msg "Failed to trigger ${WORKFLOW_FILE} on ${GITHUB_REPO}@${WORKFLOW_REF} (HTTP ${HTTP_CODE}): ${ERR_SNIPPET}"
 exit 1

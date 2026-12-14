@@ -387,9 +387,8 @@ def test_github_workflows_configured_for_weekly_three_pair_updates(tmp_path: Pat
         encoding="utf-8"
     )
     assert "WEEKLY_CRON_TOKEN" in deploy_dev
-    assert "55 4 * * 1" in deploy_dev
+    assert "WEEKLY_CRON_UTC" in deploy_dev
     assert "sync_weekly_cron.py" in deploy_dev
-    assert "trigger_weekly_questions.sh" in deploy_dev
 
     trigger_sh = (REPO_ROOT / "deploy" / "gcp" / "trigger_weekly_questions.sh").read_text(
         encoding="utf-8"
@@ -403,24 +402,24 @@ def test_github_workflows_configured_for_weekly_three_pair_updates(tmp_path: Pat
     sync_mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(sync_mod)
 
-    env_file = tmp_path / "interviewus-cron.env"
-    cron_file = tmp_path / "interviewus-weekly-questions"
+    env_file = tmp_path / "weekly-cron.env"
+    cron_file = tmp_path / "user.crontab"
     summary = sync_mod.sync_weekly_cron_files(
         token="ghp_synthetic_test_token_12345",
         repo="pmai4118-ux/Computational_thinking_proj",
         workflow="weekly-question-bank-update.yml",
         ref="dev",
         cron_schedule="55 4 * * 1",
-        app_user="interviewus",
         env_file=env_file,
-        cron_file=cron_file,
+        install_crontab=False,
+        crontab_preview_file=cron_file,
     )
     assert summary["cron_schedule"] == "55 4 * * 1"
     env_text = env_file.read_text(encoding="utf-8")
     assert "WEEKLY_CRON_TOKEN='ghp_synthetic_test_token_12345'" in env_text
     assert "\r\n" not in env_text
     cron_text = cron_file.read_text(encoding="utf-8")
-    assert "55 4 * * 1 interviewus /bin/bash /opt/interviewus/deploy/gcp/trigger_weekly_questions.sh\n" in cron_text
+    assert "55 4 * * 1 /bin/bash /opt/interviewus/deploy/gcp/trigger_weekly_questions.sh\n" in cron_text
     assert "ghp_synthetic_test_token_12345" not in cron_text
 
     with pytest.raises(ValueError, match="Invalid 5-field POSIX cron"):
@@ -429,7 +428,8 @@ def test_github_workflows_configured_for_weekly_three_pair_updates(tmp_path: Pat
             repo="pmai4118-ux/Computational_thinking_proj",
             cron_schedule="55 4 * * 1; rm -rf /",
             env_file=env_file,
-            cron_file=cron_file,
+            install_crontab=False,
+            crontab_preview_file=cron_file,
         )
 
     pr_gate = (REPO_ROOT / ".github" / "workflows" / "validate-question-bank.yml").read_text(

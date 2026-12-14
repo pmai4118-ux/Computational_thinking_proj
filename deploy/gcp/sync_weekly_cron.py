@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Safely install/update the GCP VM weekly question-bank cron job from stdin JSON.
+"""Safely install/update the GCP VM weekly question-bank user crontab from stdin JSON.
 
-Writes the GitHub PAT into /etc/interviewus-cron.env (0600, owned by app user)
-and writes /etc/cron.d/interviewus-weekly-questions (0644, owned by root).
+Runs without sudo: writes the GitHub PAT into ~/.config/interviewus/weekly-cron.env (0600)
+and upserts a managed block in the current user's crontab via `crontab -`.
 Never logs or prints the token.
 """
 
@@ -12,18 +12,16 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
-
-try:
-    import pwd
-except ImportError:  # pragma: no cover - Windows unit test environment
-    pwd = None  # type: ignore[assignment]
 
 _REPO_PATTERN = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 _WORKFLOW_PATTERN = re.compile(r"^[A-Za-z0-9_.-]+\.ya?ml$")
 _REF_PATTERN = re.compile(r"^[A-Za-z0-9_./-]+$")
-_USER_PATTERN = re.compile(r"^[a-z_][a-z0-9_-]*$")
 _CRON_FIELD_PATTERN = re.compile(r"^[0-9*/,-]+$")
+
+_BLOCK_BEGIN = "# BEGIN interviewus-weekly-questions"
+_BLOCK_END = "# END interviewus-weekly-questions"
 
 
 def validate_cron_schedule(schedule: str) -> str:
@@ -34,15 +32,36 @@ def validate_cron_schedule(schedule: str) -> str:
     return cleaned
 
 
-def _detect_app_user(app_dir: Path) -> str:
-    if pwd is not None and app_dir.exists():
-        try:
-            owner = pwd.getpwuid(app_dir.stat().st_uid).pw_name
-            if _USER_PATTERN.fullmatch(owner):
-                return owner
-        except KeyError:
-            pass
-    return "root"
+def upsert_crontab_text(existing_text: str, *, cron_schedule: str, trigger_script: Path) -> str:
+    lines = existing_text.splitlines()
+    kept: list[str] = []
+    inside_block = False
+    for line in lines:
+        stripped = line.strip()
+        if stripped == _BLOCK_BEGIN:
+            inside_block = True
+            continue
+        if stripped == _BLOCK_END:
+            inside_block = False
+            continue
+        if inside_block:
+            continue
+        if "trigger_weekly_questions.sh" in line:
+            continue
+        kept.append(line)
+
+    while kept and not kept[-1].strip():
+        kept.pop()
+
+    managed_block = [
+        _BLOCK_BEGIN,
+        f"{cron_schedule} /bin/bash {trigger_script.as_posix()}",
+        _BLOCK_END,
+    ]
+    if kept:
+        kept.append("")
+    kept.extend(managed_block)
+    return "\n".join(kept) + "\n"
 
 
 def sync_weekly_cron_files(
@@ -52,11 +71,10 @@ def sync_weekly_cron_files(
     workflow: str = "weekly-question-bank-update.yml",
     ref: str = "dev",
     cron_schedule: str = "55 4 * * 1",
-    app_user: str | None = None,
-    env_file: Path = Path("/etc/interviewus-cron.env"),
-    cron_file: Path = Path("/etc/cron.d/interviewus-weekly-questions"),
+    env_file: Path | None = None,
     trigger_script: Path = Path("/opt/interviewus/deploy/gcp/trigger_weekly_questions.sh"),
-    app_dir: Path = Path("/opt/interviewus"),
+    install_crontab: bool = True,
+    crontab_preview_file: Path | None = None,
 ) -> dict[str, str]:
     clean_token = token.replace("\r", "").replace("\n", "").strip()
     if not clean_token:
@@ -72,9 +90,12 @@ def sync_weekly_cron_files(
         raise ValueError(f"Invalid Git ref: {ref!r}")
     clean_schedule = validate_cron_schedule(cron_schedule)
 
-    resolved_user = (app_user or "").strip() or _detect_app_user(app_dir)
-    if not _USER_PATTERN.fullmatch(resolved_user):
-        raise ValueError(f"Invalid Linux cron user: {resolved_user!r}")
+    resolved_env = env_file or (Path.home() / ".config" / "interviewus" / "weekly-cron.env")
+    resolved_env.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.chmod(resolved_env.parent, 0o700)
+    except OSError:
+        pass
 
     env_payload = (
         f"WEEKLY_CRON_TOKEN='{clean_token.replace(chr(39), '')}'\n"
@@ -82,45 +103,53 @@ def sync_weekly_cron_files(
         f"WORKFLOW_FILE='{clean_workflow}'\n"
         f"WORKFLOW_REF='{clean_ref}'\n"
     )
-    env_file.parent.mkdir(parents=True, exist_ok=True)
-    with env_file.open("w", encoding="utf-8", newline="\n") as handle:
+    with resolved_env.open("w", encoding="utf-8", newline="\n") as handle:
         handle.write(env_payload)
     try:
-        os.chmod(env_file, 0o600)
+        os.chmod(resolved_env, 0o600)
     except OSError:
         pass
-    if pwd is not None and resolved_user != "root":
-        try:
-            pw = pwd.getpwnam(resolved_user)
-            os.chown(env_file, pw.pw_uid, pw.pw_gid)
-        except (KeyError, PermissionError, OSError):
-            pass
 
-    cron_payload = (
-        "# Weekly Question Bank Auto-Update trigger (UTC schedule on GCP VM -> GitHub workflow_dispatch)\n"
-        "SHELL=/bin/bash\n"
-        "PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin\n"
-        f"{clean_schedule} {resolved_user} /bin/bash {trigger_script.as_posix()}\n"
-    )
-    cron_file.parent.mkdir(parents=True, exist_ok=True)
-    with cron_file.open("w", encoding="utf-8", newline="\n") as handle:
-        handle.write(cron_payload)
-    try:
-        os.chmod(cron_file, 0o644)
-    except OSError:
-        pass
-    if hasattr(os, "chown"):
-        try:
-            os.chown(cron_file, 0, 0)
-        except (PermissionError, OSError):
-            pass
+    if install_crontab:
+        read_proc = subprocess.run(
+            ["crontab", "-l"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        existing_crontab = read_proc.stdout if read_proc.returncode == 0 else ""
+        updated_crontab = upsert_crontab_text(
+            existing_crontab,
+            cron_schedule=clean_schedule,
+            trigger_script=trigger_script,
+        )
+        subprocess.run(
+            ["crontab", "-"],
+            input=updated_crontab,
+            text=True,
+            check=True,
+        )
+    elif crontab_preview_file is not None:
+        existing_crontab = (
+            crontab_preview_file.read_text(encoding="utf-8")
+            if crontab_preview_file.exists()
+            else ""
+        )
+        updated_crontab = upsert_crontab_text(
+            existing_crontab,
+            cron_schedule=clean_schedule,
+            trigger_script=trigger_script,
+        )
+        crontab_preview_file.parent.mkdir(parents=True, exist_ok=True)
+        with crontab_preview_file.open("w", encoding="utf-8", newline="\n") as handle:
+            handle.write(updated_crontab)
 
     return {
         "repo": clean_repo,
         "workflow": clean_workflow,
         "ref": clean_ref,
         "cron_schedule": clean_schedule,
-        "app_user": resolved_user,
+        "env_file": str(resolved_env),
     }
 
 
@@ -134,12 +163,11 @@ def main() -> int:
         workflow=str(raw.get("workflow") or "weekly-question-bank-update.yml"),
         ref=str(raw.get("ref") or "dev"),
         cron_schedule=str(raw.get("cron_schedule") or "55 4 * * 1"),
-        app_user=str(raw.get("app_user") or "") or None,
+        install_crontab=True,
     )
     print(
-        "Synced GCP weekly cron:",
+        "Synced GCP user crontab:",
         f"schedule={summary['cron_schedule']} UTC",
-        f"user={summary['app_user']}",
         f"target={summary['repo']}@{summary['ref']}:{summary['workflow']}",
     )
     return 0
