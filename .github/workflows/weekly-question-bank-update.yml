@@ -1,8 +1,8 @@
 name: Weekly Question Bank Auto-Update
 
-# Scheduled reliably every Monday at 11:55 AM GMT+7 (04:55 UTC) by the GCP VM
-# Linux cron job (/etc/cron.d/interviewus-weekly-questions -> trigger_weekly_questions.sh),
-# which invokes this workflow_dispatch immediately without GitHub cron queue drops.
+# Scheduled reliably every Monday at 11:53 AM GMT+7 (04:53 UTC) by the GCP VM
+# Linux user crontab (-> trigger_weekly_questions.sh),
+# which invokes this workflow_dispatch immediately so the PR is ready before 12:00 PM.
 on:
   workflow_dispatch:
     inputs:

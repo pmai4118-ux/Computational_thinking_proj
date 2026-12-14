@@ -70,7 +70,7 @@ def sync_weekly_cron_files(
     repo: str,
     workflow: str = "weekly-question-bank-update.yml",
     ref: str = "dev",
-    cron_schedule: str = "55 4 * * 1",
+    cron_schedule: str = "53 4 * * 1",
     env_file: Path | None = None,
     trigger_script: Path = Path("/opt/interviewus/deploy/gcp/trigger_weekly_questions.sh"),
     install_crontab: bool = True,
@@ -162,7 +162,7 @@ def main() -> int:
         repo=str(raw.get("repo") or ""),
         workflow=str(raw.get("workflow") or "weekly-question-bank-update.yml"),
         ref=str(raw.get("ref") or "dev"),
-        cron_schedule=str(raw.get("cron_schedule") or "55 4 * * 1"),
+        cron_schedule=str(raw.get("cron_schedule") or "53 4 * * 1"),
         install_crontab=True,
     )
     print(
