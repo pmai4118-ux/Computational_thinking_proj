@@ -2,8 +2,8 @@ name: Weekly Question Bank Auto-Update
 
 on:
   schedule:
-    # Runs once per week: Monday 04:51 UTC (11:51 AM GMT+7 Vietnam time — off-peak minute so PR is ready by 12:00 PM)
-    - cron: "51 4 * * 1"
+    # Runs once per week: Monday 04:33 UTC (11:33 AM GMT+7 Vietnam time — off-peak minute with ~25m buffer for GitHub cron queue + AI run so PR is ready by 12:00 PM)
+    - cron: "33 4 * * 1"
   workflow_dispatch:
     inputs:
       count:
