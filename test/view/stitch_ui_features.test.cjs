@@ -281,9 +281,11 @@ function setupPage({ diagnostic = false, jdId = null } = {}) {
     },
     location: { assign: url => { navigatedTo = url; } },
   };
-  const document = { querySelector: el, addEventListener() {} };
+  const document = { querySelector: el, documentElement: { lang: 'vi' }, addEventListener() {} };
   function FormData(node) {
-    return Object.entries(node.elements).map(([key, input]) => [key, input.value]);
+    const entries = Object.entries(node.elements).map(([key, input]) => [key, input.value]);
+    entries.getAll = name => entries.filter(([key]) => key === name).map(([, value]) => value);
+    return entries;
   }
   vm.runInNewContext(hubScript, { window, document, encodeURIComponent, FormData });
   return { form, el, slots, window, attempts, destination: () => navigatedTo };

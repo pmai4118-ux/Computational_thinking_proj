@@ -888,6 +888,18 @@ class InterviewService:
         except AnswerLockedError as error:
             raise InvalidSessionStateError(str(error)) from error
 
+    def discard_draft(
+        self, *, session_id: SessionId, owner_token_hash: str,
+        question_ref: VersionedRef[QuestionId],
+    ) -> None:
+        session = self._require_owned_session(session_id=session_id, owner_token_hash=owner_token_hash)
+        if session.state is not SessionState.IN_PROGRESS or session.current_question_ref != question_ref:
+            raise InvalidSessionStateError("Chỉ có thể bỏ bản nháp của câu hỏi hiện tại.")
+        try:
+            self._session_repo.discard_draft(session_id, question_ref)
+        except AnswerLockedError as error:
+            raise InvalidSessionStateError(str(error)) from error
+
     def submit_answer(
         self,
         *,

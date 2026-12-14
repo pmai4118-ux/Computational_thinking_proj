@@ -652,7 +652,7 @@ def build_pages_router(
     @router.get("/question-bank", response_class=HTMLResponse)
     def question_bank_page(request: Request) -> HTMLResponse:
         questions_data = (
-            question_controller.list_questions()
+            question_controller.list_questions(owner_token=request.cookies.get(OWNER_COOKIE_NAME))
             if question_controller is not None
             else {"total": 0, "questions": [], "categories": []}
         )
@@ -1088,7 +1088,7 @@ def build_pages_router(
                             RecordSessionElapsedRequest(elapsed_seconds=elapsed_seconds),
                             owner_token=owner_token,
                         )
-                    return RedirectResponse(url="/", status_code=303)
+                    return RedirectResponse(url="/interview", status_code=303)
                 current = await run_in_threadpool(
                     controller.next_question, SessionId(session_id),
                     NextQuestionRequest(
@@ -1111,7 +1111,7 @@ def build_pages_router(
                     ),
                     owner_token=owner_token,
                 )
-                return RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
+                return RedirectResponse(url="/interview", status_code=status.HTTP_303_SEE_OTHER)
             except (ApiControllerError, ValidationError, ValueError) as error:
                 session_dto, error_response = await run_in_threadpool(_get_owned_session_page_data, session_id, request)
                 if error_response is not None:

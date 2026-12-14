@@ -44,6 +44,7 @@
   <link rel="stylesheet" href="/static/css/notebook_v2.css?v={{ asset_v }}">
   <link rel="stylesheet" href="/static/css/theme.css?v={{ asset_v }}">
   <link rel="stylesheet" href="/static/css/global_ui.css?v={{ asset_v }}">
+  <link rel="stylesheet" href="/static/css/sidebar_controls.css?v={{ asset_v }}">
   {% if is_language_screen %}
   <link rel="stylesheet" href="/static/css/language_system/compat.css?v={{ asset_v }}">
   {% endif %}
@@ -230,7 +231,7 @@
           {% if show_auth_controls %}
             <a href="/auth/account"
                class="session-owner-pill v2-account-chip{% if current_nav in ('account', 'auth') %} is-active{% endif %}"
-               data-session-owner-pill
+               data-session-owner-pill data-user-menu-toggle aria-haspopup="dialog" aria-expanded="false" aria-controls="user-menu"
                aria-label="{{ t('header.account') }}"
                {% if current_nav in ('account', 'auth') %}aria-current="page"{% endif %}>
               <span class="session-owner-pill__avatar" data-session-owner-avatar aria-hidden="true">{{ icon('user', 16) }}</span>
@@ -251,6 +252,16 @@
           {% endif %}
         </div>
       </aside>
+
+      {% if show_auth_controls %}
+      <div id="user-menu" class="v2-user-menu" role="dialog" aria-label="{{ t('header.account') }}" data-i18n-aria-label="header.account" hidden>
+        <div class="v2-user-menu__header"><strong data-i18n="header.account">{{ t('header.account') }}</strong></div>
+        <a class="v2-user-menu__item" href="/auth/account">{{ icon('user', 18) }}<span data-i18n="goal.settings">{{ t('goal.settings') }}</span></a>
+        <form method="post" action="/auth/logout">
+          <button type="submit" class="v2-user-menu__item v2-user-menu__logout">{{ icon('logout', 18) }}<span data-i18n-phrase="Đăng xuất khỏi trình duyệt này">{{ 'Đăng xuất khỏi trình duyệt này' | tr }}</span></button>
+        </form>
+      </div>
+      {% endif %}
 
       <!-- Shared Quick Settings Popover (Desktop Sidebar + Mobile Topbar) -->
       <div id="quick-settings-popover"
@@ -355,7 +366,7 @@
               </a>
               <a class="v2-mobile-icon-btn v2-mobile-avatar{% if current_nav == 'account' %} is-active{% endif %}"
                  href="/auth/account"
-                 data-session-owner-pill
+                 data-session-owner-pill data-user-menu-toggle aria-haspopup="dialog" aria-expanded="false" aria-controls="user-menu"
                  aria-label="{{ t('header.account') }}"
                  {% if current_nav == 'account' %}aria-current="page"{% endif %}>
                 <span class="session-owner-pill__avatar" data-session-owner-avatar aria-hidden="true">{{ icon('user', 16) }}</span>
@@ -444,6 +455,7 @@
   <script src="/static/js/answer_document.js?v={{ asset_v }}&amp;ui=20261209-bold" defer></script>
   <script src="/static/js/sound_fx.js?v={{ asset_v }}" defer></script>
   <script src="/static/js/ux.js?v={{ asset_v }}" defer></script>
+  <script src="/static/js/user_menu.js?v={{ asset_v }}" defer></script>
   {% if show_auth_controls and not is_focus_mode %}
   <script src="/static/js/notifications.js?v={{ asset_v }}" defer></script>
   {% endif %}

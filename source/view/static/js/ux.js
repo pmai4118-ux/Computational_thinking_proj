@@ -78,6 +78,7 @@
       quickPopover.hidden = !open;
       quickToggles.forEach(btn => btn.setAttribute('aria-expanded', String(open)));
       if (open) {
+        document.dispatchEvent(new Event('ui:close-user-menu'));
         if (window.innerWidth >= 900 && activeQuickTrigger) {
           const rect = activeQuickTrigger.getBoundingClientRect();
           const bottomOffset = Math.max(16, window.innerHeight - rect.bottom + 8);
@@ -87,6 +88,7 @@
           quickPopover.style.bottom = '';
           quickPopover.style.top = '';
         }
+        quickClose?.focus();
       }
     };
     quickToggles.forEach(toggle => {
@@ -94,6 +96,11 @@
         event.stopPropagation();
         setQuickOpen(quickPopover.hidden, toggle);
       });
+    });
+    document.addEventListener('ui:close-quick-settings', () => setQuickOpen(false));
+    window.addEventListener('resize', () => setQuickOpen(false));
+    document.addEventListener('focusin', event => {
+      if (!quickPopover.hidden && !quickPopover.contains(event.target) && !quickToggles.some(toggle => toggle.contains(event.target))) setQuickOpen(false);
     });
     if (quickClose) {
       quickClose.addEventListener('click', () => {

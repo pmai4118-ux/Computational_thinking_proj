@@ -2261,5 +2261,16 @@
   "auth.otp_typo_apply": "Use this email",
   "auth.otp_bounced_alert": "This email address does not exist or cannot receive mail (delivery bounced). Click Edit email address to register again.",
   "auth.otp_edit_email": "Edit email address",
-  "auth.otp_delivery_note": "If no email arrives within 1–2 minutes (including Spam), the address may be incorrect or does not exist."
+  "auth.otp_delivery_note": "If no email arrives within 1–2 minutes (including Spam), the address may be incorrect or does not exist.",
+  "workspace.leave_choice": "Save your draft to continue later, or discard the unsubmitted draft. Submitted answers are kept.",
+  "workspace.save_exit": "Save and exit",
+  "workspace.discard_exit": "Exit without saving",
+  "workspace.discard_failed": "Could not discard the draft. Please retry.",
+  "qb.completion_label": "Completion status",
+  "qb.completion_all": "All",
+  "qb.completion_done": "Done",
+  "qb.completion_not_done": "Not done",
+  "activity.grading_title": "Your results are being prepared",
+  "activity.grading_description": "Your answers are saved. Read the evaluated answers below; new results will update automatically.",
+  "activity.long_wait": "Processing is taking longer. Your answers are saved; you can return to this page later."
 }

@@ -4,6 +4,23 @@
  * (full-screen mobile sheet on <= 767px). Zero gradients, zero legacy teal.
  */
 
+.qb-filter-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.qb-completion-filter { display: inline-flex; margin-left: auto; padding: 3px; gap: 3px; border: 1px solid var(--border-default); border-radius: 10px; background: var(--bg-sunken); }
+.qb-completion-filter button { min-height: 34px; padding: 6px 12px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--text-secondary); cursor: pointer; font: 500 .8125rem/1.4 var(--font-sans); }
+.qb-completion-filter button[aria-pressed="true"] { background: var(--bg-surface); border-color: var(--border-default); color: var(--primary-default); box-shadow: var(--shadow-e1); }
+.qb-completion-filter button:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
+.qb-completion-tag { display: inline-flex; gap: 4px; align-items: center; padding: 3px 8px; border-radius: 999px; background: var(--bg-sunken); color: var(--text-muted); font: 500 .75rem/1.4 var(--font-sans); white-space: nowrap; }
+.qb-completion-tag.is-done { background: var(--color-status-met-bg); color: var(--color-status-met-text); }
+.qb-attempt { padding: 14px; border: 1px solid var(--border-default); border-radius: 12px; background: var(--bg-surface); }
+.qb-attempt__header { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.qb-attempt__date { color: var(--text-muted); font-size: .75rem; }
+.qb-attempt__answer summary { cursor: pointer; font-size: .8125rem; font-weight: 600; color: var(--text-primary); }
+.qb-attempt__text { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-default); max-height: 320px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap; font-size: .875rem; }
+.qb-attempt-empty { padding: 20px; border: 1px dashed var(--border-strong); border-radius: 10px; color: var(--text-muted); font-size: .875rem; }
+.qb-detail-tabs:has(#qb-detail-tab-2) .qb-detail-tab { flex: 1; min-width: 0; padding-inline: 8px; white-space: normal; }
+.qb-detail-tabs:has(#qb-detail-tab-2) { display: flex; width: 100%; box-sizing: border-box; }
+@media (max-width: 480px) { .qb-completion-filter { margin-left: 0; } .qb-completion-filter button { min-height: 40px; } }
+
 :where(.qb-container, .qb-modal) {
   --qb-category-solid: var(--chip-knowledge-text);
   --qb-category-ink: var(--chip-knowledge-text);

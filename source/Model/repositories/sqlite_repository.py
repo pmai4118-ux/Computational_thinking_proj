@@ -1236,6 +1236,26 @@ class SQLiteRepositoryStore:
                 (session_id, question_ref.id, question_ref.version, text, _dt_to_iso(datetime.now(UTC)), int(keep_in_history)),
             )
 
+    def discard_draft(self, session_id: SessionId, question_ref: VersionedRef[QuestionId]) -> None:
+        """Drop only the active unsubmitted draft, serialized against submission."""
+        with self._connect() as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT * FROM sessions WHERE id=?", (session_id,)).fetchone()
+            if row is None:
+                raise RecordNotFoundError(f"Session {session_id} does not exist.")
+            session = self._row_to_session(row)
+            if session.state is not SessionState.IN_PROGRESS or session.current_question_ref != question_ref:
+                raise AnswerLockedError("This question is no longer active.")
+            if conn.execute(
+                "SELECT 1 FROM answers WHERE session_id=? AND question_id=? AND question_version=? LIMIT 1",
+                (session_id, question_ref.id, question_ref.version),
+            ).fetchone():
+                raise AnswerLockedError("The submitted answer is locked.")
+            conn.execute(
+                "DELETE FROM answer_drafts WHERE session_id=? AND question_id=? AND question_version=?",
+                (session_id, question_ref.id, question_ref.version),
+            )
+
     # EvaluationRepository
     def claim_evaluation(
         self, answer_ref: AnswerRevisionRef,

@@ -91,8 +91,19 @@ function loadRenderer() {
     addEventListener() {},
   };
   vm.runInNewContext(script, { window, document, Array, parseInt });
-  return { render: window.InterviewAnswerDocument.render, FakeElement, FakeTextNode };
+  return { render: window.InterviewAnswerDocument.render, renderPreview: window.InterviewAnswerDocument.renderPreview, FakeElement, FakeTextNode };
 }
+
+test('history preview displays bold safely without formatting code, powers or HTML', () => {
+  const { renderPreview, FakeElement } = loadRenderer();
+  const host = new FakeElement('div');
+  renderPreview(host, '**Important** <img src=x onerror=alert(1)>\n`**literal**` and 2**3 + 4**5\n```python\n**code**\n```');
+  assert.equal(host.findAll('STRONG').length, 1);
+  assert.equal(host.findAll('STRONG')[0].textContent, 'Important');
+  assert.equal(host.findAll('IMG').length, 0);
+  assert.match(host.textContent, /2\*\*3 \+ 4\*\*5/);
+  assert.match(host.textContent, /\*\*code\*\*/);
+});
 
 test("answer_document renders exact original verbatim answer with zero reformatting", () => {
   const { render, FakeElement } = loadRenderer();

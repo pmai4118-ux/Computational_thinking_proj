@@ -966,15 +966,13 @@
     const pending = report && report.status === "assessing";
     statusBox.hidden = !pending;
     if (pending) {
-      activity?.stop();
-      statusBox.replaceChildren(document.createTextNode(
-        fmt("display.assessing_session", {completed:report.overview.evaluated_count,total:report.overview.answered_count}, `Tạm tính từ ${report.overview.evaluated_count}/${report.overview.answered_count} câu đã chấm. Bạn có thể đọc trước các câu đã nộp bên dưới; kết quả sẽ tự cập nhật. `)
-      ));
-      const progress = node("progress", "");
-      progress.max = report.overview.answered_count;
-      progress.value = report.overview.evaluated_count;
-      progress.setAttribute("aria-label", localeText("Số câu đã chấm trên số câu đã lưu"));
-      statusBox.append(progress);
+      statusBox.textContent = fmt("display.assessing_session", {completed:report.overview.evaluated_count,total:report.overview.answered_count}, `Tạm tính từ ${report.overview.evaluated_count}/${report.overview.answered_count} câu đã chấm. Bạn có thể đọc trước các câu đã nộp bên dưới; kết quả sẽ tự cập nhật.`);
+      activity?.start({
+        kind: "assessment", completed: report.overview.evaluated_count, total: report.overview.answered_count,
+        title: ui("activity.grading_title", "Đang hoàn thiện kết quả của bạn"),
+        description: ui("activity.grading_description", "Bài làm đã được lưu. Bạn có thể đọc các câu đã chấm bên dưới; kết quả mới sẽ tự cập nhật."),
+        skeleton: false,
+      });
     }
     if (!pending) {
       activity?.stop();

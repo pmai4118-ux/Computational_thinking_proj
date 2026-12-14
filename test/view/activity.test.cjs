@@ -74,11 +74,13 @@ test("assessment shows server counts, keeps them unchanged with elapsed time, an
   assert.equal(p.host.hidden, false);
   assert.equal(p.host.find("activity-count").textContent, "1/4 câu đã có kết quả");
   p.tick(45);
+  assert.equal(p.host.find("activity-long-wait").hidden, false);
   assert.equal(p.host.find("activity-count").textContent, "1/4 câu đã có kết quả");
   assert.equal(p.host.find("activity-elapsed").textContent, "Đã chờ 45s");
   p.controller.update({ kind: "assessment", completed: 2, total: 4 });
   assert.equal(p.host.find("activity-meter").value, 2);
   p.leave();
+  assert.equal(p.host.find("activity-long-wait").hidden, true);
   assert.equal(p.host.hidden, true);
   assert.equal(p.timeouts.size + p.intervals.size, 0);
 });

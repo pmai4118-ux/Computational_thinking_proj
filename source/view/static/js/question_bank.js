@@ -13,6 +13,8 @@
   const availableLevels = new Set(cards.map(card => card.dataset.difficulty));
   const chips = [...document.querySelectorAll('.qb-chip')];
   const difficultyCheckboxes = [...document.querySelectorAll('.qb-difficulty-checkbox')];
+  const completionButtons = [...document.querySelectorAll('[data-completion]')];
+  let completion = 'all';
   const rail = $('qb-filter-scroll');
   const input = $('qb-search-input');
   const languageSelect = $('qb-language');
@@ -233,7 +235,8 @@
 
   function updateActiveFilters(chosenLevels) {
     difficultyValue.textContent = chosenLevels.map(level => MSG.difficultyLabels[level]).join(', ');
-    const count = Number(category !== 'all') + Number(chosenLevels.length > 0);
+    const count = Number(category !== 'all') + Number(chosenLevels.length > 0) + Number(completion !== 'all');
+    completionButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.completion === completion)));
     if (filterCount) {
       filterCount.textContent = count ? `(${count})` : '';
       filterCount.hidden = count === 0;
@@ -253,6 +256,7 @@
       const visible = (category === 'all' || card.dataset.category === category)
         && (langVal === 'all' || card.dataset.language === langVal)
         && matchesDifficulty
+        && (completion === 'all' || (card.dataset.practiced === 'true') === (completion === 'done'))
         && (!term || searchable.get(card).includes(term));
       card.hidden = !visible;
       if (visible) count++;
@@ -278,6 +282,7 @@
       const url = new URL(location.href);
       if (category === 'all') url.searchParams.delete('category'); else url.searchParams.set('category', category);
       url.searchParams.delete('question_language');
+      if (completion === 'all') url.searchParams.delete('completion'); else url.searchParams.set('completion', completion);
       if (input.value.trim()) url.searchParams.set('q', input.value.trim()); else url.searchParams.delete('q');
       if (chosenLevels.length === 0) url.searchParams.delete('difficulty'); else url.searchParams.set('difficulty', chosenLevels.join(','));
       history.replaceState(null, '', url.pathname + url.search + url.hash);
@@ -286,6 +291,7 @@
 
   function restoreFilters() {
     const params = new URLSearchParams(location.search);
+    completion = ['done', 'not_done'].includes(params.get('completion')) ? params.get('completion') : 'all';
     category = chips.some(chip => chip.dataset.category === params.get('category')) ? params.get('category') : 'all';
     if (languageSelect) languageSelect.value = ['vi', 'en'].includes(params.get('question_language')) ? params.get('question_language') : 'all';
     input.value = params.get('q') || '';
@@ -344,6 +350,10 @@
   }
   if (languageSelect) languageSelect.addEventListener('change', () => filter());
   difficultyCheckboxes.forEach(cb => cb.addEventListener('change', () => filter()));
+  completionButtons.forEach(button => button.addEventListener('click', () => {
+    completion = button.dataset.completion;
+    filter();
+  }));
   function dismissDifficulty(event) {
     if (difficulty.open && (event.target === difficulty || !difficulty.contains(event.target))) {
       difficulty.open = false;
@@ -361,6 +371,7 @@
   function clearFilters({ clearSearch = false } = {}) {
     if (clearSearch) input.value = '';
     category = 'all';
+    completion = 'all';
     if (languageSelect) languageSelect.value = 'all';
     difficultyCheckboxes.forEach(cb => { cb.checked = false; });
     filter();
@@ -518,12 +529,73 @@
     } catch { return null; }
   }
 
-  function detailTabs() {
+  const historyText = (vi, en) => isEn ? en : vi;
+
+  async function loadAttempts(id, panel, offset = 0) {
+    const version = requestVersion;
+    const status = element('p', 'text-muted', historyText('Đang tải bài đã nộp…', 'Loading submitted answers…'));
+    status.setAttribute('role', 'status');
+    if (offset === 0) panel.replaceChildren();
+    panel.append(status);
+    panel.setAttribute('aria-busy', 'true');
+    try {
+      const data = await api.getQuestionAttempts(id, { signal: requestController.signal, offset });
+      if (version !== requestVersion || !drawerOpen) return;
+      status.remove();
+      if (!data.total) {
+        panel.append(element('p', 'qb-attempt-empty', historyText('Bạn chưa nộp câu trả lời cho câu hỏi này.', 'You have not submitted an answer to this question yet.')));
+        return;
+      }
+      if (offset === 0) panel.append(element('p', 'form-hint', historyText(`${data.total} bài đã nộp · Mới nhất trước`, `${data.total} submitted answers · Newest first`)));
+      data.attempts.forEach((attempt, index) => {
+        const card = element('article', 'qb-attempt stack');
+        const header = element('div', 'qb-attempt__header');
+        const date = element('time', 'qb-attempt__date', new Intl.DateTimeFormat(isEn ? 'en-GB' : 'vi-VN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(attempt.submitted_at)));
+        date.dateTime = attempt.submitted_at;
+        header.append(date, element('span', 'qb-completion-tag is-done', historyText('Đã nộp', 'Submitted')));
+        card.append(header);
+        if (attempt.session_title) card.append(element('strong', '', attempt.session_title));
+        const details = element('details', 'qb-attempt__answer');
+        details.open = offset === 0 && index === 0;
+        const body = element('div', 'answer-document qb-attempt__text');
+        if (window.InterviewAnswerDocument?.renderPreview) window.InterviewAnswerDocument.renderPreview(body, attempt.text);
+        else body.textContent = attempt.text;
+        details.append(element('summary', '', historyText('Câu trả lời đã nộp', 'Submitted answer')), body);
+        const link = element('a', 'v2-inline-link', attempt.can_open_results ? historyText('Xem bài và kết quả →', 'View answer & result →') : historyText('Tiếp tục phiên →', 'Continue session →'));
+        const base = `/sessions/${encodeURIComponent(attempt.session_id)}`;
+        link.href = attempt.can_open_results ? `${base}/answers/${encodeURIComponent(attempt.answer_id)}/result?revision=${attempt.answer_revision}` : base;
+        card.append(details, link);
+        panel.append(card);
+      });
+      const nextOffset = offset + data.attempts.length;
+      if (nextOffset < data.total) {
+        const more = element('button', 'btn btn--secondary btn--sm', historyText('Xem thêm bài làm', 'Load more answers'));
+        more.type = 'button';
+        more.addEventListener('click', () => { more.remove(); void loadAttempts(id, panel, nextOffset); });
+        panel.append(more);
+      }
+    } catch (error) {
+      if (error.name === 'AbortError' || version !== requestVersion || !drawerOpen) return;
+      status.textContent = historyText('Chưa tải được lịch sử trả lời.', 'Could not load answer history.');
+      status.setAttribute('role', 'alert');
+      const retry = element('button', 'btn btn--secondary btn--sm', MSG.retry);
+      retry.type = 'button';
+      retry.addEventListener('click', () => { retry.remove(); status.remove(); void loadAttempts(id, panel, offset); });
+      panel.append(retry);
+    } finally {
+      if (version === requestVersion) panel.setAttribute('aria-busy', 'false');
+    }
+  }
+
+  function detailTabs(questionId) {
     const tabs = element('div', 'v2-tabs qb-detail-tabs');
     tabs.setAttribute('role', 'tablist');
     tabs.setAttribute('aria-label', MSG.tabAria);
     const panels = [], buttons = [];
-    [MSG.tabContent, MSG.tabInfo].forEach((label, index) => {
+    let historyLoaded = false;
+    const labels = [MSG.tabContent, MSG.tabInfo];
+    if (canViewGuidance) labels.push(historyText('Lịch sử trả lời', 'Answer history'));
+    labels.forEach((label, index) => {
       const button = element('button', 'v2-tab qb-detail-tab', label);
       button.type = 'button'; button.id = `qb-detail-tab-${index}`;
       button.setAttribute('role', 'tab');
@@ -542,6 +614,10 @@
         panels[i].hidden = i !== index;
       });
       content.scrollTop = 0;
+      if (index === 2 && !historyLoaded) {
+        historyLoaded = true;
+        void loadAttempts(questionId, panels[2]);
+      }
       if (focus) buttons[index].focus();
     };
     buttons.forEach((button, i) => {
@@ -602,7 +678,7 @@
     if (!drawerMeta && $('qb-modal-title')) $('qb-modal-title').textContent = displayTitle;
 
     renderDrawerHeaderMeta(q, displayTitle);
-    const tabs = detailTabs();
+    const tabs = detailTabs(q.id);
 
     const sheet = element('section', 'qb-question-sheet stack');
     const h2 = element('h3', 'qb-drawer-h2');

@@ -141,6 +141,8 @@ class SessionRepository(Protocol):
 
     def get_draft(self, session_id: SessionId, question_ref: VersionedRef[QuestionId]) -> str | None: ...
 
+    def discard_draft(self, session_id: SessionId, question_ref: VersionedRef[QuestionId]) -> None: ...
+
 
 @runtime_checkable
 class EvaluationRepository(Protocol):

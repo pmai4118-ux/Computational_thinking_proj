@@ -1,0 +1,50 @@
+/* Shared navigation scale: Quick settings mirrors the notification row. */
+#app-sidebar .v2-quick-settings__trigger {
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  font: 500 .8125rem/1.385 var(--font-sans);
+  color: var(--text-secondary);
+}
+#app-sidebar .v2-quick-settings__trigger[aria-expanded="true"] {
+  background: var(--primary-soft);
+  color: var(--primary-default);
+}
+.v2-user-menu {
+  position: fixed;
+  z-index: 65;
+  width: min(290px, calc(100vw - 24px));
+  padding: 6px;
+  border: 1px solid var(--border-default);
+  border-radius: 14px;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-e2);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+}
+.v2-user-menu[hidden] { display: none; }
+.v2-user-menu__header { padding: 10px 12px; font-size: .8125rem; }
+.v2-user-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--text-secondary);
+  background: transparent;
+  text-align: left;
+  text-decoration: none;
+  font: 500 .8125rem/1.45 var(--font-sans);
+  cursor: pointer;
+}
+.v2-user-menu__item:hover { background: var(--bg-sunken); }
+.v2-user-menu__item:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: -2px; }
+.v2-user-menu form { margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--border-default); }
+.v2-user-menu__logout { color: var(--color-status-unmet-text, var(--text-primary)); }
+.v2-user-menu__item svg { flex-shrink: 0; }
+@media (pointer: coarse) {
+  #app-sidebar .v2-quick-settings__trigger, .v2-user-menu__item { min-height: 44px; }
+}

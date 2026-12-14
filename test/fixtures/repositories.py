@@ -299,6 +299,15 @@ class InMemoryRepositoryStore:
         if keep_in_history:
             self._history_saved.add(session_id)
 
+    def discard_draft(self, session_id: SessionId, question_ref: VersionedRef[QuestionId]) -> None:
+        session = self._sessions[session_id]
+        if session.state is not SessionState.IN_PROGRESS or session.current_question_ref != question_ref:
+            raise AnswerLockedError("This question is no longer active.")
+        if any(a.question_ref == question_ref for a in self.list_answers_for_session(session_id)):
+            raise AnswerLockedError("The submitted answer is locked.")
+        self._drafts.pop((session_id, question_ref.id, question_ref.version), None)
+        self._history_saved.discard(session_id)
+
     # EvaluationRepository
     def claim_evaluation(
         self, answer_ref: AnswerRevisionRef,

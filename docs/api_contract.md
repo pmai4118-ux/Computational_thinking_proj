@@ -416,3 +416,10 @@ URLs are limited to HTTP(S). Consumers are the question-bank source tags and its
 - Default SQLite import seed idempotent khi startup; không có migration schema,
   xóa bài, hoặc ghi đè nội dung cùng ID/version. Độc lập review và bias audit VI/EN
   vẫn là việc kiểm định nội dung, không được suy ra từ test giao diện.
+
+## Bổ sung: bỏ bản nháp và trạng thái câu hỏi (14/12/2026)
+
+- `POST /api/sessions/{session_id}/draft/discard`, JSON `{question_id, question_version}`: trả `204`; chỉ bỏ bản nháp chưa nộp của câu hiện tại, không xóa Answer/Evaluation. Kiểm tra chủ sở hữu như thao tác lưu; `403` khi không sở hữu, `409` khi câu không còn hiện tại/đã nộp. Không có nháp thì vẫn `204`. Xóa cả cờ lịch sử của bản nháp đã lưu; lịch sử có bài nộp vẫn còn. Consumer: `api_client.js`, `workspace.js`, `SessionRepository`, SQLite và fixture repository.
+- `GET /api/questions` và trang `/question-bank` thêm boolean `practiced`: có ít nhất một bài nộp của chủ cookie hiện tại cho câu hoặc biến thể cùng reviewed family. Nháp/mở câu không tính; khách/không có bài nộp trả `false`. Điểm và tình trạng AI không quyết định đã làm.
+- Thoát workspace bằng lưu/không lưu về `/interview`; không thay cơ chế chấm hoặc schema database.
+- `GET /api/questions/{question_id}/attempts?offset=0&limit=20`: chỉ tài khoản đang đăng nhập; trả `{total, offset, attempts}`. Mỗi attempt có `session_id`, `session_title`, `answer_id`, `answer_revision`, `question_id`, `text` nguyên văn, `submitted_at`, `can_open_results`. Cùng reviewed family VI/EN; mới nhất trước; limit 1–50, offset không âm. Không có bài trả mảng rỗng; không xuất bản nháp hoặc dữ liệu tài khoản khác. Consumer: tab Answer history trong `question_bank.js`.

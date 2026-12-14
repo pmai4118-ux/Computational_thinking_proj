@@ -115,6 +115,50 @@ const tick = () => new Promise(setImmediate);
 const draftKey = "draft:session-1:question-1";
 const submissionKey = "submission:session-1:question-1";
 
+test("discard waits for an in-flight autosave, deletes the draft and clears local recovery", async () => {
+  const events = [];
+  let finish;
+  const storage = new Map();
+  const page = browser({ storage, api: {
+    saveDraft: async () => { events.push('saving'); await new Promise(resolve => { finish = resolve; }); events.push('saved'); },
+    discardDraft: async () => { events.push('discarded'); },
+  } });
+  input(page, 'Draft to discard');
+  const autosave = page.fireTimer(600);
+  await tick();
+  openLeave(page);
+  const discard = page.handlers.get('#workspace-leave-discard:click')();
+  await tick();
+  assert.deepEqual(events, ['saving']);
+  finish();
+  await autosave; await discard;
+  assert.deepEqual(events, ['saving', 'saved', 'discarded']);
+  assert.equal(page.navigation, '/interview');
+  assert.equal(storage.has(draftKey), false);
+  assert.equal(storage.has('draft:base:session-1:question-1:v1'), false);
+});
+
+test("a failed discard stays on the interview and keeps the answer copyable", async () => {
+  const page = browser({ api: { discardDraft: async () => { throw new Error('Network unavailable'); } } });
+  input(page, 'Keep this answer');
+  openLeave(page);
+  await page.handlers.get('#workspace-leave-discard:click')();
+  assert.equal(page.navigation, null);
+  assert.equal(page.element('#answer-text').value, 'Keep this answer');
+  assert.equal(page.element('#workspace-error').textContent, 'Network unavailable');
+  assert.equal(page.element('#workspace-leave-discard').disabled, false);
+});
+
+test("discarding the editor after submission never deletes the submitted answer", async () => {
+  let deletions = 0;
+  const page = browser({ api: { discardDraft: async () => { deletions++; } } });
+  page.element('[data-workspace]').dataset.answerId = 'submitted-1';
+  openLeave(page);
+  await page.handlers.get('#workspace-leave-discard:click')();
+  assert.equal(deletions, 0);
+  assert.equal(page.navigation, '/interview');
+});
+
 test("draft autosaves to the session API after typing", async () => {
   const saves = [];
   const page = browser({ api: { saveDraft: async (...args) => saves.push(args) } });
@@ -317,7 +361,7 @@ test("confirmed leave waits for the latest draft and keeps the session in histor
   assert.equal(page.navigation, null);
   finish();
   await pending;
-  assert.equal(page.navigation, "/");
+  assert.equal(page.navigation, "/interview");
   let prevented = false;
   page.handlers.get("window:beforeunload")({ preventDefault() { prevented = true; } });
   assert.equal(prevented, false);
@@ -1442,7 +1486,7 @@ test("dashboard renders progress accessibly and Escape dismisses heatmap overlay
 
   assert.equal(qSolved.textContent, "1");
   assert.equal(qTotal.textContent, "48");
-  assert.match(ring.getAttribute("aria-label"), /2 đang làm/);
+  assert.equal(ring.getAttribute("aria-label"), "1 / 48 Đã giải");
   assert.equal(diffList.children.length, 4);
   assert.equal(diffList.children[2].children[1].textContent, "Chưa mở");
   assert.equal(diffList.children[3].children[1].textContent, "Chưa mở");

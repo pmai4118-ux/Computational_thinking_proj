@@ -42,20 +42,26 @@
     const footer = element("div", "activity-footer");
     const count = element("span", "activity-count");
     const elapsed = element("span", "activity-elapsed");
+    const longWait = element("p", "activity-description activity-long-wait");
+    longWait.hidden = true;
     elapsed.setAttribute("aria-hidden", "true");
     footer.append(count, elapsed);
     const skeleton = element("div", "activity-skeleton");
     skeleton.setAttribute("aria-hidden", "true");
     for (let index = 0; index < 3; index++) skeleton.append(element("span", "skeleton-line"));
-    copy.append(eyebrow, title, description, steps, meter, footer, skeleton);
+    copy.append(eyebrow, title, description, steps, meter, footer, longWait, skeleton);
     host.replaceChildren(art, copy);
     host.classList.add("activity-card");
+    host.setAttribute("role", "status");
+    host.setAttribute("aria-live", "polite");
     host.hidden = true;
 
     function tick() {
       const seconds = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
       elapsed.textContent = seconds > 0 ? fmt('activity.waited', {seconds}, `Đã chờ ${seconds}s`) : "";
       host.classList.toggle("is-long-wait", seconds >= 20);
+      longWait.hidden = seconds < 20 || currentKind !== "assessment";
+      longWait.textContent = fmt('activity.long_wait', {}, 'Hệ thống vẫn đang xử lý. Bài đã lưu; bạn có thể quay lại trang này sau.');
     }
 
     function update(options = {}) {
@@ -107,6 +113,8 @@
       revealTimer = null;
       host.hidden = true;
       host.classList.remove("is-long-wait");
+      longWait.hidden = true;
+      host.setAttribute("aria-busy", "false");
       if (statusElement) statusElement.classList.remove("activity-status-sr");
     }
 

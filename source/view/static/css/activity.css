@@ -107,6 +107,13 @@
   margin: 14px 0;
 }
 
+.activity-card[data-state="assessment"] { border-color: var(--border-strong); }
+.activity-card[data-state="assessment"] .activity-step { padding: 5px 9px; border-radius: 6px; background: var(--bg-sunken); }
+.activity-card[data-state="assessment"] .activity-step.is-current { color: var(--primary-default); background: var(--primary-soft); }
+.activity-card[data-state="assessment"] .activity-step.is-done { color: var(--color-status-met-text); background: var(--color-status-met-bg); }
+.activity-card[data-state="assessment"] .activity-step + .activity-step::before { content: none; }
+.activity-card[data-state="assessment"] .activity-meter { height: 8px; }
+
 .activity-step {
   font-size: var(--font-size-xs);
   font-weight: 600;

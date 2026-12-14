@@ -362,6 +362,9 @@
       const suffix = preview ? "/preview" : "";
       return request(`/questions/${encode(questionId)}${suffix}`, { signal });
     },
+    getQuestionAttempts(questionId, { signal, offset = 0 } = {}) {
+      return request(`/questions/${encode(questionId)}/attempts?offset=${encode(offset)}`, { signal });
+    },
     repracticeQuestion(questionId, source) {
       return request('/questions/' + encode(questionId) + '/repractice', { method: "POST", body: source });
     },
@@ -425,6 +428,9 @@
     },
     saveDraft(sessionId, payload) {
       return request(`/sessions/${encode(sessionId)}/draft`, { method: "PUT", body: payload });
+    },
+    discardDraft(sessionId, payload) {
+      return request(`/sessions/${encode(sessionId)}/draft/discard`, { method: "POST", body: payload });
     },
     recordSessionElapsed(sessionId, elapsedSeconds) {
       return request(`/sessions/${encode(sessionId)}/elapsed`, {

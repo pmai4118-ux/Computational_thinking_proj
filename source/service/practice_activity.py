@@ -13,6 +13,18 @@ def utc(value: datetime) -> datetime:
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
 
+def question_family_ids(question_ids: set[str]) -> set[str]:
+    """Expand only reviewed VI/EN variants of submitted questions."""
+    from source.service.content_localization_service import families
+
+    expanded = set(question_ids)
+    for family in families():
+        variants = {ref["id"] for ref in family["variants"].values()}
+        if variants & question_ids:
+            expanded.update(variants)
+    return expanded
+
+
 @dataclass(frozen=True)
 class PracticeActivity:
     sessions: tuple[Session, ...]
@@ -28,6 +40,19 @@ class PracticeActivity:
         ))
         resume = next((s.id for s in sessions if s.state is SessionState.IN_PROGRESS), None)
         return cls(sessions, {s.id: tuple(repo.list_answers_for_session(s.id)) for s in sessions}, resume)
+
+    @property
+    def practiced_question_ids(self) -> set[str]:
+        return question_family_ids({str(a.question_ref.id) for answers in self.answers.values() for a in answers})
+
+    def question_answers(self, question_id: str) -> tuple[tuple[Session, Answer], ...]:
+        """Owner-scoped submissions, newest first; never includes drafts."""
+        ids = question_family_ids({question_id})
+        return tuple(sorted(
+            ((session, answer) for session in self.sessions for answer in self.answers[session.id]
+             if str(answer.question_ref.id) in ids),
+            key=lambda pair: (utc(pair[1].submitted_at), str(pair[1].id), pair[1].revision), reverse=True,
+        ))
 
     @property
     def days(self) -> set[date]:
