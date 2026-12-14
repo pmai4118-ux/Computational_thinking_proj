@@ -187,7 +187,8 @@ def test_q05_welcome_and_summary_use_readable_session_labels_instead_of_raw_id_h
     welcome = ui_client.get("/interview")
     assert welcome.status_code == 200
     assert f"<strong>Phiên {session_id}</strong>" not in welcome.text
-    assert "Phiên phỏng vấn gần đây" in welcome.text
+    assert '<h2 id="history-heading">Phiên đã hoàn thành</h2>' in welcome.text
+    assert "Kiểm tra đầu vào #" in welcome.text
     assert f'data-session-id="{session_id}"' in welcome.text
     assert f"<code>{session_id}</code>" not in welcome.text
 

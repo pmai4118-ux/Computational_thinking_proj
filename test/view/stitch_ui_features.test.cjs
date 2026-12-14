@@ -10,6 +10,10 @@ const hubScript = fs.readFileSync(
   path.join(__dirname, "../../source/view/static/js/interview_hub.js"),
   "utf8"
 );
+const warmupScript = fs.readFileSync(
+  path.join(__dirname, "../../source/view/static/js/interview_warmup.js"),
+  "utf8"
+);
 const workspaceScript = fs.readFileSync(
   path.join(__dirname, "../../source/view/static/js/workspace.js"),
   "utf8"
@@ -142,67 +146,209 @@ function textFromTree(node) {
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-test("Hub: mode cards switch evaluation_timing and submit via InterviewApi.createSession", async () => {
+function elementLookup() {
   const elements = new Map();
-  const modeRealistic = new DomNode("button");
-  modeRealistic.setAttribute("data-mode-card", "after_session");
-  const modeGuided = new DomNode("button");
-  modeGuided.setAttribute("data-mode-card", "per_question");
-
-  const el = (selector) => {
-    if (!elements.has(selector)) {
-      const node = new DomNode();
-      if (selector === "#score-donut-arc") {
-        // Simulate real browser SVGElement where .className is read-only SVGAnimatedString.
-        Object.defineProperty(node, "className", {
-          get() { return {}; },
-          set() { throw new TypeError("Cannot set property className of #<SVGElement> which has only a getter"); },
-        });
-      }
-      elements.set(selector, node);
-    }
+  return selector => {
+    if (!elements.has(selector)) elements.set(selector, new DomNode());
     return elements.get(selector);
   };
-  el("#role-select").value = "backend_developer";
-  el("#level-select").value = "intern_fresher";
-  el("#language-select").value = "vi";
-  el("#evaluation-timing-input").value = "after_session";
+}
 
-  let createdPayload = null;
-  let navigatedTo = null;
+function warmupPage(api) {
+  const el = elementLookup();
+  const root = el("[data-warmup]");
+  const cards = ["first", "second"].map(id => {
+    const card = new DomNode("a");
+    card.dataset.question = id;
+    card.querySelector = elementLookup();
+    card.querySelector("strong").textContent = id;
+    return card;
+  });
+  const topics = cards.map(() => {
+    const topic = new DomNode("button");
+    topic.querySelector = elementLookup();
+    return topic;
+  });
+  root.querySelector = el;
+  root.querySelectorAll = selector => selector === "[data-question]" ? cards : topics;
+  el("[data-toggle-hint]").append(new DomNode("span"));
   const window = {
+    InterviewApi: api,
+    __I18N__: { t: key => key },
+    InterviewMarkdown: { formatRichText(node, value) { node.textContent = value; } },
+  };
+  const document = { querySelector: el, createElement: tag => new DomNode(tag) };
+  vm.runInNewContext(warmupScript, { window, document, AbortController, clearTimeout, setTimeout });
+  return { el, root, cards, topics };
+}
+
+test("Warm-up: keep code, drafts and requested hints with the right question", async () => {
+  const hints = [];
+  const { el, root, cards, topics } = warmupPage({
+    async getQuestion(id, { preview }) {
+      assert.equal(preview, true);
+      return { version: 3, prompt: id, code: id === "first" ? "events = []" : null };
+    },
+    async getHints(...args) {
+      hints.push(args);
+      return [{ content: "Try two calls" }];
+    },
+  });
+  cards[0].click();
+  await flush();
+  assert.equal(el(".warmup-code code").textContent, "events = []");
+  assert.equal(hints.length, 0);
+  el("#warmup-draft").value = "My draft";
+  el("#warmup-draft").dispatch("input");
+  el("[data-toggle-hint]").click();
+  await flush();
+  assert.deepEqual(hints, [["first", 1, null, 3]]);
+  topics[1].click();
+  await flush();
+  assert.equal(el("#warmup-draft").value, "");
+  assert.equal(el(".warmup-code").hidden, true);
+  assert.equal(el("#warmup-hint").hidden, true);
+  root.dispatch("keydown", { key: "Escape" });
+  assert.equal(cards[1].focused, true);
+  cards[0].click();
+  await flush();
+  assert.equal(el("#warmup-draft").value, "My draft");
+  assert.equal(el("#warmup-hint").textContent, "Try two calls");
+  assert.equal(hints.length, 1);
+});
+
+test("Warm-up: retry the selected question and ignore a late response after switching", async () => {
+  let finishFirst;
+  let signal;
+  let attempts = 0;
+  const { el, cards, topics } = warmupPage({
+    async getQuestion(id, options) {
+      if (id === "first") {
+        signal = options.signal;
+        return new Promise(resolve => { finishFirst = resolve; });
+      }
+      if (++attempts === 1) throw new Error("offline");
+      return { prompt: "Current question" };
+    },
+  });
+  cards[0].click();
+  topics[1].click();
+  await flush();
+  assert.equal(signal.aborted, true);
+  assert.equal(el("[data-retry]").hidden, false);
+  el("[data-retry]").click();
+  await flush();
+  finishFirst({ prompt: "Previous question" });
+  await flush();
+  assert.equal(el("[data-retry]").hidden, true);
+  assert.equal(el("[data-prompt]").textContent, "Current question");
+});
+
+function setupPage({ diagnostic = false, jdId = null } = {}) {
+  const el = elementLookup();
+  const form = el("#setup-form");
+  const values = {
+    role: "backend_developer",
+    level: "fresher",
+    track: "python_backend",
+    language: "vi",
+    session_kind: diagnostic ? "diagnostic" : "standard",
+    evaluation_timing: "after_session",
+  };
+  if (jdId) values.jd_analysis_id = jdId;
+  form.elements = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, { value }]));
+  const order = diagnostic || jdId ? [1, 3, 4, 2, 5, 6, 7] : [1, 2, 3, 4, 5, 6, 7];
+  const slots = order.map(category => {
+    const slot = new DomNode("button");
+    slot.dataset.previewKey = "setup.cat" + category;
+    return slot;
+  });
+  form.querySelectorAll = () => slots;
+  el("#view-ticket").lastElementChild = new DomNode();
+  el("#ticket").getBoundingClientRect = () => ({ top: 800 });
+  el("#start-session-btn").querySelector = () => el("[data-cta-label]");
+  el("[data-cta-label]").dataset.i18n = diagnostic ? "setup.check" : "setup.go";
+  const attempts = [];
+  let navigatedTo;
+  const window = {
+    __I18N__: { t: key => key, registerGuard() {} },
+    addEventListener() {},
     InterviewApi: {
-      createSession: async (payload) => {
-        createdPayload = payload;
+      async createSession(payload) {
+        attempts.push(payload);
         return { session_id: "session.hub.1" };
       },
     },
-    location: { assign: (url) => { navigatedTo = url; } },
+    location: { assign: url => { navigatedTo = url; } },
   };
-  const document = {
-    querySelector: el,
-    querySelectorAll: (sel) => (sel === "[data-mode-card]" ? [modeRealistic, modeGuided] : []),
-  };
+  const document = { querySelector: el, addEventListener() {} };
+  function FormData(node) {
+    return Object.entries(node.elements).map(([key, input]) => [key, input.value]);
+  }
+  vm.runInNewContext(hubScript, { window, document, encodeURIComponent, FormData });
+  return { form, el, slots, window, attempts, destination: () => navigatedTo };
+}
 
-  vm.runInNewContext(hubScript, { window, document, encodeURIComponent });
-
-  assert.equal(modeRealistic.getAttribute("aria-pressed"), "true");
-  assert.equal(modeGuided.getAttribute("aria-pressed"), "false");
-
-  modeGuided.click();
-  assert.equal(modeGuided.getAttribute("aria-pressed"), "true");
-  assert.equal(el("#evaluation-timing-input").value, "per_question");
-
-  el("#setup-form").dispatch("submit");
+test("Hub: selected settings drive the ticket and the API creates only one session", async () => {
+  const { form, el, slots, attempts, destination } = setupPage();
+  assert.equal(el("#summary-count-text").textContent, "7");
+  slots[6].click();
+  assert.equal(el("#preview-caption strong").textContent, "7. setup.cat7");
+  form.elements.level.value = "intern";
+  form.elements.track.value = "java_backend";
+  form.elements.evaluation_timing.value = "per_question";
+  form.elements.language.value = "en";
+  form.dispatch("change");
+  assert.equal(el("#slot-preview-7").hidden, true);
+  assert.equal(slots[5].getAttribute("aria-pressed"), "true");
+  assert.equal(el("#preview-caption strong").textContent, "6. setup.cat6");
+  assert.equal(el("#summary-mode-text").textContent, "setup.guided");
+  assert.equal(el("#summary-count-text").textContent, "6");
+  assert.equal(el("#summary-language").textContent, "setup.summary_lang_en");
+  form.dispatch("submit");
+  form.dispatch("submit");
   await flush();
+  assert.deepEqual(JSON.parse(JSON.stringify(attempts)), [{
+    role: "backend_developer", level: "intern", track: "java_backend", language: "en",
+    evaluation_timing: "per_question", session_kind: "standard",
+  }]);
+  assert.equal(destination(), "/sessions/session.hub.1");
+});
 
-  assert.deepEqual(JSON.parse(JSON.stringify(createdPayload)), {
-    role: "backend_developer",
-    level: "intern_fresher",
-    language: "vi",
-    evaluation_timing: "per_question",
-  });
-  assert.equal(navigatedTo, "/sessions/session.hub.1");
+test("Hub: JD and diagnostic counts remain consistent with the server", async () => {
+  const jd = setupPage({ jdId: "jd.1" });
+  jd.form.elements.level.value = "intern";
+  jd.form.dispatch("change");
+  assert.equal(jd.el("#summary-count-text").textContent, "7");
+  jd.form.dispatch("submit");
+  await flush();
+  assert.equal(jd.attempts[0].jd_analysis_id, "jd.1");
+  const diag = setupPage({ diagnostic: true });
+  assert.equal(diag.el("#summary-count-text").textContent, "6");
+  diag.slots[1].click();
+  assert.equal(diag.el("#preview-caption strong").textContent, "2. setup.cat3");
+  assert.equal(diag.el("#preview-caption p").textContent, "setup.cat3_help");
+  diag.form.dispatch("submit");
+  await flush();
+  assert.equal(diag.attempts[0].target_question_count, 6);
+});
+
+test("Hub: an API error keeps settings and permits retry", async () => {
+  const { form, el, window, destination } = setupPage({ diagnostic: true });
+  const create = window.InterviewApi.createSession;
+  window.InterviewApi.createSession = () => Promise.reject(new Error("Retry later"));
+  form.elements.track.value = "java_backend";
+  form.dispatch("submit");
+  await flush();
+  assert.equal(el("#setup-api-error").hidden, false);
+  assert.match(el("#setup-api-error").textContent, /Retry later/);
+  assert.equal(el("#start-session-btn").disabled, false);
+  assert.equal(el("[data-cta-label]").textContent, "setup.check");
+  assert.equal(form.elements.track.value, "java_backend");
+  window.InterviewApi.createSession = create;
+  form.dispatch("submit");
+  await flush();
+  assert.equal(destination(), "/sessions/session.hub.1");
 });
 
 test("Workspace: single-sheet outline insertion and Ctrl+Enter inline confirm serialize cleanly into canonical answer-text", async () => {

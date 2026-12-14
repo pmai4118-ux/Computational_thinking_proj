@@ -85,9 +85,14 @@ def test_recent_preview_shows_latest_three_and_preserves_session_actions(ui_clie
     assert 'data-i18n="goal.results"' not in summary.text
     page = ui_client.get(url)
     assert page.status_code == 200
-    assert HistoryRows(page.text).ids == list(reversed(ids[-3:]))
-    assert page.text.index('data-session-history') < page.text.index('id="interview-examples-heading"')
-    assert page.text.count('<progress aria-hidden="true"') == 3
+    # The latest open session has moved from the three-row preview into the banner.
+    assert HistoryRows(page.text).ids == [ids[-1], ids[-3]]
+    assert f'data-resume-session="{ids[-2]}"' in page.text
+    assert page.text.count(f'href="/sessions/{ids[-2]}"') == 1
+    progress = ui_client.get(f"/api/sessions/{ids[-2]}").json()["progress"]
+    assert f"0/{progress['total_questions']} câu đã trả lời" in page.text
+    assert page.text.index("data-resume-session") < page.text.index('id="interview-examples-heading"')
+    assert page.text.index('id="interview-examples-heading"') < page.text.index("data-session-history")
     assert 'href="/history" data-history-all' in page.text
     assert "Xem tất cả" in page.text
     assert f'href="/sessions/{ids[-1]}/summary"' in page.text
@@ -95,6 +100,23 @@ def test_recent_preview_shows_latest_three_and_preserves_session_actions(ui_clie
     assert "Đã hoàn thành" in page.text
     # Ordinals are based on the full history, not reset to #1 for the preview.
     assert "Phiên luyện phỏng vấn #5" in page.text
+
+
+def test_setup_reasons_and_resume_are_owner_scoped(ui_client):
+    from test.fixtures.session_flow import ensure_authenticated_client
+
+    closed, active = create_sessions(ui_client, 2)
+    complete_existing_session(ui_client, closed)
+    setup = ui_client.get("/setup").text
+    assert 'id="show-reasons"' in setup
+    assert f'/sessions/{closed}/review?answer_id=' in setup
+    assert 'id="show-reasons"' not in ui_client.get("/setup?mode=diagnostic").text
+    with TestClient(ui_client.app) as other:
+        ensure_authenticated_client(other)
+        stranger_setup = other.get("/setup").text
+        assert 'id="show-reasons"' not in stranger_setup
+        assert closed not in stranger_setup
+        assert active not in other.get("/interview").text
 
 
 def test_full_history_is_newest_first_and_does_not_leak_another_owners_sessions(ui_client):
@@ -176,7 +198,11 @@ def test_short_histories_do_not_add_placeholder_sessions(ui_client, count):
     for url in ("/interview", "/history"):
         response = ui_client.get(url)
         assert response.status_code == 200
-        assert HistoryRows(response.text).ids == list(reversed(ids))
+        if count and url == "/interview":
+            assert f'data-resume-session="{ids[-1]}"' in response.text
+            assert HistoryRows(response.text).ids == list(reversed(ids[:-1]))
+        else:
+            assert HistoryRows(response.text).ids == list(reversed(ids))
         if count == 0:
             assert "Chưa có phiên luyện tập nào" in response.text
 

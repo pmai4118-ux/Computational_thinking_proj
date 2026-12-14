@@ -156,4 +156,4 @@ def test_notifications_page_renders_in_vi_and_en_with_search_clear(tmp_path: Pat
         en_setup = client.get("/setup")
         assert en_setup.status_code == 200
         assert "Set up your interview" in en_setup.text
-        assert "Start interview session" in en_setup.text
+        assert 'data-i18n="setup.go">Start interview</span>' in en_setup.text
