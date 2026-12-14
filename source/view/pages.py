@@ -162,7 +162,9 @@ def _format_session_display(
         kind_label = t("goal.diagnostic")
     subtitle = "" if is_practice else f"{track_label} · {level_label}"
     ordinal = f" #{index}" if index is not None else ""
-    short_title = f"{kind_label}{ordinal}"
+    default_title = f"{kind_label}{ordinal}"
+    raw_custom = str(getattr(session_dto, "custom_title", "") or "").strip()
+    short_title = raw_custom or default_title
     started = timing.started_at.astimezone(VIETNAM_TZ) if timing and timing.started_at else None
     duration_label = ""
     if timing is not None:
@@ -174,6 +176,8 @@ def _format_session_display(
         duration_label = _format_duration_label(int(session_dto.elapsed_seconds or 0), is_en=is_en)
     return {
         "short_title": short_title,
+        "default_title": default_title,
+        "custom_title": raw_custom,
         "track_label": track_label,
         "level_label": level_label,
         "ordinal": str(index) if index is not None else "",

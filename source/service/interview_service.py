@@ -844,6 +844,26 @@ class InterviewService:
             raise SessionExpiredError(f"Session '{session_id}' has expired.")
         return self._persist_elapsed(session, elapsed_seconds)
 
+    def rename_session(
+        self,
+        *,
+        session_id: SessionId,
+        owner_token_hash: str,
+        title: str | None,
+    ) -> Session:
+        """Persist a learner-chosen custom title (or clear to restore default) for an owned session."""
+        session = self._require_owned_session(
+            session_id=session_id,
+            owner_token_hash=owner_token_hash,
+        )
+        cleaned = " ".join(title.strip().split()) if title and title.strip() else None
+        if cleaned is not None and len(cleaned) > 120:
+            raise ValueError("Tên phiên phỏng vấn không được vượt quá 120 ký tự.")
+        if hasattr(self._session_repo, "update_session_title"):
+            return self._session_repo.update_session_title(session_id, cleaned)
+        updated = replace(session, custom_title=cleaned)
+        return self._session_repo.update_session(updated)
+
     def save_draft(
         self,
         *,

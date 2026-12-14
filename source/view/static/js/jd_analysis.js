@@ -1400,8 +1400,188 @@
     });
   }
 
+  function initHistorySearchAndRename() {
+    const normalizeText = (value) =>
+      String(value || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[đĐ]/g, "d")
+        .toLowerCase()
+        .trim();
+
+    const cards = Array.from(document.querySelectorAll("[data-jd-recent-card]"));
+    if (!cards.length) return;
+
+    for (const card of cards) {
+      const searchInput = card.querySelector("[data-jd-history-search]");
+      const clearBtn = card.querySelector("[data-jd-history-search-clear]");
+      const resetBtn = card.querySelector("[data-jd-history-search-reset]");
+      const emptyBox = card.querySelector("[data-jd-history-empty]");
+      const countBadge = card.querySelector("[data-jd-history-count]");
+      const rows = Array.from(card.querySelectorAll("[data-jd-history-row]"));
+      if (!rows.length) continue;
+
+      const syncSearchPlaceholder = () => {
+        if (!searchInput) return;
+        const ph = isEn()
+          ? searchInput.dataset.biPlaceholderEn || "Search JD analyses..."
+          : searchInput.dataset.biPlaceholderVi || "Tìm tên bản phân tích JD...";
+        searchInput.setAttribute("placeholder", ph);
+      };
+
+      const applySearch = () => {
+        const raw = searchInput ? searchInput.value || "" : "";
+        const q = normalizeText(raw);
+        if (clearBtn) clearBtn.hidden = !raw.trim();
+        let visible = 0;
+        for (const row of rows) {
+          const hay = normalizeText(
+            `${row.dataset.jdTitle || ""} ${row.dataset.jdCompany || ""}`
+          );
+          const match = !q || hay.includes(q);
+          row.hidden = !match;
+          if (match) visible += 1;
+        }
+        if (emptyBox) emptyBox.hidden = visible > 0;
+        if (countBadge) {
+          countBadge.textContent = q ? `${visible}/${rows.length}` : String(rows.length);
+        }
+      };
+
+      searchInput?.addEventListener("input", applySearch);
+      clearBtn?.addEventListener("click", () => {
+        if (searchInput) {
+          searchInput.value = "";
+          searchInput.focus();
+        }
+        applySearch();
+      });
+      resetBtn?.addEventListener("click", () => {
+        if (searchInput) searchInput.value = "";
+        applySearch();
+      });
+      syncSearchPlaceholder();
+      document.addEventListener("ui:locale-changed", syncSearchPlaceholder);
+
+      const closeRowRename = (row, { restoreFocus = false } = {}) => {
+        const viewEl = row.querySelector("[data-jd-row-view]");
+        const formEl = row.querySelector("[data-jd-rename-form]");
+        const errEl = row.querySelector("[data-jd-rename-error]");
+        const editBtn = row.querySelector("[data-jd-rename-btn]");
+        if (formEl) formEl.hidden = true;
+        if (viewEl) viewEl.hidden = false;
+        if (errEl) {
+          errEl.hidden = true;
+          errEl.textContent = "";
+        }
+        if (restoreFocus) editBtn?.focus();
+      };
+
+      for (const row of rows) {
+        const analysisId = row.dataset.analysisId;
+        const viewEl = row.querySelector("[data-jd-row-view]");
+        const titleEl = row.querySelector("[data-jd-item-title]");
+        const editBtn = row.querySelector("[data-jd-rename-btn]");
+        const formEl = row.querySelector("[data-jd-rename-form]");
+        const inputEl = row.querySelector("[data-jd-rename-input]");
+        const saveBtn = row.querySelector("[data-jd-rename-save]");
+        const cancelBtn = row.querySelector("[data-jd-rename-cancel]");
+        const errEl = row.querySelector("[data-jd-rename-error]");
+        if (!analysisId || !editBtn || !formEl || !inputEl) continue;
+
+        editBtn.addEventListener("click", () => {
+          for (const other of rows) {
+            if (other !== row) closeRowRename(other);
+          }
+          if (viewEl) viewEl.hidden = true;
+          formEl.hidden = false;
+          if (errEl) {
+            errEl.hidden = true;
+            errEl.textContent = "";
+          }
+          inputEl.value = row.dataset.jdCustomTitle || row.dataset.jdTitle || "";
+          inputEl.focus();
+          inputEl.select();
+        });
+
+        cancelBtn?.addEventListener("click", () =>
+          closeRowRename(row, { restoreFocus: true })
+        );
+        inputEl.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            closeRowRename(row, { restoreFocus: true });
+          }
+        });
+
+        formEl.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          if (saveBtn) saveBtn.disabled = true;
+          inputEl.disabled = true;
+          if (errEl) {
+            errEl.hidden = true;
+            errEl.textContent = "";
+          }
+          try {
+            const res = await fetch(
+              `/api/jd-analyses/${encodeURIComponent(analysisId)}/title`,
+              {
+                method: "PATCH",
+                credentials: "same-origin",
+                headers: {
+                  "Content-Type": "application/json",
+                  Accept: "application/json",
+                },
+                body: JSON.stringify({ title: inputEl.value.trim() }),
+              }
+            );
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              throw new Error(
+                data?.message ||
+                  (isEn()
+                    ? "Could not save JD title. Please try again."
+                    : "Không lưu được tên bản phân tích JD. Hãy thử lại.")
+              );
+            }
+            const nextDisplay = data.display_title || inputEl.value.trim();
+            const company = row.dataset.jdCompany || "";
+            row.dataset.jdTitle = nextDisplay;
+            row.dataset.jdCustomTitle = data.title || "";
+            if (titleEl) {
+              titleEl.textContent =
+                company && !nextDisplay.includes(company)
+                  ? `${nextDisplay} · ${company}`
+                  : nextDisplay;
+            }
+            if (row.dataset.isCurrent === "true") {
+              const heading = document.getElementById("jd-result-heading");
+              if (heading) heading.textContent = nextDisplay;
+            }
+            closeRowRename(row, { restoreFocus: true });
+            applySearch();
+          } catch (err) {
+            if (errEl) {
+              errEl.textContent =
+                err?.message ||
+                (isEn()
+                  ? "Could not save JD title. Please try again."
+                  : "Không lưu được tên bản phân tích JD. Hãy thử lại.");
+              errEl.hidden = false;
+            }
+            inputEl.focus();
+          } finally {
+            if (saveBtn) saveBtn.disabled = false;
+            inputEl.disabled = false;
+          }
+        });
+      }
+    }
+  }
+
   document.addEventListener("ui:locale-changed", syncBilingualSpans);
   initComposer();
   initResultHeaderAndFooterActions();
   initResultWorkspace();
+  initHistorySearchAndRename();
 })();

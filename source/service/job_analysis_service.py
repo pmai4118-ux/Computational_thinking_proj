@@ -833,6 +833,36 @@ class JobAnalysisService:
             preprocessed_override=preprocessed,
         )
 
+    def rename_analysis(
+        self,
+        *,
+        analysis_id: str,
+        owner_token_hash: str,
+        title: str | None,
+        preferred_language: Literal["vi", "en"] = "vi",
+    ) -> JobGapReport:
+        """Update the user-chosen title (or reset to auto-derived title when cleared) on an owned JD analysis."""
+        raw_record = self._job_repo.get_job_analysis(analysis_id)
+        if raw_record is None:
+            raise JobAnalysisNotFoundError(f"Không tìm thấy bản phân tích JD '{analysis_id}'.")
+        if raw_record.posting.owner_token_hash != owner_token_hash:
+            raise JobAnalysisForbiddenError("Bản phân tích JD này thuộc trình duyệt khác.")
+        cleaned_title = _clean_optional(
+            " ".join(title.strip().split()) if title and title.strip() else None,
+            max_length=120,
+        )
+        hydrated, preprocessed = self._hydrate_record(raw_record)
+        updated_posting = replace(hydrated.posting, title=cleaned_title)
+        updated_record = replace(hydrated, posting=updated_posting)
+        saved = self._job_repo.save_job_analysis(updated_record)
+        self._remember_record(saved)
+        return self._build_gap_report(
+            saved,
+            owner_token_hash,
+            preferred_language=preferred_language,
+            preprocessed_override=preprocessed,
+        )
+
     def list_owner_analyses(self, *, owner_token_hash: str) -> tuple[JobAnalysisRecord, ...]:
         if not owner_token_hash:
             return ()

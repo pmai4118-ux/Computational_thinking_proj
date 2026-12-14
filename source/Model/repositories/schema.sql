@@ -96,7 +96,8 @@ CREATE TABLE IF NOT EXISTS sessions (
     jd_analysis_id TEXT,
     selection_notice TEXT,
     repractice_json TEXT,
-    elapsed_seconds INTEGER NOT NULL DEFAULT 0 CHECK (elapsed_seconds >= 0)
+    elapsed_seconds INTEGER NOT NULL DEFAULT 0 CHECK (elapsed_seconds >= 0),
+    custom_title TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_sessions_owner ON sessions (owner_token_hash);

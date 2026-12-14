@@ -241,3 +241,62 @@ def test_submitted_answer_keeps_session_in_history_without_explicit_draft_save(u
     })
     assert submitted.status_code == 201
     assert session["session_id"] in HistoryRows(ui_client.get("/history").text).ids
+
+
+def test_history_allows_renaming_session_and_renders_search_controls(ui_client):
+    from test.fixtures.session_flow import ensure_authenticated_client
+
+    session_id = create_sessions(ui_client, 1)[0]
+
+    # /history renders search input and inline rename controls.
+    initial_page = ui_client.get("/history")
+    assert initial_page.status_code == 200
+    assert 'id="history-search-input"' in initial_page.text
+    assert "data-session-rename-btn" in initial_page.text
+    assert "data-session-rename-form" in initial_page.text
+
+    # Owner renames session -> persisted in API, /history, and /interview preview.
+    renamed = ui_client.patch(
+        f"/api/sessions/{session_id}/title",
+        json={"title": "  Phỏng vấn Python Backend vòng 1  "},
+    )
+    assert renamed.status_code == 200, renamed.text
+    assert renamed.json() == {
+        "session_id": session_id,
+        "custom_title": "Phỏng vấn Python Backend vòng 1",
+    }
+
+    snap = ui_client.get(f"/api/sessions/{session_id}").json()
+    assert snap["custom_title"] == "Phỏng vấn Python Backend vòng 1"
+
+    history_after = ui_client.get("/history")
+    assert history_after.status_code == 200
+    assert "Phỏng vấn Python Backend vòng 1" in history_after.text
+    assert 'data-custom-title="Phỏng vấn Python Backend vòng 1"' in history_after.text
+
+    # Rejects > 120 chars with 422.
+    too_long = ui_client.patch(
+        f"/api/sessions/{session_id}/title",
+        json={"title": "A" * 121},
+    )
+    assert too_long.status_code == 422
+
+    # Another owner cannot rename this session (403).
+    with TestClient(ui_client.app) as stranger:
+        ensure_authenticated_client(stranger)
+        forbidden = stranger.patch(
+            f"/api/sessions/{session_id}/title",
+            json={"title": "Hijacked"},
+        )
+        assert forbidden.status_code == 403
+
+    # Clearing title restores default chronological label.
+    cleared = ui_client.patch(
+        f"/api/sessions/{session_id}/title",
+        json={"title": "   "},
+    )
+    assert cleared.status_code == 200
+    assert cleared.json()["custom_title"] is None
+    history_reset = ui_client.get("/history")
+    assert "Phỏng vấn Python Backend vòng 1" not in history_reset.text
+    assert "Phiên luyện phỏng vấn #1" in history_reset.text

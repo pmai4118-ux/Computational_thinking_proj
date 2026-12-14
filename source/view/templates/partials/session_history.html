@@ -32,9 +32,28 @@
               <span data-i18n-phrase="Đã hoàn thành">{{ 'Đã hoàn thành' | tr }}</span>
             </button>
           </div>
-          {% if history_total is defined %}
-            <span class="v2-history-count-label" data-history-count aria-live="polite">{{ sessions|length }} {{ 'sessions' if current_lang() == 'en' else 'phiên' }}</span>
-          {% endif %}
+          <div class="v2-history-toolbar__right">
+            <div class="v2-history-search">
+              {{ icon('search', 15, 'ui-icon v2-history-search__icon') }}
+              <input type="search"
+                     id="history-search-input"
+                     class="v2-history-search__input"
+                     placeholder="{{ t('history.search_placeholder') }}"
+                     data-i18n-placeholder="history.search_placeholder"
+                     aria-label="{{ t('history.search_label') }}"
+                     data-i18n-aria-label="history.search_label"
+                     autocomplete="off">
+              <button type="button"
+                      id="history-search-clear"
+                      class="v2-history-search__clear"
+                      aria-label="{{ t('history.search_clear') }}"
+                      data-i18n-aria-label="history.search_clear"
+                      hidden>{{ icon('close', 13) }}</button>
+            </div>
+            {% if history_total is defined %}
+              <span class="v2-history-count-label" data-history-count aria-live="polite">{{ sessions|length }} {{ 'sessions' if current_lang() == 'en' else 'phiên' }}</span>
+            {% endif %}
+          </div>
         </div>
 
         <div class="v2-history-table-head" aria-hidden="true">
@@ -64,19 +83,61 @@
             {% set filter_key = "saved" %}
           {% endif %}
 
-          <li class="session-item v2-history-row" data-session-id="{{ item.session_id }}" data-history-state="{{ filter_key }}">
+          {% set fallback_title = ('Targeted practice' if current_lang() == 'en' else 'Lượt luyện bổ trợ') if item.progress.total_questions == 1 else ('Mock interview session' if current_lang() == 'en' else 'Phiên luyện phỏng vấn') %}
+          {% set resolved_title = display.short_title if display else fallback_title %}
+          {% set default_title = (display.default_title if display and display.default_title is defined else resolved_title) %}
+          {% set custom_title = (display.custom_title if display and display.custom_title is defined else '') %}
+          {% set row_subtitle = (display.subtitle if display and display.subtitle else '') %}
+          <li class="session-item v2-history-row"
+              data-session-id="{{ item.session_id }}"
+              data-history-state="{{ filter_key }}"
+              data-session-title="{{ resolved_title }}"
+              data-default-title="{{ default_title }}"
+              data-custom-title="{{ custom_title }}"
+              data-session-subtitle="{{ row_subtitle }}">
             <div class="v2-history-col v2-history-col--title">
-              <strong class="session-item__title">
-                {% if display %}
-                  {{ display.short_title }}
-                {% elif item.progress.total_questions == 1 %}
-                  {{ 'Targeted practice' if current_lang() == 'en' else 'Lượt luyện bổ trợ' }}
-                {% else %}
-                  {{ 'Mock interview session' if current_lang() == 'en' else 'Phiên luyện phỏng vấn' }}
+              <div class="v2-history-title-row" data-session-title-row>
+                <strong class="session-item__title" data-session-title-text>{{ resolved_title }}</strong>
+                {% if history_is_full %}
+                  <button type="button"
+                          class="v2-rename-btn"
+                          data-session-rename-btn
+                          aria-label="{{ t('history.rename_action') }}"
+                          data-i18n-aria-label="history.rename_action"
+                          title="{{ t('history.rename_action') }}"
+                          data-i18n-title="history.rename_action">{{ icon('edit', 14) }}</button>
                 {% endif %}
-              </strong>
-              {% if display and display.subtitle %}
-                <span class="session-item__meta">{{ display.subtitle }}</span>
+              </div>
+              {% if history_is_full %}
+                <form class="v2-rename-form" data-session-rename-form hidden>
+                  <input type="text"
+                         class="v2-rename-input"
+                         data-session-rename-input
+                         maxlength="120"
+                         placeholder="{{ t('history.rename_placeholder') }}"
+                         data-i18n-placeholder="history.rename_placeholder"
+                         aria-label="{{ t('history.rename_action') }}"
+                         data-i18n-aria-label="history.rename_action"
+                         autocomplete="off">
+                  <button type="submit"
+                          class="v2-rename-action v2-rename-action--save"
+                          data-session-rename-save
+                          aria-label="{{ t('history.rename_save') }}"
+                          data-i18n-aria-label="history.rename_save"
+                          title="{{ t('history.rename_save') }}"
+                          data-i18n-title="history.rename_save">{{ icon('check', 14) }}</button>
+                  <button type="button"
+                          class="v2-rename-action v2-rename-action--cancel"
+                          data-session-rename-cancel
+                          aria-label="{{ t('history.rename_cancel') }}"
+                          data-i18n-aria-label="history.rename_cancel"
+                          title="{{ t('history.rename_cancel') }}"
+                          data-i18n-title="history.rename_cancel">{{ icon('close', 14) }}</button>
+                </form>
+                <p class="v2-rename-error" data-session-rename-error role="alert" hidden></p>
+              {% endif %}
+              {% if row_subtitle %}
+                <span class="session-item__meta">{{ row_subtitle }}</span>
               {% endif %}
             </div>
 

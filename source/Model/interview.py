@@ -117,6 +117,7 @@ class Session:
     selection_notice: str | None = None
     elapsed_seconds: int = 0
     repractice: RepracticeSource | None = None
+    custom_title: str | None = None
 
     def __post_init__(self) -> None:
         require_non_empty_id(self.id, "Session.id")
@@ -142,6 +143,11 @@ class Session:
             require_non_empty_id(self.jd_analysis_id, "Session.jd_analysis_id")
         if self.selection_notice is not None and not isinstance(self.selection_notice, str):
             raise ValueError("Session.selection_notice must be a string or None.")
+        if self.custom_title is not None:
+            if not isinstance(self.custom_title, str) or not self.custom_title.strip():
+                raise ValueError("Session.custom_title must be a non-empty string or None.")
+            if len(self.custom_title) > 120:
+                raise ValueError("Session.custom_title must not exceed 120 characters.")
         if not self.question_refs:
             raise ValueError("Session.question_refs must contain at least one question.")
         logical_ids = [q_ref.id for q_ref in self.question_refs]

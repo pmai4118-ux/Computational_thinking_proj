@@ -174,6 +174,7 @@ class InMemoryRepositoryStore:
         merged = replace(
             session,
             elapsed_seconds=max(existing.elapsed_seconds, session.elapsed_seconds),
+            custom_title=session.custom_title if session.custom_title is not None else existing.custom_title,
         )
         self._sessions[session.id] = merged
         return merged
@@ -186,6 +187,17 @@ class InMemoryRepositoryStore:
             return session
         next_elapsed = max(session.elapsed_seconds, max(0, int(elapsed_seconds)))
         updated = replace(session, elapsed_seconds=next_elapsed)
+        self._sessions[session_id] = updated
+        return updated
+
+    def update_session_title(self, session_id: SessionId, custom_title: str | None) -> Session:
+        session = self._sessions.get(session_id)
+        if session is None:
+            raise RecordNotFoundError(f"Session {session_id} does not exist.")
+        cleaned = " ".join(custom_title.strip().split()) if custom_title and custom_title.strip() else None
+        if cleaned is not None and len(cleaned) > 120:
+            raise ValueError("Session custom_title must not exceed 120 characters.")
+        updated = replace(session, custom_title=cleaned)
         self._sessions[session_id] = updated
         return updated
 

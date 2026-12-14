@@ -22,6 +22,8 @@ from source.Control.schemas import (
     QuestionPromptDTO,
     RecordSessionElapsedRequest,
     RecordSessionElapsedResponse,
+    RenameSessionRequest,
+    RenameSessionResponse,
     SavedAnswerDTO,
     SaveDraftRequest,
     SaveDraftResponse,
@@ -417,6 +419,41 @@ class InterviewController:
             elapsed_seconds=updated.elapsed_seconds,
         )
 
+    def rename_session(
+        self,
+        session_id: SessionId,
+        payload: RenameSessionRequest,
+        *,
+        owner_token: str | None,
+    ) -> RenameSessionResponse:
+        owner_hash = hash_owner_token(owner_token) if owner_token else ""
+        try:
+            updated = self._service.rename_session(
+                session_id=session_id,
+                owner_token_hash=owner_hash,
+                title=payload.title,
+            )
+        except (
+            SessionNotFoundError,
+            SessionForbiddenError,
+            SessionExpiredError,
+            InvalidSessionStateError,
+        ) as error:
+            raise self._session_action_error(error, session_id) from error
+        except ValueError as error:
+            raise ApiControllerError(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                ApiErrorResponse(
+                    error_code=ErrorCode.INVALID_INPUT,
+                    message=str(error),
+                    recovery_action="Nhập tên ngắn gọn tối đa 120 ký tự rồi thử lại.",
+                ),
+            ) from error
+        return RenameSessionResponse(
+            session_id=updated.id,
+            custom_title=updated.custom_title,
+        )
+
     def list_sessions_for_owner(
         self,
         *,
@@ -705,6 +742,7 @@ class InterviewController:
             slot_categories=snapshot.slot_categories,
             evaluation_timing=session.evaluation_timing,
             elapsed_seconds=session.elapsed_seconds,
+            custom_title=session.custom_title,
             demo_mode_label=self._demo_mode_label,
             progress=SessionProgressDTO(
                 current_index=session.current_index,
@@ -828,6 +866,14 @@ def build_interview_router(controller: InterviewController) -> APIRouter:
         session_id: str, payload: RecordSessionElapsedRequest, request: Request
     ) -> RecordSessionElapsedResponse:
         return controller.record_elapsed(
+            SessionId(session_id), payload, owner_token=request.cookies.get(OWNER_COOKIE_NAME)
+        )
+
+    @router.patch("/{session_id}/title", response_model=RenameSessionResponse)
+    def rename_session_endpoint(
+        session_id: str, payload: RenameSessionRequest, request: Request
+    ) -> RenameSessionResponse:
+        return controller.rename_session(
             SessionId(session_id), payload, owner_token=request.cookies.get(OWNER_COOKIE_NAME)
         )
 

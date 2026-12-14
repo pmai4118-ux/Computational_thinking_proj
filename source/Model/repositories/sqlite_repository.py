@@ -241,6 +241,8 @@ class SQLiteRepositoryStore:
                     conn.execute(
                         "ALTER TABLE sessions ADD COLUMN elapsed_seconds INTEGER NOT NULL DEFAULT 0;"
                     )
+                if "custom_title" not in columns:
+                    conn.execute("ALTER TABLE sessions ADD COLUMN custom_title TEXT;")
 
                 job_cols = {row[1] for row in conn.execute("PRAGMA table_info(job_analyses);")}
                 if "detected_meta_json" not in job_cols:
@@ -824,6 +826,11 @@ class SQLiteRepositoryStore:
                 if "elapsed_seconds" in keys and row["elapsed_seconds"] is not None
                 else 0
             ),
+            custom_title=(
+                str(row["custom_title"]).strip() or None
+                if "custom_title" in keys and row["custom_title"] is not None
+                else None
+            ),
         )
 
     def create_session(self, session: Session) -> Session:
@@ -855,8 +862,8 @@ class SQLiteRepositoryStore:
                         question_refs_json, current_index, answer_refs_json,
                         created_at, updated_at, evaluation_timing,
                         session_kind, track, blueprint_id, jd_analysis_id, selection_notice,
-                        elapsed_seconds, repractice_json
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                        elapsed_seconds, repractice_json, custom_title
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
                     """,
                     (
                         session.id,
@@ -878,6 +885,7 @@ class SQLiteRepositoryStore:
                         session.selection_notice,
                         session.elapsed_seconds,
                         link,
+                        session.custom_title,
                     ),
                 )
         except sqlite3.IntegrityError as error:
@@ -984,6 +992,23 @@ class SQLiteRepositoryStore:
                 (next_elapsed, session_id),
             )
             return replace(session, elapsed_seconds=next_elapsed)
+
+    def update_session_title(self, session_id: SessionId, custom_title: str | None) -> Session:
+        """Persist a learner-chosen custom title (or None to restore default) for a session."""
+        cleaned = " ".join(custom_title.strip().split()) if custom_title and custom_title.strip() else None
+        if cleaned is not None and len(cleaned) > 120:
+            raise ValueError("Session custom_title must not exceed 120 characters.")
+        with self._connect() as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT * FROM sessions WHERE id = ?;", (session_id,)).fetchone()
+            if row is None:
+                raise RecordNotFoundError(f"Session {session_id} does not exist.")
+            session = self._row_to_session(row)
+            conn.execute(
+                "UPDATE sessions SET custom_title = ? WHERE id = ?;",
+                (cleaned, session_id),
+            )
+            return replace(session, custom_title=cleaned)
 
     def resume_ended_session(self, session_id: SessionId) -> Session:
         """Repair a legacy ended session without overwriting concurrent updates."""

@@ -150,6 +150,76 @@
   font-weight: 600;
 }
 
+.v2-history-toolbar__right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-left: auto;
+  min-width: 0;
+}
+
+.v2-history-search {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: min(100%, 280px);
+  min-width: 200px;
+}
+
+.v2-history-search__icon {
+  position: absolute;
+  left: 10px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.v2-history-search__input {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 30px 6px 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.v2-history-search__input:focus {
+  outline: none;
+  border-color: var(--primary-default);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-default) 16%, transparent);
+}
+
+.v2-history-search__input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.v2-history-search__clear {
+  position: absolute;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.v2-history-search__clear:hover {
+  background: var(--bg-sunken);
+  color: var(--text-primary);
+}
+
 .v2-history-count-label {
   font-family: var(--font-mono);
   font-size: var(--text-caption, 12.5px);
@@ -239,7 +309,107 @@
 .v2-history-col--title {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
+}
+
+.v2-history-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.v2-history-title-row[hidden],
+.v2-rename-form[hidden],
+.v2-rename-error[hidden] {
+  display: none !important;
+}
+
+.v2-rename-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.v2-rename-btn:hover,
+.v2-rename-btn:focus-visible {
+  background: var(--bg-sunken);
+  border-color: var(--border-default);
+  color: var(--primary-default);
+}
+
+.v2-rename-form {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.v2-rename-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 1px solid var(--primary-default);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.v2-rename-input:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-default) 18%, transparent);
+}
+
+.v2-rename-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.v2-rename-action--save {
+  border-color: var(--primary-default);
+  background: var(--primary-default);
+  color: #fff;
+}
+
+.v2-rename-action--save:hover {
+  filter: brightness(1.06);
+}
+
+.v2-rename-action--cancel:hover {
+  background: var(--bg-sunken);
+  color: var(--text-primary);
+}
+
+.v2-rename-error {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-danger, #c43d3d);
 }
 
 .session-item__title {
@@ -420,6 +590,21 @@
 @media (max-width: 640px) {
   .session-history.v2-history-card {
     padding: 16px;
+  }
+
+  .v2-history-toolbar__right {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .v2-history-search {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .v2-history-col--title {
+    width: 100%;
   }
 }
 

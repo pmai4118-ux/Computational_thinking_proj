@@ -158,6 +158,45 @@ def test_jd_analysis_extracts_verbatim_evidence_d11_groups_and_outside_catalog_t
         assert "<mark" in page.text
         assert "Docker / Container" in page.text
         assert "Điểm cộng" in page.text
+        assert "data-jd-history-search" in page.text
+        assert "data-jd-rename-btn" in page.text
+
+        # Owner can rename JD analysis via PATCH /api/jd-analyses/{id}/title and see it on /jd and /jd/{id}.
+        renamed = client.patch(
+            f"/api/jd-analyses/{data['analysis_id']}/title",
+            json={"title": "  JD VNG Python Intern 2026  "},
+        )
+        assert renamed.status_code == 200, renamed.text
+        assert renamed.json()["title"] == "JD VNG Python Intern 2026"
+        assert renamed.json()["display_title"] == "JD VNG Python Intern 2026"
+
+        jd_list_page = client.get("/jd")
+        assert jd_list_page.status_code == 200
+        assert "JD VNG Python Intern 2026" in jd_list_page.text
+        assert "data-jd-history-search" in jd_list_page.text
+
+        # Another owner cannot rename this JD analysis (403).
+        forbidden_rename = other.patch(
+            f"/api/jd-analyses/{data['analysis_id']}/title",
+            json={"title": "Unauthorized rename"},
+        )
+        assert forbidden_rename.status_code == 403
+
+        # Clearing title restores auto-derived default title.
+        cleared = client.patch(
+            f"/api/jd-analyses/{data['analysis_id']}/title",
+            json={"title": "   "},
+        )
+        assert cleared.status_code == 200
+        assert cleared.json()["title"] is None
+        assert cleared.json()["display_title"]
+
+        # Restore original title so downstream assertions on this test remain unaffected.
+        restored = client.patch(
+            f"/api/jd-analyses/{data['analysis_id']}/title",
+            json={"title": "Backend Intern"},
+        )
+        assert restored.status_code == 200
 
         # Owner isolation: another browser cookie receives 403 on both GET and retry-ai-prep.
         forbidden = other.get(f"/api/jd-analyses/{data['analysis_id']}")

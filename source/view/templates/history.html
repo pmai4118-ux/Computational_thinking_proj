@@ -31,26 +31,51 @@
   const buttons = Array.from(section.querySelectorAll('[data-history-filter]'));
   const rows = Array.from(section.querySelectorAll('.session-list > li[data-session-id]'));
   const emptyBox = section.querySelector('#history-filter-empty');
+  const emptyText = emptyBox?.querySelector('p');
   const resetBtn = section.querySelector('#history-filter-reset');
   const countBadge = section.querySelector('[data-history-count]');
-  if (!buttons.length || !rows.length) return;
+  const searchInput = section.querySelector('#history-search-input');
+  const searchClear = section.querySelector('#history-search-clear');
+  if (!rows.length) return;
+
+  const t = (key, fallback) => {
+    const val = window.__I18N__?.t?.(key);
+    return val && val !== key ? val : fallback;
+  };
+  const isEnLocale = () => (window.__I18N__?.getLocale?.() || document.documentElement.lang) === 'en';
+  const normalizeSearch = (value) =>
+    String(value || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[đĐ]/g, 'd')
+      .toLowerCase()
+      .trim();
 
   let currentFilter = 'all';
+  let currentQuery = '';
+
   const renderCount = (visible) => {
     if (!countBadge) return;
-    const isEn = (window.__I18N__?.getLocale?.() || document.documentElement.lang) === 'en';
-    const unit = isEn ? 'sessions' : 'phiên';
-    countBadge.textContent = currentFilter === 'all'
-      ? `${rows.length} ${unit}`
-      : `${visible} / ${rows.length} ${unit}`;
+    const unit = isEnLocale() ? 'sessions' : 'phiên';
+    const isFiltered = currentFilter !== 'all' || Boolean(currentQuery);
+    countBadge.textContent = isFiltered
+      ? `${visible} / ${rows.length} ${unit}`
+      : `${rows.length} ${unit}`;
   };
 
-  const applyFilter = (target) => {
+  const applyFilter = (target = currentFilter) => {
     currentFilter = target;
+    const normQuery = normalizeSearch(currentQuery);
+    if (searchClear) searchClear.hidden = !currentQuery.trim();
     let visible = 0;
     for (const row of rows) {
       const state = row.dataset.historyState || '';
-      const show = target === 'all' || state === target;
+      const stateMatches = target === 'all' || state === target;
+      const haystack = normalizeSearch(
+        `${row.dataset.sessionTitle || ''} ${row.dataset.defaultTitle || ''} ${row.dataset.sessionSubtitle || ''}`
+      );
+      const queryMatches = !normQuery || haystack.includes(normQuery);
+      const show = stateMatches && queryMatches;
       row.hidden = !show;
       if (show) visible += 1;
     }
@@ -59,14 +84,127 @@
       btn.setAttribute('aria-pressed', String(active));
       btn.classList.toggle('is-active', active);
     }
-    if (emptyBox) emptyBox.hidden = visible > 0;
+    if (emptyBox) {
+      emptyBox.hidden = visible > 0;
+      if (emptyText) {
+        emptyText.textContent = normQuery
+          ? t('history.search_empty', isEnLocale() ? 'No matching interview sessions found.' : 'Không tìm thấy phiên phỏng vấn nào phù hợp.')
+          : (isEnLocale() ? 'No sessions match the selected status.' : 'Không có phiên nào thuộc trạng thái đang chọn.');
+      }
+    }
     renderCount(visible);
   };
 
   for (const btn of buttons) {
     btn.addEventListener('click', () => applyFilter(btn.dataset.historyFilter || 'all'));
   }
-  resetBtn?.addEventListener('click', () => applyFilter('all'));
+  searchInput?.addEventListener('input', () => {
+    currentQuery = searchInput.value || '';
+    applyFilter(currentFilter);
+  });
+  searchClear?.addEventListener('click', () => {
+    if (searchInput) {
+      searchInput.value = '';
+      searchInput.focus();
+    }
+    currentQuery = '';
+    applyFilter(currentFilter);
+  });
+  resetBtn?.addEventListener('click', () => {
+    if (searchInput) searchInput.value = '';
+    currentQuery = '';
+    applyFilter('all');
+  });
+
+  // Inline rename per session row (PATCH /api/sessions/{session_id}/title)
+  const closeRename = (row, { restoreFocus = false } = {}) => {
+    const titleRow = row.querySelector('[data-session-title-row]');
+    const form = row.querySelector('[data-session-rename-form]');
+    const errEl = row.querySelector('[data-session-rename-error]');
+    const editBtn = row.querySelector('[data-session-rename-btn]');
+    if (form) form.hidden = true;
+    if (titleRow) titleRow.hidden = false;
+    if (errEl) {
+      errEl.hidden = true;
+      errEl.textContent = '';
+    }
+    if (restoreFocus) editBtn?.focus();
+  };
+
+  for (const row of rows) {
+    const sessionId = row.dataset.sessionId;
+    const titleRow = row.querySelector('[data-session-title-row]');
+    const titleTextEl = row.querySelector('[data-session-title-text]');
+    const editBtn = row.querySelector('[data-session-rename-btn]');
+    const form = row.querySelector('[data-session-rename-form]');
+    const input = row.querySelector('[data-session-rename-input]');
+    const saveBtn = row.querySelector('[data-session-rename-save]');
+    const cancelBtn = row.querySelector('[data-session-rename-cancel]');
+    const errEl = row.querySelector('[data-session-rename-error]');
+    if (!sessionId || !editBtn || !form || !input) continue;
+
+    editBtn.addEventListener('click', () => {
+      for (const other of rows) {
+        if (other !== row) closeRename(other);
+      }
+      if (titleRow) titleRow.hidden = true;
+      form.hidden = false;
+      if (errEl) {
+        errEl.hidden = true;
+        errEl.textContent = '';
+      }
+      input.value = row.dataset.customTitle || row.dataset.sessionTitle || '';
+      input.focus();
+      input.select();
+    });
+
+    cancelBtn?.addEventListener('click', () => closeRename(row, { restoreFocus: true }));
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeRename(row, { restoreFocus: true });
+      }
+    });
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (saveBtn) saveBtn.disabled = true;
+      input.disabled = true;
+      if (errEl) {
+        errEl.hidden = true;
+        errEl.textContent = '';
+      }
+      try {
+        const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/title`, {
+          method: 'PATCH',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ title: input.value.trim() }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data?.message || t('history.rename_error', 'Không lưu được tên phiên. Hãy thử lại.'));
+        }
+        const customTitle = data.custom_title || '';
+        const nextTitle = customTitle || row.dataset.defaultTitle || row.dataset.sessionTitle || '';
+        row.dataset.customTitle = customTitle;
+        row.dataset.sessionTitle = nextTitle;
+        if (titleTextEl) titleTextEl.textContent = nextTitle;
+        closeRename(row, { restoreFocus: true });
+        applyFilter(currentFilter);
+      } catch (err) {
+        if (errEl) {
+          errEl.textContent = err?.message || t('history.rename_error', 'Không lưu được tên phiên. Hãy thử lại.');
+          errEl.hidden = false;
+        }
+        input.focus();
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
+        input.disabled = false;
+      }
+    });
+  }
+
   document.addEventListener('ui:locale-changed', () => applyFilter(currentFilter));
 })();
 </script>

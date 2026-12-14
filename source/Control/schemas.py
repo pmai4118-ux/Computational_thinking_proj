@@ -289,6 +289,7 @@ class SessionViewDTO(BaseModel):
     slot_categories: tuple[str, ...] = ()
     evaluation_timing: EvaluationTiming = EvaluationTiming.PER_QUESTION
     elapsed_seconds: int = Field(default=0, ge=0)
+    custom_title: str | None = None
     demo_mode_label: str | None = None
     progress: SessionProgressDTO
     current_question: QuestionPromptDTO | None = None
@@ -324,6 +325,19 @@ class RecordSessionElapsedResponse(BaseModel):
 
     session_id: SessionId = Field(min_length=1)
     elapsed_seconds: int = Field(ge=0)
+
+
+class RenameSessionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    title: str | None = Field(default=None, max_length=120)
+
+
+class RenameSessionResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    session_id: SessionId = Field(min_length=1)
+    custom_title: str | None = None
 
 
 class SubmitAnswerRequest(BaseModel):
@@ -826,6 +840,8 @@ __all__ = [
     "RecentCriterionScoreDTO",
     "RecordSessionElapsedRequest",
     "RecordSessionElapsedResponse",
+    "RenameSessionRequest",
+    "RenameSessionResponse",
     "ReportFindingDTO",
     "ReportQuestionDetailDTO",
     "SaveDraftRequest",

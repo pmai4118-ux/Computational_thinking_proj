@@ -83,6 +83,20 @@ class CreateJobAnalysisRequest(BaseModel):
     preferred_language: Literal["vi", "en"] = "vi"
 
 
+class RenameJobAnalysisRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    title: str | None = Field(default=None, max_length=120)
+
+
+class RenameJobAnalysisResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    analysis_id: str
+    title: str | None = None
+    display_title: str
+
+
 class JobEvidenceDTO(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -757,6 +771,68 @@ class JobAnalysisController:
             report, preferred_language=lang, resolved_display_title=display_title
         )
 
+    def rename(
+        self,
+        analysis_id: str,
+        payload: RenameJobAnalysisRequest,
+        *,
+        owner_token: str | None,
+        preferred_language: Literal["vi", "en"] = "vi",
+    ) -> RenameJobAnalysisResponse:
+        if not owner_token or not owner_token.strip():
+            raise ApiControllerError(
+                status.HTTP_403_FORBIDDEN,
+                ApiErrorResponse(
+                    error_code=ErrorCode.SESSION_FORBIDDEN,
+                    message="Bản phân tích JD này chỉ có thể đổi tên trên trình duyệt đã tạo.",
+                    recovery_action="Hãy đăng nhập đúng tài khoản sở hữu bản phân tích này.",
+                ),
+            )
+        owner_hash = hash_owner_token(owner_token.strip())
+        lang = _normalize_preferred_language(preferred_language)
+        try:
+            report = self._service.rename_analysis(
+                analysis_id=analysis_id,
+                owner_token_hash=owner_hash,
+                title=payload.title,
+                preferred_language=lang,
+            )
+        except JobAnalysisNotFoundError as error:
+            raise ApiControllerError(
+                status.HTTP_404_NOT_FOUND,
+                ApiErrorResponse(
+                    error_code=ErrorCode.SESSION_NOT_FOUND,
+                    message=str(error),
+                    recovery_action="Quay lại danh sách JD gần đây để chọn bản phân tích hợp lệ.",
+                ),
+            ) from error
+        except JobAnalysisForbiddenError as error:
+            raise ApiControllerError(
+                status.HTTP_403_FORBIDDEN,
+                ApiErrorResponse(
+                    error_code=ErrorCode.SESSION_FORBIDDEN,
+                    message=str(error),
+                    recovery_action="Hãy đổi tên bản phân tích JD do chính tài khoản của bạn tạo.",
+                ),
+            ) from error
+        except JobAnalysisError as error:
+            raise ApiControllerError(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                ApiErrorResponse(
+                    error_code=ErrorCode.INVALID_INPUT,
+                    message=str(error),
+                    recovery_action="Nhập tên ngắn gọn tối đa 120 ký tự rồi thử lại.",
+                ),
+            ) from error
+        display_title = self._resolve_display_title_for_owner(
+            report, owner_hash=owner_hash, preferred_language=lang
+        )
+        return RenameJobAnalysisResponse(
+            analysis_id=report.record.posting.id,
+            title=report.record.posting.title,
+            display_title=display_title,
+        )
+
     def retry_ai_prep(
         self,
         analysis_id: str,
@@ -905,6 +981,18 @@ def build_job_analysis_router(controller: JobAnalysisController) -> APIRouter:
             preferred_language=lang,
         )
 
+    @router.patch("/{analysis_id}/title", response_model=RenameJobAnalysisResponse)
+    def rename_analysis(
+        analysis_id: str, payload: RenameJobAnalysisRequest, request: Request
+    ) -> RenameJobAnalysisResponse:
+        lang = _resolve_request_language(request)
+        return controller.rename(
+            analysis_id,
+            payload,
+            owner_token=request.cookies.get(OWNER_COOKIE_NAME),
+            preferred_language=lang,
+        )
+
     @router.post("/{analysis_id}/retry-ai-prep", response_model=JobAnalysisDetailDTO)
     def retry_analysis_ai_prep(analysis_id: str, request: Request) -> JobAnalysisDetailDTO:
         lang = _resolve_request_language(request)
@@ -980,6 +1068,8 @@ __all__ = [
     "JobEvidenceDTO",
     "JobExerciseHintDTO",
     "JobSkillGapDTO",
+    "RenameJobAnalysisRequest",
+    "RenameJobAnalysisResponse",
     "UnmatchedJobTermDTO",
     "build_job_analysis_router",
     "filter_jd_setup_priority_skills",

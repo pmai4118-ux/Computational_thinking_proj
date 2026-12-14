@@ -14,53 +14,107 @@
 
 {# Recent JD Analyses Card (D11c 113:173 & D11b Right Column) #}
 {% macro render_recent_jd_card(section_id, active_in_scope_count=0, active_out_count=0) %}
-<section class="card v2-jd-recent-card" id="{{ section_id }}" aria-labelledby="{{ section_id }}-heading">
+<section class="card v2-jd-recent-card" id="{{ section_id }}" aria-labelledby="{{ section_id }}-heading" data-jd-recent-card>
   <div class="v2-jd-recent-head">
     <div class="v2-jd-recent-head__left">
       {{ icon('history', 16) }}
       <h2 id="{{ section_id }}-heading" class="v2-jd-recent-title" data-i18n-phrase="{{ 'Bản phân tích JD gần đây' }}">{{ 'Bản phân tích JD gần đây' | tr }}</h2>
     </div>
     {% if history %}
-      <span class="badge badge--neutral">{{ history | length }}</span>
+      <span class="badge badge--neutral" data-jd-history-count>{{ history | length }}</span>
     {% endif %}
   </div>
 
   {% if history %}
-    <ul class="v2-jd-recent-list">
+    <div class="v2-jd-recent-search">
+      {{ icon('search', 14, 'ui-icon v2-jd-recent-search__icon') }}
+      <input type="search"
+             class="v2-jd-recent-search__input"
+             data-jd-history-search
+             placeholder="{{ 'Search JD analyses...' if current_lang() == 'en' else 'Tìm tên bản phân tích JD...' }}"
+             data-bi-placeholder-vi="Tìm tên bản phân tích JD..."
+             data-bi-placeholder-en="Search JD analyses..."
+             aria-label="{{ 'Search JD analysis history' if current_lang() == 'en' else 'Tìm kiếm lịch sử phân tích JD' }}"
+             autocomplete="off">
+      <button type="button"
+              class="v2-jd-recent-search__clear"
+              data-jd-history-search-clear
+              aria-label="{{ 'Clear search' if current_lang() == 'en' else 'Xóa từ khóa tìm kiếm' }}"
+              hidden>{{ icon('close', 12) }}</button>
+    </div>
+
+    <ul class="v2-jd-recent-list" data-jd-history-list>
       {% for item in history %}
         {% set is_curr = detail and item.analysis_id == detail.analysis_id %}
         {% set item_heading = (item.display_title if item.display_title is defined and item.display_title else none) or item.title or (item.inferred_title if item.inferred_title is defined and item.inferred_title else none) %}
         {% set item_org = item.company or (item.inferred_company if item.inferred_company is defined and item.inferred_company else none) %}
         {% set group_count = item.in_scope_topic_count if (item.in_scope_topic_count is defined and item.in_scope_topic_count > 0) else item.matched_skill_count %}
-        <li>
-          <a class="v2-jd-recent-item{% if is_curr %} is-current{% endif %}"
-             href="/jd/{{ item.analysis_id }}"
-             {% if is_curr %}aria-current="page"{% endif %}>
-            <span class="v2-jd-recent-item__body">
-              <strong class="v2-jd-recent-item__title">
-                {% if item_heading %}
-                  {{ item_heading }}{% if item_org and item_org not in item_heading %} · {{ item_org }}{% endif %}
-                {% else %}
-                  <span data-i18n-phrase="{{ 'Bản phân tích JD chưa đặt tiêu đề' }}">{{ 'Bản phân tích JD chưa đặt tiêu đề' | tr }}</span>{% if item_org %} · {{ item_org }}{% endif %}
-                {% endif %}
-              </strong>
-              <span class="v2-jd-recent-item__sub">
-                {% if is_curr %}
-                  <span data-i18n-phrase="{{ 'đang xem' }}">{{ 'đang xem' | tr }}</span>
-                  · {{ bi(active_in_scope_count ~ ' nhóm kỹ năng nhận diện' ~ ((' · ' ~ active_out_count ~ ' ngoài phạm vi') if active_out_count > 0 else ''), active_in_scope_count ~ ' skill groups matched' ~ ((' · ' ~ active_out_count ~ ' out of scope') if active_out_count > 0 else '')) }}
-                {% else %}
-                  {% if item.published_at %}{{ item.published_at }} · {% elif item.collected_at and item.collected_at.strftime is defined %}{{ item.collected_at.strftime('%d/%m/%Y') }} · {% endif %}
-                  {{ bi(group_count ~ ' nhóm kỹ năng nhận diện' ~ ((' · ' ~ item.unmatched_term_count ~ ' ngoài phạm vi') if item.unmatched_term_count > 0 else ''), group_count ~ ' skill groups matched' ~ ((' · ' ~ item.unmatched_term_count ~ ' out of scope') if item.unmatched_term_count > 0 else '')) }}
-                {% endif %}
+        <li class="v2-jd-recent-row-item"
+            data-jd-history-row
+            data-analysis-id="{{ item.analysis_id }}"
+            data-jd-title="{{ item_heading or '' }}"
+            data-jd-custom-title="{{ item.title or '' }}"
+            data-jd-company="{{ item_org or '' }}"
+            data-is-current="{{ 'true' if is_curr else 'false' }}">
+          <div class="v2-jd-recent-row" data-jd-row-view>
+            <a class="v2-jd-recent-item{% if is_curr %} is-current{% endif %}"
+               href="/jd/{{ item.analysis_id }}"
+               {% if is_curr %}aria-current="page"{% endif %}>
+              <span class="v2-jd-recent-item__body">
+                <strong class="v2-jd-recent-item__title" data-jd-item-title>
+                  {% if item_heading %}
+                    {{ item_heading }}{% if item_org and item_org not in item_heading %} · {{ item_org }}{% endif %}
+                  {% else %}
+                    <span data-i18n-phrase="{{ 'Bản phân tích JD chưa đặt tiêu đề' }}">{{ 'Bản phân tích JD chưa đặt tiêu đề' | tr }}</span>{% if item_org %} · {{ item_org }}{% endif %}
+                  {% endif %}
+                </strong>
+                <span class="v2-jd-recent-item__sub">
+                  {% if is_curr %}
+                    <span data-i18n-phrase="{{ 'đang xem' }}">{{ 'đang xem' | tr }}</span>
+                    · {{ bi(active_in_scope_count ~ ' nhóm kỹ năng nhận diện' ~ ((' · ' ~ active_out_count ~ ' ngoài phạm vi') if active_out_count > 0 else ''), active_in_scope_count ~ ' skill groups matched' ~ ((' · ' ~ active_out_count ~ ' out of scope') if active_out_count > 0 else '')) }}
+                  {% else %}
+                    {% if item.published_at %}{{ item.published_at }} · {% elif item.collected_at and item.collected_at.strftime is defined %}{{ item.collected_at.strftime('%d/%m/%Y') }} · {% endif %}
+                    {{ bi(group_count ~ ' nhóm kỹ năng nhận diện' ~ ((' · ' ~ item.unmatched_term_count ~ ' ngoài phạm vi') if item.unmatched_term_count > 0 else ''), group_count ~ ' skill groups matched' ~ ((' · ' ~ item.unmatched_term_count ~ ' out of scope') if item.unmatched_term_count > 0 else '')) }}
+                  {% endif %}
+                </span>
               </span>
-            </span>
-            {% if not is_curr %}
-              <span class="v2-jd-recent-item__arrow" aria-hidden="true">{{ icon('arrow-right', 16) }}</span>
-            {% endif %}
-          </a>
+              {% if not is_curr %}
+                <span class="v2-jd-recent-item__arrow" aria-hidden="true">{{ icon('arrow-right', 16) }}</span>
+              {% endif %}
+            </a>
+            <button type="button"
+                    class="v2-jd-rename-btn"
+                    data-jd-rename-btn
+                    aria-label="{{ 'Rename JD analysis' if current_lang() == 'en' else 'Đổi tên bản phân tích JD' }}"
+                    title="{{ 'Rename JD analysis' if current_lang() == 'en' else 'Đổi tên bản phân tích JD' }}">{{ icon('edit', 14) }}</button>
+          </div>
+          <form class="v2-jd-rename-form" data-jd-rename-form hidden>
+            <input type="text"
+                   class="v2-jd-rename-input"
+                   data-jd-rename-input
+                   maxlength="120"
+                   placeholder="{{ 'Enter JD title (leave blank for default)' if current_lang() == 'en' else 'Nhập tên JD (để trống để dùng tên tự động)' }}"
+                   aria-label="{{ 'Rename JD analysis' if current_lang() == 'en' else 'Đổi tên bản phân tích JD' }}"
+                   autocomplete="off">
+            <button type="submit"
+                    class="v2-jd-rename-action v2-jd-rename-action--save"
+                    data-jd-rename-save
+                    aria-label="{{ 'Save' if current_lang() == 'en' else 'Lưu' }}"
+                    title="{{ 'Save' if current_lang() == 'en' else 'Lưu' }}">{{ icon('check', 14) }}</button>
+            <button type="button"
+                    class="v2-jd-rename-action v2-jd-rename-action--cancel"
+                    data-jd-rename-cancel
+                    aria-label="{{ 'Cancel' if current_lang() == 'en' else 'Hủy' }}"
+                    title="{{ 'Cancel' if current_lang() == 'en' else 'Hủy' }}">{{ icon('close', 14) }}</button>
+          </form>
+          <p class="v2-jd-rename-error" data-jd-rename-error role="alert" hidden></p>
         </li>
       {% endfor %}
     </ul>
+    <div class="v2-jd-recent-empty" data-jd-history-empty hidden>
+      <p>{{ bi('Không tìm thấy bản phân tích JD nào phù hợp.', 'No matching JD analyses found.') }}</p>
+      <button type="button" class="btn btn--secondary btn--sm" data-jd-history-search-reset>{{ bi('Hiển thị tất cả', 'Show all') }}</button>
+    </div>
   {% else %}
     <p class="text-secondary" style="margin: 0; font-size: 0.875rem;" data-i18n-phrase="{{ 'Chưa có bản phân tích nào trên trình duyệt này. Hãy dán một JD ở khung bên cạnh hoặc dùng nút JD mẫu để kiểm tra.' }}">
       {{ 'Chưa có bản phân tích nào trên trình duyệt này. Hãy dán một JD ở khung bên cạnh hoặc dùng nút JD mẫu để kiểm tra.' | tr }}
