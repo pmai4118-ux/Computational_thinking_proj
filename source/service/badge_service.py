@@ -15,7 +15,9 @@ from source.Model.badge import (
     BadgeDefinition,
     BadgeMilestoneProgress,
     BadgeProgress,
+    FeaturedBadge,
 )
+from source.Model.ids import SessionId
 from source.Model.evaluation import AnswerRevisionRef, CriterionStatus, EvaluationResult, EvaluationStatus
 from source.Model.interview import Answer, SessionState
 from source.Model.repositories.account_repository import AccountRepository
@@ -29,13 +31,26 @@ from source.Model.repositories.interfaces import (
 from source.Model.repositories.learning_path_repository import LearningPathRepository
 from source.service.competency_profile_service import CompetencyProfileService
 from source.service.notification_service import NotificationService
-from source.service.practice_activity import PracticeActivity
+from source.service.practice_activity import PracticeActivity, utc
 from source.service.repractice import compare_repractice
 from source.service.practice_goal_service import VIETNAM_TZ, practice_progress, week_start
 from source.service.question_metadata_service import canonical_catalog_slug
 
 logger = logging.getLogger(__name__)
 _SKILL_STATUS_RANK = {"unmet": 1, "partial": 2, "met": 3}
+
+
+def _highest_tiers(keys: set[str]) -> dict[str, FeaturedBadge]:
+    titles = {}
+    for definition in BADGE_CATALOG:
+        for level in range(len(definition.targets), 0, -1):
+            key = definition.award_key(level)
+            if key in keys:
+                titles[definition.id] = FeaturedBadge(
+                    definition.id, key, level, definition.name_key, f"badges.tier.{level}"
+                )
+                break
+    return titles
 
 
 def count_goal_weeks(week_counts: dict[date, int], history: dict[date, int]) -> int:
@@ -120,6 +135,50 @@ class BadgeService:
         if not isinstance(owner_token_hash, str) or not owner_token_hash.strip():
             raise ValueError("owner_token_hash must be a non-empty string.")
 
+    def today_streak_for_session(self, owner_token_hash: str, session_id: SessionId) -> int | None:
+        """Only confirm a practice day on the summary that contributed to it."""
+        self._validate_owner(owner_token_hash)
+        today = datetime.now(VIETNAM_TZ).date()
+        days = set()
+        practiced_here = False
+        for sid, stamp in self._session_repository.list_submission_times_by_owner(owner_token_hash):
+            day = utc(stamp).astimezone(VIETNAM_TZ).date()
+            days.add(day)
+            if sid == session_id and day == today:
+                practiced_here = True
+        return practice_progress(days, today, None).current_streak if practiced_here else None
+
+    def get_pinned_badge(self, owner_token_hash: str) -> FeaturedBadge | None:
+        self._validate_owner(owner_token_hash)
+        badge_id = self._badge_repository.get_pinned_badge_id(owner_token_hash)
+        if not badge_id:
+            return None
+        return self._earned_titles(owner_token_hash).get(badge_id)
+
+    def _earned_titles(self, owner_token_hash: str) -> dict[str, FeaturedBadge]:
+        awards = self._badge_repository.list_awards(owner_token_hash)
+        return _highest_tiers({a.badge_id for a in awards})
+
+    def earned_count(self, owner_token_hash: str) -> int:
+        return len(self._earned_titles(owner_token_hash))
+
+    def set_pinned_badge(self, owner_token_hash: str, badge_id: str | None) -> FeaturedBadge | None:
+        self._validate_owner(owner_token_hash)
+        pinned = None
+        if badge_id:
+            pinned = self._earned_titles(owner_token_hash).get(badge_id)
+            if pinned is None:
+                raise ValueError("Only earned badges can be pinned.")
+        self._badge_repository.set_pinned_badge_id(owner_token_hash, badge_id or None, datetime.now(UTC))
+        return pinned
+
+    def list_pending_celebrations(self, owner_token_hash: str) -> tuple[FeaturedBadge, ...]:
+        pending = self._badge_repository.list_pending_celebrations(owner_token_hash)
+        return tuple(_highest_tiers({award.badge_id for award in pending}).values())
+
+    def acknowledge_celebrations(self, owner_token_hash: str, award_keys: tuple[str, ...]) -> None:
+        self._badge_repository.mark_celebrated(owner_token_hash, award_keys)
+
     def read(self, owner_token_hash: str) -> BadgeCollection:
         """Reconcile awards against authoritative records, then build the view model."""
         self._validate_owner(owner_token_hash)
@@ -136,10 +195,17 @@ class BadgeService:
                 if key in stored_awards or signals[definition.id] < threshold:
                     continue
                 highest = level == len(definition.targets) or signals[definition.id] < definition.targets[level]
-                self._badge_repository.award_once(owner_token_hash, BadgeAward(
-                    badge_id=key, earned_at=datetime.now(UTC),
-                    notification_pending=highest and self._notification_service is not None,
-                ))
+                # Supersede queued lower tiers atomically with the new award.
+                # An acknowledgement from another tab clears only the exact key it saw.
+                self._badge_repository.award_once(
+                    owner_token_hash,
+                    BadgeAward(
+                        badge_id=key, earned_at=datetime.now(UTC),
+                        notification_pending=highest and self._notification_service is not None,
+                        celebration_pending=highest,
+                    ),
+                    supersedes=tuple(definition.award_key(i) for i in range(1, level)) if highest else (),
+                )
 
         stored_awards = self._awards_with_notifications(owner_token_hash)
         progress_items: list[BadgeProgress] = []
@@ -180,9 +246,16 @@ class BadgeService:
                 )
             )
 
+        pinned_id = self._badge_repository.get_pinned_badge_id(owner_token_hash)
+        candidates = (
+            item for item in progress_items
+            if item.level < len(item.definition.targets) and 0 < item.current_progress < item.level_target
+        )
         return BadgeCollection(
             badges=tuple(progress_items),
             earned_count=sum(item.is_earned for item in progress_items),
+            pinned_badge=_highest_tiers(set(stored_awards)).get(pinned_id) if pinned_id else None,
+            next_up=max(candidates, key=lambda b: b.current_progress / b.level_target, default=None),
         )
 
     def award_completed_session(self, owner_token_hash: str) -> None:
@@ -198,6 +271,7 @@ class BadgeService:
             badge_id=definition.id,
             earned_at=datetime.now(UTC),
             notification_pending=self._notification_service is not None,
+            celebration_pending=True,
         )
         self._badge_repository.award_once(owner_token_hash, award)
         self._awards_with_notifications(owner_token_hash)

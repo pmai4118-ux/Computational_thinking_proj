@@ -24,6 +24,12 @@ luyện tập sang tài khoản.
 - Có bộ lọc theo phỏng vấn, đánh giá, tài khoản, huy hiệu; lọc chưa đọc; tìm trong tiêu đề
   và nội dung; đánh dấu một hoặc tất cả là đã đọc.
 - Biểu tượng trên thanh điều hướng đọc số chưa xem từ `/notifications/unread-count`.
+  Hai biểu tượng dùng chung một vùng thông báo cho trình đọc màn hình.
+  Mảng `celebrations` trong cùng phản hồi được gộp thành một lời chúc.
+  Khi có hộp thoại đang mở, giao diện đợi đến lúc đóng mới hiện lời chúc.
+  Trang Huy hiệu và chế độ tập trung không hiển thị hoặc xác nhận lời chúc.
+  Việc [xác nhận từng cấp](api_contract.md#danh-hiệu-ghim-và-lời-chúc-lên-cấp)
+  không đánh dấu thông báo là đã đọc.
 - Trang hiển thị tối đa 100 thông báo mới nhất và nêu rõ giới hạn khi có nhiều hơn.
 - Thao tác cập nhật trạng thái chỉ nhận biểu mẫu cùng nguồn. Mở thông báo chỉ
   chuyển tới đường dẫn nội bộ đã lưu.

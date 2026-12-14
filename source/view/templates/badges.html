@@ -1,37 +1,85 @@
 {% extends "base.html" %}
 {% from "partials/badge_v4.html" import medal %}
 {% set nav_active = "badges" %}
-
 {% block title %}{{ t('badges.title') }} — interviewUS{% endblock %}
 {% block body_class %}badges-body{% endblock %}
 {% block extra_head %}
   <link rel="stylesheet" href="/static/css/badges.css?v={{ asset_v }}">
 {% endblock %}
 
+{% macro pin_form(b) %}
+  {% if b.level %}
+    {% set pinned = badge_collection.pinned_badge_id == b.definition.id %}
+    <form action="/badges/pin" method="post" data-pin-form="{{ b.definition.id }}" data-title="{{ t(b.definition.name_key) }}">
+      <input type="hidden" name="badge_id" value="{{ '' if pinned else b.definition.id }}">
+      <button class="badge-pin-btn" type="submit" aria-pressed="{{ 'true' if pinned else 'false' }}"
+              title="{{ t('badges.unpin' if pinned else 'badges.pin') }}"
+              aria-label="{{ t('badges.pinned' if pinned else 'badges.pin') }} · {{ t(b.definition.name_key) }}">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+          <path d="m14 3 7 7-3 1-4 5v4L4 10h4l5-4zM9 15l-6 6"/>
+        </svg>
+        <span>{{ t('badges.pinned' if pinned else 'badges.pin') }}</span>
+      </button>
+    </form>
+  {% endif %}
+{% endmacro %}
+
 {% block content %}
+{% set daily = badges | selectattr('definition.id','equalto','daily-streak') | first %}
+{% set earned = badge_collection.earned_count %}
 <section class="badges-page" data-locale-reload aria-labelledby="badges-heading">
   <header class="badges-hero">
     <div class="badges-hero__copy">
-      <p class="badges-kicker">{{ t('badges.kicker') }}</p>
       <h1 id="badges-heading">{{ t('badges.title') }}</h1>
+      <p class="badges-hero__description">{{ t('badges.permanent') }}</p>
     </div>
     <div class="badges-hero__actions">
-      <div class="badges-totals" aria-label="{{ t('badges.summary_aria') }}">
-        <p class="badges-count"><strong>{{ badge_collection.earned_count }}/{{ badges | length }}</strong><span>{{ t('badges.earned_count_label') }}</span></p>
-      </div>
-      <a class="btn btn--primary badges-start-link" href="/setup">
-        <span>{{ t('badges.start_practice') }}</span>
-        {{ icon('arrow-right', 16) }}
-      </a>
+      <p class="badges-count"><strong>{{ earned }}/{{ badges | length }}</strong><span>{{ t('badges.earned_count_label') }}</span></p>
+      {% if daily.active_run is not none %}
+        <a class="badges-streak" href="/dashboard#dash-activity-heading">{{ icon('flame', 18) }} {{ t('streak.days', n=daily.active_run) }}</a>
+      {% endif %}
     </div>
   </header>
 
-  <p class="badges-catalog-note">{{ t('badges.permanent') }}</p>
+  {% set next_up = badge_collection.next_up %}
+  {% if next_up %}
+    {% set kind = next_up.definition.id %}
+    {% if kind in ['question-explorer', 'topic-explorer'] %}
+      {% set url, action = '/question-bank', 'badges.cta_bank' %}
+    {% elif kind == 'replay-explorer' %}
+      {% set url, action = '/replays', 'badges.cta_replay' %}
+    {% elif kind == 'goal-weeks' %}
+      {% set url, action = '/auth/account#goal-settings-heading', 'badges.cta_goal' %}
+    {% elif kind in ['improved-revision','evidence-answer','first-evaluation','rising-skill'] %}
+      {% set url, action = '/history', 'badges.cta_history' %}
+    {% else %}
+      {% set url, action = '/setup', 'badges.start_practice' %}
+    {% endif %}
+    <aside class="badges-next-up">
+      <strong>{{ t('badges.up_next') }}</strong>
+      <a class="badges-jump" href="#badge-title-{{ kind }}">{{ t(next_up.definition.name_key) }} · {{ t('badges.tier.' ~ (next_up.level + 1)) }}</a>
+      <span>{{ next_up.current_progress }}/{{ next_up.level_target }} {{ t(next_up.progress_unit_key) }}</span>
+      <a class="v2-inline-link" href="{{ url }}">{{ t(action) }} {{ icon('arrow-right', 16) }}</a>
+    </aside>
+  {% endif %}
+
+  <div class="badges-tools">
+    <div class="badges-filter-bar" role="group" aria-label="{{ t('badges.filter') }}" hidden>
+      {% for mode, label, count in [('all','badges.all',badges|length),('earned','badges.status_earned',earned),('locked','badges.locked',badges|length-earned)] %}
+        <button type="button" data-badge-filter="{{ mode }}" aria-pressed="{{ 'true' if mode == 'all' else 'false' }}">{{ t(label) }} ({{ count }})</button>
+      {% endfor %}
+    </div>
+    {% if not next_up %}
+      <a class="btn btn--primary badges-start-link" href="/setup">{{ t('badges.start_practice') }} {{ icon('arrow-right', 16) }}</a>
+    {% endif %}
+  </div>
+  <div class="sr-only" role="status" data-badges-status></div>
+  <p class="badges-empty" data-badges-empty hidden></p>
 
   {% for group, kinds in [
     ('habits', ['daily-streak','weekly-streak','goal-weeks','persistent-practice','weekly-rhythm']),
-    ('practice', ['first-answer','first-session','question-explorer','replay-explorer','topic-explorer']),
-    ('growth', ['first-evaluation','evidence-answer','improved-revision','rising-skill'])
+    ('practice', ['first-answer','first-session','first-evaluation','question-explorer','replay-explorer','topic-explorer']),
+    ('growth', ['evidence-answer','improved-revision','rising-skill'])
   ] %}
     <section class="badge-group" aria-labelledby="group-{{ group }}">
       <h2 id="group-{{ group }}">{{ t('badges.group.' ~ group) }}</h2>
@@ -41,32 +89,43 @@
           {% set title = t(b.definition.name_key) %}
           {% set unit = t(b.progress_unit_key) %}
           {% set one = t(b.progress_unit_key ~ '_one') %}
-          <article class="badge-card" data-level="{{ b.level }}" aria-labelledby="badge-title-{{ kind }}">
-            {{ medal(kind, b.level) }}
+          <article class="badge-card" data-badge-card data-level="{{ b.level }}" aria-labelledby="badge-title-{{ kind }}">
             <div class="badge-copy">
-              <span class="badge-tier">{{ t('badges.tier.' ~ b.level) }}</span>
-              <h3 id="badge-title-{{ kind }}">{{ title }}</h3>
-              <p>{{ t(b.definition.criteria_key) }}</p>
-              <progress aria-label="{{ t('badges.mission_progress_for', name=title) }}" max="{{ b.level_target }}" value="{{ [b.level_progress, b.level_target] | min }}"></progress>
-              <div class="badge-foot">
-                <strong>{% if b.level == 4 %}{{ t('badges.max') }}{% else %}{{ b.level_progress }}/{{ b.level_target }} {{ one if b.level_target == 1 else unit }}{% endif %}</strong>
-                <button type="button" class="v2-inline-link" data-show-tiers aria-haspopup="dialog" aria-controls="tiers-{{ kind }}" aria-label="{{ t('badges.show') }} · {{ title }}">{{ t('badges.show') }}</button>
+              {{ medal(kind, b.level) }}
+              <div>
+                <span class="badge-tier">{{ t('badges.tier.' ~ b.level) }}</span>
+                <h3 id="badge-title-{{ kind }}" tabindex="-1">{{ title }}</h3>
               </div>
+            </div>
+            <p>{{ t(b.definition.criteria_key) }}</p>
+            <div class="badge-progress">
+              <progress aria-label="{{ t('badges.mission_progress_for', name=title) }}" max="{{ b.level_target }}" value="{{ [b.level_progress, b.level_target] | min }}"></progress>
+              <strong>
+                {% if b.active_run is not none and b.active_run < b.level_progress %}
+                  {{ t('badges.record') }} {{ b.level_progress }}{% if b.level < 4 %}/{{ b.level_target }}{% endif %} {{ unit }} · {{ t('badges.current') }} {{ b.active_run }}
+                {% elif b.level == 4 %}{{ t('badges.max') }}
+                {% else %}{{ b.level_progress }}/{{ b.level_target }} {{ one if b.level_target == 1 else unit }}{% endif %}
+              </strong>
+            </div>
+            <div class="badge-foot">
+              <button type="button" class="v2-inline-link" data-show-tiers aria-haspopup="dialog" aria-controls="tiers-{{ kind }}" aria-label="{{ t('badges.show') }} · {{ title }}">{{ t('badges.show') }}</button>
+              {{ pin_form(b) }}
             </div>
             <dialog class="tier-dialog" id="tiers-{{ kind }}" aria-labelledby="tier-title-{{ kind }}">
               <form method="dialog">
                 <h3 id="tier-title-{{ kind }}">{{ title }}</h3>
-                <button class="btn btn--ghost" aria-label="{{ t('badges.close') }}" autofocus>{{ icon('close', 18) }}</button>
+                <button class="btn btn--ghost" aria-label="{{ t('badges.close') }}">{{ icon('close', 18) }}</button>
               </form>
               <p>{{ t(b.definition.criteria_key) }}</p>
               <ol>
                 {% for threshold in b.definition.targets %}
-                  {% set earned = b.level_dates[loop.index0] %}
-                  <li>
+                  {% set date_label = earned_date_labels[kind][loop.index0] %}
+                  <li class="tier-item {{ 'is-earned' if date_label else 'is-locked' }}">
                     {{ medal(kind, loop.index) }}
                     <strong>{{ t('badges.tier.' ~ loop.index) }}</strong>
                     <span>{{ threshold }} {{ one if threshold == 1 else unit }}</span>
-                    {% if earned %}<span class="tier-earned">✓ {{ t('badges.status_earned') }}</span>
+                    {% if date_label %}
+                      <span class="tier-earned">✓ {{ t('badges.status_earned') }} · {{ date_label }}</span>
                     {% else %}<span>{{ t('badges.locked') }}</span>{% endif %}
                   </li>
                 {% endfor %}
@@ -76,6 +135,8 @@
               {% elif kind == 'goal-weeks' %}
                 <a href="/auth/account#goal-settings-heading" class="v2-inline-link">{{ t('goal.settings') }}</a>
               {% endif %}
+              {{ pin_form(b) }}
+              <div role="status" data-dialog-status></div>
             </dialog>
           </article>
         {% endfor %}
@@ -83,9 +144,10 @@
     </section>
   {% endfor %}
   {% for b in badges if b.definition.id == 'learning-milestone' and b.is_earned %}
-    <article class="badge-card">
-      {{ medal('learning-milestone', b.level) }}
-      <div><h3 id="badge-title-learning-milestone">{{ t(b.definition.name_key) }}</h3><p>{{ t('badges.previous_award') }}</p></div>
+    <article class="badge-card" data-badge-card data-level="{{ b.level }}">
+      <div class="badge-copy">{{ medal('learning-milestone', b.level) }}<h3 id="badge-title-learning-milestone">{{ t(b.definition.name_key) }}</h3></div>
+      <p>{{ t('badges.previous_award') }}</p>
+      {{ pin_form(b) }}
     </article>
   {% endfor %}
 </section>

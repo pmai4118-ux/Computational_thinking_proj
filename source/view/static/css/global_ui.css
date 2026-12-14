@@ -227,3 +227,79 @@ body.auth-page .v2-auth-shell {
     transition: none;
   }
 }
+
+.badge-v4 { display: block; height: auto; }
+.featured-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  grid-column: 1 / -1;
+  margin-top: 12px;
+  min-height: 44px;
+  font-size: .875rem;
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+.featured-badge .badge-v4 { width: 44px; flex: none; }
+.featured-badge strong { display: block; color: var(--text-primary); }
+.featured-badge-action { color: var(--primary-default); }
+.featured-badge:hover .featured-badge-action { text-decoration: underline; }
+
+/* Keep the account name and title together, with the pinned medal on the right. */
+.v2-account-chip[data-tier="1"] { --medal-rim: #da9364; }
+.v2-account-chip[data-tier="2"] { --medal-rim: #94a9c6; }
+.v2-account-chip[data-tier="3"] { --medal-rim: #e9b446; }
+.v2-account-chip[data-tier="4"] { --medal-rim: #7298ea; }
+.v2-account-chip__medal { flex: none; object-fit: contain; margin-inline-start: auto; }
+.v2-account-chip[data-tier] .v2-account-chip__sub { color: var(--text-secondary); font-weight: 500; }
+html .v2-sidebar .v2-account-chip[data-tier] {
+  gap: 6px;
+  padding: 8px;
+  border-color: var(--medal-rim);
+  background: color-mix(in srgb, var(--medal-rim) 10%, var(--bg-surface));
+}
+html .v2-sidebar .v2-account-chip[data-tier]:hover {
+  background: color-mix(in srgb, var(--medal-rim) 19%, var(--bg-surface));
+}
+@media (min-width: 900px) {
+  html[data-sidebar-collapsed="true"] .v2-account-chip[data-tier] { padding: 4px; }
+  html[data-sidebar-collapsed="true"] .v2-account-chip[data-tier] .session-owner-pill__avatar { display: none; }
+  html[data-sidebar-collapsed="true"] .v2-account-chip__medal { margin: 0; width: 30px; height: 35px; }
+}
+
+.badge-toast-host {
+  position: fixed;
+  z-index: 1200;
+  right: 20px;
+  bottom: 20px;
+  width: min(390px, calc(100vw - 32px));
+}
+.badge-toast {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 12px 10px 4px 16px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: 600 .94rem/1.5 var(--font-sans);
+  border: 1px solid var(--border-default);
+  border-left: 4px solid var(--primary-default);
+  border-radius: 12px;
+  box-shadow: 0 8px 34px rgb(10 20 45 / 18%);
+}
+.badge-toast a, .badge-toast button { display: flex; align-items: center; min-height: 44px; }
+.badge-toast a { color: var(--primary-default); font-size: .875rem; }
+.badge-toast button {
+  justify-content: center; width: 44px; flex: none; cursor: pointer;
+  border: 0; border-radius: 8px; background: transparent; font-size: 1.35rem; color: var(--text-secondary);
+}
+.badge-toast button:hover { background: var(--bg-sunken); }
+.badge-toast :focus-visible, .featured-badge:focus-visible { outline: 2px solid var(--primary-default); outline-offset: 2px; }
+@media (max-width: 900px) {
+  .badge-toast-host { right: 16px; bottom: calc(80px + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .badge-toast { animation: badge-arrive .2s ease-out; }
+  @keyframes badge-arrive { from { opacity: 0; transform: translateY(6px); } }
+}

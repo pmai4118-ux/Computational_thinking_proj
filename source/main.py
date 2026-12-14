@@ -129,6 +129,7 @@ from source.service.seed_loader import (
 from source.view.pages import build_pages_router
 from source.view.learning_pages import build_learning_pages_router
 from source.view.auth_pages import build_auth_pages_router, normalize_ui_next_path
+from source.view.badge_pages import build_badge_pages_router
 from source.view.goal_pages import build_goal_pages_router
 from source.view.i18n import (
     LANG_COOKIE_NAME,
@@ -853,7 +854,10 @@ def create_app(
             return response
 
         accept_header = request.headers.get("accept", "").casefold()
-        is_json_api = path.startswith("/api/") or "application/json" in accept_header
+        is_json_api = (
+            path.startswith("/api/") or "application/json" in accept_header
+            or path in {"/badges/pin", "/badges/celebrations/ack"}
+        )
         next_path = _resolve_login_next_path(request, is_json_api=is_json_api)
         login_url = "/auth/login?" + urlencode({"next": next_path})
         if is_json_api:
@@ -933,9 +937,10 @@ def create_app(
     )
     app.include_router(build_learning_pages_router())
     app.include_router(build_question_router(question_controller))
-    app.include_router(build_auth_pages_router(auth_controller, dashboard_controller))
+    app.include_router(build_auth_pages_router(auth_controller, dashboard_controller, badge_controller))
+    app.include_router(build_badge_pages_router(badge_controller))
     app.include_router(build_goal_pages_router(goal_controller, dashboard_controller, question_controller))
-    app.include_router(build_notification_pages_router(notification_controller))
+    app.include_router(build_notification_pages_router(notification_controller, badge_controller))
     app.include_router(
         build_pages_router(
             interview_controller,

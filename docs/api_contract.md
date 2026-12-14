@@ -322,6 +322,37 @@ Khi vượt nhiều mốc cùng lúc, chỉ cấp cao nhất mới đạt có c�
 Khóa sự kiện theo tài khoản và cấp ngăn phát trùng khi xác nhận bị gián đoạn.
 Các bản ghi có trước khi nâng cấp mặc định không chờ gửi.
 
+### Danh hiệu ghim và lời chúc lên cấp
+
+- `BadgeCollection` có thêm `pinned_badge`, thuộc tính `pinned_badge_id` và
+  `next_up`. Mỗi giá trị có thể trống. Với chuỗi ngày và tuần, tiến độ để chọn
+  mốc tiếp theo là `active_run`. Thẻ vẫn ghi rõ kỷ lục khi chuỗi bị ngắt.
+- `POST /badges/pin` nhận `badge_id` qua JSON hoặc biểu mẫu URL-encoded.
+  ID gốc phải thuộc một huy hiệu tài khoản đã đạt. Chuỗi rỗng hoặc JSON
+  `null` bỏ ghim. Thiếu trường hoặc chọn huy hiệu chưa đạt trả 400.
+  Với `Accept: application/json`, kết quả là `{"pinned_badge": ...}`.
+  Biểu mẫu thông thường nhận 303 về `/badges`.
+- `GET /auth/me` khi đăng nhập trả thêm `pinned_badge`. Giá trị là `null`
+  hoặc một đối tượng có `id`, `level`, `name_vi`, `name_en`, `tier_vi`, `tier_en`
+  và `image_url`. Cả hai phản hồi ghim và đọc tài khoản dùng cùng ảnh SVG
+  dạng data URL để thanh bên hiển thị đúng mẫu và cấp mà không tải ảnh riêng.
+  Thanh bên chọn ngôn ngữ ngay trên trình duyệt. Trang tài khoản và hồ sơ lấy
+  cùng cấp cao nhất từ các bản ghi đã trao. Khi chưa đăng nhập, phản hồi
+  vẫn là `{"authenticated": false}`.
+- `GET /notifications/unread-count` giữ `count` và thêm mảng `celebrations`.
+  Mỗi phần tử gồm ID, cấp, tên song ngữ và `award_key`, không kèm `image_url`.
+  Đọc danh sách không thay đổi số chưa đọc hay xác nhận lời chúc.
+- `POST /badges/celebrations/ack` nhận JSON
+  `{"award_keys":["daily-streak.tier-2","first-answer"]}` và trả 204.
+  Chỉ xác nhận đúng các khóa của tài khoản hiện tại. Gửi lại cùng khóa an toàn.
+  Danh sách trống, quá 64 khóa hoặc phần tử sai kiểu trả 400.
+- Cả hai POST yêu cầu đăng nhập (401), kiểm tra cùng nguồn qua Origin hoặc
+  Referer (403) và giới hạn nội dung 8 KiB (413).
+
+Kho phiên cung cấp `list_submission_times_by_owner` trả các cặp mã phiên và
+thời điểm nộp của mọi bản sửa thuộc tài khoản. Tổng kết chỉ xác nhận ngày luyện
+khi có bài nộp hôm nay trong chính phiên đó, theo giờ Việt Nam.
+
 `practice_goal_history` lưu số ngày mục tiêu theo tài khoản và thứ Hai có hiệu lực.
 `save_practice_goal` nhận thêm mã băm chủ sở hữu và ngày đầu tuần để lưu lịch trong
 cùng giao dịch. `goal_history` cung cấp các mốc theo mã băm cho Service. Khi nâng cấp,
