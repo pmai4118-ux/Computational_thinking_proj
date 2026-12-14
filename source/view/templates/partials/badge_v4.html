@@ -1,0 +1,49 @@
+{# Shared v4 artwork. The service supplies the unlocked level and thresholds. #}
+{% macro medal(kind, level) -%}
+  {% set ink, rim, shine, face, shade = [
+    ('#687282','#b8bfc7','#e6eaf0','#f7f8fa','#edf0f3'),
+    ('#974923','#da9364','#ffdfbc','#fff4eb','#f6e0cf'),
+    ('#455974','#a1b2c9','#e0ebfb','#f3f6fa','#e0e7f0'),
+    ('#935b06','#e9b446','#ffedaf','#fff9e5','#faebba'),
+    ('#223c95','#7298ea','#d4e5ff','#eef3ff','#dae5ff')
+  ][level] %}
+  {% set symbols = {
+    'learning-milestone':'M5 22V3m0 1Q9 1 13 4t7 0v10q-3 3-7 0t-8 0',
+    'first-answer':'M3 5h18v12H9l-6 4zM7 9h10M7 13h6',
+    'first-evaluation':'M6 3h12a2 2 0 0 1 2 2v15H4V5a2 2 0 0 1 2-2ZM8 11l3 3 5-6',
+    'first-session':'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 10a7 7 0 0 0 14 0M12 17v5M9 22h6',
+    'weekly-rhythm':'M3 13h4l3-9 4 16 3-9h4',
+    'persistent-practice':'M14 2 4 14h6l-1 8 11-13h-7Z',
+    'question-explorer':'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+    'replay-explorer':'M6 4v16m0-6Q17 14 17 5m-4 3 4-4 4 4M3 17l3 3 3-3',
+    'topic-explorer':'M12 2a10 10 0 1 0 .01 0M17 7l-3 7-7 3 3-7Z',
+    'improved-revision':'M4 16 17 3l4 4L8 20H4zM14 6l4 4M13 20h8',
+    'evidence-answer':'M4 6h6v6l-4 6H3l3-6H4ZM15 6h6v6l-4 6h-3l3-6h-2Z',
+    'rising-skill':'M3 18l7-7 4 4 7-10M14 5h7v7'
+  } %}
+  <svg class="badge-v4" viewBox="0 0 100 116" aria-hidden="true" focusable="false">
+    <path fill="{{ ink }}" d="M50 1 97 28V85L50 114 3 85V28Z"/>
+    <path fill="{{ rim }}" d="M50 5 93 31V82L50 109 7 82V31Z"/>
+    <path fill="{{ shine }}" d="M50 5 93 31 80 39 50 23 20 39 7 31Z"/>
+    <path fill="white" opacity=".43" d="M7 31 20 39V74L7 82Z"/>
+    <path fill="{{ ink }}" opacity=".45" d="M93 31 80 39V74L93 82Z"/>
+    <path d="M50 21 82 39V74L50 89 18 74V39Z" stroke="{{ ink }}" stroke-width="2" fill="{{ face }}"/>
+    <path fill="{{ shade }}" d="M50 22 81 39 19 74V39Z"/>
+    <g transform="translate(28,30) scale(1.84)" fill="none" stroke="{{ ink }}" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+      {% if kind == 'daily-streak' %}
+        <path d="M11 2c1.6 4.3-4 6.3-3 10.6Q6 11.5 6 9c-5.2 7 0 13 6 13 5.3 0 9-4.1 8-9.2-.5-2.6-2-4.4-3.6-5.5.3 1.8-.1 3.2-1.1 4.3C16 7 14 3.8 11 2Z"/>
+        <path d="M12 14q-1 1.7-2.2 3.1C7.9 19.6 9.8 22 12 22c2.6 0 4.9-3.3 0-8Z" fill="{{ ink }}" stroke-width=".5"/>
+      {% elif kind == 'weekly-streak' %}
+        <rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/>
+      {% elif kind == 'goal-weeks' %}
+        <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 22 2m-4 0v4h4"/>
+      {% else %}
+        <path d="{{ symbols[kind] }}"/>
+      {% endif %}
+    </g>
+    <path d="M20 80 50 86 80 80" stroke="{{ ink }}" stroke-width="13" stroke-linecap="round"/>
+    {% for offset in [[],[0],[-6,6],[-12,0,12],[-18,-6,6,18]][level] %}
+      <path transform="translate({{ 50 + offset }},{{ 85.8 - (offset | abs) * 2.2 / 12 }})" fill="white" d="M0-4.6 1.5-1.5 4.6 0 1.5 1.5 0 4.6-1.5 1.5-4.6 0-1.5-1.5Z"/>
+    {% endfor %}
+  </svg>
+{%- endmacro %}

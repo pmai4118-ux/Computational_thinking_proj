@@ -33,6 +33,7 @@
 
     const norm = rawPath.length > 1 ? rawPath.replace(/\/+$/, "") || "/" : rawPath;
 
+    if (norm === "/learning-path") return "/dashboard";
     if (norm === "/api" || norm.startsWith("/api/")) {
       if (norm.startsWith("/api/sessions/")) {
         const parts = norm.slice("/api/sessions/".length).split("/").filter(Boolean);
@@ -55,7 +56,6 @@
       if (norm === "/api/sessions") return "/setup";
       if (norm === "/api/questions" || norm.startsWith("/api/questions/")) return "/question-bank";
       if (norm === "/api/jd-analyses" || norm.startsWith("/api/jd-analyses/")) return "/jd";
-      if (norm === "/api/learning-paths" || norm.startsWith("/api/learning-paths/")) return "/learning-path";
       if (norm.startsWith("/api/replays/runs/")) {
         const rest = norm.slice("/api/replays/runs/".length).replace(/^\/+|\/+$/g, "");
         const runId = rest ? rest.split("/", 1)[0] : "";
@@ -342,6 +342,12 @@
       const query = track ? `?track=${encodeURIComponent(track)}` : "";
       return request(`/learning-paths/catalog${query}`);
     },
+    getLearningBasis(language, analysisId) {
+      const query = new URLSearchParams();
+      if (language) query.set("language", language);
+      if (analysisId) query.set("jd_analysis_id", analysisId);
+      return request(`/learning-paths/basis?${query}`);
+    },
     getActiveLearningPath(language) {
       const query = language ? `?language=${encode(language)}` : "";
       return request(`/learning-paths/active${query}`);
@@ -355,6 +361,9 @@
     getQuestion(questionId, { preview = false, signal } = {}) {
       const suffix = preview ? "/preview" : "";
       return request(`/questions/${encode(questionId)}${suffix}`, { signal });
+    },
+    repracticeQuestion(questionId, source) {
+      return request('/questions/' + encode(questionId) + '/repractice', { method: "POST", body: source });
     },
     practiceQuestion(questionId) {
       const path = ["/questions", encode(questionId), "practice"].join("/");
@@ -370,9 +379,9 @@
     },
     getDashboard(year) {
       const query = year !== null && year !== undefined && String(year).trim() !== ""
-        ? `?year=${encode(year)}`
+        ? `&year=${encode(year)}`
         : "";
-      return request(`/dashboard${query}`);
+      return request(`/dashboard?include_study=false${query}`);
     },
     generateHint(questionId, level, currentAnswer, track = null, questionVersion = null) {
       const body = {

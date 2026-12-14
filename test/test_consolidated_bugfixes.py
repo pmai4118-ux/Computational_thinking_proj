@@ -960,6 +960,8 @@ def test_api_401_login_url_uses_ui_page_instead_of_api_endpoint_and_safe_next_bl
     assert normalize_ui_next_path("/replays/q1/start") == "/replays"
     assert normalize_ui_next_path("/replays/runs/r1/choose") == "/replays/runs/r1"
     assert normalize_ui_next_path("/jd/analyze") == "/jd"
+    assert normalize_ui_next_path("/learning-path", "configure=1") == "/dashboard"
+    assert normalize_ui_next_path("/api/learning-paths/active") == "/dashboard"
     assert normalize_ui_next_path("/setup/start") == "/setup"
 
     app = _make_sqlite_app(tmp_path, "auth-401-next.sqlite3")
@@ -1031,11 +1033,13 @@ def test_public_guest_flow_dark_mode_no_purple_and_word_boundary_fixture_quotes(
             assert f'name="{field_name}"' in reg_page.text
         assert "chỉ hỏi email và mật khẩu" not in reg_page.text
 
-        # 4. Authenticated /question-bank restores all 9 Sidebar navigation items
+        # 4. Authenticated /question-bank restores the active sidebar destinations
         ensure_authenticated_client(client)
         qb_auth = client.get("/question-bank")
         auth_sidebar_nav = qb_auth.text.split('id="app-navigation"', 1)[1].split("</nav>", 1)[0]
-        assert auth_sidebar_nav.count("<a ") == 9
+        assert auth_sidebar_nav.count("<a ") == 8
+        assert 'href="/jd"' in auth_sidebar_nav
+        assert 'href="/learning-path' not in qb_auth.text
         assert 'class="v2-mobile-tabbar"' in qb_auth.text
 
         # 5. Profile page does not expose raw English "verified_user" to screen readers
@@ -1205,12 +1209,12 @@ def test_post_forms_expired_cookie_redirect_to_safe_get_pages_and_preserve_next_
                 "email": "next.preserve@example.test",
                 "password": "A-12345678!",
                 "password_confirm": "B-87654321!",
-                "next": "/learning-path",
+                "next": "/jd",
             },
             follow_redirects=False,
         )
         assert bad_reg.status_code == 400
-        assert 'name="next" value="/learning-path"' in bad_reg.text
+        assert 'name="next" value="/jd"' in bad_reg.text
 
 
 def test_setup_context_aware_from_candidate_profile_and_jd_analysis_plus_shell_demo_scope(

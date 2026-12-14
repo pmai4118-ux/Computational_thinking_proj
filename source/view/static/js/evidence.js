@@ -597,6 +597,11 @@
       activeCardNode.append(activeCriterionPanel);
       activeCriterionPanel.hidden = false;
     }
+    const retryHost = document.querySelector("#review-repractice");
+    if (retryHost) {
+      retryHost.replaceChildren();
+      window.InterviewRepractice?.addAction(retryHost, sessionId, evaluation, targetCheck);
+    }
     renderEvidence(targetCheck, { scrollToHighlight, activeSegmentEntries, focusHighlight });
   }
 

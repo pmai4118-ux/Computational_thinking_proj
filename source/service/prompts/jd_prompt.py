@@ -9,7 +9,7 @@ from source.Model.job_posting import JDDetectedMetadata, JDTopicExtraction, JobP
 from source.service.jd_taxonomy import JD_TOPIC_SPECS, TOPIC_SPECS_BY_ID
 
 JD_PREP_PROMPT_FILE = Path(__file__).with_name("analyze_jd_prep.txt")
-JD_PREP_PROMPT_VERSION = "analyze_jd_prep/v1"
+JD_PREP_PROMPT_VERSION = "analyze_jd_prep/v2"
 
 
 class JDPrepPromptBuilder:
@@ -50,7 +50,6 @@ class JDPrepPromptBuilder:
                 "label_vi": TOPIC_SPECS_BY_ID[item.topic_id].label_vi
                 if item.topic_id in TOPIC_SPECS_BY_ID
                 else item.topic_id,
-                "requirement_tier": item.requirement_tier.value,
                 "matched_quotes": [span.quote for span in item.evidence_spans],
             }
             for item in topic_extractions

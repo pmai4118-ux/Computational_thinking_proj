@@ -64,15 +64,9 @@
         {{ icon('book', 20) }}
         <h2 data-i18n-phrase="{{ 'Chưa có bài ôn phù hợp cho điểm thiếu này' }}">{{ 'Chưa có bài ôn phù hợp cho điểm thiếu này' | tr }}</h2>
       </div>
-      <p id="exercise-empty-reason" class="exercise-empty-card__reason text-secondary" data-i18n-phrase="{{ 'Danh mục bài thực hành đã kiểm duyệt hiện chưa có bài khớp trực tiếp với tiêu chí còn thiếu. Bạn có thể mở Lộ trình học hoặc Kho câu hỏi để tự chọn chủ đề.' }}">
-        {{ 'Danh mục bài thực hành đã kiểm duyệt hiện chưa có bài khớp trực tiếp với tiêu chí còn thiếu. Bạn có thể mở Lộ trình học hoặc Kho câu hỏi để tự chọn chủ đề.' | tr }}
-      </p>
+      <p id="exercise-empty-reason" class="exercise-empty-card__reason text-secondary" data-i18n="exercise.empty_bank">{{ t('exercise.empty_bank') }}</p>
       <div class="action-row exercise-empty-card__actions">
-        <a class="btn btn--primary" href="/learning-path">
-          <span data-i18n-phrase="{{ 'Xem lộ trình học' }}">{{ 'Xem lộ trình học' | tr }}</span>
-          {{ icon('arrow-right', 16) }}
-        </a>
-        <a class="btn btn--secondary" href="/question-bank" data-i18n-phrase="{{ 'Mở Kho câu hỏi' }}">{{ 'Mở Kho câu hỏi' | tr }}</a>
+        <a class="btn btn--primary" href="/question-bank" data-i18n-phrase="{{ 'Mở Kho câu hỏi' }}">{{ 'Mở Kho câu hỏi' | tr }}</a>
       </div>
     </div>
   </div>

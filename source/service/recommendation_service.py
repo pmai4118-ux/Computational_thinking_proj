@@ -23,6 +23,7 @@ from source.Model.repositories.interfaces import (
     RETRYABLE_EVALUATION_FAILURES,
     SessionRepository,
 )
+from source.service.repractice import RepracticeComparison, compare_repractice
 from source.service.interview_service import InterviewService, SessionExpiredError
 from source.service.java_track_adapter import adapt_question_for_track, adapt_rubric_for_track
 
@@ -89,6 +90,7 @@ class SessionSummaryRecord:
     observed_gaps: tuple[ConfirmedGap, ...]
     scored_points_total: int | None = None
     scored_points_maximum: int | None = None
+    repractice: RepracticeComparison | None = None
 
 
 class RecommendationService:
@@ -403,7 +405,17 @@ class RecommendationService:
             else None
         )
 
+        comparison = None
+        if session.repractice and latest_answers:
+            target = latest_answers.get(session.question_refs[0])
+            if target:
+                comparison = compare_repractice(
+                    session, target, self._evaluation_repo.get_latest_evaluation_for_answer(target.ref),
+                    self._session_repo, self._evaluation_repo, self._content_repo,
+                )
+
         return SessionSummaryRecord(
+            repractice=comparison,
             session_id=session.id,
             state=session.state,
             completed_question_count=completed_count,

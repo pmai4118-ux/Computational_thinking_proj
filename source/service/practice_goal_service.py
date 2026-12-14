@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 import re
 
+from source.Model.badge import BADGE_TARGETS
 from source.Model.candidate_profile import CandidateProfile
 from source.Model.ids import CriterionId
+from source.Model.interview import RepracticeSource
 from source.Model.practice_goal import PracticeGoal
 from source.Model.question import LicenseStatus, Question, ReviewStatus
 from source.Model.repositories.account_repository import AccountRepository
@@ -36,22 +39,51 @@ class PracticeProgress:
     current_streak: int
     longest_streak: int
     next_monday: date
+    current_week_streak: int
+    longest_week_streak: int
+    streak_start: date | None
+
+    @property
+    def daily_level(self) -> int:
+        return sum(self.longest_streak >= target for target in BADGE_TARGETS["daily-streak"])
+
+    @property
+    def days_to_next_level(self) -> int | None:
+        targets = BADGE_TARGETS["daily-streak"]
+        if self.daily_level == len(targets):
+            return None
+        return targets[self.daily_level] - self.current_streak
+
+    @property
+    def week_share_percent(self) -> int:
+        """Calendar coverage is independent of whether a weekly goal exists."""
+        return round(100 * self.active_days / 7)
+
+
+def week_start(day: date) -> date:
+    return day - timedelta(days=day.weekday())
+
+
+def streak_lengths(periods: set[date], today: date, step: timedelta) -> tuple[int, int]:
+    """An unfinished period keeps the preceding streak alive until it ends."""
+    last = None
+    run = best = 0
+    for period in sorted(periods):
+        run = run + 1 if last and period - last == step else 1
+        best = max(best, run)
+        last = period
+    return (run if last and today - last <= step else 0), best
 
 
 def practice_progress(
     days: set[date], today: date, goal: PracticeGoal | None
 ) -> PracticeProgress:
     """A day counts once. A streak ending yesterday is still live until tonight."""
-    monday = today - timedelta(days=today.weekday())
-    active = run = longest = 0
-    last = None
-    for day in sorted(d for d in days if d <= today):
-        run = run + 1 if last and (day - last).days == 1 else 1
-        longest = max(longest, run)
-        if day >= monday:
-            active += 1
-        last = day
-    current = run if last and (today - last).days <= 1 else 0
+    monday = week_start(today)
+    valid = {day for day in days if day <= today}
+    active = sum(day >= monday for day in valid)
+    current, longest = streak_lengths(valid, today, timedelta(days=1))
+    weeks, best_weeks = streak_lengths({week_start(day) for day in valid}, monday, timedelta(weeks=1))
     return PracticeProgress(
         active_days=active,
         available_days=7 - today.weekday() - int(today in days),
@@ -61,6 +93,9 @@ def practice_progress(
         current_streak=current,
         longest_streak=longest,
         next_monday=next_monday(today),
+        current_week_streak=weeks,
+        longest_week_streak=best_weeks,
+        streak_start=max(valid) - timedelta(days=current - 1) if current else None,
     )
 
 
@@ -70,10 +105,17 @@ class PracticeSuggestion:
     title: str | None
     reason: str
     retry_criterion: str | None
+    repractice: RepracticeSource | None = None
 
 
 class PracticeGoalService:
-    def __init__(self, repository: AccountRepository, content: ContentRepository) -> None:
+    def __init__(
+        self, repository: AccountRepository, content: ContentRepository,
+        owner_hash: Callable[[str], str] | None = None,
+        badge_refresh: Callable[[str], None] | None = None,
+    ) -> None:
+        self._badge_refresh = badge_refresh
+        self._owner_hash = owner_hash
         self._repository = repository
         self._content = content
 
@@ -161,6 +203,13 @@ class PracticeGoalService:
                 return PracticeGoal(goal.track, goal.level, goal.pending_days)
         return goal
 
+    def start_tracking_existing_goals(self) -> None:
+        """Older records have no start date. Never infer targets for earlier weeks."""
+        today = datetime.now(VIETNAM_TZ).date()
+        for account_id in self._repository.untracked_goals():
+            owner = self._owner_hash(account_id) if self._owner_hash else account_id
+            self._repository.initialize_goal_history(account_id, owner, week_start(today))
+
     def save(
         self, account_id: str, track: str, level: str, days: int, *, today: date | None = None
     ) -> PracticeGoal:
@@ -170,5 +219,8 @@ class PracticeGoalService:
         # Selecting this week's count again cancels a pending frequency change.
         if current and current.weekly_days != days:
             goal = PracticeGoal(track, level, current.weekly_days, days, next_monday(today))
-        self._repository.save_practice_goal(account_id, goal)
+        owner = self._owner_hash(account_id) if self._owner_hash else account_id
+        self._repository.save_practice_goal(account_id, goal, owner, week_start(today))
+        if current is None and self._badge_refresh:
+            self._badge_refresh(owner)
         return goal

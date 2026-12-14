@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from calendar import monthrange
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
 import json
@@ -11,7 +11,7 @@ from pathlib import Path
 
 from source.Model.evaluation import CriterionStatus, EvaluationStatus
 from source.Model.ids import CriterionId, QuestionId, SessionId, VersionedRef
-from source.Model.interview import Answer, Session, SessionKind, SessionState
+from source.Model.interview import Answer, RepracticeSource, Session, SessionKind, SessionState
 from source.Model.practice_goal import PracticeGoal
 from source.Model.question import Question
 from source.Model.repositories.interfaces import (
@@ -29,7 +29,7 @@ from source.service.practice_goal_service import (
     PracticeSuggestion,
     practice_progress,
 )
-from source.service.question_metadata_service import canonical_catalog_slug
+from source.service.question_metadata_service import canonical_catalog_slug, get_card_copy
 
 HEATMAP_RECENT_DAYS = 90
 DIFFICULTY_ORDER = ("foundational", "applied", "intermediate", "advanced")
@@ -96,6 +96,7 @@ class HeatmapDay:
     level: int  # 0..4
     is_today: bool
     is_future: bool
+    in_current_streak: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -307,6 +308,7 @@ class DashboardService:
         now: datetime | None = None,
         recent_limit: int = 10,
         year: int | None = None,
+        include_study: bool = True,
     ) -> DashboardSummary:
         now_vn = _to_vn_datetime(now or datetime.now(UTC))
         today_vn = now_vn.date()
@@ -356,6 +358,8 @@ class DashboardService:
         diff_decidable_count: dict[str, int] = {d: 0 for d in DIFFICULTY_ORDER}
 
         answers_by_day: dict[date, int] = {}
+        review_sources: dict[str, tuple[str, str]] = {}
+        retry_sources: dict[str, tuple[Answer, RepracticeSource]] = {}
         last_results: dict[str, tuple[datetime, CriterionId | None]] = {}
         sessions_by_day: dict[date, int] = {}
         resume_session_id = activity.resume
@@ -449,7 +453,7 @@ class DashboardService:
                         pending_evaluations_count += 1
                         session_has_pending = True
                 elif latest_eval.status is EvaluationStatus.COMPLETED:
-                    if goal and session.track == goal.track:
+                    if not goal or session.track == goal.track:
                         slug = canonical_catalog_slug(q_ref.id)
                         if slug not in last_results or a_dt > last_results[slug][0]:
                             gap = next((
@@ -457,6 +461,12 @@ class DashboardService:
                                 if check.status is CriterionStatus.UNMET and check.evidence
                             ), None)
                             last_results[slug] = (a_dt, gap)
+                            if gap and goal:
+                                retry_sources[slug] = (ans, RepracticeSource(
+                                    session.id, ans.id, ans.revision, latest_eval.id, latest_eval.version, gap,
+                                ))
+                            if gap and not goal:
+                                review_sources[slug] = (str(session.id), str(q_ref.id))
                     evaluated_answers_count += 1
                     session_evaluated_count += 1
                     if latest_eval.total_score is not None and latest_eval.maximum_score:
@@ -558,6 +568,7 @@ class DashboardService:
 
         # Collect prior calendar years that actually contain activity data.
         practice_days = activity.days
+        progress = practice_progress(practice_days, today_vn, goal)
         all_activity_dates = practice_days | sessions_by_day.keys()
         available_years = tuple(
             sorted(
@@ -604,6 +615,8 @@ class DashboardService:
                     level=_activity_level(a_cnt),
                     is_today=(day == today_vn),
                     is_future=is_future,
+                    in_current_streak=bool(progress.streak_start and day >= progress.streak_start
+                                           and day <= today_vn and day in practice_days),
                 )
             )
 
@@ -682,7 +695,6 @@ class DashboardService:
             for tier in DIFFICULTY_ORDER
         )
 
-        progress = practice_progress(practice_days, today_vn, goal)
         suggestion = None
         if goal and self._goals and not resume_session_id:
             suggestion = self._goals.suggest(
@@ -691,6 +703,11 @@ class DashboardService:
                 gaps={slug: gap for slug, (_, gap) in last_results.items() if gap},
                 questions=approved_questions,
             )
+
+            if suggestion and suggestion.reason == "retry" and suggestion.retry_criterion:
+                prior, source = retry_sources[canonical_catalog_slug(suggestion.question_id)]
+                if suggestion.question_id == prior.question_ref.id:
+                    suggestion = replace(suggestion, repractice=source)
 
         kpis = DashboardKpis(
             answered_questions_total=total_answered,
@@ -734,11 +751,19 @@ class DashboardService:
         )
 
         study = None
-        if self._journey and owner_token_hash:
+        if include_study and self._journey and owner_token_hash:
             try:
                 study = self._journey.dashboard(owner_token_hash, goal, activity)
             except RepositoryError:
                 study = {"state": "unavailable"}
+
+        if not goal and not resume_session_id and (not study or study["state"] == "empty"):
+            # Review a concrete assessed answer without guessing a technology for a new session.
+            latest = max(((when, slug) for slug, (when, gap) in last_results.items() if gap), default=None)
+            if latest:
+                session_id, question_id = review_sources[latest[1]]
+                card = get_card_copy(question_id, language)
+                study = {"state": "empty", "review": {"session_id": session_id, "title": card[0] if card else None}}
 
         return DashboardSummary(
             study=study,

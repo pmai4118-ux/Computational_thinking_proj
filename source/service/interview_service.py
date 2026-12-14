@@ -20,7 +20,7 @@ from source.Model.ids import (
     SkillId,
     VersionedRef,
 )
-from source.Model.interview import Answer, EvaluationTiming, Session, SessionKind, SessionState
+from source.Model.interview import Answer, EvaluationTiming, RepracticeSource, Session, SessionKind, SessionState
 from source.Model.question import LicenseStatus, Question, ReviewStatus, SourceMetadata
 from source.Model.repositories.interfaces import (
     AnswerLockedError,
@@ -44,6 +44,7 @@ from source.service.diagnostic_selection_service import (
 )
 from source.service.java_track_adapter import adapt_question_for_track
 from source.service.notification_service import NotificationService
+from source.service.repractice import scored_criterion, source_criterion
 
 DEFAULT_BLUEPRINTS_PATH = (
     Path(__file__).resolve().parents[2] / "data" / "seed" / "session_blueprints.json"
@@ -641,6 +642,33 @@ class InterviewService:
         stored = self._session_repo.create_session(session)
         return self._build_snapshot(stored)
 
+    def open_repractice(
+        self, *, owner_token_hash: str, question_id: str, source: RepracticeSource,
+    ) -> Session:
+        original = self._require_owned_session(
+            session_id=source.session_id, owner_token_hash=owner_token_hash,
+        )
+        answer = self._session_repo.get_answer(source.answer_ref)
+        if answer is None or answer.question_ref.id != question_id or not self._evaluation_repo:
+            raise InvalidSessionStateError("Không tìm thấy bài gốc để luyện lại.")
+        criterion = source_criterion(source, original, answer, self._content_repo)
+        result = self._evaluation_repo.get_completed_evaluation_for_answer(answer.ref)
+        if (
+            criterion is None or result is None or result.id != source.evaluation_id
+            or result.version != source.evaluation_version
+        ):
+            raise InvalidSessionStateError("Kết quả gốc đã thay đổi. Hãy mở lại tổng kết.")
+        score = scored_criterion(answer, result, criterion)
+        if score is None or score >= criterion.max_score:
+            raise InvalidSessionStateError("Tiêu chí này chưa có điểm để cải thiện hoặc đã đạt tối đa.")
+        if original.track not in SUPPORTED_TRACKS:
+            raise InvalidSessionStateError("Hướng luyện tập gốc không còn khả dụng.")
+        return self._start_single(
+            owner_token_hash=owner_token_hash, question_id=question_id, role=original.role,
+            level=original.level, track=original.track, repractice=source,
+            original_answer=answer, focus=criterion.label, language=original.language,
+        )
+
     def open_practice_session(
         self,
         *,
@@ -650,6 +678,19 @@ class InterviewService:
         level: str = "intern_fresher",
         track: str = "python_backend",
         evaluation_timing: EvaluationTiming = EvaluationTiming.AFTER_SESSION,
+    ) -> Session:
+        return self._start_single(
+            owner_token_hash=owner_token_hash, question_id=question_id, role=role,
+            level=level, track=track, evaluation_timing=evaluation_timing,
+        )
+
+    def _start_single(
+        self, *, question_id: str, owner_token_hash: str, role: str, level: str, track: str,
+        evaluation_timing: EvaluationTiming = EvaluationTiming.AFTER_SESSION,
+        repractice: RepracticeSource | None = None,
+        original_answer: Answer | None = None,
+        language: str | None = None,
+        focus: str | None = None,
     ) -> Session:
         """Create a 1-question practice session for a verified, approved question."""
         catalog_level = self._normalize_catalog_level(level)
@@ -661,9 +702,15 @@ class InterviewService:
                 role=role, level=catalog_level, language="en"
             ),
         )
+        # The catalogue lists only the latest revision. Older active revisions
+        # may still be used when retrying an explicitly selected answer.
+        if original_answer:
+            exact = self._content_repo.get_question(original_answer.question_ref, active_only=True)
+            if exact and exact.review.status is ReviewStatus.APPROVED:
+                candidates = (exact, *candidates)
         target: Question | None = None
         for question in candidates:
-            if str(question.id) != question_id:
+            if str(question.id) != question_id or (language and question.language != language):
                 continue
             source = self._content_repo.get_source(question.source_id)
             if source is None or source.license_status is not LicenseStatus.VERIFIED:
@@ -671,11 +718,23 @@ class InterviewService:
             rubric = self._content_repo.get_rubric(question.rubric_ref)
             if rubric is None or rubric.review.status is not ReviewStatus.APPROVED:
                 continue
+            if original_answer and question.ref == original_answer.question_ref:
+                target = question
+                break
             if target is None or question.version > target.version:
                 target = question
 
         if target is None:
             raise QuestionNotFoundError(f"Question '{question_id}' not found.")
+
+        if original_answer:
+            if target.ref != original_answer.question_ref or target.rubric_ref != original_answer.rubric_ref:
+                focus = (
+                    "Updated content. This attempt will be graded separately."
+                    if language == "en" else "Nội dung đã cập nhật. Lượt này được chấm riêng và không tính vào huy hiệu Sửa bài tiến bộ."
+                )
+            else:
+                focus = f"Practice focus · {focus}" if language == "en" else f"Tiêu chí cần cải thiện · {focus}"
 
         now = datetime.now(UTC)
         session = Session(
@@ -692,6 +751,8 @@ class InterviewService:
             updated_at=now,
             evaluation_timing=evaluation_timing,
             session_kind=SessionKind.PRACTICE_SINGLE,
+            repractice=repractice,
+            selection_notice=focus,
             track=track if track in SUPPORTED_TRACKS else "python_backend",
         )
         return self._session_repo.create_session(session)

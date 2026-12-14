@@ -21,6 +21,8 @@ from source.Model.evaluation import CriterionStatus, EvaluationStatus
 from source.Model.exercise import Exercise
 from source.Model.ids import ExerciseId, QuestionId, SkillId
 from source.Model.interview import Answer, Session
+from source.Model.learning_path import LearningRequirement
+from source.service.learning_requirements import learning_requirements, required_technology
 from source.Model.job_posting import (
     AIEnrichmentStatus,
     JDAITopicGuidance,
@@ -335,9 +337,10 @@ class JDLearningSeed:
     """Cross-feature handoff seed from JD analysis into `D10` 5-stage personalized learning path."""
 
     analysis_id: str
-    recommended_language: Literal["python", "java"]
-    recommended_technology: Literal["python", "java"]
-    recommended_track: Literal["python_backend", "java_backend"]
+    recommended_language: Literal["python", "java"] | None
+    recommended_technology: Literal["python", "java"] | None
+    recommended_track: Literal["python_backend", "java_backend"] | None
+    topics: tuple[LearningRequirement, ...]
     target_lesson_ids: tuple[str, ...]
     lesson_priorities: dict[str, float]
     lesson_reasons: dict[str, tuple[str, ...]]
@@ -348,6 +351,7 @@ class JDLearningSeed:
             "analysis_id": self.analysis_id,
             "recommended_language": self.recommended_language,
             "recommended_technology": self.recommended_technology,
+            "topics": [row.model_dump(mode="json") for row in self.topics],
             "recommended_track": self.recommended_track,
             "target_lesson_ids": self.target_lesson_ids,
             "lesson_priorities": dict(self.lesson_priorities),
@@ -1026,9 +1030,9 @@ class JobAnalysisService:
                 (),
                 0.0,
                 (
-                    "This topic does not yet have direct rubric-scored essay questions in the bank; review the linked roadmap lessons and subtopic checklist below."
+                    "This topic does not yet have direct rubric-scored essay questions in the bank. Review the concepts below."
                     if is_en
-                    else "Chủ đề này chưa có câu hỏi tự luận chấm điểm trực tiếp trong kho hiện tại; nên ôn theo lộ trình bài học và danh sách khái niệm bên dưới."
+                    else "Chủ đề này chưa có câu hỏi tự luận chấm điểm trực tiếp trong kho hiện tại. Bạn có thể ôn các khái niệm bên dưới."
                 ),
             )
 
@@ -1154,9 +1158,9 @@ class JobAnalysisService:
                 (),
                 0.0,
                 (
-                    "This topic does not yet have direct rubric-scored essay questions in the bank; review the linked roadmap lessons and subtopic checklist below."
+                    "This topic does not yet have direct rubric-scored essay questions in the bank. Review the concepts below."
                     if is_en
-                    else "Chủ đề này chưa có câu hỏi tự luận chấm điểm trực tiếp trong kho hiện tại; nên ôn theo lộ trình bài học và danh sách khái niệm bên dưới."
+                    else "Chủ đề này chưa có câu hỏi tự luận chấm điểm trực tiếp trong kho hiện tại. Bạn có thể ôn các khái niệm bên dưới."
                 ),
             )
 
@@ -1846,11 +1850,15 @@ class JobAnalysisService:
         )
 
         # Build `learning_seed` ordered by lesson ID stage sequence while tracking priority & verbatim JD reasons.
+        study_language = required_technology(preprocessed)
+        study_topics = learning_requirements(record, preprocessed, {
+            item.topic_id: item.profile_state for item in (*needs_training_items, *grounded_strengths)
+        })
         lesson_priorities: dict[str, float] = {}
         lesson_reasons_acc: dict[str, list[str]] = {}
         for item in needs_training_items:
             for lesson in item.recommended_lessons:
-                if lesson.language != recommended_language:
+                if lesson.language != study_language:
                     continue
                 norm_p = round(min(1.0, item.priority_score / 100.0), 4)
                 if norm_p > lesson_priorities.get(lesson.lesson_id, 0.0):
@@ -1878,9 +1886,10 @@ class JobAnalysisService:
         )
         learning_seed = JDLearningSeed(
             analysis_id=record.posting.id,
-            recommended_language=recommended_language,
-            recommended_technology=recommended_language,
-            recommended_track=recommended_track,
+            recommended_language=study_language,
+            recommended_technology=study_language,
+            recommended_track=f"{study_language}_backend" if study_language else None,
+            topics=study_topics,
             target_lesson_ids=target_lesson_ids,
             lesson_priorities=lesson_priorities,
             lesson_reasons={lid: tuple(reasons) for lid, reasons in lesson_reasons_acc.items()},

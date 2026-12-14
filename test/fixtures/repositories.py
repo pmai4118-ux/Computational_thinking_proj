@@ -89,7 +89,9 @@ class InMemoryRepositoryStore:
             raise DuplicateRecordError(f"Question {key} already exists with different content.")
         self._questions[key] = question
 
-    def get_question(self, ref: VersionedRef[QuestionId]) -> Question | None:
+    def get_question(
+        self, ref: VersionedRef[QuestionId], *, active_only: bool = False,
+    ) -> Question | None:
         return self._questions.get((ref.id, ref.version))
 
     def list_approved_questions(
@@ -138,6 +140,11 @@ class InMemoryRepositoryStore:
 
     # SessionRepository
     def create_session(self, session: Session) -> Session:
+        if session.repractice:
+            for opened in self.list_sessions_by_owner(session.owner_token_hash):
+                if (opened.state is SessionState.IN_PROGRESS and opened.repractice == session.repractice
+                        and opened.question_refs == session.question_refs):
+                    return opened
         if session.id in self._sessions:
             raise DuplicateRecordError(f"Session {session.id} already exists.")
         self._sessions[session.id] = session

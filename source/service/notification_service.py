@@ -19,11 +19,16 @@ from source.Model.repositories.notification_repository import (
 
 
 _BADGE_TITLES_VI: dict[str, str] = {
+    "daily-streak": "Ngọn lửa bền bỉ",
+    "weekly-streak": "Bền bỉ mỗi tuần",
+    "goal-weeks": "Giữ lời cam kết",
+    "question-explorer": "Chinh phục câu hỏi",
+    "replay-explorer": "Khám phá quyết định",
     "first-answer": "Bắt đầu hành trình",
     "first-evaluation": "Được đánh giá",
     "first-session": "Hoàn thành phiên đầu",
     "weekly-rhythm": "Giữ nhịp học",
-    "persistent-practice": "Bền bỉ luyện tập",
+    "persistent-practice": "Chăm chỉ luyện tập",
     "evidence-answer": "Trả lời có căn cứ",
     "improved-revision": "Sửa bài tiến bộ",
     "topic-explorer": "Khám phá chủ đề",
@@ -210,12 +215,16 @@ class NotificationService:
             target_url=f"/sessions/{session_id_enc}/summary",
         )
 
-    def record_badge_earned(self, owner_token_hash: str, badge: BadgeDefinition) -> bool:
+    def record_badge_earned(
+        self, owner_token_hash: str, badge: BadgeDefinition, *, level: int = 1,
+    ) -> bool:
         badge_name = _BADGE_TITLES_VI.get(badge.id, badge.id)
+        if level > 1:
+            badge_name += " · " + ("Đồng", "Bạc", "Vàng", "Kim cương")[level - 1]
         badge_anchor = quote(badge.id, safe="")
         return self._record(
             owner_token_hash=owner_token_hash,
-            event_key=f"badge:{badge.id}:earned",
+            event_key=f"badge:{badge.award_key(level)}:earned",
             category=NotificationCategory.BADGE,
             title=f"Nhận huy hiệu mới: {badge_name}",
             message=(

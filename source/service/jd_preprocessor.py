@@ -347,7 +347,9 @@ def _strip_heading_decorations(clean_line: str) -> str:
     return _HEADING_DECORATION_RE.sub("", cleaned).strip()
 
 
-def _detect_heading_kind(clean_line: str) -> JDSectionKind | None:
+def detect_heading_kind(clean_line: str) -> JDSectionKind | None:
+    """Resolve the section heading independently of inline preference markers."""
+    clean_line = _normalize_line_for_inspection(clean_line)
     if len(clean_line) > 95:
         return None
     # Bullet items with technical content are list items, not section headings, unless short & colon-ended.
@@ -451,7 +453,7 @@ def preprocess_linkedin_jd(raw_text: str) -> PreprocessedJD:
                 continue
 
         # 3. Check section heading transitions.
-        heading_kind = _detect_heading_kind(clean_line)
+        heading_kind = detect_heading_kind(clean_line)
         if heading_kind is not None:
             seen_any_section_heading = True
             current_section = heading_kind

@@ -65,6 +65,9 @@ def normalize_ui_next_path(path: str, query: str = "") -> str:
 
     norm = raw_path.rstrip("/") or "/"
 
+    if norm == "/learning-path":
+        return "/dashboard"
+
     if norm == "/api" or norm.startswith("/api/"):
         if norm.startswith("/api/sessions/"):
             parts = [seg for seg in norm[len("/api/sessions/") :].split("/") if seg]
@@ -89,8 +92,6 @@ def normalize_ui_next_path(path: str, query: str = "") -> str:
             return "/question-bank"
         if norm == "/api/jd-analyses" or norm.startswith("/api/jd-analyses/"):
             return "/jd"
-        if norm == "/api/learning-paths" or norm.startswith("/api/learning-paths/"):
-            return "/learning-path"
         if norm.startswith("/api/replays/runs/"):
             rest = norm[len("/api/replays/runs/") :].strip("/")
             run_id = rest.split("/", 1)[0] if rest else ""
@@ -240,7 +241,8 @@ def _account_response(
 ) -> HTMLResponse:
     current_profile = profile or controller.candidate_profile(account.account_id)
     dashboard = dashboard_controller.read(
-        request.cookies.get(OWNER_COOKIE_NAME), account_id=account.account_id, locale=get_current_lang()
+        request.cookies.get(OWNER_COOKIE_NAME), account_id=account.account_id, locale=get_current_lang(),
+        include_study=False,
     ) if dashboard_controller else None
     values = profile_values or {
         "display_name": account.display_name,

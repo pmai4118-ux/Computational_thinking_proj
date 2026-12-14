@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% set nav_active = "dashboard" %}
+{% from "partials/badge_v4.html" import medal %}
 {% import "partials/practice_goal.html" as goal_ui with context %}
 {% import "partials/question_card_copy.html" as cards %}
 {% set active_lang = lang | default(current_lang()) %}
@@ -11,18 +12,6 @@
   <link rel="stylesheet" href="/static/css/goals.css?v={{ asset_v }}">
   <link rel="stylesheet" href="/static/css/practice_guide.css?v={{ asset_v | default('20261211-v3') }}">
 {% endblock %}
-
-{% macro practice_task(plan, primary=false) %}
-<form method="post" action="/goals/practice" data-goal-form>
-  <input type="hidden" name="plan_id" value="{{ plan.plan_id }}">
-  <input type="hidden" name="lesson_id" value="{{ plan.lesson_id }}">
-  <input type="hidden" name="question_id" value="{{ plan.question.question_id }}">
-  <input type="hidden" name="version" value="{{ plan.question.question_version }}">
-  <button type="submit" class="{{ 'btn btn--primary' if primary else 'btn btn--ghost btn--sm' }}" data-busy-text="{{ t('goal.starting') }}">
-    {{ t('goal.practice_one' if primary else 'study.quick') }}{% if primary %} {{ icon('arrow-right', 18) }}{% endif %}
-  </button>
-</form>
-{% endmacro %}
 
 {% block content %}
 {% set k = dashboard.kpis %}
@@ -55,7 +44,6 @@
   {% set progress = dashboard.progress %}
   {% set suggestion = dashboard.suggestion %}
   {% set achieved = goal and progress.remaining_days == 0 %}
-  {% set last_submission = dashboard.activity_events | selectattr("event_type", "equalto", "answers_submitted") | first %}
   {% set has_resume = dashboard.resume_session_id %}
   {% if goal_saved %}<div class="alert alert--status" role="status">{{ t('goal.saved') }}</div>{% endif %}
   {% if practice_error %}<div class="alert alert--error" role="alert">{{ t('goal.practice_error') }} <a href="/question-bank">{{ t('goal.pick') }}</a></div>{% endif %}
@@ -65,7 +53,7 @@
       <h1 id="dashboard-heading">{{ t('goal.today') }}</h1>
       <div class="dash-today-meta">
         {% if ns.today_day %}
-          <time datetime="{{ ns.today_day.date }}">{{ (['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'] if active_lang == 'en' else ['Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy','Chủ nhật'])[ns.today_day.weekday_index] }}, {{ dashboard.generated_at.strftime('%d/%m/%Y') }}</time>
+          <time datetime="{{ ns.today_day.date_iso }}">{{ (['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'] if active_lang == 'en' else ['Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy','Chủ nhật'])[ns.today_day.weekday_index] }}, {{ dashboard.generated_at.strftime('%d/%m/%Y') }}</time>
         {% endif %}
         {% if goal %}<span data-dash-target-role>{{ goal_ui.track_name(goal.track) }} · {{ goal.level | capitalize }}</span>{% endif %}
       </div>
@@ -79,13 +67,10 @@
   </header>
 
   {% set study = dashboard.study or {} %}
-  {% set studying = study.state == 'active' and not has_resume %}
-  <section class="dash-focus{% if achieved and not has_resume and not studying %} is-complete{% endif %}" aria-labelledby="dash-focus-title" data-dash-personal="focus">
+  <section class="dash-focus{% if achieved and not has_resume %} is-complete{% endif %}" aria-labelledby="dash-focus-title" data-dash-personal="focus">
     <div>
       <p class="dash-focus-label">
         {% if has_resume %}{{ icon('play', 19) }} {{ t('goal.keep_going') }}
-        {% elif studying %}{{ icon('book', 19) }} {{ t('study.next') }}
-        {% elif achieved %}{{ icon('check-circle', 20) }} {{ t('goal.complete_title') }}
         {% else %}{{ icon('target', 20) }} {{ t('goal.suggestion') }}{% endif %}
       </p>
       <h2 id="dash-focus-title">
@@ -93,53 +78,37 @@
           {% if ns.resume_item and ns.resume_item.session_kind == 'diagnostic' %}{{ t('goal.diagnostic') }}
           {% elif ns.resume_item and ns.resume_item.total_questions == 1 %}{{ t('dash.kind_practice') }}
           {% else %}{{ t('goal.interview') }}{% endif %}
-        {% elif studying %}{{ (study.task.title if study.task else study.title) | tr }}
-        {% elif achieved %}{{ t('goal.complete_one' if progress.active_days == 1 else 'goal.complete_days', n=progress.active_days) }}
+        {% elif study.review %}{{ study.review.title or t('goal.review_last') }}
         {% elif suggestion %}{{ goal_ui.question_title(suggestion) }}
         {% else %}{{ t('goal.ready') }}{% endif %}
       </h2>
       <p class="dash-focus-info">
         {% if has_resume %}
           {{ t('goal.continue_info', n=ns.resume_item.current_index + 1, total=ns.resume_item.total_questions, track=ns.resume_item.track_label) if ns.resume_item else t('goal.continue_generic') }}
-        {% elif studying %}
-          {% if study.task %}{{ t('study.minutes', n=study.task.estimated_minutes) }} · {% endif %}
-          <a class="goal-link" href="/learning-path?language={{ study.language }}">{{ t('study.view') }}</a>
-          {% if study.level_changed %} · {{ t('study.level') }}{% endif %}
-        {% elif achieved %}
-          {{ t('goal.complete_hint') }}
+        {% elif study.review %}
+          {{ 'Review the criterion that needs practice in your recent answer.' if active_lang == 'en' else 'Xem lại tiêu chí cần luyện thêm trong bài làm gần đây.' }}
         {% elif suggestion %}
           {% if suggestion.retry_criterion %}{{ t('goal.retry_focus', criterion=suggestion.retry_criterion | replace('`', '')) }}
           {% elif suggestion.reason == 'retry' %}{{ t('goal.retry_question') }}
           {% elif suggestion.reason == 'first' %}{{ t('goal.first') }}
           {% else %}{{ t('goal.practice', track=goal_ui.track_name(goal.track)) }}{% endif %}
         {% else %}{{ t('goal.pick_info') }}{% endif %}
-        {% if not has_resume and not studying %}
-          <a class="goal-link" href="/learning-path{{ '?configure=1' if study.state == 'empty' else '' }}">{{ t('study.create' if study.state == 'empty' else 'study.view') }}</a>
-        {% endif %}
       </p>
     </div>
     {% if has_resume %}
       <a class="btn btn--primary" href="/sessions/{{ dashboard.resume_session_id }}" data-dash-resume-link>{{ t('goal.next') }} {{ icon('arrow-right', 18) }}</a>
-    {% elif studying %}
-      <div class="dash-study-actions">
-        {% if study.task and study.task.kind == 'practice_question' %}
-          {{ practice_task(study, true) }}
-        {% else %}
-          <a class="btn btn--primary" href="/learning-path?language={{ study.language }}&amp;focus=next#lesson-{{ study.lesson_id }}">{{ t('study.continue') }} {{ icon('arrow-right', 18) }}</a>
-          {% if study.question and not progress.practiced_today %}
-            {{ practice_task(study) }}
-          {% elif not study.question and not progress.practiced_today %}
-            <a class="goal-link" href="/question-bank">{{ t('study.general') }}</a>
-          {% endif %}
-        {% endif %}
-      </div>
-    {% elif achieved and last_submission %}
-      <a class="btn btn--primary" href="{{ last_submission.action_url }}">{{ t('goal.review_last') }} {{ icon('arrow-right', 18) }}</a>
+    {% elif study.review %}
+      <a class="btn btn--primary" href="/sessions/{{ study.review.session_id }}/summary">{{ 'Review answer' if active_lang == 'en' else 'Xem lại bài làm' }} {{ icon('arrow-right', 18) }}</a>
     {% elif suggestion %}
       <form action="/goals/practice" method="post" data-goal-form>
         <input type="hidden" name="question_id" value="{{ suggestion.question_id }}">
+        {% if suggestion.repractice %}
+          <input type="hidden" name="source_answer" value="{{ suggestion.repractice.answer_id }}">
+          <input type="hidden" name="source_revision" value="{{ suggestion.repractice.revision }}">
+          <input type="hidden" name="source_criterion" value="{{ suggestion.repractice.criterion_id }}">
+        {% endif %}
         <button type="submit" class="btn btn--primary" data-busy-text="{{ t('goal.starting') }}">
-          <span>{{ t('goal.practice_one') }}</span> {{ icon('arrow-right', 18) }}
+          <span>{{ t('repractice.start' if suggestion.repractice else 'goal.practice_one') }}</span> {{ icon('arrow-right', 18) }}
         </button>
       </form>
     {% else %}
@@ -292,12 +261,21 @@
           <h2 id="dash-streak-heading">{{ t('goal.weekly_title' if goal else 'goal.habit_title') }}</h2>
           {% if goal %}{{ goal_ui.edit_link('dashboard') }}{% endif %}
         </div>
+        {% set percent = progress.percent if goal else progress.week_share_percent %}
+        <div class="dash-week-count" id="dash-week-count">
+          <strong>
+            {% if goal and progress.active_days > goal.weekly_days %}
+              {{ t('study.extra', n=progress.active_days) }}
+            {% elif goal %}
+              {{ progress.active_days }}/{{ goal.weekly_days }} {{ t('goal.day_single' if goal.weekly_days == 1 else 'goal.day_total') }}
+            {% else %}
+              {{ t('goal.week_share', n=progress.active_days) }}
+            {% endif %}
+          </strong>
+          <span>{{ percent }}%</span>
+        </div>
+        <progress class="dash-week-bar" value="{{ percent }}" max="100" aria-labelledby="dash-streak-heading" aria-describedby="dash-week-count">{{ percent }}%</progress>
         {% if goal %}
-          <div class="dash-week-count">
-            <strong>{% if progress.active_days > goal.weekly_days %}{{ t('study.extra', n=progress.active_days) }}{% else %}{{ progress.active_days }}/{{ goal.weekly_days }} {{ t('goal.day_single' if goal.weekly_days == 1 else 'goal.day_total') }}{% endif %}</strong>
-            <span>{{ progress.percent }}%</span>
-          </div>
-          <progress class="dash-week-bar" value="{{ progress.percent }}" max="100" aria-labelledby="dash-streak-heading">{{ progress.percent }}%</progress>
           <p class="dash-week-detail">
             {% if progress.practiced_today and not achieved %}{{ t('goal.progress_today') }} {% endif %}
             {% if achieved %}{{ icon('check-circle', 17) }} {{ t('goal.week_complete') }}
@@ -306,6 +284,13 @@
             {% elif progress.active_days %}{{ t('goal.remaining_one' if progress.remaining_days == 1 else 'goal.remaining', n=progress.remaining_days) }}
             {% else %}{{ t('goal.week_start') }}{% endif %}
           </p>
+          {% if achieved %}
+            {% set last_submission = dashboard.activity_events | selectattr("event_type", "equalto", "answers_submitted") | first %}
+            <p class="dash-week-detail">
+              {{ t('goal.complete_one' if progress.active_days == 1 else 'goal.complete_days', n=progress.active_days) }}
+              {% if last_submission %}<a class="goal-link" href="{{ last_submission.action_url }}">{{ t('goal.review_last') }}</a>{% endif %}
+            </p>
+          {% endif %}
           {{ goal_ui.pending(goal) }}
         {% else %}
           <div class="dash-week-empty">
@@ -314,15 +299,10 @@
           </div>
         {% endif %}
         <div class="dash-week-streak">
-          {% if k.current_streak_days %}
-            <span>{{ icon('flame', 20) }} {{ t('goal.streak', n=k.current_streak_days) }}</span>
-          {% elif not achieved %}
-            <span>{{ icon('flame', 20) }} {{ t('goal.restart' if k.longest_streak_days else 'goal.new_streak') }}</span>
-          {% endif %}
-          {% if k.longest_streak_days %}
-            <span>{{ icon('award', 18) }} {{ t('goal.record_one' if k.longest_streak_days == 1 else 'goal.record_days', n=k.longest_streak_days) }}</span>
-          {% endif %}
+          <span>{{ icon('calendar', 20) }} {{ t('streak.weeks', n=progress.current_week_streak) }}</span>
+          <span>{{ t('streak.best_week' if progress.longest_week_streak == 1 else 'streak.best_weeks', n=progress.longest_week_streak) }}</span>
         </div>
+        <p class="dash-week-detail">{{ t('streak.rule' if progress.active_days or not progress.current_week_streak else 'streak.keep_week') }}</p>
       </section>
 
       <section class="card dash-gaps-card" aria-labelledby="dash-gaps-heading">
@@ -361,8 +341,18 @@
           <span data-dash-hm4w-range>{{ t('dash.heatmap_4w_title') }}</span>
           <strong data-dash-hm4w-total></strong>
         </div>
+        <div class="dash-day-streak" data-dash-personal="daily">
+          <strong>{{ icon('flame', 20) }} {{ t('streak.days', n=k.current_streak_days) }}</strong>
+          <span>{{ t('goal.record_one' if k.longest_streak_days == 1 else 'goal.record_days', n=k.longest_streak_days) }}</span>
+          {% if not progress.practiced_today and k.current_streak_days %}
+            <small>{{ t('streak.keep_today') }}</small>
+          {% elif not k.current_streak_days and not achieved %}
+            <small>{{ t('goal.restart' if k.longest_streak_days else 'goal.new_streak') }}</small>
+          {% endif %}
+        </div>
         <div class="dash-hm4w__grid" role="group" aria-label="{{ t('dash.heatmap_4w_title') }}" data-dash-hm4w-grid></div>
         {{ activity_legend() }}
+        <span class="dash-streak-key">{{ t('streak.key') }}</span>
       </div>
 
       <!-- Right: Recent Activity Timeline & Interactive Date Filter -->
@@ -396,6 +386,16 @@
                 data-dash-activity-more
                 data-i18n="dash.activity_show_more"
                 hidden>{{ t('dash.activity_show_more') }}</button>
+        <div class="dash-award" data-dash-personal="award">
+          {{ medal('daily-streak', progress.daily_level) }}
+          <div>
+            <strong>{{ t('badges.daily.name') }}{% if progress.daily_level %} · {{ t('badges.tier.' ~ progress.daily_level) }}{% endif %}</strong>
+            {% if progress.days_to_next_level %}
+              <p>{{ t('streak.next' if progress.days_to_next_level != 1 else 'streak.next_one', n=progress.days_to_next_level, tier=t('badges.tier.' ~ (progress.daily_level + 1))) }}</p>
+            {% else %}<p>{{ t('badges.max') }}</p>{% endif %}
+            <a class="v2-inline-link" href="/badges#badge-title-daily-streak">{{ t('streak.open') }} {{ icon('arrow-right', 14) }}</a>
+          </div>
+        </div>
       </div>
     </div>
   </section>

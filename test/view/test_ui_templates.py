@@ -19,7 +19,6 @@ STATIC_CSS_DIR = ROOT_DIR / "source" / "view" / "static" / "css"
     ("interview", "/interview"),
     ("question_bank", "/question-bank"),
     ("replays", "/replays"),
-    ("learning_path", "/learning-path"),
     ("jd", "/jd"),
     ("profile", "/profile"),
     ("history", "/history"),
@@ -30,7 +29,9 @@ def test_sidebar_navigation_keeps_destinations_and_marks_current_page(nav: str, 
     rendered = env.get_template("base.html").render(account_authenticated=True, nav_active=nav)
     assert 'id="app-sidebar"' in rendered
     navigation = rendered.split('id="app-navigation"', 1)[1].split("</nav>", 1)[0]
-    assert navigation.count("<a ") == 9
+    assert navigation.count("<a ") == 8
+    assert 'href="/learning-path' not in rendered
+    assert rendered.count('href="/jd"') == 2
     assert navigation.count('aria-current="page"') == 1
     assert f'href="{href}" aria-current="page"' in navigation
     assert 'class="v2-mobile-tabbar"' in rendered
@@ -233,15 +234,17 @@ def test_ui_cleanup_and_jd_grounded_tiers(tmp_path) -> None:
 
         import re
 
-        for path in ("/dashboard", "/interview", "/setup", "/question-bank", "/learning-path", "/jd", "/history", "/profile", "/badges", "/notifications", "/replays"):
+        for path in ("/dashboard", "/interview", "/setup", "/question-bank", "/jd", "/history", "/profile", "/badges", "/notifications", "/replays"):
             resp = client.get(path)
             assert resp.status_code == 200, f"{path} failed with {resp.status_code}"
             visible_html = re.sub(r"<script\b[^>]*>[\s\S]*?</script>", "", resp.text, flags=re.I)
+            assert 'href="/learning-path' not in visible_html
             assert "Dữ liệu minh họa" not in visible_html, f"Demo label leaked on {path}"
             assert "v2-demo-chip" not in visible_html, f"Demo chip leaked on {path}"
             assert "site-footer__note" not in visible_html, f"Footer note leaked on {path}"
             assert "data-dash-sync-text" not in visible_html, f"Sync clock leaked on {path}"
 
+        assert "badge-title-learning-milestone" not in client.get("/badges").text
         jd_form = client.get("/jd")
         assert "v2-jd-source-disclosure" not in jd_form.text
         assert 'id="jd-company"' not in jd_form.text
@@ -263,6 +266,8 @@ def test_ui_cleanup_and_jd_grounded_tiers(tmp_path) -> None:
         )
         assert structured.status_code == 201
         structured_html = client.get(f"/jd/{structured.json()['analysis_id']}").text
+        assert 'href="/learning-path' not in structured_html
+        assert 'href="/setup?' in structured_html
         assert "Nguồn: dán thủ công" not in structured_html
         assert "Dữ liệu minh họa" not in structured_html
         assert "Yêu cầu chính" in structured_html

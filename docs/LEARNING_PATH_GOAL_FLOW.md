@@ -1,5 +1,9 @@
 # Từ mục tiêu đến buổi học hôm nay
 
+> **Thay đổi phạm vi 14/12/2026** · [Nghiệm thu giao diện luyện tập](PRACTICE_UI_VERIFICATION.md) thay thế các yêu cầu và ảnh giao diện Lộ trình bên dưới. Đã gỡ trang này và các lối vào, giữ API và dữ liệu. Dashboard dùng thanh phần trăm theo tuần.
+
+**Cập nhật 14/12** · Áp dụng [tiêu chí F01–F08](INTERVIEW_PRACTICE_REDESIGN_SPEC.md#tests) cho Dashboard và Lộ trình. Mục tiêu đã chọn có thể xác định công nghệ. Nếu chưa chọn và JD không yêu cầu, giữ trống. Bắt đầu từ năng lực và JD, mở danh mục khi cần. Các bước triển khai tháng 12 bên dưới ghi lại bối cảnh cũ.
+
 Luồng và kế hoạch triển khai cho interviewUS · 12/12/2026 · Đã duyệt hướng triển khai
 
 **Người học đặt mục tiêu một lần.** Lộ trình dùng mục tiêu ấy để chọn nội dung. Mỗi lần quay lại, người học thấy đúng việc đang làm và biết lúc nào ngày luyện được ghi nhận.

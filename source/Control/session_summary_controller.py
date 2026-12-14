@@ -16,6 +16,7 @@ from source.Control.schemas import (
     EndSessionRequest,
     ObservedGapDTO,
     QuestionOutcomeSummaryDTO,
+    RepracticeComparisonDTO,
     SessionOverviewDTO,
     SessionReportDTO,
     SessionSummaryDTO,
@@ -70,6 +71,9 @@ class SessionSummaryController:
         )
         return SessionSummaryDTO(
             session_id=report.session_id,
+            repractice=(
+                RepracticeComparisonDTO.model_validate(report.repractice) if report.repractice else None
+            ),
             state=view.state,
             demo_mode_label=view.demo_mode_label,
             completed_question_count=report.completed_question_count,

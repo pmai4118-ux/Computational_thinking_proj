@@ -1,10 +1,4 @@
-/* ==========================================================================
- * F19 · Bộ sưu tập huy hiệu (/badges) — V3 Warm Paper + Editorial Cobalt
- * Harmonized onto V3 canvas, surface, and Editorial Cobalt progress tokens,
- * 3-column responsive badge grid, local SVG badge art, and quest milestones.
- * Flat surface styling only; no legacy teal hexes.
- * ========================================================================== */
-
+/* Four-tier practice badges */
 body.badges-body .badges-page {
   width: 100%;
   max-width: var(--layout-max-width, 1520px);
@@ -102,292 +96,63 @@ body.badges-body .badges-catalog-note {
   line-height: 1.55;
 }
 
-body.badges-body .badges-grid {
+.badge-group h2 { font-size: 1.2rem; margin: 0 0 14px; }
+.badges-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: stretch;
-  gap: 18px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 385px), 1fr));
+  gap: 16px;
 }
-
-body.badges-body .badge-card {
-  min-width: 0;
-  min-height: 430px;
-  display: grid;
-  grid-template-rows: auto 164px auto 1fr auto;
-  gap: 12px;
+.badge-card {
+  display: flex;
+  gap: 18px;
+  align-items: center;
   padding: 20px;
+  background: var(--bg-surface);
   border: 1px solid var(--border-default);
   border-radius: 14px;
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-e1, 0 1px 2px rgba(23, 24, 31, 0.06));
-  transition: border-color var(--dur-ui, 160ms) var(--ease-out, ease),
-    transform var(--dur-ui, 160ms) var(--ease-out, ease),
-    box-shadow var(--dur-ui, 160ms) var(--ease-out, ease);
 }
-
-@media (hover: hover) and (pointer: fine) {
-  body.badges-body .badge-card:hover {
-    border-color: var(--border-strong);
-    transform: translateY(-2px);
-    box-shadow: 0 6px 18px rgba(23, 24, 31, 0.08);
-  }
-
-  body.badges-body .badge-card[data-earned="true"]:hover {
-    border-color: var(--status-met-text);
-  }
+.badge-card:has(h3:target) { outline: 2px solid var(--primary-default); }
+.badge-card h3 { font-size: 1.1rem; margin: 2px 0; scroll-margin-top: 140px; }
+.badge-copy { flex: 1; min-width: 0; }
+.badge-tier, .badge-card p, .tier-dialog li { color: var(--text-secondary); font-size: .875rem; margin: 0; }
+.badge-tier { font-size: .8rem; font-weight: 600; }
+.badge-card:not([data-level="0"]) .badge-tier { color: var(--primary-default); }
+.badge-card .badge-v4 { flex: none; display: block; width: 23%; max-width: 108px; }
+.badge-copy progress {
+  display: block; width: 100%; height: 8px; border: 0; border-radius: 6px;
+  appearance: none; background: var(--color-surface-low); overflow: hidden; margin: 14px 0 4px;
 }
-
-body.badges-body .badge-card[data-earned="true"] {
-  border-color: var(--status-met-border);
+.badge-copy progress::-webkit-progress-bar { background: var(--color-surface-low); }
+.badge-copy progress::-webkit-progress-value { background: var(--primary-default); border-radius: 6px; }
+.badge-copy progress::-moz-progress-bar { background: var(--primary-default); border-radius: 6px; }
+.badge-foot, .tier-dialog form { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+.badge-foot { font-size: .85rem; }
+.badge-foot button { min-height: 36px; border: none; background: transparent; cursor: pointer; padding: 0; color: var(--primary-default); }
+.badge-foot button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.tier-dialog {
+  box-sizing: border-box; background: var(--bg-surface); color: var(--text-primary);
+  width: min(620px, 94vw); max-height: 90dvh; padding: 22px;
+  border: 1px solid var(--border-default); border-radius: 14px; margin: auto;
 }
-
-body.badges-body .badge-card__state {
-  display: inline-flex;
-  align-items: center;
-  justify-self: start;
-  gap: 6px;
-  min-height: 26px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--bg-sunken);
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-body.badges-body .badge-card__state.is-earned {
-  background: var(--status-met-bg);
-  color: var(--status-met-text);
-}
-
-body.badges-body .badge-card__art {
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  border-radius: 10px;
-  background: var(--bg-sunken);
-}
-
-body.badges-body .badge-card[data-earned="true"] .badge-card__art {
-  background: var(--status-met-bg);
-}
-
-body.badges-body .badge-card__art img {
-  display: block;
-  width: 148px;
-  height: 164px;
-  object-fit: contain;
-  transition: filter var(--dur-ui, 180ms) var(--ease-out, ease),
-    opacity var(--dur-ui, 180ms) var(--ease-out, ease);
-}
-
-body.badges-body .badge-card[data-earned="false"] .badge-card__art img {
-  filter: grayscale(1) brightness(0.76);
-  opacity: 0.56;
-}
-
-html[data-theme="dark"] body.badges-body .badge-card[data-earned="false"] .badge-card__art img {
-  filter: grayscale(1) brightness(0.95);
-  opacity: 0.52;
-}
-
-body.badges-body .badge-card[data-earned="true"] .badge-card__art img {
-  filter: none;
-  opacity: 1;
-}
-
-body.badges-body .badge-card__copy h2 {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: var(--text-h3, 18px);
-  font-weight: 600;
-  line-height: 1.44;
-}
-
-body.badges-body .badge-card__criteria-label {
-  margin: 8px 0 3px;
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-body.badges-body .badge-card__criteria {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--text-body-sm, 14px);
-  line-height: 1.55;
-}
-
-body.badges-body .badge-card__mission {
-  align-self: end;
-  min-width: 0;
-  padding: 12px;
-  border: 1px solid var(--border-default);
-  border-radius: 10px;
-  background: var(--bg-canvas);
-}
-
-body.badges-body .badge-mission__heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-body.badges-body .badge-mission__heading strong {
-  color: var(--text-primary);
-  font-size: 12px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-body.badges-body .badge-mission__track {
-  height: 7px;
-  margin-top: 9px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--bg-sunken);
-}
-
-body.badges-body .badge-mission__track > span {
-  display: block;
-  width: 0;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--primary-default);
-  transition: width var(--dur-ui, 180ms) var(--ease-out, ease);
-}
-
-body.badges-body .badge-card[data-earned="true"] .badge-mission__track > span {
-  background: var(--status-met-text);
-}
-
-body.badges-body .badge-mission__markers {
-  display: flex;
-  justify-content: space-between;
-  gap: 5px;
-  margin: 7px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-body.badges-body .badge-mission__markers li {
-  width: 9px;
-  height: 9px;
-  border: 1px solid var(--border-strong);
-  border-radius: 50%;
-  background: var(--bg-surface);
-}
-
-body.badges-body .badge-mission__markers li.is-complete {
-  border-color: var(--primary-default);
-  background: var(--primary-default);
-}
-
-body.badges-body .badge-card[data-earned="true"] .badge-mission__markers li.is-complete {
-  border-color: var(--status-met-text);
-  background: var(--status-met-text);
-}
-
-body.badges-body .badge-milestone-list {
-  display: grid;
-  gap: 7px;
-  margin: 10px 0 0;
-  padding: 0;
-  color: var(--text-muted);
-  font-size: 11.5px;
-  line-height: 1.45;
-  list-style: none;
-}
-
-body.badges-body .badge-milestone-list li {
-  display: grid;
-  grid-template-columns: 17px minmax(0, 1fr);
-  align-items: start;
-  gap: 7px;
-}
-
-body.badges-body .badge-milestone-list li.is-complete {
-  color: var(--status-met-text);
-}
-
-body.badges-body .badge-milestone-list__check {
-  display: grid;
-  place-items: center;
-  width: 17px;
-  height: 17px;
-  border: 1px solid var(--border-strong);
-  border-radius: 50%;
-  color: var(--text-muted);
-  font-size: 10px;
-  font-weight: 700;
-}
-
-body.badges-body .badge-milestone-list li.is-complete .badge-milestone-list__check {
-  border-color: var(--status-met-text);
-  background: var(--status-met-text);
-  color: var(--on-primary);
-}
-
-@media (max-width: 1120px) {
-  body.badges-body .badges-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
+.tier-dialog::backdrop { background: rgb(14 27 55 / 60%); }
+.tier-dialog form { flex-wrap: nowrap; }
+.tier-dialog ol { list-style: none; margin: 22px 0; padding: 0; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 14px 6px; }
+.tier-dialog li { display: grid; justify-items: center; text-align: center; gap: 4px; font-size: .8rem; }
+.tier-dialog li strong { color: var(--text-primary); font-size: .95rem; }
+.tier-dialog .badge-v4 { width: min(90%, 98px); margin-bottom: 5px; }
+.tier-earned { color: #147049; font-weight: 600; }
+[data-theme="dark"] .tier-earned { color: #88dfb1; }
+.tier-summary { padding-top: 14px; border-top: 1px solid var(--border-default); }
 @media (max-width: 760px) {
-  body.badges-body .badges-hero {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  body.badges-body .badges-hero__actions {
-    width: 100%;
-    justify-content: space-between;
-  }
+  body.badges-body .badges-hero { align-items: stretch; flex-direction: column; gap: 8px; }
+  body.badges-body .badges-hero__actions { justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  body.badges-body .badges-page { gap: 16px; }
+  .badge-card { padding: 14px; gap: 12px; }
+  .badge-card h3 { font-size: 1rem; }
+  .badge-foot button { min-height: 44px; }
 }
-
-@media (max-width: 560px) {
-  body.badges-body .badges-page {
-    gap: 16px;
-  }
-
-  body.badges-body .badges-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-  }
-
-  body.badges-body .badge-card {
-    min-height: 0;
-    padding: 16px;
-  }
-
-  body.badges-body .badges-hero__actions {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  body.badges-body .badges-totals {
-    width: 100%;
-    justify-content: space-between;
-  }
-
-  body.badges-body .badges-start-link {
-    width: 100%;
-    justify-content: center;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  body.badges-body .badge-card,
-  body.badges-body .badge-card__art img,
-  body.badges-body .badge-mission__track > span {
-    transition: none;
-    transform: none;
-  }
+@media (max-width: 540px) {
+  .tier-dialog { padding: 16px; }
+  .tier-dialog ol { grid-template-columns: repeat(2, minmax(0,1fr)); margin: 14px 0; }
+  .tier-dialog .badge-v4 { width: 80px; }
 }

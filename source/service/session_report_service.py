@@ -43,6 +43,7 @@ class CriterionFinding:
     question_ref: VersionedRef[QuestionId]
     answer_ref: AnswerRevisionRef
     evaluation_id: EvaluationId
+    evaluation_version: int
     criterion_id: CriterionId
     criterion_label: str
     criterion_type: str | None
@@ -171,6 +172,7 @@ class SessionReportService:
                             question_ref=question_ref,
                             answer_ref=answer.ref,
                             evaluation_id=result.id,
+                            evaluation_version=result.version,
                             criterion_id=criterion.id,
                             criterion_label=criterion.label,
                             criterion_type=criterion.criterion_type,

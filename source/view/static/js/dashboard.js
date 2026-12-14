@@ -148,7 +148,8 @@
     const started = day.sessions_count > 0
       ? (isEn ? ` · ${enPlural(day.sessions_count, "session")} started` : ` · ${day.sessions_count} phiên đã mở`)
       : "";
-    return `${label} · ${submitted}${started}`;
+    const streak = day.in_current_streak ? (isEn ? " · Current streak" : " · Chuỗi hiện tại") : "";
+    return label + " · " + submitted + started + streak;
   }
 
   // The recommendation and editor share server-rendered, localized form markup.
@@ -158,7 +159,7 @@
   async function syncPersonal(data) {
     if (!$("[data-dash-personal]")) return;
     const key = JSON.stringify([
-      data.goal, data.progress, data.suggestion, data.has_diagnostic, data.study,
+      data.goal, data.progress, data.suggestion, data.has_diagnostic, data.study?.review,
       data.resume_session_id, data.recent_sessions?.find((s) => s.session_id === data.resume_session_id),
       data.kpis.answered_questions_total,
       data.kpis.current_streak_days, data.kpis.longest_streak_days, data.generated_at.slice(0, 10),
@@ -513,7 +514,9 @@
 
     if (!gaps.length) {
       const empty = el("div", "dash-gaps-empty");
-      const message = entries.length
+      const message = entries.some(e => e.state === "insufficient_evidence")
+        ? (isEn ? "More evidence is needed. Try another question." : "Chưa đủ bằng chứng để kết luận. Hãy luyện thêm một câu.")
+        : entries.length
         ? (isEn ? "No priority gaps in your assessed work." : "Chưa có tiêu chí cần ưu tiên cải thiện trong các bài đã chấm.")
         : state?.kpis?.answered_questions_total
           ? (isEn ? "Your feedback will appear when grading is complete." : "Nhận xét sẽ xuất hiện khi bài làm được chấm xong.")
@@ -547,7 +550,7 @@
       const action = el("a", "v2-inline-link");
       action.href = gap.latest_session_id
         ? `/sessions/${encodeURIComponent(gap.latest_session_id)}/exercises?skill_id=${encodeURIComponent(gap.skill_id)}`
-        : "/learning-path";
+        : "/question-bank";
       action.append(el("span", "", isEn ? "Review" : "Ôn tập"), arrowSvg(14));
 
       li.append(copy, action);
@@ -703,6 +706,7 @@
         if (selectedDate && selectedDate === day.date) {
           classes.push("is-selected");
         }
+        if (day.in_current_streak) classes.push("is-streak");
         btn.className = classes.join(" ");
         btn.dataset.date = day.date;
         btn.dataset.count = String(day.count);
@@ -868,6 +872,7 @@
       const btn = el("button", `dash-hm4w__cell dash-cell--l${day.level}`, String(Number(day.date.slice(-2))));
       btn.type = "button";
       btn.dataset.date = day.date;
+      btn.classList.toggle("is-streak", Boolean(day.in_current_streak));
       btn.classList.toggle("is-selected", selectedDate === day.date);
       if (day.is_today) {
         btn.classList.add("is-today");

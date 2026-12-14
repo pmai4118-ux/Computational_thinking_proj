@@ -20,6 +20,14 @@ class BadgeDefinition:
     progress_unit_key: str
     milestone_keys: tuple[str, ...] = ()
 
+    @property
+    def targets(self) -> tuple[int, ...]:
+        return BADGE_TARGETS[self.id]
+
+    def award_key(self, level: int) -> str:
+        """Keep existing identifiers and dates for the first award."""
+        return self.id if level == 1 else f"{self.id}.tier-{level}"
+
 
 @dataclass(frozen=True, slots=True)
 class BadgeAward:
@@ -27,6 +35,7 @@ class BadgeAward:
 
     badge_id: str
     earned_at: datetime
+    notification_pending: bool = False
 
     def __post_init__(self) -> None:
         require_non_empty_id(self.badge_id, "BadgeAward.badge_id")
@@ -48,6 +57,11 @@ class BadgeProgress:
     progress_unit_key: str
     earned_at: datetime | None
     milestones: tuple[BadgeMilestoneProgress, ...] = ()
+    level: int = 0
+    level_progress: int = 0
+    level_target: int = 1
+    level_dates: tuple[datetime | None, ...] = ()
+    active_run: int | None = None
 
     @property
     def is_earned(self) -> bool:
@@ -60,20 +74,40 @@ class BadgeCollection:
     earned_count: int
 
 
+BADGE_TARGETS: Final = {
+    "daily-streak": (3, 7, 14, 30),
+    "weekly-streak": (2, 4, 8, 16),
+    "goal-weeks": (1, 4, 8, 16),
+    "persistent-practice": (5, 15, 30, 100),
+    "weekly-rhythm": (3, 4, 5, 7),
+    "first-answer": (1, 10, 30, 100),
+    "first-session": (1, 5, 15, 30),
+    "first-evaluation": (1, 5, 15, 30),
+    "question-explorer": (5, 15, 30, 50),
+    "replay-explorer": (1, 5, 10, 20),
+    "topic-explorer": (1, 2, 3, 4),
+    "evidence-answer": (1, 5, 15, 30),
+    "improved-revision": (1, 5, 15, 30),
+    "rising-skill": (1, 2, 3, 4),
+    "learning-milestone": (1,),
+}
+
+
 BADGE_CATALOG: Final[tuple[BadgeDefinition, ...]] = (
+    BadgeDefinition("daily-streak", "badges.daily.name", "badges.daily.criteria", 3, "badges.unit.days"),
+    BadgeDefinition("weekly-streak", "badges.week.name", "badges.week.criteria", 2, "badges.unit.weeks"),
+    BadgeDefinition("goal-weeks", "badges.goal.name", "badges.goal.criteria", 1, "badges.unit.weeks"),
+    BadgeDefinition("question-explorer", "badges.question.name", "badges.question.criteria", 5, "badges.unit.questions"),
+    BadgeDefinition("replay-explorer", "badges.replay.name", "badges.replay.criteria", 1, "badges.unit.runs"),
     BadgeDefinition("first-answer", "badges.first_answer.name", "badges.first_answer.criteria", 1, "badges.unit.answers"),
     BadgeDefinition("first-evaluation", "badges.first_evaluation.name", "badges.first_evaluation.criteria", 1, "badges.unit.evaluations"),
     BadgeDefinition("first-session", "badges.first_session.name", "badges.first_session.criteria", 1, "badges.unit.sessions"),
     BadgeDefinition("weekly-rhythm", "badges.weekly_rhythm.name", "badges.weekly_rhythm.criteria", 3, "badges.unit.days"),
-    BadgeDefinition("persistent-practice", "badges.persistent_practice.name", "badges.persistent_practice.criteria", 7, "badges.unit.days"),
+    BadgeDefinition("persistent-practice", "badges.persistent_practice.name", "badges.persistent_practice.criteria", 5, "badges.unit.days"),
     BadgeDefinition("evidence-answer", "badges.evidence_answer.name", "badges.evidence_answer.criteria", 1, "badges.unit.answers"),
-    BadgeDefinition("improved-revision", "badges.improved_revision.name", "badges.improved_revision.criteria", 1, "badges.unit.revisions"),
-    BadgeDefinition("topic-explorer", "badges.topic_explorer.name", "badges.topic_explorer.criteria", 3, "badges.unit.categories"),
-    BadgeDefinition(
-        "rising-skill", "badges.rising_skill.name", "badges.rising_skill.criteria",
-        2, "badges.unit.milestones",
-        ("badges.rising_skill.milestone_evaluations", "badges.rising_skill.milestone_improvement"),
-    ),
+    BadgeDefinition("improved-revision", "badges.improved_revision.name", "badges.improved_revision.criteria", 1, "badges.unit.originals"),
+    BadgeDefinition("topic-explorer", "badges.topic_explorer.name", "badges.topic_explorer.criteria", 1, "badges.unit.categories"),
+    BadgeDefinition("rising-skill", "badges.rising_skill.name", "badges.rising_skill.criteria", 1, "badges.unit.skills"),
     BadgeDefinition("learning-milestone", "badges.learning_milestone.name", "badges.learning_milestone.criteria", 1, "badges.unit.stages"),
 )
 

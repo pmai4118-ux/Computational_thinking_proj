@@ -32,7 +32,9 @@ from source.Model.repositories.interfaces import RepositoryError, RequestBudgetR
 from source.Model.repositories.request_budget import RequestBudget
 from source.config import GeminiLimits
 from source.service.jd_preprocessor import PreprocessedJD
-from source.service.jd_taxonomy import ALLOWED_TOPIC_IDS, MAX_SPANS_PER_TOPIC, TOPIC_SPECS_BY_ID
+from source.service.jd_taxonomy import (
+    ALLOWED_TOPIC_IDS, MAX_SPANS_PER_TOPIC, TOPIC_SPECS_BY_ID, resolve_requirement_tier,
+)
 from source.service.prompts.jd_prompt import JD_PREP_PROMPT_VERSION, JDPrepPromptBuilder
 from source.service.providers.antigravity_provider import (
     AntigravityProvider,
@@ -65,7 +67,6 @@ class JDWorkflowItemResponseDTO(_StrictModel):
 
 class JDSemanticTopicMatchDTO(_StrictModel):
     topic_id: str = Field(min_length=1)
-    requirement_tier: str = Field(default="must_have")
     evidence_quote: str = Field(min_length=1)
     start_offset: int | None = Field(default=None, ge=0)
     end_offset: int | None = Field(default=None, ge=0)
@@ -219,12 +220,9 @@ def verify_and_anchor_jd_advice(
         )
         existing = extractions_by_id.get(tid)
         if existing is None:
-            tier_val = sem.requirement_tier.strip().lower()
-            tier = (
-                RequirementTier.NICE_TO_HAVE
-                if (tier_val == "nice_to_have" or sec_kind is JDSectionKind.NICE_TO_HAVE)
-                else RequirementTier.MUST_HAVE
-            )
+            tier = resolve_requirement_tier((new_span,), has_structured_requirements=any(
+                line.heading_quote for line in preprocessed.line_spans
+            ))
             extractions_by_id[tid] = JDTopicExtraction(
                 topic_id=tid,
                 requirement_tier=tier,

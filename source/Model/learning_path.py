@@ -123,10 +123,24 @@ class LearningCatalog(CatalogRecord):
     topic_bridges: dict[str, tuple[str, ...]] = Field(default_factory=dict)
 
 
+class LearningRequirement(CatalogRecord):
+    """Only Service-validated JD evidence can enter a learning plan."""
+
+    topic_id: str
+    skill_ids: tuple[str, ...]
+    label: str
+    label_en: str
+    requirement_tier: Literal["must_have", "nice_to_have", "unknown"]
+    evidence_quote: str
+    start_offset: int
+    end_offset: int
+    profile_state: Literal["observed_strength", "needs_practice", "insufficient_evidence"]
+
+
 class LearningPlanInputs(CatalogRecord):
     technology: Literal["java", "python"] | None = None
     track: Literal["foundation", "backend", "advanced"] = "backend"
-    mode: Literal["full_track", "confirmed_gaps", "personalized", "jd_targeted"] = "full_track"
+    mode: Literal["full_track", "confirmed_gaps", "personalized", "jd_targeted"] = "personalized"
     hours_per_week: int = Field(default=8, ge=1, le=40, strict=True)
     weeks: int = Field(default=12, ge=1, le=52, strict=True)
     completed_lesson_ids: tuple[str, ...] = Field(default=(), max_length=100)

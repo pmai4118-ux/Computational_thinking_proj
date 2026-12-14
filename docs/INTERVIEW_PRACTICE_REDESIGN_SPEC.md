@@ -1,10 +1,20 @@
 # interviewUS · Đặc tả triển khai luồng luyện tập và theo dõi tiến bộ
 
-**Bản 1.1 để review · 13/12/2026 · Đối chiếu mã nguồn tại `6dfcecb`**
+> **Chuỗi và huy hiệu v4 · 14/12/2026** · [Quy tắc, ngưỡng và nghiệm thu](STREAK_BADGES_VERIFICATION.md) trên nền `9581259` thay thế các đề xuất cũ về chuỗi, huy hiệu và giao diện ở các mục 1.3, 2.1, 4.1–4.2 và phần kế hoạch PR. Giữ API Lộ trình và dữ liệu cũ.
+
+> **Thay đổi phạm vi 14/12/2026** · [Nghiệm thu giao diện luyện tập](PRACTICE_UI_VERIFICATION.md) thay thế các yêu cầu và ảnh giao diện Lộ trình bên dưới. Đã gỡ trang này và các lối vào, giữ API và dữ liệu. Dashboard dùng thanh phần trăm theo tuần.
+
+**Cập nhật 14/12/2026 · Hôm nay và Lộ trình học · nền `60b97c2`**
+
+Đối chiếu [bàn giao](FLOW_REDESIGN_HANDOFF.md) với đặc tả và mã nguồn trên dev. Phạm vi hiện tại là hai trang và dữ liệu cấp cho chúng. Kế hoạch bốn PR bên dưới là lịch sử, không tiếp tục #50–#52. Các tiêu chí F bên dưới thay thế những chỉ dẫn cũ mâu thuẫn, kể cả phần chọn công nghệ dự phòng trong [luồng mục tiêu](LEARNING_PATH_GOAL_FLOW.md).
+
+| Mâu thuẫn | Quyết định nghiệm thu |
+|---|---|
+| 1.1, 2.1, 2.6, 7 và D01 thu gọn Dashboard còn ba khối và chuyển lịch. Dev đang có thống kê hữu ích. | Phân cấp hành động, giữ dữ liệu và tương tác tại chỗ. |
+| 1.3 loại JD, 2.8 định sẵn công nghệ. Trang học mở bản đồ toàn danh mục, Model mặc định `full_track`, Service và JS có giá trị công nghệ dự phòng khác nhau. | Bắt đầu bằng năng lực và yêu cầu JD. Chỉ dùng danh mục cụ thể khi có lựa chọn của người học hoặc JD yêu cầu rõ. |
+| D05–06 chỉ thử mẫu số và xác nhận. Service có thể gán bài nền tảng khi không khớp, hoặc ôn lại điểm mạnh. JD có cả mức từ AI và quy tắc mặc định bắt buộc. | Kiểm tra từng căn cứ và phần bị thiếu. Người dùng đã chốt Service phân loại từ JD gốc. AI chỉ ánh xạ theo danh sách cho phép và trích dẫn. |
 
 **Quyết định sản phẩm** — Sau mỗi phiên, sinh viên cần biết mình thiếu gì, có thể làm gì ngay và lần luyện sau đã thay đổi ra sao. Mỗi màn hình dẫn tới một việc chính. Lộ trình phục vụ việc học dài hạn. Mục tiêu tuần và huy hiệu hỗ trợ duy trì thói quen.
-
-**Phạm vi tài liệu** — Bốn PR dự kiến vào `dev`. Các hành vi ở phần thiết kế là mục tiêu nghiệm thu. Tên bảng, trường mới, URL mới, mã lỗi mới và quy tắc kỹ thuật có nhãn *đề xuất* để đội ngũ duyệt trước khi triển khai. Bản này chưa thay đổi ứng dụng, CSDL hay hợp đồng đang chạy.
 
 | Muốn tìm | Mục |
 |---|---|
@@ -22,7 +32,7 @@
 
 | Điểm chạm | Hiện tại | Sau triển khai |
 |---|---|---|
-| Hôm nay | Đã ưu tiên phiên dở và có mục tiêu tuần. Lịch hoạt động, chuỗi ngày và nhiều lời nhắc cùng xuất hiện | Một việc cần làm, dải tuần và tiến độ gần đây. Lịch dài hạn chuyển sang Lịch sử phiên |
+| Hôm nay | Đã ưu tiên phiên dở và có mục tiêu tuần. Lịch hoạt động, chuỗi ngày và nhiều lời nhắc cùng xuất hiện | Ưu tiên một việc. Giữ tuần, chuỗi, thống kê, rubric, độ khó, điểm cần cải thiện và lịch tương tác |
 | Tổng kết | Bài ôn nổi bật lấy bài đầu tiên tìm được trong cả danh sách. Các đề xuất, điểm thiếu và thẻ điều hướng có thể lặp nhau | Chọn một đề xuất, giữ nguyên tiêu chí, bằng chứng và hành động của đề xuất đó |
 | Sau bài ôn | “Luyện lại với câu hỏi khác” mở kho chung. API chọn câu thay thế cũ đã gỡ | Mở một lượt mới cho đúng câu gốc. Gọi rõ lối đi tự chọn trong kho |
 | Luyện đơn | Tìm bản mới nhất theo ID. Luồng chung có mặc định Python và Intern/Fresher | Lượt luyện lại dùng phiên bản, ngôn ngữ và ngữ cảnh gốc. Báo trước khi chỉ còn bản cập nhật |
@@ -67,7 +77,7 @@ flowchart TD
 **Quyết định của người dùng ngày 13/12/2026** — Hoãn “Ôn sau” khỏi cả bốn PR. Không tạo nút, dữ liệu lưu bài, API lưu hoặc xóa lựa chọn và thứ tự ưu tiên riêng trên Hôm nay. Vẫn giữ đường dẫn bài ôn và lưu nháp câu trả lời như hiện tại.
 
 - Không thay thuật toán chấm, rubric, điểm số hay thuật toán xếp lịch tiên quyết. Không tạo phần trăm năng lực hoặc điểm chung toàn phiên.
-- Chưa tự chọn câu tương đương, chưa tạo chuỗi tuần liên tiếp, cấp độ, điểm thưởng hay bảng xếp hạng. Chưa thay luồng JD, mô phỏng hoặc trình soạn mã.
+- Chuỗi tuần nằm dưới thanh phần trăm. Lịch hiển thị chuỗi ngày với vạch cam. Huy hiệu có bốn cấp. Chưa có bảo vệ chuỗi, điểm thưởng hay bảng xếp hạng.
 - P3 là hướng nghiên cứu sau bốn PR. Trước khi cho thử câu tương tự, cần bộ câu đã duyệt theo khái niệm, tiêu chí, độ khó và quan hệ bản dịch. Cùng kỹ năng và loại tiêu chí chưa đủ để khẳng định tương đương.
 
 <a id="screens"></a>
@@ -89,9 +99,10 @@ Việc tiếp theo              Mục tiêu tuần             Việc tiếp the
 Giải thích đối số mặc định  3/3 ngày                  Giải thích đối số mặc định
 [Tiếp tục phiên]            T2 T3 T4 T5 T6 T7 CN      [Tiếp tục phiên]
                             Đã đạt mục tiêu           Mục tiêu tuần · 3/3 ngày
-                            [Xem lịch sử luyện tập]   T2 T3 T4 T5 T6 T7 CN
-Tiến độ gần đây                                      [Xem lịch sử luyện tập]
-1 tiêu chí đã cải thiện     [Xem tiến bộ]             Tiến độ gần đây
+Số câu / Điểm rubric        Chuỗi và kỷ lục           Chuỗi và kỷ lục
+Độ khó                      Điểm cần cải thiện       Số câu / Điểm rubric / Độ khó
+Lịch 4 tuần · [Xem cả năm]                           Điểm cần cải thiện
+Hoạt động theo ngày                                  Lịch và hoạt động theo ngày
 ```
 
 Hiện tối đa một việc chính. Mỗi ngày có nhãn đầy đủ gồm ngày tháng, hôm nay hay ngày khác và tình trạng luyện. Phân biệt đã luyện, hôm nay chưa luyện, ngày qua chưa luyện, ngày sắp tới. Hôm nay đã luyện giữ cả hai dấu hiệu. Đã vượt mục tiêu vẫn cho thấy số ngày thực, thanh tiến độ dừng ở 100%. Chưa đặt mục tiêu thì mời đặt, vẫn cho luyện.
@@ -181,7 +192,7 @@ Lịch 52 tuần theo ngày                               [Chọn khoảng thờ
                                                       Danh sách ngày và bài nộp
 ```
 
-Sidebar mở danh sách phiên mặc định. **Xem lịch sử luyện tập** mở `/history?tab=activity`. Giữ bộ lọc, trạng thái quay lại và đường dẫn phiên cũ. Lịch 52 tuần dùng cùng ngày luyện với Dashboard, kèm dạng danh sách đọc được. Ngày tương lai để trống. Chuyển lịch khỏi Dashboard sau khi kiểm tra các đường dẫn tới lịch cũ.
+Giữ danh sách phiên và bộ lọc Lịch sử. Tại Hôm nay, mở lịch năm và chọn ngày để đọc hoạt động. Giữ nhãn ngày và trạng thái khi đóng lịch.
 
 ### 2.7. Năng lực của tôi · Tổng quan, Tiến bộ, Huy hiệu
 
@@ -203,16 +214,19 @@ Mỗi lần chỉ mở một mục. Dùng `/profile`, đề xuất `/profile?tab
 
 ```text
 Desktop                                              Mobile
-Lộ trình Python Backend   [Xem căn cứ]                Lộ trình Python Backend
-Bài tiếp theo             Kế hoạch đang dùng          Bài tiếp theo
-[Tiếp tục học]            2/5 bài hoàn thành          [Tiếp tục học]
-[Vì sao có bài này?]      [Xem các chặng]             2/5 bài · [Xem các chặng]
-──────────────────────────────────────────────       [Vì sao có bài này?]
-Bản xem trước · Ước tính thời gian và tiên quyết      Xem trước · Ước tính
-[Áp dụng kế hoạch]   [Giữ kế hoạch hiện tại]          [Áp dụng] [Giữ kế hoạch]
+Lộ trình học                                        Lộ trình học
+Việc tiếp theo · ước tính     Tiến độ theo kế hoạch   Việc tiếp theo · tiến độ
+[Tiếp tục học]                [Xem lại căn cứ]        [Tiếp tục học]
+Khi chưa có kế hoạch hoặc muốn thay đổi
+Năng lực và tiêu chí          JD và trích dẫn         Năng lực → JD → phần thiếu
+Mục tiêu phù hợp · phần chưa có bài                   Lựa chọn của tôi
+Giờ/tuần · số tuần            [Xem trước]             Quỹ giờ · [Xem trước]
+Bài theo thứ tự → Vì sao học → Ước tính → Chưa xếp   Bài và căn cứ · phần hoãn
+[Áp dụng kế hoạch]   [Hủy xem trước]                 [Áp dụng] [Hủy xem trước]
+[Xem danh mục và nguồn]                              [Xem danh mục và nguồn]
 ```
 
-Khi học theo kế hoạch chỉ làm nổi bật **Tiếp tục học**. Khi mở bản xem trước mới chuyển trọng tâm sang **Áp dụng kế hoạch**. Hiện lý do, bài liên quan trực tiếp, bài tiên quyết, thời lượng ước tính, giới hạn dữ liệu và cảnh báo nếu vượt quỹ thời gian. Mẫu số tiến độ là số bài trong kế hoạch đã áp dụng. Không lấy toàn bộ danh mục khi người dùng chỉ học một phần. Nếu không có bài tương ứng, nói rõ và giữ lối quay về bài ôn.
+Thiết kế theo hệ chữ và màu ở đầu mục 2. Căn trái, dùng dòng có nhãn trạng thái và trích dẫn cạnh kỹ năng. Giữ một trục đọc từ căn cứ đến lịch, thu về một cột trên điện thoại. Đưa bản đồ và cấu hình chi tiết vào phần mở theo yêu cầu. Khi đã có kế hoạch, đưa việc đang làm và lịch đã duyệt lên trước. Đổi mục tiêu chỉ tạo đề xuất. Mỗi bước có một hành động nổi bật.
 
 <a id="states"></a>
 
@@ -270,11 +284,11 @@ Dùng khóa bản dịch dùng chung trong [vi](../source/view/locales/vi.json) 
 
 1. Dùng [PracticeActivity.days](../source/service/practice_activity.py) làm nguồn chung theo chủ sở hữu. Lấy tất cả bản nộp đã lưu, chuyển `submitted_at` về UTC+7 rồi lấy tập ngày khác nhau. Bắt đầu phiên, lưu nháp, chỉ đọc, mở bài ôn hoặc chấm lại một bài cũ không tạo ngày luyện. Một bài nộp hợp lệ vẫn tính khi chấm đang chờ hoặc thất bại.
 2. Nhiều lần nộp cùng ngày tính một ngày. Revision nộp vào hôm sau giữ cả hai ngày. Lịch có thể hiển thị số lần nộp riêng, phải ghi đơn vị. Dùng cùng tập ngày cho chuỗi, hoạt động tuần, lịch năm và các huy hiệu theo ngày. Tách lịch sử mở phiên khỏi mức độ luyện.
-3. Tuần từ thứ Hai đến Chủ nhật theo giờ Việt Nam, nhóm theo năm và tuần ISO. Theo [PracticeGoalService](../source/service/practice_goal_service.py), thay đổi mục tiêu số ngày có hiệu lực từ thứ Hai kế tiếp. Nêu rõ thay đổi đang chờ. Ẩn lời nhắc nối chuỗi ở cả Hôm nay và Lộ trình nếu đã đạt mục tiêu tuần.
-4. `weekly-rhythm` giữ ngưỡng 3 ngày khác nhau trong một tuần tốt nhất, `persistent-practice` giữ 7 ngày khác nhau tích lũy. Đây là hai mốc cố định. Ví dụ mục tiêu cá nhân 2/2 ngày đã xong vẫn có thể còn 2/3 ngày cho huy hiệu. Không suy ngược chuỗi tuần cũ từ mục tiêu hiện tại.
-5. PR 1 chỉ đổi tín hiệu ngày. Tránh đọc toàn bộ lịch sử hai lần. Đối chiếu phạm vi `list_sessions_by_owner` và `list_history_sessions_by_owner` trước khi dùng chung truy vấn. Các mốc hoàn tất phiên, chủ đề và tiến bộ giữ quy tắc riêng.
+3. Tuần bắt đầu vào thứ Hai theo giờ Việt Nam. Mỗi tuần có ít nhất một ngày luyện được tính vào chuỗi tuần. Người chưa đặt mục tiêu vẫn có chuỗi. Người đã đạt mục tiêu tuần vẫn thấy chuỗi ngày ở lịch.
+4. Ngưỡng Đồng của `weekly-rhythm` là 3 ngày trong cùng một tuần. Ngưỡng Đồng của `persistent-practice` là 5 ngày tích lũy. Chỉ tính tuần đạt mục tiêu từ khi có lịch sử mục tiêu có hiệu lực.
+5. Xem [bảng cấp huy hiệu v4](STREAK_BADGES_VERIFICATION.md) để biết toàn bộ điều kiện và cách giữ thành tích cũ.
 
-### 4.2. Huy hiệu và bằng chứng
+### 4.2. Huy hiệu và bằng chứng · đề xuất trước bản v4
 
 | Nhóm | Xử lý đích |
 |---|---|
@@ -333,6 +347,8 @@ Service quyết định theo bảng dưới sau khi kiểm tra cặp. `met` và 
 | Khởi tạo | Nối phụ thuộc qua [source/main.py](../source/main.py) và quy trình tạo app hiện có. Không đưa truy vấn SQL vào trang hoặc controller |
 
 ### 5.2. Bản ghi liên kết lượt luyện
+
+> **Triển khai 14/12/2026** · [Hợp đồng hiện hành](api_contract.md) và [nghiệm thu](REPRACTICE_VERIFICATION.md) thay thế đề xuất lưu trữ bên dưới cho huy hiệu. Liên kết nguồn được lưu cùng phiên đơn. Bài đích khóa sau khi nộp. Service dùng bản nộp đã khóa và kết quả chấm hoàn tất của bản đó. Người học chọn một tiêu chí, mỗi bản nộp nguồn chỉ được cộng một lần.
 
 Đề xuất bảng bổ sung `practice_attempt_links` bên cạnh [schema hiện có](../source/Model/repositories/schema.sql). Một phiên đơn phát sinh qua nút luyện lại có đúng một dòng. Phiên luyện từ kho, phiên phỏng vấn và dữ liệu cũ không bắt buộc có dòng.
 
@@ -494,7 +510,7 @@ Mỗi PR đi từ nhánh riêng vào `dev`, dùng nền đã chứa thay đổi 
 | **1. Ngày luyện** | P0.1, độc lập | Service thống nhất tập ngày và tín hiệu huy hiệu. View sửa nhãn, lời nhắc tuần trên Dashboard và Lộ trình. Không di chuyển trang | A01–A05. Huy hiệu cũ còn nguyên. Không đổi API tạo phiên |
 | **2. Ôn và luyện lại** | P0.2 rồi P0.3. Chốt hợp đồng trước khi thay UI | Model và repository liên kết, Service kiểm tra phiên bản và tạo lượt, Control options/POST, View Tổng kết, Ôn nhanh và workspace | B01–B12. Nộp xong xem kết quả thường dù PR 3 chưa có. Chưa hiện nút tới trang so sánh chưa triển khai |
 | **3. Đối chiếu** | P1.1, cần liên kết của PR 2 | Đối chiếu, cố định ref kết quả, API chi tiết và danh sách, trang So sánh, Tiến bộ trong hồ sơ. Dùng chung kết quả so sánh, áp dụng điều kiện theo loại cặp ở 4.4 và lưu nguồn lần trao | C01–C08. Đọc được lượt hợp lệ từ PR 2. Giữ đường tới Huy hiệu hiện có cho tới PR 4 |
-| **4. Sắp xếp lại điều hướng** | P1.2, P2.1, P2.2. Cần dữ liệu ngày và cặp so sánh | Ba khối Hôm nay, lịch ở Lịch sử, điều hướng desktop/mobile, nhóm huy hiệu, ngừng trao `evidence-answer`, tách xem trước và áp dụng lộ trình | D01–D07. Không còn đường dẫn cụt, số liệu trùng hoặc lối vào chồng nhau. Hoàn thành kiểm thử xuyên suốt |
+| **4. Sắp xếp lại điều hướng** | P1.2, P2.1, P2.2. Cần dữ liệu ngày và cặp so sánh | Hôm nay đủ thống kê và lịch, lộ trình theo căn cứ, điều hướng desktop/mobile, nhóm huy hiệu, ngừng trao `evidence-answer`, tách xem trước và áp dụng lộ trình | D01–D07. Không còn đường dẫn cụt, số liệu trùng hoặc lối vào chồng nhau. Hoàn thành kiểm thử xuyên suốt |
 
 ### Điểm chạm để bắt đầu từng PR
 
@@ -560,13 +576,26 @@ Mọi ví dụ dùng dữ liệu tổng hợp, đồng hồ cố định và k�
 
 | ID | Dữ liệu hoặc thao tác | Kết quả cần thấy |
 |---|---|---|
-| D01 | Từ Hôm nay mở lịch, tải lại, Back. Mở Lịch sử qua Sidebar | Đến đúng mục Hoạt động hoặc Danh sách phiên. Lịch 52 tuần có dạng danh sách, không tràn trang |
+| D01 | Mở và đóng lịch năm từ Hôm nay, chọn ngày, vào Lịch sử | Xem đúng hoạt động trên Dashboard. Lịch sử vẫn mở danh sách phiên |
 | D02 | Mở thông báo cũ `/badges#badge-title-…` trên desktop và mobile | Đúng huy hiệu, nhóm được mở, đúng mục Năng lực của tôi đang chọn. Không lặp pill Huy hiệu |
 | D03 | Người chưa nhận và đã nhận `evidence-answer` | Không trao mới. Người đã nhận còn thấy mốc cũ. Tổng số mốc hoạt động đúng mẫu số |
 | D04 | Có đồng thời phiên dở, kế hoạch đang dùng và gợi ý mới | Ưu tiên đúng theo mục 1.2. Khi không còn phiên dở, chuyển sang nhiệm vụ phù hợp của kế hoạch, sau đó mới dùng gợi ý |
 | D05 | Xem trước lộ trình mới, vượt quỹ thời gian, đổi track, quay lại và áp dụng | Có lý do, ước tính và cảnh báo. Không mất kế hoạch cũ khi hủy, không đổi ngầm khi thay mục tiêu |
 | D06 | Kế hoạch gồm 5 bài trong danh mục lớn hơn, hoàn thành 2 bài. Có lượt cùng câu trước thời điểm giao | Hiển thị 2/5. Lượt cũ không thay thế nhiệm vụ mới. Đánh dấu đã đọc không suy ra đã đạt tiêu chí |
 | D07 | Không có lịch sử, không có mục tiêu, không có kế hoạch, lỗi tải một khối | Có hành động hợp lệ, phần còn dùng được không bị che, không sinh thành tích giả |
+
+### F. Nghiệm thu lại trên nền dev
+
+| Mã | Thao tác và dữ liệu | Bằng chứng cần thấy |
+|---|---|---|
+| F01 | Mở Dashboard chưa có dữ liệu và có lịch sử | Một việc chính theo D04. Tab số câu, điểm rubric, phân rã độ khó, điểm cần cải thiện, tuần, chuỗi hiện tại và kỷ lục, lịch bốn tuần, lịch năm và hoạt động theo ngày vẫn truy cập được. |
+| F02 | Vào thẳng Lộ trình với hồ sơ trống, không JD, không công nghệ | Mời luyện hoặc đối chiếu JD, cho chọn nội dung. Không gán công nghệ, không tạo cả track hay gán yếu. |
+| F03 | So hồ sơ có điểm cần luyện, chỉ thiếu căn cứ, điểm mạnh và mục chưa ánh xạ | Hiện riêng `needs_practice`, `insufficient_evidence`, `observed_strength` và phần chưa có bài. Thiếu căn cứ dẫn tới luyện kiểm chứng, không cho 0. Không tự xếp học lại điểm mạnh. |
+| F04 | Mở JD có yêu cầu rõ, ưu tiên, mơ hồ và mục ngoài danh mục. Thử ID lạ hoặc trích sai | Service đối chiếu JD gốc và danh sách hợp lệ, tự phân loại bắt buộc, ưu tiên, chưa rõ. Chỉ nhận ánh xạ có căn cứ. Báo phần thiếu, kể cả khi không có bài nào. Không gửi câu trả lời để suy luận. |
+| F05 | Xem trước hai lần cùng đầu vào, giảm giờ và số tuần | Cùng bài đã duyệt và lịch, có căn cứ tới kỹ năng, tiêu chí hoặc JD, lý do cho từng tiên quyết, ước tính và tên các bài chưa xếp được. Không nén thời lượng để vừa quỹ. |
+| F06 | Đang học, xem trước, hủy, tải lại, thử áp dụng bản cũ ở hai tab | Hủy và lỗi giữ nguyên ID, lịch và tiến độ. Bản cũ bị từ chối khi dữ liệu đổi. Chỉ xác nhận mới lưu phiên bản mới và giữ tiến độ theo ID tương thích. |
+| F07 | Đổi hồ sơ, JD hoặc phiên bản danh mục, quay lại hai trang | Mời xem trước lại, không tự thay bản đã áp dụng. Cùng việc tiếp theo, cùng bài. Đếm theo ID của kế hoạch như D06, tự đánh dấu không xác nhận năng lực. |
+| F08 | Thao tác thật trên desktop, mobile và bàn phím | Ảnh trước/sau hai trang, kiểm tra tab, focus, hủy, áp dụng, lỗi, tải lại và tràn ngang. Tách kết quả trình duyệt khỏi test tự động. |
 
 ### 8.1. Kiểm tra giao diện cho mỗi PR có View
 

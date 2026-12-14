@@ -581,7 +581,6 @@
     {% set total_extracted_count = met_count + confirmed_gap_count + untested_count + total_out_count %}
 
     {% set primary_setup_href = detail.primary_cta_url if (detail.primary_cta_url is defined and detail.primary_cta_url) else ('/setup?jd_analysis_id=' ~ (detail.analysis_id | urlencode)) %}
-    {% set learning_path_href = detail.learning_path_cta_url if (detail.learning_path_cta_url is defined and detail.learning_path_cta_url) else ('/learning-path?jd_analysis_id=' ~ (detail.analysis_id | urlencode)) %}
 
     {% set inferred_heading = detail.detected_metadata.inferred_title if (detail.detected_metadata is defined and detail.detected_metadata and detail.detected_metadata.inferred_title) else none %}
     {% set display_title = (detail.display_title if detail.display_title is defined and detail.display_title else none) or detail.title or inferred_heading %}
@@ -777,9 +776,6 @@
           <a class="btn btn--primary" href="{{ primary_setup_href }}">
             <span data-i18n-phrase="{{ 'Luyện các kỹ năng cần luyện' }}">{{ 'Luyện các kỹ năng cần luyện' | tr }}</span>
             {{ icon('arrow-right', 16) }}
-          </a>
-          <a class="btn btn--ghost" href="{{ learning_path_href }}">
-            <span data-i18n-phrase="{{ 'Xem lộ trình học' }}">{{ 'Xem lộ trình học' | tr }}</span>
           </a>
         </div>
       </aside>

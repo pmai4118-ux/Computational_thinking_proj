@@ -95,6 +95,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     blueprint_id TEXT,
     jd_analysis_id TEXT,
     selection_notice TEXT,
+    repractice_json TEXT,
     elapsed_seconds INTEGER NOT NULL DEFAULT 0 CHECK (elapsed_seconds >= 0)
 );
 

@@ -456,6 +456,7 @@
         if (evidence.length) {
           bodyWrap.append(node("p", "form-hint", fmt("display.evidence", {text:evidence.join("; ")}, `Căn cứ: ${evidence.join("; ")}`)));
         }
+        window.InterviewRepractice?.addAction(bodyWrap, sessionId, finding, finding);
         li.append(bodyWrap);
         findingsList.append(li);
       }
@@ -591,6 +592,7 @@
       if (reason && reason !== sharedReason) paragraphs.push(node("p", "text-secondary", reason));
       paragraphs.push(inlineMdNode("p", "", fmt("display.goal", {text: goal}, `Mục tiêu: ${goal}`)));
       item.append(renderGapDisclosure(finding, openGaps, paragraphs));
+      window.InterviewRepractice?.addAction(item, sessionId, finding, finding);
       gapsList.append(item);
     }
     if (!proposals.length) {
@@ -627,8 +629,6 @@
     const exCtaLabel = document.querySelector("#summary-exercises-cta-label");
     const replayBanner = document.querySelector("#summary-replay-banner");
     const replayActions = document.querySelector("#summary-replay-actions");
-    const lpCard = document.querySelector("#summary-lp-card");
-    const lpCta = document.querySelector("#summary-lp-cta");
 
     const toggleClass = (elNode, cls, on) => {
       if (!elNode) return;
@@ -641,7 +641,8 @@
     };
 
     if (zeroGaps) {
-      toggleClass(exCard, "v2-next-card--featured", false);
+      const promoteReplay = readyReplayCount > 0 && Boolean(replayBanner);
+      toggleClass(exCard, "v2-next-card--featured", !promoteReplay);
       if (exHeading) {
         exHeading.removeAttribute?.("data-i18n-phrase");
         exHeading.textContent = isEn
@@ -661,7 +662,7 @@
           : "Hệ thống chỉ đề xuất bài ôn tập bổ trợ khi có bằng chứng tiêu chí chưa đạt hoặc cần bổ sung trong phiên.";
       }
       if (exCta) {
-        exCta.className = "btn btn--secondary";
+        exCta.className = promoteReplay ? "btn btn--secondary" : "btn btn--primary";
         exCta.href = "/question-bank";
       }
       if (exCtaLabel) {
@@ -669,7 +670,6 @@
         exCtaLabel.textContent = isEn ? "Try more advanced questions" : "Thử câu hỏi nâng cao hơn";
       }
 
-      const promoteReplay = readyReplayCount > 0 && Boolean(replayBanner);
       toggleClass(replayBanner, "v2-next-card--featured", promoteReplay);
       if (replayActions && typeof replayActions.querySelectorAll === "function") {
         const btns = replayActions.querySelectorAll(".btn");
@@ -677,8 +677,6 @@
           b.className = promoteReplay && idx === 0 ? "btn btn--primary" : "btn btn--secondary";
         });
       }
-      toggleClass(lpCard, "v2-next-card--featured", !promoteReplay);
-      if (lpCta) lpCta.className = !promoteReplay ? "btn btn--primary" : "btn btn--secondary";
     } else {
       toggleClass(exCard, "v2-next-card--featured", !hasRecommendedExercise);
       if (exHeading) {
@@ -707,8 +705,6 @@
           b.className = "btn btn--secondary";
         }
       }
-      toggleClass(lpCard, "v2-next-card--featured", false);
-      if (lpCta) lpCta.className = "btn btn--secondary";
     }
   }
 
@@ -848,6 +844,7 @@
           url.searchParams.set("criterion", finding.criterion_id);
           link.href = url.toString();
           body.append(link);
+          window.InterviewRepractice?.addAction(body, sessionId, finding, finding);
         }
         disclosure.append(title, body);
         row.append(disclosure);
@@ -860,6 +857,7 @@
   }
 
   function renderSummary(data) {
+    window.InterviewRepractice?.showComparison(data);
     const report = data.report;
     stateBadge.textContent = stateName(data.state);
     stateBadge.className = data.state === "completed"

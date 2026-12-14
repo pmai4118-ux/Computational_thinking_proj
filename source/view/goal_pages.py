@@ -49,7 +49,9 @@ def build_goal_pages_router(
         params = request.query_params
         step = {"2": 2, "3": 3}.get(params.get("step"), 1)
         origin = params.get("origin", "welcome")
-        if origin not in ("account", "dashboard", "learning"):
+        if origin == "learning":
+            origin = "dashboard"
+        if origin not in ("account", "dashboard"):
             origin = "account" if current else "welcome"
         default = current or goals.initial_selection(request.state.account_id)
         try:
@@ -82,9 +84,6 @@ def build_goal_pages_router(
             return await run_in_threadpool(
                 render, selection, 3, error="goal.retry", status=503, origin=origin, current=current,
             )
-        if origin == "learning":
-            target = "/learning-path?configure=1" if current else "/goals/saved?origin=learning"
-            return RedirectResponse(target, status_code=303)
         if origin == "account" and current:
             return RedirectResponse("/auth/account?goal_saved=1", status_code=303)
         if current:
@@ -96,7 +95,7 @@ def build_goal_pages_router(
         goal = goals.read(request.state.account_id)
         if goal is None:
             return RedirectResponse("/goals", status_code=303)
-        return render(goal, 4, origin="learning" if request.query_params.get("origin") == "learning" else "welcome")
+        return render(goal, 4, origin="welcome")
 
     @router.post("/practice")
     async def practice(request: Request) -> Response:
@@ -105,7 +104,8 @@ def build_goal_pages_router(
             return failure
         token = request.cookies.get(OWNER_COOKIE_NAME)
         state = await run_in_threadpool(
-            dashboard.read, token, account_id=request.state.account_id, locale=get_current_lang()
+            dashboard.read, token, account_id=request.state.account_id,
+            locale=get_current_lang(), include_study=False,
         )
         if state.resume_session_id:
             return RedirectResponse(f"/sessions/{state.resume_session_id}", status_code=303)
@@ -113,27 +113,31 @@ def build_goal_pages_router(
             return failure
         try:
             form = await _form(request)
-            if "plan_id" in form:
-                study = state.study or {}
-                task = study.get("question") or {}
-                if (study.get("state") != "active" or not task
-                        or form.get("plan_id") != study["plan_id"]
-                        or form.get("lesson_id") != task["lesson_id"]
-                        or form.get("question_id") != task["question_id"]
-                        or form.get("version") != str(task["question_version"])):
-                    return failure
-                question_id = task["question_id"]
-                track = study["language"] + "_backend"
-                level = state.goal.level if state.goal else "intern_fresher"
-            elif state.suggestion and state.goal and form.get("question_id") == state.suggestion.question_id:
-                question_id = state.suggestion.question_id
-                track, level = state.goal.track, state.goal.level
-            else:
+            if (
+                "plan_id" in form or not state.suggestion or not state.goal
+                or form.get("question_id") != state.suggestion.question_id
+            ):
                 return failure
-            session = await run_in_threadpool(
-                questions.create_practice_session, question_id,
-                owner_token=token, track=track, level=level,
-            )
+            question_id = state.suggestion.question_id
+            track, level = state.goal.track, state.goal.level
+            source = state.suggestion.repractice
+            if source:
+                if (
+                    form.get("source_answer") != source.answer_id
+                    or form.get("source_revision") != str(source.revision)
+                    or form.get("source_criterion") != source.criterion_id
+                ):
+                    return failure
+                session = await run_in_threadpool(
+                    questions.repractice, question_id, source, owner_token=token,
+                )
+            else:
+                if form.get("source_answer"):
+                    return failure
+                session = await run_in_threadpool(
+                    questions.create_practice_session, question_id,
+                    owner_token=token, track=track, level=level,
+                )
         except (AuthError, HTTPException):
             return failure
         return RedirectResponse(f"/sessions/{session.id}", status_code=303)

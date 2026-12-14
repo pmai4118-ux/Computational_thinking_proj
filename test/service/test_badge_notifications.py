@@ -267,7 +267,7 @@ def test_badge_results_only_appear_after_session_ends() -> None:
 
     def evaluation(answer: Answer, score: int) -> EvaluationResult:
         return EvaluationResult(
-            id=EvaluationId(f"eval.badge-test-{answer.revision}"),
+            id=EvaluationId(f"eval.{answer.id}-{answer.revision}"),
             version=1,
             status=EvaluationStatus.COMPLETED,
             answer_ref=answer.ref,
@@ -284,13 +284,19 @@ def test_badge_results_only_appear_after_session_ends() -> None:
             maximum_score=1,
         )
 
-    sessions = [session]
+    # Two separate submissions to the same question can each improve.
+    other_session = replace(session, id=SessionId("session.badge-test-2"))
+    other = replace(first, id=AnswerId("answer.other"), session_id=other_session.id)
+    other_revised = replace(other, revision=2, text=revised.text)
+    sessions = [session, other_session]
     notification_service = NotificationService(MemoryNotificationRepository())
     service = BadgeService(
         badge_repository=InMemoryBadgeRepository(),
         content_repository=_StubContentRepo(),
-        session_repository=_StubSessionRepo(sessions, (first, revised)),
-        evaluation_repository=_StubEvaluationRepo((evaluation(first, 0), evaluation(revised, 1))),
+        session_repository=_StubSessionRepo(sessions, (first, revised, other, other_revised)),
+        evaluation_repository=_StubEvaluationRepo((
+            evaluation(first, 0), evaluation(revised, 1), evaluation(other, 0), evaluation(other_revised, 1),
+        )),
         learning_path_repository=_StubLearningPathRepo(),
         competency_profile_service=_StubProfileService(),
         notification_service=notification_service,
@@ -306,6 +312,11 @@ def test_badge_results_only_appear_after_session_ends() -> None:
         "first-answer", "first-evaluation", "evidence-answer", "improved-revision",
     }
     assert notification_service.counts_for_owner(owner_hash)["badge"] == 4
+    assert next(b for b in progress.badges if b.definition.id == "improved-revision").level_progress == 1
+
+    sessions[1] = replace(other_session, state=SessionState.COMPLETED)
+    progress = service.read(owner_hash)
+    assert next(b for b in progress.badges if b.definition.id == "improved-revision").level_progress == 2
 
 
 def test_badge_refresh_reconciles_again_if_activity_arrives_during_read(

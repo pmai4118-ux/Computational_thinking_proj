@@ -105,10 +105,17 @@ _EN_NOTIFICATION_TEXT = {
 
 
 _VI_TO_EN_BADGE_TITLES = {
+    "Ngọn lửa bền bỉ": "Keep the flame alive",
+    "Bền bỉ mỗi tuần": "Week after week",
+    "Giữ lời cam kết": "Keep your commitment",
+    "Chinh phục câu hỏi": "Question explorer",
+    "Khám phá quyết định": "Decision explorer",
+    "Bạc": "Silver", "Vàng": "Gold", "Kim cương": "Diamond",
     "Bắt đầu hành trình": "Start the journey",
     "Được đánh giá": "First evaluation",
     "Hoàn thành phiên đầu": "First session complete",
     "Giữ nhịp học": "Keep a steady rhythm",
+    "Chăm chỉ luyện tập": "Practice consistently",
     "Bền bỉ luyện tập": "Practice consistently",
     "Trả lời có căn cứ": "Answer with evidence",
     "Sửa bài tiến bộ": "Improve your answer",
@@ -126,11 +133,11 @@ def _localize_notification_text(title: str, message: str) -> tuple[str, str]:
         return title, message
     if title.startswith("Nhận huy hiệu mới: "):
         vi_name = title.removeprefix("Nhận huy hiệu mới: ")
-        en_name = _VI_TO_EN_BADGE_TITLES.get(vi_name, vi_name)
+        en_name = " · ".join(_VI_TO_EN_BADGE_TITLES.get(part, part) for part in vi_name.split(" · "))
         localized_title = f"New badge earned: {en_name}"
         match = _VI_BADGE_MESSAGE_RE.match(message)
         if match:
-            msg_en_name = _VI_TO_EN_BADGE_TITLES.get(match.group(1), match.group(1))
+            msg_en_name = " · ".join(_VI_TO_EN_BADGE_TITLES.get(part, part) for part in match.group(1).split(" · "))
             localized_message = (
                 f"You unlocked the “{msg_en_name}” badge. "
                 "Open your badge collection to view details."

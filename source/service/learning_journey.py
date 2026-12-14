@@ -44,7 +44,7 @@ class LearningJourney:
                     previous: SavedLearningPlanRecord | None, plan: dict) -> str:
         material = [owner, request.model_dump(mode="json"), asdict(goal) if goal else None,
                     previous.id if previous else None, previous.updated_at if previous else None,
-                    plan["language"], plan["catalog_version"], plan["ordered_lessons"],
+                    plan["language"], plan["catalog_version"], plan.get("basis"), plan["ordered_lessons"],
                     plan["completed_item_keys"], [{k: v for k, v in task.items() if k != "assigned_at"}
                     for task in plan["daily_tasks"]], plan["available_minutes"]]
         return sha256(json.dumps(material, default=str, sort_keys=True).encode()).hexdigest()
@@ -203,6 +203,9 @@ class LearningJourney:
             "lesson_id": pending["lesson_id"] if pending else None,
             "title": pending["title"] if pending else None,
             "task": task, "question": question,
+            "lesson_count": len(plan["ordered_lessons"]),
+            "finished_count": sum(i["lesson_id"] in plan["completed_lesson_ids"] for i in plan["ordered_lessons"]),
+            "reason": pending.get("why_this_lesson") if pending else None,
             "matched_sessions": plan.get("matched_sessions", []),
             "level_changed": bool(linked and goal and plan.get("linked_level") != goal.level),
         }
