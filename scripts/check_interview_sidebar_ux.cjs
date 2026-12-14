@@ -87,7 +87,7 @@ async function port() {
 
   // Submit two attempts for one question; completion must include both languages.
   const questions = (await (await context.request.get(base + '/api/questions')).json()).questions;
-  const q = questions.find(item => item.language === 'vi' && item.category === 'programming_knowledge');
+  const q = questions.find(item => item.id === 'prog.c02.closure_late_binding.v1');
   let practiceId;
   for (let i = 0; i < 2; i++) {
     const p = await (await context.request.post(`${base}/api/questions/${encodeURIComponent(q.id)}/practice`)).json();
@@ -130,6 +130,33 @@ async function port() {
   await page.locator('.qb-attempt a').first().click();
   await page.waitForURL(/\/answers\/.+\/result\?revision=1$/);
   assert.match(await page.locator('body').innerText(), /Important evidence 2/);
+  const reviewHref = resultHref.replace(/\/answers\/([^/]+)\/result\?revision=(\d+)$/, '/review?answer_id=$1&revision=$2');
+  for (const [kind, href] of [['result', resultHref], ['review', reviewHref]]) {
+    for (const width of [1440, 390, 320]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.goto(base + href);
+      if (kind === 'review') await page.locator('#review-content').waitFor();
+      const disclosure = page.locator('.v2-prompt-inline-disclosure');
+      if (!(await disclosure.evaluate(el => el.open))) await disclosure.locator('summary').click();
+      const layout = await page.evaluate(() => {
+        const header = document.querySelector('.v2-evidence-header').getBoundingClientRect();
+        const details = document.querySelector('.v2-prompt-inline-disclosure').getBoundingClientRect();
+        const body = document.querySelector('.v2-prompt-inline-disclosure__body');
+        const prose = body.querySelector('.review-question-prompt').getBoundingClientRect();
+        const code = body.querySelector('.code-block').getBoundingClientRect();
+        const style = getComputedStyle(body);
+        const inner = body.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        return { header: header.width, details: details.width, inner, prose: prose.width, code: code.width, overflow: document.documentElement.scrollWidth > innerWidth + 1 };
+      });
+      assert(Math.abs(layout.header - layout.details) <= 1, JSON.stringify({ kind, width, layout }));
+      assert(Math.abs(layout.inner - layout.prose) <= 1, JSON.stringify({ kind, width, layout }));
+      assert(Math.abs(layout.inner - layout.code) <= 1, JSON.stringify({ kind, width, layout }));
+      assert.equal(layout.overflow, false, JSON.stringify({ kind, width, layout }));
+      await page.screenshot({ path: path.join(out, `prompt-full-width-${kind}-${width}.png`), animations: 'disabled' });
+    }
+  }
+  checks.push('Result and evidence review prompts, prose and code span the full content width at 320/390/1440px without page overflow');
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(base + '/question-bank?completion=done');
   await page.route('**/api/questions/*/attempts*', route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ detail: 'Synthetic history failure' }) }));
   await page.locator(`.qb-card[data-id="${q.id}"] .js-qb-detail`).click();
