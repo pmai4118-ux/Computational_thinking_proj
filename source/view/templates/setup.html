@@ -115,31 +115,49 @@
       <input type="hidden" name="jd_analysis_id" id="jd-analysis-id-input" value="{{ jd_analysis_id }}">
     {% endif %}
     <section class="setup-config" aria-labelledby="configuration-heading">
-      <h2 id="configuration-heading" data-i18n="setup.details">{{ t('setup.details') }}</h2>
-      <div class="setup-fields">
-        <label for="track-select">Backend
-          <select id="track-select" name="track">
-            <option value="python_backend"{% if selected_track != 'java_backend' %} selected{% endif %}>Python</option>
-            <option value="java_backend"{% if selected_track == 'java_backend' %} selected{% endif %}>Java</option>
-          </select>
-        </label>
-        <label for="level-select"><span data-i18n="setup.level">{{ t('setup.level') }}</span>
-          <select id="level-select" name="level">
-            <option value="intern"{% if ui_is_intern %} selected{% endif %}>Intern</option>
-            <option value="fresher"{% if not ui_is_intern %} selected{% endif %}>Fresher</option>
-          </select>
-        </label>
-        <label for="language-select"><span data-i18n="setup.summary_lang">{{ t('setup.summary_lang') }}</span>
-          <select id="language-select" name="language" aria-describedby="session-language-help">
-            <option value="vi"{% if selected_language != 'en' %} selected{% endif %} data-i18n="setup.summary_lang_vi">{{ t('setup.summary_lang_vi') }}</option>
-            <option value="en"{% if selected_language == 'en' %} selected{% endif %} data-i18n="setup.summary_lang_en">{{ t('setup.summary_lang_en') }}</option>
-          </select>
-        </label>
-      </div>
-      {% for key, message in field_errors.items() %}
-        <p class="form-error" data-error-for="{{ key }}">{{ ui_error(message) }}</p>
-      {% endfor %}
-      <p class="setup-note" id="session-language-help">{{ icon('globe', 16) }} <span data-i18n="setup.session_language_help">{{ t('setup.session_language_help') }}</span></p>
+      {% set is_jd_setup = (jd_analysis_id and not is_diagnostic) %}
+      {% if is_jd_setup %}
+        <h2 id="configuration-heading" data-i18n="setup.language_heading">{{ t('setup.language_heading') }}</h2>
+        <input type="hidden" id="track-select" name="track" value="{{ selected_track }}">
+        <input type="hidden" id="level-select" name="level" value="{{ 'intern' if ui_is_intern else 'fresher' }}">
+        <div class="setup-fields setup-fields--jd">
+          <label for="language-select"><span class="sr-only" data-i18n="setup.summary_lang">{{ t('setup.summary_lang') }}</span>
+            <select id="language-select" name="language">
+              <option value="vi"{% if selected_language != 'en' %} selected{% endif %} data-i18n="setup.summary_lang_vi">{{ t('setup.summary_lang_vi') }}</option>
+              <option value="en"{% if selected_language == 'en' %} selected{% endif %} data-i18n="setup.summary_lang_en">{{ t('setup.summary_lang_en') }}</option>
+            </select>
+          </label>
+        </div>
+        {% for key, message in field_errors.items() %}
+          <p class="form-error" data-error-for="{{ key }}">{{ ui_error(message) }}</p>
+        {% endfor %}
+      {% else %}
+        <h2 id="configuration-heading" data-i18n="setup.details">{{ t('setup.details') }}</h2>
+        <div class="setup-fields">
+          <label for="track-select">Backend
+            <select id="track-select" name="track">
+              <option value="python_backend"{% if selected_track != 'java_backend' %} selected{% endif %}>Python</option>
+              <option value="java_backend"{% if selected_track == 'java_backend' %} selected{% endif %}>Java</option>
+            </select>
+          </label>
+          <label for="level-select"><span data-i18n="setup.level">{{ t('setup.level') }}</span>
+            <select id="level-select" name="level">
+              <option value="intern"{% if ui_is_intern %} selected{% endif %}>Intern</option>
+              <option value="fresher"{% if not ui_is_intern %} selected{% endif %}>Fresher</option>
+            </select>
+          </label>
+          <label for="language-select"><span data-i18n="setup.summary_lang">{{ t('setup.summary_lang') }}</span>
+            <select id="language-select" name="language" aria-describedby="session-language-help">
+              <option value="vi"{% if selected_language != 'en' %} selected{% endif %} data-i18n="setup.summary_lang_vi">{{ t('setup.summary_lang_vi') }}</option>
+              <option value="en"{% if selected_language == 'en' %} selected{% endif %} data-i18n="setup.summary_lang_en">{{ t('setup.summary_lang_en') }}</option>
+            </select>
+          </label>
+        </div>
+        {% for key, message in field_errors.items() %}
+          <p class="form-error" data-error-for="{{ key }}">{{ ui_error(message) }}</p>
+        {% endfor %}
+        <p class="setup-note" id="session-language-help">{{ icon('globe', 16) }} <span data-i18n="setup.session_language_help">{{ t('setup.session_language_help') }}</span></p>
+      {% endif %}
       <fieldset id="mode-selector-group">
         <legend data-i18n="setup.choose_mode">{{ t('setup.choose_mode') }}</legend>
         <div class="setup-modes">

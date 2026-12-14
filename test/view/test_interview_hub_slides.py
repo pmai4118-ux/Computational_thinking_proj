@@ -138,3 +138,73 @@ def test_setup_page_renders_two_column_layout_with_preserved_mode_cards(tmp_path
         assert 'id="summary-count-text">6<' in diag.text
         assert 'aria-label="2. Giải thích thuật toán"' in diag.text
         assert "Python Backend" in diag.text
+
+
+def test_jd_setup_hides_track_level_and_note_showing_only_language_selector(tmp_path: Path) -> None:
+    with _make_client(tmp_path) as client:
+        # Normal /setup keeps full Interview Details controls and helper note.
+        normal = client.get("/setup?lang=vi")
+        assert normal.status_code == 200
+        assert '<h2 id="configuration-heading" data-i18n="setup.details">Thông tin phỏng vấn</h2>' in normal.text
+        assert '<select id="track-select" name="track">' in normal.text
+        assert '<select id="level-select" name="level">' in normal.text
+        assert 'id="session-language-help"' in normal.text
+
+        # Create a JD analysis so /setup?jd_analysis_id=... loads JD setup mode.
+        created = client.post(
+            "/api/jd-analyses",
+            json={
+                "raw_text": (
+                    "Python Backend Developer Fresher. Yêu cầu: Python, FastAPI, PostgreSQL, "
+                    "REST API, JWT authentication, pytest, Git."
+                ),
+                "title": "Python Developer Fresher",
+                "ai_mode": "deterministic_only",
+            },
+        )
+        assert created.status_code == 201, created.text
+        analysis_id = created.json()["analysis_id"]
+
+        jd_vi = client.get(f"/setup?jd_analysis_id={analysis_id}&lang=vi")
+        assert jd_vi.status_code == 200
+        visible_vi = re.sub(r"<script\b[^>]*>.*?</script>", "", jd_vi.text, flags=re.S)
+        assert '<h2 id="configuration-heading" data-i18n="setup.language_heading">Ngôn ngữ</h2>' in visible_vi
+        assert "Thông tin phỏng vấn" not in visible_vi
+        assert "Dùng cho đề bài và câu trả lời" not in visible_vi
+        assert 'id="session-language-help"' not in visible_vi
+        assert '<select id="track-select"' not in visible_vi
+        assert '<select id="level-select"' not in visible_vi
+        assert '<input type="hidden" id="track-select" name="track" value="python_backend">' in visible_vi
+        assert '<input type="hidden" id="level-select" name="level" value="fresher">' in visible_vi
+        assert '<select id="language-select" name="language">' in visible_vi
+        assert "Tiếng Việt" in visible_vi
+        assert "Tiếng Anh" in visible_vi
+
+        jd_en = client.get(f"/setup?jd_analysis_id={analysis_id}&lang=en")
+        assert jd_en.status_code == 200
+        visible_en = re.sub(r"<script\b[^>]*>.*?</script>", "", jd_en.text, flags=re.S)
+        assert '<h2 id="configuration-heading" data-i18n="setup.language_heading">Language</h2>' in visible_en
+        assert "Interview details" not in visible_en
+        assert 'id="session-language-help"' not in visible_en
+        assert '<select id="track-select"' not in visible_en
+        assert '<select id="level-select"' not in visible_en
+
+        # Submitting JD setup form with English selected creates a 7-question English JD session.
+        started = client.post(
+            "/setup",
+            data={
+                "session_kind": "standard",
+                "role": "backend_developer",
+                "jd_analysis_id": analysis_id,
+                "track": "python_backend",
+                "level": "fresher",
+                "language": "en",
+                "evaluation_timing": "after_session",
+            },
+            follow_redirects=False,
+        )
+        assert started.status_code == 303
+        session_id = started.headers["location"].rsplit("/", 1)[-1]
+        snap = client.get(f"/api/sessions/{session_id}").json()
+        assert snap["language"] == "en"
+        assert snap["progress"]["total_questions"] == 7

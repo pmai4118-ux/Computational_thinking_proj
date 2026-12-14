@@ -51,12 +51,14 @@
     reasons.hidden = false;
     reasons.addEventListener("click", () => document.querySelector("#setup-reasons").showModal());
   }
+  const firstEditField = fields.track?.type === "hidden" ? fields.language : fields.track;
+  const firstEditHref = fields.track?.type === "hidden" ? "#language-select" : "#track-select";
   jump.addEventListener("click", event => {
     event.preventDefault();
     const ticket = document.querySelector("#ticket");
     const editing = ticket.getBoundingClientRect().top < window.innerHeight * 0.45;
     (editing ? form : ticket).scrollIntoView({ block: "start" });
-    (editing ? fields.track : slots[selectedSlot - 1]).focus({ preventScroll: true });
+    (editing ? firstEditField : slots[selectedSlot - 1]).focus({ preventScroll: true });
   });
   function updateJump() {
     const editing = document.querySelector("#ticket").getBoundingClientRect().top < window.innerHeight * 0.45;
@@ -65,7 +67,7 @@
     if (caption.dataset.i18n !== key) {
       caption.dataset.i18n = key;
       caption.textContent = ui(key);
-      jump.href = editing ? "#track-select" : "#ticket";
+      jump.href = editing ? firstEditHref : "#ticket";
     }
   }
   // At narrow widths the bottom navigation can wrap onto a second line.

@@ -141,6 +141,12 @@
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px; margin: 21px 0 13px;
 }
+.setup-fields--jd {
+  grid-template-columns: minmax(0, 260px);
+  margin: 16px 0 0;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--color-border);
+}
 .setup-fields label { display: grid; gap: 8px; font-size: .875rem; font-weight: 500; min-width: 0; }
 .setup-fields select {
   display: block; width: 100%; min-width: 0; min-height: 46px;
@@ -226,8 +232,8 @@
 #setup-api-error { margin-bottom: 14px; overflow-wrap: anywhere; scroll-margin-bottom: 180px; }
 @container setup (width < 58rem) {
   #setup-form { gap: 14px; grid-template-columns: minmax(0, 1fr) 305px; }
-  .setup-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .setup-fields label:last-child { grid-column: 1 / -1; }
+  .setup-fields:not(.setup-fields--jd) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .setup-fields:not(.setup-fields--jd) label:last-child { grid-column: 1 / -1; }
   .setup-choice { padding: 14px 12px; }
   .setup-choice span { font-size: .8125rem; }
   .setup-modes { gap: 10px; }
@@ -239,6 +245,7 @@
   .v2-setup-page .setup-config, .v2-setup-page .setup-ticket { --ticket-pad: 18px; }
   .v2-setup-page h2:not(#ticket-heading), #mode-selector-group legend { font-size: 1.125rem; }
   .setup-fields select { font-size: 1rem; }
+  .setup-fields--jd { grid-template-columns: 1fr; padding-bottom: 16px; }
   .setup-note { font-size: .8125rem; padding-bottom: 16px; }
   .setup-focus { padding: 12px 15px; display: grid; grid-template-columns: auto 1fr auto; gap: 6px 8px; }
   .setup-focus > svg { padding: 0; width: 22px; height: 22px; background: transparent; }

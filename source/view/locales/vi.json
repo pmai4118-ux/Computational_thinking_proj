@@ -105,6 +105,7 @@
   "hub.title_3": "Làm sao tìm vị trí chèn đầu tiên trong mảng đã sắp xếp?",
   "hub.title_4": "Vì sao tìm kiếm nhị phân vẫn có thể mất O(n)?",
   "setup.details": "Thông tin phỏng vấn",
+  "setup.language_heading": "Ngôn ngữ",
   "setup.level": "Cấp độ",
   "setup.choose_mode": "Chế độ phỏng vấn",
   "setup.real": "Mô phỏng thực tế",

@@ -105,6 +105,7 @@
   "hub.title_3": "How do you find the first insertion point?",
   "hub.title_4": "Why might binary search still take O(n)?",
   "setup.details": "Interview details",
+  "setup.language_heading": "Language",
   "setup.level": "Level",
   "setup.choose_mode": "Interview mode",
   "setup.real": "Realistic simulation",
