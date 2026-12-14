@@ -50,18 +50,66 @@
                       data-i18n-aria-label="history.search_clear"
                       hidden>{{ icon('close', 13) }}</button>
             </div>
+            <div class="v2-history-mobile-sort">
+              <label class="sr-only" for="history-mobile-sort" data-i18n="history.sort_label">{{ t('history.sort_label') }}</label>
+              <select id="history-mobile-sort"
+                      class="v2-history-mobile-sort__select"
+                      data-history-mobile-sort
+                      aria-label="{{ t('history.sort_label') }}"
+                      data-i18n-aria-label="history.sort_label">
+                <option value="started:desc" data-i18n="history.sort_started_desc">{{ t('history.sort_started_desc') }}</option>
+                <option value="started:asc" data-i18n="history.sort_started_asc">{{ t('history.sort_started_asc') }}</option>
+                <option value="title:asc" data-i18n="history.sort_title_asc">{{ t('history.sort_title_asc') }}</option>
+                <option value="title:desc" data-i18n="history.sort_title_desc">{{ t('history.sort_title_desc') }}</option>
+                <option value="duration:desc" data-i18n="history.sort_duration_desc">{{ t('history.sort_duration_desc') }}</option>
+                <option value="duration:asc" data-i18n="history.sort_duration_asc">{{ t('history.sort_duration_asc') }}</option>
+              </select>
+            </div>
             {% if history_total is defined %}
               <span class="v2-history-count-label" data-history-count aria-live="polite">{{ sessions|length }} {{ 'sessions' if current_lang() == 'en' else 'phiên' }}</span>
             {% endif %}
           </div>
         </div>
 
-        <div class="v2-history-table-head" aria-hidden="true">
-          <span data-i18n-phrase="Phiên luyện tập">{{ 'Phiên luyện tập' | tr }}</span>
+        <div class="v2-history-table-head" role="region" aria-label="{{ t('history.sort_label') }}" data-i18n-aria-label="history.sort_label">
+          <button type="button"
+                  class="v2-history-sort-btn"
+                  data-history-sort="title"
+                  data-sort-dir="none"
+                  aria-pressed="false"
+                  title="{{ t('history.sort_title_asc') }}">
+            <span data-i18n-phrase="Phiên luyện tập">{{ 'Phiên luyện tập' | tr }}</span>
+            <svg class="v2-sort-icon" width="12" height="14" viewBox="0 0 12 14" aria-hidden="true">
+              <path class="v2-sort-icon__up" d="M6 1.5L9.5 5.5H2.5L6 1.5Z"/>
+              <path class="v2-sort-icon__down" d="M6 12.5L2.5 8.5H9.5L6 12.5Z"/>
+            </svg>
+          </button>
           <span data-i18n-phrase="Chế độ & Tiến độ">{{ 'Chế độ & Tiến độ' | tr }}</span>
           <span data-i18n-phrase="Trạng thái">{{ 'Trạng thái' | tr }}</span>
-          <span data-i18n-phrase="Thời gian">{{ 'Thời gian' | tr }}</span>
-          <span data-i18n="history.duration_heading">{{ t('history.duration_heading') }}</span>
+          <button type="button"
+                  class="v2-history-sort-btn is-sorted"
+                  data-history-sort="started"
+                  data-sort-dir="desc"
+                  aria-pressed="true"
+                  title="{{ t('history.sort_started_desc') }}">
+            <span data-i18n-phrase="Thời gian">{{ 'Thời gian' | tr }}</span>
+            <svg class="v2-sort-icon" width="12" height="14" viewBox="0 0 12 14" aria-hidden="true">
+              <path class="v2-sort-icon__up" d="M6 1.5L9.5 5.5H2.5L6 1.5Z"/>
+              <path class="v2-sort-icon__down" d="M6 12.5L2.5 8.5H9.5L6 12.5Z"/>
+            </svg>
+          </button>
+          <button type="button"
+                  class="v2-history-sort-btn"
+                  data-history-sort="duration"
+                  data-sort-dir="none"
+                  aria-pressed="false"
+                  title="{{ t('history.sort_duration_desc') }}">
+            <span data-i18n="history.duration_heading">{{ t('history.duration_heading') }}</span>
+            <svg class="v2-sort-icon" width="12" height="14" viewBox="0 0 12 14" aria-hidden="true">
+              <path class="v2-sort-icon__up" d="M6 1.5L9.5 5.5H2.5L6 1.5Z"/>
+              <path class="v2-sort-icon__down" d="M6 12.5L2.5 8.5H9.5L6 12.5Z"/>
+            </svg>
+          </button>
           <span class="v2-history-table-head__action" data-i18n-phrase="Hành động">{{ 'Hành động' | tr }}</span>
         </div>
       {% endif %}
@@ -94,7 +142,10 @@
               data-session-title="{{ resolved_title }}"
               data-default-title="{{ default_title }}"
               data-custom-title="{{ custom_title }}"
-              data-session-subtitle="{{ row_subtitle }}">
+              data-session-subtitle="{{ row_subtitle }}"
+              data-started-ts="{{ display.started_ts if display and display.started_ts is defined else '' }}"
+              data-duration-seconds="{{ display.duration_seconds if display and display.duration_seconds is defined else '' }}"
+              data-initial-order="{{ loop.index0 }}">
             <div class="v2-history-col v2-history-col--title">
               <div class="v2-history-title-row" data-session-title-row>
                 <strong class="session-item__title" data-session-title-text>{{ resolved_title }}</strong>

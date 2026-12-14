@@ -167,13 +167,17 @@ def _format_session_display(
     short_title = raw_custom or default_title
     started = timing.started_at.astimezone(VIETNAM_TZ) if timing and timing.started_at else None
     duration_label = ""
+    duration_seconds: int | None = None
     if timing is not None:
         if timing.elapsed is not None:
-            duration_label = _format_duration_label(int(timing.elapsed.total_seconds()), is_en=is_en)
+            duration_seconds = max(0, int(timing.elapsed.total_seconds()))
+            duration_label = _format_duration_label(duration_seconds, is_en=is_en)
         else:
-            duration_label = _format_duration_label(timing.elapsed_seconds, is_en=is_en)
+            duration_seconds = max(0, int(timing.elapsed_seconds))
+            duration_label = _format_duration_label(duration_seconds, is_en=is_en)
     elif hasattr(session_dto, "elapsed_seconds"):
-        duration_label = _format_duration_label(int(session_dto.elapsed_seconds or 0), is_en=is_en)
+        duration_seconds = max(0, int(session_dto.elapsed_seconds or 0))
+        duration_label = _format_duration_label(duration_seconds, is_en=is_en)
     return {
         "short_title": short_title,
         "default_title": default_title,
@@ -184,7 +188,9 @@ def _format_session_display(
         "subtitle": subtitle,
         "started_label": started.strftime("%d/%m/%Y %H:%M") if started else "",
         "started_iso": started.isoformat() if started else "",
+        "started_ts": str(int(started.timestamp() * 1000)) if started else "",
         "duration_label": duration_label,
+        "duration_seconds": str(duration_seconds) if duration_seconds is not None else "",
     }
 
 

@@ -300,3 +300,29 @@ def test_history_allows_renaming_session_and_renders_search_controls(ui_client):
     history_reset = ui_client.get("/history")
     assert "Phỏng vấn Python Backend vòng 1" not in history_reset.text
     assert "Phiên luyện phỏng vấn #1" in history_reset.text
+
+
+def test_history_renders_sort_controls_and_row_sort_attributes(ui_client):
+    first_id, second_id = create_sessions(ui_client, 2)
+    assert ui_client.post(f"/api/sessions/{first_id}/elapsed", json={"elapsed_seconds": 95}).status_code == 200
+    assert ui_client.post(f"/api/sessions/{second_id}/elapsed", json={"elapsed_seconds": 30}).status_code == 200
+
+    page = ui_client.get("/history")
+    assert page.status_code == 200
+    html = page.text
+
+    # Sort buttons exist on the 3 requested columns (Phiên luyện tập, Thời gian, Thời lượng phỏng vấn).
+    assert 'data-history-sort="title"' in html
+    assert 'data-history-sort="started"' in html
+    assert 'data-history-sort="duration"' in html
+    assert 'data-history-sort="started"\n                  data-sort-dir="desc"' in html
+    assert 'data-history-mobile-sort' in html
+    for opt in ("started:desc", "started:asc", "title:asc", "title:desc", "duration:desc", "duration:asc"):
+        assert f'value="{opt}"' in html
+
+    # Rows expose numeric timestamp and duration attributes for accurate client-side sorting.
+    assert 'data-duration-seconds="95"' in html
+    assert 'data-duration-seconds="30"' in html
+    assert 'data-started-ts="' in html
+    assert 'data-initial-order="0"' in html
+    assert 'data-initial-order="1"' in html

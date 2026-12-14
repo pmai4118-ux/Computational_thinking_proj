@@ -163,7 +163,8 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  width: min(100%, 280px);
+  width: 260px;
+  max-width: 100%;
   min-width: 200px;
 }
 
@@ -220,6 +221,30 @@
   color: var(--text-primary);
 }
 
+.v2-history-mobile-sort {
+  display: none;
+  align-items: center;
+}
+
+.v2-history-mobile-sort__select {
+  min-height: 36px;
+  padding: 6px 28px 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  cursor: pointer;
+}
+
+.v2-history-mobile-sort__select:focus {
+  outline: none;
+  border-color: var(--primary-default);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-default) 16%, transparent);
+}
+
 .v2-history-count-label {
   font-family: var(--font-mono);
   font-size: var(--text-caption, 12.5px);
@@ -227,13 +252,14 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
 /* 6-Column Full History Grid (F17 D14v3 + Interview Duration column) */
 .v2-history-table-head {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1.1fr) minmax(112px, 0.8fr) minmax(145px, 0.9fr) minmax(135px, 0.85fr) minmax(130px, 0.7fr);
-  gap: clamp(12px, 1.3vw, 22px);
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.05fr) minmax(108px, 0.75fr) minmax(135px, 0.85fr) minmax(162px, 0.95fr) minmax(118px, 0.65fr);
+  gap: clamp(10px, 1.2vw, 20px);
   align-items: center;
   padding: 6px 6px 10px;
   border-bottom: 1px solid var(--border-default);
@@ -242,6 +268,77 @@
   line-height: var(--leading-caption, 18px);
   font-weight: 500;
   color: var(--text-muted);
+}
+
+.v2-history-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  justify-self: start;
+  width: fit-content;
+  max-width: 100%;
+  margin: -4px -6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .v2-history-sort-btn:hover {
+    background: var(--bg-sunken);
+    color: var(--text-primary);
+  }
+}
+
+.v2-history-sort-btn:focus-visible {
+  outline: 2px solid var(--primary-default);
+  outline-offset: 2px;
+}
+
+.v2-history-sort-btn.is-sorted,
+.v2-history-sort-btn[aria-pressed="true"] {
+  color: var(--primary-default);
+  font-weight: 600;
+}
+
+.v2-sort-icon {
+  flex-shrink: 0;
+  display: inline-block;
+  overflow: visible;
+}
+
+.v2-sort-icon__up,
+.v2-sort-icon__down {
+  fill: currentColor;
+  opacity: 0.34;
+  transition: opacity 140ms ease, fill 140ms ease;
+}
+
+.v2-history-sort-btn[data-sort-dir="asc"] .v2-sort-icon__up {
+  fill: var(--primary-default);
+  opacity: 1;
+}
+
+.v2-history-sort-btn[data-sort-dir="asc"] .v2-sort-icon__down {
+  opacity: 0.22;
+}
+
+.v2-history-sort-btn[data-sort-dir="desc"] .v2-sort-icon__down {
+  fill: var(--primary-default);
+  opacity: 1;
+}
+
+.v2-history-sort-btn[data-sort-dir="desc"] .v2-sort-icon__up {
+  opacity: 0.22;
 }
 
 .v2-history-table-head__action {
@@ -298,8 +395,8 @@
 }
 
 .v2-history-card--full .v2-history-row {
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1.1fr) minmax(112px, 0.8fr) minmax(145px, 0.9fr) minmax(135px, 0.85fr) minmax(130px, 0.7fr);
-  gap: clamp(12px, 1.3vw, 22px);
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.05fr) minmax(108px, 0.75fr) minmax(135px, 0.85fr) minmax(162px, 0.95fr) minmax(118px, 0.65fr);
+  gap: clamp(10px, 1.2vw, 20px);
 }
 
 .v2-history-col {
@@ -551,6 +648,10 @@
     display: none;
   }
 
+  .v2-history-mobile-sort {
+    display: inline-flex;
+  }
+
   .v2-history-card .v2-history-row,
   .v2-history-card--full .v2-history-row {
     display: flex;
@@ -601,6 +702,11 @@
     flex: 1 1 100%;
     width: 100%;
     min-width: 0;
+  }
+
+  .v2-history-mobile-sort,
+  .v2-history-mobile-sort__select {
+    width: 100%;
   }
 
   .v2-history-col--title {

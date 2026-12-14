@@ -29,6 +29,9 @@
   const section = document.querySelector('[data-session-history][data-history-scope="all"]');
   if (!section) return;
   const buttons = Array.from(section.querySelectorAll('[data-history-filter]'));
+  const sortButtons = Array.from(section.querySelectorAll('[data-history-sort]'));
+  const mobileSortSelect = section.querySelector('[data-history-mobile-sort]');
+  const listEl = section.querySelector('.session-list');
   const rows = Array.from(section.querySelectorAll('.session-list > li[data-session-id]'));
   const emptyBox = section.querySelector('#history-filter-empty');
   const emptyText = emptyBox?.querySelector('p');
@@ -53,6 +56,103 @@
 
   let currentFilter = 'all';
   let currentQuery = '';
+  let currentSortKey = 'started';
+  let currentSortDir = 'desc';
+
+  const DEFAULT_SORT_DIR = {
+    title: 'asc',
+    started: 'desc',
+    duration: 'desc',
+  };
+
+  const sortTitleFor = (key, dir) => {
+    const i18nKey = `history.sort_${key}_${dir}`;
+    return t(i18nKey, `${key} (${dir})`);
+  };
+
+  const getStartedTs = (row) => {
+    const raw = row.dataset.startedTs;
+    if (raw !== undefined && raw !== '') {
+      const parsed = Number(raw);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+    const iso = row.querySelector('time[datetime]')?.getAttribute('datetime') || '';
+    const parsedIso = Date.parse(iso);
+    return Number.isFinite(parsedIso) ? parsedIso : null;
+  };
+
+  const getDurationSeconds = (row) => {
+    const raw = row.dataset.durationSeconds;
+    if (raw === undefined || raw === '') return null;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : null;
+  };
+
+  const getInitialOrder = (row) => {
+    const parsed = Number(row.dataset.initialOrder);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+
+  const updateSortUI = () => {
+    for (const btn of sortButtons) {
+      const key = btn.dataset.historySort || '';
+      const active = key === currentSortKey;
+      const dir = active ? currentSortDir : 'none';
+      btn.dataset.sortDir = dir;
+      btn.classList.toggle('is-sorted', active);
+      btn.setAttribute('aria-pressed', String(active));
+      const nextDir = active ? (currentSortDir === 'asc' ? 'desc' : 'asc') : (DEFAULT_SORT_DIR[key] || 'asc');
+      btn.title = sortTitleFor(key, active ? currentSortDir : nextDir);
+    }
+    if (mobileSortSelect) {
+      const combined = `${currentSortKey}:${currentSortDir}`;
+      if (mobileSortSelect.value !== combined) {
+        mobileSortSelect.value = combined;
+      }
+    }
+  };
+
+  const applySort = (sortKey = currentSortKey, sortDir = currentSortDir) => {
+    currentSortKey = sortKey;
+    currentSortDir = sortDir;
+    const mult = sortDir === 'asc' ? 1 : -1;
+    const collator = new Intl.Collator(isEnLocale() ? 'en' : 'vi', {
+      sensitivity: 'base',
+      numeric: true,
+    });
+
+    const sorted = [...rows].sort((a, b) => {
+      let cmp = 0;
+      if (sortKey === 'title') {
+        const ta = (a.dataset.sessionTitle || '').trim();
+        const tb = (b.dataset.sessionTitle || '').trim();
+        cmp = collator.compare(ta, tb) * mult;
+      } else if (sortKey === 'started') {
+        const sa = getStartedTs(a);
+        const sb = getStartedTs(b);
+        if (sa === null && sb === null) cmp = 0;
+        else if (sa === null) cmp = 1;
+        else if (sb === null) cmp = -1;
+        else cmp = (sa - sb) * mult;
+      } else if (sortKey === 'duration') {
+        const da = getDurationSeconds(a);
+        const db = getDurationSeconds(b);
+        if (da === null && db === null) cmp = 0;
+        else if (da === null) cmp = 1;
+        else if (db === null) cmp = -1;
+        else cmp = (da - db) * mult;
+      }
+      if (cmp !== 0) return cmp;
+      return getInitialOrder(a) - getInitialOrder(b);
+    });
+
+    if (listEl) {
+      const frag = document.createDocumentFragment();
+      for (const row of sorted) frag.appendChild(row);
+      listEl.appendChild(frag);
+    }
+    updateSortUI();
+  };
 
   const renderCount = (visible) => {
     if (!countBadge) return;
@@ -98,6 +198,23 @@
   for (const btn of buttons) {
     btn.addEventListener('click', () => applyFilter(btn.dataset.historyFilter || 'all'));
   }
+  for (const btn of sortButtons) {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.historySort;
+      if (!key) return;
+      const nextDir = currentSortKey === key
+        ? (currentSortDir === 'asc' ? 'desc' : 'asc')
+        : (DEFAULT_SORT_DIR[key] || 'asc');
+      applySort(key, nextDir);
+    });
+  }
+  mobileSortSelect?.addEventListener('change', () => {
+    const [key, dir] = String(mobileSortSelect.value || '').split(':');
+    if (key && (dir === 'asc' || dir === 'desc')) {
+      applySort(key, dir);
+    }
+  });
+  updateSortUI();
   searchInput?.addEventListener('input', () => {
     currentQuery = searchInput.value || '';
     applyFilter(currentFilter);
@@ -191,6 +308,7 @@
         row.dataset.sessionTitle = nextTitle;
         if (titleTextEl) titleTextEl.textContent = nextTitle;
         closeRename(row, { restoreFocus: true });
+        applySort(currentSortKey, currentSortDir);
         applyFilter(currentFilter);
       } catch (err) {
         if (errEl) {
@@ -205,7 +323,10 @@
     });
   }
 
-  document.addEventListener('ui:locale-changed', () => applyFilter(currentFilter));
+  document.addEventListener('ui:locale-changed', () => {
+    applySort(currentSortKey, currentSortDir);
+    applyFilter(currentFilter);
+  });
 })();
 </script>
 {% endblock %}
