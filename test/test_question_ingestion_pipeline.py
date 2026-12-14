@@ -371,7 +371,7 @@ def test_github_workflows_configured_for_weekly_three_pair_updates() -> None:
     weekly = (REPO_ROOT / ".github" / "workflows" / "weekly-question-bank-update.yml").read_text(
         encoding="utf-8"
     )
-    assert 'cron: "0 2 * * 1"' in weekly
+    assert 'cron: "51 4 * * 1"' in weekly
     assert 'default: "3"' in weekly
     assert "workflow_dispatch:" in weekly
     assert "GEMINI_API_KEY" in weekly
