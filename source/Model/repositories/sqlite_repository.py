@@ -74,6 +74,7 @@ from source.Model.repositories.interfaces import (
     RecordNotFoundError,
     RepositoryError,
     RETRYABLE_EVALUATION_FAILURES,
+    SessionExpiredRepositoryError,
 )
 
 SCHEMA_VERSION = 4
@@ -1275,8 +1276,10 @@ class SQLiteRepositoryStore:
             if row is None:
                 return None
             session = self._row_to_session(row)
+            if session.state is SessionState.EXPIRED:
+                raise SessionExpiredRepositoryError("The practice session has expired.")
             if session.state is not SessionState.IN_PROGRESS:
-                return session
+                return None
             if session.current_question_ref != question_ref:
                 raise AnswerLockedError("The current question has changed.")
             answered = {(r["question_id"], int(r["question_version"])) for r in conn.execute(

@@ -609,3 +609,95 @@ test("Evidence: handles Unicode emoji offsets, overlapping quotes, XSS literal t
   el("#jump-primary-unmet-btn").click();
   assert.match(el("#detail-panel-subtitle").textContent, /Tiêu chí 2/);
 });
+
+test("user_menu.js allows modifier-clicks to navigate natively and opens on Space key", () => {
+  const userMenuScript = fs.readFileSync(
+    path.join(__dirname, "../../source/view/static/js/user_menu.js"),
+    "utf8"
+  );
+  const menu = new DomNode("div");
+  menu.id = "user-menu";
+  menu.hidden = true;
+  menu.offsetWidth = 200;
+  menu.offsetHeight = 120;
+  const firstLink = new DomNode("a");
+  menu.append(firstLink);
+  menu.contains = (node) => node === menu || node === firstLink;
+  menu.querySelector = (sel) => (sel === "a, button" ? firstLink : null);
+
+  const trigger = new DomNode("a");
+  trigger.getBoundingClientRect = () => ({ left: 10, right: 120, bottom: 200 });
+  trigger.contains = (node) => node === trigger;
+  trigger.click = () => {
+    trigger.dispatch("click", {
+      metaKey: false,
+      ctrlKey: false,
+      shiftKey: false,
+      altKey: false,
+      button: 0,
+      preventDefault() {},
+    });
+  };
+
+  const docListeners = new Map();
+  const window = {
+    innerWidth: 1280,
+    innerHeight: 800,
+    addEventListener() {},
+  };
+  const document = {
+    getElementById: (id) => (id === "user-menu" ? menu : null),
+    querySelectorAll: (sel) => (sel === "[data-user-menu-toggle]" ? [trigger] : []),
+    addEventListener(name, cb) { docListeners.set(name, cb); },
+    dispatchEvent() {},
+  };
+
+  vm.runInNewContext(userMenuScript, { window, document, Event: function Event(name) { this.type = name; } });
+
+  // Ctrl/Cmd/middle click must NOT call preventDefault and must leave menu hidden.
+  let modPrevented = false;
+  trigger.dispatch("click", {
+    metaKey: false,
+    ctrlKey: true,
+    shiftKey: false,
+    altKey: false,
+    button: 0,
+    preventDefault() { modPrevented = true; },
+  });
+  assert.equal(modPrevented, false);
+  assert.equal(menu.hidden, true);
+
+  let middlePrevented = false;
+  trigger.dispatch("click", {
+    metaKey: false,
+    ctrlKey: false,
+    shiftKey: false,
+    altKey: false,
+    button: 1,
+    preventDefault() { middlePrevented = true; },
+  });
+  assert.equal(middlePrevented, false);
+  assert.equal(menu.hidden, true);
+
+  // Space key prevents page scroll and opens menu + focuses first link.
+  let spacePrevented = false;
+  trigger.dispatch("keydown", {
+    key: " ",
+    metaKey: false,
+    ctrlKey: false,
+    shiftKey: false,
+    altKey: false,
+    preventDefault() { spacePrevented = true; },
+  });
+  assert.equal(spacePrevented, true);
+  assert.equal(menu.hidden, false);
+  assert.equal(trigger.getAttribute("aria-expanded"), "true");
+  assert.equal(firstLink.focused, true);
+
+  // Escape closes menu and restores focus to trigger.
+  let escPrevented = false;
+  docListeners.get("keydown")({ key: "Escape", preventDefault() { escPrevented = true; } });
+  assert.equal(escPrevented, true);
+  assert.equal(menu.hidden, true);
+  assert.equal(trigger.focused, true);
+});

@@ -470,8 +470,8 @@
         "layer": 4,
         "name": "rubric_smoke_calibration",
         "passed": true,
-        "severity": "info",
-        "details": "Live rubric calibration passed: Strong > Partial >= Nonsense with anti-nonsense ceiling respected."
+        "severity": "warning",
+        "details": "Calibration skipped (offline validation without live evaluator)."
       },
       {
         "layer": 5,
@@ -481,38 +481,7 @@
         "details": "Atomic SQLite dry-run succeeded cleanly: imported={'skills': 0, 'sources': 1, 'rubrics': 2, 'questions': 2, 'exercises': 0} with zero version conflicts."
       }
     ],
-    "calibration_scores": [
-      {
-        "tier": "strong",
-        "language": "vi",
-        "earned_score": 6,
-        "max_score": 6,
-        "score_ratio": 1.0,
-        "unresolved_count": 0,
-        "passed": true,
-        "note": "OK"
-      },
-      {
-        "tier": "partial",
-        "language": "vi",
-        "earned_score": 0,
-        "max_score": 6,
-        "score_ratio": 0.0,
-        "unresolved_count": 0,
-        "passed": true,
-        "note": "OK"
-      },
-      {
-        "tier": "nonsense",
-        "language": "vi",
-        "earned_score": 0,
-        "max_score": 6,
-        "score_ratio": 0.0,
-        "unresolved_count": 0,
-        "passed": true,
-        "note": "OK"
-      }
-    ]
+    "calibration_scores": []
   },
   "notes": []
 }

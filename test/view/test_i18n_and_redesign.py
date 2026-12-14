@@ -69,8 +69,12 @@ def test_account_groups_preferences_and_translates_optional_details(tmp_path: Pa
             panel = html.split('id="account-device-heading"', 1)[1].split("</section>", 1)[0]
             for key in ("theme", "lang", "sound"):
                 assert panel.count(f"data-{key}-mode=") == 2
+            import re
             security = html.split('id="account-security"', 1)[1].split("</section>", 1)[0]
-            assert 'action="/auth/logout"' in security
+            assert 'action="/auth/logout"' not in security
+            menu_match = re.search(r'<div id="user-menu"[^>]*>.*?</form>\s*</div>', html, re.DOTALL)
+            assert menu_match is not None
+            assert 'action="/auth/logout"' in menu_match.group(0)
             assert 'action="/auth/account/password"' in security
 
 

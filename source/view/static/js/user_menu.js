@@ -20,6 +20,7 @@
     menu.style.top = `${Math.max(12, Math.min(top, window.innerHeight - menu.offsetHeight - 12))}px`;
   };
   triggers.forEach(trigger => trigger.addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button > 0) return;
     event.preventDefault();
     const opening = menu.hidden || active !== trigger;
     close();
@@ -30,6 +31,12 @@
     active.setAttribute('aria-expanded', 'true');
     position();
     menu.querySelector('a, button')?.focus();
+  }));
+  triggers.forEach(trigger => trigger.addEventListener('keydown', event => {
+    if (event.key === ' ' && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+      event.preventDefault();
+      trigger.click();
+    }
   }));
   document.addEventListener('click', event => {
     if (!menu.contains(event.target) && !triggers.some(trigger => trigger.contains(event.target))) close();

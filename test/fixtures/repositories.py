@@ -38,6 +38,7 @@ from source.Model.repositories.interfaces import (
     EvaluationRetryNotAllowedError,
     RecordNotFoundError,
     RETRYABLE_EVALUATION_FAILURES,
+    SessionExpiredRepositoryError,
 )
 
 
@@ -319,8 +320,12 @@ class InMemoryRepositoryStore:
 
     def discard_session(self, session_id: SessionId, question_ref: VersionedRef[QuestionId]) -> Session | None:
         session = self._sessions.get(session_id)
-        if session is None or session.state is not SessionState.IN_PROGRESS:
-            return session
+        if session is None:
+            return None
+        if session.state is SessionState.EXPIRED:
+            raise SessionExpiredRepositoryError("The practice session has expired.")
+        if session.state is not SessionState.IN_PROGRESS:
+            return None
         if session.current_question_ref != question_ref:
             raise AnswerLockedError("The current question has changed.")
         answered = {a.question_ref for a in self.list_answers_for_session(session_id)}

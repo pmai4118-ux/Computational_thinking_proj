@@ -561,7 +561,7 @@
         if (window.InterviewAnswerDocument?.renderPreview) window.InterviewAnswerDocument.renderPreview(body, attempt.text);
         else body.textContent = attempt.text;
         details.append(element('summary', '', historyText('Câu trả lời đã nộp', 'Submitted answer')), body);
-        const link = element('a', 'v2-inline-link', attempt.can_open_results ? historyText('Xem bài và kết quả →', 'View answer & result →') : historyText('Tiếp tục phiên →', 'Continue session →'));
+        const link = element('a', 'v2-inline-link', attempt.can_open_results ? historyText('Xem bài và kết quả →', 'View answer & result →') : attempt.session_state === 'expired' ? historyText('Xem phiên đã hết hạn →', 'View expired session →') : historyText('Tiếp tục phiên →', 'Continue session →'));
         const base = `/sessions/${encodeURIComponent(attempt.session_id)}`;
         link.href = attempt.can_open_results ? `${base}/answers/${encodeURIComponent(attempt.answer_id)}/result?revision=${attempt.answer_revision}` : base;
         card.append(details, link);

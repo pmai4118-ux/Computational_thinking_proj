@@ -2187,7 +2187,6 @@
   "workspace.answer_guidance_vi": "Answer in Vietnamese. You can use English technical terms and bullet points.",
   "workspace.answer_guidance_en": "Answer in English. Bullet points are welcome.",
   "workspace.leave_title": "Leave session?",
-  "workspace.leave_saved": "You can reopen this session from History.",
   "workspace.leave_draft": "Your draft will be saved so you can continue later.",
   "workspace.reference_code": "Reference code",
   "workspace.code_editor": "Code editor",

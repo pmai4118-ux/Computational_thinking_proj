@@ -28,6 +28,7 @@ from source.Model.repositories.interfaces import (
     ContentRepository,
     EvaluationRepository,
     JobPostingRepository,
+    SessionExpiredRepositoryError,
     SessionRepository,
 )
 from source.service.badge_service import BadgeService
@@ -909,12 +910,16 @@ class InterviewService:
         except SessionNotFoundError:
             # A successful discard may have removed an empty session before a retry.
             return None
+        if session.state is SessionState.EXPIRED:
+            raise SessionExpiredError("Phiên luyện tập đã hết hạn.")
         if session.state is not SessionState.IN_PROGRESS:
-            return session
+            return None
         if session.current_question_ref != question_ref:
             raise InvalidSessionStateError("Câu hỏi hiện tại đã thay đổi; hãy tải lại trước khi thoát.")
         try:
             stored = self._session_repo.discard_session(session_id, question_ref)
+        except SessionExpiredRepositoryError as error:
+            raise SessionExpiredError("Phiên luyện tập đã hết hạn.") from error
         except AnswerLockedError as error:
             raise InvalidSessionStateError(str(error)) from error
         if stored is not None:

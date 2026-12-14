@@ -542,7 +542,7 @@
       <button type="button" class="icon-button btn btn--ghost btn--sm" id="workspace-leave-close" aria-label="{{ 'Đóng' | tr }}" data-i18n-aria-label-phrase="{{ 'Đóng' }}">{{ icon('close', 18) }}</button>
     </div>
     <div class="app-dialog__body stack">
-      {% set leave_description = 'workspace.leave_saved' if session.current_answer else 'workspace.leave_choice' %}
+      {% set leave_description = 'workspace.leave_choice' %}
       <p id="workspace-leave-description" data-i18n="{{ leave_description }}">
         {{ t(leave_description) }}
       </p>

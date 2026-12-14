@@ -2187,7 +2187,6 @@
   "workspace.answer_guidance_vi": "Trả lời bằng tiếng Việt. Bạn có thể dùng thuật ngữ tiếng Anh và gạch đầu dòng.",
   "workspace.answer_guidance_en": "Trả lời bằng tiếng Anh. Bạn có thể dùng gạch đầu dòng.",
   "workspace.leave_title": "Thoát phiên?",
-  "workspace.leave_saved": "Bạn có thể mở lại phiên từ lịch sử.",
   "workspace.leave_draft": "Bản nháp sẽ được lưu để bạn làm tiếp sau.",
   "workspace.reference_code": "Mã tham chiếu",
   "workspace.code_editor": "Khung viết mã",

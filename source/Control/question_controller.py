@@ -73,13 +73,15 @@ class QuestionController:
             raise HTTPException(status_code=401, detail="Sign in to view your answers.")
         if self._session_repo is None:
             raise HTTPException(status_code=503, detail="Answer history is not available.")
-        rows = PracticeActivity.read(self._session_repo, hash_owner_token(owner_token)).question_answers(question_id)
+        activity = PracticeActivity.read(self._session_repo, hash_owner_token(owner_token))
+        rows = activity.question_answers(question_id)
         return {"total": len(rows), "offset": offset, "attempts": [
             {"session_id": str(session.id), "session_title": session.custom_title,
              "answer_id": str(answer.id), "answer_revision": answer.revision,
              "question_id": str(answer.question_ref.id), "text": answer.text,
              "submitted_at": answer.submitted_at.isoformat(),
-             "can_open_results": session.state.value in {"completed", "ended_early"}}
+             "session_state": session.state.value,
+             "can_open_results": activity.can_open_results(session)}
             for session, answer in rows[offset:offset + limit]
         ]}
 
@@ -426,7 +428,7 @@ def build_question_router(controller: QuestionController) -> APIRouter:
         search: str | None = Query(None),
     ) -> dict[str, Any]:
         return controller.list_questions(
-            owner_token=request.cookies.get(OWNER_COOKIE_NAME),
+            owner_token=request.cookies.get(OWNER_COOKIE_NAME) if getattr(request.state, "account_id", None) else None,
             category=category,
             skill_id=skill_id,
             difficulty=difficulty,

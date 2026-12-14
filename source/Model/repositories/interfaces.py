@@ -64,6 +64,10 @@ class AnswerLockedError(RepositoryError):
     """The active question already has a submission or has changed."""
 
 
+class SessionExpiredRepositoryError(RepositoryError):
+    """The target session has expired before the requested state change."""
+
+
 @runtime_checkable
 class ContentRepository(Protocol):
     """Read/write operations for versioned skills, sources, rubrics, questions, and exercises."""

@@ -55,7 +55,7 @@ from source.Control.saved_evaluation_controller import SavedEvaluationController
 from source.Model.evaluation import AnswerRevisionRef
 from source.Model.ids import AnswerId
 from source.Model.ids import SessionId
-from source.Model.interview import SessionKind
+from source.Model.interview import SessionKind, session_can_open_results
 from source.view.i18n import asset_v, get_current_lang, t, tr, ui_catalogs, ui_error
 from source.Control.localization_controller import localized_bank, present
 
@@ -84,10 +84,11 @@ def _session_state_value(session_dto) -> str:
 
 
 def _session_can_open_results(session_dto) -> bool:
-    state_val = _session_state_value(session_dto)
-    if state_val in ("completed", "ended_early"):
-        return True
-    return session_dto.progress.answered_count >= session_dto.progress.total_questions
+    return session_can_open_results(
+        getattr(session_dto, "state", ""),
+        session_dto.progress.answered_count,
+        session_dto.progress.total_questions,
+    )
 
 
 def _supports_split_session_levels() -> bool:
@@ -652,7 +653,7 @@ def build_pages_router(
     @router.get("/question-bank", response_class=HTMLResponse)
     def question_bank_page(request: Request) -> HTMLResponse:
         questions_data = (
-            question_controller.list_questions(owner_token=request.cookies.get(OWNER_COOKIE_NAME))
+            question_controller.list_questions(owner_token=request.cookies.get(OWNER_COOKIE_NAME) if getattr(request.state, "account_id", None) else None)
             if question_controller is not None
             else {"total": 0, "questions": [], "categories": []}
         )

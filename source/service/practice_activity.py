@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
 from source.Model.ids import SessionId
-from source.Model.interview import Answer, Session, SessionState
+from source.Model.interview import Answer, Session, SessionState, session_can_open_results
 from source.Model.repositories.interfaces import SessionRepository
 from source.service.practice_goal_service import VIETNAM_TZ
 
@@ -59,6 +59,12 @@ class PracticeActivity:
         """Count every submission date in Vietnam, including older revisions."""
         return {utc(a.submitted_at).astimezone(VIETNAM_TZ).date()
                 for answers in self.answers.values() for a in answers}
+
+    def can_open_results(self, session: Session) -> bool:
+        answered_count = len(
+            {a.question_ref for a in self.answers[session.id]} & set(session.question_refs)
+        )
+        return session_can_open_results(session.state, answered_count, len(session.question_refs))
 
     def matching_sessions(self, track: str, question_id: str, version: int, since: datetime) -> list[str]:
         # A session opened for an earlier assignment must not complete its replacement.
