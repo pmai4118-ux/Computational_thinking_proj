@@ -1,0 +1,518 @@
+{
+  "schema_version": "staged-question-pack/1.0",
+  "pack_id": "pack_20261214_prog_deque_vs_list_fifo_performance",
+  "slug": "prog.auto.deque_vs_list_fifo_performance",
+  "category": "programming_knowledge",
+  "difficulty": "foundational",
+  "status": "verified_draft",
+  "created_at": "2026-12-14T06:35:11Z",
+  "generator_model": "gemini:gemini-3.5-flash-lite",
+  "candidate_id": "cpython.collections_deque_vs_list",
+  "source_record": {
+    "schema_version": "source-record/0.1-proposal",
+    "example_only": false,
+    "id": "source.auto.cpython_collections_deque_vs_list",
+    "title": "python/cpython — Comparing Python list.pop(0) O(n) shift overhead vs collections.deque O(1) bounded FIFO buffer semantics",
+    "url": "https://github.com/python/cpython/blob/114f465d12ac5df7a78f021de02b6614d1ae15d4/Doc/library/collections.rst",
+    "file_path": "Doc/library/collections.rst",
+    "revision": "114f465d12ac5df7a78f021de02b6614d1ae15d4",
+    "authors": [
+      "Python Software Foundation",
+      "CPython Documentation Contributors"
+    ],
+    "collected_at": "2026-12-14T06:31:16Z",
+    "original_language": "en",
+    "original_content": {
+      "question_text": "also useful for tracking transactions and other pools of data\n    where only the most recent activity is of interest.\n\n    Deques are :ref:`generic <generics>` over the type of their contents.\n\n\n    Deque objects support the following methods:\n\n    .. method:: append(item, /)\n\n        Add *item* to the right side of the deque.\n\n\n    .. method:: appendleft(item, /)\n\n        Add *item* to the left side of the deque.\n\n\n    .. method:: clear()\n\n        Remove all elements from the deque leaving it with length 0.\n\n\n    .. method:: copy()\n\n        Create a shallow copy of the deque.\n\n        .. versionadded:: 3.5\n\n\n    .. method:: count(value, /)\n\n        Count the number of deque elements equal to *value*.\n\n        .. versionadded:: 3.2\n\n\n    .. method:: extend(iterable, /)\n\n        Extend the right side of the deque by appending elements from the iterable\n        argument.\n\n\n    .. method:: extendleft(iterable, /)\n\n        Extend the left side of the deque by appending elements from *iterable*.\n        Note, the series of left appends results in reversing the order of\n        elements in the iterable argument.\n\n\n    .. method:: index(value[, start[, stop]])\n\n        Return the position of *value* in the deque (at or after index *start*\n        and before index *stop*).  Returns the first match or raises\n        :exc:`ValueError` if not found.\n\n        .. versionadded:: 3.5\n\n\n    .. method:: insert(index, value, /)\n\n        Insert *value* into the deque at position *index*.\n\n        If the insertion would cause a bounded deque to grow beyond *maxlen*,\n        an :exc:`IndexError` is raised.\n\n        .. versionadded:: 3.5\n\n\n    .. method:: pop()\n\n        Remove and return an element from the right side of the deque. If no\n        elements are present, raises an :exc:`IndexError`.\n\n\n    .. method:: popleft()\n\n        Remove and return an element from the left side of the deque. If no\n        elements are present, raises an :exc:`IndexError`.\n\n\n    .. method:: remove(value, /)\n\n        Remove the first occurrence of *value*.  If not found, raises a\n        :exc:`ValueError`.\n\n\n    .. method:: reverse()\n\n        Reverse the elements of the deque in-place and then return ``None``.\n\n        .. versionadded:: 3.2\n\n\n    .. method:: rotate(n=1, /)\n\n        Rotate the deque *n* steps to the right.  If *n* is negative, rotate\n        to the left.\n\n        When the deque is not empty, rotating one step to the right is equivalent\n        to ``d.appendleft(d.pop())``, and rotating one step to the left is\n        equivalent to ``d.append(d.popleft())``.\n\n\n    Deque objects"
+    },
+    "license": {
+      "spdx_id": "PSF-2.0",
+      "url": "https://github.com/python/cpython/blob/114f465d12ac5df7a78f021de02b6614d1ae15d4/LICENSE",
+      "required_notice": "Copyright (c) 2001-2026 Python Software Foundation; All Rights Reserved. Licensed under the PSF License Agreement Version 2.",
+      "status": "verified"
+    }
+  },
+  "question_vi": {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.auto.deque_vs_list_fifo_performance.vi.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "foundational",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.auto.cpython_collections_deque_vs_list",
+    "prompt": "Đoạn mã Python dưới đây quản lý một bộ đệm giao dịch giới hạn kích thước sử dụng một `list` thông thường và gọi `pop(0)` khi bộ đệm đầy. Hãy giải thích tại sao cách tiếp cận này gặp vấn đề về hiệu suất khi kích thước lớn, sửa lại mã sử dụng `collections.deque` để đạt độ phức tạp O(1) cho thao tác bên trái mà vẫn giữ nguyên giao diện gọi hàm, và thiết kế các ca kiểm thử biên.",
+    "code": "from collections import deque\n\nclass TransactionBuffer:\n    def __init__(self, max_size: int = 3):\n        self.buffer = []\n        self.max_size = max_size\n\n    def add_transaction(self, tx_id: str) -> None:\n        if len(self.buffer) >= self.max_size:\n            self.buffer.pop(0)  # Inefficient O(n) shift overhead\n        self.buffer.append(tx_id)\n\n    def get_oldest(self) -> str:\n        if not self.buffer:\n            raise IndexError(\"Buffer is empty\")\n        return self.buffer[0]",
+    "code_language": "python",
+    "constraints": [
+      "Không được thay đổi tên phương thức `add_transaction` hoặc `get_oldest` của lớp `TransactionBuffer`.",
+      "Giữ nguyên hành vi ngoại lệ `IndexError` khi bộ đệm trống.",
+      "Sử dụng `collections.deque` để tối ưu hóa hiệu năng."
+    ],
+    "coding_config": {
+      "mode": "required",
+      "language": "python",
+      "starter_code": "from collections import deque\n\nclass TransactionBuffer:\n    def __init__(self, max_size: int = 3):\n        self.buffer = []\n        self.max_size = max_size\n\n    def add_transaction(self, tx_id: str) -> None:\n        # TODO: Sửa lại để dùng deque và popleft()\n        pass\n\n    def get_oldest(self) -> str:\n        # TODO: Trả về giao dịch cũ nhất\n        pass",
+      "placeholder": "Nhập phân tích, đoạn mã đã sửa và các ca kiểm thử..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_prog",
+      "summary": "Thích ứng từ tài liệu CPython Doc/library/collections.rst tập trung vào so sánh chi phí O(n) của list.pop(0) với ngữ cảnh bộ đệm FIFO O(1) của collections.deque.",
+      "translator_id": "auto-ingestion-bot"
+    },
+    "rubric": {
+      "id": "rubric.auto.deque_vs_list_fifo_performance.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "auto.deque_vs_list_fifo_performance.vi.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Giải thích hành vi và độ phức tạp",
+          "expected_evidence": [
+            "Nêu rõ `list.pop(0)` tốn độ phức tạp thời gian O(n) do phải dịch chuyển toàn bộ các phần tử còn lại trong bộ nhớ.",
+            "Giải thích lý do `collections.deque` cung cấp thao tác `popleft()` và `appendleft()` với độ phức tạp O(1) thông qua cấu trúc danh sách liên kết hai chiều."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không giải thích được hoặc giải thích sai độ phức tạp của list so với deque."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được list chậm hơn nhưng chưa chỉ ra chính xác bản chất dịch chuyển bộ nhớ O(n)."
+            },
+            {
+              "score": 2,
+              "description": "Phân tích sắc bén chi phí O(n) của mảng động (list) khi xóa đầu và ưu điểm O(1) của deque."
+            }
+          ],
+          "equivalent_answers": "Giải thích chi phí dịch chuyển mảng động versus con trỏ node trong deque."
+        },
+        {
+          "id": "auto.deque_vs_list_fifo_performance.vi.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Bảo toàn hợp đồng hàm và logic nghiệp vụ",
+          "expected_evidence": [
+            "Thay thế `self.buffer = []` thành `self.buffer = deque(maxlen=self.max_size)` hoặc quản lý kích thước thủ công bằng `popleft()`.",
+            "Giữ nguyên chữ ký phương thức và hành vi ném ngoại lệ `IndexError` khi gọi `get_oldest()` trên bộ đệm trống."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Thay đổi sai giao diện hoặc làm mất ngoại lệ chuẩn."
+            },
+            {
+              "score": 1,
+              "description": "Sử dụng deque nhưng quên xử lý giới hạn kích thước hoặc thay đổi chữ ký phương thức."
+            },
+            {
+              "score": 2,
+              "description": "Sửa mã hoàn hảo với deque, bảo toàn 100% contract cũ và ngoại lệ IndexError."
+            }
+          ],
+          "equivalent_answers": "Sử dụng deque(maxlen=...) hoặc kiểm tra thủ công len để popleft."
+        },
+        {
+          "id": "auto.deque_vs_list_fifo_performance.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Thiết kế kiểm thử trường hợp biên",
+          "expected_evidence": [
+            "Thiết kế ca kiểm thử khi bộ đệm trống gọi `get_oldest()` để xác thực ngoại lệ `IndexError`.",
+            "Thiết kế ca kiểm thử vượt quá `max_size` để xác nhận cơ chế FIFO hoạt động chính xác (phần tử cũ nhất bị loại bỏ trước)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không viết ca kiểm thử hoặc test không kiểm tra trường hợp biên."
+            },
+            {
+              "score": 1,
+              "description": "Viết test cơ bản nhưng thiếu kiểm tra ngoại lệ khi bộ đệm trống."
+            },
+            {
+              "score": 2,
+              "description": "Thiết kế unit test toàn diện kiểm tra cả trạng thái rỗng, trạng thái đầy và trượt FIFO."
+            }
+          ],
+          "equivalent_answers": "Viết unit test với pytest kiểm tra IndexError và thứ tự FIFO."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable"
+      }
+    },
+    "review": {
+      "status": "pending_review",
+      "curator_id": "auto-ingestion-bot",
+      "reviewer_id": null,
+      "reviewed_at": null,
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": false,
+        "rubric_levels_distinct": false,
+        "equivalent_answers_checked": false,
+        "review_cases_checked": false
+      }
+    }
+  },
+  "question_en": {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.auto.deque_vs_list_fifo_performance.en.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "foundational",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.auto.cpython_collections_deque_vs_list",
+    "prompt": "The Python snippet below manages a bounded transaction buffer using a standard `list` and invokes `pop(0)` when full. Explain why this approach degrades in performance for large sizes, refactor the code using `collections.deque` to achieve O(1) time complexity for left-side operations while preserving caller contracts, and design edge-case unit tests.",
+    "code": "from collections import deque\n\nclass TransactionBuffer:\n    def __init__(self, max_size: int = 3):\n        self.buffer = []\n        self.max_size = max_size\n\n    def add_transaction(self, tx_id: str) -> None:\n        if len(self.buffer) >= self.max_size:\n            self.buffer.pop(0)  # Inefficient O(n) shift overhead\n        self.buffer.append(tx_id)\n\n    def get_oldest(self) -> str:\n        if not self.buffer:\n            raise IndexError(\"Buffer is empty\")\n        return self.buffer[0]",
+    "code_language": "python",
+    "constraints": [
+      "Do not modify the method names `add_transaction` or `get_oldest` of the `TransactionBuffer` class.",
+      "Preserve the exact `IndexError` exception behavior when the buffer is empty.",
+      "Use `collections.deque` to optimize performance."
+    ],
+    "coding_config": {
+      "mode": "required",
+      "language": "python",
+      "starter_code": "from collections import deque\n\nclass TransactionBuffer:\n    def __init__(self, max_size: int = 3):\n        self.buffer = []\n        self.max_size = max_size\n\n    def add_transaction(self, tx_id: str) -> None:\n        # TODO: Refactor to use deque and popleft()\n        pass\n\n    def get_oldest(self) -> str:\n        # TODO: Return the oldest transaction\n        pass",
+      "placeholder": "Enter analysis, refactored code, and test cases..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_prog",
+      "summary": "Adapted from CPython Doc/library/collections.rst focusing on comparing list.pop(0) O(n) shift overhead vs collections.deque O(1) bounded FIFO buffer semantics.",
+      "translator_id": "auto-ingestion-bot"
+    },
+    "rubric": {
+      "id": "rubric.auto.deque_vs_list_fifo_performance.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "auto.deque_vs_list_fifo_performance.en.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Behavior and Complexity Explanation",
+          "expected_evidence": [
+            "State clearly that `list.pop(0)` incurs O(n) time complexity because all remaining elements must be shifted in memory.",
+            "Explain why `collections.deque` provides O(1) time complexity for `popleft()` and `appendleft()` operations via a doubly linked list implementation."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Fails to explain or incorrectly analyzes the complexity difference between list and deque."
+            },
+            {
+              "score": 1,
+              "description": "Mentions lists are slower but omits the exact O(n) memory shifting mechanism."
+            },
+            {
+              "score": 2,
+              "description": "Provides a precise analysis of dynamic array O(n) shift overhead versus deque's O(1) node pointers."
+            }
+          ],
+          "equivalent_answers": "Explaining dynamic array memory shifting cost versus deque pointer manipulation."
+        },
+        {
+          "id": "auto.deque_vs_list_fifo_performance.en.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Contract Preservation and Business Logic",
+          "expected_evidence": [
+            "Initialize `self.buffer = deque(maxlen=self.max_size)` or manage size explicitly using `popleft()`.",
+            "Retain method signatures and preserve the `IndexError` exception when `get_oldest()` is called on an empty buffer."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Changes method signatures or breaks standard exception contracts."
+            },
+            {
+              "score": 1,
+              "description": "Uses deque but forgets size enforcement or alters public method contracts."
+            },
+            {
+              "score": 2,
+              "description": "Implements clean deque refactoring while preserving 100% of original contracts and exceptions."
+            }
+          ],
+          "equivalent_answers": "Using deque(maxlen=...) or manual length check with popleft."
+        },
+        {
+          "id": "auto.deque_vs_list_fifo_performance.en.c3",
+          "criterion_type": "test_design",
+          "label": "Edge-Case Test Design",
+          "expected_evidence": [
+            "Design a test case verifying that calling `get_oldest()` on an empty buffer raises an `IndexError`.",
+            "Design a test case exceeding `max_size` to validate correct FIFO eviction behavior (oldest element dropped first)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Omits tests or provides tests that do not cover edge cases."
+            },
+            {
+              "score": 1,
+              "description": "Provides basic tests but misses empty buffer exception checks."
+            },
+            {
+              "score": 2,
+              "description": "Designs robust unit tests covering empty state, full state, and FIFO eviction order."
+            }
+          ],
+          "equivalent_answers": "Writing pytest unit tests asserting IndexError and correct FIFO ordering."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable"
+      }
+    },
+    "review": {
+      "status": "pending_review",
+      "curator_id": "auto-ingestion-bot",
+      "reviewer_id": null,
+      "reviewed_at": null,
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": false,
+        "rubric_levels_distinct": false,
+        "equivalent_answers_checked": false,
+        "review_cases_checked": false
+      }
+    }
+  },
+  "hints_vi": [
+    {
+      "question_id": "prog.auto.deque_vs_list_fifo_performance.vi.v1",
+      "level": 1,
+      "title": "Hiểu cấu trúc dữ liệu cơ bản",
+      "content": "Trong Python, một `list` được lưu trữ dưới dạng mảng liên tục. Khi bạn xóa phần tử ở vị trí đầu tiên (`pop(0)`), tất cả các phần tử phía sau phải dịch chuyển sang trái một vị trí, dẫn đến thời gian O(n).",
+      "kind": "concept",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "prog.auto.deque_vs_list_fifo_performance.vi.v1",
+      "level": 2,
+      "title": "Sử dụng collections.deque",
+      "content": "Hãy thay thế `self.buffer` bằng một `deque` từ module `collections`. Deque hỗ trợ thêm và xóa ở cả hai đầu với độ phức tạp O(1). Bạn có thể dùng phương thức `popleft()`.",
+      "kind": "approach",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "prog.auto.deque_vs_list_fifo_performance.vi.v1",
+      "level": 3,
+      "title": "Bảo toàn ngoại lệ IndexError",
+      "content": "Đảm bảo rằng phương thức `get_oldest()` vẫn kiểm tra `if not self.buffer:` và ném ra `IndexError(\"Buffer is empty\")` y hệt như mã ban đầu để không làm hỏng các lời gọi từ tầng trên.",
+      "kind": "syntax_edge_case",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    }
+  ],
+  "hints_en": [
+    {
+      "question_id": "prog.auto.deque_vs_list_fifo_performance.en.v1",
+      "level": 1,
+      "title": "Understand Underlying Data Structure",
+      "content": "In Python, a `list` is backed by a contiguous array. Removing an element at index 0 (`pop(0)`) requires shifting every subsequent element to the left, taking O(n) time.",
+      "kind": "concept",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "prog.auto.deque_vs_list_fifo_performance.en.v1",
+      "level": 2,
+      "title": "Leverage collections.deque",
+      "content": "Replace `self.buffer` with a `deque` from the `collections` module. Deque supports O(1) appends and pops on both ends. Use `popleft()` instead of `pop(0)`.",
+      "kind": "approach",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "prog.auto.deque_vs_list_fifo_performance.en.v1",
+      "level": 3,
+      "title": "Preserve IndexError Contract",
+      "content": "Ensure your `get_oldest()` method retains `if not self.buffer: raise IndexError(...)` so that external callers expecting this exception continue to work seamlessly.",
+      "kind": "syntax_edge_case",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    }
+  ],
+  "catalog_meta": {
+    "slug": "prog.auto.deque_vs_list_fifo_performance",
+    "question_id_vi": "prog.auto.deque_vs_list_fifo_performance.vi.v1",
+    "question_id_en": "prog.auto.deque_vs_list_fifo_performance.en.v1",
+    "card_title_vi": "Hiệu suất hàng đợi FIFO: List.pop(0) và Deque",
+    "card_summary_vi": "Phân tích và khắc phục độ phức tạp O(n) khi dịch chuyển phần tử của list.pop(0) bằng cách chuyển sang collections.deque.",
+    "card_title_en": "FIFO Queue Performance: List.pop(0) vs Deque",
+    "card_summary_en": "Analyze and fix the O(n) shift overhead of list.pop(0) by refactoring to collections.deque for efficient FIFO buffering.",
+    "jd_topic_ids": [
+      "topic.python.core_oop_typing",
+      "topic.algorithms.ds_complexity"
+    ],
+    "python_runtime_specific": false,
+    "supported_tracks": [
+      "python_backend",
+      "java_backend"
+    ]
+  },
+  "java_override": {
+    "prompt_vi": "Đoạn mã Java dưới đây quản lý một bộ đệm giao dịch giới hạn kích thước sử dụng một `ArrayList` và dịch chuyển phần tử thủ công khi đầy. Hãy giải thích nhược điểm hiệu năng của việc dịch chuyển mảng, viết lại sử dụng `ArrayDeque` để đạt độ phức tạp O(1), và thiết kế các ca kiểm thử.",
+    "prompt_en": "The Java snippet below manages a bounded transaction buffer using an `ArrayList` and shifts elements manually when full. Explain the performance drawback of array shifting, rewrite it using `ArrayDeque` to achieve O(1) complexity, and design unit tests.",
+    "code": "import java.util.ArrayDeque;\nimport java.util.Deque;\nimport java.util.NoSuchElementException;\n\npublic class TransactionBuffer {\n    private final Deque<String> buffer;\n    private final int maxSize;\n\n    public TransactionBuffer(int maxSize) {\n        this.buffer = new ArrayDeque<>(maxSize);\n        this.maxSize = maxSize;\n    }\n\n    public void addTransaction(String txId) {\n        if (buffer.size() >= maxSize) {\n            buffer.pollFirst();\n        }\n        buffer.addLast(txId);\n    }\n\n    public String getOldest() {\n        if (buffer.isEmpty()) {\n            throw new NoSuchElementException(\"Buffer is empty\");\n        }\n        return buffer.peekFirst();\n    }\n}",
+    "code_language": "java",
+    "starter_code_vi": "import java.util.ArrayDeque;\nimport java.util.Deque;\nimport java.util.NoSuchElementException;\n\npublic class TransactionBuffer {\n    private final Deque<String> buffer;\n    private final int maxSize;\n\n    public TransactionBuffer(int maxSize) {\n        this.buffer = new ArrayDeque<>(maxSize);\n        this.maxSize = maxSize;\n    }\n\n    public void addTransaction(String txId) {\n        // TODO: Triển khai logic thêm giao dịch với ArrayDeque\n    }\n\n    public String getOldest() {\n        // TODO: Trả về giao dịch cũ nhất\n        return null;\n    }\n}",
+    "starter_code_en": "import java.util.ArrayDeque;\nimport java.util.Deque;\nimport java.util.NoSuchElementException;\n\npublic class TransactionBuffer {\n    private final Deque<String> buffer;\n    private final int maxSize;\n\n    public TransactionBuffer(int maxSize) {\n        this.buffer = new ArrayDeque<>(maxSize);\n        this.maxSize = maxSize;\n    }\n\n    public void addTransaction(String txId) {\n        // TODO: Implement transaction addition with ArrayDeque\n    }\n\n    public String getOldest() {\n        // TODO: Return the oldest transaction\n        return null;\n    }\n}",
+    "constraints_vi": [
+      "Không thay đổi tên phương thức `addTransaction` hoặc `getOldest` của lớp `TransactionBuffer`.",
+      "Giữ nguyên hành vi ném `NoSuchElementException` khi bộ đệm trống.",
+      "Sử dụng `java.util.ArrayDeque` để tối ưu hóa hiệu năng."
+    ],
+    "constraints_en": [
+      "Do not modify method names `addTransaction` or `getOldest` of the `TransactionBuffer` class.",
+      "Preserve the exact `NoSuchElementException` behavior when the buffer is empty.",
+      "Use `java.util.ArrayDeque` to optimize performance."
+    ],
+    "coding_mode": "required"
+  },
+  "calibration_samples": [
+    {
+      "tier": "strong",
+      "answer_text_vi": "Sử dụng `list.pop(0)` trong Python gây ra chi phí O(n) do mảng động phải dịch chuyển toàn bộ các phần tử còn lại trong bộ nhớ về bên trái sau mỗi lần xóa. Để tối ưu hóa, ta nên thay `list` bằng `collections.deque` (hoặc `deque(maxlen=3)`). `deque` được cài đặt dưới dạng danh sách liên kết các block bộ nhớ (doubly linked list), cho phép thao tác `popleft()` và `appendleft()` với độ phức tạp O(1) tuyệt đối. Về mặt mã nguồn, ta khởi tạo `self.buffer = deque(maxlen=self.max_size)` hoặc kiểm tra `len(self.buffer) >= self.max_size` rồi gọi `self.buffer.popleft()`, trong khi vẫn giữ nguyên tên phương thức `add_transaction`, `get_oldest` và ném `IndexError` khi bộ đệm rỗng. Các ca kiểm thử cần bao gồm: gọi `get_oldest()` trên bộ đệm rỗng để xác thực ngoại lệ `IndexError`, và thêm nhiều phần tử vượt quá `max_size` để kiểm tra phần tử cũ nhất bị loại bỏ chính xác theo cơ chế FIFO.",
+      "answer_text_en": "Using `list.pop(0)` in Python incurs an O(n) performance overhead because dynamic arrays must shift all remaining elements in memory to the left upon removal. To optimize this, we should replace `list` with `collections.deque` (or a bounded `deque(maxlen=3)`). A `deque` is implemented as a doubly linked list of block chunks, allowing `popleft()` and `appendleft()` operations in strict O(1) time complexity. In terms of code refactoring, we initialize `self.buffer = deque(maxlen=self.max_size)` or explicitly check `len(self.buffer) >= self.max_size` and call `self.buffer.popleft()`, while strictly preserving method names `add_transaction`, `get_oldest`, and raising `IndexError` when the buffer is empty. Unit tests must cover: invoking `get_oldest()` on an empty buffer to assert the `IndexError` exception, and adding elements beyond `max_size` to verify that the oldest element is evicted correctly adhering to FIFO semantics.",
+      "expected_min_ratio": 0.7,
+      "expected_max_ratio": 1.0
+    },
+    {
+      "tier": "partial",
+      "answer_text_vi": "Dùng list.pop(0) bị chậm vì nó xóa phần tử ở đầu mảng. Nên chuyển sang dùng deque vì deque hỗ trợ thêm xóa nhanh hơn ở hai đầu. Mã sau khi sửa có thể dùng deque và gọi popleft để cải thiện tốc độ xử lý giao dịch.",
+      "answer_text_en": "Using list.pop(0) is slow because it removes items from the front of the array. You should switch to a deque because deques support faster insertions and deletions at both ends. The refactored code can use deque and call popleft to improve transaction processing speed.",
+      "expected_min_ratio": 0.15,
+      "expected_max_ratio": 0.85
+    },
+    {
+      "tier": "nonsense",
+      "answer_text_vi": "Giao dịch ngân hàng cần bảo mật JWT và mã hóa SSL kết hợp Docker container để chạy mượt mà trên nền tảng đám mây AWS.",
+      "answer_text_en": "Bank transactions require JWT security and SSL encryption combined with Docker containers to run smoothly on the AWS cloud platform.",
+      "expected_min_ratio": 0.0,
+      "expected_max_ratio": 0.2
+    }
+  ],
+  "validation_report": {
+    "pack_id": "pack_20261214_prog_deque_vs_list_fifo_performance",
+    "passed": true,
+    "checks": [
+      {
+        "layer": 1,
+        "name": "question_bank_schema_blueprint",
+        "passed": true,
+        "severity": "info",
+        "details": "Passed QuestionBankService.validate() (provenance, license, rubric 0-2, coding_config, blueprint slots)."
+      },
+      {
+        "layer": 1,
+        "name": "pack_supplemental_metadata",
+        "passed": true,
+        "severity": "info",
+        "details": "Card copy, JD topics, 3-level hints, and calibration samples valid."
+      },
+      {
+        "layer": 2,
+        "name": "bilingual_parity",
+        "passed": true,
+        "severity": "info",
+        "details": "VI and EN records have strict structural & rubric parity."
+      },
+      {
+        "layer": 2,
+        "name": "deduplication",
+        "passed": true,
+        "severity": "info",
+        "details": "No ID, prompt (>=0.70), or code duplicates."
+      },
+      {
+        "layer": 3,
+        "name": "code_syntax_ast",
+        "passed": true,
+        "severity": "info",
+        "details": "All Python code and starter_code blocks parse cleanly via ast.parse."
+      },
+      {
+        "layer": 3,
+        "name": "java_track_leak_guard",
+        "passed": true,
+        "severity": "info",
+        "details": "Java track adaptation verified across question, code, and hints with zero Python leakage."
+      },
+      {
+        "layer": 4,
+        "name": "rubric_smoke_calibration",
+        "passed": true,
+        "severity": "info",
+        "details": "Live rubric calibration passed: Strong > Partial >= Nonsense with anti-nonsense ceiling respected."
+      },
+      {
+        "layer": 5,
+        "name": "sqlite_atomic_dry_run",
+        "passed": true,
+        "severity": "info",
+        "details": "Atomic SQLite dry-run succeeded cleanly: imported={'skills': 0, 'sources': 1, 'rubrics': 2, 'questions': 2, 'exercises': 0} with zero version conflicts."
+      }
+    ],
+    "calibration_scores": [
+      {
+        "tier": "strong",
+        "language": "vi",
+        "earned_score": 6,
+        "max_score": 6,
+        "score_ratio": 1.0,
+        "unresolved_count": 0,
+        "passed": true,
+        "note": "OK"
+      },
+      {
+        "tier": "partial",
+        "language": "vi",
+        "earned_score": 2,
+        "max_score": 6,
+        "score_ratio": 0.3333,
+        "unresolved_count": 0,
+        "passed": true,
+        "note": "OK"
+      },
+      {
+        "tier": "nonsense",
+        "language": "vi",
+        "earned_score": 0,
+        "max_score": 6,
+        "score_ratio": 0.0,
+        "unresolved_count": 0,
+        "passed": true,
+        "note": "OK"
+      }
+    ]
+  },
+  "notes": []
+}

@@ -1,0 +1,518 @@
+{
+  "schema_version": "staged-question-pack/1.0",
+  "pack_id": "pack_20261214_review_ssrf_url_fetcher_review",
+  "slug": "review.auto.ssrf_url_fetcher_review",
+  "category": "ai_code_review",
+  "difficulty": "applied",
+  "status": "verified_draft",
+  "created_at": "2026-12-14T06:34:34Z",
+  "generator_model": "gemini:gemini-3.5-flash-lite",
+  "candidate_id": "owasp.ssrf_webhook_url_review",
+  "source_record": {
+    "schema_version": "source-record/0.1-proposal",
+    "example_only": false,
+    "id": "source.auto.owasp_ssrf_webhook_url_review",
+    "title": "OWASP/CheatSheetSeries — Reviewing a backend URL preview / webhook fetcher vulnerable to SSRF against internal metadata IPs and HTTP redirects",
+    "url": "https://github.com/OWASP/CheatSheetSeries/blob/a35ce33e406f6e7fe9053ea95c9de56b2a7fbdbe/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.md",
+    "file_path": "cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.md",
+    "revision": "a35ce33e406f6e7fe9053ea95c9de56b2a7fbdbe",
+    "authors": [
+      "OWASP Foundation",
+      "OWASP Cheat Sheet Series Contributors"
+    ],
+    "collected_at": "2026-12-14T06:31:15Z",
+    "original_language": "en",
+    "original_content": {
+      "question_text": "content/publications/implementing-network-segmentation-and-segregation) can also be leveraged and **is highly recommended in order to block illegitimate calls directly at network level itself**.\n\n### Case 2: Application can send requests to ANY external IP address or domain name\n\nThis case happens when a user can control a URL to an **External** resource and the application makes a request to this URL (e.g. in case of [WebHooks](https://en.wikipedia.org/wiki/Webhook)). Allow lists cannot be used here because the list of IPs/domains is often unknown upfront and is dynamically changing.\n\nIn this scenario, *External* refers to any IP that doesn't belong to the internal network, and should be reached by going over the public internet.\n\nThus, the call from the *Vulnerable Application*:\n\n- **Is NOT** targeting one of the IP/domain *located inside* the company's global network.\n- Uses a convention defined between the *VulnerableApplication* and the expected IP/domain in order to *prove* that the call has been legitimately initiated.\n\n#### Challenges in blocking URLs at application layer\n\nBased on the business requirements of the above mentioned applications, the allowlist approach is not a valid solution. Despite knowing that the block-list approach is not an impenetrable wall, it is the best solution in this scenario. It is informing the application what it should **not** do.\n\nHere is why filtering URLs is hard at the Application layer:\n\n- It implies that the application must be able to detect, at the code level, that the provided IP (V4 + V6) is not part of the official [private networks ranges](https://en.wikipedia.org/wiki/Private_network) including also *localhost* and *IPv4/v6 Link-Local* addresses. Not every SDK provides a built-in feature for this kind of verification, and leaves the handling up to the developer to understand all of its pitfalls and possible values, which makes it a demanding task.\n- Same remark for domain name: The company must maintain a list of all internal domain names and provide a centralized service to allow an application to verify if a provided domain name is an internal one. For this verification, an internal DNS resolver can be queried by the application but this internal DNS resolver must not resolve external domain names.\n\n#### Available protections\n\nTaking into consideration the same assumption in the following [example](Server_Side_Request_Forgery_Prevention_Cheat_Sheet.md#example) for the following sections.\n\n##### Application layer\n\nLike for the case [n°1](Server_Side_Request_Forgery_Prevention_Cheat_Sheet.md#case-1-app"
+    },
+    "license": {
+      "spdx_id": "CC-BY-SA-4.0",
+      "url": "https://github.com/OWASP/CheatSheetSeries/blob/a35ce33e406f6e7fe9053ea95c9de56b2a7fbdbe/LICENSE",
+      "required_notice": "Copyright (c) OWASP Foundation. Adapted material is shared under Creative Commons Attribution-ShareAlike 4.0 International (CC-BY-SA-4.0).",
+      "status": "verified"
+    }
+  },
+  "question_vi": {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "review.auto.ssrf_url_fetcher_review.vi.v1",
+    "version": 1,
+    "category": "ai_code_review",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.auto.owasp_ssrf_webhook_url_review",
+    "prompt": "Bạn đang đánh giá đoạn mã nguồn FastAPI thực hiện chức năng gọi URL webhook ngoài internet. Đoạn mã hiện tại có hai lỗ hổng bảo mật nghiêm trọng: (1) kiểm tra IP ban đầu nhưng cho phép `httpx` tự động theo dõi chuyển hướng (`follow_redirects=True`) dẫn đến việc bypass SSRF sang các IP nội bộ, và (2) rủi ro DNS Rebinding (Time-of-Check to Time-of-Use). Hãy thực hiện: 1) Phân tích các lỗi trên; 2) Đề xuất cách sửa mã nguồn bảo toàn hợp đồng API; 3) Thiết kế các ca kiểm thử bảo mật độc lập.",
+    "code": "import ipaddress\nimport socket\nimport httpx\nfrom fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel, HttpUrl\n\napp = FastAPI()\n\nclass WebhookRequest(BaseModel):\n    url: HttpUrl\n\ndef is_safe_url(url_str: str) -> bool:\n    parsed = httpx.URL(url_str)\n    if parsed.scheme not in [\"http\", \"https\"]:\n        return False\n    hostname = parsed.host\n    if not hostname:\n        return False\n    try:\n        ip_str = socket.gethostbyname(hostname)\n        ip = ipaddress.ip_address(ip_str)\n        if ip.is_private or ip.is_loopback or ip.is_link_local:\n            return False\n    except Exception:\n        return False\n    return True\n\n@app.post(\"/api/v1/webhook/fetch\")\ndef fetch_webhook(payload: WebhookRequest):\n    target_url = str(payload.url)\n    if not is_safe_url(target_url):\n        raise HTTPException(status_code=400, detail=\"Unsafe destination URL\")\n    \n    response = httpx.get(target_url, follow_redirects=True, timeout=5.0)\n    return {\"status\": response.status_code, \"body\": response.text[:200]}",
+    "code_language": "python",
+    "constraints": [
+      "Không thay đổi đường dẫn endpoint `/api/v1/webhook/fetch` hoặc schema request/response JSON.",
+      "Phải vô hiệu hóa tự động chuyển hướng hoặc kiểm tra lại mọi URL chuyển hướng.",
+      "Phải sử dụng cú pháp Python 3.11 chuẩn và các thư viện hiện có."
+    ],
+    "coding_config": {
+      "mode": "required",
+      "language": "python",
+      "starter_code": "from fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel, HttpUrl\n\napp = FastAPI()\n\nclass WebhookRequest(BaseModel):\n    url: HttpUrl\n\n@app.post(\"/api/v1/webhook/fetch\")\ndef fetch_webhook(payload: WebhookRequest):\n    # TODO: Khắc phục lỗi SSRF do redirect và DNS rebinding\n    pass\n",
+      "placeholder": "Nhập phân tích lỗi, mã nguồn đã sửa và các bài kiểm thử xác thực..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_review",
+      "summary": "Được chuyển thể từ OWASP CheatSheetSeries về phòng chống Server-Side Request Forgery (SSRF) khi gọi URL ngoài qua webhook.",
+      "translator_id": "auto-ingestion-bot"
+    },
+    "rubric": {
+      "id": "rubric.auto.ssrf_url_fetcher_review.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "auto.ssrf_url_fetcher_review.vi.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Phân tích lỗi bảo mật (Failure Analysis)",
+          "expected_evidence": [
+            "Chỉ ra việc bật `follow_redirects=True` cho phép chuyển hướng sang các dải IP nội bộ hoặc metadata cloud.",
+            "Chỉ ra điểm yếu của việc kiểm tra DNS trước khi gọi (TOCTOU / DNS Rebinding)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không nêu được lỗ hổng SSRF hoặc cho rằng mã hiện tại đã an toàn tuyệt đối."
+            },
+            {
+              "score": 1,
+              "description": "Chỉ ra được vấn đề redirect nhưng bỏ qua hoặc giải thích sai về DNS rebinding."
+            },
+            {
+              "score": 2,
+              "description": "Phân tích chính xác cả hai điểm yếu: HTTP redirect bypass và lỗ hổng TOCTOU/DNS rebinding trong quá trình phân giải IP."
+            }
+          ],
+          "equivalent_answers": "Giải thích rõ ràng về việc HTTP redirect dẫn đến việc gọi tới IP nội bộ và vấn đề TOCTOU."
+        },
+        {
+          "id": "auto.ssrf_url_fetcher_review.vi.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Bảo toàn hợp đồng API và sửa mã (Contract Preservation)",
+          "expected_evidence": [
+            "Giữ nguyên endpoint `/api/v1/webhook/fetch` và schema Pydantic `WebhookRequest`.",
+            "Tắt chế độ tự động chuyển hướng (`follow_redirects=False`) hoặc tự kiểm tra URL đích tại mỗi bước chuyển hướng."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Thay đổi hoàn toàn cấu trúc API hoặc không cung cấp mã sửa lỗi."
+            },
+            {
+              "score": 1,
+              "description": "Sửa được lỗi SSRF nhưng làm thay đổi request schema hoặc đổi path của endpoint."
+            },
+            {
+              "score": 2,
+              "description": "Cung cấp mã nguồn sửa chữa sạch sẽ, giữ nguyên hợp đồng API, tắt follow_redirects hoặc kiểm tra tường minh."
+            }
+          ],
+          "equivalent_answers": "Sử dụng custom transport hoặc tắt redirect và kiểm tra thủ công các bước nhảy."
+        },
+        {
+          "id": "auto.ssrf_url_fetcher_review.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Thiết kế kiểm thử độc lập (Test Design)",
+          "expected_evidence": [
+            "Đề xuất testcase kiểm tra trường hợp URL chuyển hướng tới `127.0.0.1` phải bị từ chối.",
+            "Đề xuất testcase kiểm tra URL hợp lệ bên ngoài hoạt động bình thường."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không đưa ra phương án kiểm thử hoặc chỉ nêu chung chung."
+            },
+            {
+              "score": 1,
+              "description": "Chỉ đưa ra testcase cho URL hợp lệ mà không có testcase chặn redirect độc hại."
+            },
+            {
+              "score": 2,
+              "description": "Thiết kế rõ ràng các bài test với pytest/unittest kiểm tra cả trường hợp chặn redirect nội bộ và chấp nhận URL ngoài."
+            }
+          ],
+          "equivalent_answers": "Viết test unit cụ thể sử dụng mock hoặc respx để giả lập redirect tới localhost."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable"
+      }
+    },
+    "review": {
+      "status": "pending_review",
+      "curator_id": "auto-ingestion-bot",
+      "reviewer_id": null,
+      "reviewed_at": null,
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": false,
+        "rubric_levels_distinct": false,
+        "equivalent_answers_checked": false,
+        "review_cases_checked": false
+      }
+    }
+  },
+  "question_en": {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "review.auto.ssrf_url_fetcher_review.en.v1",
+    "version": 1,
+    "category": "ai_code_review",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.engineering.code_review_and_verification"
+    ],
+    "source_id": "source.auto.owasp_ssrf_webhook_url_review",
+    "prompt": "You are reviewing a FastAPI backend module that fetches external webhook URLs. The current implementation has two critical vulnerabilities: (1) it validates the initial IP but sets `follow_redirects=True`, allowing SSRF bypass to internal IPs via HTTP redirects, and (2) it is vulnerable to DNS Rebinding (Time-of-Check to Time-of-Use). Perform: 1) Failure analysis of these flaws; 2) A contract-preserving code fix; 3) Independent security verification tests.",
+    "code": "import ipaddress\nimport socket\nimport httpx\nfrom fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel, HttpUrl\n\napp = FastAPI()\n\nclass WebhookRequest(BaseModel):\n    url: HttpUrl\n\ndef is_safe_url(url_str: str) -> bool:\n    parsed = httpx.URL(url_str)\n    if parsed.scheme not in [\"http\", \"https\"]:\n        return False\n    hostname = parsed.host\n    if not hostname:\n        return False\n    try:\n        ip_str = socket.gethostbyname(hostname)\n        ip = ipaddress.ip_address(ip_str)\n        if ip.is_private or ip.is_loopback or ip.is_link_local:\n            return False\n    except Exception:\n        return False\n    return True\n\n@app.post(\"/api/v1/webhook/fetch\")\ndef fetch_webhook(payload: WebhookRequest):\n    target_url = str(payload.url)\n    if not is_safe_url(target_url):\n        raise HTTPException(status_code=400, detail=\"Unsafe destination URL\")\n    \n    response = httpx.get(target_url, follow_redirects=True, timeout=5.0)\n    return {\"status\": response.status_code, \"body\": response.text[:200]}",
+    "code_language": "python",
+    "constraints": [
+      "Do not modify the endpoint path `/api/v1/webhook/fetch` or the request/response JSON schema.",
+      "Must disable automatic redirects or re-validate every redirected destination URL.",
+      "Must use standard Python 3.11 syntax and existing libraries."
+    ],
+    "coding_config": {
+      "mode": "required",
+      "language": "python",
+      "starter_code": "from fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel, HttpUrl\n\napp = FastAPI()\n\nclass WebhookRequest(BaseModel):\n    url: HttpUrl\n\n@app.post(\"/api/v1/webhook/fetch\")\ndef fetch_webhook(payload: WebhookRequest):\n    # TODO: Fix SSRF caused by redirects and DNS rebinding\n    pass\n",
+      "placeholder": "Enter failure analysis, fixed code, and verification tests..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_review",
+      "summary": "Adapted from OWASP CheatSheetSeries regarding Server-Side Request Forgery (SSRF) prevention for webhook URL fetchers.",
+      "translator_id": "auto-ingestion-bot"
+    },
+    "rubric": {
+      "id": "rubric.auto.ssrf_url_fetcher_review.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "auto.ssrf_url_fetcher_review.en.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Failure Analysis",
+          "expected_evidence": [
+            "Identify that `follow_redirects=True` permits redirects targeting internal IP ranges or cloud metadata services.",
+            "Identify the TOCTOU / DNS Rebinding vulnerability between DNS resolution and HTTP request execution."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Fails to identify SSRF or claims the current code is secure."
+            },
+            {
+              "score": 1,
+              "description": "Identifies the redirect issue but omits or misexplains DNS rebinding."
+            },
+            {
+              "score": 2,
+              "description": "Accurately analyzes both flaws: HTTP redirect bypass and TOCTOU/DNS rebinding during IP resolution."
+            }
+          ],
+          "equivalent_answers": "Clear explanation of HTTP redirects routing to internal IPs and TOCTOU risks."
+        },
+        {
+          "id": "auto.ssrf_url_fetcher_review.en.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Contract Preservation",
+          "expected_evidence": [
+            "Preserve the `/api/v1/webhook/fetch` endpoint and `WebhookRequest` Pydantic schema exactly.",
+            "Disable automatic redirects (`follow_redirects=False`) or safely inspect redirect hops."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Modifies API structure completely or provides no code fix."
+            },
+            {
+              "score": 1,
+              "description": "Fixes SSRF but breaks the request schema or changes endpoint paths."
+            },
+            {
+              "score": 2,
+              "description": "Provides clean corrected code keeping the API contract intact, disabling follow_redirects or validating manually."
+            }
+          ],
+          "equivalent_answers": "Use custom transport or disable redirects and manually validate hops."
+        },
+        {
+          "id": "auto.ssrf_url_fetcher_review.en.c3",
+          "criterion_type": "test_design",
+          "label": "Test Design",
+          "expected_evidence": [
+            "Propose a test case verifying that a URL redirecting to `127.0.0.1` is successfully rejected.",
+            "Propose a test case verifying that a valid external URL executes normally."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Provides no test design or only vague statements."
+            },
+            {
+              "score": 1,
+              "description": "Provides tests for valid URLs only without testing malicious redirect blocking."
+            },
+            {
+              "score": 2,
+              "description": "Designs clear pytest/unittest cases checking both internal redirect blocking and external URL allowance."
+            }
+          ],
+          "equivalent_answers": "Write specific unit tests using mocking or respx to simulate local redirects."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable"
+      }
+    },
+    "review": {
+      "status": "pending_review",
+      "curator_id": "auto-ingestion-bot",
+      "reviewer_id": null,
+      "reviewed_at": null,
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": false,
+        "rubric_levels_distinct": false,
+        "equivalent_answers_checked": false,
+        "review_cases_checked": false
+      }
+    }
+  },
+  "hints_vi": [
+    {
+      "question_id": "review.auto.ssrf_url_fetcher_review.vi.v1",
+      "level": 1,
+      "title": "Hiểu về HTTP Redirects",
+      "content": "Khi bạn gọi `httpx.get(..., follow_redirects=True)`, thư viện sẽ tự động gửi request tiếp theo tới URL trong header `Location` mà không kiểm tra lại tính an toàn của URL đó.",
+      "kind": "concept",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "review.auto.ssrf_url_fetcher_review.vi.v1",
+      "level": 2,
+      "title": "Tắt tự động chuyển hướng",
+      "content": "Hãy đặt `follow_redirects=False` và nếu bắt buộc phải hỗ trợ redirect, bạn cần tự kiểm tra IP của URL đích mới trước mỗi lần gọi tiếp theo.",
+      "kind": "approach",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "review.auto.ssrf_url_fetcher_review.vi.v1",
+      "level": 3,
+      "title": "Kiểm tra IP sau khi resolve",
+      "content": "Đảm bảo rằng kết quả từ `socket.gethostbyname()` được kiểm tra với `ipaddress.ip_address(...).is_private` ngay trước khi thực hiện socket connection.",
+      "kind": "syntax_edge_case",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    }
+  ],
+  "hints_en": [
+    {
+      "question_id": "review.auto.ssrf_url_fetcher_review.en.v1",
+      "level": 1,
+      "title": "Understanding HTTP Redirects",
+      "content": "When using `httpx.get(..., follow_redirects=True)`, the client automatically follows Location headers without re-verifying safety.",
+      "kind": "concept",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "review.auto.ssrf_url_fetcher_review.en.v1",
+      "level": 2,
+      "title": "Disabling Automatic Redirects",
+      "content": "Set `follow_redirects=False` and inspect any redirect response headers explicitly before making subsequent requests.",
+      "kind": "approach",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "review.auto.ssrf_url_fetcher_review.en.v1",
+      "level": 3,
+      "title": "Re-validating Resolved IPs",
+      "content": "Ensure socket resolution results are validated against private IP ranges right before connecting.",
+      "kind": "syntax_edge_case",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    }
+  ],
+  "catalog_meta": {
+    "slug": "review.auto.ssrf_url_fetcher_review",
+    "question_id_vi": "review.auto.ssrf_url_fetcher_review.vi.v1",
+    "question_id_en": "review.auto.ssrf_url_fetcher_review.en.v1",
+    "card_title_vi": "Đánh giá mã nguồn: Lỗi SSRF và Redirect trong Webhook Fetcher",
+    "card_summary_vi": "Đoạn mã FastAPI dưới đây nhận URL để gọi webhook nhưng dính lỗ hổng SSRF qua DNS rebinding và chuyển hướng HTTP (redirect). Hãy phân tích và đề xuất phương án khắc phục an toàn.",
+    "card_title_en": "Code Review: SSRF and Redirect Vulnerability in Webhook Fetcher",
+    "card_summary_en": "The FastAPI snippet below fetches webhook URLs but suffers from SSRF via HTTP redirects and DNS rebinding. Analyze the defects and propose a secure fix.",
+    "jd_topic_ids": [
+      "topic.security.auth_jwt_owasp",
+      "topic.api.rest_fastapi_pagination"
+    ],
+    "python_runtime_specific": false,
+    "supported_tracks": [
+      "python_backend",
+      "java_backend"
+    ]
+  },
+  "java_override": {
+    "prompt_vi": "Bạn đang đánh giá một Spring Boot REST Controller thực hiện chức năng gọi webhook URL ngoài internet. Đoạn mã hiện tại có lỗ hổng SSRF do cho phép tự động chuyển hướng HTTP và thiếu kiểm tra IP nội bộ. Hãy phân tích lỗi, đề xuất mã sửa lỗi bằng Java 17 / Spring Boot / RestTemplate/HttpClient, và thiết kế kiểm thử.",
+    "prompt_en": "You are reviewing a Spring Boot REST Controller that fetches external webhook URLs. The current code contains an SSRF vulnerability due to following HTTP redirects without internal IP validation. Analyze the defects, propose a fix using Java 17 / Spring Boot / RestTemplate/HttpClient, and design verification tests.",
+    "code": "package com.example.webhook;\n\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.web.bind.annotation.*;\nimport java.net.InetAddress;\nimport java.net.URI;\nimport java.net.http.HttpClient;\nimport java.net.http.HttpRequest;\nimport java.net.http.HttpResponse;\nimport java.time.Duration;\n\n@RestController\n@RequestMapping(\"/api/v1/webhook\")\npublic class WebhookController {\n\n    record WebhookRequest(String url) {}\n\n    @PostMapping(\"/fetch\")\n    public ResponseEntity<String> fetchWebhook(@RequestBody WebhookRequest request) {\n        try {\n            URI uri = URI.create(request.url());\n            InetAddress addr = InetAddress.getByName(uri.getHost());\n            if (addr.isSiteLocalAddress() || addr.isLoopbackAddress() || addr.isLinkLocalAddress()) {\n                return ResponseEntity.badRequest().body(\"Unsafe destination URL\");\n            }\n\n            HttpClient client = HttpClient.newBuilder()\n                    .followRedirects(HttpClient.Redirect.NORMAL)\n                    .connectTimeout(Duration.ofSeconds(5))\n                    .build();\n\n            HttpRequest httpRequest = HttpRequest.newBuilder().uri(uri).build();\n            HttpResponse<String> response = client.send(httpRequest, HttpResponse.BodyHandlers.ofString());\n            return ResponseEntity.ok(response.body());\n        } catch (Exception e) {\n            return ResponseEntity.badRequest().body(\"Error processing request\");\n        }\n    }\n}",
+    "code_language": "java",
+    "starter_code_vi": "package com.example.webhook;\n\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.web.bind.annotation.*;\n\n@RestController\n@RequestMapping(\"/api/v1/webhook\")\npublic class WebhookController {\n    record WebhookRequest(String url) {}\n\n    @PostMapping(\"/fetch\")\n    public ResponseEntity<String> fetchWebhook(@RequestBody WebhookRequest request) {\n        // TODO: Khắc phục lỗi SSRF do redirect và kiểm tra IP\n        return ResponseEntity.ok().build();\n    }\n}\n",
+    "starter_code_en": "package com.example.webhook;\n\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.web.bind.annotation.*;\n\n@RestController\n@RequestMapping(\"/api/v1/webhook\")\npublic class WebhookController {\n    record WebhookRequest(String url) {}\n\n    @PostMapping(\"/fetch\")\n    public ResponseEntity<String> fetchWebhook(@RequestBody WebhookRequest request) {\n        // TODO: Fix SSRF caused by redirects and IP validation\n        return ResponseEntity.ok().build();\n    }\n}\n",
+    "constraints_vi": [
+      "Giữ nguyên endpoint `/api/v1/webhook/fetch` và record `WebhookRequest`.",
+      "Vô hiệu hóa chuyển hướng tự động hoặc kiểm tra lại URL chuyển hướng.",
+      "Sử dụng cú pháp chuẩn Java 17."
+    ],
+    "constraints_en": [
+      "Preserve the `/api/v1/webhook/fetch` endpoint and `WebhookRequest` record.",
+      "Disable automatic redirects or re-validate redirected URLs.",
+      "Use idiomatic Java 17 syntax."
+    ],
+    "coding_mode": "required"
+  },
+  "calibration_samples": [
+    {
+      "tier": "strong",
+      "answer_text_vi": "1. Phân tích lỗi: Đoạn mã bật `follow_redirects=True` khiến kẻ tấn công có thể cấu hình server bên ngoài trả về HTTP 302 chuyển hướng tới `http://127.0.0.1` hoặc IP metadata cloud, qua mặt bước kiểm tra ban đầu. Thêm vào đó, khoảng thời gian giữa hàm `socket.gethostbyname()` và `httpx.get()` tạo ra lỗ hổng TOCTOU (DNS Rebinding). 2. Sửa mã: Tắt `follow_redirects=False` trong `httpx.get()` và thực hiện kiểm tra thủ công các bước chuyển hướng nếu cần thiết, giữ nguyên endpoint FastAPI và Pydantic schema `WebhookRequest`. 3. Thiết kế kiểm thử: Viết test unit sử dụng `respx` hoặc mock để kịch bản URL chuyển hướng tới `127.0.0.1` trả về status code 400, đồng thời test URL ngoài hợp lệ trả về status 200 thành công.",
+      "answer_text_en": "1. Failure Analysis: Enabling `follow_redirects=True` allows an attacker to respond with an HTTP 302 redirect pointing to `http://127.0.0.1` or cloud metadata IPs, bypassing the initial check. Furthermore, the gap between `socket.gethostbyname()` and `httpx.get()` introduces a TOCTOU (Time-of-Check to Time-of-Use) DNS rebinding vulnerability. 2. Code Fix: Set `follow_redirects=False` in `httpx.get()` and validate any redirect hops manually while preserving the FastAPI endpoint and `WebhookRequest` Pydantic schema. 3. Test Design: Write unit tests using `respx` or mocking to ensure a URL redirecting to `127.0.0.1` returns status 400, while a valid external URL returns status 200.",
+      "expected_min_ratio": 0.7,
+      "expected_max_ratio": 1.0
+    },
+    {
+      "tier": "partial",
+      "answer_text_vi": "Mã này bị lỗi SSRF vì cho phép người dùng nhập URL bất kỳ. Nên dùng thư viện khác và chặn các IP như 127.0.0.1. Tuy nhiên tôi không rõ về redirect hay DNS rebinding.",
+      "answer_text_en": "This code has an SSRF bug because it lets users enter arbitrary URLs. We should block 127.0.0.1, but I am not sure about redirects or DNS rebinding.",
+      "expected_min_ratio": 0.15,
+      "expected_max_ratio": 0.85
+    },
+    {
+      "tier": "nonsense",
+      "answer_text_vi": "Thời tiết hôm nay rất đẹp, tôi thích ăn phở bò và uống cà phê sữa đá.",
+      "answer_text_en": "The weather is lovely today and I really enjoy eating beef noodles and iced coffee.",
+      "expected_min_ratio": 0.0,
+      "expected_max_ratio": 0.2
+    }
+  ],
+  "validation_report": {
+    "pack_id": "pack_20261214_review_ssrf_url_fetcher_review",
+    "passed": true,
+    "checks": [
+      {
+        "layer": 1,
+        "name": "question_bank_schema_blueprint",
+        "passed": true,
+        "severity": "info",
+        "details": "Passed QuestionBankService.validate() (provenance, license, rubric 0-2, coding_config, blueprint slots)."
+      },
+      {
+        "layer": 1,
+        "name": "pack_supplemental_metadata",
+        "passed": true,
+        "severity": "info",
+        "details": "Card copy, JD topics, 3-level hints, and calibration samples valid."
+      },
+      {
+        "layer": 2,
+        "name": "bilingual_parity",
+        "passed": true,
+        "severity": "info",
+        "details": "VI and EN records have strict structural & rubric parity."
+      },
+      {
+        "layer": 2,
+        "name": "deduplication",
+        "passed": true,
+        "severity": "info",
+        "details": "No ID, prompt (>=0.70), or code duplicates."
+      },
+      {
+        "layer": 3,
+        "name": "code_syntax_ast",
+        "passed": true,
+        "severity": "info",
+        "details": "All Python code and starter_code blocks parse cleanly via ast.parse."
+      },
+      {
+        "layer": 3,
+        "name": "java_track_leak_guard",
+        "passed": true,
+        "severity": "info",
+        "details": "Java track adaptation verified across question, code, and hints with zero Python leakage."
+      },
+      {
+        "layer": 4,
+        "name": "rubric_smoke_calibration",
+        "passed": true,
+        "severity": "info",
+        "details": "Live rubric calibration passed: Strong > Partial >= Nonsense with anti-nonsense ceiling respected."
+      },
+      {
+        "layer": 5,
+        "name": "sqlite_atomic_dry_run",
+        "passed": true,
+        "severity": "info",
+        "details": "Atomic SQLite dry-run succeeded cleanly: imported={'skills': 0, 'sources': 1, 'rubrics': 2, 'questions': 2, 'exercises': 0} with zero version conflicts."
+      }
+    ],
+    "calibration_scores": [
+      {
+        "tier": "strong",
+        "language": "vi",
+        "earned_score": 6,
+        "max_score": 6,
+        "score_ratio": 1.0,
+        "unresolved_count": 0,
+        "passed": true,
+        "note": "OK"
+      },
+      {
+        "tier": "partial",
+        "language": "vi",
+        "earned_score": 0,
+        "max_score": 6,
+        "score_ratio": 0.0,
+        "unresolved_count": 0,
+        "passed": true,
+        "note": "OK"
+      },
+      {
+        "tier": "nonsense",
+        "language": "vi",
+        "earned_score": 0,
+        "max_score": 6,
+        "score_ratio": 0.0,
+        "unresolved_count": 0,
+        "passed": true,
+        "note": "OK"
+      }
+    ]
+  },
+  "notes": []
+}
