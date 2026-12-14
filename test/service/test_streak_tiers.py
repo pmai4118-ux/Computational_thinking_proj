@@ -12,7 +12,7 @@ from source.Model.account import Account
 from source.Model.badge import BADGE_CATALOG, BADGE_TARGETS, BadgeAward
 from source.Model.practice_goal import PracticeGoal
 from source.Model.repositories.account_repository import MemoryAccountRepository, SQLiteAccountRepository
-from source.Model.repositories.badge_repository import SQLiteBadgeRepository
+from source.Model.repositories.badge_repository import InMemoryBadgeRepository, SQLiteBadgeRepository
 from source.Model.repositories.notification_repository import MemoryNotificationRepository
 from source.service.notification_service import NotificationService
 from source.service.badge_service import BadgeService, count_goal_weeks
@@ -162,3 +162,56 @@ def test_active_catalog_has_four_increasing_targets() -> None:
         assert len(badge.targets) == len(set(badge.targets)) == 4
         assert tuple(sorted(badge.targets)) == badge.targets
         assert badge.targets[0] == badge.progress_target
+
+
+@pytest.mark.parametrize("sqlite", [False, True])
+def test_pinned_title_upgrades_and_only_shown_tiers_are_acknowledged(tmp_path, monkeypatch, sqlite):
+    path = tmp_path / "badges.db"
+    store = SQLiteBadgeRepository(path) if sqlite else InMemoryBadgeRepository()
+    service = BadgeService(
+        badge_repository=store, session_repository=Mock(), evaluation_repository=Mock(),
+        learning_path_repository=Mock(), content_repository=Mock(), competency_profile_service=Mock(),
+    )
+    signals = dict.fromkeys(BADGE_TARGETS, 0)
+    monkeypatch.setattr(service, "_collect_progress", lambda owner: signals)
+    for invalid in ("unknown", "daily-streak"):
+        with pytest.raises(ValueError, match="earned"):
+            service.set_pinned_badge("a", invalid)
+    signals.update({"daily-streak": 7, "daily-streak-current": 7})
+    service.read("a")
+    pinned = service.set_pinned_badge("a", "daily-streak")
+    assert pinned.level == 2 and service.get_pinned_badge("a") == pinned
+    assert service.list_pending_celebrations("a") == (pinned,)
+    assert service.get_pinned_badge("b") is None
+    with pytest.raises(ValueError):
+        service.set_pinned_badge("b", "daily-streak")
+    if sqlite:
+        assert SQLiteBadgeRepository(path).get_pinned_badge_id("a") == "daily-streak"
+    signals.update({"daily-streak": 29, "daily-streak-current": 0, "question-explorer": 2})
+    upgraded = service.read("a")
+    assert upgraded.next_up.definition.id == "question-explorer"
+    assert upgraded.pinned_badge.level == 3
+    key = upgraded.pinned_badge.award_key
+    service.acknowledge_celebrations("a", (pinned.award_key,))
+    service.acknowledge_celebrations("b", (key,))
+    assert service.list_pending_celebrations("a") == (upgraded.pinned_badge,)
+    service.acknowledge_celebrations("a", (key,))
+    service.acknowledge_celebrations("a", (key,))
+    assert service.list_pending_celebrations("a") == ()
+    assert service.set_pinned_badge("a", "") is None
+    assert service.read("a").pinned_badge_id is None
+    assert service.list_pending_celebrations("a") == ()
+    service.close()
+
+
+def test_existing_awards_are_silent_and_keep_notification_state(tmp_path):
+    path = tmp_path / "existing.db"
+    with sqlite3.connect(path) as db:
+        db.execute("""CREATE TABLE badge_awards (
+            owner_token_hash TEXT, badge_id TEXT, earned_at TEXT, notification_pending INTEGER,
+            PRIMARY KEY (owner_token_hash, badge_id))""")
+        db.execute("INSERT INTO badge_awards VALUES ('a', 'first-answer', '2026-01-01T00:00:00+00:00', 1)")
+    repo = SQLiteBadgeRepository(path)
+    assert repo.list_pending_celebrations("a") == ()
+    assert repo.list_awards("a")[0].notification_pending
+    assert repo.get_pinned_badge_id("a") is None

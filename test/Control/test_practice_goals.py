@@ -82,8 +82,8 @@ def test_goal_wizard_saves_only_on_confirmation_and_keeps_account_scope(goal_app
         assert client.get("/goals/saved", follow_redirects=False).headers["location"] == "/goals"
         home = client.get("/dashboard").text
         assert 'href="/goals"' in home
-        assert 'class="dash-week-bar" value="0" max="100"' in home
-        assert "0/7 ngày tuần này" in home
+        assert 'class="dash-week-bar"' not in home
+        assert "Chưa luyện ngày nào tuần này" in home
         assert "dash-days" not in home
 
         assert client.post("/goals", data=CHOICES, headers={"Origin": "https://other.test"}).status_code == 403

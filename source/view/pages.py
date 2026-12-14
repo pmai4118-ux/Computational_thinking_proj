@@ -749,6 +749,7 @@ def build_pages_router(
         }
         html = profile_template.render(
             demo_mode_label=controller.demo_mode_label,
+            pinned_badge=badge_controller.get_pinned_badge(owner_token) if badge_controller else None,
             profile=profile_dto,
             grouped_entries=grouped_entries,
             counts=counts,
@@ -772,6 +773,13 @@ def build_pages_router(
             badges_template.render(
                 demo_mode_label=controller.demo_mode_label,
                 badge_collection=badge_collection,
+                earned_date_labels={
+                    b.definition.id: tuple(
+                        dt.astimezone(VIETNAM_TZ).strftime("%d/%m/%Y") if dt else None
+                        for dt in b.level_dates
+                    )
+                    for b in badge_collection.badges
+                },
                 # Keep previously awarded milestones accessible from old notifications.
                 badges=[
                     badge for badge in badge_collection.badges
@@ -1282,6 +1290,10 @@ def build_pages_router(
         )
         html = summary_template.render(
             demo_mode_label=controller.demo_mode_label,
+            today_streak_days=(
+                badge_controller.today_streak_for_session(owner_token, session_dto.session_id)
+                if badge_controller else None
+            ),
             session=session_dto,
             session_display=_format_session_display(
                 session_dto,

@@ -44,6 +44,7 @@
   {% set progress = dashboard.progress %}
   {% set suggestion = dashboard.suggestion %}
   {% set achieved = goal and progress.remaining_days == 0 %}
+  {% set is_at_risk = not progress.practiced_today and k.current_streak_days > 0 %}
   {% set has_resume = dashboard.resume_session_id %}
   {% if goal_saved %}<div class="alert alert--status" role="status">{{ t('goal.saved') }}</div>{% endif %}
   {% if practice_error %}<div class="alert alert--error" role="alert">{{ t('goal.practice_error') }} <a href="/question-bank">{{ t('goal.pick') }}</a></div>{% endif %}
@@ -185,21 +186,19 @@
           <h2 id="dash-streak-heading">{{ t('goal.weekly_title' if goal else 'goal.habit_title') }}</h2>
           {% if goal %}{{ goal_ui.edit_link('dashboard') }}{% endif %}
         </div>
-        {% set percent = progress.percent if goal else progress.week_share_percent %}
-        <div class="dash-week-count" id="dash-week-count">
-          <strong>
-            {% if goal and progress.active_days > goal.weekly_days %}
-              {{ t('study.extra', n=progress.active_days) }}
-            {% elif goal %}
-              {{ progress.active_days }}/{{ goal.weekly_days }} {{ t('goal.day_single' if goal.weekly_days == 1 else 'goal.day_total') }}
-            {% else %}
-              {{ t('goal.week_share', n=progress.active_days) }}
-            {% endif %}
-          </strong>
-          <span>{{ percent }}%</span>
-        </div>
-        <progress class="dash-week-bar" value="{{ percent }}" max="100" aria-labelledby="dash-streak-heading" aria-describedby="dash-week-count">{{ percent }}%</progress>
         {% if goal %}
+          {% set percent = progress.percent %}
+          <div class="dash-week-count" id="dash-week-count">
+            <strong>
+              {% if progress.active_days > goal.weekly_days %}
+                {{ t('study.extra', n=progress.active_days) }}
+              {% else %}
+                {{ progress.active_days }}/{{ goal.weekly_days }} {{ t('goal.day_single' if goal.weekly_days == 1 else 'goal.day_total') }}
+              {% endif %}
+            </strong>
+            <span>{{ percent }}%</span>
+          </div>
+          <progress class="dash-week-bar" value="{{ percent }}" max="100" aria-labelledby="dash-streak-heading" aria-describedby="dash-week-count">{{ percent }}%</progress>
           <p class="dash-week-detail">
             {% if progress.practiced_today and not achieved %}{{ t('goal.progress_today') }} {% endif %}
             {% if achieved %}{{ icon('check-circle', 17) }} {{ t('goal.week_complete') }}
@@ -218,7 +217,7 @@
           {{ goal_ui.pending(goal) }}
         {% else %}
           <div class="dash-week-empty">
-            <div><strong>{{ t('goal.empty_goal') }}</strong><p>{{ t('goal.empty_hint') }}</p></div>
+            <div><strong>{{ t('streak.week_none' if not progress.active_days else 'streak.week_one' if progress.active_days == 1 else 'streak.week_many', n=progress.active_days) }}</strong><p>{{ t('goal.empty_hint') }}</p></div>
             <a class="btn btn--secondary" href="/goals">{{ t('goal.setting') }} {{ icon('arrow-right', 16) }}</a>
           </div>
         {% endif %}
@@ -265,11 +264,12 @@
           <span data-dash-hm4w-range>{{ t('dash.heatmap_4w_title') }}</span>
           <strong data-dash-hm4w-total></strong>
         </div>
-        <div class="dash-day-streak" data-dash-personal="daily">
+        <div class="dash-day-streak{% if is_at_risk %} is-at-risk{% endif %}" data-dash-personal="daily">
           <strong>{{ icon('flame', 20) }} {{ t('streak.days', n=k.current_streak_days) }}</strong>
           <span>{{ t('goal.record_one' if k.longest_streak_days == 1 else 'goal.record_days', n=k.longest_streak_days) }}</span>
-          {% if not progress.practiced_today and k.current_streak_days %}
-            <small>{{ t('streak.keep_today') }}</small>
+          {% if is_at_risk %}
+            <small>{{ t('streak.at_risk') }}</small>
+            <a class="v2-inline-link" href="{{ '/sessions/' ~ has_resume if has_resume else '/setup' }}">{{ t('streak.practice') }} {{ icon('arrow-right', 14) }}</a>
           {% elif not k.current_streak_days and not achieved %}
             <small>{{ t('goal.restart' if k.longest_streak_days else 'goal.new_streak') }}</small>
           {% endif %}
@@ -277,6 +277,16 @@
         <div class="dash-hm4w__grid" role="group" aria-label="{{ t('dash.heatmap_4w_title') }}" data-dash-hm4w-grid></div>
         {{ activity_legend() }}
         <span class="dash-streak-key">{{ t('streak.key') }}</span>
+        <div class="dash-award{% if is_at_risk %} is-at-risk{% endif %}" data-dash-personal="award">
+          {{ medal('daily-streak', progress.daily_level) }}
+          <div>
+            <strong>{{ t('badges.daily.name') }}{% if progress.daily_level %} · {{ t('badges.tier.' ~ progress.daily_level) }}{% endif %}</strong>
+            {% if progress.days_to_next_level %}
+              <p>{{ t('streak.next' if progress.days_to_next_level != 1 else 'streak.next_one', n=progress.days_to_next_level, tier=t('badges.tier.' ~ (progress.daily_level + 1))) }}</p>
+            {% else %}<p>{{ t('badges.max') }}</p>{% endif %}
+            <a class="v2-inline-link" href="/badges#badge-title-daily-streak">{{ t('streak.open') }} {{ icon('arrow-right', 14) }}</a>
+          </div>
+        </div>
       </div>
 
       <!-- Right: Recent Activity Timeline & Interactive Date Filter -->
@@ -310,16 +320,6 @@
                 data-dash-activity-more
                 data-i18n="dash.activity_show_more"
                 hidden>{{ t('dash.activity_show_more') }}</button>
-        <div class="dash-award" data-dash-personal="award">
-          {{ medal('daily-streak', progress.daily_level) }}
-          <div>
-            <strong>{{ t('badges.daily.name') }}{% if progress.daily_level %} · {{ t('badges.tier.' ~ progress.daily_level) }}{% endif %}</strong>
-            {% if progress.days_to_next_level %}
-              <p>{{ t('streak.next' if progress.days_to_next_level != 1 else 'streak.next_one', n=progress.days_to_next_level, tier=t('badges.tier.' ~ (progress.daily_level + 1))) }}</p>
-            {% else %}<p>{{ t('badges.max') }}</p>{% endif %}
-            <a class="v2-inline-link" href="/badges#badge-title-daily-streak">{{ t('streak.open') }} {{ icon('arrow-right', 14) }}</a>
-          </div>
-        </div>
       </div>
     </div>
   </section>

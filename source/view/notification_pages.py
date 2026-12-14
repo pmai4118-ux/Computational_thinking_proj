@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta, timezone
 import re
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import parse_qs, urlencode
 
 from fastapi import APIRouter, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
+from source.Control.badge_controller import BadgeController
 from source.Control.interview_controller import (
     OWNER_COOKIE_NAME,
     apply_owner_cookie,
@@ -17,8 +18,10 @@ from source.Control.interview_controller import (
 from source.Control.notification_controller import NotificationController
 from source.Model.identity import hash_owner_token
 from source.Model.notification import Notification, NotificationCategory
+from source.view.badge_pages import badge_payload
 from source.view.i18n import get_current_lang, t
 from source.view.pages import create_template_environment
+from source.view.request_checks import same_origin as _same_origin
 
 MAX_NOTIFICATION_FORM_BYTES = 4096
 VIETNAM_TZ = timezone(timedelta(hours=7))
@@ -34,19 +37,6 @@ CATEGORY_ICONS = {
     NotificationCategory.ACCOUNT: "manage_accounts",
     NotificationCategory.BADGE: "workspace_premium",
 }
-
-
-def _same_origin(request: Request) -> bool:
-    source = request.headers.get("origin") or request.headers.get("referer")
-    if not source:
-        return False
-    parsed = urlsplit(source)
-    base = urlsplit(str(request.base_url))
-    if (parsed.scheme, parsed.netloc) == (base.scheme, base.netloc):
-        return True
-    fwd_proto = (request.headers.get("x-forwarded-proto") or "").split(",", 1)[0].strip().casefold()
-    fwd_host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",", 1)[0].strip().casefold()
-    return bool(fwd_proto and fwd_host and (parsed.scheme.casefold(), parsed.netloc.casefold()) == (fwd_proto, fwd_host))
 
 
 async def _form_fields(request: Request) -> dict[str, str] | None:
@@ -183,14 +173,20 @@ def _display_item(notification: Notification, now: datetime) -> dict[str, object
     }
 
 
-def build_notification_pages_router(controller: NotificationController) -> APIRouter:
+def build_notification_pages_router(
+    controller: NotificationController, badge_controller: BadgeController | None = None,
+) -> APIRouter:
     router = APIRouter(tags=["notifications"])
 
     @router.get("/notifications/unread-count")
     def unread_count(request: Request) -> JSONResponse:
         token = request.cookies.get(OWNER_COOKIE_NAME)
         count = controller.unread_count(hash_owner_token(token)) if token else 0
-        return JSONResponse({"count": count}, headers={"Cache-Control": "no-store"})
+        pending = badge_controller.list_pending_celebrations(token) if token and badge_controller else ()
+        celebrations = [dict(badge_payload(b), award_key=b.award_key) for b in pending]
+        return JSONResponse(
+            {"count": count, "celebrations": celebrations}, headers={"Cache-Control": "no-store"}
+        )
 
     @router.get("/notifications", response_class=HTMLResponse)
     def notification_page(

@@ -36,6 +36,7 @@ class BadgeAward:
     badge_id: str
     earned_at: datetime
     notification_pending: bool = False
+    celebration_pending: bool = False
 
     def __post_init__(self) -> None:
         require_non_empty_id(self.badge_id, "BadgeAward.badge_id")
@@ -67,11 +68,33 @@ class BadgeProgress:
     def is_earned(self) -> bool:
         return self.earned_at is not None
 
+    @property
+    def current_progress(self) -> int:
+        """A broken streak keeps its record but starts the next attempt at zero."""
+        return self.active_run if self.active_run is not None else self.level_progress
+
+
+@dataclass(frozen=True, slots=True)
+class FeaturedBadge:
+    """Highest earned tier of one title, with its immutable award key."""
+
+    badge_id: str
+    award_key: str
+    level: int
+    name_key: str
+    tier_key: str
+
 
 @dataclass(frozen=True, slots=True)
 class BadgeCollection:
     badges: tuple[BadgeProgress, ...]
     earned_count: int
+    pinned_badge: FeaturedBadge | None = None
+    next_up: BadgeProgress | None = None
+
+    @property
+    def pinned_badge_id(self) -> str | None:
+        return self.pinned_badge.badge_id if self.pinned_badge else None
 
 
 BADGE_TARGETS: Final = {
@@ -119,4 +142,5 @@ __all__ = [
     "BadgeDefinition",
     "BadgeMilestoneProgress",
     "BadgeProgress",
+    "FeaturedBadge",
 ]

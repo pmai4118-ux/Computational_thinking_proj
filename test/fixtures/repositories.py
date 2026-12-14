@@ -160,6 +160,15 @@ class InMemoryRepositoryStore:
             or session.state in {SessionState.COMPLETED, SessionState.ENDED_EARLY}
         )
 
+    def list_submission_times_by_owner(
+        self, owner_token_hash: str
+    ) -> tuple[tuple[SessionId, datetime], ...]:
+        return tuple(
+            (session.id, answer.submitted_at)
+            for session in self.list_sessions_by_owner(owner_token_hash)
+            for answer in self.list_answers_for_session(session.id)
+        )
+
     def list_sessions_by_owner(self, owner_token_hash: str) -> tuple[Session, ...]:
         return tuple(
             session

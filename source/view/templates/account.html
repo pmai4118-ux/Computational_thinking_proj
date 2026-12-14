@@ -29,6 +29,7 @@
         <span class="goal-avatar" aria-hidden="true">{{ display_name.split()[0][0] | upper }}{% if display_name.split() | length > 1 %}{{ display_name.split()[-1][0] | upper }}{% endif %}</span>
         <h2 id="account-name">{{ display_name }}</h2>
         <p>{{ email }}</p>
+        {% include 'partials/pinned_badge.html' %}
         <div>
           <span>{{ goal_ui.label('stage') }}</span>
           <strong>{{ goal_ui.label('stage_' ~ profile.career_stage if profile.career_stage else 'stage_unknown') }}</strong>

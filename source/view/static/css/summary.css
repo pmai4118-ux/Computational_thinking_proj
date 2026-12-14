@@ -911,3 +911,13 @@ html body:not(#_) .session-finding-disclosure > summary:not([hidden]),
     padding: 12px;
   }
 }
+
+.summary-streak {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  font-size: .9rem;
+  font-weight: 600;
+  color: var(--color-accent-warm);
+}

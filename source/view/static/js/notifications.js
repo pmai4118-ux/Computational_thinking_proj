@@ -12,6 +12,9 @@
   const badges = queryAll("[data-notification-count]");
   const fallbackAvatar = document.querySelector?.("[data-session-owner-avatar]");
   const fallbackTitle = document.querySelector?.("[data-session-owner-title]");
+  const unreadStatus = document.querySelector?.("[data-notification-sr-status]");
+  const toastHost = document.querySelector?.("[data-badge-toast-host]");
+  let currentPinnedBadge;
   let unreadCount = 0;
   let currentAccountName = "";
   let isAuthenticated = null;
@@ -119,6 +122,11 @@
   }
 
   function renderUnread() {
+    if (unreadStatus) {
+      unreadStatus.textContent = window.__I18N__.t(
+        unreadCount === 1 ? "notif.unread_single" : "notif.unread_status", { n: unreadCount }
+      );
+    }
     for (const link of links) {
       link.setAttribute(
         "aria-label",
@@ -131,6 +139,20 @@
             : "Thông báo",
       );
     }
+  }
+
+  function renderPinnedMedal(pill) {
+    const medal = pill.querySelector("[data-pinned-medal]");
+    if (!medal) return;
+    const image = currentPinnedBadge?.image_url;
+    if (image) {
+      if (medal.getAttribute("src") !== image) medal.src = image;
+      pill.dataset.tier = currentPinnedBadge.level;
+    } else {
+      medal.removeAttribute("src");
+      delete pill.dataset.tier;
+    }
+    medal.hidden = !image;
   }
 
   function renderAccountLabels() {
@@ -153,8 +175,18 @@
         ? `Account: ${currentAccountName}`
         : `Tài khoản: ${currentAccountName}`;
       for (const pill of queryAll("[data-session-owner-pill]")) {
-        pill.setAttribute("title", accountLabel);
-        pill.setAttribute("aria-label", accountLabel);
+        const sub = pill.querySelector?.(".v2-account-chip__sub");
+        let fullLabel = accountLabel;
+        if (sub) {
+          const settings = window.__I18N__.t("goal.settings");
+          const name = isEn ? currentPinnedBadge?.name_en : currentPinnedBadge?.name_vi;
+          const tier = isEn ? currentPinnedBadge?.tier_en : currentPinnedBadge?.tier_vi;
+          sub.textContent = name || settings;
+          renderPinnedMedal(pill);
+          fullLabel = [accountLabel, name, tier, settings].filter(Boolean).join(" · ");
+        }
+        pill.setAttribute("title", fullLabel);
+        pill.setAttribute("aria-label", fullLabel);
         const titleNode =
           (typeof pill.querySelector === "function" &&
             pill.querySelector("[data-session-owner-title]")) ||
@@ -194,15 +226,91 @@
     }
   }
 
+  document.addEventListener?.("ui:pinned-badge-changed", (event) => {
+    currentPinnedBadge = event.detail;
+    renderAccountLabels();
+  });
+
+  const shown = new Set();
+  const waiting = new Map();
+  let activeCelebrations = [];
+  let dismissTimer;
+
+  function updateCelebrationText() {
+    if (!activeCelebrations.length) return;
+    const t = window.__I18N__.t;
+    const first = activeCelebrations[0];
+    const count = activeCelebrations.length;
+    toastHost.querySelector("strong").textContent = t(
+      count === 1 ? "badges.celebrate" : "badges.celebrate_many",
+      {
+        n: count,
+        name: activeCelebrations.slice(0, 2).map((b) => isEn ? b.name_en : b.name_vi).join(", ") + (count > 2 ? "…" : ""),
+        tier: isEn ? first.tier_en : first.tier_vi,
+      }
+    );
+    toastHost.querySelector("a").textContent = t("streak.open");
+    toastHost.querySelector("button").setAttribute("aria-label", t("badges.close"));
+  }
+
+  function dismissToast() {
+    window.clearTimeout(dismissTimer);
+    toastHost.replaceChildren();
+    activeCelebrations = [];
+    showCelebrations();
+  }
+
+  function showCelebrations() {
+    if (!toastHost || !waiting.size || document.hidden || document.querySelector("dialog[open]")) return;
+    const fresh = Array.from(waiting.values());
+    waiting.clear();
+    const keys = fresh.map((badge) => badge.award_key);
+    keys.forEach((key) => shown.add(key));
+    if (!activeCelebrations.length) {
+      const toast = document.createElement("div");
+      toast.className = "badge-toast";
+      const copy = document.createElement("div");
+      const link = document.createElement("a");
+      link.href = "/badges";
+      copy.append(document.createElement("strong"), link);
+      const close = document.createElement("button");
+      close.type = "button";
+      close.textContent = "×";
+      close.addEventListener("click", dismissToast);
+      toast.append(copy, close);
+      toastHost.replaceChildren(toast);
+      window.InterviewSoundFX?.playCelebrate?.();
+    }
+    const merged = new Map([...activeCelebrations, ...fresh].map((badge) => [badge.id, badge]));
+    activeCelebrations = Array.from(merged.values());
+    updateCelebrationText();
+    window.clearTimeout(dismissTimer);
+    dismissTimer = window.setTimeout(() => {
+      if (!toastHost.matches(":hover, :focus-within")) dismissToast();
+    }, 9000);
+    // Keep the queue intact on the server if delivery fails. Never ack a newer tier.
+    fetch("/badges/celebrations/ack", {
+      method: "POST", keepalive: true,
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ award_keys: keys }),
+    }).catch(() => {});
+  }
+
+  if (toastHost) {
+    document.addEventListener("close", showCelebrations, true);
+    document.addEventListener("visibilitychange", showCelebrations);
+  }
+
   document.addEventListener?.("ui:locale-changed", () => {
     isEn = Boolean(document.documentElement) && document.documentElement.lang === "en";
     renderUnread();
     renderAccountLabels();
     renderDemoTooltips();
+    updateCelebrationText();
   });
 
-  if (links.length && badges.length && typeof fetch === "function") {
-    fetch("/notifications/unread-count", {
+  function refreshNotifications() {
+    return fetch("/notifications/unread-count", {
       headers: { Accept: "application/json" },
       cache: "no-store",
     })
@@ -230,7 +338,7 @@
         if (!response.ok) throw new Error("Notification count is unavailable.");
         return payload;
       })
-      .then(({ count }) => {
+      .then(({ count, celebrations = [] }) => {
         const unread = Number.isInteger(count) && count > 0 ? count : 0;
         unreadCount = unread;
         for (const badge of badges) {
@@ -238,10 +346,23 @@
           badge.textContent = unread > 99 ? "99+" : String(unread);
         }
         renderUnread();
+        if (toastHost) {
+          for (const badge of celebrations) {
+            if (!shown.has(badge.award_key)) waiting.set(badge.id, badge);
+          }
+          showCelebrations();
+        }
       })
       .catch(() => {
         for (const badge of badges) badge.hidden = true;
       });
+  }
+
+  if (links.length && badges.length && typeof fetch === "function") {
+    let pending = refreshNotifications();
+    document.addEventListener?.("ui:check-celebrations", () => {
+      pending = pending.then(refreshNotifications);
+    });
   }
 
   const ownerPills = queryAll("[data-session-owner-pill]");
@@ -331,28 +452,21 @@
       const name = String(data.display_name).trim();
       const initial = String(data.initial || name.slice(0, 1)).toUpperCase();
       currentAccountName = name;
-      const accountLabel = isEn ? `Account: ${name}` : `Tài khoản: ${name}`;
+      // A pin action may have completed before this initial request.
+      if (currentPinnedBadge === undefined) currentPinnedBadge = data.pinned_badge || null;
+      renderAccountLabels();
       for (const pill of ownerPills) {
-        pill.setAttribute("title", accountLabel);
-        pill.setAttribute("aria-label", accountLabel);
         const avatar =
           (typeof pill.querySelector === "function" &&
             pill.querySelector("[data-session-owner-avatar]")) ||
           fallbackAvatar;
-        const title =
-          (typeof pill.querySelector === "function" &&
-            pill.querySelector("[data-session-owner-title]")) ||
-          fallbackTitle;
         if (avatar) {
           avatar.textContent = initial;
           avatar.classList?.add?.("is-user-initial");
         }
-        if (title) title.textContent = name;
       }
       const dashAvatar = document.querySelector?.("[data-dash-avatar]");
-      const dashName = document.querySelector?.("[data-dash-name]");
       if (dashAvatar) dashAvatar.textContent = initial;
-      if (dashName) dashName.textContent = name;
     })
     .catch(() => {
       // Keep fallback account label if auth status cannot be refreshed temporarily.

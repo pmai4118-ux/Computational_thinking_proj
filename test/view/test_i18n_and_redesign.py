@@ -145,7 +145,8 @@ def test_notifications_page_renders_in_vi_and_en_with_search_clear(tmp_path: Pat
         markup = re.sub(r"<script\b[^>]*>[\s\S]*?</script>", "", en_dash.text, flags=re.I)
         assert 'href="/learning-path' not in markup
         assert "Personalized Roadmap" not in markup
-        assert "0/7 days this week" in markup
+        assert "No practice yet this week" in markup
+        assert 'class="dash-week-bar"' not in markup
 
         en_replays = client.get("/replays")
         assert en_replays.status_code == 200

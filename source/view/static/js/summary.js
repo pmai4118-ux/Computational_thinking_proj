@@ -26,6 +26,7 @@
   const gapsEmpty = document.querySelector("#gaps-empty");
   const gapsPriorityReason = document.querySelector("#gaps-priority-reason");
   let pollTimer = null;
+  let lastSummaryPending = false;
   let loadingSummary = false;
   let refreshRequested = false;
   let previousCompletedCount = -1;
@@ -1005,10 +1006,15 @@
     errorBox.hidden = true;
     try {
       const payload = await api.getSessionSummary(sessionId);
+      const hadPending = lastSummaryPending;
       renderSummary(payload);
-      if (payload.state !== "expired" && (payload.outcomes || []).some(
+      lastSummaryPending = (payload.outcomes || []).some(
         (item) => item.evaluation_status === "pending" || item.evaluation_status === "processing"
-      )) {
+      );
+      if (hadPending && !lastSummaryPending && payload.completed_question_count > 0) {
+        document.dispatchEvent(new CustomEvent("ui:check-celebrations"));
+      }
+      if (payload.state !== "expired" && lastSummaryPending) {
         pollTimer = window.setTimeout(() => loadSummary(true), 5000);
       }
     } catch (error) {

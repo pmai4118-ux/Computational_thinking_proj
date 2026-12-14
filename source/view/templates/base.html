@@ -209,7 +209,7 @@
                {% if current_nav == 'notifications' %}aria-current="page"{% endif %}>
               {{ icon('bell', 18, 'v2-nav-icon') }}
               <span data-i18n="header.notifications">{{ t('header.notifications') }}</span>
-              <span class="notification-count-badge" data-notification-count aria-live="polite" hidden>0</span>
+              <span class="notification-count-badge" data-notification-count aria-hidden="true" hidden>0</span>
             </a>
           {% endif %}
 
@@ -238,6 +238,7 @@
                 <span class="session-owner-pill__title" data-session-owner-title>{{ display_name | default(t('header.account'), true) }}</span>
                 <span class="v2-account-chip__sub" data-i18n-phrase="{{ 'Cài đặt & mục tiêu' }}">{{ 'Cài đặt & mục tiêu' | tr }}</span>
               </span>
+              <img class="v2-account-chip__medal" data-pinned-medal width="34" height="39" alt="" hidden>
             </a>
           {% elif not is_auth_page %}
             {% set guest_next = (request.url.path if request is defined else '/question-bank') | urlencode %}
@@ -351,7 +352,7 @@
                  data-i18n-aria-label="header.notifications"
                  {% if current_nav == 'notifications' %}aria-current="page"{% endif %}>
                 {{ icon('bell', 18) }}
-                <span class="notification-count-badge" data-notification-count aria-live="polite" hidden>0</span>
+                <span class="notification-count-badge" data-notification-count aria-hidden="true" hidden>0</span>
               </a>
               <a class="v2-mobile-icon-btn v2-mobile-avatar{% if current_nav == 'account' %} is-active{% endif %}"
                  href="/auth/account"
@@ -445,6 +446,10 @@
   <script src="/static/js/sound_fx.js?v={{ asset_v }}" defer></script>
   <script src="/static/js/ux.js?v={{ asset_v }}" defer></script>
   {% if show_auth_controls and not is_focus_mode %}
+  <span class="sr-only" role="status" aria-atomic="true" data-notification-sr-status></span>
+  {% if current_nav != 'badges' %}
+    <div class="badge-toast-host" data-badge-toast-host aria-live="polite" aria-atomic="true"></div>
+  {% endif %}
   <script src="/static/js/notifications.js?v={{ asset_v }}" defer></script>
   {% endif %}
   {% block overlays %}{% endblock %}
