@@ -287,10 +287,14 @@ body.dashboard-body .dash-ring-trigger {
   border-radius: 50%;
   background: transparent;
   color: inherit;
-  cursor: pointer;
+  cursor: default;
   user-select: none;
   touch-action: manipulation;
   transition: transform 150ms ease;
+}
+
+body.dashboard-body button.dash-ring-trigger {
+  cursor: pointer;
 }
 
 body.dashboard-body .dash-ring-trigger:focus-visible {

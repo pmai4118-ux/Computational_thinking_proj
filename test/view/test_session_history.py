@@ -126,6 +126,10 @@ def test_full_history_is_newest_first_and_does_not_leak_another_owners_sessions(
     assert HistoryRows(page.text).ids == list(reversed(ids))
     assert "Lịch sử phiên phỏng vấn" in page.text
     assert 'href="/history" aria-current="page"' in page.text
+    assert 'data-history-filter="all"' in page.text
+    assert 'data-history-filter="active"' in page.text
+    assert 'data-history-filter="completed"' in page.text
+    assert 'data-history-filter="early"' not in page.text
     assert "data-history-all" not in page.text
     assert '<progress aria-hidden="true"' not in page.text
     with TestClient(ui_client.app) as stranger:

@@ -232,8 +232,9 @@
       Number((useFamilies ? item.family_solved : item.solved) ?? item.solved ?? 0),
     );
     const svg = $("[data-dash-ring-svg]");
+    const hasRubricTab = Boolean($('[data-dash-progress-tab="rubric"]') && $("[data-dash-rubric-panel]"));
 
-    // Allocate horseshoe sweep across tiers (Solved tab) or single Cobalt arc (Rubric tab)
+    // Allocate horseshoe sweep across tiers (Solved view) or single Cobalt arc when rubric tab exists
     if (svg && document.createElementNS) {
       const cx = 100;
       const cy = 100;
@@ -241,7 +242,7 @@
       const startDeg = 136;
       const totalSweep = 268;
       const frag = document.createDocumentFragment();
-      const showRubricArc = activeProgressTab === "rubric";
+      const showRubricArc = hasRubricTab && activeProgressTab === "rubric";
 
       if (showRubricArc) {
         frag.append(svgEl("path", {
@@ -421,24 +422,29 @@
     // Update ringTrigger accessible name cleanly without opposing verb + aria-pressed contradiction
     const ringBtn = $("[data-dash-ring-trigger]");
     if (ringBtn) {
-      let rubricAria = notScoredLabel;
-      if (hasAvg) {
-        rubricAria = `${clampedAvgStr}% (${scoredText}${unresolvedCount > 0 ? `, ${unresolvedText}` : ""})`;
-      } else if (pendingCount > 0) {
-        rubricAria = pendingText;
-      } else if (unresolvedCount > 0) {
-        rubricAria = `${insufficientLabel} (${unresolvedText})`;
+      if (hasRubricTab) {
+        let rubricAria = notScoredLabel;
+        if (hasAvg) {
+          rubricAria = `${clampedAvgStr}% (${scoredText}${unresolvedCount > 0 ? `, ${unresolvedText}` : ""})`;
+        } else if (pendingCount > 0) {
+          rubricAria = pendingText;
+        } else if (unresolvedCount > 0) {
+          rubricAria = `${insufficientLabel} (${unresolvedText})`;
+        }
+        ringBtn.setAttribute(
+          "aria-label",
+          ui(
+            "dash.ring_aria_summary",
+            isEn
+              ? `Rubric score gauge view — Solved ${solvedCount}/${bankTotal}, ${attCount} attempting, Average rubric score: ${rubricAria}`
+              : `Chế độ điểm rubric trên vòng tiến độ — Đã giải ${solvedCount}/${bankTotal}, ${attCount} đang làm, Điểm rubric trung bình: ${rubricAria}`,
+            { solved: solvedCount, total: bankTotal, attempting: attCount, rubric: rubricAria },
+          ),
+        );
+      } else {
+        const solvedWord = ui("dash.stats_solved", isEn ? "Solved" : "Đã giải");
+        ringBtn.setAttribute("aria-label", `${solvedCount} / ${bankTotal} ${solvedWord}`);
       }
-      ringBtn.setAttribute(
-        "aria-label",
-        ui(
-          "dash.ring_aria_summary",
-          isEn
-            ? `Rubric score gauge view — Solved ${solvedCount}/${bankTotal}, ${attCount} attempting, Average rubric score: ${rubricAria}`
-            : `Chế độ điểm rubric trên vòng tiến độ — Đã giải ${solvedCount}/${bankTotal}, ${attCount} đang làm, Điểm rubric trung bình: ${rubricAria}`,
-          { solved: solvedCount, total: bankTotal, attempting: attCount, rubric: rubricAria },
-        ),
-      );
     }
 
     // 4 Difficulty Tiles (keep all 4 rendered; compact "Chưa mở" / "Upcoming" for total === 0)
@@ -1097,18 +1103,21 @@
   const diffPanel = $("[data-dash-diff-list]");
   const rubricPanel = $("[data-dash-rubric-panel]");
   const ringTrigger = $("[data-dash-ring-trigger]");
+  const hasRubricView = Boolean(rubricPanel && $('[data-dash-progress-tab="rubric"]'));
 
   function syncProgressView() {
-    const showRubric = activeProgressTab === "rubric" || ringHoverPreview;
+    const showRubric = hasRubricView && (activeProgressTab === "rubric" || ringHoverPreview);
     if (ringTrigger) {
       const solvedView = $("[data-dash-ring-solved-view]");
       const rubricView = $("[data-dash-ring-rubric-view]");
       ringTrigger.classList.toggle("is-rubric-view", showRubric);
-      ringTrigger.setAttribute("aria-pressed", String(activeProgressTab === "rubric"));
+      if (hasRubricView && ringTrigger.tagName === "BUTTON") {
+        ringTrigger.setAttribute("aria-pressed", String(activeProgressTab === "rubric"));
+      }
       solvedView?.setAttribute("aria-hidden", String(showRubric));
       rubricView?.setAttribute("aria-hidden", String(!showRubric));
     }
-    if (progressTabs.length) {
+    if (progressTabs.length && hasRubricView) {
       progressTabs.forEach((tab) => {
         const isActive = tab.dataset.dashProgressTab === activeProgressTab;
         tab.classList.toggle("is-active", isActive);
@@ -1121,32 +1130,34 @@
   }
 
   function setProgressTab(nextTab) {
-    activeProgressTab = nextTab === "rubric" ? "rubric" : "solved";
+    activeProgressTab = hasRubricView && nextTab === "rubric" ? "rubric" : "solved";
     ringRubricPinned = activeProgressTab === "rubric";
     ringHoverPreview = false;
     syncProgressView();
     if (state?.kpis) renderStatsCard(state.kpis);
   }
 
-  progressTabs.forEach((tab, index) => {
-    tab.addEventListener("click", () => {
-      setProgressTab(tab.dataset.dashProgressTab);
+  if (hasRubricView) {
+    progressTabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => {
+        setProgressTab(tab.dataset.dashProgressTab);
+      });
+      tab.addEventListener("keydown", (event) => {
+        const count = progressTabs.length;
+        const positions = {
+          ArrowLeft: (index + count - 1) % count, ArrowRight: (index + 1) % count,
+          Home: 0, End: count - 1,
+        };
+        if (!Object.hasOwn(positions, event.key)) return;
+        event.preventDefault();
+        const next = progressTabs[positions[event.key]];
+        setProgressTab(next.dataset.dashProgressTab);
+        next.focus();
+      });
     });
-    tab.addEventListener("keydown", (event) => {
-      const count = progressTabs.length;
-      const positions = {
-        ArrowLeft: (index + count - 1) % count, ArrowRight: (index + 1) % count,
-        Home: 0, End: count - 1,
-      };
-      if (!Object.hasOwn(positions, event.key)) return;
-      event.preventDefault();
-      const next = progressTabs[positions[event.key]];
-      setProgressTab(next.dataset.dashProgressTab);
-      next.focus();
-    });
-  });
+  }
 
-  if (ringTrigger) {
+  if (ringTrigger && hasRubricView) {
     const isFinePointer = (ev) => {
       if (ev && typeof ev.pointerType === "string" && ev.pointerType) {
         return ev.pointerType === "mouse";

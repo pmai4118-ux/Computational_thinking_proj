@@ -31,9 +31,6 @@
             <button type="button" class="history-filter-chip" data-history-filter="completed" aria-pressed="false">
               <span data-i18n-phrase="Đã hoàn thành">{{ 'Đã hoàn thành' | tr }}</span>
             </button>
-            <button type="button" class="history-filter-chip" data-history-filter="early" aria-pressed="false">
-              <span data-i18n-phrase="Kết thúc sớm">{{ 'Kết thúc sớm' | tr }}</span>
-            </button>
           </div>
           {% if history_total is defined %}
             <span class="v2-history-count-label" data-history-count aria-live="polite">{{ sessions|length }} {{ 'sessions' if current_lang() == 'en' else 'phiên' }}</span>

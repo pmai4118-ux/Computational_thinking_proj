@@ -74,6 +74,10 @@ def test_dashboard_empty_state_top_navigation_and_three_card_layout(tmp_path: Pa
         assert 'href="/dashboard" aria-current="page"' in page.text
         assert "data-dash-stats-card" in page.text
         assert "data-dash-ring-trigger" in page.text
+        assert "dash-progress-tabs" not in page.text
+        assert "dash-tab-rubric" not in page.text
+        assert "dash-panel-rubric" not in page.text
+        assert "data-dash-ring-rubric-view" not in page.text
         assert "Nền tảng" in page.text
         assert "Vận dụng" in page.text
         assert "Trung bình" in page.text

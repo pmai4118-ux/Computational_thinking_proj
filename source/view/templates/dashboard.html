@@ -147,9 +147,9 @@
     {% endif %}
   </section>
 
-  <!-- 2. Row 1 — Tổng quan tiến độ (Left: Question Progress / Rubric Tabs | Right: Streak + Recent Gaps) -->
+  <!-- 2. Row 1 — Tổng quan tiến độ (Left: Question Progress | Right: Streak + Recent Gaps) -->
   <div class="dash-mid-grid">
-    <!-- Left Card: Tiến độ câu hỏi (V3 segmented tabs: Số câu đã giải | Điểm rubric) -->
+    <!-- Left Card: Tiến độ câu hỏi -->
     <section class="card dash-stats-card" aria-labelledby="dash-stats-heading" data-dash-stats-card>
       <div class="dash-card-head">
         <h2 id="dash-stats-heading" data-i18n="dash.progress_title">{{ t('dash.progress_title') }}</h2>
@@ -159,48 +159,11 @@
         </a>
       </div>
 
-      <div class="dash-progress-tabs" role="tablist" aria-label="{{ t('dash.stats_heading') }}">
-        <button type="button"
-                class="dash-progress-tab is-active"
-                role="tab"
-                id="dash-tab-solved"
-                aria-selected="true"
-                aria-controls="dash-panel-solved"
-                data-dash-progress-tab="solved"
-                data-i18n="dash.progress_tab_solved">
-          {{ t('dash.progress_tab_solved') }}
-        </button>
-        <button type="button"
-                class="dash-progress-tab"
-                role="tab"
-                id="dash-tab-rubric"
-                aria-selected="false"
-                tabindex="-1"
-                aria-controls="dash-panel-rubric"
-                data-dash-progress-tab="rubric"
-                data-i18n="dash.stats_rubric">
-          {{ t('dash.stats_rubric') }}
-        </button>
-      </div>
-
-      {% if k.rubric_average_percent is not none %}
-        {% set rubric_aria_text = ("%.1f"|format(k.rubric_average_percent)) ~ '%' %}
-      {% elif k.pending_evaluations_count > 0 %}
-        {% set rubric_aria_text = t('dash.pending_count', n=k.pending_evaluations_count) %}
-      {% elif k.unresolved_evaluations_count > 0 %}
-        {% set rubric_aria_text = t('dash.stats_insufficient') %}
-      {% else %}
-        {% set rubric_aria_text = t('dash.stats_not_scored') %}
-      {% endif %}
-
       <div class="dash-stats-layout">
-        <button type="button"
-                class="dash-ring-trigger"
-                data-dash-ring-trigger
-                aria-pressed="false"
-                aria-label="{{ t('dash.ring_aria_summary', solved=fam_solved, total=fam_total, attempting=fam_attempting, rubric=rubric_aria_text) }}"
-                title="{{ t('dash.stats_toggle_hint') }}"
-                data-i18n-title="dash.stats_toggle_hint">
+        <div class="dash-ring-trigger"
+             data-dash-ring-trigger
+             role="img"
+             aria-label="{{ fam_solved }} / {{ fam_total }} {{ t('dash.stats_solved') }}">
           <svg class="dash-ring-svg" viewBox="0 0 200 200" width="160" height="160" aria-hidden="true" data-dash-ring-svg></svg>
 
           <span class="dash-ring-center" data-dash-ring-solved-view>
@@ -211,30 +174,9 @@
               <span data-i18n="dash.stats_solved">{{ t('dash.stats_solved') }}</span>
             </span>
           </span>
+        </div>
 
-          <span class="dash-ring-center dash-ring-center--rubric" data-dash-ring-rubric-view aria-hidden="true">
-            <span class="dash-ring-primary" data-dash-rubric-display>
-              {% if k.rubric_average_percent is not none %}
-                <strong class="dash-ring-big">{{ "%.0f"|format(k.rubric_average_percent) }}%</strong>
-              {% else %}
-                <strong class="dash-ring-big">—</strong>
-              {% endif %}
-            </span>
-            <span class="dash-ring-sub" data-dash-rubric-sub>
-              {% if k.rubric_average_percent is not none %}
-                <span data-i18n="dash.rubric_avg_short">{{ t('dash.rubric_avg_short') }}</span>
-              {% elif k.pending_evaluations_count > 0 %}
-                <span>{{ t('dash.pending_count', n=k.pending_evaluations_count) }}</span>
-              {% elif k.unresolved_evaluations_count > 0 %}
-                <span data-i18n="dash.stats_insufficient">{{ t('dash.stats_insufficient') }}</span>
-              {% else %}
-                <span data-i18n="dash.stats_not_scored">{{ t('dash.stats_not_scored') }}</span>
-              {% endif %}
-            </span>
-          </span>
-        </button>
-
-        <!-- Right side of Progress Card: Solved Difficulty Breakdown (Tab 1) -->
+        <!-- Right side of Progress Card: Solved Difficulty Breakdown -->
         <div id="dash-panel-solved"
              class="dash-diff-list"
              role="list"
@@ -263,24 +205,6 @@
               {% endif %}
             </div>
           {% endfor %}
-        </div>
-
-        <!-- Right side of Progress Card: Rubric Score Interpretation (Tab 2 — V3_progress_rubric.png) -->
-        <div id="dash-panel-rubric" class="dash-rubric-panel" role="tabpanel" aria-labelledby="dash-tab-rubric" data-dash-rubric-panel hidden>
-          <p class="dash-rubric-panel__title" data-dash-rubric-count>
-            {% if k.decidable_evaluations_count > 0 %}
-              {{ t('dash.scored_count', n=k.decidable_evaluations_count) }}
-            {% else %}
-              {{ t('dash.stats_not_scored') }}
-            {% endif %}
-          </p>
-          {% if k.rubric_average_percent is not none %}
-            <p class="dash-rubric-panel__desc" data-dash-rubric-note data-i18n="dash.rubric_note_scored">{{ t('dash.rubric_note_scored') }}</p>
-          {% elif k.unresolved_evaluations_count > 0 %}
-            <p class="dash-rubric-panel__desc" data-dash-rubric-note data-i18n="dash.rubric_note_unresolved">{{ t('dash.rubric_note_unresolved') }}</p>
-          {% else %}
-            <p class="dash-rubric-panel__desc" data-dash-rubric-note data-i18n="dash.rubric_note_empty">{{ t('dash.rubric_note_empty') }}</p>
-          {% endif %}
         </div>
       </div>
       <p class="dash-unique-note">{{ icon('info', 17) }} {{ t('goal.unique') }}</p>
