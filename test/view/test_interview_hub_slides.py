@@ -212,6 +212,142 @@ def test_jd_setup_hides_track_level_and_note_showing_only_language_selector(tmp_
         assert '<h3 id="summary-track-text">Java Backend</h3>' in visible_intern
         assert '<span id="summary-level-text" data-jd-level-label="Intern">Intern</span>' in visible_intern
 
+
+def test_jd_setup_interactive_skill_chips_and_strict_topic_exclusion_inclusion(tmp_path: Path) -> None:
+    from source.service.diagnostic_selection_service import _topic_question_ids_and_stems, _question_stem_key
+
+    with _make_client(tmp_path) as client:
+        created = client.post(
+            "/api/jd-analyses",
+            json={
+                "raw_text": (
+                    "Python Developer Fresher\n"
+                    "Yêu cầu:\n"
+                    "- Python cốt lõi, OOP, Type Hints\n"
+                    "- Asyncio, Concurrency & Python GIL\n"
+                    "- Bảo mật API, JWT, OAuth2, OWASP SQL injection\n"
+                    "- Cơ sở dữ liệu PostgreSQL, Schema & Indexing\n"
+                    "- Kiểm thử tự động Pytest & Code Review\n"
+                ),
+                "title": "Python Developer Fresher",
+                "ai_mode": "deterministic_only",
+            },
+        )
+        assert created.status_code == 201, created.text
+        analysis_id = created.json()["analysis_id"]
+
+        # 1. Setup page renders interactive chips with leading "×" and hidden excluded tray.
+        page = client.get(f"/setup?jd_analysis_id={analysis_id}&lang=vi")
+        assert page.status_code == 200
+        visible = re.sub(r"<script\b[^>]*>.*?</script>", "", page.text, flags=re.S)
+        assert "data-jd-included-list" in visible
+        assert "data-jd-excluded-box" in visible
+        assert 'id="jd-excluded-topics-input"' in visible
+        assert 'data-jd-topic-id="topic.python.core_oop_typing"' in visible
+        assert 'data-jd-topic-id="topic.python.async_concurrency_gil"' in visible
+        assert 'data-jd-topic-id="topic.security.auth_jwt_owasp"' in visible
+        assert 'data-jd-topic-id="topic.db.sql_schema_indexing"' in visible
+        assert 'data-jd-topic-id="topic.testing.pytest_verification"' in visible
+        assert '<span class="v2-setup-jd-strip__chip-icon" aria-hidden="true">×</span>' in visible
+        assert "Kỹ năng đã bỏ:" in visible
+
+        # Helper to inspect all question IDs in a created session via repo.
+        def session_qids(session_id: str) -> list[str]:
+            sess = client.app.state.container.session_repo.get_session(session_id)
+            assert sess is not None
+            return [str(ref.id) for ref in sess.question_refs]
+
+        def topic_matches(qids: list[str], topic_id: str) -> list[str]:
+            t_qids, t_stems = _topic_question_ids_and_stems(topic_id)
+            return [
+                qid for qid in qids
+                if qid in t_qids or _question_stem_key(qid) in t_stems
+            ]
+
+        # 2. Default (no excluded topics): 7 questions covering every JD priority topic.
+        default_res = client.post(
+            "/api/sessions",
+            json={
+                "role": "backend_developer",
+                "level": "fresher",
+                "language": "vi",
+                "track": "python_backend",
+                "evaluation_timing": "after_session",
+                "jd_analysis_id": analysis_id,
+            },
+        )
+        assert default_res.status_code == 201, default_res.text
+        default_qids = session_qids(default_res.json()["session_id"])
+        assert len(default_qids) == 7
+        for tid in (
+            "topic.python.core_oop_typing",
+            "topic.python.async_concurrency_gil",
+            "topic.security.auth_jwt_owasp",
+            "topic.db.sql_schema_indexing",
+            "topic.testing.pytest_verification",
+        ):
+            assert topic_matches(default_qids, tid), f"Default JD session missing included topic {tid}: {default_qids}"
+
+        # 3. Exclude Asyncio + Security via API -> ZERO questions from excluded topics, ALL kept topics present.
+        excluded = ["topic.python.async_concurrency_gil", "topic.security.auth_jwt_owasp"]
+        kept = [
+            "topic.python.core_oop_typing",
+            "topic.db.sql_schema_indexing",
+            "topic.testing.pytest_verification",
+        ]
+        filtered_res = client.post(
+            "/api/sessions",
+            json={
+                "role": "backend_developer",
+                "level": "fresher",
+                "language": "vi",
+                "track": "python_backend",
+                "evaluation_timing": "after_session",
+                "jd_analysis_id": analysis_id,
+                "excluded_jd_topic_ids": excluded,
+            },
+        )
+        assert filtered_res.status_code == 201, filtered_res.text
+        filtered_qids = session_qids(filtered_res.json()["session_id"])
+        assert len(filtered_qids) == 7
+        for tid in excluded:
+            assert not topic_matches(filtered_qids, tid), (
+                f"Excluded topic {tid} leaked into session: {topic_matches(filtered_qids, tid)}"
+            )
+        for tid in kept:
+            assert topic_matches(filtered_qids, tid), (
+                f"Kept topic {tid} missing from filtered session: {filtered_qids}"
+            )
+
+        # 4. Exclude Python Core + Asyncio via HTML POST /setup (English) -> strictly excluded in EN too.
+        form_excluded = ["topic.python.core_oop_typing", "topic.python.async_concurrency_gil"]
+        form_res = client.post(
+            "/setup",
+            data={
+                "session_kind": "standard",
+                "role": "backend_developer",
+                "jd_analysis_id": analysis_id,
+                "track": "python_backend",
+                "level": "fresher",
+                "language": "en",
+                "evaluation_timing": "after_session",
+                "excluded_jd_topic_ids": ",".join(form_excluded),
+            },
+            follow_redirects=False,
+        )
+        assert form_res.status_code == 303
+        en_sid = form_res.headers["location"].rsplit("/", 1)[-1]
+        en_qids = session_qids(en_sid)
+        assert len(en_qids) == 7
+        for tid in form_excluded:
+            assert not topic_matches(en_qids, tid), (
+                f"Excluded topic {tid} leaked into EN form session: {topic_matches(en_qids, tid)}"
+            )
+        for tid in ("topic.security.auth_jwt_owasp", "topic.db.sql_schema_indexing", "topic.testing.pytest_verification"):
+            assert topic_matches(en_qids, tid), (
+                f"Kept topic {tid} missing from EN form session: {en_qids}"
+            )
+
         # Submitting JD setup form with English selected creates a 7-question English JD session.
         started = client.post(
             "/setup",

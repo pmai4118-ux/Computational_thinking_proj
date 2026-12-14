@@ -203,6 +203,7 @@ class InterviewController:
                 session_kind=request_dto.session_kind,
                 target_question_count=request_dto.target_question_count,
                 jd_analysis_id=request_dto.jd_analysis_id,
+                excluded_jd_topic_ids=request_dto.excluded_jd_topic_ids,
                 blueprint_id=request_dto.blueprint_id,
                 evaluation_timing=request_dto.evaluation_timing,
             )
@@ -244,6 +245,7 @@ class InterviewController:
         session_kind: str | None = None,
         target_question_count: int | None = None,
         jd_analysis_id: str | None = None,
+        excluded_jd_topic_ids: tuple[str, ...] | list[str] = (),
     ) -> SessionViewDTO:
         """Validate setup form values, then coordinate session creation."""
         try:
@@ -256,6 +258,7 @@ class InterviewController:
                 session_kind=session_kind if session_kind and session_kind.strip() else None,
                 target_question_count=target_question_count,
                 jd_analysis_id=jd_analysis_id if jd_analysis_id and jd_analysis_id.strip() else None,
+                excluded_jd_topic_ids=tuple(excluded_jd_topic_ids),
             )
         except ValidationError as error:
             field_errors = {

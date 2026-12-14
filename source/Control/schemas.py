@@ -231,7 +231,34 @@ class CreateSessionRequest(BaseModel):
     session_kind: SessionKind | None = None
     target_question_count: int | None = Field(default=None, ge=6, le=7)
     jd_analysis_id: str | None = None
+    excluded_jd_topic_ids: tuple[str, ...] = ()
     blueprint_id: str | None = None
+
+    @field_validator("excluded_jd_topic_ids", mode="before")
+    @classmethod
+    def _normalize_excluded_jd_topic_ids(cls, value: object) -> tuple[str, ...]:
+        if value is None or value == "":
+            return ()
+        if isinstance(value, str):
+            raw_items = [part for part in value.split(",")]
+        elif isinstance(value, (list, tuple, set)):
+            raw_items = [
+                part
+                for item in value
+                for part in (item.split(",") if isinstance(item, str) else [item])
+            ]
+        else:
+            raise ValueError("excluded_jd_topic_ids must be a list of topic IDs.")
+        seen: list[str] = []
+        for item in raw_items:
+            if not isinstance(item, str):
+                raise ValueError("Each excluded JD topic ID must be a string.")
+            cleaned = item.strip()
+            if cleaned and cleaned not in seen:
+                seen.append(cleaned)
+        if len(seen) > 50:
+            raise ValueError("excluded_jd_topic_ids cannot exceed 50 items.")
+        return tuple(seen)
 
 
 class SavedAnswerDTO(BaseModel):

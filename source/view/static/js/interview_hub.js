@@ -83,10 +83,75 @@
   window.addEventListener("scroll", updateJump, { passive: true });
   window.addEventListener("resize", updateJump);
   window.__I18N__.registerGuard(() => !submitting);
+  const includedList = document.querySelector("[data-jd-included-list]");
+  const includedEmpty = document.querySelector("[data-jd-included-empty]");
+  const excludedBox = document.querySelector("[data-jd-excluded-box]");
+  const excludedList = document.querySelector("[data-jd-excluded-list]");
+  const excludedInput = document.querySelector("#jd-excluded-topics-input");
+
+  function syncJdTopicUi() {
+    if (!includedList || !excludedBox || !excludedList) return;
+    const isEn = document.documentElement.lang === "en";
+    const activeChips = Array.from(includedList.querySelectorAll("[data-jd-topic-chip]"));
+    const excludedChips = Array.from(excludedList.querySelectorAll("[data-jd-topic-chip]"));
+
+    activeChips.forEach(chip => {
+      const iconEl = chip.querySelector(".v2-setup-jd-strip__chip-icon");
+      if (iconEl) iconEl.textContent = "×";
+      chip.classList.add("v2-setup-jd-strip__chip--active");
+      chip.classList.remove("v2-setup-jd-strip__chip--excluded");
+      const text = chip.dataset.jdTopicLabel || chip.textContent.trim();
+      chip.setAttribute("aria-label", (isEn ? "Remove skill: " : "Bỏ kỹ năng: ") + text);
+    });
+
+    excludedChips.forEach(chip => {
+      const iconEl = chip.querySelector(".v2-setup-jd-strip__chip-icon");
+      if (iconEl) iconEl.textContent = "+";
+      chip.classList.remove("v2-setup-jd-strip__chip--active");
+      chip.classList.add("v2-setup-jd-strip__chip--excluded");
+      const text = chip.dataset.jdTopicLabel || chip.textContent.trim();
+      chip.setAttribute("aria-label", (isEn ? "Restore skill: " : "Thêm lại kỹ năng: ") + text);
+    });
+
+    if (includedEmpty) includedEmpty.hidden = activeChips.length > 0;
+    excludedBox.hidden = excludedChips.length === 0;
+
+    if (excludedInput) {
+      excludedInput.value = excludedChips
+        .map(chip => chip.dataset.jdTopicId || "")
+        .filter(Boolean)
+        .join(",");
+    }
+  }
+
+  function insertChipOrdered(container, chip, beforeNode) {
+    const order = Number(chip.dataset.jdTopicOrder ?? 0);
+    const siblings = Array.from(container.querySelectorAll("[data-jd-topic-chip]"));
+    const next = siblings.find(el => Number(el.dataset.jdTopicOrder ?? 0) > order) || beforeNode || null;
+    container.insertBefore(chip, next);
+  }
+
+  if (includedList && excludedList) {
+    const handleTopicToggle = event => {
+      const chip = event.target.closest("[data-jd-topic-chip]");
+      if (!chip) return;
+      if (includedList.contains(chip)) {
+        insertChipOrdered(excludedList, chip, null);
+      } else if (excludedList.contains(chip)) {
+        insertChipOrdered(includedList, chip, includedEmpty);
+      }
+      syncJdTopicUi();
+    };
+    includedList.addEventListener("click", handleTopicToggle);
+    excludedList.addEventListener("click", handleTopicToggle);
+    syncJdTopicUi();
+  }
+
   document.addEventListener("ui:locale-changed", () => {
     for (const node of document.querySelectorAll("[data-setup-bi-vi]")) {
       node.textContent = document.documentElement.lang === "en" ? node.dataset.setupBiEn : node.dataset.setupBiVi;
     }
+    syncJdTopicUi();
     refresh();
   });
   function busy(value) {
@@ -98,6 +163,7 @@
   window.addEventListener("pageshow", () => {
     activity?.stop();
     busy(false);
+    syncJdTopicUi();
     refresh();
     updateJump();
   });
@@ -109,7 +175,18 @@
     if (!api?.createSession) return; // Normal POST /setup remains available.
     event.preventDefault();
     if (submitting) return;
-    const payload = Object.fromEntries(new FormData(form));
+    const formData = new FormData(form);
+    const payload = Object.fromEntries(formData);
+    const excludedTopics = formData
+      .getAll("excluded_jd_topic_ids")
+      .flatMap(val => String(val).split(","))
+      .map(s => s.trim())
+      .filter(Boolean);
+    if (excludedTopics.length > 0) {
+      payload.excluded_jd_topic_ids = excludedTopics;
+    } else {
+      delete payload.excluded_jd_topic_ids;
+    }
     if (diagnostic) payload.target_question_count = 6;
     busy(true);
     apiErrorBox.hidden = true;

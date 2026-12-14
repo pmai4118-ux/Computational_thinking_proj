@@ -52,7 +52,30 @@
             <strong class="v2-setup-jd-strip__title" data-i18n-phrase="{{ 'Đang gắn trọng tâm từ bản phân tích JD' }}">{{ 'Đang gắn trọng tâm từ bản phân tích JD' | tr }}</strong>
           {% endif %}
         </div>
-        {% if jd_context and jd_context.priority_skills %}
+        {% if jd_context and jd_context.priority_skill_items %}
+          <div class="v2-setup-jd-strip__skills" data-jd-included-list role="group" aria-label="{{ 'Priority skills' if active_lang == 'en' else 'Kỹ năng ưu tiên' }}">
+            <span class="v2-setup-jd-strip__skills-label" data-setup-bi-vi="Kỹ năng ưu tiên:" data-setup-bi-en="Priority skills:">{{ 'Priority skills:' if active_lang == 'en' else 'Kỹ năng ưu tiên:' }}</span>
+            {% for skill_item in jd_context.priority_skill_items %}
+              <button type="button"
+                      class="badge badge--neutral v2-setup-jd-strip__chip v2-setup-jd-strip__chip--active"
+                      data-jd-topic-chip
+                      data-jd-topic-id="{{ skill_item.topic_id }}"
+                      data-jd-topic-label="{{ skill_item.label }}"
+                      data-jd-topic-order="{{ loop.index0 }}"
+                      aria-label="{{ ('Remove skill: ' if active_lang == 'en' else 'Bỏ kỹ năng: ') ~ skill_item.label }}">
+                <span class="v2-setup-jd-strip__chip-icon" aria-hidden="true">×</span>
+                <span class="v2-setup-jd-strip__chip-text">{{ skill_item.label }}</span>
+              </button>
+            {% endfor %}
+            <span class="v2-setup-jd-strip__empty-hint" data-jd-included-empty hidden
+                  data-setup-bi-vi="Chưa chọn kỹ năng ưu tiên nào — bấm kỹ năng bên dưới để thêm lại."
+                  data-setup-bi-en="No priority skills selected — click a skill below to add it back.">{{ 'No priority skills selected — click a skill below to add it back.' if active_lang == 'en' else 'Chưa chọn kỹ năng ưu tiên nào — bấm kỹ năng bên dưới để thêm lại.' }}</span>
+          </div>
+          <div class="v2-setup-jd-strip__excluded" data-jd-excluded-box hidden role="group" aria-label="{{ 'Excluded skills' if active_lang == 'en' else 'Kỹ năng đã bỏ' }}">
+            <span class="v2-setup-jd-strip__skills-label" data-setup-bi-vi="Kỹ năng đã bỏ:" data-setup-bi-en="Excluded skills:">{{ 'Excluded skills:' if active_lang == 'en' else 'Kỹ năng đã bỏ:' }}</span>
+            <div class="v2-setup-jd-strip__excluded-list" data-jd-excluded-list></div>
+          </div>
+        {% elif jd_context and jd_context.priority_skills %}
           <div class="v2-setup-jd-strip__skills">
             <span class="v2-setup-jd-strip__skills-label" data-setup-bi-vi="Kỹ năng ưu tiên:" data-setup-bi-en="Priority skills:">{{ 'Priority skills:' if active_lang == 'en' else 'Kỹ năng ưu tiên:' }}</span>
             {% for skill_chip in jd_context.priority_skills %}
@@ -111,6 +134,7 @@
     <input type="hidden" name="role" id="role-select" value="backend_developer">
     {% if jd_analysis_id and not is_diagnostic %}
       <input type="hidden" name="jd_analysis_id" id="jd-analysis-id-input" value="{{ jd_analysis_id }}">
+      <input type="hidden" name="excluded_jd_topic_ids" id="jd-excluded-topics-input" value="">
     {% endif %}
     <section class="setup-config" aria-labelledby="configuration-heading">
       {% set is_jd_setup = (jd_analysis_id and not is_diagnostic) %}

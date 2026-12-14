@@ -61,12 +61,87 @@
 }
 
 .v2-setup-jd-strip__chip {
-  min-height: 24px;
-  padding: 2px 8px;
+  min-height: 26px;
+  padding: 3px 9px;
   border-radius: 6px;
   background: var(--bg-surface);
   border: 1px solid var(--border-default);
+  font-family: var(--font-sans);
   font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.35;
+}
+
+button.v2-setup-jd-strip__chip {
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+button.v2-setup-jd-strip__chip:focus-visible {
+  outline: 2px solid var(--primary-default);
+  outline-offset: 2px;
+}
+
+.v2-setup-jd-strip__chip-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text-secondary);
+}
+
+.v2-setup-jd-strip__chip--active:hover {
+  border-color: var(--color-danger, #c43d3d);
+  background: color-mix(in srgb, var(--color-danger, #c43d3d) 7%, var(--bg-surface));
+}
+
+.v2-setup-jd-strip__chip--active:hover .v2-setup-jd-strip__chip-icon {
+  color: var(--color-danger, #c43d3d);
+}
+
+.v2-setup-jd-strip__excluded {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px dashed var(--color-border-accent, var(--border-default));
+  background: color-mix(in srgb, var(--bg-surface) 74%, transparent);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.v2-setup-jd-strip__excluded-list {
+  display: contents;
+}
+
+.v2-setup-jd-strip__chip--excluded {
+  background: color-mix(in srgb, var(--bg-surface) 80%, transparent);
+  border-style: dashed;
+  color: var(--text-secondary);
+}
+
+.v2-setup-jd-strip__chip--excluded:hover {
+  border-style: solid;
+  border-color: var(--primary-default);
+  background: var(--bg-surface);
+  color: var(--primary-default);
+}
+
+.v2-setup-jd-strip__chip--excluded:hover .v2-setup-jd-strip__chip-icon {
+  color: var(--primary-default);
+}
+
+.v2-setup-jd-strip__empty-hint {
+  font-size: 0.78125rem;
+  color: var(--text-secondary);
+  font-style: italic;
 }
 
 .v2-setup-jd-strip__actions {

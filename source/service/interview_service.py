@@ -39,6 +39,7 @@ from source.service.diagnostic_selection_service import (
     JDSeedResolver,
     SUPPORTED_SESSION_LEVELS,
     SUPPORTED_TRACKS,
+    apply_jd_topic_exclusions,
     coerce_jd_session_seed,
     resolve_target_question_count,
 )
@@ -485,6 +486,7 @@ class InterviewService:
         target_question_count: int | None = None,
         jd_analysis_id: str | None = None,
         jd_seed: Any = None,
+        excluded_jd_topic_ids: Sequence[str] | None = None,
         blueprint_id: str | None = None,
         session_id: SessionId | None = None,
         evaluation_timing: EvaluationTiming = EvaluationTiming.PER_QUESTION,
@@ -527,6 +529,12 @@ class InterviewService:
                 jd_seed_resolver=self._jd_seed_resolver,
                 job_repo=self._job_repo,
             )
+            if resolved_jd_seed is not None:
+                resolved_jd_seed = apply_jd_topic_exclusions(
+                    resolved_jd_seed,
+                    excluded_jd_topic_ids,
+                    language=language,
+                )
             if track is None and resolved_jd_seed is not None and resolved_jd_seed.recommended_track in SUPPORTED_TRACKS:
                 resolved_track = str(resolved_jd_seed.recommended_track)
 

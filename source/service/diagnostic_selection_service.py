@@ -14,6 +14,7 @@ from source.Model.job_posting import JobAnalysisRecord
 from source.Model.question import Question
 from source.Model.repositories.interfaces import ContentRepository, JobPostingRepository
 from source.service.coverage import missing_slot_coverage, slot_accepts_question
+from source.service.jd_taxonomy import TOPIC_SPECS_BY_ID, get_topic_question_ids
 
 SKILL_PROGRAMMING = SkillId("skill.programming.code_semantics")
 SKILL_DATA_CONSISTENCY = SkillId("skill.backend.data_consistency")
@@ -100,6 +101,142 @@ class JDSessionSeed:
     nice_to_have_skills: tuple[SkillId, ...] = ()
     candidate_question_ids: frozenset[QuestionId] = frozenset()
     topic_keywords: frozenset[str] = frozenset()
+    included_topic_ids: tuple[str, ...] = ()
+    excluded_topic_ids: tuple[str, ...] = ()
+    excluded_question_ids: frozenset[QuestionId] = frozenset()
+    topic_question_map: Mapping[str, frozenset[QuestionId]] = field(default_factory=dict)
+
+
+_STEM_SUFFIX_RE = re.compile(r"\.(?:vi|en)\.v\d+$|\.v\d+$", re.I)
+
+# Unmapped bank questions whose core concept still belongs to an assessed JD topic
+# when a learner explicitly excludes that topic.
+_EXTRA_TOPIC_EXCLUSION_STEMS: Mapping[str, frozenset[str]] = {
+    "topic.python.core_oop_typing": frozenset(
+        {
+            "prog.bt.oop_encapsulation_property",
+            "review.bt.mutable_default_list",
+        }
+    ),
+}
+
+
+def _question_stem_key(question_id: str) -> str:
+    return _STEM_SUFFIX_RE.sub("", str(question_id).strip().lower())
+
+
+def _topic_question_ids_and_stems(topic_id: str) -> tuple[frozenset[QuestionId], frozenset[str]]:
+    spec = TOPIC_SPECS_BY_ID.get(topic_id)
+    if spec is None:
+        return (frozenset(), frozenset())
+    qids = frozenset(
+        (*get_topic_question_ids(spec, "vi"), *get_topic_question_ids(spec, "en"))
+    )
+    stems = frozenset(
+        {
+            *(_question_stem_key(str(qid)) for qid in qids),
+            *_EXTRA_TOPIC_EXCLUSION_STEMS.get(topic_id, frozenset()),
+        }
+    )
+    return (qids, stems)
+
+
+def apply_jd_topic_exclusions(
+    seed: JDSessionSeed,
+    excluded_topic_ids: Sequence[str] | None,
+    *,
+    language: str = "vi",
+) -> JDSessionSeed:
+    """Filter a JD session seed so excluded JD topics are hard-excluded and kept topics are prioritized."""
+    raw_excluded = tuple(
+        dict.fromkeys(
+            tid.strip()
+            for tid in (excluded_topic_ids or ())
+            if isinstance(tid, str) and tid.strip() in TOPIC_SPECS_BY_ID
+        )
+    )
+    excluded_set = frozenset(raw_excluded)
+
+    excluded_qids: set[QuestionId] = set(seed.excluded_question_ids)
+    excluded_stems: set[str] = {_question_stem_key(str(qid)) for qid in excluded_qids}
+    for tid in raw_excluded:
+        qids, stems = _topic_question_ids_and_stems(tid)
+        excluded_qids.update(qids)
+        excluded_stems.update(stems)
+        for extra_stem in _EXTRA_TOPIC_EXCLUSION_STEMS.get(tid, frozenset()):
+            excluded_qids.add(QuestionId(f"{extra_stem}.vi.v1"))
+            excluded_qids.add(QuestionId(f"{extra_stem}.en.v1"))
+            excluded_qids.add(QuestionId(f"{extra_stem}.v1"))
+
+    base_included = tuple(
+        tid
+        for tid in seed.included_topic_ids
+        if tid in TOPIC_SPECS_BY_ID and tid not in excluded_set
+    )
+
+    lang_key = "en" if language == "en" else "vi"
+    topic_qmap: dict[str, frozenset[QuestionId]] = {}
+    kept_candidate_qids: set[QuestionId] = set()
+    kept_skill_weights: dict[SkillId, float] = {}
+    kept_must_have: list[SkillId] = []
+    kept_keywords: set[str] = set()
+
+    for tid in base_included:
+        spec = TOPIC_SPECS_BY_ID[tid]
+        qids_all = (*get_topic_question_ids(spec, lang_key), *get_topic_question_ids(spec, "vi"), *get_topic_question_ids(spec, "en"))
+        allowed_for_topic = frozenset(
+            qid
+            for qid in qids_all
+            if qid not in excluded_qids and _question_stem_key(str(qid)) not in excluded_stems
+        )
+        if allowed_for_topic:
+            topic_qmap[tid] = allowed_for_topic
+            kept_candidate_qids.update(allowed_for_topic)
+        for sid in spec.related_skill_ids:
+            kept_skill_weights[sid] = kept_skill_weights.get(sid, 0.0) + 1.5
+            if sid not in kept_must_have:
+                kept_must_have.append(sid)
+        kept_keywords.update(_TOKEN_RE.findall(tid.lower().replace(".", " ")))
+        kept_keywords.update(_TOKEN_RE.findall(spec.label_en.lower()))
+
+    if not excluded_set:
+        merged_candidates = frozenset(seed.candidate_question_ids) | frozenset(kept_candidate_qids)
+        return JDSessionSeed(
+            analysis_id=seed.analysis_id,
+            recommended_track=seed.recommended_track,
+            skill_weights=seed.skill_weights,
+            must_have_skills=seed.must_have_skills,
+            nice_to_have_skills=seed.nice_to_have_skills,
+            candidate_question_ids=merged_candidates,
+            topic_keywords=seed.topic_keywords,
+            included_topic_ids=base_included,
+            excluded_topic_ids=(),
+            excluded_question_ids=frozenset(),
+            topic_question_map=topic_qmap,
+        )
+
+    filtered_candidates = (
+        frozenset(kept_candidate_qids)
+        if kept_candidate_qids
+        else frozenset(
+            qid
+            for qid in seed.candidate_question_ids
+            if qid not in excluded_qids and _question_stem_key(str(qid)) not in excluded_stems
+        )
+    )
+    return JDSessionSeed(
+        analysis_id=seed.analysis_id,
+        recommended_track=seed.recommended_track,
+        skill_weights=kept_skill_weights,
+        must_have_skills=tuple(kept_must_have),
+        nice_to_have_skills=(),
+        candidate_question_ids=filtered_candidates,
+        topic_keywords=frozenset(kept_keywords),
+        included_topic_ids=base_included,
+        excluded_topic_ids=raw_excluded,
+        excluded_question_ids=frozenset(excluded_qids),
+        topic_question_map=topic_qmap,
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -273,6 +410,13 @@ def coerce_jd_session_seed(
             QuestionId(str(q)) for q in (getter("candidate_question_ids", ()) or ())
         )
         topic_raw: list[str] = []
+        raw_topic_ids = tuple(
+            dict.fromkeys(
+                str(val).strip()
+                for val in (getter("topic_ids", ()) or ())
+                if str(val).strip() in TOPIC_SPECS_BY_ID
+            )
+        )
         for field_name in ("topic_ids", "topic_keywords", "keywords"):
             vals = getter(field_name, ()) or ()
             for val in vals:
@@ -285,6 +429,7 @@ def coerce_jd_session_seed(
             nice_to_have_skills=nice_to_have,
             candidate_question_ids=cand_qids,
             topic_keywords=frozenset(topic_raw),
+            included_topic_ids=raw_topic_ids,
         )
 
     if job_repo is not None:
@@ -670,15 +815,106 @@ class DiagnosticSelectionService:
             )
         blueprint_id = f"{base_bp}.en" if language == "en" else base_bp
 
+        # Hard-exclude questions belonging to any JD topics explicitly removed by the learner.
+        effective_eligible = list(eligible_questions)
+        if jd_seed is not None and jd_seed.excluded_question_ids:
+            excluded_stems = {_question_stem_key(str(qid)) for qid in jd_seed.excluded_question_ids}
+            non_excluded = [
+                q
+                for q in effective_eligible
+                if q.id not in jd_seed.excluded_question_ids
+                and _question_stem_key(str(q.id)) not in excluded_stems
+            ]
+            if len(non_excluded) >= target_count:
+                effective_eligible = non_excluded
+
         # Filter primary pool for Java Backend transferable questions when requested.
         if track == "java_backend":
-            primary_pool = [q for q in eligible_questions if is_java_transferable_question(q)]
+            primary_pool = [q for q in effective_eligible if is_java_transferable_question(q)]
         else:
-            primary_pool = list(eligible_questions)
+            primary_pool = list(effective_eligible)
+
+        # When JD exclusions remove topics from some pillar skills, relax affected slots so
+        # selection stays strictly inside the non-excluded pool and prioritizes kept JD topics.
+        if jd_seed is not None and jd_seed.excluded_topic_ids:
+            included_skills = tuple(
+                dict.fromkeys(
+                    sid
+                    for tid in jd_seed.included_topic_ids
+                    if tid in TOPIC_SPECS_BY_ID
+                    for sid in TOPIC_SPECS_BY_ID[tid].related_skill_ids
+                    if sid in SKILL_TO_CATEGORY
+                )
+            )
+            included_cats = tuple(dict.fromkeys(SKILL_TO_CATEGORY[s] for s in included_skills))
+            all_avail_cats = tuple(dict.fromkeys(q.category for q in primary_pool)) or tuple(CATEGORY_TO_SKILL.keys())
+            all_avail_skills = tuple(dict.fromkeys(CATEGORY_TO_SKILL[c] for c in all_avail_cats if c in CATEGORY_TO_SKILL)) or CANONICAL_SKILLS
+            has_replay = any(q.replay_grounding is not None for q in primary_pool)
+
+            focused_slots: list[SelectionSlotSpec] = []
+            for slot in slots:
+                slot_has_kept_skill = not included_skills or slot.skill_id in included_skills
+                if slot_has_kept_skill:
+                    focused_slots.append(
+                        SelectionSlotSpec(
+                            slot_id=slot.slot_id,
+                            category=slot.category,
+                            skill_id=slot.skill_id,
+                            allowed_categories=slot.allowed_categories,
+                            allowed_skill_ids=slot.allowed_skill_ids,
+                            preferred_difficulty=slot.preferred_difficulty,
+                            require_replay_grounding=slot.require_replay_grounding and has_replay,
+                        )
+                    )
+                else:
+                    focused_slots.append(
+                        SelectionSlotSpec(
+                            slot_id=slot.slot_id,
+                            category=included_cats[0] if included_cats else slot.category,
+                            skill_id=included_skills[0] if included_skills else slot.skill_id,
+                            allowed_categories=included_cats or all_avail_cats,
+                            allowed_skill_ids=included_skills or all_avail_skills,
+                            preferred_difficulty=slot.preferred_difficulty,
+                            require_replay_grounding=False,
+                        )
+                    )
+            candidate_slots = tuple(focused_slots)
+            if not missing_slot_coverage(candidate_slots, primary_pool):
+                slots = candidate_slots
+            elif missing_slot_coverage(slots, primary_pool):
+                slots = tuple(
+                    SelectionSlotSpec(
+                        slot_id=slot.slot_id,
+                        category=slot.category,
+                        skill_id=slot.skill_id,
+                        allowed_categories=all_avail_cats,
+                        allowed_skill_ids=all_avail_skills,
+                        preferred_difficulty=slot.preferred_difficulty,
+                        require_replay_grounding=False,
+                    )
+                    for slot in slots
+                )
 
         primary_ids = {q.id for q in primary_pool}
         using_fallback_pool = bool(missing_slot_coverage(slots, primary_pool))
-        working_pool = list(eligible_questions) if using_fallback_pool else primary_pool
+        working_pool = list(effective_eligible) if using_fallback_pool else primary_pool
+
+        # Map each candidate question to the included JD topics it covers (matched by ID or family stem).
+        included_topics_by_qid: dict[QuestionId, frozenset[str]] = {}
+        if jd_seed is not None and jd_seed.topic_question_map:
+            topic_stems = {
+                tid: {_question_stem_key(str(qid)) for qid in qids}
+                for tid, qids in jd_seed.topic_question_map.items()
+            }
+            for q in working_pool:
+                q_stem = _question_stem_key(str(q.id))
+                matched_tids = tuple(
+                    tid
+                    for tid, qids in jd_seed.topic_question_map.items()
+                    if q.id in qids or q_stem in topic_stems[tid]
+                )
+                if matched_tids:
+                    included_topics_by_qid[q.id] = frozenset(matched_tids)
 
         # Normalize JD skill weights w_tilde(s) in [1.0, 2.0].
         raw_jd_weights: dict[SkillId, float] = {s: 0.0 for s in CANONICAL_SKILLS}
@@ -711,10 +947,15 @@ class DiagnosticSelectionService:
                     )
                 )
 
-        max_per_category = 3 if jd_seed is not None else 2
+        max_per_category = (
+            target_count
+            if (jd_seed is not None and jd_seed.excluded_topic_ids)
+            else (3 if jd_seed is not None else 2)
+        )
         chosen: list[Question] = []
         chosen_ids: set[QuestionId] = set()
         chosen_clusters: set[str] = set()
+        covered_jd_topics: set[str] = set()
         skill_counts: dict[SkillId, int] = {s: 0 for s in CANONICAL_SKILLS}
         crit_counts: dict[str, int] = {}
         category_counts: dict[str, int] = {}
@@ -777,10 +1018,17 @@ class DiagnosticSelectionService:
                     and question.difficulty == slot.preferred_difficulty
                     else 0.0
                 )
-                # 5. JD topic/question overlap
+                # 5. JD topic/question overlap + active topic coverage bonus
                 psi_jd = 0.0
+                jd_topic_bonus = 0.0
                 if jd_seed is not None:
-                    if question.id in jd_seed.candidate_question_ids:
+                    q_inc_topics = included_topics_by_qid.get(question.id, frozenset())
+                    uncovered_inc = q_inc_topics - covered_jd_topics
+                    if uncovered_inc:
+                        jd_topic_bonus = 6.5 * min(2, len(uncovered_inc))
+                    elif q_inc_topics and jd_seed.excluded_topic_ids:
+                        jd_topic_bonus = 2.5
+                    if question.id in jd_seed.candidate_question_ids or q_inc_topics:
                         psi_jd = 1.0
                     elif jd_seed.topic_keywords:
                         q_tokens = question_concept_tokens(question)
@@ -798,6 +1046,7 @@ class DiagnosticSelectionService:
                     + 1.5 * delta_lesson
                     + 1.5 * phi_diff
                     + 2.5 * psi_jd
+                    + jd_topic_bonus
                     + primary_bonus
                     - 4.0 * exposure
                 )
@@ -838,6 +1087,7 @@ class DiagnosticSelectionService:
             for ct in crit_types_by_qid.get(picked.id, ()):
                 crit_counts[ct] = crit_counts.get(ct, 0) + 1
             covered_lessons.update(question_lesson_stages(picked, track))
+            covered_jd_topics.update(included_topics_by_qid.get(picked.id, ()))
 
         supplemented = sum(1 for q in chosen if q.id not in primary_ids)
         notice: str | None = None
@@ -875,6 +1125,7 @@ __all__ = [
     "SUPPORTED_TRACKS",
     "SelectionSlotSpec",
     "allocate_sainte_lague_slots",
+    "apply_jd_topic_exclusions",
     "coerce_jd_session_seed",
     "concept_cluster_for_question",
     "is_java_transferable_question",

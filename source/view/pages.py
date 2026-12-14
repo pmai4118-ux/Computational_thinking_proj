@@ -528,11 +528,28 @@ def _extract_jd_setup_context(detail: JobAnalysisDetailDTO) -> dict[str, object]
         else (meta.detected_seniority if meta is not None else "unspecified")
     ) or "unspecified"
 
-    priority_skills: list[str] = []
-    if pack is not None and pack.needs_training_items:
+    priority_skill_items: list[dict[str, str]] = []
+    seen_topic_ids: set[str] = set()
+    if pack is not None:
+        for item in pack.needs_training_items:
+            tid = str(getattr(item, "topic_id", "") or "").strip()
+            label = str(getattr(item, "topic_label", "") or "").strip()
+            cov = str(getattr(item, "coverage_kind", "") or "")
+            if tid and label and cov == "assessed_in_bank" and tid not in seen_topic_ids:
+                seen_topic_ids.add(tid)
+                priority_skill_items.append({"topic_id": tid, "label": label})
+        for s_item in pack.grounded_strengths:
+            tid = str(getattr(s_item, "topic_id", "") or "").strip()
+            label = str(getattr(s_item, "topic_label", "") or "").strip()
+            if tid and label and tid not in seen_topic_ids:
+                seen_topic_ids.add(tid)
+                priority_skill_items.append({"topic_id": tid, "label": label})
+
+    priority_skills: list[str] = [item["label"] for item in priority_skill_items]
+    if not priority_skills and pack is not None and pack.needs_training_items:
         priority_skills = [
             str(item.topic_label)
-            for item in pack.needs_training_items[:5]
+            for item in pack.needs_training_items
             if getattr(item, "topic_label", "")
         ]
     if not priority_skills and detail.skill_gaps:
@@ -550,6 +567,7 @@ def _extract_jd_setup_context(detail: JobAnalysisDetailDTO) -> dict[str, object]
         "recommended_track": rec_track,
         "detected_seniority": raw_seniority,
         "priority_skills": tuple(priority_skills),
+        "priority_skill_items": tuple(priority_skill_items),
     }
 
 
@@ -884,6 +902,14 @@ def build_pages_router(
         evaluation_timing = _first_form_value(parsed, "evaluation_timing", "after_session")
         session_kind = _first_form_value(parsed, "session_kind", "standard")
         jd_analysis_id = _first_form_value(parsed, "jd_analysis_id", "")
+        excluded_jd_topic_ids = tuple(
+            dict.fromkeys(
+                part.strip()
+                for val in parsed.get("excluded_jd_topic_ids", [])
+                for part in val.split(",")
+                if part and part.strip()
+            )
+        )
 
         effective_level = raw_level
         if raw_level in ("intern", "fresher") and not _supports_split_session_levels():
@@ -915,6 +941,8 @@ def build_pages_router(
             form_kwargs["target_question_count"] = 6
         if jd_analysis_id and ("jd_analysis_id" in sig_params or accepts_var_kw):
             form_kwargs["jd_analysis_id"] = jd_analysis_id
+        if excluded_jd_topic_ids and ("excluded_jd_topic_ids" in sig_params or accepts_var_kw):
+            form_kwargs["excluded_jd_topic_ids"] = excluded_jd_topic_ids
 
         try:
             created = await run_in_threadpool(
