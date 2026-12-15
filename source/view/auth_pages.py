@@ -36,11 +36,6 @@ from source.view.request_checks import same_origin as _same_origin
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 MAX_AUTH_BODY = 32 * 1024
 PENDING_REG_COOKIE_NAME = "interview_pending_reg"
-CAREER_STAGE_LABELS = {
-    "intern": "Sinh viên thực tập",
-    "fresher": "Mới tốt nghiệp",
-    "junior": "Kỹ sư Junior",
-}
 
 
 def normalize_ui_next_path(path: str, query: str = "") -> str:
@@ -264,7 +259,6 @@ def _account_response(
             profile_saved=profile_saved,
             password_changed=password_changed,
             current_year=datetime.now().year,
-            career_stage_labels=CAREER_STAGE_LABELS,
         ),
         status_code=code,
     )
@@ -745,6 +739,7 @@ def build_auth_pages_router(
             )
         try:
             form = await _form(request)
+            current_profile = controller.candidate_profile(account.account_id)
             controller.update_candidate_profile(
                 account.account_id,
                 display_name=form.get("display_name", ""),
@@ -755,14 +750,14 @@ def build_auth_pages_router(
                 major=form.get("major", ""),
                 graduation_year=form.get("graduation_year", ""),
                 semester=form.get("semester", ""),
-                career_stage=form.get("career_stage", ""),
+                career_stage=form.get("career_stage", current_profile.career_stage),
                 target_position=form.get("target_position", ""),
             )
         except AuthError as error:
             values = {
                 key: form.get(key, "") for key in (
                     "display_name", "phone", "linkedin_url", "github_url", "university",
-                    "major", "graduation_year", "semester", "career_stage", "target_position",
+                    "major", "graduation_year", "semester", "target_position",
                 )
             } if "form" in locals() else None
             return render_account(

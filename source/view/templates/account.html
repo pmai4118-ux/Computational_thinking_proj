@@ -30,10 +30,6 @@
         <h2 id="account-name">{{ display_name }}</h2>
         <p>{{ email }}</p>
         {% include 'partials/pinned_badge.html' %}
-        <div>
-          <span>{{ goal_ui.label('stage') }}</span>
-          <strong>{{ goal_ui.label('stage_' ~ profile.career_stage if profile.career_stage else 'stage_unknown') }}</strong>
-        </div>
       </section>
       <section class="card goal-account-target" aria-labelledby="goal-settings-heading">
         <div class="goal-card-head">
@@ -101,33 +97,6 @@
           <datalist id="account-target-suggestions"><option value="Java Backend Intern"><option value="Python Backend Intern"><option value="Java Backend Fresher"><option value="Python Backend Fresher"></datalist>
         </div>
       </div>
-
-      <fieldset class="v2-stage-fieldset" id="candidate-goal">
-        <legend class="form-label" data-i18n-phrase="Kinh nghiệm hiện tại">{{ 'Kinh nghiệm hiện tại' | tr }}</legend>
-        <div class="v2-account-stage-grid">
-          <label class="v2-stage-radio{% if values.get('career_stage', profile.career_stage) == 'intern' %} is-selected{% endif %}">
-            <input type="radio" name="career_stage" value="intern"{% if values.get('career_stage', profile.career_stage) == 'intern' %} checked{% endif %}>
-            <span>
-              <strong data-i18n-phrase="Sinh viên thực tập">{{ 'Sinh viên thực tập' | tr }}</strong>
-              <small data-i18n-phrase="Đang tìm cơ hội thực tập">{{ 'Đang tìm cơ hội thực tập' | tr }}</small>
-            </span>
-          </label>
-          <label class="v2-stage-radio{% if values.get('career_stage', profile.career_stage) == 'fresher' %} is-selected{% endif %}">
-            <input type="radio" name="career_stage" value="fresher"{% if values.get('career_stage', profile.career_stage) == 'fresher' %} checked{% endif %}>
-            <span>
-              <strong data-i18n-phrase="Mới tốt nghiệp">{{ 'Mới tốt nghiệp' | tr }}</strong>
-              <small data-i18n-phrase="Dưới 6 tháng kinh nghiệm">{{ 'Dưới 6 tháng kinh nghiệm' | tr }}</small>
-            </span>
-          </label>
-          <label class="v2-stage-radio{% if values.get('career_stage', profile.career_stage) == 'junior' %} is-selected{% endif %}">
-            <input type="radio" name="career_stage" value="junior"{% if values.get('career_stage', profile.career_stage) == 'junior' %} checked{% endif %}>
-            <span>
-              <strong data-i18n-phrase="Kỹ sư Junior">{{ 'Kỹ sư Junior' | tr }}</strong>
-              <small data-i18n-phrase="Khoảng 6–18 tháng kinh nghiệm">{{ 'Khoảng 6–18 tháng kinh nghiệm' | tr }}</small>
-            </span>
-          </label>
-        </div>
-      </fieldset>
 
       <details class="v2-account-more"{% if profile_error %} open{% endif %}>
         <summary class="v2-account-more__summary">
