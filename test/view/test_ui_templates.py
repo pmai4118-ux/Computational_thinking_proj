@@ -278,6 +278,16 @@ def test_ui_cleanup_and_jd_grounded_tiers(tmp_path) -> None:
         assert "Yêu cầu chính" not in structured_visible
         assert "yêu cầu chính" not in structured_visible
         assert "chủ đề kỹ thuật trong phạm vi" not in structured_visible
+        assert "Mức độ khớp với JD" not in structured_visible
+
+        # Verify removed boilerplate notes across /replays, /interview, and /auth/account.
+        replays_visible = re.sub(r"<script\b[^>]*>[\s\S]*?</script>", "", client.get("/replays").text, flags=re.I)
+        assert "Gắn trực tiếp với bài làm đã nộp và căn cứ chấm điểm gốc của phiên" not in replays_visible
+        interview_visible = re.sub(r"<script\b[^>]*>[\s\S]*?</script>", "", client.get("/interview").text, flags=re.I)
+        assert "Không tính điểm" not in interview_visible
+        account_visible = re.sub(r"<script\b[^>]*>[\s\S]*?</script>", "", client.get("/auth/account").text, flags=re.I)
+        assert "Tuần mới bắt đầu vào thứ Hai theo giờ Việt Nam" not in account_visible
+        assert "Nộp ít nhất một câu trong ngày để ghi nhận." in account_visible
 
         # Unstructured JD (no requirement/bonus section headings) also hides tier badges and scope summary.
         unstructured = client.post(

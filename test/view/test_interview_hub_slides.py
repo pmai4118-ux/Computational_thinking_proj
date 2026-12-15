@@ -53,7 +53,8 @@ def test_interview_page_renders_adaptive_cta_and_examples_above_history(tmp_path
         assert "Giải thích thuật toán" in html_vi
         assert "Phản biện code AI" in html_vi
         assert "Luyện thử một câu" in html_vi
-        assert "Không tính điểm" in html_vi
+        html_vi_visible = re.sub(r"<script\b[^>]*>[\s\S]*?</script>", "", html_vi, flags=re.I)
+        assert "Không tính điểm" not in html_vi_visible
         assert 'id="warmup-draft"' in html_vi
         assert 'id="show-reasons"' not in html_vi
         assert 'data-resume-session=' not in html_vi

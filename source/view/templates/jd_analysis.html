@@ -718,13 +718,12 @@
     <section class="v2-jd-summary-card" aria-labelledby="jd-readiness-heading">
       <div class="v2-jd-readiness">
         <div class="v2-jd-readiness__eyebrow-row">
-          <p class="v2-jd-readiness__kicker" id="jd-readiness-heading">{{ bi('Mức độ khớp với JD', 'JD Readiness Match') }}</p>
           <p class="v2-jd-readiness__extracted">
             {{ (total_extracted_count ~ ' requirement groups extracted') if current_lang() == 'en' else (total_extracted_count ~ ' nhóm yêu cầu được trích xuất') }}
           </p>
         </div>
 
-        <p class="v2-jd-readiness__headline">
+        <p class="v2-jd-readiness__headline" id="jd-readiness-heading">
           {% if confirmed_gap_count > 0 and untested_count > 0 %}
             <span class="v2-jd-summary-num v2-jd-summary-num--partial">{{ confirmed_gap_count }}</span>
             {{ bi(' nhóm kỹ năng cần luyện thêm · ' ~ untested_count ~ ' chưa kiểm tra', ' skill groups need practice · ' ~ untested_count ~ ' untested') }}

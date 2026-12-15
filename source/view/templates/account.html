@@ -66,7 +66,7 @@
           <div><dt>{{ goal_ui.label(key) }}</dt><dd>{{ count }} {{ goal_ui.label('day_single' if count == 1 else 'day_total') }}</dd></div>
         {% endfor %}
       </dl>
-      <p>{{ goal_ui.label('habit_info') }}</p>
+      <p>{{ goal_ui.label('habit_info_account') }}</p>
     </section>
     {{ goal_ui.editor(dashboard, 'account') }}
   {% endif %}
