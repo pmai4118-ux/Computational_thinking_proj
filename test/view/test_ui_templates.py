@@ -305,3 +305,38 @@ def test_ui_cleanup_and_jd_grounded_tiers(tmp_path) -> None:
         assert "v2-jd-tier-badge--nice" not in unstructured_html
         assert "chủ đề kỹ thuật trong phạm vi" not in unstructured_html
 
+
+def test_auth_pages_centered_without_password_hint_or_showcase(tmp_path) -> None:
+    """Login and register pages stay centered with no password-manager hint or right showcase."""
+    from fastapi.testclient import TestClient
+
+    from source.config import load_settings
+    from source.main import create_app
+
+    settings = load_settings(
+        {
+            "EVALUATION_PROVIDER": "fixture",
+            "DATABASE_PATH": str(tmp_path / "auth_ui_cleanup.sqlite3"),
+        }
+    )
+    app = create_app(settings=settings, auto_seed=False)
+    with TestClient(app) as client:
+        for path in ("/auth/login", "/auth/register"):
+            resp = client.get(path)
+            assert resp.status_code == 200
+            html = resp.text
+            assert 'class="v2-auth-form-col"' in html
+            assert 'name="email"' in html
+            assert 'name="password"' in html
+            assert "auth-password-help" not in html
+            assert "Tối thiểu 8 ký tự · Hỗ trợ trình quản lý mật khẩu trình duyệt." not in html
+            assert "v2-auth-specimen-col" not in html
+            assert "Mỗi nhận xét đều chỉ thẳng về câu chữ bạn viết." not in html
+            assert "Ví dụ minh họa · Bài làm mẫu cho câu tình huống kỹ thuật" not in html
+
+    css_text = (STATIC_CSS_DIR / "auth.css").read_text(encoding="utf-8")
+    assert "grid-template-columns: minmax(480px" not in css_text
+    assert "v2-auth-specimen-col" not in css_text
+    assert "margin: auto;" in css_text
+
+

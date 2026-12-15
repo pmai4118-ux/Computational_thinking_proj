@@ -8,7 +8,7 @@
 
 {% block content %}
 <div class="v2-auth-shell">
-  <!-- Left Column: Form (F10 / D01v3 640px / 44.44% split) -->
+  <!-- Centered Auth Form -->
   <section class="v2-auth-form-col" aria-labelledby="auth-heading">
     <div class="v2-auth-form-box">
       <div class="v2-auth-topbar">
@@ -127,14 +127,13 @@
             {% endif %}
           </div>
           <div class="v2-password-wrap">
-            <input id="auth-password" name="password" class="form-input v2-auth-input" type="password" autocomplete="{% if mode == 'register' %}new-password{% else %}current-password{% endif %}" placeholder="{% if mode == 'register' %}{{ 'Ít nhất 8 ký tự' | tr }}{% else %}••••••••••••{% endif %}"{% if mode == 'register' %} data-i18n-placeholder-phrase="Ít nhất 8 ký tự"{% endif %} aria-describedby="auth-password-help" minlength="{% if mode == 'register' %}8{% else %}1{% endif %}" maxlength="256" required>
+            <input id="auth-password" name="password" class="form-input v2-auth-input" type="password" autocomplete="{% if mode == 'register' %}new-password{% else %}current-password{% endif %}" placeholder="{% if mode == 'register' %}{{ 'Ít nhất 8 ký tự' | tr }}{% else %}••••••••••••{% endif %}"{% if mode == 'register' %} data-i18n-placeholder-phrase="Ít nhất 8 ký tự"{% endif %} minlength="{% if mode == 'register' %}8{% else %}1{% endif %}" maxlength="256" required>
             <button class="v2-password-toggle" type="button" data-password-toggle="auth-password" data-password-label="{{ 'mật khẩu' | tr }}" data-i18n-data-password-label-phrase="mật khẩu" aria-controls="auth-password" aria-label="{{ 'Hiện mật khẩu' | tr }}" data-i18n-aria-label-phrase="Hiện mật khẩu" aria-pressed="false">
               <span class="v2-eye-icon" data-eye-icon="show">{{ icon('eye', 18) }}</span>
               <span class="v2-eye-icon" data-eye-icon="hide" hidden>{{ icon('eye-off', 18) }}</span>
             </button>
           </div>
           <p class="form-error v2-auth-field-error" id="auth-password-error" role="alert" hidden></p>
-          <p class="v2-auth-hint" id="auth-password-help" data-i18n-phrase="Tối thiểu 8 ký tự · Hỗ trợ trình quản lý mật khẩu trình duyệt.">{{ 'Tối thiểu 8 ký tự · Hỗ trợ trình quản lý mật khẩu trình duyệt.' | tr }}</p>
           {% if mode != 'register' %}
             <p class="v2-auth-forgot-note" id="auth-forgot-note" hidden data-i18n-phrase="Trong bản triển khai cục bộ hiện tại, tính năng gửi email đặt lại mật khẩu chưa bật. Hãy liên hệ giảng viên / quản trị môi trường hoặc tạo tài khoản mới để tiếp tục luyện tập.">{{ 'Trong bản triển khai cục bộ hiện tại, tính năng gửi email đặt lại mật khẩu chưa bật. Hãy liên hệ giảng viên / quản trị môi trường hoặc tạo tài khoản mới để tiếp tục luyện tập.' | tr }}</p>
           {% endif %}
@@ -167,39 +166,6 @@
       {% endif %}
     </div>
   </section>
-
-  <!-- Right Column: Editorial Showcase Specimen (F10 / D01v3 800px / 1fr split) -->
-  <aside class="v2-auth-specimen-col" aria-label="{{ 'Ví dụ đối chiếu tiêu chí trên interviewUS' | tr }}" data-i18n-aria-label-phrase="Ví dụ đối chiếu tiêu chí trên interviewUS">
-    <figure class="v2-auth-specimen-inner">
-      <h2 class="v2-auth-showcase-title" data-i18n-phrase="Mỗi nhận xét đều chỉ thẳng về câu chữ bạn viết.">{{ 'Mỗi nhận xét đều chỉ thẳng về câu chữ bạn viết.' | tr }}</h2>
-
-      <div class="v2-auth-demo-card">
-        <span class="v2-auth-demo-card__caption" data-i18n-phrase="Bài trả lời mẫu — Câu Tình huống kỹ thuật">{{ 'Bài trả lời mẫu — Câu Tình huống kỹ thuật' | tr }}</span>
-
-        <blockquote class="v2-auth-demo-quote">
-          <p data-i18n-phrase="“Em kiểm thử bằng hai luồng gửi đồng thời qua hai instance: chỉ đúng 1 đơn thành công và stock = 0.”">{{ '“Em kiểm thử bằng hai luồng gửi đồng thời qua hai instance: chỉ đúng 1 đơn thành công và stock = 0.”' | tr }}</p>
-        </blockquote>
-
-        <div class="v2-auth-demo-row v2-auth-demo-row--divider">
-          <span class="v2-auth-demo-chip v2-auth-demo-chip--met">
-            {{ icon('check-circle', 14) }}
-            <span data-i18n-phrase="Đạt · 2/2">{{ 'Đạt · 2/2' | tr }}</span>
-          </span>
-          <p class="v2-auth-demo-text" data-i18n-phrase="Nêu đúng giải pháp khóa bi quan SELECT … FOR UPDATE trong cùng transaction.">{{ 'Nêu đúng giải pháp khóa bi quan SELECT … FOR UPDATE trong cùng transaction.' | tr }}</p>
-        </div>
-
-        <div class="v2-auth-demo-row">
-          <span class="v2-auth-demo-chip v2-auth-demo-chip--partial">
-            {{ icon('partial-circle', 14) }}
-            <span data-i18n-phrase="Cần bổ sung · 1/2">{{ 'Cần bổ sung · 1/2' | tr }}</span>
-          </span>
-          <p class="v2-auth-demo-text" data-i18n-phrase="Có kiểm thử đồng thời nhưng chưa nêu kiểm thử chèn lỗi để xác nhận rollback tồn kho.">{{ 'Có kiểm thử đồng thời nhưng chưa nêu kiểm thử chèn lỗi để xác nhận rollback tồn kho.' | tr }}</p>
-        </div>
-      </div>
-
-      <figcaption class="v2-auth-showcase-footnote" data-i18n-phrase="Ví dụ minh họa · Bài làm mẫu cho câu tình huống kỹ thuật">{{ 'Ví dụ minh họa · Bài làm mẫu cho câu tình huống kỹ thuật' | tr }}</figcaption>
-    </figure>
-  </aside>
 </div>
 {% endblock %}
 
