@@ -124,13 +124,6 @@
       }
     };
 
-    const syncStageCardSelection = () => {
-      profileForm.querySelectorAll('input[name="career_stage"]').forEach(radio => {
-        const card = radio.closest('.v2-stage-radio');
-        if (card) card.classList.toggle('is-selected', Boolean(radio.checked));
-      });
-    };
-
     const saveProfileDraft = () => {
       const values = {};
       for (const fieldName of PROFILE_FIELD_NAMES) {
@@ -139,8 +132,6 @@
           values[fieldName] = field.value;
         }
       }
-      const checkedStage = profileForm.querySelector('input[name="career_stage"]:checked');
-      values.career_stage = checkedStage ? checkedStage.value : '';
       writeStorage({ saved_at: Date.now(), values });
     };
 
@@ -164,16 +155,6 @@
                   changedAny = true;
                 }
               }
-            }
-            if (typeof parsed.values.career_stage === 'string') {
-              profileForm.querySelectorAll('input[name="career_stage"]').forEach(radio => {
-                const shouldCheck = radio.value === parsed.values.career_stage;
-                if (radio.checked !== shouldCheck) {
-                  radio.checked = shouldCheck;
-                  changedAny = true;
-                }
-              });
-              syncStageCardSelection();
             }
             clearStorage();
             if (changedAny && typeof document.createElement === 'function') {
@@ -199,13 +180,6 @@
       }
     }
 
-    const syncEducationFields = () => {
-      const stage = profileForm.querySelector('input[name="career_stage"]:checked')?.value;
-      const semester = document.getElementById('profile-semester-field');
-      if (semester) semester.hidden = stage === 'fresher' || stage === 'junior';
-    };
-    syncEducationFields();
-    profileForm.addEventListener('change', () => { syncStageCardSelection(); syncEducationFields(); });
     profileForm.addEventListener('submit', saveProfileDraft);
     document.querySelectorAll('form[action="/auth/logout"]').forEach(logoutForm => {
       logoutForm.addEventListener('submit', clearStorage);
