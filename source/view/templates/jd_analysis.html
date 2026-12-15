@@ -776,7 +776,7 @@
           <li class="v2-jd-legend-stat" data-jd-bucket="untested">
             {{ icon('help-circle', 16, 'ui-icon v2-jd-stat-icon--untested') }}
             <strong class="v2-jd-stat-num">{{ untested_count }}</strong>
-            {{ bi('Chưa kiểm tra (≠ 0 điểm)', 'Untested (≠ 0 pts)') }}
+            {{ bi('Chưa kiểm tra', 'Untested') }}
           </li>
           <li class="v2-jd-legend-stat" data-jd-bucket="out">
             {{ icon('help-circle', 16, 'ui-icon v2-jd-stat-icon--out') }}
@@ -790,7 +790,7 @@
             {% if met_count == 0 %}
               {{ bi('Chưa có phiên đã chấm cho các kỹ năng này, nên chúng ở trạng thái “chưa kiểm tra” — không tính là 0 điểm.', 'No evaluated sessions cover these skills yet, so they remain “untested” — never counted as 0.') }}
             {% else %}
-              {{ bi(met_count ~ ' nhóm đã có căn cứ từ bài làm thực tế; ' ~ untested_count ~ ' nhóm còn lại chưa có bài làm tương ứng nên ở trạng thái “chưa kiểm tra” (≠ 0 điểm).', met_count ~ ' grounded from evaluated answers; ' ~ untested_count ~ ' remaining groups have no matching answers yet and stay “untested” (≠ 0 pts).') }}
+              {{ bi(met_count ~ ' nhóm đã có căn cứ từ bài làm thực tế; ' ~ untested_count ~ ' nhóm còn lại chưa có bài làm tương ứng nên ở trạng thái “chưa kiểm tra”.', met_count ~ ' grounded from evaluated answers; ' ~ untested_count ~ ' remaining groups have no matching answers yet and stay “untested”.') }}
             {% endif %}
           </p>
         {% elif in_scope_count == 0 and (jd_summary_note or detail.summary_note) %}

@@ -279,6 +279,7 @@ def test_ui_cleanup_and_jd_grounded_tiers(tmp_path) -> None:
         assert "yêu cầu chính" not in structured_visible
         assert "chủ đề kỹ thuật trong phạm vi" not in structured_visible
         assert "Mức độ khớp với JD" not in structured_visible
+        assert "(≠ 0 điểm)" not in structured_visible
 
         # Verify removed boilerplate notes across /replays, /interview, and /auth/account.
         replays_visible = re.sub(r"<script\b[^>]*>[\s\S]*?</script>", "", client.get("/replays").text, flags=re.I)
