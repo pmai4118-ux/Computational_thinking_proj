@@ -1398,3 +1398,128 @@ test("split-view inspector child clicks, breadcrumbs, parent button, and custom 
     "Expected camera Y to pan downward to center the newly appended custom branch row"
   );
 });
+
+test("single-path accordion auto-collapses off-path sibling branches until Toàn cây is explicitly pinned", async () => {
+  const base = makeTransferRun();
+  // Upgrade n_deadlock into a second expandable Depth-1 branch with its own Depth-2 children.
+  let multiBranchRun = {
+    ...base,
+    active_node_id: "root",
+    active_path_ids: ["root"],
+    visited_node_ids: ["root"],
+    generation_status: "ready",
+    nodes: [
+      ...base.nodes.map((n) =>
+        n.id === "n_deadlock"
+          ? {
+              ...n,
+              is_terminal: false,
+              invariants: [],
+              options: [
+                { option_id: "o_retry_1", label: "Retry không jitter", action_summary: "Retry ngay lập tức", target_node_id: "n_retry_storm" },
+                { option_id: "o_retry_2", label: "Retry backoff + jitter", action_summary: "Giãn cách retry", target_node_id: "n_retry_backoff" },
+              ],
+            }
+          : n
+      ),
+      {
+        id: "n_retry_storm",
+        parent_id: "n_deadlock",
+        branch_label: "Retry không jitter",
+        depth: 2,
+        origin: "prebuilt_branch",
+        answer_alignment: "what_if_branch",
+        title: "Retry không jitter",
+        situation: "Hai request retry đồng thời gây vòng lặp nghẽn.",
+        consequence_summary: "Tăng độ trễ đuôi.",
+        system_impact: "Tải DB tăng cao.",
+        tradeoff_note: "Thiếu backoff.",
+        assumptions_used: ["PostgreSQL"],
+        state_delta: "retry storm",
+        trace_steps: [{ actor: "T1 & T2", event: "Retry đồng thời", state_after: "tải tăng", time_label: "t = 12ms" }],
+        is_terminal: true,
+        invariants: [
+          { category: "safety", name: "Tổng số dư vẫn giữ nguyên", status: "preserved", detail: "Tổng = 400." },
+          { category: "operational", name: "Nghẽn retry", status: "warning", detail: "Tăng độ trễ." },
+        ],
+        comparison_note: "Nên phòng tránh thay vì chỉ retry.",
+        options: [],
+      },
+      {
+        id: "n_retry_backoff",
+        parent_id: "n_deadlock",
+        branch_label: "Retry backoff + jitter",
+        depth: 2,
+        origin: "prebuilt_branch",
+        answer_alignment: "what_if_branch",
+        title: "Retry backoff + jitter",
+        situation: "Giãn cách retry giúp giảm xung đột lặp.",
+        consequence_summary: "Vẫn phát sinh deadlock ban đầu nhưng hồi phục êm hơn.",
+        system_impact: "Độ trễ trung bình tăng nhẹ.",
+        tradeoff_note: "Chưa triệt tiêu nguyên nhân gốc.",
+        assumptions_used: ["PostgreSQL"],
+        state_delta: "backoff 50ms",
+        trace_steps: [{ actor: "T2", event: "Retry sau 50ms", state_after: "thành công", time_label: "t = 55ms" }],
+        is_terminal: true,
+        invariants: [
+          { category: "safety", name: "Tổng số dư vẫn giữ nguyên", status: "preserved", detail: "Tổng = 400." },
+          { category: "operational", name: "Độ trễ tăng nhẹ", status: "warning", detail: "Chờ deadlock + backoff." },
+        ],
+        comparison_note: "Tốt hơn retry mù nhưng thua khóa theo thứ tự ID.",
+        options: [],
+      },
+    ],
+  };
+
+  const studio = mountReplayStudio({
+    initialRun: multiBranchRun,
+    splitView: true,
+    api: {
+      selectReplayNode: async (_runId, nodeId) => {
+        multiBranchRun = {
+          ...multiBranchRun,
+          active_node_id: nodeId,
+          visited_node_ids: Array.from(new Set([...multiBranchRun.visited_node_ids, nodeId])),
+        };
+        return multiBranchRun;
+      },
+    },
+  });
+
+  // 1. Fresh run: both Depth-1 branches start collapsed behind "+2 nhánh".
+  let treeText = collectText(studio.querySelector("#replay-tree-nav"));
+  assert.doesNotMatch(treeText, /Giao dịch ngắn/);
+  assert.doesNotMatch(treeText, /Retry không jitter/);
+
+  // 2. Open Branch A (n_ordered) -> unfolds A's children while keeping Branch B collapsed.
+  const branchABtn = findByTag(studio.querySelector("#replay-tree-nav"), "button").find(
+    (b) => b.dataset.nodeId === "n_ordered"
+  );
+  await branchABtn.trigger("click");
+  treeText = collectText(studio.querySelector("#replay-tree-nav"));
+  assert.match(treeText, /Giao dịch ngắn/);
+  assert.doesNotMatch(treeText, /Retry không jitter/);
+
+  // 3. Switch to sibling Branch B (n_deadlock) -> auto-collapses Branch A's children and unfolds Branch B!
+  const branchBBtn = findByTag(studio.querySelector("#replay-tree-nav"), "button").find(
+    (b) => b.dataset.nodeId === "n_deadlock"
+  );
+  await branchBBtn.trigger("click");
+  treeText = collectText(studio.querySelector("#replay-tree-nav"));
+  assert.doesNotMatch(treeText, /Giao dịch ngắn/);
+  assert.match(treeText, /Retry không jitter/);
+
+  // 4. Pin "Toàn cây" -> both branches stay open even when clicking back to Branch A.
+  await studio.querySelector("#replay-overview-btn").trigger("click");
+  treeText = collectText(studio.querySelector("#replay-tree-nav"));
+  assert.match(treeText, /Giao dịch ngắn/);
+  assert.match(treeText, /Retry không jitter/);
+
+  const branchAAgain = findByTag(studio.querySelector("#replay-tree-nav"), "button").find(
+    (b) => b.dataset.nodeId === "n_ordered"
+  );
+  await branchAAgain.trigger("click");
+  treeText = collectText(studio.querySelector("#replay-tree-nav"));
+  assert.match(treeText, /Giao dịch ngắn/);
+  assert.match(treeText, /Retry không jitter/);
+});

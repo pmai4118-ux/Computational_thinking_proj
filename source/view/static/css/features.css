@@ -1176,13 +1176,15 @@ html[data-theme="dark"] {
 }
 
 .dtree__item.is-branch-entering {
-  opacity: 0;
-  transform: translateX(-8px);
-  animation: replay-branch-enter 220ms var(--replay-ease-out) forwards;
+  animation: replay-branch-enter 220ms var(--replay-ease-out) both;
   animation-delay: var(--branch-delay, 0ms);
 }
 
 @keyframes replay-branch-enter {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
   to {
     opacity: 1;
     transform: translateX(0);
@@ -3096,6 +3098,10 @@ html[data-theme="dark"] {
   .replay-tree-surface,
   .replay-tree-surface.is-camera-smooth {
     transition: none !important;
+  }
+
+  .dtree__item.is-branch-entering {
+    opacity: 1 !important;
   }
 
   .replay-spinner,

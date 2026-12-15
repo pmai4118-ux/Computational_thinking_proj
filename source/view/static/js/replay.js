@@ -123,6 +123,7 @@
   const revealedParents = new Set();
   const expandedNodeIds = revealedParents;
   const collapsedParents = new Set();
+  let fullTreePinned = false;
 
   function contentTr(text) {
     if (typeof text !== "string" || !text) return text;
@@ -1755,28 +1756,44 @@
     }
   }
 
+  function collapseOffPathParents(state, pathSet, { onlyWhenExpandingNonRoot = false } = {}) {
+    if (!state || fullTreePinned) return;
+    const expandable = getExpandableNonRootParentIds(state);
+    if (!expandable.length) return;
+    if (onlyWhenExpandingNonRoot && !expandable.some((id) => pathSet.has(id))) {
+      return;
+    }
+    for (const id of expandable) {
+      if (!pathSet.has(id)) {
+        revealedParents.delete(id);
+        collapsedParents.add(id);
+      }
+    }
+  }
+
   function syncRevealedParents(state) {
     if (!state) return;
     if ((state.generation_status || "ready") !== "ready") return;
 
     revealedParents.add(state.root_node_id);
-    for (const vid of state.visited_node_ids || []) {
-      if (!collapsedParents.has(vid)) revealedParents.add(vid);
+    if (fullTreePinned) {
+      for (const id of getExpandableNonRootParentIds(state)) {
+        revealedParents.add(id);
+        collapsedParents.delete(id);
+      }
+      return;
     }
 
     const nodeMap = getNodeMap(state);
     const { computePath } = deriveTreeIndex(state, nodeMap);
-    for (const node of state.nodes || []) {
-      if (node.origin === "custom_user_branch") {
-        for (const ancId of computePath(node.id)) {
-          if (ancId !== node.id && !collapsedParents.has(ancId)) {
-            revealedParents.add(ancId);
-          }
-        }
-      }
-    }
-    if (lastOpenedNodeId && nodeMap.has(lastOpenedNodeId)) {
-      for (const ancId of computePath(lastOpenedNodeId)) {
+    const anchorId =
+      (lastOpenedNodeId && nodeMap.has(lastOpenedNodeId) ? lastOpenedNodeId : null) ||
+      (state.active_node_id && state.active_node_id !== state.root_node_id && nodeMap.has(state.active_node_id)
+        ? state.active_node_id
+        : null);
+
+    if (anchorId) {
+      for (const ancId of computePath(anchorId)) {
         if (!collapsedParents.has(ancId)) revealedParents.add(ancId);
       }
     }
@@ -1784,22 +1801,19 @@
 
   function ensurePathExpanded(state, targetNodeId, fallbackParentId = null) {
     if (!state || !targetNodeId) return;
-    if (state.root_node_id) {
-      expandedNodeIds.add(state.root_node_id);
-      collapsedParents.delete(state.root_node_id);
-    }
-    if (fallbackParentId) {
-      expandedNodeIds.add(fallbackParentId);
-      collapsedParents.delete(fallbackParentId);
-    }
     const nodeMap = getNodeMap(state);
     const { computePath } = deriveTreeIndex(state, nodeMap);
-    for (const id of computePath(targetNodeId)) {
+    const pathSet = new Set(computePath(targetNodeId));
+    if (state.root_node_id) pathSet.add(state.root_node_id);
+    if (fallbackParentId) pathSet.add(fallbackParentId);
+    pathSet.add(targetNodeId);
+
+    collapseOffPathParents(state, pathSet, { onlyWhenExpandingNonRoot: true });
+
+    for (const id of pathSet) {
       expandedNodeIds.add(id);
       collapsedParents.delete(id);
     }
-    expandedNodeIds.add(targetNodeId);
-    collapsedParents.delete(targetNodeId);
   }
 
   function isParentExpandedOnTree(nodeId, state) {
@@ -1829,8 +1843,16 @@
 
   function expandBranchOnTree(parentId, parentLabel) {
     if (!runState) return;
-    revealedParents.add(parentId);
-    collapsedParents.delete(parentId);
+    const nodeMap = getNodeMap(runState);
+    const { computePath } = deriveTreeIndex(runState, nodeMap);
+    const pathSet = new Set(computePath(parentId));
+    pathSet.add(parentId);
+    if (runState.root_node_id) pathSet.add(runState.root_node_id);
+    collapseOffPathParents(runState, pathSet);
+    for (const id of pathSet) {
+      revealedParents.add(id);
+      collapsedParents.delete(id);
+    }
     renderOverviewTree(runState, {
       highlightNodeId: focusedNodeId || lastOpenedNodeId,
       animateParentId: parentId,
@@ -1844,6 +1866,8 @@
 
   function collapseBranchOnTree(parentId, parentLabel) {
     if (!runState) return;
+    fullTreePinned = false;
+    revealedParents.delete(parentId);
     collapsedParents.add(parentId);
     renderOverviewTree(runState, { highlightNodeId: focusedNodeId || lastOpenedNodeId });
     updateStageControls(runState);
@@ -1855,8 +1879,10 @@
 
   function setCompactTreeMode() {
     if (!runState || customBusy) return;
+    fullTreePinned = false;
     const expandable = getExpandableNonRootParentIds(runState);
     for (const id of expandable) {
+      revealedParents.delete(id);
       collapsedParents.add(id);
     }
     if (viewMode === "detail" && !isSplitViewport()) {
@@ -1873,6 +1899,7 @@
 
   function setFullTreeMode() {
     if (!runState || customBusy) return;
+    fullTreePinned = true;
     const expandable = getExpandableNonRootParentIds(runState);
     const hadCollapsed = expandable.some((id) => !isParentExpandedOnTree(id, runState));
     for (const id of expandable) {
@@ -1978,14 +2005,14 @@
         overviewHint.hidden = true;
       } else if (viewMode === "overview") {
         overviewHint.textContent = tReplay(
-          "Cây quyết định (chọn trực tiếp node để thử nhánh)",
-          "Decision tree (select any node to explore)"
+          "Chọn từng nhánh để mở dần theo tuyến (bấm Toàn cây để xem tất cả)",
+          "Select a branch to step along one path at a time (or Full tree to view all)"
         );
         overviewHint.hidden = false;
       } else if (splitMode) {
         overviewHint.textContent = tReplay(
-          "Cây quyết định (chọn trực tiếp node để thử nhánh)",
-          "Decision tree (select any node to compare)"
+          "Đang đi theo từng nhánh · Chuyển nhánh sẽ tự thu gọn nhánh cũ",
+          "Focused on one branch · Switching branches collapses off-path siblings"
         );
         overviewHint.hidden = false;
       } else {
@@ -2235,9 +2262,10 @@
 
       if (expanded) {
         const shouldAnimateKids =
-          (animateParentId && animateParentId === node.id) ||
-          (animateRootChildren && isRoot) ||
-          (animateExpandedAll && !isRoot);
+          !prefersReducedMotion() &&
+          ((animateParentId && animateParentId === node.id) ||
+            (animateRootChildren && isRoot) ||
+            (animateExpandedAll && !isRoot));
         const ul = el("ul", "dtree__children");
         children.forEach((entry, idx) => {
           ul.append(
@@ -3526,6 +3554,7 @@
     syncReplayHeaderAndPrompt(runState);
     revealedParents.clear();
     collapsedParents.clear();
+    fullTreePinned = false;
     setViewAttr("overview");
     focusedNodeId = null;
     lastOpenedNodeId =
