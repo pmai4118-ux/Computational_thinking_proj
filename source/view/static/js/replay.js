@@ -1756,6 +1756,39 @@
     }
   }
 
+  function isSubtreeCompleted(nodeId, state, childrenByParent, visitedGuard = new Set()) {
+    if (!nodeId || !state || visitedGuard.has(nodeId)) return false;
+    visitedGuard.add(nodeId);
+    if (!isNodeSeen(nodeId, state)) return false;
+    const entries = childrenByParent.get(nodeId) || [];
+    const prebuilt = entries.filter((entry) => entry.node.origin !== "custom_user_branch");
+    if (!prebuilt.length) return true;
+    return prebuilt.every((entry) =>
+      isSubtreeCompleted(entry.node.id, state, childrenByParent, visitedGuard)
+    );
+  }
+
+  function getSequentialVisibleChildren(parentId, state, childrenByParent) {
+    const entries = childrenByParent.get(parentId) || [];
+    if (!entries.length) return [];
+    if (fullTreePinned) return entries;
+
+    const visible = [];
+    let allowNextPrebuilt = true;
+    for (const entry of entries) {
+      if (entry.node.origin === "custom_user_branch") {
+        visible.push(entry);
+        continue;
+      }
+      if (!allowNextPrebuilt) continue;
+      visible.push(entry);
+      if (!isSubtreeCompleted(entry.node.id, state, childrenByParent)) {
+        allowNextPrebuilt = false;
+      }
+    }
+    return visible;
+  }
+
   function collapseOffPathParents(state, pathSet, { onlyWhenExpandingNonRoot = false } = {}) {
     if (!state || fullTreePinned) return;
     const expandable = getExpandableNonRootParentIds(state);
@@ -1775,8 +1808,9 @@
     if (!state) return;
     if ((state.generation_status || "ready") !== "ready") return;
 
-    revealedParents.add(state.root_node_id);
     if (fullTreePinned) {
+      revealedParents.add(state.root_node_id);
+      collapsedParents.delete(state.root_node_id);
       for (const id of getExpandableNonRootParentIds(state)) {
         revealedParents.add(id);
         collapsedParents.delete(id);
@@ -1793,9 +1827,14 @@
         : null);
 
     if (anchorId) {
+      if (!collapsedParents.has(state.root_node_id)) {
+        revealedParents.add(state.root_node_id);
+      }
       for (const ancId of computePath(anchorId)) {
         if (!collapsedParents.has(ancId)) revealedParents.add(ancId);
       }
+    } else if (isNodeSeen(state.root_node_id, state) && !collapsedParents.has(state.root_node_id)) {
+      revealedParents.add(state.root_node_id);
     }
   }
 
@@ -1818,7 +1857,7 @@
 
   function isParentExpandedOnTree(nodeId, state) {
     if (!state) return false;
-    if (nodeId === state.root_node_id) return true;
+    if (fullTreePinned) return true;
     return revealedParents.has(nodeId) && !collapsedParents.has(nodeId);
   }
 
@@ -1836,9 +1875,18 @@
   }
 
   function isFullTreeExpanded(state) {
-    const expandable = getExpandableNonRootParentIds(state);
-    if (!expandable.length) return true;
-    return expandable.every((id) => isParentExpandedOnTree(id, state));
+    if (!state || (state.generation_status || "ready") !== "ready") return false;
+    if (fullTreePinned) return true;
+    const nodeMap = getNodeMap(state);
+    const { childrenByParent } = deriveTreeIndex(state, nodeMap);
+    for (const node of state.nodes || []) {
+      const allKids = childrenByParent.get(node.id) || [];
+      if (!allKids.length) continue;
+      if (!isParentExpandedOnTree(node.id, state)) return false;
+      const visKids = getSequentialVisibleChildren(node.id, state, childrenByParent);
+      if (visKids.length < allKids.length) return false;
+    }
+    return true;
   }
 
   function expandBranchOnTree(parentId, parentLabel) {
@@ -1848,10 +1896,13 @@
     const pathSet = new Set(computePath(parentId));
     pathSet.add(parentId);
     if (runState.root_node_id) pathSet.add(runState.root_node_id);
-    collapseOffPathParents(runState, pathSet);
+    collapseOffPathParents(runState, pathSet, { onlyWhenExpandingNonRoot: true });
     for (const id of pathSet) {
       revealedParents.add(id);
       collapsedParents.delete(id);
+    }
+    if (parentId === runState.root_node_id) {
+      explicitlyOpenedIds.add(parentId);
     }
     renderOverviewTree(runState, {
       highlightNodeId: focusedNodeId || lastOpenedNodeId,
@@ -1861,7 +1912,7 @@
     if (!camera.userAdjusted) {
       scheduleFitTree({ animate: true });
     }
-    announce(`Đã mở rộng các nhánh con của ${parentLabel}.`);
+    announce(`Đã mở rộng nhánh của ${parentLabel}.`);
   }
 
   function collapseBranchOnTree(parentId, parentLabel) {
@@ -1885,23 +1936,34 @@
       revealedParents.delete(id);
       collapsedParents.add(id);
     }
+    if (!isNodeSeen(runState.root_node_id, runState)) {
+      revealedParents.delete(runState.root_node_id);
+      collapsedParents.add(runState.root_node_id);
+    }
     if (viewMode === "detail" && !isSplitViewport()) {
       return returnToOverview();
     }
     renderOverviewTree(runState, { highlightNodeId: focusedNodeId || lastOpenedNodeId });
+    if (viewMode === "detail" && focusedNodeId) {
+      renderNodeDetailContent(runState, focusedNodeId);
+    }
     updateStageControls(runState);
     if (isTreeCanvasVisible()) {
       camera.userAdjusted = false;
       scheduleFitTree({ animate: true });
     }
-    announce("Đã thu gọn các nhánh phụ.");
+    announce("Đã thu gọn về chế độ mở từng nhánh.");
   }
 
   function setFullTreeMode() {
     if (!runState || customBusy) return;
+    const hadCollapsed = !isFullTreeExpanded(runState);
     fullTreePinned = true;
+    if (runState.root_node_id) {
+      revealedParents.add(runState.root_node_id);
+      collapsedParents.delete(runState.root_node_id);
+    }
     const expandable = getExpandableNonRootParentIds(runState);
-    const hadCollapsed = expandable.some((id) => !isParentExpandedOnTree(id, runState));
     for (const id of expandable) {
       revealedParents.add(id);
       collapsedParents.delete(id);
@@ -1913,6 +1975,9 @@
       highlightNodeId: focusedNodeId || lastOpenedNodeId,
       animateExpandedAll: hadCollapsed,
     });
+    if (viewMode === "detail" && focusedNodeId) {
+      renderNodeDetailContent(runState, focusedNodeId);
+    }
     updateStageControls(runState);
     if (isTreeCanvasVisible() && (hadCollapsed || !camera.userAdjusted)) {
       camera.userAdjusted = false;
@@ -2004,29 +2069,41 @@
       if (genState !== "ready") {
         overviewHint.hidden = true;
       } else if (viewMode === "overview") {
-        overviewHint.textContent = tReplay(
-          "Chọn từng nhánh để mở dần theo tuyến (bấm Toàn cây để xem tất cả)",
-          "Select a branch to step along one path at a time (or Full tree to view all)"
-        );
+        const rootExpanded = isParentExpandedOnTree(state.root_node_id, state);
+        overviewHint.textContent = rootExpanded
+          ? tReplay(
+              "Đi hết từng nhánh để mở nhánh tiếp theo (hoặc bấm Toàn cây để xem tất cả)",
+              "Finish each branch to unlock the next one (or click Full tree to view all)"
+            )
+          : tReplay(
+              "Bấm vào điểm xuất phát để mở nhánh đầu tiên (hoặc bấm Toàn cây để xem tất cả)",
+              "Select the starting point to reveal the first branch (or click Full tree to view all)"
+            );
         overviewHint.hidden = false;
       } else if (splitMode) {
-        overviewHint.textContent = tReplay(
-          "Đang đi theo từng nhánh · Chuyển nhánh sẽ tự thu gọn nhánh cũ",
-          "Focused on one branch · Switching branches collapses off-path siblings"
-        );
+        overviewHint.textContent = fullTreePinned
+          ? tReplay(
+              "Đang hiển thị toàn bộ cây quyết định",
+              "Showing full decision tree"
+            )
+          : tReplay(
+              "Đi hết nhánh hiện tại để mở nhánh tiếp theo · Bấm Toàn cây để xem tất cả",
+              "Complete the current branch to unlock the next · Click Full tree to view all"
+            );
         overviewHint.hidden = false;
       } else {
         overviewHint.hidden = true;
       }
     }
     if (modeCompactBtn) {
+      const hasAnyBranch = Boolean(state && (state.nodes || []).length > 1);
       if (typeof modeCompactBtn.setAttribute === "function") {
         modeCompactBtn.setAttribute(
           "aria-pressed",
-          genState === "ready" && expandable.length > 0 && !fullExpanded ? "true" : "false"
+          genState === "ready" && hasAnyBranch && !fullExpanded ? "true" : "false"
         );
       }
-      modeCompactBtn.disabled = customBusy || genState !== "ready" || expandable.length === 0;
+      modeCompactBtn.disabled = customBusy || genState !== "ready" || !hasAnyBranch;
     }
     if (overviewBtn) {
       if (typeof overviewBtn.setAttribute === "function") {
@@ -2141,8 +2218,9 @@
 
     const buildBranch = (node, { animateEnter = false, enterIndex = 0 } = {}) => {
       visibleIds.push(node.id);
-      const children = childrenByParent.get(node.id) || [];
-      const expanded = children.length > 0 && isParentExpandedOnTree(node.id, state);
+      const allChildren = childrenByParent.get(node.id) || [];
+      const expanded = allChildren.length > 0 && isParentExpandedOnTree(node.id, state);
+      const children = expanded ? getSequentialVisibleChildren(node.id, state, childrenByParent) : [];
       const hasActiveChild = expanded && children.some((entry) => pathSet.has(entry.node.id));
       const inPath = pathSet.has(node.id);
       const isDimmed = dimOutsidePath ? !dimOutsidePath.has(node.id) : false;
@@ -2221,31 +2299,34 @@
       renderedTreeButtons.set(node.id, card);
       wrap.append(card);
 
-      if (children.length > 0 && !expanded) {
-        const expandPill = el(
-          "button",
-          "dtree__expand-pill",
-          tReplay(`+${children.length} nhánh`, `+${children.length} branches`)
-        );
+      if (allChildren.length > 0 && !expanded) {
+        const pillText = isRoot
+          ? tReplay("Mở nhánh 1", "Open branch 1")
+          : tReplay(`+${allChildren.length} nhánh`, `+${allChildren.length} branches`);
+        const expandPill = el("button", "dtree__expand-pill", pillText);
         expandPill.type = "button";
         expandPill.dataset.expandParent = node.id;
-        expandPill.title = tReplay(
-          `Khám phá ${children.length} nhánh con của ${parts.title}`,
-          `Explore ${children.length} child branches of ${parts.title}`
-        );
+        expandPill.title = isRoot
+          ? tReplay("Mở nhánh đầu tiên của cây quyết định", "Reveal the first decision branch")
+          : tReplay(
+              `Khám phá nhánh con của ${parts.title}`,
+              `Explore child branches of ${parts.title}`
+            );
         if (typeof expandPill.setAttribute === "function") {
           expandPill.setAttribute("aria-expanded", "false");
           expandPill.setAttribute(
             "aria-label",
-            tReplay(
-              `Mở rộng ${children.length} nhánh con của ${parts.title}`,
-              `Expand ${children.length} child branches of ${parts.title}`
-            )
+            isRoot
+              ? tReplay("Mở nhánh đầu tiên của cây quyết định", "Reveal the first decision branch")
+              : tReplay(
+                  `Mở rộng nhánh con của ${parts.title}`,
+                  `Expand child branches of ${parts.title}`
+                )
           );
         }
         expandPill.addEventListener("click", () => expandBranchOnTree(node.id, parts.title));
         wrap.append(expandPill);
-      } else if (children.length > 0 && expanded && !isRoot) {
+      } else if (allChildren.length > 0 && expanded && !isRoot) {
         const foldPill = el("button", "dtree__fold-pill", "−");
         foldPill.type = "button";
         foldPill.dataset.foldParent = node.id;
@@ -2394,7 +2475,9 @@
     childrenSection.hidden = false;
     const nodeMap = getNodeMap(state);
     const { childrenByParent } = deriveTreeIndex(state, nodeMap);
-    const entries = childrenByParent.get(node.id) || [];
+    const allEntries = childrenByParent.get(node.id) || [];
+    const entries = getSequentialVisibleChildren(node.id, state, childrenByParent);
+    const lockedCount = Math.max(0, allEntries.length - entries.length);
 
     for (const entry of entries) {
       const child = entry.node;
@@ -2483,6 +2566,18 @@
     renderedProposeBtn = proposeBtn;
     childrenList.append(proposeBtn);
 
+    if (lockedCount > 0) {
+      const lockedHint = el(
+        "p",
+        "replay-locked-hint",
+        tReplay(
+          `Còn ${lockedCount} nhánh khác đang ẩn — đi hết nhánh hiện tại để mở tiếp (hoặc bấm Toàn cây).`,
+          `${lockedCount} more branch${lockedCount === 1 ? "" : "es"} hidden — finish the current branch to unlock next (or click Full tree).`
+        )
+      );
+      childrenList.append(lockedHint);
+    }
+
     if (customParentInput) customParentInput.value = node.id;
     if (customPending) customPending.hidden = !customBusy;
 
@@ -2521,9 +2616,26 @@
     updateCustomCharCount();
   }
 
-  // Follow the diagram's option order, including outcomes inside folded branches.
+  // Follow DFS pre-order so finishing one branch smoothly steps into the next unlocked branch.
   function nextAlternative(state, currentId) {
     const { childrenByParent } = deriveTreeIndex(state, getNodeMap(state));
+    if (!fullTreePinned) {
+      const preorder = [];
+      const walkedPre = new Set();
+      function visitPre(id) {
+        if (walkedPre.has(id)) return;
+        walkedPre.add(id);
+        for (const { node } of childrenByParent.get(id) || []) {
+          preorder.push(node.id);
+          if (!node.is_terminal) visitPre(node.id);
+        }
+      }
+      visitPre(state.root_node_id);
+      const curIdx = preorder.indexOf(currentId);
+      const after = preorder.slice(curIdx + 1).concat(preorder.slice(0, Math.max(0, curIdx)));
+      const nextUnseen = after.find((id) => !isNodeSeen(id, state));
+      if (nextUnseen) return nextUnseen;
+    }
     const outcomes = [];
     const walked = new Set();
     function visit(id) {
@@ -2537,7 +2649,7 @@
     visit(state.root_node_id);
     const index = outcomes.indexOf(currentId);
     const others = outcomes.slice(index + 1).concat(outcomes.slice(0, Math.max(0, index)));
-    return others.find(id => !isNodeSeen(id, state)) || others[0];
+    return others.find((id) => !isNodeSeen(id, state)) || others[0];
   }
 
   function renderDebriefCard(state, node, dims) {
@@ -2855,6 +2967,9 @@
 
     let morphPromise = Promise.resolve();
     if (splitMode) {
+      if (nodeId === runState.root_node_id) {
+        explicitlyOpenedIds.add(nodeId);
+      }
       ensurePathExpanded(runState, nodeId, previewParentId);
       if (overviewLayer) overviewLayer.hidden = false;
       if (detailLayer) {
@@ -2867,7 +2982,7 @@
       }
       renderOverviewTree(runState, {
         highlightNodeId: nodeId,
-        animateParentId: !wasExpandedBeforeOpen && nodeId !== runState.root_node_id ? nodeId : null,
+        animateParentId: !wasExpandedBeforeOpen ? nodeId : null,
       });
       updateStageControls(runState);
       focusTreeOnNode(nodeId, { animate: true, highlight: true });

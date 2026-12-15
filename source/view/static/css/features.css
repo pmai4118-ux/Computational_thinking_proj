@@ -2349,6 +2349,16 @@ html[data-theme="dark"] {
   color: var(--text-muted, #6B6E78);
 }
 
+.replay-locked-hint {
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-sunken, #F3F0E8);
+  color: var(--text-muted, #6B6E78);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
 .replay-custom-panel {
   padding: 14px;
   border: 1px solid var(--border-default, #E4DFD3);
