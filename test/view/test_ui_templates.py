@@ -252,7 +252,7 @@ def test_ui_cleanup_and_jd_grounded_tiers(tmp_path) -> None:
         assert 'id="jd-published"' not in jd_form.text
         assert "v2-jd-lead" not in jd_form.text
 
-        # Structured JD (explicit Requirements + Nice-to-have headings) keeps grounded tier badges.
+        # Structured JD (explicit Requirements + Nice-to-have headings) hides tier dividers, tier pills, and redundant scope summary.
         structured = client.post(
             "/api/jd-analyses",
             json={
@@ -266,14 +266,20 @@ def test_ui_cleanup_and_jd_grounded_tiers(tmp_path) -> None:
         )
         assert structured.status_code == 201
         structured_html = client.get(f"/jd/{structured.json()['analysis_id']}").text
+        structured_visible = re.sub(r"<script\b[^>]*>.*?</script>", "", structured_html, flags=re.S)
         assert 'href="/learning-path' not in structured_html
         assert 'href="/setup?' in structured_html
         assert "Nguồn: dán thủ công" not in structured_html
         assert "Dữ liệu minh họa" not in structured_html
-        assert "Yêu cầu chính" in structured_html
-        assert "Điểm cộng" in structured_html
+        assert "v2-jd-tier-badge--core" not in structured_visible
+        assert "v2-jd-tier-badge--nice" not in structured_visible
+        assert "data-jd-core-count" not in structured_visible
+        assert "data-jd-nice-count" not in structured_visible
+        assert "Yêu cầu chính" not in structured_visible
+        assert "yêu cầu chính" not in structured_visible
+        assert "chủ đề kỹ thuật trong phạm vi" not in structured_visible
 
-        # Unstructured JD (no requirement/bonus section headings) hides ungrounded tier badges.
+        # Unstructured JD (no requirement/bonus section headings) also hides tier badges and scope summary.
         unstructured = client.post(
             "/api/jd-analyses",
             json={
@@ -286,4 +292,5 @@ def test_ui_cleanup_and_jd_grounded_tiers(tmp_path) -> None:
         assert "Nguồn: dán thủ công" not in unstructured_html
         assert "v2-jd-tier-badge--core" not in unstructured_html
         assert "v2-jd-tier-badge--nice" not in unstructured_html
+        assert "chủ đề kỹ thuật trong phạm vi" not in unstructured_html
 

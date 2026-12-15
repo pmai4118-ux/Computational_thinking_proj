@@ -178,10 +178,6 @@
               {{ icon('check-circle', 13) }}
               <span data-i18n-phrase="{{ 'Đã vững trong hồ sơ' }}">{{ 'Đã vững trong hồ sơ' | tr }}</span>
             </span>
-          {% elif show_tier_badge and tier_kind == 'core' %}
-            <span class="v2-jd-tier-badge v2-jd-tier-badge--core" data-i18n-phrase="{{ 'Yêu cầu chính' }}">{{ 'Yêu cầu chính' | tr }}</span>
-          {% elif show_tier_badge %}
-            <span class="v2-jd-tier-badge v2-jd-tier-badge--nice">{{ bi('Điểm cộng', 'Nice-to-have') }}</span>
           {% endif %}
           <span class="v2-jd-skill-chevron" aria-hidden="true">{{ icon('chevron-down', 18) }}</span>
         </span>
@@ -775,11 +771,7 @@
             {{ icon('partial-circle', 16, 'ui-icon v2-jd-stat-icon--partial') }}
             <strong class="v2-jd-stat-num">{{ confirmed_gap_count }}</strong>
             <span>
-              {% if has_grounded_tiers and confirmed_core_count > 0 %}
-                {{ bi('Cần luyện thêm (' ~ confirmed_core_count ~ ' yêu cầu chính)', 'Needs practice (' ~ confirmed_core_count ~ ' core)') }}
-              {% else %}
-                <span data-i18n-phrase="{{ 'Cần luyện thêm' }}">{{ 'Cần luyện thêm' | tr }}</span>
-              {% endif %}
+              <span data-i18n-phrase="{{ 'Cần luyện thêm' }}">{{ 'Cần luyện thêm' | tr }}</span>
             </span>
           </li>
           <li class="v2-jd-legend-stat" data-jd-bucket="untested">
@@ -794,27 +786,23 @@
           </li>
         </ul>
 
-        <p class="v2-jd-readiness__note">
-          {% if confirmed_gap_count == 0 and untested_count > 0 %}
+        {% if confirmed_gap_count == 0 and untested_count > 0 %}
+          <p class="v2-jd-readiness__note">
             {% if met_count == 0 %}
               {{ bi('Chưa có phiên đã chấm cho các kỹ năng này, nên chúng ở trạng thái “chưa kiểm tra” — không tính là 0 điểm.', 'No evaluated sessions cover these skills yet, so they remain “untested” — never counted as 0.') }}
             {% else %}
               {{ bi(met_count ~ ' nhóm đã có căn cứ từ bài làm thực tế; ' ~ untested_count ~ ' nhóm còn lại chưa có bài làm tương ứng nên ở trạng thái “chưa kiểm tra” (≠ 0 điểm).', met_count ~ ' grounded from evaluated answers; ' ~ untested_count ~ ' remaining groups have no matching answers yet and stay “untested” (≠ 0 pts).') }}
             {% endif %}
-          {% else %}
-            {{ jd_summary_note | default(detail.summary_note, true) }}
-          {% endif %}
-        </p>
+          </p>
+        {% elif in_scope_count == 0 and (jd_summary_note or detail.summary_note) %}
+          <p class="v2-jd-readiness__note">{{ jd_summary_note | default(detail.summary_note, true) }}</p>
+        {% endif %}
       </div>
 
       <aside class="v2-jd-next-step" aria-labelledby="jd-next-step-heading">
         <p class="v2-jd-next-step__eyebrow" id="jd-next-step-heading">{{ bi('Bước tiếp theo', 'Next step') }}</p>
         <p class="v2-jd-next-step__title">
-          {% if has_grounded_tiers and confirmed_core_count > 0 %}
-            {{ bi('Luyện ' ~ confirmed_core_count ~ ' yêu cầu chính cần củng cố', 'Practice ' ~ confirmed_core_count ~ ' core gaps first') }}
-          {% elif has_grounded_tiers and untested_core_count > 0 %}
-            {{ bi('Kiểm tra & ôn ' ~ untested_core_count ~ ' yêu cầu chính trước', 'Check & practice ' ~ untested_core_count ~ ' core requirements first') }}
-          {% elif confirmed_gap_count > 0 %}
+          {% if confirmed_gap_count > 0 %}
             {{ bi('Luyện ' ~ confirmed_gap_count ~ ' nhóm kỹ năng cần củng cố', 'Practice ' ~ confirmed_gap_count ~ ' skill groups needing work') }}
           {% elif untested_count > 0 %}
             {{ bi('Kiểm tra & ôn ' ~ untested_count ~ ' nhóm kỹ năng theo JD', 'Check & practice ' ~ untested_count ~ ' skill groups for this JD') }}
@@ -953,7 +941,7 @@
             </div>
           </section>
 
-          <!-- Group 2: Cần luyện thêm & Chưa kiểm tra (Sorted: Yêu cầu chính first, then Điểm cộng) -->
+          <!-- Group 2: Cần luyện thêm & Chưa kiểm tra -->
           <section class="v2-jd-tabpanel"
                    data-jd-section="train"
                    aria-labelledby="jd-group-train"
@@ -962,17 +950,6 @@
 
             {% if core_train_rows %}
               <div class="v2-jd-tabpanel" data-jd-tier-group="core">
-                {% if has_grounded_tiers %}
-                <div class="v2-jd-tier-divider">
-                  <p class="v2-jd-tier-divider__label">
-                    <span data-i18n-phrase="{{ 'Yêu cầu chính' }}">{{ 'Yêu cầu chính' | tr }}</span>
-                    <span> · </span>
-                    <span data-jd-core-count>{{ confirmed_core_count if default_tab == 'train' else (untested_core_count if default_tab == 'untested' else core_train_count) }}</span>
-                  </p>
-                  <div class="v2-jd-tier-divider__line" aria-hidden="true"></div>
-                </div>
-                {% endif %}
-
                 <ul class="v2-jd-skill-list">
                   {% for item in core_train_rows %}
                     {% set ns_row.idx = ns_row.idx + 1 %}
@@ -986,7 +963,7 @@
                     {% set item_subs = item.subtopics_to_review if (item.subtopics_to_review is defined and item.subtopics_to_review) else (item.subtopics if (item.subtopics is defined and item.subtopics) else []) %}
                     {% set item_qs = item.recommended_questions if (item.recommended_questions is defined and item.recommended_questions) else [] %}
                     {% set item_exs = item.recommended_exercises if (item.recommended_exercises is defined and item.recommended_exercises) else [] %}
-                    {{ render_skill_accordion_row(ns_row.idx, item_title, 'core', item.profile_state, item_quotes, item_role, item_subs, item_qs, item_exs, primary_setup_href, open_now, 'train', row_hidden, has_grounded_tiers) }}
+                    {{ render_skill_accordion_row(ns_row.idx, item_title, 'core', item.profile_state, item_quotes, item_role, item_subs, item_qs, item_exs, primary_setup_href, open_now, 'train', row_hidden, false) }}
                   {% endfor %}
                 </ul>
               </div>
@@ -994,17 +971,6 @@
 
             {% if nice_train_rows %}
               <div class="v2-jd-tabpanel" data-jd-tier-group="nice">
-                {% if has_grounded_tiers %}
-                <div class="v2-jd-tier-divider">
-                  <p class="v2-jd-tier-divider__label">
-                    {{ bi('Điểm cộng', 'Nice-to-have') }}
-                    <span> · </span>
-                    <span data-jd-nice-count>{{ (confirmed_gap_count - confirmed_core_count) if default_tab == 'train' else ((untested_count - untested_core_count) if default_tab == 'untested' else nice_train_count) }}</span>
-                  </p>
-                  <div class="v2-jd-tier-divider__line" aria-hidden="true"></div>
-                </div>
-                {% endif %}
-
                 <ul class="v2-jd-skill-list">
                   {% for item in nice_train_rows %}
                     {% set ns_row.idx = ns_row.idx + 1 %}
@@ -1018,7 +984,7 @@
                     {% set item_subs = item.subtopics_to_review if (item.subtopics_to_review is defined and item.subtopics_to_review) else (item.subtopics if (item.subtopics is defined and item.subtopics) else []) %}
                     {% set item_qs = item.recommended_questions if (item.recommended_questions is defined and item.recommended_questions) else [] %}
                     {% set item_exs = item.recommended_exercises if (item.recommended_exercises is defined and item.recommended_exercises) else [] %}
-                    {{ render_skill_accordion_row(ns_row.idx, item_title, 'nice', item.profile_state, item_quotes, item_role, item_subs, item_qs, item_exs, primary_setup_href, open_now, 'train', row_hidden, has_grounded_tiers) }}
+                    {{ render_skill_accordion_row(ns_row.idx, item_title, 'nice', item.profile_state, item_quotes, item_role, item_subs, item_qs, item_exs, primary_setup_href, open_now, 'train', row_hidden, false) }}
                   {% endfor %}
                 </ul>
               </div>

@@ -151,13 +151,17 @@ def test_jd_analysis_extracts_verbatim_evidence_d11_groups_and_outside_catalog_t
         for term in data["unmatched_terms"]:
             assert SAMPLE_JD[term["start_offset"] : term["end_offset"]] == term["quote"]
 
-        # HTML page renders safely (escapes raw text, shows highlighted marks, nice-to-have badge, and summary).
+        # HTML page renders safely (escapes raw text, shows highlighted marks, omits tier badges & scope summary).
         page = client.get(f"/jd/{data['analysis_id']}")
         assert page.status_code == 200
         assert "Backend Intern" in page.text
         assert "<mark" in page.text
         assert "Docker / Container" in page.text
-        assert "Điểm cộng" in page.text
+        assert "v2-jd-tier-badge--core" not in page.text
+        assert "v2-jd-tier-badge--nice" not in page.text
+        assert "data-jd-core-count" not in page.text
+        assert "data-jd-nice-count" not in page.text
+        assert "chủ đề kỹ thuật trong phạm vi" not in page.text
         assert "data-jd-history-search" in page.text
         assert "data-jd-rename-btn" in page.text
 
@@ -410,7 +414,8 @@ def test_jd_detail_api_and_html_support_english_locale_and_disjoint_overview_buc
         en_page = client.get(f"/jd/{aid}?lang=en")
         assert en_page.status_code == 200
         assert "skill groups to check &amp; practice" in en_page.text
-        assert "Nice-to-have" in en_page.text
+        assert "Nice-to-have" not in en_page.text
+        assert "in-scope technical groups" not in en_page.text
         assert "skill groups matched" in en_page.text
         assert "Relational Databases (PostgreSQL/MySQL), Schema &amp; Indexing" in en_page.text
         assert "Leftmost-prefix" in en_page.text
