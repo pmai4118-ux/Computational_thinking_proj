@@ -115,12 +115,11 @@ body.dashboard-body {
   }
 }
 
-/* Centered auth layout sits cleanly on the Warm Paper / Dark Charcoal canvas,
- * while the centered form card (.v2-auth-form-col) keeps pure --bg-surface (#FFFFFF light / #1C1D22 dark). */
+/* Two-column auth split: form column uses --bg-surface and brand panel uses Editorial Cobalt. */
 body.auth-page,
 body.auth-page .v2-public-shell,
 body.auth-page .v2-auth-shell {
-  background: var(--color-canvas);
+  background: var(--bg-surface);
 }
 
 /* Legacy sidebar controls grid compatibility */

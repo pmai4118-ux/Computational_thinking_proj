@@ -8,7 +8,7 @@
 
 {% block content %}
 <div class="v2-auth-shell">
-  <!-- Centered Auth Form -->
+  <!-- Left Column: Auth Form -->
   <section class="v2-auth-form-col" aria-labelledby="auth-heading">
     <div class="v2-auth-form-box">
       <div class="v2-auth-topbar">
@@ -166,6 +166,28 @@
       {% endif %}
     </div>
   </section>
+
+  <!-- Right Column: Cobalt Brand Panel (matches /goals Cobalt sidebar) -->
+  <aside class="v2-auth-brand-col" aria-label="{{ t('auth.brand_aria') }}" data-i18n-aria-label="auth.brand_aria">
+    <div class="v2-auth-brand-panel">
+      <h2 class="v2-auth-brand-headline" data-i18n="auth.brand_headline">{{ t('auth.brand_headline') }}</h2>
+      <ul class="v2-auth-brand-list">
+        <li>
+          <span class="v2-auth-brand-icon" aria-hidden="true">{{ icon('target', 18) }}</span>
+          <span data-i18n="auth.brand_point_1">{{ t('auth.brand_point_1') }}</span>
+        </li>
+        <li>
+          <span class="v2-auth-brand-icon" aria-hidden="true">{{ icon('check-circle', 18) }}</span>
+          <span data-i18n="auth.brand_point_2">{{ t('auth.brand_point_2') }}</span>
+        </li>
+        <li>
+          <span class="v2-auth-brand-icon" aria-hidden="true">{{ icon('replays', 18) }}</span>
+          <span data-i18n="auth.brand_point_3">{{ t('auth.brand_point_3') }}</span>
+        </li>
+      </ul>
+    </div>
+    {{ brand_symbol('v2-auth-watermark', 380) }}
+  </aside>
 </div>
 {% endblock %}
 

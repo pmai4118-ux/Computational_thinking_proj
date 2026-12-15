@@ -2303,5 +2303,10 @@
   "qb.completion_not_done": "Chưa làm",
   "activity.grading_title": "Đang hoàn thiện kết quả của bạn",
   "activity.grading_description": "Bài làm đã được lưu. Bạn có thể đọc các câu đã chấm bên dưới; kết quả mới sẽ tự cập nhật.",
-  "activity.long_wait": "Hệ thống vẫn đang xử lý. Bài đã lưu; bạn có thể quay lại trang này sau."
+  "activity.long_wait": "Hệ thống vẫn đang xử lý. Bài đã lưu; bạn có thể quay lại trang này sau.",
+  "auth.brand_aria": "Giới thiệu interviewUS",
+  "auth.brand_headline": "Luyện phỏng vấn kỹ thuật Backend",
+  "auth.brand_point_1": "Phỏng vấn thích ứng theo năng lực hoặc JD thực tế",
+  "auth.brand_point_2": "Chấm điểm minh bạch theo tiêu chí Rubric",
+  "auth.brand_point_3": "Mô phỏng tình huống và theo dõi tiến bộ từng phiên"
 }

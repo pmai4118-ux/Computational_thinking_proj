@@ -306,8 +306,8 @@ def test_ui_cleanup_and_jd_grounded_tiers(tmp_path) -> None:
         assert "chủ đề kỹ thuật trong phạm vi" not in unstructured_html
 
 
-def test_auth_pages_centered_without_password_hint_or_showcase(tmp_path) -> None:
-    """Login and register pages stay centered with no password-manager hint or right showcase."""
+def test_auth_pages_use_cobalt_brand_panel_without_password_hint_or_showcase(tmp_path) -> None:
+    """Login and register pages use the Cobalt 2-column brand panel with no password hint or demo showcase."""
     from fastapi.testclient import TestClient
 
     from source.config import load_settings
@@ -326,6 +326,12 @@ def test_auth_pages_centered_without_password_hint_or_showcase(tmp_path) -> None
             assert resp.status_code == 200
             html = resp.text
             assert 'class="v2-auth-form-col"' in html
+            assert 'class="v2-auth-brand-col"' in html
+            assert 'v2-auth-watermark' in html
+            assert "Luyện phỏng vấn kỹ thuật Backend" in html
+            assert "Phỏng vấn thích ứng theo năng lực hoặc JD thực tế" in html
+            assert "Chấm điểm minh bạch theo tiêu chí Rubric" in html
+            assert "Mô phỏng tình huống và theo dõi tiến bộ từng phiên" in html
             assert 'name="email"' in html
             assert 'name="password"' in html
             assert "auth-password-help" not in html
@@ -334,9 +340,14 @@ def test_auth_pages_centered_without_password_hint_or_showcase(tmp_path) -> None
             assert "Mỗi nhận xét đều chỉ thẳng về câu chữ bạn viết." not in html
             assert "Ví dụ minh họa · Bài làm mẫu cho câu tình huống kỹ thuật" not in html
 
+        en_resp = client.get("/auth/login?lang=en")
+        assert en_resp.status_code == 200
+        assert "Practice Backend technical interviews" in en_resp.text
+        assert "Transparent scoring grounded in Rubric criteria" in en_resp.text
+
     css_text = (STATIC_CSS_DIR / "auth.css").read_text(encoding="utf-8")
-    assert "grid-template-columns: minmax(480px" not in css_text
+    assert "v2-auth-brand-col" in css_text
+    assert "#213a8f" in css_text
     assert "v2-auth-specimen-col" not in css_text
-    assert "margin: auto;" in css_text
 
 

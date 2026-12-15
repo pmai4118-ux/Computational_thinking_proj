@@ -36,24 +36,17 @@ body.auth-page .v2-auth-shell {
   max-width: none;
   min-height: 100dvh;
   margin: 0;
-  padding: clamp(24px, 5vh, 48px) 20px;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  background: var(--bg-canvas);
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(460px, 46%) minmax(0, 1fr);
+  gap: 0;
+  background: var(--bg-surface);
 }
 
-/* Centered Auth Card */
+/* Left Column: Form Surface */
 body.auth-page .v2-auth-form-col {
-  width: 100%;
-  max-width: 496px;
-  margin: auto;
   background: var(--bg-surface);
-  border: 1px solid var(--border-default);
-  border-radius: 16px;
-  box-shadow: var(--shadow-e1, 0 1px 2px rgba(23, 24, 31, 0.06));
-  padding: clamp(28px, 4vw, 40px) clamp(24px, 4vw, 36px);
-  box-sizing: border-box;
+  padding: 48px clamp(32px, 5.5vw, 80px);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -63,7 +56,7 @@ body.auth-page .v2-auth-form-col {
 
 body.auth-page .v2-auth-form-box {
   width: 100%;
-  max-width: 424px;
+  max-width: 440px;
   margin-inline: auto;
   display: flex;
   flex-direction: column;
@@ -425,6 +418,88 @@ body.auth-page .v2-auth-submit:hover:not(:disabled) {
   color: var(--on-primary);
 }
 
+/* Right Column: Editorial Cobalt Brand Panel (synced with /goals sidebar) */
+body.auth-page .v2-auth-brand-col {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #213a8f;
+  color: #ffffff;
+  padding: 64px clamp(40px, 6vw, 84px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+html[data-theme="dark"] body.auth-page .v2-auth-brand-col {
+  background: #192b6b;
+}
+
+body.auth-page .v2-auth-brand-panel {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
+
+body.auth-page .v2-auth-brand-headline {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: clamp(2rem, 3vw, 2.75rem);
+  line-height: 1.2;
+  font-weight: 650;
+  letter-spacing: -0.028em;
+  color: #ffffff;
+  text-wrap: balance;
+}
+
+body.auth-page .v2-auth-brand-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+body.auth-page .v2-auth-brand-list li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.5;
+  font-weight: 500;
+  color: #e8eeff;
+}
+
+body.auth-page .v2-auth-brand-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+body.auth-page .v2-auth-watermark {
+  position: absolute;
+  z-index: 0;
+  bottom: -88px;
+  right: -78px;
+  color: #ffffff;
+  opacity: 0.075;
+  pointer-events: none;
+}
+
 /* Email OTP Verification (mode == 'verify') */
 body.auth-page .v2-auth-status {
   padding: 12px 14px;
@@ -566,15 +641,20 @@ body.auth-page .v2-auth-resend-btn:disabled {
   cursor: not-allowed;
 }
 
-/* Mobile Auth (< 640px, >=44px targets) */
-@media (max-width: 640px) {
+/* Mobile Auth (< 960px, >=44px targets) */
+@media (max-width: 959px) {
   body.auth-page .v2-auth-shell {
-    padding: 20px 16px 28px;
+    grid-template-columns: 1fr;
+    min-height: 100dvh;
+  }
+
+  body.auth-page .v2-auth-brand-col {
+    display: none;
   }
 
   body.auth-page .v2-auth-form-col {
-    padding: 24px 20px 28px;
-    border-radius: 14px;
+    padding: 28px 20px 32px;
+    justify-content: flex-start;
   }
 
   body.auth-page .v2-auth-form-box {
@@ -601,10 +681,6 @@ body.auth-page .v2-auth-resend-btn:disabled {
 }
 
 @media (max-width: 389px) {
-  body.auth-page .v2-auth-shell {
-    padding: 14px 12px 24px;
-  }
-
   body.auth-page .v2-auth-form-col {
     padding: 20px 14px 24px;
   }

@@ -2303,5 +2303,10 @@
   "qb.completion_not_done": "Not done",
   "activity.grading_title": "Your results are being prepared",
   "activity.grading_description": "Your answers are saved. Read the evaluated answers below; new results will update automatically.",
-  "activity.long_wait": "Processing is taking longer. Your answers are saved; you can return to this page later."
+  "activity.long_wait": "Processing is taking longer. Your answers are saved; you can return to this page later.",
+  "auth.brand_aria": "About interviewUS",
+  "auth.brand_headline": "Practice Backend technical interviews",
+  "auth.brand_point_1": "Adaptive interviews tailored to your skills or real JDs",
+  "auth.brand_point_2": "Transparent scoring grounded in Rubric criteria",
+  "auth.brand_point_3": "Decision replays and session-by-session progress tracking"
 }
