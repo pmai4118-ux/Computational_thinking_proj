@@ -81,8 +81,8 @@ body.dashboard-body .dash-today h1 {
   gap: 10px 20px;
 }
 .dash-today-meta { margin-top: 8px; font-size: .94rem; color: var(--text-secondary); }
-.dash-today-meta [data-dash-target-role] { color: var(--color-primary); font-weight: 500; }
-.dash-today-meta time + [data-dash-target-role] { border-left: 1px solid var(--border-default); padding-left: 20px; }
+.dash-today-meta [data-dash-header-context] { color: var(--color-primary); font-weight: 500; }
+.dash-today-meta time + [data-dash-header-context] { border-left: 1px solid var(--border-default); padding-left: 20px; }
 body.dashboard-body .dash-today-actions .btn { min-height: 44px; padding-inline: 24px; }
 body.dashboard-body .dash-focus {
   min-width: 0;
@@ -1322,8 +1322,8 @@ body.dashboard-body [data-dash-personal="assessment"] { display: none; }
   body.dashboard-body .dashboard-page, body.dashboard-body .dash-mid-grid { gap: 12px; }
   body.dashboard-body .dash-today { align-items: flex-start; gap: 10px; }
   body.dashboard-body .dash-today-meta { margin-top: 4px; font-size: .875rem; gap: 6px; }
-  body.dashboard-body .dash-today-meta:has([data-dash-target-role]) time { display: none; }
-  body.dashboard-body .dash-today-meta time + [data-dash-target-role] { padding: 0; border: 0; }
+  body.dashboard-body .dash-today-meta:has([data-dash-header-context]) time { display: none; }
+  body.dashboard-body .dash-today-meta time + [data-dash-header-context] { padding: 0; border: 0; }
   body.dashboard-body .dash-today-actions { display: none; }
   body.dashboard-body [data-dash-personal="assessment"]:not([hidden]) { display: flex; }
   body.dashboard-body [data-dash-personal="assessment"] .goal-link { min-height: 44px; }

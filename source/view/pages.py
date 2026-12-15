@@ -682,6 +682,7 @@ def build_pages_router(
         html = dashboard_template.render(
             demo_mode_label=controller.demo_mode_label,
             dashboard=dashboard_dto,
+            display_name=_resolve_account_display_name(request, owner_token),
             initial_dashboard_json=_safe_inline_json(dashboard_dto.model_dump_json()),
             goal_saved=request.query_params.get("goal_saved") == "1",
             practice_error=request.query_params.get("practice_error") == "1",
@@ -788,6 +789,17 @@ def build_pages_router(
                 ],
             )
         )
+
+    def _resolve_account_display_name(request: Request, owner_token: str | None) -> str:
+        resolved_auth = auth_controller or getattr(
+            getattr(request.app.state, "container", None), "auth_controller", None
+        )
+        if resolved_auth is None or not owner_token:
+            return ""
+        account = resolved_auth.account_for_owner_token(owner_token)
+        if account is None:
+            return ""
+        return (account.display_name or account.email.split("@", 1)[0]).strip()
 
     def _resolve_candidate_profile(request: Request, owner_token: str | None):
         resolved_auth = auth_controller or getattr(

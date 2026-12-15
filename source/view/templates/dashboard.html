@@ -56,7 +56,8 @@
         {% if ns.today_day %}
           <time datetime="{{ ns.today_day.date_iso }}">{{ (['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'] if active_lang == 'en' else ['Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy','Chủ nhật'])[ns.today_day.weekday_index] }}, {{ dashboard.generated_at.strftime('%d/%m/%Y') }}</time>
         {% endif %}
-        {% if goal %}<span data-dash-target-role>{{ goal_ui.track_name(goal.track) }}</span>{% endif %}
+        {% if display_name %}<span data-dash-header-context>{{ display_name }}</span>
+        {% elif goal %}<span data-dash-header-context>{{ goal_ui.track_name(goal.track) }}</span>{% endif %}
       </div>
     </div>
     <div class="dash-today-actions">
