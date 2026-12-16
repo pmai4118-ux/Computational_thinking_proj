@@ -1,0 +1,550 @@
+{
+  "schema_version": "staged-question-pack/1.0",
+  "pack_id": "pack_20261216_case_cache_stampede_request_coalescing",
+  "slug": "case.auto.cache_stampede_request_coalescing",
+  "category": "technical_case",
+  "difficulty": "applied",
+  "status": "verified_draft",
+  "created_at": "2026-12-16T18:21:55Z",
+  "generator_model": "gemini:gemini-3.5-flash-lite",
+  "candidate_id": "sysdesign.cache_stampede_thundering_herd",
+  "source_record": {
+    "schema_version": "source-record/0.1-proposal",
+    "example_only": false,
+    "id": "source.auto.sysdesign_cache_stampede_thundering_herd",
+    "title": "donnemartin/system-design-primer — Hot-key cache expiration stampede (thundering herd) overwhelming the primary DB; request coalescing/locking, jittered TTL, and stale-while-revalidate",
+    "url": "https://github.com/donnemartin/system-design-primer/blob/ae9bbd7b02d90b9866215de185217d33f39ab733/README.md",
+    "file_path": "README.md",
+    "revision": "ae9bbd7b02d90b9866215de185217d33f39ab733",
+    "authors": [
+      "Donne Martin",
+      "System Design Primer Contributors"
+    ],
+    "collected_at": "2026-12-16T18:11:34Z",
+    "original_language": "en",
+    "original_content": {
+      "question_text": "he database query level](#caching-at-the-database-query-level)\n    * [Caching at the object level](#caching-at-the-object-level)\n    * [When to update the cache](#when-to-update-the-cache)\n        * [Cache-aside](#cache-aside)\n        * [Write-through](#write-through)\n        * [Write-behind (write-back)](#write-behind-write-back)\n        * [Refresh-ahead](#refresh-ahead)\n* [Asynchronism](#asynchronism)\n    * [Message queues](#message-queues)\n    * [Task queues](#task-queues)\n    * [Back pressure](#back-pressure)\n* [Communication](#communication)\n    * [Transmission control protocol (TCP)](#transmission-control-protocol-tcp)\n    * [User datagram protocol (UDP)](#user-datagram-protocol-udp)\n    * [Remote procedure call (RPC)](#remote-procedure-call-rpc)\n    * [Representational state transfer (REST)](#representational-state-transfer-rest)\n* [Security](#security)\n* [Appendix](#appendix)\n    * [Powers of two table](#powers-of-two-table)\n    * [Latency numbers every programmer should know](#latency-numbers-every-programmer-should-know)\n    * [Additional system design interview questions](#additional-system-design-interview-questions)\n    * [Real world architectures](#real-world-architectures)\n    * [Company architectures](#company-architectures)\n    * [Company engineering blogs](#company-engineering-blogs)\n* [Under development](#under-development)\n* [Credits](#credits)\n* [Contact info](#contact-info)\n* [License](#license)\n\n## Study guide\n\n> Suggested topics to review based on your interview timeline (short, medium, long).\n\n![Imgur](images/OfVllex.png)\n\n**Q: For interviews, do I need to know everything here?**\n\n**A: No, you don't need to know everything here to prepare for the interview**.\n\nWhat you are asked in an interview depends on variables such as:\n\n* How much experience you have\n* What your technical background is\n* What positions you are interviewing for\n* Which companies you are interviewing with\n* Luck\n\nMore experienced candidates are generally expected to know more about system design.  Architects or team leads might be expected to know more than individual contributors.  Top tech companies are likely to have one or more design interview rounds.\n\nStart broad and go deeper in a few areas.  It helps to know a little about various key system design topics.  Adjust the following guide based on your timeline, experience, what positions you are interviewing for, and which companies you are interviewing with.\n\n* **Short timeline** - Aim for **breadth** with system design topics.  Practice by solving **some** interview questions.\n* **Medium timeline** - Aim"
+    },
+    "license": {
+      "spdx_id": "MIT",
+      "url": "https://github.com/donnemartin/system-design-primer/blob/ae9bbd7b02d90b9866215de185217d33f39ab733/LICENSE.md",
+      "required_notice": "Copyright (c) 2017 Donne Martin. Licensed under the MIT License.",
+      "status": "verified"
+    }
+  },
+  "question_vi": {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.auto.cache_stampede_request_coalescing.vi.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.auto.sysdesign_cache_stampede_thundering_herd",
+    "prompt": "Trong một hệ thống thương mại điện tử Spring Boot quy mô lớn, khi một khóa cấu hình phổ biến (hot-key) trong Redis hết hạn TTL, hàng nghìn luồng đồng thời (concurrent threads) sẽ cùng lúc truy vấn vào cơ sở dữ liệu quan hệ (PostgreSQL) gây ra hiện tượng bùng nổ kết nối (cache stampede / thundering herd). Hãy thiết kế cơ chế request coalescing hoặc distributed locking kết hợp làm phẳng thời gian sống (jittered TTL) để bảo vệ cơ sở dữ liệu. Trình bày chi tiết cách phân tích lỗi, cơ chế bảo toàn bất biến dữ liệu, và phương pháp kiểm thử mô phỏng.",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "Không được phép để nhiều hơn một luồng truy vấn lại cơ sở dữ liệu cho cùng một khóa hết hạn tại một thời điểm.",
+      "Phải sử dụng cơ chế khóa phân tán Redis (ví dụ: Redisson hoặc SETNX với giá trị ngẫu nhiên và thời gian timeout an toàn)."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": null,
+      "placeholder": "Nhập phân tích lỗi, giải pháp bảo toàn bất biến và phương pháp kiểm thử của bạn ở đây..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "Câu hỏi được xây dựng dựa trên tài liệu System Design Primer về hiện tượng Cache Stampede và chiến lược Refresh-ahead / Request Coalescing, chuyển đổi sang môi trường Spring Boot và Redis phân tán.",
+      "translator_id": "auto-ingestion-bot"
+    },
+    "rubric": {
+      "id": "rubric.auto.cache_stampede_request_coalescing.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "auto.cache_stampede_request_coalescing.vi.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Phân tích nguyên nhân lỗi Cache Stampede",
+          "expected_evidence": [
+            "Giải thích rõ hiện tượng hàng nghìn request đồng thời đổ bộ vào DB khi hot key hết hạn vì cache miss.",
+            "Chỉ ra mối nguy hiểm cạn kiệt connection pool của HikariCP và độ trễ tăng vọt."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không giải thích được nguyên nhân gây ra thundering herd hoặc đổ lỗi hoàn toàn cho mạng."
+            },
+            {
+              "score": 1,
+              "description": "Nhận diện được cache miss gây tải cao cho DB nhưng chưa phân tích được tác động đến connection pool."
+            },
+            {
+              "score": 2,
+              "description": "Phân tích sâu sắc chuỗi nhân quả từ việc hot key hết hạn đồng loạt, hàng ngàn luồng cache miss, đến việc cạn kiệt connection pool của CSDL."
+            }
+          ],
+          "equivalent_answers": "Giải thích hiện tượng thundering herd, cache stampede, connection exhaustion."
+        },
+        {
+          "id": "auto.cache_stampede_request_coalescing.vi.c2",
+          "criterion_type": "invariant_preservation",
+          "label": "Bảo toàn bất biến dữ liệu qua Request Coalescing và Distributed Lock",
+          "expected_evidence": [
+            "Trình bày giải pháp dùng khóa phân tán Redis (Redis Distributed Lock) để chỉ cho phép duy nhất một luồng query DB.",
+            "Đề xuất áp dụng jittered TTL để tránh việc các key hết hạn cùng một thời điểm trong tương lai."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Đề xuất giải pháp đơn giản như tắt cache hoàn toàn hoặc không dùng khóa."
+            },
+            {
+              "score": 1,
+              "description": "Có nhắc đến việc dùng lock nhưng chưa đề cập đến jittered TTL hay cách xử lý cho các luồng đến sau."
+            },
+            {
+              "score": 2,
+              "description": "Trình bày hoàn chỉnh kiến trúc request coalescing kết hợp Redis lock và random jitter TTL giúp phân tán thời điểm hết hạn."
+            }
+          ],
+          "equivalent_answers": "Sử dụng single-flight pattern, Redis SETNX, distributed locking, TTL jitter."
+        },
+        {
+          "id": "auto.cache_stampede_request_coalescing.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Thiết kế kiểm thử tái tạo và xác thực",
+          "expected_evidence": [
+            "Mô tả kịch bản test bằng ExecutorService hoặc CountDownLatch để bắn hàng trăm request đồng thời vào hot key khi cache trống.",
+            "Xác thực rằng số lượng câu lệnh SQL truy vấn DB chỉ bằng 1 thay vì bằng số lượng request."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không đưa ra được phương pháp test hoặc chỉ kiểm thử thủ công qua trình duyệt."
+            },
+            {
+              "score": 1,
+              "description": "Có đề xuất test đa luồng nhưng chưa đưa ra được tiêu chí khẳng định thành công (assertion) rõ ràng cho số lượng query DB."
+            },
+            {
+              "score": 2,
+              "description": "Thiết kế kịch bản test đồng thời với CountDownLatch, kiểm tra log đếm số lượt query DB thực tế để chứng minh hiệu quả của request coalescing."
+            }
+          ],
+          "equivalent_answers": "Concurrent integration test, thread pool load simulation, query count assertions."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable"
+      }
+    },
+    "review": {
+      "status": "pending_review",
+      "curator_id": "auto-ingestion-bot",
+      "reviewer_id": null,
+      "reviewed_at": null,
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": false,
+        "rubric_levels_distinct": false,
+        "equivalent_answers_checked": false,
+        "review_cases_checked": false
+      }
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "Hệ thống sử dụng Spring Boot kết nối Redis cluster và PostgreSQL thông qua HikariCP.",
+        "Khóa cấu hình (hot-key) được truy vấn đọc với tần suất rất cao từ hàng ngàn người dùng đồng thời."
+      ],
+      "core_invariants": [
+        "Chỉ tối đa một luồng được phép truy vấn cơ sở dữ liệu để làm mới cache khi xảy ra hiện tượng cache miss cho một khóa.",
+        "Thời gian sống (TTL) của cache phải có độ lệch ngẫu nhiên (jitter) để ngăn chặn việc hết hạn đồng loạt."
+      ],
+      "decision_focus": [
+        "Cân bằng giữa độ trễ của người dùng (user latency) và tải của cơ sở dữ liệu quan hệ.",
+        "Xử lý an toàn các trường hợp timeout khi acquiring Redis lock."
+      ],
+      "reference_notes": [
+        "Dựa trên tài liệu System Design Primer về các chiến lược xử lý cache expiration stampede.",
+        "Tránh việc để tất cả các luồng chờ đợi vô hạn hoặc gây chết CSDL do deadlock."
+      ]
+    }
+  },
+  "question_en": {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "case.auto.cache_stampede_request_coalescing.en.v1",
+    "version": 1,
+    "category": "technical_case",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.backend.data_consistency"
+    ],
+    "source_id": "source.auto.sysdesign_cache_stampede_thundering_herd",
+    "prompt": "In a large-scale Spring Boot e-commerce system, when a popular configuration hot-key in Redis expires, thousands of concurrent threads simultaneously query the relational database (PostgreSQL), causing connection exhaustion (cache stampede / thundering herd). Design a request coalescing or distributed locking mechanism combined with jittered TTL to protect the database. Detail your failure analysis, invariant preservation architecture, and reproducible verification tests.",
+    "code": null,
+    "code_language": null,
+    "constraints": [
+      "No more than one thread is allowed to query the database for the same expired key at any given moment.",
+      "Must utilize a Redis distributed locking mechanism (e.g., Redisson or SETNX with random values and safe timeouts)."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "sql",
+      "starter_code": null,
+      "placeholder": "Enter your failure analysis, invariant preservation solution, and testing methodology here..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_case",
+      "summary": "Adapted from System Design Primer study guide on Cache Stampede, Refresh-ahead, and Request Coalescing strategies, tailored to a Spring Boot and distributed Redis runtime.",
+      "translator_id": "auto-ingestion-bot"
+    },
+    "rubric": {
+      "id": "rubric.auto.cache_stampede_request_coalescing.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "auto.cache_stampede_request_coalescing.en.c1",
+          "criterion_type": "failure_analysis",
+          "label": "Cache Stampede Failure Analysis",
+          "expected_evidence": [
+            "Explain clearly how thousands of concurrent requests hit the DB on a cache miss for an expired hot key.",
+            "Point out the severe risk of exhausting HikariCP connection pools and causing latency spikes."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Fails to explain thundering herd or incorrectly blames network issues."
+            },
+            {
+              "score": 1,
+              "description": "Identifies that cache misses cause high DB load but misses the impact on connection pools."
+            },
+            {
+              "score": 2,
+              "description": "Deeply analyzes the causal chain from simultaneous hot key expiration, thousands of cache misses, to database connection exhaustion."
+            }
+          ],
+          "equivalent_answers": "Explaining thundering herd, cache stampede, connection pool exhaustion."
+        },
+        {
+          "id": "auto.cache_stampede_request_coalescing.en.c2",
+          "criterion_type": "invariant_preservation",
+          "label": "Invariant Preservation via Request Coalescing and Distributed Locks",
+          "expected_evidence": [
+            "Present a solution using Redis Distributed Locks to ensure only a single thread queries the DB.",
+            "Propose applying jittered TTL to prevent keys from expiring at the exact same timestamp in the future."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Proposes naive solutions like disabling caching entirely or omitting locks."
+            },
+            {
+              "score": 1,
+              "description": "Mentions locks but omits jittered TTL or handling for trailing requests."
+            },
+            {
+              "score": 2,
+              "description": "Presents a complete request coalescing architecture combining Redis locks and randomized TTL jitter to scatter expiration times."
+            }
+          ],
+          "equivalent_answers": "Single-flight pattern, Redis SETNX, distributed locking, TTL jitter."
+        },
+        {
+          "id": "auto.cache_stampede_request_coalescing.en.c3",
+          "criterion_type": "test_design",
+          "label": "Reproducible Test Design and Verification",
+          "expected_evidence": [
+            "Describe a test scenario using ExecutorService or CountDownLatch to fire hundreds of concurrent requests against an empty hot-key cache.",
+            "Verify that the number of database query statements executed equals 1 instead of matching the request count."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Provides no test methodology or relies solely on manual browser testing."
+            },
+            {
+              "score": 1,
+              "description": "Proposes multithreaded testing but lacks clear assertions for DB query counts."
+            },
+            {
+              "score": 2,
+              "description": "Designs a concurrent test scenario with CountDownLatch, inspecting actual DB query logs to prove request coalescing effectiveness."
+            }
+          ],
+          "equivalent_answers": "Concurrent integration test, thread pool load simulation, query count assertions."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable"
+      }
+    },
+    "review": {
+      "status": "pending_review",
+      "curator_id": "auto-ingestion-bot",
+      "reviewer_id": null,
+      "reviewed_at": null,
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": false,
+        "rubric_levels_distinct": false,
+        "equivalent_answers_checked": false,
+        "review_cases_checked": false
+      }
+    },
+    "replay_grounding": {
+      "environment_assumptions": [
+        "The system uses Spring Boot connecting to a Redis cluster and PostgreSQL via HikariCP.",
+        "Hot-key configuration items are read at extremely high frequencies by thousands of concurrent users."
+      ],
+      "core_invariants": [
+        "At most one thread is permitted to query the database to refresh the cache when a cache miss occurs for a specific key.",
+        "Cache Time-To-Live (TTL) values must include random jitter to prevent synchronized mass expirations."
+      ],
+      "decision_focus": [
+        "Balancing user response latency against relational database load.",
+        "Safely managing timeout scenarios when acquiring Redis distributed locks."
+      ],
+      "reference_notes": [
+        "Grounded in System Design Primer references regarding cache expiration stampede mitigation strategies.",
+        "Preventing threads from waiting indefinitely or causing database deadlocks."
+      ]
+    }
+  },
+  "hints_vi": [
+    {
+      "question_id": "case.auto.cache_stampede_request_coalescing.vi.v1",
+      "level": 1,
+      "title": "Hiểu bản chất Cache Stampede",
+      "content": "Hãy xem xét điều gì xảy ra khi một key rất quan trọng hết hạn và hàng nghìn thread cùng đọc giá trị này.",
+      "kind": "concept",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "case.auto.cache_stampede_request_coalescing.vi.v1",
+      "level": 2,
+      "title": "Áp dụng Request Coalescing",
+      "content": "Làm thế nào để chỉ định một thread đi lấy dữ liệu từ DB trong khi các thread còn lại phải đợi hoặc nhận dữ liệu vừa được nạp?",
+      "kind": "approach",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "case.auto.cache_stampede_request_coalescing.vi.v1",
+      "level": 3,
+      "title": "Xử lý TTL Jitter",
+      "content": "Thêm một khoảng thời gian ngẫu nhiên nhỏ vào TTL cơ bản khi lưu vào Redis để phân tán thời điểm hết hạn của các key tương tự.",
+      "kind": "syntax_edge_case",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    }
+  ],
+  "hints_en": [
+    {
+      "question_id": "case.auto.cache_stampede_request_coalescing.en.v1",
+      "level": 1,
+      "title": "Understand Cache Stampede",
+      "content": "Analyze what happens when a critical cache key expires and thousands of threads attempt to fetch and re-populate it simultaneously.",
+      "kind": "concept",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "case.auto.cache_stampede_request_coalescing.en.v1",
+      "level": 2,
+      "title": "Implement Request Coalescing",
+      "content": "How can you ensure that only one thread queries the database while other concurrent threads wait or receive the newly loaded value?",
+      "kind": "approach",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "case.auto.cache_stampede_request_coalescing.en.v1",
+      "level": 3,
+      "title": "Handle TTL Jitter",
+      "content": "Add a small random variance to your base TTL when persisting keys to Redis to scatter expiration timestamps.",
+      "kind": "syntax_edge_case",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    }
+  ],
+  "catalog_meta": {
+    "slug": "case.auto.cache_stampede_request_coalescing",
+    "question_id_vi": "case.auto.cache_stampede_request_coalescing.vi.v1",
+    "question_id_en": "case.auto.cache_stampede_request_coalescing.en.v1",
+    "card_title_vi": "Bảo vệ CSDL khỏi hiện tượng Cache Stampede",
+    "card_summary_vi": "Phân tích và khắc phục hiện tượng thundering herd khi cache hết hạn đồng thời trên hệ thống Spring Boot phân tán.",
+    "card_title_en": "Protecting Relational DBs from Cache Stampede",
+    "card_summary_en": "Analyze and resolve the thundering herd problem during simultaneous cache expirations in a distributed Spring Boot system.",
+    "jd_topic_ids": [
+      "topic.caching.redis_rate_limiting",
+      "topic.db.orm_query_perf_pooling"
+    ],
+    "python_runtime_specific": false,
+    "supported_tracks": [
+      "python_backend",
+      "java_backend"
+    ]
+  },
+  "java_override": {
+    "prompt_vi": "Xây dựng một service Spring Boot quản lý hot-key sử dụng Redis template và Distributed Lock (Redisson) kết hợp cơ chế Request Coalescing nhằm ngăn chặn hiện tượng Cache Stampede khi truy vấn dữ liệu từ PostgreSQL.",
+    "prompt_en": "Implement a Spring Boot service managing hot-keys using RedisTemplate and a Distributed Lock (Redisson) combined with a Request Coalescing mechanism to prevent Cache Stampede when querying data from PostgreSQL.",
+    "code": null,
+    "code_language": null,
+    "starter_code_vi": "import org.springframework.stereotype.Service;\nimport org.redisson.api.RLock;\nimport org.redisson.api.RedissonClient;\nimport java.util.concurrent.TimeUnit;\n\n@Service\npublic class HotKeyCacheService {\n    private final RedissonClient redissonClient;\n\n    public HotKeyCacheService(RedissonClient redissonClient) {\n        this.redissonClient = redissonClient;\n    }\n\n    public String getConfigurationValue(String key) {\n        // TODO: Triển khai kiểm tra cache, request coalescing với RLock và jittered TTL\n        return null;\n    }\n}",
+    "starter_code_en": "import org.springframework.stereotype.Service;\nimport org.redisson.api.RLock;\nimport org.redisson.api.RedissonClient;\nimport java.util.concurrent.TimeUnit;\n\n@Service\npublic class HotKeyCacheService {\n    private final RedissonClient redissonClient;\n\n    public HotKeyCacheService(RedissonClient redissonClient) {\n        this.redissonClient = redissonClient;\n    }\n\n    public String getConfigurationValue(String key) {\n        // TODO: Implement cache lookup, request coalescing with RLock and jittered TTL\n        return null;\n    }\n}",
+    "constraints_vi": [
+      "Phải sử dụng RedissonClient để lấy khóa phân tán.",
+      "Thời gian chờ khóa (waitTime) và thời gian giữ khóa (leaseTime) phải được cấu hình hợp lý để tránh deadlock."
+    ],
+    "constraints_en": [
+      "Must use RedissonClient to acquire distributed locks.",
+      "Lock waitTime and leaseTime must be properly configured to avoid deadlocks."
+    ],
+    "coding_mode": "optional"
+  },
+  "calibration_samples": [
+    {
+      "tier": "strong",
+      "answer_text_vi": "Phân tích lỗi: Khi hot-key hết hạn, hàng ngàn thread đồng thời cache miss và gọi vào CSDL, làm cạn kiệt HikariCP connection pool và tăng latency. Bảo toàn bất biến: Sử dụng Redisson RLock để chỉ cho phép 1 thread query DB, các thread còn lại chờ hoặc đọc lại cache. Đồng thời áp dụng Jittered TTL (ví dụ TTL gốc + random từ 1-60 giây) để phân tán thời điểm hết hạn. Kiểm thử: Dùng ExecutorService kết hợp CountDownLatch để bắn 500 request đồng thời và kiểm tra log CSDL để đảm bảo chỉ có đúng 1 câu lệnh SQL SELECT được thực thi.",
+      "answer_text_en": "Failure analysis: When a hot-key expires, thousands of threads concurrently experience cache misses and query the database, depleting the HikariCP connection pool and spiking latency. Invariant preservation: Use Redisson RLock so only one thread queries the DB while others wait or re-check the cache. Apply Jittered TTL (e.g., base TTL + random offset of 1-60 seconds) to scatter expiration moments. Testing: Use ExecutorService and CountDownLatch to fire 500 concurrent requests, verifying via database query logs that exactly one SELECT statement is executed.",
+      "expected_min_ratio": 0.7,
+      "expected_max_ratio": 1.0
+    },
+    {
+      "tier": "partial",
+      "answer_text_vi": "Hiện tượng thundering herd xảy ra khi cache hết hạn và nhiều request gọi vào CSDL cùng lúc. Để khắc phục, chúng ta nên dùng Redis lock để giữ luồng lại.",
+      "answer_text_en": "Thundering herd happens when cache expires and many requests hit the database simultaneously. To fix this, we should use a Redis lock to hold back threads.",
+      "expected_min_ratio": 0.15,
+      "expected_max_ratio": 0.85
+    },
+    {
+      "tier": "nonsense",
+      "answer_text_vi": "Cache stampede là khi con voi chạy qua đồng cỏ làm sập cầu nối giữa các dịch vụ microservices.",
+      "answer_text_en": "Cache stampede is when elephants run across the meadow and break the bridge between microservices.",
+      "expected_min_ratio": 0.0,
+      "expected_max_ratio": 0.2
+    }
+  ],
+  "validation_report": {
+    "pack_id": "pack_20261216_case_cache_stampede_request_coalescing",
+    "passed": true,
+    "checks": [
+      {
+        "layer": 1,
+        "name": "question_bank_schema_blueprint",
+        "passed": true,
+        "severity": "info",
+        "details": "Passed QuestionBankService.validate() (provenance, license, rubric 0-2, coding_config, blueprint slots)."
+      },
+      {
+        "layer": 1,
+        "name": "pack_supplemental_metadata",
+        "passed": true,
+        "severity": "info",
+        "details": "Card copy, JD topics, 3-level hints, and calibration samples valid."
+      },
+      {
+        "layer": 2,
+        "name": "bilingual_parity",
+        "passed": true,
+        "severity": "info",
+        "details": "VI and EN records have strict structural & rubric parity."
+      },
+      {
+        "layer": 2,
+        "name": "deduplication",
+        "passed": true,
+        "severity": "info",
+        "details": "No ID, prompt (>=0.70), or code duplicates."
+      },
+      {
+        "layer": 3,
+        "name": "code_syntax_ast",
+        "passed": true,
+        "severity": "info",
+        "details": "All Python code and starter_code blocks parse cleanly via ast.parse."
+      },
+      {
+        "layer": 3,
+        "name": "java_track_leak_guard",
+        "passed": true,
+        "severity": "info",
+        "details": "Java track adaptation verified across question, code, and hints with zero Python leakage."
+      },
+      {
+        "layer": 4,
+        "name": "rubric_smoke_calibration",
+        "passed": true,
+        "severity": "info",
+        "details": "Live rubric calibration passed: Strong > Partial >= Nonsense with anti-nonsense ceiling respected."
+      },
+      {
+        "layer": 5,
+        "name": "sqlite_atomic_dry_run",
+        "passed": true,
+        "severity": "info",
+        "details": "Atomic SQLite dry-run succeeded cleanly: imported={'skills': 0, 'sources': 1, 'rubrics': 2, 'questions': 2, 'exercises': 0} with zero version conflicts."
+      }
+    ],
+    "calibration_scores": [
+      {
+        "tier": "strong",
+        "language": "vi",
+        "earned_score": 6,
+        "max_score": 6,
+        "score_ratio": 1.0,
+        "unresolved_count": 0,
+        "passed": true,
+        "note": "OK"
+      },
+      {
+        "tier": "partial",
+        "language": "vi",
+        "earned_score": 0,
+        "max_score": 6,
+        "score_ratio": 0.0,
+        "unresolved_count": 0,
+        "passed": true,
+        "note": "OK"
+      },
+      {
+        "tier": "nonsense",
+        "language": "vi",
+        "earned_score": 0,
+        "max_score": 6,
+        "score_ratio": 0.0,
+        "unresolved_count": 0,
+        "passed": true,
+        "note": "OK"
+      }
+    ]
+  },
+  "notes": []
+}

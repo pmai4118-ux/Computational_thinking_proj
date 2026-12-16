@@ -1,0 +1,516 @@
+{
+  "schema_version": "staged-question-pack/1.0",
+  "pack_id": "pack_20261216_algo_kahns_topological_sort_dag",
+  "slug": "algo.auto.kahns_topological_sort_dag",
+  "category": "algorithm_explanation",
+  "difficulty": "applied",
+  "status": "verified_draft",
+  "created_at": "2026-12-16T18:23:14Z",
+  "generator_model": "gemini:gemini-3.5-flash-lite",
+  "candidate_id": "thealgorithms.topological_sort_kahn",
+  "source_record": {
+    "schema_version": "source-record/0.1-proposal",
+    "example_only": false,
+    "id": "source.auto.thealgorithms_topological_sort_kahn",
+    "title": "TheAlgorithms/Python — Kahn's topological sort using in-degree counts, cycle detection invariant when visited < V, and O(V + E) dependency scheduling",
+    "url": "https://github.com/TheAlgorithms/Python/blob/12ad81be42ccd0ce6c13d0109caaf4123abca7ae/graphs/kahns_algorithm_topo.py",
+    "file_path": "graphs/kahns_algorithm_topo.py",
+    "revision": "12ad81be42ccd0ce6c13d0109caaf4123abca7ae",
+    "authors": [
+      "TheAlgorithms Contributors"
+    ],
+    "collected_at": "2026-12-16T18:11:35Z",
+    "original_language": "en",
+    "original_content": {
+      "question_text": "from collections import deque\ndef topological_sort(graph: dict[int, list[int]]) -> list[int] | None:\n\"\"\"\nPerform topological sorting of a Directed Acyclic Graph (DAG)\nusing Kahn's Algorithm via Breadth-First Search (BFS).\nTopological sorting is a linear ordering of vertices in a graph such that for\nevery directed edge u → v, vertex u comes before vertex v in the ordering.\nParameters:\ngraph: Adjacency list representing the directed graph where keys are\nvertices, and values are lists of adjacent vertices.\nReturns:\nThe topologically sorted order of vertices if the graph is a DAG.\nReturns None if the graph contains a cycle.\nExample:\n>>> graph = {0: [1, 2], 1: [3], 2: [3], 3: [4, 5], 4: [], 5: []}",
+      "code": "from collections import deque\n\n\ndef topological_sort(graph: dict[int, list[int]]) -> list[int] | None:\n    \"\"\"\n    Perform topological sorting of a Directed Acyclic Graph (DAG)\n    using Kahn's Algorithm via Breadth-First Search (BFS).\n\n    Topological sorting is a linear ordering of vertices in a graph such that for\n    every directed edge u → v, vertex u comes before vertex v in the ordering.\n\n    Parameters:\n    graph: Adjacency list representing the directed graph where keys are\n           vertices, and values are lists of adjacent vertices.\n\n    Returns:\n    The topologically sorted order of vertices if the graph is a DAG.\n    Returns None if the graph contains a cycle.\n\n    Example:\n    >>> graph = {0: [1, 2], 1: [3], 2: [3], 3: [4, 5], 4: [], 5: []}\n    >>> topological_sort(graph)\n    [0, 1, 2, 3, 4, 5]\n\n    >>> graph_with_cycle = {0: [1], 1: [2], 2: [0]}\n    >>> topological_sort(graph_with_cycle)\n\n    >>> sparse_graph = {10: [20], 20: []}\n    >>> topological_sort(sparse_graph)\n    [10, 20]\n\n    >>> sparse_cycle = {10: [20], 20: [10]}\n    >>> topological_sort(sparse_cycle)\n    \"\"\"\n\n    indegree = dict.fromkeys(graph, 0)\n    queue: deque[int] = deque()\n    topo_order = []\n    processed_vertices_count = 0\n\n    # Calculate the indegree of each vertex\n    for values in graph.values():\n        for i in values:\n            indegree[i] += 1\n\n    # Add all vertices with 0 indegree to the queue\n    for vertex, count in indegree.items():\n        if count == 0:\n            queue.append(vertex)\n\n    # Perform BFS\n    while queue:\n        vertex = queue.popleft()\n        processed_vertices_count += 1\n        topo_order.append(vertex)\n\n        # Traverse neighbors\n        for neighbor in graph[vertex]:\n            indegree[neighbor] -= 1\n            if indegree[neighbor] == 0:"
+    },
+    "license": {
+      "spdx_id": "MIT",
+      "url": "https://github.com/TheAlgorithms/Python/blob/12ad81be42ccd0ce6c13d0109caaf4123abca7ae/LICENSE.md",
+      "required_notice": "Copyright (c) 2016-2026 TheAlgorithms and contributors. Licensed under the MIT License.",
+      "status": "verified"
+    }
+  },
+  "question_vi": {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.auto.kahns_topological_sort_dag.vi.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.auto.thealgorithms_topological_sort_kahn",
+    "prompt": "Xét đoạn mã nguồn Python 3.11 hiện thực thuật toán Kahn sử dụng BFS để sắp xếp topological đồ thị có hướng. Hãy giải thích cơ chế kiểm tra tính đúng đắn (correctness) và điều kiện phát hiện chu trình, phân tích độ phức tạp thời gian và không gian bộ nhớ, đồng thời chỉ ra các trường hợp kiểm thử biên quan trọng.",
+    "code": "from collections import deque\n\ndef topological_sort(graph: dict[int, list[int]]) -> list[int] | None:\n    indegree = dict.fromkeys(graph, 0)\n    queue: deque[int] = deque()\n    topo_order = []\n    \n    for values in graph.values():\n        for i in values:\n            indegree[i] += 1\n            \n    for vertex, count in indegree.items():\n        if count == 0:\n            queue.append(vertex)\n            \n    while queue:\n        vertex = queue.popleft()\n        topo_order.append(vertex)\n        \n        for neighbor in graph[vertex]:\n            indegree[neighbor] -= 1\n            if indegree[neighbor] == 0:\n                queue.append(neighbor)\n                \n    if len(topo_order) != len(graph):\n        return None\n    return topo_order",
+    "code_language": "python",
+    "constraints": [
+      "Đồ thị biểu diễn dưới dạng danh sách kề (adjacency list) với các đỉnh là số nguyên.",
+      "Trả về danh sách thứ tự topological nếu là DAG, ngược lại trả về None nếu tồn tại chu trình.",
+      "Đảm bảo xử lý đúng các đồ thị rỗng hoặc đồ thị ngắt quãng."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "from collections import deque\n\ndef topological_sort(graph: dict[int, list[int]]) -> list[int] | None:\n    # Viết mã nguồn thuật toán Kahn tại đây\n    pass",
+      "placeholder": "Nhập phân tích của bạn về tính đúng đắn, độ phức tạp và bộ test..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_algo",
+      "summary": "Chuyển thể từ mã nguồn TheAlgorithms/Python (graphs/kahns_algorithm_topo.py) thành câu hỏi phỏng vấn thuật toán chuyên sâu cho nền tảng backend.",
+      "translator_id": "auto-ingestion-bot"
+    },
+    "rubric": {
+      "id": "rubric.auto.kahns_topological_sort_dag.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "auto.kahns_topological_sort_dag.vi.c1",
+          "criterion_type": "correctness_argument",
+          "label": "Lập luận tính đúng đắn và phát hiện chu trình",
+          "expected_evidence": [
+            "Giải thích cách khởi tạo bậc vào (in-degree) và đưa các đỉnh có in-degree bằng 0 vào hàng đợi.",
+            "Chứng minh nếu tổng số đỉnh được xử lý khác tổng số đỉnh trong đồ thị thì tồn tại chu trình (cycle)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không giải thích được thuật toán Kahn hoặc sai lệch hoàn toàn về cơ chế phát hiện chu trình."
+            },
+            {
+              "score": 1,
+              "description": "Nói chung chung về BFS nhưng thiếu chứng minh chặt chẽ về điều kiện phát hiện chu trình hoặc in-degree."
+            },
+            {
+              "score": 2,
+              "description": "Trình bày rõ ràng cách tính in-degree, vòng lặp giảm dần bậc khi duyệt kề, và kiểm tra len(topo_order) != len(graph) để trả về None khi có chu trình."
+            }
+          ],
+          "equivalent_answers": "Giải thích dựa trên bậc vào, hàng đợi BFS và so sánh số đỉnh đã duyệt."
+        },
+        {
+          "id": "auto.kahns_topological_sort_dag.vi.c2",
+          "criterion_type": "complexity_analysis",
+          "label": "Phân tích độ phức tạp thời gian và không gian",
+          "expected_evidence": [
+            "Xác định độ phức tạp thời gian là O(V + E) với V là số đỉnh và E là số cạnh.",
+            "Xác định độ phức tạp không gian phụ trợ (auxiliary space) là O(V) lưu trữ bảng in-degree, hàng đợi và kết quả."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không đưa ra được độ phức tạp hoặc đoán sai hoàn toàn (ví dụ O(V^2))."
+            },
+            {
+              "score": 1,
+              "description": "Nêu đúng O(V + E) thời gian hoặc O(V) không gian nhưng thiếu giải thích chi tiết vì sao duyệt qua các cạnh."
+            },
+            {
+              "score": 2,
+              "description": "Phân tích tường minh thời gian duyệt toàn bộ đỉnh O(V) và tất cả cạnh kề O(E), cùng không gian O(V) cho cấu trúc dữ liệu."
+            }
+          ],
+          "equivalent_answers": "O(V+E) time and O(V) space analysis."
+        },
+        {
+          "id": "auto.kahns_topological_sort_dag.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Thiết kế ca kiểm thử biên (Test Design)",
+          "expected_evidence": [
+            "Đề xuất bộ test DAG hợp lệ có nhiều nhánh và đồ thị rời rạc.",
+            "Đề xuất bộ test có chứa chu trình trả về None và trường hợp đồ thị rỗng."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không đưa ra test case hoặc test case không có giá trị kiểm tra thực tế."
+            },
+            {
+              "score": 1,
+              "description": "Chỉ đưa ra một test case đơn giản duy nhất, bỏ qua trường hợp chu trình hoặc đồ thị rỗng."
+            },
+            {
+              "score": 2,
+              "description": "Cung cấp đầy đủ các test case cụ thể gồm DAG phức tạp, đồ thị có chu trình trực tiếp/gián tiếp và đồ thị rỗng."
+            }
+          ],
+          "equivalent_answers": "Test cases for DAG, cycles, and empty graphs."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable"
+      }
+    },
+    "review": {
+      "status": "pending_review",
+      "curator_id": "auto-ingestion-bot",
+      "reviewer_id": null,
+      "reviewed_at": null,
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": false,
+        "rubric_levels_distinct": false,
+        "equivalent_answers_checked": false,
+        "review_cases_checked": false
+      }
+    }
+  },
+  "question_en": {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.auto.kahns_topological_sort_dag.en.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.auto.thealgorithms_topological_sort_kahn",
+    "prompt": "Examine the Python 3.11 code snippet implementing Kahn's algorithm for topological sorting using BFS. Explain the correctness argument and cycle detection mechanism, analyze the worst-case time and auxiliary space complexity, and specify boundary test cases.",
+    "code": "from collections import deque\n\ndef topological_sort(graph: dict[int, list[int]]) -> list[int] | None:\n    indegree = dict.fromkeys(graph, 0)\n    queue: deque[int] = deque()\n    topo_order = []\n    \n    for values in graph.values():\n        for i in values:\n            indegree[i] += 1\n            \n    for vertex, count in indegree.items():\n        if count == 0:\n            queue.append(vertex)\n            \n    while queue:\n        vertex = queue.popleft()\n        topo_order.append(vertex)\n        \n        for neighbor in graph[vertex]:\n            indegree[neighbor] -= 1\n            if indegree[neighbor] == 0:\n                queue.append(neighbor)\n                \n    if len(topo_order) != len(graph):\n        return None\n    return topo_order",
+    "code_language": "python",
+    "constraints": [
+      "The graph is represented as an adjacency list where keys are integer vertices.",
+      "Return the topologically sorted list of vertices if it's a DAG; return None if a cycle exists.",
+      "Ensure proper handling of empty graphs or sparse disconnected graphs."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "from collections import deque\n\ndef topological_sort(graph: dict[int, list[int]]) -> list[int] | None:\n    # Implement Kahn's algorithm here\n    pass",
+      "placeholder": "Enter your analysis on correctness, complexity, and test cases..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_algo",
+      "summary": "Adapted from TheAlgorithms/Python (graphs/kahns_algorithm_topo.py) into a rigorous backend algorithm interview question.",
+      "translator_id": "auto-ingestion-bot"
+    },
+    "rubric": {
+      "id": "rubric.auto.kahns_topological_sort_dag.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "auto.kahns_topological_sort_dag.en.c1",
+          "criterion_type": "correctness_argument",
+          "label": "Correctness Argument & Cycle Detection",
+          "expected_evidence": [
+            "Explain how in-degrees are computed and vertices with 0 in-degree are enqueued initially.",
+            "Prove that if the processed vertex count is less than the total graph vertices, a cycle exists."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Fails to explain Kahn's algorithm or misunderstands cycle detection entirely."
+            },
+            {
+              "score": 1,
+              "description": "Provides vague BFS explanations without formal reasoning regarding in-degrees or cycle conditions."
+            },
+            {
+              "score": 2,
+              "description": "Clearly details in-degree calculation, neighbor decrements, and len(topo_order) != len(graph) check returning None."
+            }
+          ],
+          "equivalent_answers": "Explanation based on in-degree counts, BFS queue processing, and vertex count comparison."
+        },
+        {
+          "id": "auto.kahns_topological_sort_dag.en.c2",
+          "criterion_type": "complexity_analysis",
+          "label": "Time & Space Complexity Analysis",
+          "expected_evidence": [
+            "Derive the worst-case time complexity as O(V + E) where V is vertices and E is edges.",
+            "Derive the auxiliary space complexity as O(V) for storing in-degrees, queue, and result list."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Omits complexity analysis or provides incorrect bounds."
+            },
+            {
+              "score": 1,
+              "description": "Correctly states O(V + E) or O(V) but lacks justification regarding graph traversal of edges."
+            },
+            {
+              "score": 2,
+              "description": "Explicitly breaks down O(V) vertex visits and O(E) edge traversals alongside O(V) auxiliary data structures."
+            }
+          ],
+          "equivalent_answers": "O(V + E) time and O(V) space derivation."
+        },
+        {
+          "id": "auto.kahns_topological_sort_dag.en.c3",
+          "criterion_type": "test_design",
+          "label": "Boundary Test Design",
+          "expected_evidence": [
+            "Propose valid DAG test cases with branches and disconnected components.",
+            "Propose cycle test cases returning None and empty graph test cases."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Provides no test cases or irrelevant examples."
+            },
+            {
+              "score": 1,
+              "description": "Provides only one simple test case, omitting cycles or edge cases like empty graphs."
+            },
+            {
+              "score": 2,
+              "description": "Provides robust test cases covering standard DAGs, direct/indirect cycles, and empty graphs."
+            }
+          ],
+          "equivalent_answers": "Comprehensive test suite covering DAG, cycle, and empty graph scenarios."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable"
+      }
+    },
+    "review": {
+      "status": "pending_review",
+      "curator_id": "auto-ingestion-bot",
+      "reviewer_id": null,
+      "reviewed_at": null,
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": false,
+        "rubric_levels_distinct": false,
+        "equivalent_answers_checked": false,
+        "review_cases_checked": false
+      }
+    }
+  },
+  "hints_vi": [
+    {
+      "question_id": "algo.auto.kahns_topological_sort_dag.vi.v1",
+      "level": 1,
+      "title": "Hiểu bản chất In-degree",
+      "content": "Thuật toán Kahn dựa trên việc đếm số lượng cạnh đi vào (in-degree) của mỗi đỉnh. Đỉnh nào có in-degree bằng 0 có thể được xử lý trước tiên vì không phụ thuộc vào đỉnh nào chưa được sắp xếp.",
+      "kind": "concept",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "algo.auto.kahns_topological_sort_dag.vi.v1",
+      "level": 2,
+      "title": "Sử dụng Hàng đợi (Queue)",
+      "content": "Sử dụng một Queue (ví dụ collections.deque) để lưu trữ các đỉnh có in-degree = 0. Khi lấy một đỉnh ra khỏi queue, giảm in-degree của các đỉnh kề đi 1 và nếu đỉnh kề nào về 0 thì đẩy vào queue.",
+      "kind": "approach",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "algo.auto.kahns_topological_sort_dag.vi.v1",
+      "level": 3,
+      "title": "Xử lý phát hiện Chu trình",
+      "content": "Sau khi hàng đợi cạn, hãy so sánh tổng số đỉnh đã đưa vào danh sách kết quả với tổng số đỉnh ban đầu của đồ thị. Nếu nhỏ hơn, đồ thị chắc chắn chứa chu trình.",
+      "kind": "syntax_edge_case",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    }
+  ],
+  "hints_en": [
+    {
+      "question_id": "algo.auto.kahns_topological_sort_dag.en.v1",
+      "level": 1,
+      "title": "Understand In-degrees",
+      "content": "Kahn's algorithm relies on tracking incoming edges (in-degrees). Vertices with 0 in-degree have no pending dependencies and can be safely processed first.",
+      "kind": "concept",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "algo.auto.kahns_topological_sort_dag.en.v1",
+      "level": 2,
+      "title": "Use a BFS Queue",
+      "content": "Maintain a queue of 0 in-degree nodes. Pop nodes, append to result, and decrement neighbor in-degrees, pushing any new 0 in-degree nodes into the queue.",
+      "kind": "approach",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "algo.auto.kahns_topological_sort_dag.en.v1",
+      "level": 3,
+      "title": "Handling Cycles",
+      "content": "After the queue empties, compare the number of processed nodes with the total graph size. If there's a mismatch, a dependency cycle prevented complete processing.",
+      "kind": "syntax_edge_case",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    }
+  ],
+  "catalog_meta": {
+    "slug": "algo.auto.kahns_topological_sort_dag",
+    "question_id_vi": "algo.auto.kahns_topological_sort_dag.vi.v1",
+    "question_id_en": "algo.auto.kahns_topological_sort_dag.en.v1",
+    "card_title_vi": "Thuật toán Kahn Sắp xếp Topo",
+    "card_summary_vi": "Phân tích và hiện thực thuật toán Kahn (BFS) để sắp xếp topological trên đồ thị có hướng không chu trình (DAG).",
+    "card_title_en": "Kahn's Topological Sort Algorithm",
+    "card_summary_en": "Analyze and implement Kahn's BFS-based algorithm for topological sorting on Directed Acyclic Graphs (DAGs).",
+    "jd_topic_ids": [
+      "topic.algorithms.graphs_trees_heaps",
+      "topic.algorithms.ds_complexity"
+    ],
+    "python_runtime_specific": false,
+    "supported_tracks": [
+      "python_backend",
+      "java_backend"
+    ]
+  },
+  "java_override": {
+    "prompt_vi": "Xây dựng phương thức Java 17 thực hiện thuật toán Kahn (Topological Sort) trên đồ thị có hướng biểu diễn qua Map<Integer, List<Integer>>. Trả về List<Integer> nếu là DAG, hoặc ném ngoại lệ / trả về null nếu phát hiện chu trình.",
+    "prompt_en": "Implement a Java 17 method performing Kahn's topological sort algorithm on a directed graph represented as Map<Integer, List<Integer>>. Return List<Integer> if it is a DAG, or null/exception if a cycle is detected.",
+    "code": "import java.util.*;\n\npublic class TopologicalSorter {\n    public static List<Integer> topologicalSort(Map<Integer, List<Integer>> graph) {\n        Map<Integer, Integer> indegree = new HashMap<>();\n        for (Integer vertex : graph.keySet()) {\n            indegree.put(vertex, 0);\n        }\n        for (List<Integer> neighbors : graph.values()) {\n            for (Integer neighbor : neighbors) {\n                indegree.put(neighbor, indegree.getOrDefault(neighbor, 0) + 1);\n            }\n        }\n        Queue<Integer> queue = new ArrayDeque<>();\n        for (Map.Entry<Integer, Integer> entry : indegree.entrySet()) {\n            if (entry.getValue() == 0) {\n                queue.offer(entry.getKey());\n            }\n        }\n        List<Integer> topoOrder = new ArrayList<>();\n        while (!queue.isEmpty()) {\n            Integer vertex = queue.poll();\n            topoOrder.add(vertex);\n            for (Integer neighbor : graph.getOrDefault(vertex, Collections.emptyList())) {\n                indegree.put(neighbor, indegree.get(neighbor) - 1);\n                if (indegree.get(neighbor) == 0) {\n                    queue.offer(neighbor);\n                }\n            }\n        }\n        if (topoOrder.size() != graph.size()) {\n            return null;\n        }\n        return topoOrder;\n    }\n}",
+    "code_language": "java",
+    "starter_code_vi": "import java.util.*;\n\npublic class TopologicalSorter {\n    public static List<Integer> topologicalSort(Map<Integer, List<Integer>> graph) {\n        // Viết mã nguồn tại đây\n        return null;\n    }\n}",
+    "starter_code_en": "import java.util.*;\n\npublic class TopologicalSorter {\n    public static List<Integer> topologicalSort(Map<Integer, List<Integer>> graph) {\n        // Implement your code here\n        return null;\n    }\n}",
+    "constraints_vi": [
+      "Sử dụng Java 17 và các cấu trúc tập hợp chuẩn (Map, Queue, List).",
+      "Xử lý an toàn khi đồ thị chứa chu trình hoặc danh sách kề rỗng."
+    ],
+    "constraints_en": [
+      "Use Java 17 and standard collection interfaces (Map, Queue, List).",
+      "Handle graphs containing cycles or empty adjacency lists safely."
+    ],
+    "coding_mode": "optional"
+  },
+  "calibration_samples": [
+    {
+      "tier": "strong",
+      "answer_text_vi": "Thuật toán Kahn giải quyết bài toán sắp xếp topological bằng BFS thông qua mảng/bảng đếm bậc vào (in-degree). Ban đầu, ta tính số cạnh hướng vào mỗi đỉnh. Đỉnh nào có in-degree bằng 0 được đưa vào hàng đợi queue. Trong vòng lặp while queue, ta lấy đỉnh ra, thêm vào topo_order, sau đó giảm in-degree của các đỉnh kề. Nếu in-degree đỉnh kề giảm về 0, ta đẩy nó vào queue. Độ phức tạp thời gian là O(V + E) do mỗi đỉnh và mỗi cạnh được duyệt qua đúng một lần. Độ phức tạp không gian là O(V) để lưu trữ bảng indegree, queue và danh sách kết quả. Nếu len(topo_order) != len(graph), đồ thị có chứa chu trình và hàm trả về None. Các test case bao gồm DAG chuẩn {0: [1, 2], 1: [3], 2: [3], 3: []}, đồ thị có chu trình {0: [1], 1: [0]}, và đồ thị rỗng.",
+      "answer_text_en": "Kahn's algorithm solves topological sorting via BFS using in-degree counts. Initially, we compute incoming edge counts for every vertex. Vertices with 0 in-degree are enqueued. In the BFS while loop, we pop a vertex, add it to topo_order, and decrement its neighbors' in-degrees. If any neighbor's in-degree drops to 0, it is enqueued. Time complexity is O(V + E) since each vertex and edge is processed once. Auxiliary space complexity is O(V) for the in-degree map, queue, and result list. If len(topo_order) != len(graph), a cycle exists and the function returns None. Test cases include standard DAG {0: [1, 2], 1: [3], 2: [3], 3: []}, cyclic graph {0: [1], 1: [0]}, and empty graph.",
+      "expected_min_ratio": 0.7,
+      "expected_max_ratio": 1.0
+    },
+    {
+      "tier": "partial",
+      "answer_text_vi": "Thuật toán Kahn dùng BFS để sắp xếp topological đồ thị có hướng. Độ phức tạp thời gian là O(V + E) vì duyệt qua các đỉnh và cạnh. Cần dùng hàng đợi và bảng đếm bậc vào.",
+      "answer_text_en": "Kahn's algorithm uses BFS for topological sorting of directed graphs. The time complexity is O(V + E) because it traverses all vertices and edges. A queue and in-degree table are required.",
+      "expected_min_ratio": 0.15,
+      "expected_max_ratio": 0.85
+    },
+    {
+      "tier": "nonsense",
+      "answer_text_vi": "Sắp xếp topological giống như việc đi chợ mua rau củ quả buổi sáng không liên quan đến lập trình.",
+      "answer_text_en": "Topological sorting is like shopping for fresh vegetables at the morning market with no code involved.",
+      "expected_min_ratio": 0.0,
+      "expected_max_ratio": 0.2
+    }
+  ],
+  "validation_report": {
+    "pack_id": "pack_20261216_algo_kahns_topological_sort_dag",
+    "passed": true,
+    "checks": [
+      {
+        "layer": 1,
+        "name": "question_bank_schema_blueprint",
+        "passed": true,
+        "severity": "info",
+        "details": "Passed QuestionBankService.validate() (provenance, license, rubric 0-2, coding_config, blueprint slots)."
+      },
+      {
+        "layer": 1,
+        "name": "pack_supplemental_metadata",
+        "passed": true,
+        "severity": "info",
+        "details": "Card copy, JD topics, 3-level hints, and calibration samples valid."
+      },
+      {
+        "layer": 2,
+        "name": "bilingual_parity",
+        "passed": true,
+        "severity": "info",
+        "details": "VI and EN records have strict structural & rubric parity."
+      },
+      {
+        "layer": 2,
+        "name": "deduplication",
+        "passed": true,
+        "severity": "info",
+        "details": "No ID, prompt (>=0.70), or code duplicates."
+      },
+      {
+        "layer": 3,
+        "name": "code_syntax_ast",
+        "passed": true,
+        "severity": "info",
+        "details": "All Python code and starter_code blocks parse cleanly via ast.parse."
+      },
+      {
+        "layer": 3,
+        "name": "java_track_leak_guard",
+        "passed": true,
+        "severity": "info",
+        "details": "Java track adaptation verified across question, code, and hints with zero Python leakage."
+      },
+      {
+        "layer": 4,
+        "name": "rubric_smoke_calibration",
+        "passed": true,
+        "severity": "info",
+        "details": "Live rubric calibration passed: Strong > Partial >= Nonsense with anti-nonsense ceiling respected."
+      },
+      {
+        "layer": 5,
+        "name": "sqlite_atomic_dry_run",
+        "passed": true,
+        "severity": "info",
+        "details": "Atomic SQLite dry-run succeeded cleanly: imported={'skills': 0, 'sources': 1, 'rubrics': 2, 'questions': 2, 'exercises': 0} with zero version conflicts."
+      }
+    ],
+    "calibration_scores": [
+      {
+        "tier": "strong",
+        "language": "vi",
+        "earned_score": 6,
+        "max_score": 6,
+        "score_ratio": 1.0,
+        "unresolved_count": 0,
+        "passed": true,
+        "note": "OK"
+      },
+      {
+        "tier": "partial",
+        "language": "vi",
+        "earned_score": 2,
+        "max_score": 6,
+        "score_ratio": 0.3333,
+        "unresolved_count": 0,
+        "passed": true,
+        "note": "OK"
+      },
+      {
+        "tier": "nonsense",
+        "language": "vi",
+        "earned_score": 0,
+        "max_score": 6,
+        "score_ratio": 0.0,
+        "unresolved_count": 0,
+        "passed": true,
+        "note": "OK"
+      }
+    ]
+  },
+  "notes": []
+}
