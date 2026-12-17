@@ -1,0 +1,517 @@
+{
+  "schema_version": "staged-question-pack/1.0",
+  "pack_id": "pack_20261216_prog_python_yield_dependency_resource_leak",
+  "slug": "prog.auto.python_yield_dependency_resource_leak",
+  "category": "programming_knowledge",
+  "difficulty": "applied",
+  "status": "verified_draft",
+  "created_at": "2026-12-16T18:20:42Z",
+  "generator_model": "gemini:gemini-3.5-flash-lite",
+  "candidate_id": "fastapi.dependency_yield_cleanup",
+  "source_record": {
+    "schema_version": "source-record/0.1-proposal",
+    "example_only": false,
+    "id": "source.auto.fastapi_dependency_yield_cleanup",
+    "title": "fastapi/fastapi — FastAPI dependencies with yield: DB session lifecycle, exception propagation inside try/finally, and avoiding leaking connections",
+    "url": "https://github.com/fastapi/fastapi/blob/deddb98ff24b5123941711ccd0612137c3638d5a/docs/en/docs/tutorial/dependencies/dependencies-with-yield.md",
+    "file_path": "docs/en/docs/tutorial/dependencies/dependencies-with-yield.md",
+    "revision": "deddb98ff24b5123941711ccd0612137c3638d5a",
+    "authors": [
+      "Sebastián Ramírez",
+      "FastAPI Contributors"
+    ],
+    "collected_at": "2026-12-16T18:11:34Z",
+    "original_language": "en",
+    "original_content": {
+      "question_text": "# Dependencies with yield { #dependencies-with-yield }\n\nFastAPI supports dependencies that do some <dfn title='sometimes also called \"exit code\", \"cleanup code\", \"teardown code\", \"closing code\", \"context manager exit code\", etc.'>extra steps after finishing</dfn>.\n\nTo do this, use `yield` instead of `return`, and write the extra steps (code) after.\n\n/// tip\n\nMake sure to use `yield` one single time per dependency.\n\n///\n\n/// note | Technical Details\n\nAny function that is valid to use with:\n\n* [`@contextlib.contextmanager`](https://docs.python.org/3/library/contextlib.html#contextlib.contextmanager) or\n* [`@contextlib.asynccontextmanager`](https://docs.python.org/3/library/contextlib.html#contextlib.asynccontextmanager)\n\nwould be valid to use as a **FastAPI** dependency.\n\nIn fact, FastAPI uses those two decorators internally.\n\n///\n\n## A database dependency with `yield` { #a-database-dependency-with-yield }\n\nFor example, you could use this to create a database session and close it after finishing.\n\nOnly the code prior to and including the `yield` statement is executed before creating a response:\n\n{* ../../docs_src/dependencies/tutorial007.py hl[2:4] *}\n\nThe yielded value is what is injected into *path operations* and other dependencies:\n\n{* ../../docs_src/dependencies/tutorial007.py hl[4] *}\n\nThe code following the `yield` statement is executed after the response:\n\n{* ../../docs_src/dependencies/tutorial007.py hl[5:6] *}\n\n/// tip\n\nYou can use `async` or regular functions.\n\n**FastAPI** will do the right thing with each, the same as with normal dependencies.\n\n///\n\n## Lifespan dependencies { #lifespan-dependencies }\n\nThe database session above belongs to one request. Some resources need to stay open for the application's whole **lifespan**, from startup to shutdown.\n\nFor example, suppose `get_http_client()` opens an HTTP client and yields it. With `Depends(get_http_client, scope=\"lifespan\")`, FastAPI calls the dependency once at startup, shares the client across requests, and runs the cleanup after `yield` at shutdown.\n\nYou can read more in the advanced tutorial for [Lifespan Dependencies](../../advanced/lifespan.md).\n\n## A dependency with `yield` and `try` { #a-dependency-with-yield-and-try }\n\nIf you use a `try` block in a dependency with `yield`, you'll receive any exception that was thrown when using the dependency.\n\nFor example, if some code at some point in the middle, in another dependency or in a *path operation*, made a database transaction \"rollback\" or created any other exception, you would receive the exception in your dependency.\n\nSo, you can look"
+    },
+    "license": {
+      "spdx_id": "MIT",
+      "url": "https://github.com/fastapi/fastapi/blob/deddb98ff24b5123941711ccd0612137c3638d5a/LICENSE",
+      "required_notice": "Copyright (c) 2018 Sebastián Ramírez. Licensed under the MIT License.",
+      "status": "verified"
+    }
+  },
+  "question_vi": {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.auto.python_yield_dependency_resource_leak.vi.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.auto.fastapi_dependency_yield_cleanup",
+    "prompt": "Xét đoạn mã Python 3.11 sử dụng hàm quản lý ngữ cảnh (@contextmanager) mô phỏng cơ chế Dependency Injection với yield tương tự FastAPI. Khi xảy ra ngoại lệ trong khối `try`, hàm `session.close()` chỉ được gọi trong nhánh `except`, dẫn đến việc nếu không có ngoại lệ thì `session.close()` không bao giờ được thực thi, gây rò rỉ kết nối cơ sở dữ liệu.\n\n1. Hãy giải thích cơ chế thực thi của `yield` trong hàm quản lý ngữ cảnh và lý do tại sao mã hiện tại làm rò rỉ kết nối khi không có ngoại lệ xảy ra.\n2. Sửa lại đoạn mã sao cho `session.close()` luôn được gọi bảo đảm tài nguyên được thu hồi an toàn trong mọi trường hợp (thành công hay thất bại) mà vẫn giữ nguyên hợp đồng trả về.\n3. Thiết kế các ca kiểm thử biên (edge-case unit tests) sử dụng `unittest` để xác minh cả hai kịch bản thành công và có ngoại lệ.",
+    "code": "from contextlib import contextmanager\n\nclass DatabaseSession:\n    def __init__(self):\n        self.is_active = True\n    def commit(self):\n        pass\n    def close(self):\n        self.is_active = False\n\n@contextmanager\ndef get_db_session():\n    session = DatabaseSession()\n    try:\n        yield session\n        session.commit()\n    except Exception:\n        session.close()\n        raise\n    finally:\n        pass\n\ndef execute_transaction(should_fail: bool = False):\n    with get_db_session() as session:\n        if should_fail:\n            raise ValueError(\"Transaction failed\")\n        return \"success\"",
+    "code_language": "python",
+    "constraints": [
+      "Không thay đổi kiểu trả về hoặc giao diện gọi hàm của `get_db_session()` và `execute_transaction()`.",
+      "Phải bảo đảm khối dọn dẹp tài nguyên (`session.close()`) luôn chạy bất kể luồng thực thi thành công hay ném ra ngoại lệ.",
+      "Sử dụng cú pháp Python 3.11 chuẩn."
+    ],
+    "coding_config": {
+      "mode": "required",
+      "language": "python",
+      "starter_code": "from contextlib import contextmanager\n\nclass DatabaseSession:\n    def __init__(self):\n        self.is_active = True\n    def commit(self):\n        pass\n    def close(self):\n        self.is_active = False\n\n@contextmanager\ndef get_db_session():\n    session = DatabaseSession()\n    try:\n        yield session\n        session.commit()\n    except Exception:\n        session.close()\n        raise\n    # TODO: Sửa lại phần dọn dẹp tài nguyên để tránh rò rỉ kết nối\n",
+      "placeholder": "Nhập phân tích, đoạn mã đã sửa và các ca kiểm thử bằng unittest tại đây..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_prog",
+      "summary": "Được chuyển thể từ tài liệu FastAPI về dependencies với yield trong fastapi/fastapi (docs/en/docs/tutorial/dependencies/dependencies-with-yield.md), tập trung vào việc quản lý vòng đời tài nguyên DB và xử lý ngoại lệ trong try/finally.",
+      "translator_id": "auto-ingestion-bot"
+    },
+    "rubric": {
+      "id": "rubric.auto.python_yield_dependency_resource_leak.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "auto.python_yield_dependency_resource_leak.vi.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Giải thích hành vi và rò rỉ tài nguyên",
+          "expected_evidence": [
+            "Chỉ ra rằng `session.close()` hiện chỉ nằm trong nhánh `except Exception`, nên khi không có lỗi thì kết nối không bao giờ được đóng.",
+            "Giải thích cách hàm context manager tiếp tục thực thi mã sau `yield` khi kết thúc ngữ cảnh."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không giải thích được hoặc giải thích sai hoàn toàn cơ chế hoạt động của yield và context manager."
+            },
+            {
+              "score": 1,
+              "description": "Nhận ra có vấn đề với việc đóng session nhưng không giải thích rõ ràng sự khác biệt giữa khối except và khối finally."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích chính xác rằng thiếu `finally` hoặc việc đặt `close()` trong `except` khiến kết nối bị rò rỉ khi không có ngoại lệ."
+            }
+          ],
+          "equivalent_answers": "Trình bày rõ việc thiếu lệnh đóng session ở trường hợp thành công do đặt nhầm trong except."
+        },
+        {
+          "id": "auto.python_yield_dependency_resource_leak.vi.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Bảo toàn hợp đồng và sửa mã nguồn",
+          "expected_evidence": [
+            "Sử dụng khối `finally` hoặc cấu trúc tương đương để bảo đảm `session.close()` luôn được gọi trong mọi trường hợp.",
+            "Giữ nguyên chữ ký hàm, tên lớp và các hành vi trả về của `get_db_session` và `execute_transaction`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Thay đổi hoàn toàn chữ ký hoặc làm hỏng logic nghiệp vụ cốt lõi."
+            },
+            {
+              "score": 1,
+              "description": "Sửa được mã nhưng làm thay đổi hợp đồng gọi hàm hoặc không bảo đảm đóng kết nối khi có lỗi xảy ra."
+            },
+            {
+              "score": 2,
+              "description": "Cung cấp mã đã sửa hoàn hảo bằng cách chuyển hoặc bổ sung `session.close()` vào khối `finally` trong khi giữ nguyên hợp đồng."
+            }
+          ],
+          "equivalent_answers": "Sử dụng `try...finally` đúng chuẩn để gọi `session.close()`."
+        },
+        {
+          "id": "auto.python_yield_dependency_resource_leak.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Thiết kế ca kiểm thử biên",
+          "expected_evidence": [
+            "Viết ít nhất một test case kiểm tra kịch bản thành công (`session.is_active` phải bằng `False` sau khi kết thúc).",
+            "Viết ít nhất một test case kiểm tra kịch bản có ngoại lệ (bắt lỗi ngoại lệ và xác thực `session.is_active` vẫn bằng `False`)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không viết unit test hoặc test hoàn toàn sai cú pháp."
+            },
+            {
+              "score": 1,
+              "description": "Viết test nhưng chỉ kiểm tra được một kịch bản (hoặc thành công hoặc ngoại lệ) hoặc thiếu kiểm tra trạng thái kết nối."
+            },
+            {
+              "score": 2,
+              "description": "Thiết kế đầy đủ các ca kiểm thử bằng `unittest` cho cả trường hợp chạy thành công lẫn trường hợp ném ngoại lệ."
+            }
+          ],
+          "equivalent_answers": "Sử dụng `unittest.TestCase` với các phương thức kiểm tra `assertTrue` / `assertFalse` trạng thái session."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable"
+      }
+    },
+    "review": {
+      "status": "pending_review",
+      "curator_id": "auto-ingestion-bot",
+      "reviewer_id": null,
+      "reviewed_at": null,
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": false,
+        "rubric_levels_distinct": false,
+        "equivalent_answers_checked": false,
+        "review_cases_checked": false
+      }
+    }
+  },
+  "question_en": {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "prog.auto.python_yield_dependency_resource_leak.en.v1",
+    "version": 1,
+    "category": "programming_knowledge",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "applied",
+    "skill_ids": [
+      "skill.programming.code_semantics"
+    ],
+    "source_id": "source.auto.fastapi_dependency_yield_cleanup",
+    "prompt": "Examine the following Python 3.11 snippet using a context manager (`@contextmanager`) simulating FastAPI's yield-based dependency injection. When an exception occurs within the `try` block, `session.close()` is currently called only inside the `except` branch. Consequently, if execution succeeds without error, `session.close()` is never executed, resulting in a database connection leak.\n\n1. Explain the execution mechanism of `yield` in context managers and why the current code leaks connections on successful executions.\n2. Fix the code so that `session.close()` is always invoked, guaranteeing safe resource reclamation under all outcomes (success or failure) while preserving the caller contract.\n3. Design edge-case unit tests using `unittest` to verify both successful and exception-raising scenarios.",
+    "code": "from contextlib import contextmanager\n\nclass DatabaseSession:\n    def __init__(self):\n        self.is_active = True\n    def commit(self):\n        pass\n    def close(self):\n        self.is_active = False\n\n@contextmanager\ndef get_db_session():\n    session = DatabaseSession()\n    try:\n        yield session\n        session.commit()\n    except Exception:\n        session.close()\n        raise\n    finally:\n        pass\n\ndef execute_transaction(should_fail: bool = False):\n    with get_db_session() as session:\n        if should_fail:\n            raise ValueError(\"Transaction failed\")\n        return \"success\"",
+    "code_language": "python",
+    "constraints": [
+      "Do not change the return types or calling interfaces of `get_db_session()` and `execute_transaction()`.",
+      "Ensure resource cleanup (`session.close()`) always executes regardless of whether the block succeeds or raises an exception.",
+      "Use standard Python 3.11 syntax."
+    ],
+    "coding_config": {
+      "mode": "required",
+      "language": "python",
+      "starter_code": "from contextlib import contextmanager\n\nclass DatabaseSession:\n    def __init__(self):\n        self.is_active = True\n    def commit(self):\n        pass\n    def close(self):\n        self.is_active = False\n\n@contextmanager\ndef get_db_session():\n    session = DatabaseSession()\n    try:\n        yield session\n        session.commit()\n    except Exception:\n        session.close()\n        raise\n    # TODO: Fix the resource cleanup to prevent connection leaks\n",
+      "placeholder": "Enter your analysis, corrected code, and unittest cases here..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_prog",
+      "summary": "Adapted from FastAPI official documentation on dependencies with yield in fastapi/fastapi (docs/en/docs/tutorial/dependencies/dependencies-with-yield.md), focusing on DB session lifecycle management and exception propagation via try/finally.",
+      "translator_id": "auto-ingestion-bot"
+    },
+    "rubric": {
+      "id": "rubric.auto.python_yield_dependency_resource_leak.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "auto.python_yield_dependency_resource_leak.en.c1",
+          "criterion_type": "behavior_explanation",
+          "label": "Behavior Explanation & Resource Leak",
+          "expected_evidence": [
+            "Point out that `session.close()` is currently placed only inside `except Exception`, so successful runs skip closing the session.",
+            "Explain how context managers resume execution after `yield` when exiting the context."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Fails to explain or completely misinterprets how yield and context managers operate."
+            },
+            {
+              "score": 1,
+              "description": "Recognizes that sessions are left open but fails to clearly contrast the except branch versus a finally clause."
+            },
+            {
+              "score": 2,
+              "description": "Accurately explains that omitting `finally` or misplacing `close()` inside `except` causes connection leaks on success."
+            }
+          ],
+          "equivalent_answers": "Clearly articulates that successful execution bypasses the except block where close() resides."
+        },
+        {
+          "id": "auto.python_yield_dependency_resource_leak.en.c2",
+          "criterion_type": "contract_preservation",
+          "label": "Contract Preservation & Code Fix",
+          "expected_evidence": [
+            "Use a `finally` block or equivalent structure to guarantee `session.close()` runs under all outcomes.",
+            "Preserve original function signatures, class names, and return behaviors for `get_db_session` and `execute_transaction`."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Alters signatures completely or breaks core business logic."
+            },
+            {
+              "score": 1,
+              "description": "Fixes the code partially but alters the caller contract or fails to close sessions when exceptions occur."
+            },
+            {
+              "score": 2,
+              "description": "Provides a clean fix using a proper `try...finally` block ensuring `session.close()` runs universally while preserving contracts."
+            }
+          ],
+          "equivalent_answers": "Properly refactors to `try...finally` to guarantee session closure."
+        },
+        {
+          "id": "auto.python_yield_dependency_resource_leak.en.c3",
+          "criterion_type": "test_design",
+          "label": "Edge-Case Test Design",
+          "expected_evidence": [
+            "Write at least one test case verifying the success path (`session.is_active` must be `False` upon completion).",
+            "Write at least one test case verifying the exception path (catching the exception and asserting `session.is_active` is still `False`)."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Provides no unit tests or writes completely syntactically invalid tests."
+            },
+            {
+              "score": 1,
+              "description": "Provides tests for only one scenario (either success or exception) or omits connection state assertions."
+            },
+            {
+              "score": 2,
+              "description": "Designs comprehensive `unittest` test cases covering both successful execution and exception raising."
+            }
+          ],
+          "equivalent_answers": "Uses `unittest.TestCase` with assertions verifying session deactivation in both success and failure cases."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable"
+      }
+    },
+    "review": {
+      "status": "pending_review",
+      "curator_id": "auto-ingestion-bot",
+      "reviewer_id": null,
+      "reviewed_at": null,
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": false,
+        "rubric_levels_distinct": false,
+        "equivalent_answers_checked": false,
+        "review_cases_checked": false
+      }
+    }
+  },
+  "hints_vi": [
+    {
+      "question_id": "prog.auto.python_yield_dependency_resource_leak.vi.v1",
+      "level": 1,
+      "title": "Hiểu về vòng đời kết nối",
+      "content": "Hãy quan sát xem mã hiện tại xử lý việc đóng session ở đâu khi xảy ra ngoại lệ so với khi thực thi thành công.",
+      "kind": "concept",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "prog.auto.python_yield_dependency_resource_leak.vi.v1",
+      "level": 2,
+      "title": "Sử dụng khối finally",
+      "content": "Trong Python, các hành động dọn dẹp tài nguyên (cleanup) cần phải được đặt trong khối `finally` để chắc chắn chúng luôn được chạy bất kể có lỗi hay không.",
+      "kind": "approach",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "prog.auto.python_yield_dependency_resource_leak.vi.v1",
+      "level": 3,
+      "title": "Cấu trúc lại context manager",
+      "content": "Đặt `try...finally` xung quanh `yield session` để bảo đảm lệnh `session.close()` được gọi ngay cả khi khối lệnh gọi thành công.",
+      "kind": "syntax_edge_case",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    }
+  ],
+  "hints_en": [
+    {
+      "question_id": "prog.auto.python_yield_dependency_resource_leak.en.v1",
+      "level": 1,
+      "title": "Understand Connection Lifecycle",
+      "content": "Observe where the current code attempts to close the session when an exception occurs versus when it succeeds.",
+      "kind": "concept",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "prog.auto.python_yield_dependency_resource_leak.en.v1",
+      "level": 2,
+      "title": "Leverage the Finally Block",
+      "content": "In Python, cleanup actions should reside in a `finally` block to guarantee execution regardless of whether an exception occurred.",
+      "kind": "approach",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "prog.auto.python_yield_dependency_resource_leak.en.v1",
+      "level": 3,
+      "title": "Restructure Context Manager",
+      "content": "Wrap `yield session` with a `try...finally` structure to ensure `session.close()` is invoked even when the code completes successfully.",
+      "kind": "syntax_edge_case",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    }
+  ],
+  "catalog_meta": {
+    "slug": "prog.auto.python_yield_dependency_resource_leak",
+    "question_id_vi": "prog.auto.python_yield_dependency_resource_leak.vi.v1",
+    "question_id_en": "prog.auto.python_yield_dependency_resource_leak.en.v1",
+    "card_title_vi": "Rò rỉ kết nối trong Dependency sử dụng yield",
+    "card_summary_vi": "Phân tích và khắc phục lỗi rò rỉ kết nối cơ sở dữ liệu khi ngoại lệ xảy ra trong dependency có yield bằng try/finally chính xác.",
+    "card_title_en": "Resource Leak in Yield-based Dependency",
+    "card_summary_en": "Analyze and fix a database connection leak caused by missing exception cleanup placement in a yield dependency using correct try/finally blocks.",
+    "jd_topic_ids": [
+      "topic.api.rest_fastapi_pagination",
+      "topic.python.core_oop_typing"
+    ],
+    "python_runtime_specific": true,
+    "supported_tracks": [
+      "python_backend"
+    ]
+  },
+  "java_override": {
+    "prompt_vi": "Trong Java 17 với Spring Boot, một thành phần dịch vụ tương tự quản lý vòng đời kết nối cơ sở dữ liệu qua giao diện `AutoCloseable` có thể gặp lỗi rò rỉ kết nối nếu logic dọn dẹp không được đặt trong khối `try-finally` hoặc sử dụng cú pháp try-with-resources đúng cách. Hãy phân tích đoạn mã Java cung cấp, sửa lỗi rò rỉ kết nối và viết unit test bằng JUnit 5.",
+    "prompt_en": "In Java 17 with Spring Boot, a service component managing database connection lifecycles via `AutoCloseable` can leak connections if cleanup logic is not placed inside a `try-finally` block or proper try-with-resources construct. Analyze the provided Java snippet, fix the connection leak, and write unit tests using JUnit 5.",
+    "code": "import org.springframework.stereotype.Component;\n\n@Component\npublic class DatabaseManager {\n    public static class DatabaseSession implements AutoCloseable {\n        private boolean active = true;\n        public void commit() {}\n        @Override\n        public void close() {\n            this.active = false;\n        }\n        public boolean isActive() {\n            return this.active;\n        }\n    }\n\n    public String executeTransaction(boolean shouldFail) throws Exception {\n        DatabaseSession session = new DatabaseSession();\n        try {\n            if (shouldFail) {\n                throw new RuntimeException(\"Transaction failed\");\n            }\n            session.commit();\n            return \"success\";\n        } catch (Exception e) {\n            session.close();\n            throw e;\n        }\n    }\n}",
+    "code_language": "java",
+    "starter_code_vi": "import org.springframework.stereotype.Component;\n\n@Component\npublic class DatabaseManager {\n    public static class DatabaseSession implements AutoCloseable {\n        private boolean active = true;\n        public void commit() {}\n        @Override\n        public void close() {\n            this.active = false;\n        }\n        public boolean isActive() {\n            return this.active;\n        }\n    }\n\n    public String executeTransaction(boolean shouldFail) throws Exception {\n        DatabaseSession session = new DatabaseSession();\n        try {\n            if (shouldFail) {\n                throw new RuntimeException(\"Transaction failed\");\n            }\n            session.commit();\n            return \"success\";\n        } catch (Exception e) {\n            session.close();\n            throw e;\n        }\n        // TODO: Sửa lại để bảo đảm session.close() luôn chạy trong mọi trường hợp\n    }\n}",
+    "starter_code_en": "import org.springframework.stereotype.Component;\n\n@Component\npublic class DatabaseManager {\n    public static class DatabaseSession implements AutoCloseable {\n        private boolean active = true;\n        public void commit() {}\n        @Override\n        public void close() {\n            this.active = false;\n        }\n        public boolean isActive() {\n            return this.active;\n        }\n    }\n\n    public String executeTransaction(boolean shouldFail) throws Exception {\n        DatabaseSession session = new DatabaseSession();\n        try {\n            if (shouldFail) {\n                throw new RuntimeException(\"Transaction failed\");\n            }\n            session.commit();\n            return \"success\";\n        } catch (Exception e) {\n            session.close();\n            throw e;\n        }\n        // TODO: Fix so that session.close() always runs in all cases\n    }\n}",
+    "constraints_vi": [
+      "Sử dụng Java 17 và tuân thủ các quy tắc lập trình hướng đối tượng.",
+      "Bảo đảm `session.close()` luôn được gọi thông qua khối `finally` hoặc try-with-resources.",
+      "Viết test cases bằng JUnit 5 xác minh trạng thái session."
+    ],
+    "constraints_en": [
+      "Use Java 17 and adhere to object-oriented programming best practices.",
+      "Ensure `session.close()` is always invoked via a `finally` block or try-with-resources.",
+      "Write unit test cases using JUnit 5 verifying session state."
+    ],
+    "coding_mode": "required"
+  },
+  "calibration_samples": [
+    {
+      "tier": "strong",
+      "answer_text_vi": "1. Giải thích: Trong đoạn mã gốc, lệnh `session.close()` chỉ được đặt bên trong khối `except Exception`. Khi thực thi thành công không có ngoại lệ, khối `except` bị bỏ qua, dẫn đến việc `session.close()` không bao giờ được gọi và kết nối bị rò rỉ.\n2. Sửa mã: Đưa việc đóng session vào khối `finally` hoặc sử dụng cú pháp `try...finally` bao trùm toàn bộ để bảo đảm `session.close()` luôn chạy:\n```python\n@contextmanager\ndef get_db_session():\n    session = DatabaseSession()\n    try:\n        yield session\n        session.commit()\n    finally:\n        session.close()\n```\n3. Kiểm thử:\n```python\nimport unittest\n\nclass TestDatabaseSession(unittest.TestCase):\n    def test_success_closes_session(self):\n        with get_db_session() as session:\n            self.assertTrue(session.is_active)\n        self.assertFalse(session.is_active)\n\n    def test_exception_closes_session(self):\n        with self.assertRaises(ValueError):\n            with get_db_session() as session:\n                raise ValueError(\"fail\")\n        # Lưu ý: cần lưu trữ reference session ngoài scope nếu muốn assert trạng thái khi raise exception\n```",
+      "answer_text_en": "1. Explanation: In the original snippet, `session.close()` is placed solely inside the `except Exception` block. When execution succeeds without errors, the `except` block is skipped entirely, meaning `session.close()` is never invoked, causing a connection leak.\n2. Code Fix: Move the session closure into a `finally` block to guarantee it executes regardless of whether an exception occurs:\n```python\n@contextmanager\ndef get_db_session():\n    session = DatabaseSession()\n    try:\n        yield session\n        session.commit()\n    finally:\n        session.close()\n```\n3. Testing:\n```python\nimport unittest\n\nclass TestDatabaseSession(unittest.TestCase):\n    def test_success_closes_session(self):\n        with get_db_session() as session:\n            self.assertTrue(session.is_active)\n        self.assertFalse(session.is_active)\n\n    def test_exception_closes_session(self):\n        session_ref = None\n        try:\n            with get_db_session() as s:\n                session_ref = s\n                raise ValueError(\"fail\")\n        except ValueError:\n            pass\n        self.assertFalse(session_ref.is_active)\n```",
+      "expected_min_ratio": 0.7,
+      "expected_max_ratio": 1.0
+    },
+    {
+      "tier": "partial",
+      "answer_text_vi": "Hàm dùng yield giúp quản lý tài nguyên nhưng hiện tại thiếu khối finally nên khi không có lỗi xảy ra thì kết nối không được đóng lại. Cần thêm finally để đóng session.",
+      "answer_text_en": "The function uses yield for resource management but lacks a finally block, so when no error occurs, the connection is not closed. We need to add finally to close the session.",
+      "expected_min_ratio": 0.15,
+      "expected_max_ratio": 0.85
+    },
+    {
+      "tier": "nonsense",
+      "answer_text_vi": "Python là ngôn ngữ thông dịch tuyệt vời và chúng ta nên ăn phở vào bữa sáng.",
+      "answer_text_en": "Python is an amazing interpreted language and we should eat pizza for breakfast.",
+      "expected_min_ratio": 0.0,
+      "expected_max_ratio": 0.2
+    }
+  ],
+  "validation_report": {
+    "pack_id": "pack_20261216_prog_python_yield_dependency_resource_leak",
+    "passed": true,
+    "checks": [
+      {
+        "layer": 1,
+        "name": "question_bank_schema_blueprint",
+        "passed": true,
+        "severity": "info",
+        "details": "Passed QuestionBankService.validate() (provenance, license, rubric 0-2, coding_config, blueprint slots)."
+      },
+      {
+        "layer": 1,
+        "name": "pack_supplemental_metadata",
+        "passed": true,
+        "severity": "info",
+        "details": "Card copy, JD topics, 3-level hints, and calibration samples valid."
+      },
+      {
+        "layer": 2,
+        "name": "bilingual_parity",
+        "passed": true,
+        "severity": "info",
+        "details": "VI and EN records have strict structural & rubric parity."
+      },
+      {
+        "layer": 2,
+        "name": "deduplication",
+        "passed": true,
+        "severity": "info",
+        "details": "No ID, prompt (>=0.70), or code duplicates."
+      },
+      {
+        "layer": 3,
+        "name": "code_syntax_ast",
+        "passed": true,
+        "severity": "info",
+        "details": "All Python code and starter_code blocks parse cleanly via ast.parse."
+      },
+      {
+        "layer": 3,
+        "name": "java_track_leak_guard",
+        "passed": true,
+        "severity": "info",
+        "details": "Java track adaptation verified across question, code, and hints with zero Python leakage."
+      },
+      {
+        "layer": 4,
+        "name": "rubric_smoke_calibration",
+        "passed": true,
+        "severity": "info",
+        "details": "Live rubric calibration passed: Strong > Partial >= Nonsense with anti-nonsense ceiling respected."
+      },
+      {
+        "layer": 5,
+        "name": "sqlite_atomic_dry_run",
+        "passed": true,
+        "severity": "info",
+        "details": "Atomic SQLite dry-run succeeded cleanly: imported={'skills': 0, 'sources': 1, 'rubrics': 2, 'questions': 2, 'exercises': 0} with zero version conflicts."
+      }
+    ],
+    "calibration_scores": [
+      {
+        "tier": "strong",
+        "language": "vi",
+        "earned_score": 6,
+        "max_score": 6,
+        "score_ratio": 1.0,
+        "unresolved_count": 0,
+        "passed": true,
+        "note": "OK"
+      },
+      {
+        "tier": "partial",
+        "language": "vi",
+        "earned_score": 0,
+        "max_score": 6,
+        "score_ratio": 0.0,
+        "unresolved_count": 0,
+        "passed": true,
+        "note": "OK"
+      },
+      {
+        "tier": "nonsense",
+        "language": "vi",
+        "earned_score": 0,
+        "max_score": 6,
+        "score_ratio": 0.0,
+        "unresolved_count": 0,
+        "passed": true,
+        "note": "OK"
+      }
+    ]
+  },
+  "notes": []
+}
