@@ -1,0 +1,516 @@
+{
+  "schema_version": "staged-question-pack/1.0",
+  "pack_id": "pack_20261221_algo_bfs_shortest_path_correctness_complexity",
+  "slug": "algo.auto.bfs_shortest_path_correctness_complexity",
+  "category": "algorithm_explanation",
+  "difficulty": "foundational",
+  "status": "verified_draft",
+  "created_at": "2026-12-21T04:55:06Z",
+  "generator_model": "gemini:gemini-3.5-flash-lite",
+  "candidate_id": "thealgorithms.bfs_shortest_path",
+  "source_record": {
+    "schema_version": "source-record/0.1-proposal",
+    "example_only": false,
+    "id": "source.auto.thealgorithms_bfs_shortest_path",
+    "title": "TheAlgorithms/Python — Breadth-First Search shortest path in unweighted graphs, visited-on-enqueue invariant, queue FIFO property, and O(V + E) complexity",
+    "url": "https://github.com/TheAlgorithms/Python/blob/bc8df6de3143b417c4d174200fd7edd0dbba4ce3/graphs/breadth_first_search_shortest_path.py",
+    "file_path": "graphs/breadth_first_search_shortest_path.py",
+    "revision": "bc8df6de3143b417c4d174200fd7edd0dbba4ce3",
+    "authors": [
+      "TheAlgorithms Contributors"
+    ],
+    "collected_at": "2026-12-21T04:53:23Z",
+    "original_language": "en",
+    "original_content": {
+      "question_text": "\"\"\"Breath First Search (BFS) can be used when finding the shortest path\nfrom a given source node to a target node in an unweighted graph.\n\"\"\"\nfrom __future__ import annotations\ngraph = {\n\"A\": [\"B\", \"C\", \"E\"],\n\"B\": [\"A\", \"D\", \"E\"],\n\"C\": [\"A\", \"F\", \"G\"],\n\"D\": [\"B\"],\n\"E\": [\"A\", \"B\", \"D\"],\n\"F\": [\"C\"],\n\"G\": [\"C\"],\n}\nclass Graph:\ndef __init__(self, graph: dict[str, list[str]], source_vertex: str) -> None:\n\"\"\"\nGraph is implemented as dictionary of adjacency lists. Also,\nSource vertex have to be defined upon initialization.\n\"\"\"\nself.graph = graph\n# mapping node to its parent in resulting breadth first tree\nself.parent: dict[str, str | None] = {}\nself.source_vertex = source_vertex",
+      "code": "\"\"\"Breath First Search (BFS) can be used when finding the shortest path\nfrom a given source node to a target node in an unweighted graph.\n\"\"\"\n\nfrom __future__ import annotations\n\ngraph = {\n    \"A\": [\"B\", \"C\", \"E\"],\n    \"B\": [\"A\", \"D\", \"E\"],\n    \"C\": [\"A\", \"F\", \"G\"],\n    \"D\": [\"B\"],\n    \"E\": [\"A\", \"B\", \"D\"],\n    \"F\": [\"C\"],\n    \"G\": [\"C\"],\n}\n\n\nclass Graph:\n    def __init__(self, graph: dict[str, list[str]], source_vertex: str) -> None:\n        \"\"\"\n        Graph is implemented as dictionary of adjacency lists. Also,\n        Source vertex have to be defined upon initialization.\n        \"\"\"\n        self.graph = graph\n        # mapping node to its parent in resulting breadth first tree\n        self.parent: dict[str, str | None] = {}\n        self.source_vertex = source_vertex\n\n    def breath_first_search(self) -> None:\n        \"\"\"\n        This function is a helper for running breath first search on this graph.\n        >>> g = Graph(graph, \"G\")\n        >>> g.breath_first_search()\n        >>> g.parent\n        {'G': None, 'C': 'G', 'A': 'C', 'F': 'C', 'B': 'A', 'E': 'A', 'D': 'B'}\n        \"\"\"\n        visited = {self.source_vertex}\n        self.parent[self.source_vertex] = None\n        queue = [self.source_vertex]  # first in first out queue\n\n        while queue:\n            vertex = queue.pop(0)\n            for adjacent_vertex in self.graph[vertex]:\n                if adjacent_vertex not in visited:\n                    visited.add(adjacent_vertex)\n                    self.parent[adjacent_vertex] = vertex\n                    queue.append(adjacent_vertex)\n\n    def shortest_path(self, target_vertex: str) -> str:\n        \"\"\"\n        This shortest path function returns a string, describing the result:\n        1.) No path is found. The string is a human readable message to indicate th"
+    },
+    "license": {
+      "spdx_id": "MIT",
+      "url": "https://github.com/TheAlgorithms/Python/blob/bc8df6de3143b417c4d174200fd7edd0dbba4ce3/LICENSE.md",
+      "required_notice": "Copyright (c) 2016-2026 TheAlgorithms and contributors. Licensed under the MIT License.",
+      "status": "verified"
+    }
+  },
+  "question_vi": {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.auto.bfs_shortest_path_correctness_complexity.vi.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "vi",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "foundational",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.auto.thealgorithms_bfs_shortest_path",
+    "prompt": "Dựa trên mã nguồn Breadth-First Search (BFS) từ kho lưu trữ TheAlgorithms/Python (graphs/breadth_first_search_shortest_path.py), hãy thực hiện các yêu cầu sau:\n1. Giải thích lập luận tính đúng đắn của BFS dựa trên bất biến vòng lặp (loop invariant) và tính chất FIFO của hàng đợi (queue).\n2. Phân tích độ phức tạp thời gian tối tệ và độ phức tạp không gian phụ (auxiliary space) theo số đỉnh V và số cạnh E.\n3. Thiết kế các trường hợp kiểm thử biên (boundary test cases) cụ thể (đồ thị rỗng, đồ thị không liên thông, đỉnh nguồn trùng đích) để đảm bảo thuật toán hoạt động vững chắc.",
+    "code": "from __future__ import annotations\n\nclass Graph:\n    def __init__(self, graph: dict[str, list[str]], source_vertex: str) -> None:\n        self.graph = graph\n        self.parent: dict[str, str | None] = {}\n        self.source_vertex = source_vertex\n\n    def breath_first_search(self) -> None:\n        visited = {self.source_vector if hasattr(self, 'source_vector') else self.source_vertex}\n        self.parent[self.source_vertex] = None\n        queue = [self.source_vertex]\n\n        while queue:\n            vertex = queue.pop(0)\n            for adjacent_vertex in self.graph[vertex]:\n                if adjacent_vertex not in visited:\n                    visited.add(adjacent_vertex)\n                    self.parent[adjacent_vertex] = vertex\n                    queue.append(adjacent_vertex)",
+    "code_language": "python",
+    "constraints": [
+      "Sử dụng cấu trúc dữ liệu đồ thị dạng danh sách kề (adjacency list) bằng dictionary.",
+      "Không dùng thư viện ngoài ngoại trừ các chuẩn Python.",
+      "Giải thích rõ ràng, mạch lạc, đúng bản chất thuật toán."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "class Graph:\n    def __init__(self, graph: dict[str, list[str]], source_vertex: str) -> None:\n        self.graph = graph\n        self.parent: dict[str, str | None] = {}\n        self.source_vertex = source_vertex\n\n    def breath_first_search(self) -> None:\n        # Viết mã BFS tại đây\n        pass\n",
+      "placeholder": "Nhập phân tích của bạn về tính đúng đắn, độ phức tạp và test case..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_algo",
+      "summary": "Chuyển thể bài tập giải thích thuật toán BFS tìm đường đi ngắn nhất từ TheAlgorithms/Python sang nền tảng phỏng vấnFresher Backend, tập trung vào bất biến hàng đợi, phân tích O(V + E) và thiết kế test case kiểm thử biên.",
+      "translator_id": "auto-ingestion-bot"
+    },
+    "rubric": {
+      "id": "rubric.auto.bfs_shortest_path_correctness_complexity.vi.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "auto.bfs_shortest_path_correctness_complexity.vi.c1",
+          "criterion_type": "correctness_argument",
+          "label": "Lập luận tính đúng đắn (Correctness Argument)",
+          "expected_evidence": [
+            "Giải thích cách hàng đợi FIFO bảo đảm các đỉnh được thăm theo thứ tự khoảng cách tăng dần từ đỉnh nguồn.",
+            "Nêu rõ vai trò của tập visited và mảng parent trong việc tránh lặp vô hạn và tái tạo lại đường đi."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không giải thích được bất biến hoặc cấu trúc hàng đợi."
+            },
+            {
+              "score": 1,
+              "description": "Giải thích chung chung về việc duyệt qua các đỉnh kề mà không nêu rõ tính chất FIFO hoặc bất biến."
+            },
+            {
+              "score": 2,
+              "description": "Giải thích chính xác tính chất FIFO của queue, bất biến đánh dấu thăm ngay khi đẩy vào hàng đợi, và vai trò của parent."
+            }
+          ],
+          "equivalent_answers": "Trình bày qua hàng đợi queue, visited set và parent mapping để ghi nhận cây BFS."
+        },
+        {
+          "id": "auto.bfs_shortest_path_correctness_complexity.vi.c2",
+          "criterion_type": "complexity_analysis",
+          "label": "Phân tích độ phức tạp (Complexity Analysis)",
+          "expected_evidence": [
+            "Xác định độ phức tạp thời gian tối tệ là O(V + E) vì mỗi đỉnh và cạnh được xử lý đúng một số lần hữu hạn.",
+            "Xác định độ phức tạp không gian phụ là O(V) lưu trữ cho queue, visited set và parent dictionary."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Đưa ra độ phức tạp sai hoặc không có phân tích."
+            },
+            {
+              "score": 1,
+              "description": "Nêu được O(V + E) hoặc O(V) nhưng thiếu lý giải chi tiết về các thành phần lưu trữ."
+            },
+            {
+              "score": 2,
+              "description": "Phân tích rõ ràng O(V + E) cho thời gian dựa trên việc duyệt đỉnh và cạnh, kèm O(V) không gian cho cấu trúc dữ liệu."
+            }
+          ],
+          "equivalent_answers": "O(V+E) thời gian và O(V) không gian bộ nhớ phụ."
+        },
+        {
+          "id": "auto.bfs_shortest_path_correctness_complexity.vi.c3",
+          "criterion_type": "test_design",
+          "label": "Thiết kế trường hợp kiểm thử (Test Design)",
+          "expected_evidence": [
+            "Đưa ra ít nhất 3 test case biên rõ ràng (ví dụ: đồ thị không liên thông, đỉnh nguồn trùng đích, đồ thị đường thẳng đơn giản).",
+            "Mô tả kết quả mong đợi cho từng test case đối với mảng parent hoặc đường đi."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Không có test case hoặc test case không liên quan."
+            },
+            {
+              "score": 1,
+              "description": "Đưa ra test case đơn giản nhưng thiếu các trường hợp biên quan trọng như không liên thông."
+            },
+            {
+              "score": 2,
+              "description": "Thiết kế đầy đủ các test case biên kèm input cụ thể và expected output của parent dictionary."
+            }
+          ],
+          "equivalent_answers": "Các test case cho đồ thị ngắt quãng, đỉnh đơn lẻ, đường đi tuyến tính."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable"
+      }
+    },
+    "review": {
+      "status": "pending_review",
+      "curator_id": "auto-ingestion-bot",
+      "reviewer_id": null,
+      "reviewed_at": null,
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": false,
+        "rubric_levels_distinct": false,
+        "equivalent_answers_checked": false,
+        "review_cases_checked": false
+      }
+    }
+  },
+  "question_en": {
+    "schema_version": "question-record/0.1-proposal",
+    "example_only": false,
+    "id": "algo.auto.bfs_shortest_path_correctness_complexity.en.v1",
+    "version": 1,
+    "category": "algorithm_explanation",
+    "language": "en",
+    "role": "backend_developer",
+    "level": "intern_fresher",
+    "difficulty": "foundational",
+    "skill_ids": [
+      "skill.algorithms.correctness_and_complexity"
+    ],
+    "source_id": "source.auto.thealgorithms_bfs_shortest_path",
+    "prompt": "Based on the Breadth-First Search (BFS) source code from the TheAlgorithms/Python repository (graphs/breadth_first_search_shortest_path.py), please answer the following:\n1. Explain the correctness argument of BFS based on loop invariants and the FIFO property of the queue.\n2. Analyze the worst-case time complexity and auxiliary space complexity in terms of vertices V and edges E.\n3. Design specific boundary test cases (e.g., disconnected graphs, single-node graph, source equals target) to ensure algorithm robustness.",
+    "code": "from __future__ import annotations\n\nclass Graph:\n    def __init__(self, graph: dict[str, list[str]], source_vertex: str) -> None:\n        self.graph = graph\n        self.parent: dict[str, str | None] = {}\n        self.source_vertex = source_vertex\n\n    def breath_first_search(self) -> None:\n        visited = {self.source_vector if hasattr(self, 'source_vector') else self.source_vertex}\n        self.parent[self.source_vertex] = None\n        queue = [self.source_vertex]\n\n        while queue:\n            vertex = queue.pop(0)\n            for adjacent_vertex in self.graph[vertex]:\n                if adjacent_vertex not in visited:\n                    visited.add(adjacent_vertex)\n                    self.parent[adjacent_vertex] = vertex\n                    queue.append(adjacent_vertex)",
+    "code_language": "python",
+    "constraints": [
+      "Use a dictionary of adjacency lists for graph representation.",
+      "Do not use external libraries except standard Python modules.",
+      "Provide clear, logical explanations rooted in algorithmic principles."
+    ],
+    "coding_config": {
+      "mode": "optional",
+      "language": "python",
+      "starter_code": "class Graph:\n    def __init__(self, graph: dict[str, list[str]], source_vertex: str) -> None:\n        self.graph = graph\n        self.parent: dict[str, str | None] = {}\n        self.source_vertex = source_vertex\n\n    def breath_first_search(self) -> None:\n        # Implement BFS here\n        pass\n",
+      "placeholder": "Enter your explanation of correctness, complexity, and test cases..."
+    },
+    "adaptation": {
+      "kind": "adapted_open_source_algo",
+      "summary": "Adapted BFS shortest path algorithm from TheAlgorithms/Python for a Backend Intern/Fresher platform, emphasizing queue invariants, O(V + E) analysis, and edge case test design.",
+      "translator_id": "auto-ingestion-bot"
+    },
+    "rubric": {
+      "id": "rubric.auto.bfs_shortest_path_correctness_complexity.en.v1",
+      "version": 1,
+      "criteria": [
+        {
+          "id": "auto.bfs_shortest_path_correctness_complexity.en.c1",
+          "criterion_type": "correctness_argument",
+          "label": "Correctness Argument",
+          "expected_evidence": [
+            "Explain how the FIFO queue guarantees nodes are visited in increasing order of distance from the source.",
+            "Clarify the role of the visited set and parent mapping in preventing infinite loops and reconstructing paths."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Fails to explain loop invariants or queue mechanics."
+            },
+            {
+              "score": 1,
+              "description": "Provides a vague explanation of traversing neighbors without mentioning FIFO properties or invariants."
+            },
+            {
+              "score": 2,
+              "description": "Accurately explains the FIFO queue property, marking nodes as visited upon enqueuing, and parent tracking."
+            }
+          ],
+          "equivalent_answers": "Explaining via queue FIFO order, visited tracking, and parent tree reconstruction."
+        },
+        {
+          "id": "auto.bfs_shortest_path_correctness_complexity.en.c2",
+          "criterion_type": "complexity_analysis",
+          "label": "Complexity Analysis",
+          "expected_evidence": [
+            "Identify worst-case time complexity as O(V + E) because each vertex and edge is processed a constant number of times.",
+            "Identify auxiliary space complexity as O(V) for the queue, visited set, and parent dictionary."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Provides incorrect complexity or no analysis."
+            },
+            {
+              "score": 1,
+              "description": "Mentions O(V + E) or O(V) but lacks justification for the storage and traversal overhead."
+            },
+            {
+              "score": 2,
+              "description": "Thoroughly analyzes O(V + E) time via vertex/edge scans and O(V) space for auxiliary data structures."
+            }
+          ],
+          "equivalent_answers": "O(V+E) time complexity and O(V) auxiliary space."
+        },
+        {
+          "id": "auto.bfs_shortest_path_correctness_complexity.en.c3",
+          "criterion_type": "test_design",
+          "label": "Test Design",
+          "expected_evidence": [
+            "Provide at least 3 distinct boundary test cases (e.g., disconnected graphs, single vertex, linear graph).",
+            "Describe expected outputs or parent mappings for each test scenario."
+          ],
+          "levels": [
+            {
+              "score": 0,
+              "description": "Provides no test cases or irrelevant examples."
+            },
+            {
+              "score": 1,
+              "description": "Provides basic test cases but omits crucial edge cases like disconnected graphs."
+            },
+            {
+              "score": 2,
+              "description": "Designs comprehensive boundary test cases with concrete inputs and expected parent dictionary outcomes."
+            }
+          ],
+          "equivalent_answers": "Test scenarios covering disconnected graphs, isolated nodes, and linear chains."
+        }
+      ],
+      "scoring": {
+        "allowed_scores": [
+          0,
+          1,
+          2
+        ],
+        "maximum_score": 6,
+        "total_policy": "sum_only_when_every_criterion_is_decidable"
+      }
+    },
+    "review": {
+      "status": "pending_review",
+      "curator_id": "auto-ingestion-bot",
+      "reviewer_id": null,
+      "reviewed_at": null,
+      "checks": {
+        "source_and_license_verified": true,
+        "original_and_adaptation_preserved": true,
+        "technical_correctness_checked": false,
+        "rubric_levels_distinct": false,
+        "equivalent_answers_checked": false,
+        "review_cases_checked": false
+      }
+    }
+  },
+  "hints_vi": [
+    {
+      "question_id": "algo.auto.bfs_shortest_path_correctness_complexity.vi.v1",
+      "level": 1,
+      "title": "Bất biến vòng lặp BFS",
+      "content": "Hãy nhớ rằng cấu trúc dữ liệu hàng đợi (Queue) hoạt động theo cơ chế FIFO (First-In, First-Out), đảm bảo các đỉnh gần nguồn hơn luôn được duyệt trước.",
+      "kind": "concept",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "algo.auto.bfs_shortest_path_correctness_complexity.vi.v1",
+      "level": 2,
+      "title": "Phân tích số lần duyệt đỉnh và cạnh",
+      "content": "Trong một đồ thị biểu diễn bằng danh sách kề, mỗi đỉnh được đưa vào queue một lần và mỗi cạnh được xét qua đúng một lần (hoặc hai lần với đồ thị vô hướng).",
+      "kind": "approach",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "algo.auto.bfs_shortest_path_correctness_complexity.vi.v1",
+      "level": 3,
+      "title": "Trường hợp biên đồ thị",
+      "content": "Cần xem xét điều gì xảy ra nếu đồ thị có các thành phần liên thông rời rạc hoặc đồ thị chỉ có duy nhất một đỉnh.",
+      "kind": "syntax_edge_case",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    }
+  ],
+  "hints_en": [
+    {
+      "question_id": "algo.auto.bfs_shortest_path_correctness_complexity.en.v1",
+      "level": 1,
+      "title": "BFS Queue Invariant",
+      "content": "Remember that a Queue operates on a First-In, First-Out (FIFO) basis, ensuring nodes closer to the source are always processed before deeper nodes.",
+      "kind": "concept",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "algo.auto.bfs_shortest_path_correctness_complexity.en.v1",
+      "level": 2,
+      "title": "Counting Operations",
+      "content": "In an adjacency list representation, every vertex enters the queue once and every edge is examined once per incident vertex.",
+      "kind": "approach",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    },
+    {
+      "question_id": "algo.auto.bfs_shortest_path_correctness_complexity.en.v1",
+      "level": 3,
+      "title": "Graph Edge Cases",
+      "content": "Consider what happens if the graph has unreachable vertices or if the source vertex has no neighbors.",
+      "kind": "syntax_edge_case",
+      "source": "ai_generated",
+      "model_id": "gemini:gemini-3.5-flash-lite"
+    }
+  ],
+  "catalog_meta": {
+    "slug": "algo.auto.bfs_shortest_path_correctness_complexity",
+    "question_id_vi": "algo.auto.bfs_shortest_path_correctness_complexity.vi.v1",
+    "question_id_en": "algo.auto.bfs_shortest_path_correctness_complexity.en.v1",
+    "card_title_vi": "Độ chính xác và độ phức tạp thuật toán BFS",
+    "card_summary_vi": "Phân tích tính đúng đắn, độ phức tạp thời gian/không gian và thiết kế test case cho thuật toán tìm đường đi ngắn nhất BFS trên đồ thị vô hướng.",
+    "card_title_en": "BFS Algorithm Correctness and Complexity",
+    "card_summary_en": "Analyze the correctness argument, worst-case time/space complexity, and boundary test cases for BFS shortest path on unweighted graphs.",
+    "jd_topic_ids": [
+      "topic.algorithms.graphs_trees_heaps",
+      "topic.algorithms.ds_complexity"
+    ],
+    "python_runtime_specific": false,
+    "supported_tracks": [
+      "python_backend",
+      "java_backend"
+    ]
+  },
+  "java_override": {
+    "prompt_vi": "Dựa trên mã nguồn thuật toán BFS tìm đường đi ngắn nhất, hãy triển khai phương thức `breadthFirstSearch` trong Java 17 sử dụng `Queue<String>`, `Set<String>` và `Map<String, String>` để lưu trữ cha của từng đỉnh trong cây BFS.",
+    "prompt_en": "Based on the BFS shortest path algorithm source code, implement the `breadthFirstSearch` method in Java 17 using `Queue<String>`, `Set<String>`, and `Map<String, String>` to track vertex parents in the BFS tree.",
+    "code": "import java.util.*;\n\npublic class GraphSearch {\n    private final Map<String, List<String>> graph;\n    private final String sourceVertex;\n    private final Map<String, String> parent;\n\n    public GraphSearch(Map<String, List<String>> graph, String sourceVertex) {\n        this.graph = graph;\n        this.sourceVertex = sourceVertex;\n        this.parent = new HashMap<>();\n    }\n\n    public void breadthFirstSearch() {\n        Set<String> visited = new HashSet<>();\n        Queue<String> queue = new LinkedList<>();\n\n        visited.add(sourceVertex);\n        parent.put(sourceVertex, null);\n        queue.offer(sourceVertex);\n\n        while (!queue.isEmpty()) {\n            String vertex = queue.poll();\n            List<String> neighbors = graph.getOrDefault(vertex, Collections.emptyList());\n            for (String adjacentVertex : neighbors) {\n                if (!visited.contains(adjacentVertex)) {\n                    visited.add(adjacentVertex);\n                    parent.put(adjacentVertex, vertex);\n                    queue.offer(adjacentVertex);\n                }\n            }\n        }\n    }\n\n    public Map<String, String> getParent() {\n        return parent;\n    }\n}",
+    "code_language": "java",
+    "starter_code_vi": "import java.util.*;\n\npublic class GraphSearch {\n    private final Map<String, List<String>> graph;\n    private final String sourceVertex;\n    private final Map<String, String> parent;\n\n    public GraphSearch(Map<String, List<String>> graph, String sourceVertex) {\n        this.graph = graph;\n        this.sourceVertex = sourceVertex;\n        this.parent = new HashMap<>();\n    }\n\n    public void breadthFirstSearch() {\n        // Triển khai BFS tại đây\n    }\n}",
+    "starter_code_en": "import java.util.*;\n\npublic class GraphSearch {\n    private final Map<String, List<String>> graph;\n    private final String sourceVertex;\n    private final Map<String, String> parent;\n\n    public GraphSearch(Map<String, List<String>> graph, String sourceVertex) {\n        this.graph = graph;\n        this.sourceVertex = sourceVertex;\n        this.parent = new HashMap<>();\n    }\n\n    public void breadthFirstSearch() {\n        // Implement BFS here\n    }\n}",
+    "constraints_vi": [
+      "Sử dụng Java 17 collections chuẩn (`Queue`, `Set`, `Map`).",
+      "Đảm bảo xử lý an toàn khi đỉnh không có danh sách kề (null check hoặc getOrDefault)."
+    ],
+    "constraints_en": [
+      "Use standard Java 17 collections (`Queue`, `Set`, `Map`).",
+      "Ensure safe handling when a vertex has no adjacency list entries (null check or getOrDefault)."
+    ],
+    "coding_mode": "optional"
+  },
+  "calibration_samples": [
+    {
+      "tier": "strong",
+      "answer_text_vi": "Thuật toán BFS đúng vì sử dụng hàng đợi FIFO, đảm bảo các đỉnh ở khoảng cách k được duyệt trước khoảng cách k+1. Tập visited và mảng parent giúp ngăn chặn chu trình và lưu vết đường đi hiệu quả. Độ phức tạp thời gian là O(V + E) do mỗi đỉnh được đưa vào queue một lần và mỗi cạnh được duyệt qua số lần tương ứng với bậc của đỉnh. Độ phức tạp không gian phụ là O(V) dùng cho queue, visited set và parent map. Các test case biên cần kiểm tra bao gồm: (1) đồ thị rỗng hoặc đơn đỉnh, (2) đồ thị ngắt quãng không liên thông với đỉnh nguồn, và (3) đồ thị chu trình vòng tròn.",
+      "answer_text_en": "The BFS algorithm is correct because the FIFO queue guarantees nodes at distance k are visited before distance k+1. The visited set and parent map prevent infinite cycles and record the traversal tree. Time complexity is O(V + E) since each vertex enters the queue once and every edge is traversed across its incident vertices. Auxiliary space complexity is O(V) for the queue, visited set, and parent map. Essential boundary test cases to verify include: (1) single-node or empty graph, (2) disconnected graph components unreachable from the source, and (3) cyclic graphs.",
+      "expected_min_ratio": 0.7,
+      "expected_max_ratio": 1.0
+    },
+    {
+      "tier": "partial",
+      "answer_text_vi": "BFS dùng queue và visited set để duyệt đồ thị. Độ phức tạp thời gian là O(V + E) vì duyệt qua các đỉnh và cạnh. Chúng ta có thể dùng test case thông thường.",
+      "answer_text_en": "BFS uses a queue and visited set to traverse the graph. The time complexity is O(V + E) because it visits vertices and edges. We can test it with normal test cases.",
+      "expected_min_ratio": 0.15,
+      "expected_max_ratio": 0.85
+    },
+    {
+      "tier": "nonsense",
+      "answer_text_vi": "Thuật toán BFS dùng để kết nối database qua HTTP protocol và tối ưu hóa câu lệnh SQL select.",
+      "answer_text_en": "The BFS algorithm is used to connect databases via HTTP protocol and optimize SQL select queries.",
+      "expected_min_ratio": 0.0,
+      "expected_max_ratio": 0.2
+    }
+  ],
+  "validation_report": {
+    "pack_id": "pack_20261221_algo_bfs_shortest_path_correctness_complexity",
+    "passed": true,
+    "checks": [
+      {
+        "layer": 1,
+        "name": "question_bank_schema_blueprint",
+        "passed": true,
+        "severity": "info",
+        "details": "Passed QuestionBankService.validate() (provenance, license, rubric 0-2, coding_config, blueprint slots)."
+      },
+      {
+        "layer": 1,
+        "name": "pack_supplemental_metadata",
+        "passed": true,
+        "severity": "info",
+        "details": "Card copy, JD topics, 3-level hints, and calibration samples valid."
+      },
+      {
+        "layer": 2,
+        "name": "bilingual_parity",
+        "passed": true,
+        "severity": "info",
+        "details": "VI and EN records have strict structural & rubric parity."
+      },
+      {
+        "layer": 2,
+        "name": "deduplication",
+        "passed": true,
+        "severity": "info",
+        "details": "No ID, prompt (>=0.70), or code duplicates."
+      },
+      {
+        "layer": 3,
+        "name": "code_syntax_ast",
+        "passed": true,
+        "severity": "info",
+        "details": "All Python code and starter_code blocks parse cleanly via ast.parse."
+      },
+      {
+        "layer": 3,
+        "name": "java_track_leak_guard",
+        "passed": true,
+        "severity": "info",
+        "details": "Java track adaptation verified across question, code, and hints with zero Python leakage."
+      },
+      {
+        "layer": 4,
+        "name": "rubric_smoke_calibration",
+        "passed": true,
+        "severity": "info",
+        "details": "Live rubric calibration passed: Strong > Partial >= Nonsense with anti-nonsense ceiling respected."
+      },
+      {
+        "layer": 5,
+        "name": "sqlite_atomic_dry_run",
+        "passed": true,
+        "severity": "info",
+        "details": "Atomic SQLite dry-run succeeded cleanly: imported={'skills': 0, 'sources': 1, 'rubrics': 2, 'questions': 2, 'exercises': 0} with zero version conflicts."
+      }
+    ],
+    "calibration_scores": [
+      {
+        "tier": "strong",
+        "language": "vi",
+        "earned_score": 6,
+        "max_score": 6,
+        "score_ratio": 1.0,
+        "unresolved_count": 0,
+        "passed": true,
+        "note": "OK"
+      },
+      {
+        "tier": "partial",
+        "language": "vi",
+        "earned_score": 2,
+        "max_score": 6,
+        "score_ratio": 0.3333,
+        "unresolved_count": 0,
+        "passed": true,
+        "note": "OK"
+      },
+      {
+        "tier": "nonsense",
+        "language": "vi",
+        "earned_score": 0,
+        "max_score": 6,
+        "score_ratio": 0.0,
+        "unresolved_count": 0,
+        "passed": true,
+        "note": "OK"
+      }
+    ]
+  },
+  "notes": []
+}
